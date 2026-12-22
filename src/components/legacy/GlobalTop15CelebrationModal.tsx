@@ -90,7 +90,7 @@ export function GlobalTop15CelebrationModal({
               id="global-top15-celebration-title"
               className="text-xl sm:text-2xl font-black text-white break-keep"
             >
-              오늘의 랭킹 {payload.rank}위에 올랐습니다
+              일일 랭킹 {payload.rank}위에 올랐습니다
             </h2>
             <p className="text-xs font-semibold text-slate-300 break-keep">
               {payload.clubName} · {formatManagerTitle(payload.managerName)}

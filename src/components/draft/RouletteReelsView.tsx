@@ -299,10 +299,10 @@ export function RouletteReelsView({
                           size={22}
                         />
                       )}
-                      <span className="truncate max-w-full text-[11px] font-bold text-white leading-tight">
+                      <span className="max-w-full break-keep text-center text-[11px] font-bold text-white leading-tight">
                         {reelData.club?.name}
                       </span>
-                      <span className="truncate max-w-full text-[10px] text-slate-400 leading-none">
+                      <span className="max-w-full break-keep text-center text-[10px] text-slate-400 leading-tight">
                         {LEAGUE_LABELS[reelData.leagueId]} · {reelData.candidates.length}명
                       </span>
                     </div>

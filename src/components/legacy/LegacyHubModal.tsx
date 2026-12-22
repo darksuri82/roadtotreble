@@ -18,7 +18,7 @@ import {
   ALL_ACHIEVEMENTS,
   MINIGAME_100_GOALS_ACHIEVEMENT_ID,
 } from '../../data/achievements';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   buildUnifiedLeaderboard,
   ERA_BEST_XI_DREAM_TEAMS,
@@ -30,11 +30,12 @@ import {
   formatFfpScorePenaltyLabel,
   resolveFfpPenaltyTier,
 } from '../../engine/budgetEngine';
-import { calculateChemistry } from '../../engine/chemistryEngine';
+import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   getAchievementProgress,
   HOF_AUTO_INDUCTION_MIN_SCORE,
   reconstructHallOfFameSquad,
+  shownScoreDetail,
 } from '../../engine/legacyEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import {
@@ -79,10 +80,12 @@ import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { RankingListSkeleton } from '../common/Skeletons';
 import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
+import { findCareerWithSquad } from '../dream/careerSquad';
 import { DynastyRankingPanel } from './DynastyRankingPanel';
 import { ManagerCareerBanner } from './ManagerCareerBanner';
 import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { effectiveTeamOvr } from '../../utils/teamOvr';
 
 type HofFilterTab = 'all' | 'user' | 'small' | 'historical' | 'era_xi';
 type HofSortBy = 'score' | 'date';
@@ -301,11 +304,8 @@ function LegacyHubModalContent({
   }, [weeklyBoard.todayEntries]);
 
   const hasPlayableChallengerSquad = useMemo(() => {
-    const hasHof = legacyState.hallOfFame.length > 0;
-    const hasOngoing =
-      state.starters.filter((p): p is Player => p !== null).length === 11;
-    return hasHof || hasOngoing;
-  }, [legacyState.hallOfFame.length, state.starters]);
+    return legacyState.hallOfFame.length > 0 || findCareerWithSquad(state) !== null;
+  }, [legacyState.hallOfFame.length, state]);
 
   const handleChallengeGlobalTeam = useCallback(
     (entry: GlobalHofRankingEntry) => {
@@ -430,13 +430,19 @@ function LegacyHubModalContent({
       selectedHistorical.managerTraitId,
       selectedHistorical.managerRating,
     );
-    const effectiveStarterOvr =
-      selectedHistorical.teamAvgOvr +
-      selectedHistorical.avgSynergyOvrBonus +
-      chem.chemistryOvrBonus;
+    const effectiveStarterOvr = effectiveTeamOvr(
+      calculateTeamRatings(
+        selectedHistorical.formation,
+        selectedHistorical.starters,
+        chem.total,
+        selectedHistorical.managerTraitId,
+        chem.slotSynergies,
+        selectedHistorical.defaultTactic,
+      ),
+    );
     return {
       chem,
-      effectiveStarterOvr: Math.round(effectiveStarterOvr * 10) / 10,
+      effectiveStarterOvr,
     };
   }, [selectedHistorical]);
 
@@ -464,8 +470,16 @@ function LegacyHubModalContent({
       slotSyns.length > 0
         ? slotSyns.reduce((sum, s) => sum + s.totalBonus, 0) / slotSyns.length
         : 0;
-    const effectiveStarterOvr =
-      selectedEntry.teamAvgOvr + avgSynBonus + chem.chemistryOvrBonus;
+    const effectiveStarterOvr = effectiveTeamOvr(
+      calculateTeamRatings(
+        selectedEntry.formation,
+        reconstructed.starters,
+        chem.total,
+        selectedEntry.managerTraitId,
+        chem.slotSynergies,
+        selectedEntry.defaultTactic,
+      ),
+    );
     const statsById = new Map(
       [...selectedEntry.starters, ...selectedEntry.bench].map((m) => [m.id, m]),
     );
@@ -474,7 +488,7 @@ function LegacyHubModalContent({
       bench: reconstructed.bench.filter((p): p is Player => p !== null),
       chem,
       avgSynBonus: Math.round(avgSynBonus * 10) / 10,
-      effectiveStarterOvr: Math.round(effectiveStarterOvr * 10) / 10,
+      effectiveStarterOvr,
       statsById,
     };
   }, [selectedEntry]);
@@ -496,8 +510,16 @@ function LegacyHubModalContent({
       slotSyns.length > 0
         ? slotSyns.reduce((sum, s) => sum + s.totalBonus, 0) / slotSyns.length
         : 0;
-    const effectiveStarterOvr =
-      selectedGlobal.teamAvgOvr + avgSynBonus + chem.chemistryOvrBonus;
+    const effectiveStarterOvr = effectiveTeamOvr(
+      calculateTeamRatings(
+        selectedGlobal.formation,
+        starters,
+        chem.total,
+        selectedGlobal.managerTraitId,
+        chem.slotSynergies,
+        selectedGlobal.defaultTactic,
+      ),
+    );
     const statsById = new Map(
       [
         ...(selectedGlobal.squadSnapshot?.starters ?? []),
@@ -509,7 +531,7 @@ function LegacyHubModalContent({
       bench,
       chem,
       avgSynBonus: Math.round(avgSynBonus * 10) / 10,
-      effectiveStarterOvr: Math.round(effectiveStarterOvr * 10) / 10,
+      effectiveStarterOvr,
       statsById,
     };
   }, [selectedGlobal]);
@@ -606,7 +628,7 @@ function LegacyHubModalContent({
                       `명예의 전당(시즌 1): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상, S+ 등급, UCL 우승, 트레블 중 하나면 자동으로 오릅니다. 나머지는 결산 화면에서 직접 올립니다.`,
                       `글로벌 랭킹(시즌 1): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
                       `왕조 랭킹(3시즌 완주): 주간 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월요일 0시 초기화) · 역대 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT} · 시즌 1 랭킹과 따로 집계`,
-                      '글로벌 랭킹은 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 스몰클럽 커리어만 등재됩니다. 중위권·빅클럽·부분 풀 기록은 내 명예의 전당에 보관됩니다.',
+                      '시즌 1부터 5대 리그 선수를 모두 넣고 드래프트한 스몰클럽 커리어만 글로벌 랭킹에 오릅니다. 중위권·빅클럽이나 일부 리그만 고른 기록은 내 명예의 전당에 남습니다.',
                       '체급 규정이 생기기 전에 오른 글로벌 기록은 정리했습니다. 내 명예의 전당 기록은 그대로입니다.',
                     ]}
                   />
@@ -801,7 +823,6 @@ function LegacyHubModalContent({
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {ERA_BEST_XI_DREAM_TEAMS.map((eraTeam) => {
                     const dreamRec = legacyState.dreamMatchRecords?.[eraTeam.id];
-                    const trait = MANAGER_TRAITS[eraTeam.managerTraitId];
                     return (
                       <div
                         key={eraTeam.id}
@@ -823,7 +844,7 @@ function LegacyHubModalContent({
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-sm font-black text-white">
+                                <span className="min-w-0 break-keep text-sm font-black text-white">
                                   {eraTeam.displayName}
                                 </span>
                                 {dreamRec && dreamRec.wins > 0 && (
@@ -832,11 +853,14 @@ function LegacyHubModalContent({
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 text-[11px] font-semibold text-cyan-200/90 truncate">
+                              <div className="mt-0.5 break-keep text-[11px] font-semibold text-cyan-200/90">
                                 {eraTeam.nickname}
                               </div>
-                              <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                                {eraTeam.managerName} (감독 {eraTeam.managerRating} · {trait.name}) · {eraTeam.formation} · 평균 OVR{' '}
+                              <div className="mt-0.5 break-keep text-[11px] text-slate-300 tabular-nums">
+                                {eraTeam.managerName} · 감독 OVR {eraTeam.managerRating}
+                              </div>
+                              <div className="mt-0.5 break-keep text-[11px] text-slate-400 tabular-nums">
+                                {formatFormationShort(eraTeam.formation)} · 평균 OVR{' '}
                                 <strong className="text-white">{eraTeam.teamAvgOvr}</strong>
                               </div>
                             </div>
@@ -950,7 +974,7 @@ function LegacyHubModalContent({
                                       역대 강팀
                                     </span>
                                   )}
-                                  <h3 className="text-sm font-black text-white truncate">
+                                  <h3 className="min-w-0 break-keep text-sm font-black text-white">
                                     {h.displayName}
                                   </h3>
                                   {h.isTreble && (
@@ -964,11 +988,14 @@ function LegacyHubModalContent({
                                     </span>
                                   )}
                                 </div>
-                                <p className="mt-0.5 text-[11px] text-slate-300 truncate">
-                                  {h.managerName} (감독 {h.managerRating} · {MANAGER_TRAITS[h.managerTraitId].name}) · {h.nickname}
+                                <p className="mt-0.5 break-keep text-[11px] font-semibold text-amber-200/90">
+                                  {h.nickname}
                                 </p>
-                                <p className="mt-0.5 text-[10px] text-slate-400 truncate">
-                                  OVR {h.teamAvgOvr} · 케미 {h.chemistry} · {h.leagueKoreanName} {h.leaguePoints}점 ({h.leagueRecord}) · UCL {h.uclResultLabel}
+                                <p className="mt-0.5 break-keep text-[11px] text-slate-300 tabular-nums">
+                                  {h.managerName} · 감독 OVR {h.managerRating}
+                                </p>
+                                <p className="mt-0.5 break-keep text-[11px] text-slate-400 tabular-nums">
+                                  {h.leagueKoreanName} {h.leaguePoints}점 · UCL {h.uclResultLabel}
                                 </p>
                               </div>
                             </div>
@@ -1064,7 +1091,7 @@ function LegacyHubModalContent({
                                     내 팀
                                   </span>
                                 )}
-                                <h3 className="text-sm font-black text-white truncate">
+                                <h3 className="min-w-0 break-keep text-sm font-black text-white">
                                   {entry.userClub.name}
                                 </h3>
                                 <ClubTierBadge tier={entry.clubTier} />
@@ -1177,8 +1204,8 @@ function LegacyHubModalContent({
                                               : dailyEligibility.code === 'story_mode'
                                                 ? '스토리 모드 기록'
                                                 : dailyEligibility.code === 'integrity'
-                                                  ? '제출 불가'
-                                                  : '지난 기록 · 제출 불가'}
+                                                  ? '등록할 수 없음'
+                                                  : '지난 기록이라 등록할 수 없음'}
                                         </span>
                                       </span>
                                     )
@@ -1286,12 +1313,12 @@ function LegacyHubModalContent({
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-semibold text-amber-200 break-keep">
-                      {formatManagerTitle(selectedHistorical.managerName)} (감독 {selectedHistorical.managerRating} ·{' '}
+                      {formatManagerTitle(selectedHistorical.managerName)} (감독 OVR {selectedHistorical.managerRating} ·{' '}
                       {MANAGER_TRAITS[selectedHistorical.managerTraitId].name}) ·{' '}
                       {selectedHistorical.nickname}
                     </p>
                     {!selectedHistorical.id.startsWith('era-') && (
-                    <p className="mt-1 text-xs text-slate-300">
+                    <p className="mt-1 text-xs text-slate-300 break-keep">
                       {selectedHistorical.leagueKoreanName} {selectedHistorical.leagueTotalRounds}라운드{' '}
                       {selectedHistorical.isLeagueChampion
                         ? `${selectedHistorical.leaguePoints}점 우승`
@@ -1302,13 +1329,13 @@ function LegacyHubModalContent({
                       {selectedHistorical.uclResultLabel}
                     </p>
                     )}
-                    <p className="mt-1 text-[11px] text-emerald-300 font-semibold tabular-nums">
+                    <p className="mt-1 text-[11px] text-emerald-300 font-semibold tabular-nums break-keep">
                       팀 평균 OVR {selectedHistorical.teamAvgOvr} · 케미{' '}
                       {selectedHistorical.chemistry} · 감독 궁합{' '}
                       {selectedHistorical.managerSynergyCount}명 (+
                       {selectedHistorical.avgSynergyOvrBonus.toFixed(1)} OVR)
                     </p>
-                    <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
+                    <p className="mt-1.5 text-xs text-slate-400 leading-relaxed break-keep">
                       {selectedHistorical.summaryNote} {selectedHistorical.managerStyleNote}
                     </p>
                   </div>
@@ -1397,7 +1424,7 @@ function LegacyHubModalContent({
                           key={d}
                           className="rounded bg-raised px-2 py-0.5 font-semibold"
                         >
-                          {d}
+                          {shownScoreDetail(d)}
                         </span>
                       ))}
                     </div>
@@ -1412,7 +1439,7 @@ function LegacyHubModalContent({
                           key={d}
                           className="rounded bg-raised px-2 py-0.5 font-semibold"
                         >
-                          {d}
+                          {shownScoreDetail(d)}
                         </span>
                       ))}
                     </div>
@@ -1424,8 +1451,8 @@ function LegacyHubModalContent({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="hud-title text-xs">
-                      {selectedHistorical.formation} ·{' '}
-                      {TACTICS[selectedHistorical.defaultTactic].name}
+                      {formatFormationShort(selectedHistorical.formation)} ·{' '}
+                      {TACTICS[selectedHistorical.defaultTactic].shortName}
                     </h4>
                     {historicalPitchData && (
                       <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
@@ -1589,7 +1616,7 @@ function LegacyHubModalContent({
                             className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-9 px-3 py-1.5 text-xs"
                           >
                             <Globe className="h-3.5 w-3.5" />
-                            <span>오늘의 랭킹 {globalRank}위</span>
+                            <span>일일 랭킹 {globalRank}위</span>
                           </button>
                         ) : dailyEligibility.eligible ? (
                           <button
@@ -1621,8 +1648,8 @@ function LegacyHubModalContent({
                                   : dailyEligibility.code === 'story_mode'
                                     ? '스토리 모드 기록'
                                     : dailyEligibility.code === 'integrity'
-                                      ? '제출 불가'
-                                      : '지난 기록 · 제출 불가'}
+                                      ? '등록할 수 없음'
+                                      : '지난 기록이라 등록할 수 없음'}
                             </span>
                           </span>
                         )}
@@ -1673,8 +1700,8 @@ function LegacyHubModalContent({
                         <Calendar className="h-3 w-3" />
                         {formatShortDate(selectedEntry.completedAt)}
                       </span>
-                      <span>포메이션 {selectedEntry.formation}</span>
-                      <span>전술 {TACTICS[selectedEntry.defaultTactic].name}</span>
+                      <span>포메이션 {formatFormationShort(selectedEntry.formation)}</span>
+                      <span>전술 {TACTICS[selectedEntry.defaultTactic].shortName}</span>
                       <span>평균 OVR {selectedEntry.teamAvgOvr}</span>
                       <span>케미 {selectedEntry.chemistry}</span>
                     </p>
@@ -1797,7 +1824,7 @@ function LegacyHubModalContent({
                         key={d}
                         className="rounded bg-raised px-2 py-0.5 font-semibold"
                       >
-                        {d}
+                        {shownScoreDetail(d)}
                       </span>
                     ))}
                   </div>
@@ -1812,7 +1839,7 @@ function LegacyHubModalContent({
                         key={d}
                         className="rounded bg-raised px-2 py-0.5 font-semibold"
                       >
-                        {d}
+                        {shownScoreDetail(d)}
                       </span>
                     ))}
                   </div>
@@ -1873,8 +1900,8 @@ function LegacyHubModalContent({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="hud-title text-xs">
-                          {selectedEntry.formation} ·{' '}
-                          {TACTICS[selectedEntry.defaultTactic].name}
+                          {formatFormationShort(selectedEntry.formation)} ·{' '}
+                          {TACTICS[selectedEntry.defaultTactic].shortName}
                         </h4>
                         <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
                           실효 OVR{' '}
@@ -2075,7 +2102,7 @@ function LegacyHubModalContent({
                                   m.outcome === 'W'
                                     ? 'bg-emerald-500 text-slate-950'
                                     : m.outcome === 'L'
-                                      ? 'bg-rose-500 text-white'
+                                      ? 'bg-rose-600 text-white'
                                       : 'bg-slate-600 text-white'
                                 }`}
                               >
@@ -2393,10 +2420,10 @@ function LegacyHubModalContent({
 
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <h3 className="text-sm font-black text-white truncate">
+                                <h3 className="min-w-0 break-keep text-sm font-black text-white">
                                   {entry.clubProfile.name}
                                 </h3>
-                                <span className="text-[11px] font-semibold text-slate-300 truncate">
+                                <span className="min-w-0 break-keep text-[11px] font-semibold text-slate-300">
                                   {entry.managerName}
                                 </span>
                                 {!isTierRankingEligible(entry.squadSnapshot.clubTier) && (
@@ -2421,8 +2448,8 @@ function LegacyHubModalContent({
 
                               <p className="mt-1 text-[11px] text-slate-400 break-keep tabular-nums">
                                 {[
-                                  entry.formation,
-                                  TACTICS[entry.defaultTactic].name,
+                                  formatFormationShort(entry.formation),
+                                  TACTICS[entry.defaultTactic].shortName,
                                   `OVR ${entry.teamAvgOvr}`,
                                   `케미 ${entry.chemistry}`,
                                   trait?.name,
@@ -2481,7 +2508,7 @@ function LegacyHubModalContent({
                                 className="btn-ghost min-h-9 border-amber-400/40 px-2.5 py-1 text-xs text-amber-200"
                               >
                                 <Swords className="h-3.5 w-3.5" />
-                                <span>1대1 대결</span>
+                                <span>1대1 대전</span>
                               </button>
                             </div>
                           </div>
@@ -2519,7 +2546,7 @@ function LegacyHubModalContent({
                   className="btn-primary min-h-9 px-4 py-2 text-xs"
                 >
                   <Swords className="h-4 w-4" />
-                  <span>이 팀과 1대1 대결</span>
+                  <span>이 팀과 1대1 대전</span>
                 </button>
               </div>
 
@@ -2595,9 +2622,9 @@ function LegacyHubModalContent({
                         {selectedGlobal.rankingDate ??
                           formatShortDate(selectedGlobal.achievedAt)}
                       </span>
-                      <span>포메이션 {selectedGlobal.formation}</span>
+                      <span>포메이션 {formatFormationShort(selectedGlobal.formation)}</span>
                       <span>
-                        전술 {TACTICS[selectedGlobal.defaultTactic].name}
+                        전술 {TACTICS[selectedGlobal.defaultTactic].shortName}
                       </span>
                       <span>평균 OVR {selectedGlobal.teamAvgOvr}</span>
                       <span>케미 {selectedGlobal.chemistry}</span>
@@ -2761,8 +2788,8 @@ function LegacyHubModalContent({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h4 className="hud-title text-xs">
-                        {selectedGlobal.formation} ·{' '}
-                        {TACTICS[selectedGlobal.defaultTactic].name}
+                        {formatFormationShort(selectedGlobal.formation)} ·{' '}
+                        {TACTICS[selectedGlobal.defaultTactic].shortName}
                       </h4>
                       <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
                         실효 OVR{' '}

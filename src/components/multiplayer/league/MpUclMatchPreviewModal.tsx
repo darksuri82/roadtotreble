@@ -71,6 +71,8 @@ import { PixelTrophySvg } from '../../common/PixelTrophySvg';
 import { StaffCoachBadge } from '../../common/StaffCoachBadge';
 import { TacticsGuideModal } from '../../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../../common/UnifiedTacticsStrip';
+import { formatDecimal1 } from '../../../utils/numberFormat';
+import { starterAverageOvr } from '../../../utils/teamOvr';
 
 export interface MpUclMatchPreviewModalProps {
   ucl: MpUclLive;
@@ -333,7 +335,7 @@ function buildSidePreview(params: {
     att: Math.round(ratings.effectiveAtt || ratings.att || club.att),
     mid: Math.round(ratings.effectiveMid || ratings.mid || club.mid),
     def: Math.round(ratings.effectiveDef || ratings.def || club.def),
-    ovr: Math.round(ratings.ovr),
+    ovr: starterAverageOvr(starters),
     tacticalFit,
     mgrEffectSummary: mgrEffect.compactSummary,
     mgrMatched: mgrEffect.matchedCount,
@@ -827,7 +829,7 @@ export function MpUclMatchPreviewModal({
             >
               {side.isMe ? (
                 <span className="shrink-0 rounded border border-emerald-400/50 px-1.5 py-px text-[10px] font-black text-emerald-300 whitespace-nowrap">
-                  MY
+                  내 팀
                 </span>
               ) : side.human ? (
                 <span className="max-w-[92px] sm:max-w-none truncate rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
@@ -1016,8 +1018,9 @@ export function MpUclMatchPreviewModal({
                     <span className="font-display text-lg sm:text-2xl font-black text-slate-600">
                       VS
                     </span>
-                    <span className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] font-extrabold tabular-nums text-slate-300 whitespace-nowrap">
-                      OVR {previewPair.left.ovr} : {previewPair.right.ovr}
+                    <span className="text-[11px] text-slate-400 whitespace-nowrap">선발 OVR</span>
+                    <span className="text-[11px] font-bold tabular-nums text-slate-200 whitespace-nowrap">
+                      {formatDecimal1(previewPair.left.ovr)} : {formatDecimal1(previewPair.right.ovr)}
                     </span>
                   </div>
 

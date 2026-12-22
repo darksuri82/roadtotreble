@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   BUSINESS_ACTIONS_MAX,
   computeFriendlyCashM,
@@ -27,6 +27,7 @@ import { ACADEMY_MAX_SLOTS, getYouthScoutReport } from '../../engine/youthAcadem
 import { canRunClubErrands } from '../../store/clubBusinessReducer';
 import { useGame } from '../../store/GameContext';
 import type {
+  ScoutRegion,
   SponsorDeal,
   SponsorGoal,
   SponsorOffer,
@@ -62,7 +63,7 @@ function getUpcomingMatches(season: SeasonState, count: number): UpcomingMatch[]
       const oppId = isHome ? f.awayTeamId : f.homeTeamId;
       return {
         round: f.round,
-        name: byId.get(oppId)?.shortName ?? byId.get(oppId)?.name ?? '-',
+        name: byId.get(oppId)?.name ?? '-',
         isHome,
         // no table before the opening round
         rank: season.currentRound > 0 ? season.standings.findIndex((r) => r.teamId === oppId) + 1 : 0,
@@ -309,6 +310,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
   const season = state.season;
   const biz = season?.clubBusiness;
   const form = useMemo(() => (season ? estimateClubForm(season) : null), [season]);
+  const [askedRegion, setAskedRegion] = useState<ScoutRegion | null>(null);
   const tierId = state.clubTier;
   if (!season || !biz || !form || !isClubTier(tierId)) return null;
 
@@ -355,6 +357,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
             items={[
               '시즌은 네 구간으로 나뉘고, 구간마다 행동 2회가 들어옵니다. 안 쓴 행동은 1회까지 다음 구간으로 넘어갑니다.',
               '스폰서 미팅, 친선 경기, 스카우트 출장, 유스 구매자 찾기가 행동 1회씩 듭니다.',
+              '협상 버튼의 숫자는 상대가 받아들일 확률입니다. 거절당할 때마다 인내심이 하나 줄고, 바닥나면 제안이 사라집니다.',
               '스폰서 목표는 리그 경기만 셉니다. 목표를 놓치면 모자란 만큼 위약금을 내고 평판이 떨어집니다.',
               '평판이 높을수록 스폰서와 친선 경기 금액이 커집니다.',
             ]}
@@ -593,20 +596,37 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
 
           <section className="space-y-2">
             <h3 className="hud-title text-xs">스카우트 출장 (행동 1회)</h3>
+            {academyFull && biz.scoutProspects.length === 0 && (
+              <p className="text-[11px] text-amber-200 break-keep">빈자리가 없습니다. 콜업하거나 매각한 뒤 보내세요.</p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               {SCOUT_REGIONS.map((r) => (
                 <button
                   key={r.id}
                   type="button"
                   disabled={!hasAction || cashM < r.tripCostM}
-                  onClick={() => runClubBusiness({ kind: 'scout', region: r.id })}
+                  onClick={() => {
+                    // a trip with no room in the academy costs money and brings nobody: ask once more
+                    if (academyFull && askedRegion !== r.id) {
+                      setAskedRegion(r.id);
+                      return;
+                    }
+                    setAskedRegion(null);
+                    runClubBusiness({ kind: 'scout', region: r.id });
+                  }}
                   className="flex min-h-14 flex-col items-start rounded-lg border border-line bg-canvas p-2.5 text-left transition-colors duration-150 hover:border-line-strong hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                 >
                   <span className="flex w-full items-center justify-between text-xs font-extrabold text-white">
                     {r.label}
                     <span className="text-[11px] font-bold text-rose-300 tabular-nums">-€{r.tripCostM}M</span>
                   </span>
-                  <span className="text-[11px] text-slate-400 break-keep">{r.detail}</span>
+                  {academyFull && askedRegion === r.id ? (
+                    <span className="text-[11px] font-bold text-amber-200 break-keep">
+                      자리가 없어도 보낼까요? 한 번 더 누르면 떠납니다.
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 break-keep">{r.detail}</span>
+                  )}
                 </button>
               ))}
             </div>

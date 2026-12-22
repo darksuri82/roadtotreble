@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { BENCH_SLOTS, FORMATION_LIST, FORMATIONS } from '../../data/formations';
+import { BENCH_SLOTS, FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
@@ -600,7 +600,7 @@ export function MultiplayerBlindDraft({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="hud-title text-base">
-                감독 능력 · 포메이션
+                감독 특성 · 포메이션
               </h2>
             </div>
             <button
@@ -774,7 +774,7 @@ export function MultiplayerBlindDraft({
                 )}
                 <div className="flex items-center justify-center gap-2 border-t border-line pt-3 text-[11px] text-slate-500 tabular-nums">
                   <span>
-                    {MANAGER_TRAITS[managerTraitId]?.name} · {formation} · OVR{' '}
+                    {MANAGER_TRAITS[managerTraitId]?.name} · {formatFormationShort(formation)} · OVR{' '}
                     {Math.round(ratings.ovr || 0)}
                   </span>
                 </div>

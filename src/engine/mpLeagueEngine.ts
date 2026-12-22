@@ -1,9 +1,10 @@
 import { FORMATIONS } from '../data/formations';
 import { createMatchRng } from './matchSeed';
-import { isManagerEventAllowed } from '../data/managerEventGuards';
+import { isManagerEventAllowed, resolveManagerEventVariantId } from '../data/managerEventGuards';
 import { pickNextManagerEvent, resolveManagerEventChoice } from '../data/managerEvents';
 import type { InjuryAlertItem, ManagerEventsState, PlayerConditionMap } from '../types/condition';
 import type { ManagerMomentContext } from '../types/managerMoment';
+import { formatNextMatchLabel } from './managerMomentEngine';
 import type { CupStageId, DomesticCupState } from '../types/cup';
 import type {
   FormationId,
@@ -109,6 +110,7 @@ import {
 } from './tacticalAdaptationEngine';
 import { TACTICS } from './tacticEngine';
 import { josa } from '../utils/josa';
+import { displayTeamIdForEvent } from '../utils/matchEventTeam';
 import {
   analyzeClubPositionNeeds,
   ATTEMPTS_PER_WINDOW,
@@ -1608,13 +1610,14 @@ function buildMpEventContext(
     opponentRankGap: null,
     userRank: Math.max(1, idx + 1),
     pointsBehindLeader: Math.max(0, (table[0]?.points ?? points) - points),
+    ...(idx === 0 && table[1] ? { leadOverSecond: points - table[1].points } : {}),
     pointsAboveUclLine: uclRival ? points - uclRival.points : 99,
     pointsAboveDrop: dropRival ? points - dropRival.points : 99,
     winStreak: events.recentWinStreak,
     lossStreak: events.recentLossStreak,
     cleanSheetStreak: events.recentCleanSheetStreak,
     unbeatenStreak: events.recentUnbeatenStreak,
-    next: next ? { kind: 'league', isLateRound: false, ...next } : null,
+    next: next ? { kind: 'league', isLateRound: false, label: `리그 ${state.round + 1}R`, ...next } : null,
     isStoryMode: false,
   };
 }
@@ -1681,6 +1684,8 @@ function stepEvents(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostSta
       lastMatchMomPlayerId: last?.momPlayerId ?? null,
       lastMatchRatings: ratings,
       isAllowed: (t) => !MP_EXCLUDED_EVENT_IDS.has(t.id) && (context ? isManagerEventAllowed(t, context) : true),
+      pickVariantId: (t, target) => (context ? resolveManagerEventVariantId(t, context, target) : undefined),
+      nextMatchLabel: formatNextMatchLabel(context?.next ?? null),
       rng,
     });
     if (!picked) continue;
@@ -2284,6 +2289,20 @@ export function rejectMpLeagueOffer(
   };
 }
 
+/** The counter still asks for exactly what the club offered (extra cash only makes it better for them). */
+export function keepsOfferTerms(
+  offer: Pick<IncomingTradeOffer, 'aiOffersPlayers' | 'userRequestedPlayers'>,
+  counter: { sentIds: string[]; targetIds: string[]; fillerIds: string[] },
+): boolean {
+  const same = (ids: string[], players: Player[]) =>
+    ids.length === players.length && players.every((p) => ids.includes(p.id));
+  return (
+    counter.fillerIds.length === 0 &&
+    same(counter.sentIds, offer.userRequestedPlayers) &&
+    same(counter.targetIds, offer.aiOffersPlayers)
+  );
+}
+
 /**
  * Accepts an incoming offer as-is or evaluates & executes a counter-offer
  * (supports both legacy 1:1 `sendPlayerId` and original NBA-style multi-player package counter-offers).
@@ -2417,7 +2436,7 @@ export function submitMpLeagueTrade(params: {
   }
 
   let probability = 100;
-  if (isCounter) {
+  if (isCounter && !keepsOfferTerms(offer, { sentIds, targetIds, fillerIds })) {
     const evaluation = evaluateTradePackage({
       userSentPlayers: sentPlayers,
       aiTargetPlayers: targetPlayers,
@@ -3260,7 +3279,7 @@ function toCastMatch(
     )
     .map((e) => ({
       minute: e.minute,
-      teamId: e.teamId,
+      teamId: displayTeamIdForEvent(e, result.homeTeamId, result.awayTeamId),
       kind:
         e.type === 'goal'
           ? ('goal' as const)

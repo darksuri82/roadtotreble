@@ -53,7 +53,7 @@ export function MonthlyAwardsHistoryCard({
                   <button
                     type="button"
                     onClick={() => onSelectPlayer(rec.potm.playerId)}
-                    className={`truncate font-extrabold hover:underline cursor-pointer ${
+                    className={`tap-pad truncate font-extrabold hover:underline cursor-pointer ${
                       rec.potm.isUserPlayer ? 'text-emerald-300' : 'text-white'
                     }`}
                   >
@@ -83,7 +83,7 @@ export function MonthlyAwardsHistoryCard({
                   이달의 감독
                 </span>
                 <span
-                  className={`truncate font-bold ${
+                  className={`min-w-0 break-keep font-bold leading-tight ${
                     rec.motm.isUserTeam ? 'text-emerald-300' : 'text-slate-300'
                   }`}
                 >

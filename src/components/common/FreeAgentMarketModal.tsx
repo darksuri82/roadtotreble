@@ -811,7 +811,7 @@ export function FreeAgentMarketModal({
               <button
                 type="button"
                 onClick={() => setInspectedPlayer(player)}
-                className="text-[13px] font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+                className="tap-pad text-[13px] font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
               >
                 {player.name}
               </button>
@@ -1373,7 +1373,7 @@ export function FreeAgentMarketModal({
                         : 'border border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    {f.label} <span className="opacity-65">{cnt}</span>
+                    {f.label} <span className="tabular-nums">{cnt}</span>
                   </button>
                 );
               })}

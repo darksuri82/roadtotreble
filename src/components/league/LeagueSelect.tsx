@@ -1,12 +1,14 @@
 import { ArrowLeftRight, ArrowRight, Zap } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { FORMATION_LIST } from '../../data/formations';
+import { FORMATION_LIST, formatFormationShort } from '../../data/formations';
 import { getBoardTarget } from '../../engine/clubTierEngine';
 import { getWeakestClub, LEAGUES } from '../../engine/dataLoader';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -75,27 +77,27 @@ export function LeagueSelect() {
           <ActiveProfileChip />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs tabular-nums whitespace-nowrap">
           <div>
-            <span className="text-slate-400">OVR</span>{' '}
+            <span className="text-slate-400">선발 OVR</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.ovr}
+              {formatDecimal1(starterAverageOvr(state.starters))}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">ATT</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.att}
+              {formatDecimal1(ratings.effectiveAtt)}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">MID</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.mid}
+              {formatDecimal1(ratings.effectiveMid)}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">DEF</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.def}
+              {formatDecimal1(ratings.effectiveDef)}
             </strong>
           </div>
           <span className="h-4 w-px bg-line-strong" />
@@ -231,11 +233,7 @@ export function LeagueSelect() {
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                     }`}
                   >
-                    {f.id === '4-4-2-diamond'
-                      ? '4-4-2◇'
-                      : f.id === '3-5-2-dm'
-                        ? '3-5-2 DM'
-                        : f.id}
+                    {formatFormationShort(f.id)}
                   </button>
                 ))}
               </div>
@@ -290,6 +288,7 @@ export function LeagueSelect() {
             onSlotClick={handleSlotClick}
             showBench
             showChemBreakdown
+            compact
           />
         </div>
       </div>

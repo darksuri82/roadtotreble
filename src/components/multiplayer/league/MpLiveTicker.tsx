@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import type { SquadsByClubId } from '../../../engine/playerArtIdentity';
 import type { Club, PenaltyKickLog } from '../../../types/league';
 import type { MpCastLive, MpCastMatch, MpLeagueHuman } from '../../../types/mpLeague';
 import { JerseySvg } from '../../common/JerseySvg';
@@ -29,6 +30,8 @@ interface MpLiveTickerProps {
   onDone: (key: string) => void;
   /** When true (UCL only), render broadcast SVG penalty shootout visual instead of plain O/X board. */
   useUclPkVisual?: boolean;
+  /** squads by club id, for the shoot-out picture */
+  squads?: SquadsByClubId;
 }
 
 const FEED_TONE: Record<string, string> = {
@@ -42,6 +45,7 @@ const FEED_TAG: Record<string, string> = {
   goal: '골',
   save: '선방',
   chance: '찬스',
+  tactic: '전술',
   var: 'VAR',
 };
 
@@ -73,6 +77,8 @@ export interface LiveTickerMatchCardProps {
   alwaysShowFeed?: boolean;
   /** When true (UCL only), render broadcast SVG penalty shootout visual instead of plain O/X board. */
   useUclPkVisual?: boolean;
+  /** squads by club id, for the shoot-out picture */
+  squads?: SquadsByClubId;
 }
 
 export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
@@ -87,6 +93,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
   initialRatio,
   alwaysShowFeed = false,
   useUclPkVisual = false,
+  squads,
 }: LiveTickerMatchCardProps) {
   const maxMin = endMinuteOfCastMatch(match);
   const pkKicks: PenaltyKickLog[] = match.penalties?.kicks ?? [];
@@ -192,7 +199,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
           </div>
           {friend && (
             <div className={`truncate text-[10px] font-bold ${isMySide ? 'text-emerald-300' : 'text-slate-400'}`}>
-              {isMySide ? '나' : friend.nickname}
+              {isMySide ? '내 팀' : friend.nickname}
             </div>
           )}
         </div>
@@ -329,6 +336,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
             myClubId={myClubId}
             inProgress={pkInProgress}
             variant="compact"
+            squads={squads}
           />
         ) : (
         <div className="mt-2 rounded-md border border-amber-400/30 bg-canvas px-2 py-1.5 space-y-1.5">
@@ -351,12 +359,12 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
               {[
                 {
                   teamId: match.homeTeamId,
-                  shortName: home?.shortName ?? 'HOME',
+                  shortName: home?.shortName ?? '홈',
                   kicks: homeKicks,
                 },
                 {
                   teamId: match.awayTeamId,
-                  shortName: away?.shortName ?? 'AWAY',
+                  shortName: away?.shortName ?? '원정',
                   kicks: awayKicks,
                 },
               ].map((row) => (
@@ -383,7 +391,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
                           <span
                             key={idx}
                             title={`${kick.round}번 키커 ${kick.kickerName} (${kick.scored ? '성공' : '실축'})`}
-                            className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black transition-transform ${
+                            className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] leading-none font-black transition-transform ${
                               kick.scored
                                 ? 'bg-emerald-400 text-slate-950'
                                 : 'bg-rose-500/85 text-white'
@@ -449,19 +457,23 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
       {feedItem && (
         <div
           key={`${feedItem.minute}-${feedItem.kind}-${feedItem.text}`}
-          className={`scoreboard-feed-in mt-1.5 flex items-center gap-1 truncate text-[10px] font-bold ${FEED_TONE[feedItem.kind] ?? 'text-slate-300'}`}
+          // v12.91 two lines of a fixed height: a goal line names the scorer near its end, and the card never jumps
+          className={`scoreboard-feed-in mt-1.5 h-9 text-[11px] font-bold ${FEED_TONE[feedItem.kind] ?? 'text-slate-300'}`}
         >
-          <span className="shrink-0 font-mono tabular-nums text-slate-500">
-            {feedItem.minute}&apos;
-          </span>
-          <span
-            className={`shrink-0 rounded border px-1 py-px text-[10px] font-extrabold ${
-              FEED_TAG_STYLE[feedItem.kind] ?? 'bg-raised text-slate-300 border-line-strong'
-            }`}
-          >
-            {FEED_TAG[feedItem.kind] ?? feedItem.kind}
-          </span>
-          <span className="truncate">{feedItem.text}</span>
+          <p className="line-clamp-2 break-keep leading-[18px]" title={feedItem.text}>
+            <span className="mr-1 font-mono tabular-nums text-slate-500">
+              {feedItem.minute}&apos;
+            </span>
+            <span
+              className={`mr-1 rounded border px-1 text-[10px] font-extrabold ${
+                FEED_TAG_STYLE[feedItem.kind] ?? 'bg-raised text-slate-300 border-line-strong'
+              }`}
+            >
+              {FEED_TAG[feedItem.kind] ?? feedItem.kind}
+            </span>
+            {/* the assist stays in the match record: here the scorer must fit in the two lines */}
+            {feedItem.text.replace(/ \(도움: [^)]*\)$/, '')}
+          </p>
         </div>
       )}
 
@@ -500,6 +512,7 @@ const TickerInner = memo(function TickerInner({
   durationMs,
   onDone,
   useUclPkVisual = false,
+  squads,
 }: MpLiveTickerProps) {
   const alreadyPlayed = playedKeys.has(ticker.key);
   const needsReplay = ticker.matches.some((m) => !m.instant);
@@ -710,6 +723,7 @@ const TickerInner = memo(function TickerInner({
           humanByClub={humanByClub}
           myClubId={myClubId}
           useUclPkVisual={useUclPkVisual}
+          squads={squads}
           barRef={(el) => {
             if (el) barElsRef.current.set(m.key, el);
             else barElsRef.current.delete(m.key);

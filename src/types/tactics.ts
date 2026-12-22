@@ -301,7 +301,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   regista: {
     id: 'regista',
     name: '딥라잉 조율사',
-    shortName: '레지스타',
+    shortName: '조율사',
     lineGroup: 'MF',
     allowedSubPositions: ['CDM', 'CM'],
     keyStats: ['pas', 'dri'],
@@ -328,7 +328,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   },
   mezzala: {
     id: 'mezzala',
-    name: '하프스페이스 침투 8번',
+    name: '메찰라',
     shortName: '메찰라',
     lineGroup: 'MF',
     allowedSubPositions: ['CM', 'CAM', 'LM', 'RM'],
@@ -388,7 +388,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   inverted_fb: {
     id: 'inverted_fb',
     name: '인버티드 풀백',
-    shortName: '인버티드 FB',
+    shortName: '인버티드 풀백',
     lineGroup: 'DF',
     allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
     keyStats: ['pas', 'def'],
@@ -401,7 +401,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   },
   ball_playing_cb: {
     id: 'ball_playing_cb',
-    name: '볼플레잉 CB',
+    name: '빌드업 CB',
     shortName: '빌드업 CB',
     lineGroup: 'DF',
     allowedSubPositions: ['CB'],
@@ -431,7 +431,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   tuck_in_fb: {
     id: 'tuck_in_fb',
     name: '턱인 풀백',
-    shortName: '턱인 FB',
+    shortName: '턱인 풀백',
     lineGroup: 'DF',
     allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
     keyStats: ['def', 'pac'],

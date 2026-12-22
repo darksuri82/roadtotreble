@@ -30,7 +30,9 @@ import type {
   FormationId,
   ManagerTraitId,
   OtherLeagueSeasonState,
+  SeededBargainHint,
   SeededMegaOfferHint,
+  SeasonState,
 } from '../types/game';
 import type {
   Club,
@@ -786,6 +788,7 @@ export function computeOffseasonFinanceSummary(params: {
       baseSponsorM,
       boardReview,
       upkeepSupportM,
+      ...(tierContext.debtM > 0 ? { debtBeforeM: Math.round(tierContext.debtM) } : {}),
       debtCarriedM: Math.max(0, -balance),
     };
   }
@@ -944,6 +947,8 @@ export function generateBigClubCashBids(params: {
   seededSummerHint?: SeededMegaOfferHint | null;
   /** v12.80.0: players whose contracts are up this summer (bids are cut by the expiring-contract discount) */
   expiringPlayerIds?: ReadonlySet<string>;
+  /** v12.91.0: those the late-season news already named as running out of contract (their rumour gave no figure) */
+  announcedExpiringIds?: ReadonlySet<string>;
   rng?: () => number;
 }): OffseasonBigClubBid[] {
   const rng = params.rng ?? Math.random;
@@ -1040,7 +1045,13 @@ export function generateBigClubCashBids(params: {
     if (seededPlayer && seededBuyer) {
       usedBuyerIds.add(seededBuyer.club.id);
       usedPlayerIds.add(seededPlayer.id);
-      const { baseM, tag } = rollBidBase(seededPlayer);
+      const rolled = rollBidBase(seededPlayer);
+      // v12.91.0: the rumour named a premium over the market value, so an expiring contract does not cut it.
+      // Only a player already announced as running out of contract (no figure in the news) is discounted.
+      const { baseM, tag } =
+        rolled.tag.contractExpiringDiscountPct && !params.announcedExpiringIds?.has(seededPlayer.id)
+          ? { baseM: marketValueOf(seededPlayer), tag: { contractExpirySplash: true } }
+          : rolled;
       const offerCashM = Math.max(
         25,
         Math.round(baseM * (1 + Math.max(15, seeded.premiumPct) / 100)),
@@ -1078,7 +1089,7 @@ export function generateBigClubCashBids(params: {
     const st = params.combinedStats[target.id];
 
     const pitch = tag.contractExpirySplash
-      ? `${josa(picked.club.name, '이/가')} 계약 만료를 앞둔 ${target.name}에게 몸값 그대로 €${offerCashM}M을 제안했습니다.`
+      ? `${josa(picked.club.name, '이/가')} 계약 만료를 앞둔 ${target.name}에게 €${offerCashM}M을 제안했습니다.`
       : target.awakening
       ? `각성한 ${josa(target.name, '을/를')} 눈여겨본 ${josa(picked.club.name, '이/가')} €${offerCashM}M을 불렀습니다.`
       : st && st.avgRating >= 7.25
@@ -1099,6 +1110,45 @@ export function generateBigClubCashBids(params: {
   }
 
   return bids;
+}
+
+/** The bid sentence with the price now on the table (a price talk can move it after the bid was written). */
+export function summerBidPitch(bid: Pick<OffseasonBigClubBid, 'pitch' | 'offerCashM'>): string {
+  return bid.pitch.replace('몸값 그대로 ', '').replace(/€\d+M/, `€${bid.offerCashM}M`);
+}
+
+/** How far a bid sits from the market value, e.g. "34% 높음"; empty when they match. */
+export function bidVsMarketLabel(bid: Pick<OffseasonBigClubBid, 'offerCashM' | 'marketValueM'>): string {
+  if (bid.marketValueM <= 0) return '';
+  const pct = Math.round((bid.offerCashM / bid.marketValueM - 1) * 100);
+  return pct === 0 ? '' : `${Math.abs(pct)}% ${pct > 0 ? '높음' : '낮음'}`;
+}
+
+/** The ordinary gate: the ticket total minus every line shown beside it, so the lines add up to the total. */
+export function shownBaseGateM(md: MatchdayRevenueBreakdown): number {
+  return (
+    md.totalMatchdayRevenueM -
+    md.bigMatchBonusM -
+    md.attackEntertainmentBonusM -
+    md.starPowerBonusM -
+    md.commercialTicketDeltaM -
+    md.squadIdentityPenaltyM
+  );
+}
+
+/** The upkeep before any discount, so the discount lines under it add up to the final amount. */
+export function grossSquadUpkeepM(
+  finance: Pick<
+    OffseasonFinanceSummary,
+    'finalSquadUpkeepM' | 'awakeningUpkeepDiscountM' | 'homegrownUpkeepSavedM' | 'upkeepSupportM'
+  >,
+): number {
+  return (
+    finance.finalSquadUpkeepM +
+    finance.awakeningUpkeepDiscountM +
+    (finance.homegrownUpkeepSavedM ?? 0) +
+    (finance.upkeepSupportM ?? 0)
+  );
 }
 
 const LEAGUE_KOREAN_SHORT: Record<LeagueId, string> = {
@@ -1977,8 +2027,11 @@ export function buildExpiringContractsList(params: {
   prevSeasonSignedIds?: readonly string[];
   awardWinnerIds?: readonly string[];
   totalTeamMatches?: number;
+  /** v12.91.0: announced in the news late in the season — they are on the list whatever the last rounds changed */
+  announcedIds?: readonly string[];
 }): OffseasonExpiringContractItem[] {
   const {
+    announcedIds = [],
     squad,
     combinedStats,
     youthGraduateIds = [],
@@ -2160,7 +2213,75 @@ export function buildExpiringContractsList(params: {
     }
   }
 
+  // v12.91.0: what the news said comes true. An announced player takes the place of the last one nobody was told about.
+  const announced = new Set(announcedIds);
+  for (const p of valid) {
+    if (!announced.has(p.id) || usedIds.has(p.id) || p.isLegend) continue;
+    if (p.position === 'GK' && gkCount <= 1) continue;
+    if (p.isRetiringThisSeason || isPlayerRetiringLocked(p)) continue;
+    if (isHomegrownPlayer(p) && p.ovr <= HOMEGROWN_FREE_UPKEEP_MAX_OVR) continue;
+    const replaceIdx = items.findLastIndex(
+      (it) => it.reasonType !== 'classic_special' && !announced.has(it.player.id),
+    );
+    if (replaceIdx !== -1) items.splice(replaceIdx, 1);
+    else if (activeAdded >= MAX_ACTIVE_EXPIRING) break;
+    else activeAdded += 1;
+    const loyalty = p.awakening ? 30 : 0;
+    pushItem(
+      p,
+      signedSet.has(p.id) ? 'midseason_signing' : 'core_ace',
+      `${signedSet.has(p.id) ? '이적생 계약 만료' : p.ovr >= 86 ? '에이스 · 인상 요구' : '재계약 협상'}${loyalty > 0 ? ' · 충성도 -30%' : ''}`,
+      loyalty,
+      0,
+    );
+  }
+
   return items;
+}
+
+/** Everyone signed for cash, on trade or free during the season */
+export function collectSeasonSignedIds(season: Pick<SeasonState, 'transferMarket'>): string[] {
+  return Array.from(
+    new Set([
+      ...(season.transferMarket.history ?? []).map((h) => h.inPlayer.id),
+      ...(season.transferMarket.tradeHistory ?? []).flatMap((t) => t.receivedPlayers.map((p) => p.id)),
+    ]),
+  );
+}
+
+/** The final ten rounds or so, when the papers start on expiring contracts */
+export function isContractNewsRound(round: number, totalRounds: number): boolean {
+  return round >= Math.max(24, totalRounds - 10);
+}
+
+/**
+ * v12.91.0: settles, late in the season, whose contracts run out this summer. The news writes about these players
+ * and the offseason opens with them. Only players who cannot drop off the list over the summer are named
+ * (nobody near retirement, nobody a small OVR loss would exempt).
+ */
+export function settleExpiringContractIds(params: {
+  season: Pick<SeasonState, 'transferMarket' | 'allPlayerStats' | 'totalRounds'>;
+  starters: readonly (Player | null)[];
+  bench: readonly (Player | null)[];
+  youthGraduateIds?: readonly string[];
+}): string[] {
+  const { season, starters, bench, youthGraduateIds = [] } = params;
+  const squad = [...starters, ...bench];
+  return buildExpiringContractsList({
+    squad,
+    combinedStats: season.allPlayerStats ?? {},
+    youthGraduateIds,
+    prevSeasonSignedIds: collectSeasonSignedIds(season),
+    totalTeamMatches: season.totalRounds,
+  })
+    .map((it) => it.player)
+    .filter((p) => {
+      if (p.isLegend) return true;
+      if (p.isLoanedIn || getPlayerAge(p) > 32) return false;
+      const isHomegrown = Boolean(p.isHomegrownYouth || p.isYouthAcademy || youthGraduateIds.includes(p.id));
+      return p.ovr >= (isHomegrown ? HOMEGROWN_FREE_UPKEEP_MAX_OVR + 2 : 82);
+    })
+    .map((p) => p.id);
 }
 
 /**
@@ -2493,6 +2614,38 @@ export function generateSummerBosmanPool(params: {
  * - Strictly selects core aces from bottom-3 clubs in final standings with NFS unlocked!
  * - Fixed buyout cash guarantees 100% selling-club acceptance, paired with 55~70% big-club hijack competition.
  */
+/**
+ * v12.91.0: the buyout the season-end news names, worked out from the final table. The offseason works out
+ * the same one before the clubs change and keeps it, so the player and the fee in the article are the ones on sale.
+ */
+export function findAnnouncedBuyout(params: {
+  season: Pick<
+    SeasonState,
+    'leagueId' | 'clubs' | 'standings' | 'aiRosters' | 'otherLeagues' | 'upcomingTransferHints'
+  >;
+  ownedPlayerIds: ReadonlySet<string>;
+}): RelegationBuyoutTarget | null {
+  const { season, ownedPlayerIds } = params;
+  return (
+    generateRelegationBuyoutPool({
+      userLeagueId: season.leagueId,
+      userLeagueClubs: season.clubs,
+      userLeagueStandings: season.standings,
+      userAiRosters: season.aiRosters ?? {},
+      otherLeagues: season.otherLeagues ?? {},
+      excludedPlayerIds: new Set([...ownedPlayerIds, ...getAnnouncedSummerBargains(season).map((b) => b.playerId)]),
+      rng: () => 0.42,
+    })[0] ?? null
+  );
+}
+
+/** v12.91.0: the summer bargains the late-season news announced */
+export function getAnnouncedSummerBargains(
+  season: Pick<SeasonState, 'upcomingTransferHints'>,
+): SeededBargainHint[] {
+  return season.upcomingTransferHints?.windowType === 'summer' ? season.upcomingTransferHints.seededBargains : [];
+}
+
 export function generateRelegationBuyoutPool(params: {
   userLeagueId: LeagueId;
   userLeagueClubs: Club[];
@@ -2500,9 +2653,12 @@ export function generateRelegationBuyoutPool(params: {
   userAiRosters: Record<string, Player[]>;
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
   excludedPlayerIds: ReadonlySet<string>;
+  /** v12.91.0: already named in the news with this fee — listed first and at that price */
+  announced?: { playerId: string; clubId: string; buyoutFeeM: number } | null;
   rng?: () => number;
 }): RelegationBuyoutTarget[] {
   const {
+    announced = null,
     userLeagueId,
     userLeagueClubs,
     userLeagueStandings,
@@ -2535,15 +2691,21 @@ export function generateRelegationBuyoutPool(params: {
       const club = clubMap.get(row.teamId);
       if (!club) continue;
       const roster = rosters[club.id] ?? [];
-      const best = [...roster]
-        .filter(
-          (p) =>
-            !p.isLegend &&
-            !excludedPlayerIds.has(p.id) &&
-            !isPlayerRetiringLocked(p) &&
-            p.ovr >= 79,
-        )
-        .sort((a, b) => b.ovr - a.ovr)[0];
+      const announcedHere =
+        announced?.clubId === club.id
+          ? roster.find((p) => p.id === announced.playerId && !excludedPlayerIds.has(p.id))
+          : undefined;
+      const best =
+        announcedHere ??
+        [...roster]
+          .filter(
+            (p) =>
+              !p.isLegend &&
+              !excludedPlayerIds.has(p.id) &&
+              !isPlayerRetiringLocked(p) &&
+              p.ovr >= 79,
+          )
+          .sort((a, b) => b.ovr - a.ovr)[0];
       if (best) {
         candidates.push({
           player: best,
@@ -2565,11 +2727,18 @@ export function generateRelegationBuyoutPool(params: {
     scanLeague(lid, bg.clubs, bg.standings, bg.aiRosters ?? {});
   }
 
-  candidates.sort((a, b) => b.player.ovr - a.player.ovr);
+  const isAnnounced = (p: Player) => p.id === announced?.playerId;
+  candidates.sort(
+    (a, b) =>
+      Number(isAnnounced(b.player)) - Number(isAnnounced(a.player)) || b.player.ovr - a.player.ovr,
+  );
   const picked = candidates.slice(0, 3);
   return picked.map((entry, idx) => {
     const mv = computePlayerMarketValueM(entry.player);
-    const buyoutFeeM = Math.max(16, Math.round(mv * (0.72 + (idx % 2) * 0.05)));
+    const buyoutFeeM =
+      announced && isAnnounced(entry.player)
+        ? announced.buyoutFeeM
+        : Math.max(16, Math.round(mv * (0.72 + (idx % 2) * 0.05)));
     const hijackChancePct = 55 + Math.floor(rng() * 16); // 55..70%
     const leagueMeta = getLeagueById(entry.leagueId);
     return {

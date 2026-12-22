@@ -1,5 +1,5 @@
 import { getClubManager } from '../data/aiManagers';
-import { FORMATIONS } from '../data/formations';
+import { FORMATIONS, formatFormationShort } from '../data/formations';
 import {
   evaluateManagerPlayerSynergy,
   evaluateManagerTeamEffect,
@@ -68,6 +68,9 @@ import {
   type PlayerShareModifier,
   type SetPieceKind,
 } from './playerRoleTacticsEngine';
+import { extraTimeClosingLine } from './matchScoreLines';
+import { leaveMinutes, settleEventSubjects, settleShootoutKickers } from './matchSubjects';
+import type { SubjectSide } from './matchSubjects';
 import { getPrimaryPosition } from './positionEngine';
 import {
   getDevCoachPlayerBonus,
@@ -427,7 +430,7 @@ export function evaluateManMarkSuitability(
   if (defStat >= 84) reasons.unshift(`수비 ${defStat}`);
   if (pacStat >= 84) reasons.push(`속도 ${pacStat}`);
   if (phyStat >= 84 && reasons.length < 3) reasons.push(`피지컬 ${phyStat}`);
-  if (staminaStat >= 84 && reasons.length < 3) reasons.push(`체력 ${staminaStat}`);
+  if (staminaStat >= 84 && reasons.length < 3) reasons.push(`스태미나 ${staminaStat}`);
   if (bestRoleWeight >= 4.5 && reasons.length < 3) reasons.push('전담 포지션');
 
   const tier: ManMarkSuitabilityResult['tier'] =
@@ -1986,7 +1989,7 @@ function resolveMatchStrengths(params: {
           awayPreMatchCounter.responseLevelLabel === '없음'
             ? '맞춤 대응'
             : awayPreMatchCounter.responseLevelLabel,
-        headline: `[전술 파훼 발동] ${formatManagerTitle(awayManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
+        headline: `상대가 전술을 읽었습니다 · ${formatManagerTitle(awayManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
       };
     } else if (homePreMatchCounter?.overrideAiTactic && homeManager) {
       const orig = homeClub.defaultTactic;
@@ -2009,7 +2012,7 @@ function resolveMatchStrengths(params: {
           homePreMatchCounter.responseLevelLabel === '없음'
             ? '맞춤 대응'
             : homePreMatchCounter.responseLevelLabel,
-        headline: `[전술 파훼 발동] ${formatManagerTitle(homeManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
+        headline: `상대가 전술을 읽었습니다 · ${formatManagerTitle(homeManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
       };
     }
   }
@@ -3799,7 +3802,7 @@ export function simulateFirstHalf(params: {
       teamShortName: homeClub.shortName,
       teamColor: homeClub.primaryColor,
       isUserTeam: isHomeUser,
-      description: `휘슬! ${homeClub.name} (${resolved.homeFormation} · ${TACTICS[resolved.homeTactic].shortName}) vs ${awayClub.name} (${resolved.awayFormation} · ${TACTICS[resolved.awayTactic].shortName}) 킥오프!`,
+      description: `휘슬! ${homeClub.name} (${formatFormationShort(resolved.homeFormation)} · ${TACTICS[resolved.homeTactic].shortName}) vs ${awayClub.name} (${formatFormationShort(resolved.awayFormation)} · ${TACTICS[resolved.awayTactic].shortName}) 킥오프!`,
     },
     ...(resolved.aiPreMatchCounter
       ? [
@@ -4149,6 +4152,13 @@ export function simulateSecondHalf(params: {
     userContext.tactic !== halftime.userTacticAtKickoff ||
     userContext.formation !== halftime.userFormationAtKickoff ||
     totalSubsMade > 0;
+  // v12.91 what the record calls a half-time change: a new tactic or shape, or a man changed at the break
+  // (the coach's automatic second-half subs are not one). The strength above keeps its old reading.
+  const changedAtHalftime =
+    userContext.tactic !== halftime.userTacticAtKickoff ||
+    userContext.formation !== halftime.userFormationAtKickoff ||
+    halftime.halftimeSubsMade > 0 ||
+    htSubIds.length > 0;
 
   const oppTotalSubsMade =
     (opponentUserContext?.halftimeSubsMade ?? 0) + oppAutoSubs.length;
@@ -4160,6 +4170,16 @@ export function simulateSecondHalf(params: {
           oppTotalSubsMade > 0,
       )
     : false;
+
+  const oppChangedAtHalftime =
+    oppHalftimeAdjusted &&
+    Boolean(
+      opponentUserContext?.halftimeAdjusted ||
+        opponentUserContext?.tactic !== (isHomeUser ? halftime.awayTactic : halftime.homeTactic) ||
+        opponentUserContext?.formation !== (isHomeUser ? halftime.awayFormation : halftime.homeFormation) ||
+        (opponentUserContext?.halftimeSubsMade ?? 0) > 0 ||
+        opponentHalftimeSubs.length > 0,
+    );
 
   const homeRoster2nd = isHomeUser ? effectiveUserEndingRoster : effectiveOppEndingRoster;
   const awayRoster2nd = isAwayUser ? effectiveUserEndingRoster : effectiveOppEndingRoster;
@@ -4241,7 +4261,7 @@ export function simulateSecondHalf(params: {
 
   const secondHalfEvents: MatchEvent[] = [];
 
-  if (halftimeAdjusted) {
+  if (changedAtHalftime) {
     secondHalfEvents.push({
       minute: 46,
       half: 2,
@@ -4250,11 +4270,11 @@ export function simulateSecondHalf(params: {
       teamShortName: userClub.shortName,
       teamColor: userClub.primaryColor,
       isUserTeam: true,
-      description: `하프타임 전술 지시 (${userContext.formation} · ${TACTICS[userContext.tactic].name}${halftime.halftimeSubsMade > 0 ? ` · 교체 ${halftime.halftimeSubsMade}명` : ''})`,
+      description: `하프타임 전술 지시 (${formatFormationShort(userContext.formation)} · ${TACTICS[userContext.tactic].shortName}${halftime.halftimeSubsMade > 0 ? ` · 교체 ${halftime.halftimeSubsMade}명` : ''})`,
     });
   }
 
-  if (opponentUserContext && oppHalftimeAdjusted) {
+  if (opponentUserContext && oppChangedAtHalftime) {
     const oppSubsCount = Math.max(
       opponentUserContext.halftimeSubsMade ?? 0,
       opponentHalftimeSubs.length,
@@ -4267,7 +4287,7 @@ export function simulateSecondHalf(params: {
       teamShortName: oppClub.shortName,
       teamColor: oppClub.primaryColor,
       isUserTeam: false,
-      description: `하프타임 전술 지시 (${opponentUserContext.formation} · ${TACTICS[opponentUserContext.tactic].name}${oppSubsCount > 0 ? ` · 교체 ${oppSubsCount}명` : ''})`,
+      description: `하프타임 전술 지시 (${formatFormationShort(opponentUserContext.formation)} · ${TACTICS[opponentUserContext.tactic].shortName}${oppSubsCount > 0 ? ` · 교체 ${oppSubsCount}명` : ''})`,
     });
     for (const s of opponentHalftimeSubs) {
       secondHalfEvents.push({
@@ -4467,6 +4487,24 @@ export function simulateSecondHalf(params: {
     },
   );
 
+  const oppSquad2nd = [
+    ...oppFullRoster,
+    ...(opponentUserContext?.bench ?? []),
+    ...(opponentUserContext?.firstHalfStarters ?? []),
+    ...(aiHalftimeAdjustment?.updatedBench ?? []),
+  ];
+  settleEventSubjects({
+    events: secondHalfEvents,
+    told: halftime.firstHalfEvents,
+    sides: [
+      {
+        teamId: userContext.userClubId,
+        lineup: userContext.starters,
+        squad: [...(userContext.bench ?? []), ...(userContext.firstHalfStarters ?? [])],
+      },
+      { teamId: oppClub.id, lineup: effectiveOppRoster2nd, squad: oppSquad2nd },
+    ],
+  });
   reconcileRedCardsInPlace(secondHalfEvents);
   secondHalfEvents.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
@@ -4539,7 +4577,7 @@ export function simulateSecondHalf(params: {
     awayFormation: resolved.awayFormation,
     homeTacticBonus: resolved.home.tacticBonus,
     awayTacticBonus: resolved.away.tacticBonus,
-    halftimeAdjusted,
+    halftimeAdjusted: changedAtHalftime,
     ...(halftime.aiPreMatchCounter
       ? { aiPreMatchCounter: halftime.aiPreMatchCounter }
       : {}),
@@ -4818,9 +4856,30 @@ export function resimulateRemainingSecondHalf(params: {
   const totalHomeXg = Math.round((elapsedHomeXg + remHomeXg) * 100) / 100;
   const totalAwayXg = Math.round((elapsedAwayXg + remAwayXg) * 100) / 100;
 
-  const allEvents: MatchEvent[] = [
-    ...keptEvents,
-    ...subLogs,
+  // a booking drawn for the rest of the half never lands in a minute already played
+  for (const ev of remEvents) {
+    if ((ev.type === 'yellow' || ev.type === 'red') && ev.minute <= safeFrom) ev.minute = Math.min(90, safeFrom + 1);
+  }
+  const told = [...keptEvents, ...subLogs];
+  settleEventSubjects({
+    events: remEvents,
+    told,
+    ratings: currentResult.playerRatings,
+    sides: [
+      {
+        teamId: homeClub.id,
+        lineup: homeRoster,
+        squad: matchSquadOf(isHomeUser ? userContext : opponentUserContext, isHomeUser ? null : currentResult),
+      },
+      {
+        teamId: awayClub.id,
+        lineup: awayRoster,
+        squad: matchSquadOf(isAwayUser ? userContext : opponentUserContext, isAwayUser ? null : currentResult),
+      },
+    ],
+  });
+
+  const newEvents: MatchEvent[] = [
     ...remEvents,
     {
       minute: 90,
@@ -4831,17 +4890,15 @@ export function resimulateRemainingSecondHalf(params: {
     },
   ];
 
-  reconcileRedCardsInPlace(allEvents, safeFrom);
-  allEvents.sort((a, b) => {
+  reconcileRedCardsInPlace(newEvents, safeFrom);
+  newEvents.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
-    if (a.type === 'kickoff') return -1;
-    if (b.type === 'kickoff') return 1;
-    if (a.type === 'sub' && b.type !== 'sub') return -1;
-    if (b.type === 'sub' && a.type !== 'sub') return 1;
     if (a.type === 'fulltime') return 1;
     if (b.type === 'fulltime') return -1;
     return 0;
   });
+  // what was already shown keeps its order, the change made now follows it, the rest comes after
+  const allEvents: MatchEvent[] = [...told, ...newEvents];
 
   // v12.88 the other side is rated as the XI it ended with (a club's half-time changes kept from the 2nd half)
   const resimOppRoster = isHomeUser ? awayRoster : homeRoster;
@@ -4951,7 +5008,8 @@ export function resimulateRemainingSecondHalf(params: {
       resimAwayShots,
       Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.05 + 0.6)),
     ),
-    halftimeAdjusted: true,
+    // a change made at 60' is not a half-time change: the flag set at the break stays
+    secondHalfAdjusted: true,
     halftimeHomeGoals: halftime.homeGoals,
     halftimeAwayGoals: halftime.awayGoals,
     events: allEvents,
@@ -5330,6 +5388,24 @@ export function resimulateRemainingExtraTime(params: {
   const homeEtGoals = Math.max(0, totalHomeGoals - homeGoals90);
   const awayEtGoals = Math.max(0, totalAwayGoals - awayGoals90);
 
+  const etSides = [
+    {
+      teamId: homeClub.id,
+      lineup: homeRoster,
+      squad: matchSquadOf(isHomeUser ? userContext : undefined, isHomeUser ? null : currentResult),
+    },
+    {
+      teamId: awayClub.id,
+      lineup: awayRoster,
+      squad: matchSquadOf(isAwayUser ? userContext : undefined, isAwayUser ? null : currentResult),
+    },
+  ];
+  settleEventSubjects({
+    events: remEvents,
+    told: keptEvents,
+    sides: etSides,
+    ratings: currentResult.playerRatings,
+  });
   const allEvents = [...keptEvents, ...remEvents];
   allEvents.sort((a, b) => a.minute - b.minute);
   const etEvents = allEvents.filter((e) => e.minute > 90 && e.type !== 'fulltime');
@@ -5360,7 +5436,10 @@ export function resimulateRemainingExtraTime(params: {
         awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
         rng,
       });
-      penalties = pkRes;
+      penalties = {
+        ...pkRes,
+        kicks: settleShootoutKickers(pkRes.kicks, allEvents, etSides, currentResult.playerRatings),
+      };
       winnerTeamId = pkRes.winnerTeamId;
     }
     allEvents.push({
@@ -5368,7 +5447,16 @@ export function resimulateRemainingExtraTime(params: {
       half: 2,
       type: 'fulltime',
       teamId: homeClub.id,
-      description: `연장 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName}.`,
+      description: extraTimeClosingLine({
+        homeClub,
+        awayClub,
+        homeGoals: totalHomeGoals,
+        awayGoals: totalAwayGoals,
+        aggHomeBefore: halftime.aggHomeBeforeMatch,
+        aggAwayBefore: halftime.aggAwayBeforeMatch,
+        winnerTeamId,
+        penalties,
+      }),
     });
   }
 
@@ -5687,6 +5775,21 @@ export function simulateMatch(
       rng,
     });
     events.push(...discipline1, ...discipline2);
+    settleEventSubjects({
+      events,
+      sides: [
+        {
+          teamId: homeClub.id,
+          lineup: isHomeUser ? userContext.starters : homeRoster,
+          squad: isHomeUser ? userContext.bench : undefined,
+        },
+        {
+          teamId: awayClub.id,
+          lineup: isAwayUser ? userContext.starters : awayRoster,
+          squad: isAwayUser ? userContext.bench : undefined,
+        },
+      ],
+    });
     reconcileRedCardsInPlace(events);
     events.push({
       minute: 90,
@@ -5703,6 +5806,9 @@ export function simulateMatch(
     if (b.type === 'kickoff') return 1;
     if (a.type === 'fulltime') return 1;
     if (b.type === 'fulltime') return -1;
+    // the change first, then what the new man does in the same minute
+    if (a.half === 2 && a.type === 'sub' && b.type !== 'sub') return -1;
+    if (b.half === 2 && b.type === 'sub' && a.type !== 'sub') return 1;
     return 0;
   });
 
@@ -6066,6 +6172,43 @@ export function simulatePenaltyShootoutOnly(params: {
   };
 }
 
+/** v12.91 extra time on a man's clock: nothing for one who had already gone off, only his own part for one who left during it. */
+function extraMinutes(pr: MatchPlayerRating, leftAt: number | undefined): number {
+  const full = pr.isSub ? 20 : 30;
+  return leftAt === undefined ? full : clamp(leftAt - 90, 0, full);
+}
+
+/** v12.91 the rest of a side's match-day men (for `settleEventSubjects`): a manager's bench, or a club's half-time changes. */
+function matchSquadOf(
+  ctx: UserMatchContext | null | undefined,
+  aiResult: Pick<MatchResult, 'aiHalftimeAdjustment'> | null,
+): (Player | null)[] {
+  if (ctx) return [...ctx.starters, ...(ctx.bench ?? []), ...(ctx.firstHalfStarters ?? [])];
+  const adj = aiResult?.aiHalftimeAdjustment;
+  return [...(adj?.updatedStarters ?? []), ...(adj?.updatedBench ?? [])];
+}
+
+/** v12.91 who can take part in extra time: the eleven handed in, moved on by the subs on record. */
+function extraTimeSides(params: {
+  baseResult: MatchResult;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  isHomeUser: boolean;
+  isAwayUser: boolean;
+  userContext?: UserMatchContext;
+  opponentUserContext?: UserMatchContext;
+}): SubjectSide[] {
+  const { baseResult, homeClub, awayClub, homeRoster, awayRoster, isHomeUser, isAwayUser, userContext, opponentUserContext } = params;
+  const squad = (isUser: boolean) =>
+    isUser ? matchSquadOf(userContext, null) : matchSquadOf(opponentUserContext, baseResult);
+  return [
+    { teamId: homeClub.id, lineup: homeRoster, squad: squad(isHomeUser) },
+    { teamId: awayClub.id, lineup: awayRoster, squad: squad(isAwayUser) },
+  ];
+}
+
 /**
  * Resolves Extra Time (91'~120') and, if still drawn, Penalty Shootout for knockout matches
  * (Single-leg Domestic Cup / UCL Final OR 2nd-leg UCL Knockout ties).
@@ -6230,6 +6373,8 @@ export function simulateExtraTimeAndPenalties(params: {
     rng,
   }).slice(0, 2);
   etEvents.push(...flavorPool);
+  const etSides = extraTimeSides({ baseResult, homeClub, awayClub, homeRoster, awayRoster, isHomeUser, isAwayUser, userContext });
+  settleEventSubjects({ events: etEvents, told: baseResult.events, sides: etSides, ratings: baseResult.playerRatings });
 
   etEvents.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
@@ -6266,6 +6411,7 @@ export function simulateExtraTimeAndPenalties(params: {
       rng,
     });
     winnerTeamId = penalties.winnerTeamId;
+    penalties.kicks = settleShootoutKickers(penalties.kicks, baseResult.events, etSides, baseResult.playerRatings);
   }
 
   etEvents.push({
@@ -6273,9 +6419,16 @@ export function simulateExtraTimeAndPenalties(params: {
     half: 2,
     type: 'fulltime',
     teamId: winnerTeamId,
-    description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
-      : `연장전 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
+    description: extraTimeClosingLine({
+      homeClub,
+      awayClub,
+      homeGoals: totalHomeGoals,
+      awayGoals: totalAwayGoals,
+      aggHomeBefore: aggHomeBeforeMatch,
+      aggAwayBefore: aggAwayBeforeMatch,
+      winnerTeamId,
+      penalties,
+    }),
   });
 
   // Update player ratings to reflect ET goals, assists, and +30 minutes played
@@ -6294,6 +6447,7 @@ export function simulateExtraTimeAndPenalties(params: {
     }
   }
 
+  const leftAt = leaveMinutes(baseResult.events, baseResult.playerRatings);
   const updatedRatings: MatchPlayerRating[] = baseResult.playerRatings.map((pr) => {
     const key = `${pr.teamId}:${pr.playerId}`;
     const g = etGoalCounts.get(key) ?? 0;
@@ -6303,7 +6457,7 @@ export function simulateExtraTimeAndPenalties(params: {
       ...pr,
       goals: pr.goals + g,
       assists: pr.assists + a,
-      minutesPlayed: pr.minutesPlayed + (pr.isSub ? 20 : 30),
+      minutesPlayed: pr.minutesPlayed + extraMinutes(pr, leftAt.get(key)),
       rating: Math.round(clamp(pr.rating + ratingBoost, 4.2, 10.0) * 10) / 10,
     };
   });
@@ -6536,6 +6690,12 @@ export function simulateExtraTimeFirstHalf(params: {
     rng,
   }).slice(0, 1);
   et1Events.push(...flavor1);
+  settleEventSubjects({
+    events: et1Events,
+    told: baseResult.events,
+    sides: extraTimeSides({ baseResult, homeClub, awayClub, homeRoster, awayRoster, isHomeUser, isAwayUser, userContext, opponentUserContext }),
+    ratings: baseResult.playerRatings,
+  });
 
   et1Events.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
@@ -6630,15 +6790,32 @@ export function settleExtraTimeAfterPlay(params: {
       rng: params.rng,
     });
     winnerTeamId = penalties.winnerTeamId;
+    const lateMen = [...(result.aiHalftimeAdjustment?.updatedStarters ?? []), ...(result.aiHalftimeAdjustment?.updatedBench ?? [])];
+    penalties.kicks = settleShootoutKickers(
+      penalties.kicks,
+      result.events,
+      [
+        { teamId: homeClub.id, lineup: params.homeRoster, squad: lateMen },
+        { teamId: awayClub.id, lineup: params.awayRoster, squad: lateMen },
+      ],
+      result.playerRatings,
+    );
   }
   const fullTime: MatchEvent = {
     minute: 120,
     half: 2,
     type: 'fulltime',
     teamId: winnerTeamId,
-    description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
-      : `연장전 종료! ${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
+    description: extraTimeClosingLine({
+      homeClub,
+      awayClub,
+      homeGoals: result.homeGoals,
+      awayGoals: result.awayGoals,
+      aggHomeBefore: params.aggHomeBeforeMatch,
+      aggAwayBefore: params.aggAwayBeforeMatch,
+      winnerTeamId,
+      penalties,
+    }),
   };
   const replaceFullTime = (events: MatchEvent[]): MatchEvent[] => [
     ...events.filter((ev) => !(ev.type === 'fulltime' && ev.minute >= 120)),
@@ -6827,6 +7004,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     rng,
   }).slice(0, 1);
   et2Events.push(...flavor2);
+  const etSides = extraTimeSides({ baseResult: et1Result, homeClub, awayClub, homeRoster, awayRoster, isHomeUser, isAwayUser, userContext, opponentUserContext });
+  settleEventSubjects({ events: et2Events, told: et1Result.events, sides: etSides, ratings: et1Result.playerRatings });
 
   et2Events.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
@@ -6866,6 +7045,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       rng,
     });
     winnerTeamId = penalties.winnerTeamId;
+    penalties.kicks = settleShootoutKickers(penalties.kicks, et1Result.events, etSides, et1Result.playerRatings);
   }
 
   totalEtEvents.push({
@@ -6873,9 +7053,16 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     half: 2,
     type: 'fulltime',
     teamId: winnerTeamId,
-    description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
-      : `연장전 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
+    description: extraTimeClosingLine({
+      homeClub,
+      awayClub,
+      homeGoals: totalHomeGoals,
+      awayGoals: totalAwayGoals,
+      aggHomeBefore: aggHomeBeforeMatch,
+      aggAwayBefore: aggAwayBeforeMatch,
+      winnerTeamId,
+      penalties,
+    }),
   });
 
   // Update player ratings across full ET (ET1 + ET2)
@@ -6894,6 +7081,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     }
   }
 
+  const leftAt = leaveMinutes(et1Result.events, et1Result.playerRatings);
   const updatedRatings: MatchPlayerRating[] = et1Result.playerRatings.map((pr) => {
     const key = `${pr.teamId}:${pr.playerId}`;
     const g = etGoalCounts.get(key) ?? 0;
@@ -6903,7 +7091,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       ...pr,
       goals: pr.goals + g,
       assists: pr.assists + a,
-      minutesPlayed: pr.minutesPlayed + (pr.isSub ? 20 : 30),
+      minutesPlayed: pr.minutesPlayed + extraMinutes(pr, leftAt.get(key)),
       rating: Math.round(clamp(pr.rating + ratingBoost, 4.2, 10.0) * 10) / 10,
     };
   });

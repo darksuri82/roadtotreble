@@ -86,9 +86,9 @@ export function CupChampionModal({
           </p>
 
           {/* Center Pixel Trophy + Manager Avatar Showcase */}
-          <div className="mt-6 flex items-end justify-center gap-3 sm:gap-5">
+          <div className="mt-6 flex items-end justify-center gap-1.5 sm:gap-5">
             <div className="flex flex-col items-center">
-              <div className="rounded-lg border border-line bg-canvas p-2.5">
+              <div className="rounded-lg border border-line bg-canvas p-2 sm:p-2.5">
                 <PixelManagerAvatar
                   avatar={managerAvatar}
                   clubPrimaryColor={userClub.primaryColor}
@@ -96,19 +96,19 @@ export function CupChampionModal({
                   size={64}
                 />
               </div>
-              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
+              <span className="mt-1.5 max-w-[82px] sm:max-w-[92px] truncate text-[11px] font-bold text-slate-300">
                 {formatManagerTitle(managerName)}
               </span>
             </div>
 
             <div className="relative flex flex-col items-center">
-              <div className="sheen-sweep rounded-lg border border-amber-400/30 bg-amber-500/10 px-5 py-4 sm:px-6">
+              <div className="sheen-sweep rounded-lg border border-amber-400/30 bg-amber-500/10 px-1 py-4 sm:px-6">
                 <PixelTrophySvg variant={trophyVariant} size={96} animate />
               </div>
             </div>
 
             <div className="flex flex-col items-center">
-              <div className="flex h-[94px] w-[84px] items-center justify-center rounded-lg border border-line bg-canvas p-2.5">
+              <div className="flex h-[94px] w-[76px] items-center justify-center rounded-lg border border-line bg-canvas p-2 sm:w-[84px] sm:p-2.5">
                 <JerseySvg
                   primaryColor={userClub.primaryColor}
                   secondaryColor={userClub.secondaryColor}
@@ -117,7 +117,7 @@ export function CupChampionModal({
                   size={56}
                 />
               </div>
-              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-emerald-300">
+              <span className="mt-1.5 max-w-[82px] sm:max-w-[92px] truncate text-[11px] font-bold text-emerald-300">
                 {userClub.name}
               </span>
             </div>

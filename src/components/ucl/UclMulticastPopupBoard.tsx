@@ -8,6 +8,7 @@ import {
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import type { SquadsByClubId } from '../../engine/playerArtIdentity';
 import type { Club } from '../../types/league';
 import type {
   MpCastLive,
@@ -67,6 +68,8 @@ export interface UclMulticastPopupBoardProps {
   clubsById: Record<string, Club>;
   humans?: MpLeagueHuman[];
   myClubId: string | null;
+  /** squads by club id: a shoot-out shows its kickers and keepers as they look in the match */
+  squads?: SquadsByClubId;
   /** Render inline inside the dashboard instead of a centered popup modal */
   inline?: boolean;
   /** Backdrop z-index utility class (default matches multiplayer z-[75]) */
@@ -188,8 +191,8 @@ function CastSide({
         </div>
       </div>
       {isMine ? (
-        <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200">
-          나
+        <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+          내 팀
         </span>
       ) : friendLabel !== null ? (
         <span className="inline-flex max-w-full items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-300">
@@ -210,6 +213,7 @@ const CastMatchCard = memo(function CastMatchCard({
   nicknameByClubId,
   myClubId,
   hideLabel = false,
+  squads,
 }: {
   match: MpCastMatch;
   minute: number;
@@ -220,6 +224,7 @@ const CastMatchCard = memo(function CastMatchCard({
   myClubId: string | null;
   /** The board title already names this stage (every solo cast card shares it) */
   hideLabel?: boolean;
+  squads?: SquadsByClubId;
 }) {
   const { home: liveHome, away: liveAway } = computeLiveScore(
     match,
@@ -381,6 +386,7 @@ const CastMatchCard = memo(function CastMatchCard({
             myClubId={myClubId}
             inProgress={pkInProgress}
             variant="compact"
+            squads={squads}
           />
         )}
     </div>
@@ -420,6 +426,7 @@ function UclMulticastPopupBoardInner({
   clubsById,
   humans = [],
   myClubId,
+  squads,
   inline = false,
   backdropZClass = 'z-[75]',
   boardId = 'mp-ucl-multicast-board',
@@ -964,6 +971,7 @@ function UclMulticastPopupBoardInner({
               nicknameByClubId={nicknameByClubId}
               myClubId={myClubId}
               hideLabel={match.label === cast.title}
+              squads={squads}
             />
           ))}
         </div>

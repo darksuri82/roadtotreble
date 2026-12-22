@@ -1,4 +1,4 @@
-import { GraduationCap, X } from 'lucide-react';
+import { GraduationCap, House, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
@@ -17,6 +17,7 @@ import {
 import {
   AWAKENING_FOURTH_PLUS_MULT,
   AWAKENING_MAX_GAIN,
+  AWAKENING_MAX_VALID_PER_TEAM,
   AWAKENING_MIN_APPEARANCES,
   AWAKENING_MIN_GAIN,
   AWAKENING_MIN_SEASON_MATCH,
@@ -93,6 +94,8 @@ import {
 import {
   COMPLEMENTARY_STYLE_PAIRS,
   ELITE_PAIR_MIN_OVR,
+  HOMEGROWN_MENTOR_MIN_AGE,
+  HOMEGROWN_MENTOR_MIN_OVR,
   TEAM_CHEMISTRY_LINE_WEIGHTS,
   TEAM_CHEMISTRY_MIN_BONUS,
   TEAM_CHEMISTRY_NEUTRAL_SCORE,
@@ -120,11 +123,13 @@ import {
   STAFF_COACH_CATEGORY_LABELS,
   STAFF_COACH_CHEM_LIFT,
   STAFF_COACH_DEV_AWAKENING_MULT,
+  STAFF_COACH_DEV_FOCUSED_TRAINING_MULT,
   STAFF_COACH_DEV_MAX_BASE_OVR,
   STAFF_COACH_DEV_OVR_LIFT,
   STAFF_COACH_LATE_STAMINA_REDUCTION,
   STAFF_COACH_LINE_LIFT,
   STAFF_COACH_LIST,
+  STAFF_COACH_MORALE_DEFENSE,
   STAFF_COACH_SUB_COMBINED_CAP,
   STAFF_COACH_SUB_OVR_LIFT,
   STAFF_COACH_TACTIC_MATCHUP_MULT,
@@ -144,27 +149,31 @@ import {
   TEAM_ENCOURAGE_MAX,
 } from '../../engine/liveMoraleEngine';
 import { INTERVENTION_REPORT_MAX, INTERVENTION_WINDOW_MIN } from '../../engine/interventionImpactEngine';
-import { STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL } from '../../engine/teamStyleEngine';
+import {
+  ROLE_DEV_MAX_ELIGIBLE_AGE,
+  ROLE_DEV_MAX_ELIGIBLE_OVR,
+  ROLE_DEV_SEASON_STAT_CAP,
+  ROLE_MASTERY_MIN_AVG_RATING,
+  ROLE_MASTERY_MIN_MATCHES,
+} from '../../engine/roleDevelopmentEngine';
+import { resolveLiveFocusStaminaMult, STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL } from '../../engine/teamStyleEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import {
   ADAPTATION_HISTORY_WINDOW,
   ADAPTATION_MAX_AI_XG_BONUS,
-  ADAPTATION_MAX_ATT_PENALTY,
-  ADAPTATION_MAX_DEF_PENALTY,
-  ADAPTATION_MAX_MID_PENALTY,
   ADAPTATION_MAX_POSSESSION_PENALTY,
   ADAPTATION_MAX_USER_XG_PENALTY,
   COACH_ADAPTATION_MITIGATION,
   COUNTER_SEVERITY_FULL,
   COUNTER_SEVERITY_START,
-  ELITE_AI_COUNTER_OVR_THRESHOLD,
-  estimateCounterSwitchChance,
   EXPOSURE_DANGER_THRESHOLD,
   EXPOSURE_WARNING_THRESHOLD,
   SKIP_AUTO_VARIATION_TRIGGER,
 } from '../../engine/tacticalAdaptationEngine';
 import {
   BOTTLENECK_THRESHOLD,
+  DEFENSIVE_FOCAL_STAMINA_MULT,
+  FOCAL_POINT_STAMINA_MULT,
   PLAYSTYLE_AFFINITY_BONUS,
   PLAYSTYLE_CONFLICT_PENALTY,
 } from '../../engine/playerRoleTacticsEngine';
@@ -188,13 +197,20 @@ import {
 import {
   MAX_INDIVIDUAL_ROLES,
   MAX_PROTECTED_PLAYERS,
+  PLAYER_ROLE_DEFINITIONS,
   PLAYER_ROLE_IDS,
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
 } from '../../types/tactics';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { AttributeRoutesGuideContent } from './AttributeRoutesGuideContent';
 import { GuideClubTierSection } from './GuideClubTierSection';
+import {
+  buildGuideCounterRows,
+  GUIDE_COUNTER_EXPOSURES,
+  GUIDE_COUNTER_STREAKS,
+} from './guideCounterRows';
 import { GuideFold, GuideRule, GuideRules } from './GuideRules';
+import { GuideTable } from './GuideTable';
 import {
   GUIDE_TAB_LABELS,
   GUIDE_TAB_SECTIONS,
@@ -222,14 +238,10 @@ function jumpToGuideSection(sectionId: string): void {
   }
 }
 
-/** v12.63.0: guide rows read the real continuous switch-chance curve (warning 54 → danger 76). */
-function counterSwitchRange(ovr: number): string {
-  const lo = Math.round(estimateCounterSwitchChance({ exposureScore: 54, aiManagerOvr: ovr }) * 100);
-  const hi = Math.round(
-    estimateCounterSwitchChance({ exposureScore: 76, aiManagerOvr: ovr, consecutiveExactStreak: 8 }) * 100,
-  );
-  return `${lo}~${hi}%`;
-}
+const shortTacticName = (name: string): string =>
+  TACTIC_LIST.find((t) => t.name === name.split(' (')[0])?.shortName ?? name.split(' (')[0];
+const extraStaminaPct = (mult: number): number => Math.round(Math.abs(mult - 1) * 100);
+const COUNTER_ROWS = buildGuideCounterRows();
 
 export function SystemGuideContent({
   initialTab = 'budget',
@@ -409,56 +421,51 @@ export function SystemGuideContent({
               }).join(', ')}
               까지가 1단계, 그보다 더 쓰면 2단계입니다.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">구간</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">겨울 영입</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">팀 케미</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">패배 뒤 사기</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">시즌 점수</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  <tr>
-                    <td className="px-2.5 py-2 font-black text-emerald-300 whitespace-nowrap">예산 안</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">
+            <GuideTable
+              label="FFP 단계별 불이익"
+              template="4rem minmax(9rem,1.4fr) 5rem 7rem 5rem"
+              columns={[
+                { label: '구간' },
+                { label: '겨울 영입' },
+                { label: '팀 케미' },
+                { label: '패배 뒤 사기' },
+                { label: '시즌 점수' },
+              ]}
+              rows={[
+                {
+                  key: 'free',
+                  cells: [
+                    <strong className="font-black text-emerald-300">예산 안</strong>,
+                    <span className="text-slate-200">
                       {WINTER_MAX_ACQUISITIONS}건 (임대는 {WINTER_MAX_LOANS}건까지)
-                    </td>
-                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">그대로</td>
-                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">그대로</td>
-                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">그대로</td>
-                  </tr>
-                  <tr>
-                    <td className="px-2.5 py-2 font-black text-amber-300 whitespace-nowrap">1단계</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">
-                      임대 포함 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건
-                    </td>
-                    <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">-{FFP_TIER1_CHEM_PENALTY}</td>
-                    <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">
-                      {FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 하락
-                    </td>
-                    <td className="px-2.5 py-2 font-bold text-amber-300 whitespace-nowrap">
-                      -{FFP_TIER1_SCORE_PENALTY_PCT}%
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-2.5 py-2 font-black text-rose-300 whitespace-nowrap">2단계</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">
-                      임대 {FFP_TIER2_WINTER_MAX_LOANS}건만
-                    </td>
-                    <td className="px-2.5 py-2 text-rose-200 whitespace-nowrap">-{FFP_TIER2_CHEM_PENALTY}</td>
-                    <td className="px-2.5 py-2 text-rose-200 whitespace-nowrap">
-                      {FFP_TIER2_LOSS_MORALE_EXTRA}단계 더 하락
-                    </td>
-                    <td className="px-2.5 py-2 font-bold text-rose-300 whitespace-nowrap">
-                      -{FFP_TIER2_SCORE_PENALTY_PCT}%
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                    </span>,
+                    <span className="text-slate-400">그대로</span>,
+                    <span className="text-slate-400">그대로</span>,
+                    <span className="text-slate-400">그대로</span>,
+                  ],
+                },
+                {
+                  key: 'stage1',
+                  cells: [
+                    <strong className="font-black text-amber-300">1단계</strong>,
+                    <span className="text-slate-200">임대 포함 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건</span>,
+                    <span className="text-amber-200">-{FFP_TIER1_CHEM_PENALTY}</span>,
+                    <span className="text-amber-200">{FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 하락</span>,
+                    <strong className="text-amber-300">-{FFP_TIER1_SCORE_PENALTY_PCT}%</strong>,
+                  ],
+                },
+                {
+                  key: 'stage2',
+                  cells: [
+                    <strong className="font-black text-rose-300">2단계</strong>,
+                    <span className="text-slate-200">임대 {FFP_TIER2_WINTER_MAX_LOANS}건만</span>,
+                    <span className="text-rose-200">-{FFP_TIER2_CHEM_PENALTY}</span>,
+                    <span className="text-rose-200">{FFP_TIER2_LOSS_MORALE_EXTRA}단계 더 하락</span>,
+                    <strong className="text-rose-300">-{FFP_TIER2_SCORE_PENALTY_PCT}%</strong>,
+                  ],
+                },
+              ]}
+            />
             <p className="text-[11px] text-slate-400">
               FFP에 걸리면 드래프트 잔액은 넘어오지 않고 개막 지원금만 받습니다. 자유계약(FA)과 수석코치 선임은 그대로 됩니다.
             </p>
@@ -466,11 +473,11 @@ export function SystemGuideContent({
               <GuideRule name="멀티 리그 예산">
                 <span className="tabular-nums">체급이 없습니다. 모두 €{DRAFT_BUDGET_CAP_M}M으로 뽑고 15%까지가 1단계입니다.</span>
               </GuideRule>
-              <GuideRule name="멀티 리그 이적창">
+              <GuideRule name="멀티 리그 이적시장">
                 <span className="tabular-nums">
-                  이적창이 세 번 열리고 창마다 {ATTEMPTS_PER_WINDOW}회씩 돌립니다. 1단계는 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS} /{' '}
+                  이적시장이 세 번 열리고 한 번에 {ATTEMPTS_PER_WINDOW}회씩 돌립니다. 1단계는 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS} /{' '}
                   {FFP_TIER1_WINDOW2_MAX_ATTEMPTS} / {FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회, 2단계는 {FFP_TIER2_WINDOW1_MAX_ATTEMPTS} /{' '}
-                  {FFP_TIER2_WINDOW2_MAX_ATTEMPTS} / {FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회로 줄고, 챔피언스리그 특별창은 둘 다{' '}
+                  {FFP_TIER2_WINDOW2_MAX_ATTEMPTS} / {FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회로 줄고, 챔피언스리그 특별 이적시장은 둘 다{' '}
                   {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회입니다.
                 </span>
               </GuideRule>
@@ -516,32 +523,29 @@ export function SystemGuideContent({
             className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
           >
             <div className="hud-title hud-title--sky text-[13px]">팀 전술 5종과 상성</div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">전술</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">강한 상대</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">약한 상대</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">점유율</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">특징</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {TACTIC_LIST.map((t) => (
-                    <tr key={t.id}>
-                      <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">{t.name}</td>
-                      <td className="px-2.5 py-2 text-emerald-300 whitespace-nowrap">{t.strongAgainst.split(' (')[0]}</td>
-                      <td className="px-2.5 py-2 text-rose-300 whitespace-nowrap">{t.weakAgainst.split(' (')[0]}</td>
-                      <td className="px-2.5 py-2 font-mono text-sky-300 whitespace-nowrap">
-                        {t.possessionMod > 0 ? `+${t.possessionMod}%` : `${t.possessionMod}%`}
-                      </td>
-                      <td className="min-w-[220px] px-2.5 py-2 text-slate-400">{t.description}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="팀 전술 5종"
+              template="4.5rem 4.5rem 4.5rem 4rem 1fr"
+              columns={[
+                { label: '전술' },
+                { label: '강한 상대' },
+                { label: '약한 상대' },
+                { label: '점유율' },
+                { label: '특징', phone: 'line', hideLabelOnPhone: true },
+              ]}
+              rows={TACTIC_LIST.map((t) => ({
+                key: t.id,
+                cells: [
+                  <strong className="font-black text-white">{t.shortName}</strong>,
+                  <span className="text-emerald-300">{shortTacticName(t.strongAgainst)}</span>,
+                  <span className="text-rose-300">{shortTacticName(t.weakAgainst)}</span>,
+                  <span className="font-mono text-sky-300">
+                    {t.possessionMod > 0 ? `+${t.possessionMod}%` : `${t.possessionMod}%`}
+                  </span>,
+                  <span className="text-slate-400">{t.description}</span>,
+                ],
+              }))}
+            />
             <p className="text-[11px] text-slate-400">
               전술마다 얻는 구역과 내주는 구역이 있어 어느 하나가 늘 이기지는 않습니다. 우리 선수에게 맞는 전술일수록 잘 통합니다.
             </p>
@@ -557,46 +561,43 @@ export function SystemGuideContent({
               팀 스타일은 <strong className="text-white">선수 능력치를 바꾸지 않고</strong> 움직임과 체력만 바꿉니다. 느린 수비진이
               라인을 올리면 뒷공간이 열리고, 체력이 약한 팀이 압박하면 후반에 지칩니다.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">스타일</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">경기장에서 달라지는 것</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">대가</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {(
-                    [
-                      ['패스', '짧게 하면 가까운 동료의 발밑으로, 길게 하면 뒷공간으로 보냅니다.', '짧으면 압박에 뺏기고, 길면 점유율이 내려갑니다.'],
-                      ['공격 폭', '넓히면 풀백과 윙어가 터치라인까지 벌립니다.', '넓으면 중앙이, 좁으면 측면이 빕니다.'],
-                      ['템포', '빠르면 수비가 자리 잡기 전에 공격합니다.', '체력을 더 쓰고 경기가 열립니다.'],
-                      ['라인·압박', '올리면 더 앞에서, 더 많은 인원이 공을 뺏으러 갑니다.', '높으면 뒷공간과 체력, 낮으면 앞에서 뺏는 공이 줄어듭니다.'],
-                      ['자유도', '자리를 바꾸고 1대1 돌파를 더 자주 합니다.', '대형이 흐트러지고 개인 기량을 탑니다.'],
-                      ['볼 잃은 뒤', `역압박은 한 단계마다 ${STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL}초 더 되찾으러 가고, 재정비는 곧장 내려옵니다.`, '역압박은 체력과 뒷공간을 내줍니다.'],
-                      ['마무리', '과감하면 박스 밖에서도 때리고, 만들어 넣으면 옆으로 한 번 더 내줍니다.', '먼 슈팅은 잘 안 들어가고, 한 번 더 내주면 막힙니다.'],
-                      ['코너킥', '박스 경합은 문전에 몰리고, 숏 코너는 짧게 풀어 나옵니다.', '그쪽이 늘 뿐, 다른 방식도 섞입니다.'],
-                    ] as [string, string, string][]
-                  ).map(([name, effect, price]) => (
-                    <tr key={name}>
-                      <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">{name}</td>
-                      <td className="min-w-[190px] px-2.5 py-2 text-slate-300">{effect}</td>
-                      <td className="min-w-[160px] px-2.5 py-2 text-amber-300">{price}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="팀 스타일"
+              template="5rem 1.3fr 1fr"
+              columns={[
+                { label: '스타일' },
+                { label: '달라지는 것', phone: 'line', hideLabelOnPhone: true },
+                { label: '대가', phone: 'line' },
+              ]}
+              rows={(
+                [
+                  ['패스', '짧게 하면 가까운 동료의 발밑으로, 길게 하면 뒷공간으로 보냅니다.', '짧으면 압박에 뺏기고, 길면 점유율이 내려갑니다.'],
+                  ['공격 폭', '넓히면 풀백과 윙어가 터치라인까지 벌립니다.', '넓으면 중앙이, 좁으면 측면이 빕니다.'],
+                  ['템포', '빠르면 수비가 자리 잡기 전에 공격합니다.', '체력을 더 쓰고 경기가 열립니다.'],
+                  ['라인·압박', '올리면 더 앞에서, 더 많은 인원이 공을 뺏으러 갑니다.', '높으면 뒷공간과 체력, 낮으면 앞에서 뺏는 공이 줄어듭니다.'],
+                  ['자유도', '자리를 바꾸고 1대1 돌파를 더 자주 합니다.', '대형이 흐트러지고 개인 기량을 탑니다.'],
+                  ['볼 잃은 뒤', `역압박은 한 단계마다 ${STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL}초 더 되찾으러 가고, 재정비는 곧장 내려옵니다.`, '역압박은 체력과 뒷공간을 내줍니다.'],
+                  ['마무리', '과감하면 박스 밖에서도 때리고, 만들어 넣으면 옆으로 한 번 더 내줍니다.', '먼 슈팅은 잘 안 들어가고, 한 번 더 내주면 막힙니다.'],
+                  ['코너킥', '박스 경합은 문전에 몰리고, 숏 코너는 짧게 풀어 나옵니다.', '그쪽이 늘 뿐, 다른 방식도 섞입니다.'],
+                ] as [string, string, string][]
+              ).map(([name, effect, price]) => ({
+                key: name,
+                cells: [
+                  <strong className="font-black text-white">{name}</strong>,
+                  <span className="text-slate-300">{effect}</span>,
+                  <span className="text-amber-300">{price}</span>,
+                ],
+              }))}
+            />
             <p className="text-[11px] text-slate-300">
               2D 중계에서 <strong className="text-emerald-300">경기 중 지시</strong>를 누르면 다음 장면부터 바뀝니다. 다시 누르면
               풀립니다.
             </p>
             <GuideRules>
-              <GuideRule name="점유">천천히, 짧게 돌립니다. 체력을 10% 아끼는 대신 공격 기회가 줄어듭니다.</GuideRule>
+              <GuideRule name="점유">천천히, 짧게 돌립니다. 체력을 {extraStaminaPct(resolveLiveFocusStaminaMult('hold'))}% 아끼는 대신 공격 기회가 줄어듭니다.</GuideRule>
               <GuideRule name="위 측면 · 아래 측면">그쪽으로 공과 사람을 모읍니다.</GuideRule>
               <GuideRule name="뒷공간">수비 뒤로 바로 찔러 넣습니다. 성공률이 낮고 역습을 맞기 쉽습니다.</GuideRule>
-              <GuideRule name="전방 압박">라인을 올려 앞에서 뺏습니다. 체력을 18% 더 씁니다.</GuideRule>
+              <GuideRule name="전방 압박">라인을 올려 앞에서 뺏습니다. 체력을 {extraStaminaPct(resolveLiveFocusStaminaMult('press'))}% 더 씁니다.</GuideRule>
             </GuideRules>
           </div>
 
@@ -635,26 +636,30 @@ export function SystemGuideContent({
                 <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>점입니다.
               </GuideRule>
               <GuideRule name="역할의 대가">
-                오버래핑 WB는 측면을 살리지만 뒤가 빕니다. 홀딩 앵커나 커버링 CB와 함께 쓰면 뒷공간 부담이 60% 줄어듭니다.
+                오버래핑 윙백은 측면을 살리지만 뒤가 빕니다. 홀딩 앵커나 커버링 스토퍼와 함께 쓰면 뒷공간 부담이 60% 줄어듭니다.
               </GuideRule>
               <GuideRule name="전술과의 어울림">
                 역할이 팀 전술, 포메이션과 맞으면 이득이고 어긋나면 손해입니다. 새 역할은 75%로 시작해 선발 3경기면 몸에 뱁니다.
               </GuideRule>
               <GuideRule name="역할로 크는 선수">
-                29세 이하, OVR 87 이하 선수는 역할을 맡아 뛰면 핵심 능력치가 오릅니다(한 시즌 최대 +3). 11경기 이상 평균 평점 7.10을
-                지키며 활약을 쌓으면 플레이스타일도 하나 얻습니다.
+                {ROLE_DEV_MAX_ELIGIBLE_AGE}세 이하, OVR {ROLE_DEV_MAX_ELIGIBLE_OVR} 이하 선수는 역할을 맡아 뛰면 핵심 능력치가
+                오릅니다(한 시즌 최대 +{ROLE_DEV_SEASON_STAT_CAP}). {ROLE_MASTERY_MIN_MATCHES}경기 이상 평균 평점{' '}
+                {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}을 지키며 활약을 쌓으면 플레이스타일도 하나 얻습니다.
               </GuideRule>
               <GuideRule name="공격 중심축">
-                피니시, 플레이메이킹, 측면 크랙 가운데 하나를 한 선수에게 맡깁니다. 공이 그에게 몰리는 대신 체력을 15% 더 쓰고, 감독
-                OVR {AI_ACE_MARK_MIN_OVR} 이상인 팀은 전담 마크를 붙입니다.
+                피니시, 플레이메이킹, 측면 크랙 가운데 하나를 한 선수에게 맡깁니다. 공이 그에게 몰리는 대신 체력을{' '}
+                {extraStaminaPct(FOCAL_POINT_STAMINA_MULT)}% 더 쓰고, 감독 OVR {AI_ACE_MARK_MIN_OVR} 이상인 팀은 전담 마크를
+                붙입니다.
               </GuideRule>
               <GuideRule name="수비 중심축">
-                <strong className="text-sky-300">라인 지휘</strong>는 체력을 6%, <strong className="text-sky-300">방파제</strong>는 12%
-                더 씁니다. 전담 마크는 받지 않습니다.
+                <strong className="text-sky-300">라인 지휘</strong>는 체력을{' '}
+                {extraStaminaPct(DEFENSIVE_FOCAL_STAMINA_MULT.line_marshal)}%,{' '}
+                <strong className="text-sky-300">방파제</strong>는{' '}
+                {extraStaminaPct(DEFENSIVE_FOCAL_STAMINA_MULT.breakwater)}% 더 씁니다. 전담 마크는 받지 않습니다.
               </GuideRule>
               <GuideRule name="읽히는 중심축">
-                같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 OVR{' '}
-                {FOCAL_STREAK_READ_MIN_OVR} 이상 감독이 읽습니다. 효과가 35~65% 줄어듭니다.
+                같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 감독 OVR{' '}
+                {FOCAL_STREAK_READ_MIN_OVR} 이상인 팀이 읽습니다. 효과가 35~65% 줄어듭니다.
               </GuideRule>
               <GuideRule name="키커와 교체">
                 PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다. 교체는 빈도와 우선순위를 정하고, 빼지 않을 선수를{' '}
@@ -665,16 +670,19 @@ export function SystemGuideContent({
                 <strong className="text-indigo-200">라인 샷스토퍼</strong>는 골라인을 지키며 반사 선방을 노립니다.
               </GuideRule>
               <GuideRule name="상대 선수별 역할">
-                매치 프리뷰에서 상대가 쓸 역할과 중심축을 미리 봅니다. [카운터 설정]을 누르면 맞설 선수와 역할을 바로 고릅니다.
+                경기 전 상대 정보에서 상대가 쓸 역할과 중심축을 봅니다. [카운터 설정]을 누르면 맞설 선수와 역할을 바로 고릅니다.
               </GuideRule>
             </GuideRules>
             <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
               {(
                 [
-                  ['폴스 9', '2선으로 내려와 센터백을 끌어냅니다. 그 틈으로 윙어가 파고듭니다.'],
-                  ['박스 투 박스', '양쪽 박스를 오가며 늦게 뛰어듭니다. 체력을 18% 더 씁니다.'],
-                  ['섀도 스트라이커', '공격수 뒤에서 늦게 박스로 들어가 흐른 공을 때립니다.'],
-                  ['턱인 풀백', '반대편 풀백이 올라가면 안으로 좁혀 스리백을 만듭니다.'],
+                  [PLAYER_ROLE_DEFINITIONS.false_nine.name, '2선으로 내려와 센터백을 끌어냅니다. 그 틈으로 윙어가 파고듭니다.'],
+                  [
+                    PLAYER_ROLE_DEFINITIONS.box_to_box.name,
+                    `양쪽 박스를 오가며 늦게 뛰어듭니다. 체력을 ${extraStaminaPct(PLAYER_ROLE_DEFINITIONS.box_to_box.staminaMult)}% 더 씁니다.`,
+                  ],
+                  [PLAYER_ROLE_DEFINITIONS.shadow_striker.name, '공격수 뒤에서 늦게 박스로 들어가 흐른 공을 때립니다.'],
+                  [PLAYER_ROLE_DEFINITIONS.tuck_in_fb.name, '반대편 풀백이 올라가면 안으로 좁혀 스리백을 만듭니다.'],
                 ] as [string, string][]
               ).map(([name, note]) => (
                 <div key={name} className="rounded-md bg-canvas px-2.5 py-2">
@@ -717,10 +725,12 @@ export function SystemGuideContent({
               </div>
             </div>
             <GuideRules>
-              <GuideRule name="전술 분석 코치">노출도로 받는 타격을 {Math.round(COACH_ADAPTATION_MITIGATION * 100)}% 줄입니다.</GuideRule>
+              <GuideRule name="전술 분석 코치">
+                노출도가 {Math.round(COACH_ADAPTATION_MITIGATION * 100)}% 덜 쌓입니다.
+              </GuideRule>
               <GuideRule name="[코치 변주]">
-                빠른 진행으로 넘기는 경기는 노출도가 {SKIP_AUTO_VARIATION_TRIGGER} 이상이면 수석코치가 덜 읽힌 전술로 바꿉니다. 빠른
-                진행 창에서 끕니다.
+                경기를 건너뛸 때 노출도가 {SKIP_AUTO_VARIATION_TRIGGER} 이상이면 수석코치가 덜 읽힌 전술로 바꾸고 결과 창에 적습니다.
+                [1경기 스킵] 아래나 [연속 스킵] 창의 [코치 변주 켬]을 누르면 꺼집니다.
               </GuideRule>
             </GuideRules>
           </div>
@@ -735,42 +745,38 @@ export function SystemGuideContent({
               노출도 {COUNTER_SEVERITY_START}부터 타격이 조금씩 커져 {COUNTER_SEVERITY_FULL}에서 가장 큽니다. 전술이 읽힌 경기에는 2D 중계
               스코어보드 위에 <strong className="text-rose-200">파훼 칩</strong>이 뜹니다.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">상대 감독</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">전술을 바꿔 나올 확률</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">가장 심할 때</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  <tr>
-                    <td className="px-2.5 py-2 font-bold text-slate-300 whitespace-nowrap">OVR 79 이하</td>
-                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">{counterSwitchRange(76)}</td>
-                    <td className="px-2.5 py-2 text-slate-400">조금 손해. 10경기 넘게 고집하면 커집니다.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-2.5 py-2 font-bold text-amber-200 whitespace-nowrap">OVR 80~84</td>
-                    <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">{counterSwitchRange(82)}</td>
-                    <td className="px-2.5 py-2 text-slate-300">공격, 중원, 수비가 1.8~2.6씩 내려갑니다.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-2.5 py-2 font-black text-rose-300 whitespace-nowrap">
-                      OVR {ELITE_AI_COUNTER_OVR_THRESHOLD} 이상
-                    </td>
-                    <td className="px-2.5 py-2 font-semibold text-rose-200 whitespace-nowrap">{counterSwitchRange(88)}</td>
-                    <td className="px-2.5 py-2 text-rose-100">
-                      공격 -{ADAPTATION_MAX_ATT_PENALTY}, 중원 -{ADAPTATION_MAX_MID_PENALTY}, 수비 -{ADAPTATION_MAX_DEF_PENALTY}, 점유율 -
-                      {ADAPTATION_MAX_POSSESSION_PENALTY}%, 우리 xG -{ADAPTATION_MAX_USER_XG_PENALTY}, 상대 xG +
-                      {ADAPTATION_MAX_AI_XG_BONUS}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="상대 감독 OVR별 파훼"
+              template="6rem 6rem 6rem 1fr"
+              columns={[
+                { label: '감독 OVR' },
+                { label: `${GUIDE_COUNTER_STREAKS[0]}경기 연속` },
+                { label: `${GUIDE_COUNTER_STREAKS[1]}경기 연속` },
+                { label: `${GUIDE_COUNTER_STREAKS[1]}경기째 전력`, phone: 'line' },
+              ]}
+              rows={COUNTER_ROWS.map((row, i) => {
+                const tone = ['text-slate-300', 'text-amber-200', 'text-rose-200', 'text-rose-300'][i];
+                return {
+                  key: String(row.ovr),
+                  cells: [
+                    <strong className={`font-black ${tone}`}>
+                      <span className="sm:hidden">감독 OVR </span>
+                      {row.ovr}
+                    </strong>,
+                    <span className={tone}>{row.chances[0]}%</span>,
+                    <span className={`font-bold ${tone}`}>{row.chances[1]}%</span>,
+                    <span className="text-slate-300">
+                      공격 {row.att.toFixed(1)}, 중원 {row.mid.toFixed(1)}, 수비 {row.def.toFixed(1)}
+                    </span>,
+                  ],
+                };
+              })}
+            />
             <p className="text-[11px] text-slate-400">
-              같은 조합으로 8경기를 넘기면 타격이 더 커져 14경기째에 1.35배가 됩니다.
+              퍼센트는 상대가 전술을 바꿔 나올 확률이고, 노출도는 {GUIDE_COUNTER_STREAKS[0]}경기 연속이면{' '}
+              {GUIDE_COUNTER_EXPOSURES[0]}, {GUIDE_COUNTER_STREAKS[1]}경기 연속이면 {GUIDE_COUNTER_EXPOSURES[1]}입니다. 가장 심하게 읽히면 점유율이 {ADAPTATION_MAX_POSSESSION_PENALTY}%, 우리 xG가{' '}
+              {ADAPTATION_MAX_USER_XG_PENALTY.toFixed(2)} 내려가고 상대 xG가 {ADAPTATION_MAX_AI_XG_BONUS} 오릅니다. 8경기를 넘기면 더
+              커져 14경기 연속이면 1.35배가 됩니다.
             </p>
           </div>
         </div>
@@ -827,7 +833,7 @@ export function SystemGuideContent({
               붙어 선 두 선수가 조건에 맞으면 선이 하나씩 이어집니다. 한 선수에게 2 / 4 / 8선이 모이면 OVR이{' '}
               <strong className="text-emerald-300">+1 / +2 / +3</strong>, 감독 궁합이면 1이 더 오릅니다.
             </p>
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left text-[11px] tabular-nums">
                 <thead className="border-b border-line-strong text-slate-500">
                   <tr>
@@ -839,10 +845,16 @@ export function SystemGuideContent({
                 <tbody className="divide-y divide-line">
                   {(
                     [
-                      ['같은 팀', 'bg-emerald-400', '지금 같은 팀이거나 예전에 함께 뛴 사이', TEAM_CHEMISTRY_LINE_WEIGHTS.club],
-                      ['같은 국적', 'bg-sky-400', '국적이 같은 선수끼리', TEAM_CHEMISTRY_LINE_WEIGHTS.nation],
-                      ['스타일 궁합', 'bg-amber-400', `서로 돕는 스타일 ${COMPLEMENTARY_STYLE_PAIRS.length}쌍`, TEAM_CHEMISTRY_LINE_WEIGHTS.style],
-                      ['엘리트', 'bg-purple-400', `둘 다 기본 OVR ${ELITE_PAIR_MIN_OVR} 이상`, TEAM_CHEMISTRY_LINE_WEIGHTS.elite],
+                      ['구단', 'bg-emerald-400', '지금 같은 팀이거나 예전에 같은 팀에 있던 사이', TEAM_CHEMISTRY_LINE_WEIGHTS.club],
+                      [
+                        '성골',
+                        'bg-slate-100',
+                        `우리 유스 출신이 같은 유스 출신, ${HOMEGROWN_MENTOR_MIN_AGE}세 이상 OVR ${HOMEGROWN_MENTOR_MIN_OVR}+ 선배, 함께 감독 궁합이 맞는 동료와 이웃할 때`,
+                        TEAM_CHEMISTRY_LINE_WEIGHTS.homegrown,
+                      ],
+                      ['국적', 'bg-sky-400', '국적이 같은 선수끼리', TEAM_CHEMISTRY_LINE_WEIGHTS.nation],
+                      ['스타일', 'bg-amber-400', `서로 돕는 스타일 ${COMPLEMENTARY_STYLE_PAIRS.length}쌍`, TEAM_CHEMISTRY_LINE_WEIGHTS.style],
+                      [`${ELITE_PAIR_MIN_OVR}+`, 'bg-purple-400', `둘 다 기본 OVR ${ELITE_PAIR_MIN_OVR} 이상`, TEAM_CHEMISTRY_LINE_WEIGHTS.elite],
                     ] as [string, string, string, number][]
                   ).map(([name, dot, rule, weight]) => (
                     <tr key={name}>
@@ -873,7 +885,7 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--gold text-[13px] tabular-nums">감독 특성 {MANAGER_TRAIT_LIST.length}종</div>
             <p className="text-[11px] text-slate-300">
               전술형 감독은 자기 축구에 맞는 선수가 모일수록 강해집니다. 스페셜리스트 감독은 하프타임이나 강팀전처럼 정해진 상황에서
-              강해집니다.
+              강해집니다. ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.
             </p>
             {(
               [
@@ -980,7 +992,7 @@ export function SystemGuideContent({
             <GuideRules>
               <GuideRule name="여럿이 각성하면">
                 한 시즌에 각성한 선수가 늘수록 다음 각성이 어려워집니다. 2명째 ×{AWAKENING_SECOND_COUNT_MULT}, 3명째 ×
-                {AWAKENING_THIRD_COUNT_MULT}, 4명째부터 ×{AWAKENING_FOURTH_PLUS_MULT}입니다.
+                {AWAKENING_THIRD_COUNT_MULT}, 4명째 ×{AWAKENING_FOURTH_PLUS_MULT}이고 한 시즌에 {AWAKENING_MAX_VALID_PER_TEAM}명까지입니다.
               </GuideRule>
               <GuideRule name="이어지는 게이지">
                 시즌이 끝날 때 못 채운 숙련도의 {Math.round(AWAKENING_SEASON_CARRY_RATIO * 100)}%(최대 {AWAKENING_SEASON_CARRY_CAP})가 다음
@@ -1014,7 +1026,7 @@ export function SystemGuideContent({
             <GuideRules>
               <GuideRule name="구단과 협상">
                 5대 리그 {transferClubCount}구단의 선수를 삽니다. 상대가 값을 {COUNTER_OFFER_MIN_MARKUP_PCT}~{COUNTER_OFFER_MAX_MARKUP_PCT}%
-                올려 부를 수 있고, 🔒 NFS 선수는 팔지 않습니다.
+                올려 부를 수 있고, 판매 불가 선수는 팔지 않습니다.
               </GuideRule>
               <GuideRule name="바겐세일과 임대">
                 팀에 불만을 품은 선수는 20~30% 쌉니다. OVR 82~86 선수는 시장가의 12~15%로 6개월 빌립니다(겨울 {WINTER_MAX_LOANS}명까지).
@@ -1024,7 +1036,7 @@ export function SystemGuideContent({
                 {QUICK_SALE_DISCOUNT_PCT}% 싸게 넘깁니다. 빅클럽은 가끔 25~40%를 더 부릅니다.
               </GuideRule>
               <GuideRule name={<span className="text-rose-300">하이재킹</span>}>
-                영입 직전에 라이벌 구단이 8~15% 더 부르고 끼어듭니다. 일반 선수는 8~12%, 인기 선수는 25~42% 확률입니다. 상대의 역제안을
+                영입 직전에 라이벌 구단이 8~15% 더 부르고 끼어듭니다. 일반 선수는 8~12%, 인기 선수는 28~42% 확률입니다. 상대의 역제안을
                 받아들이면 끼어들지 않습니다.
               </GuideRule>
               <GuideRule name="인원 맞추기">
@@ -1041,11 +1053,12 @@ export function SystemGuideContent({
                 임대 선수가 먼저 돌아간 뒤 열립니다. 방금 산 선수는 같은 시장에서 되팔 수 없고, €0 방출만 됩니다.
               </GuideRule>
               <GuideRule name="미리 도는 소문">
-                시장이 열리기 4~5라운드 전부터 불만설과 스카우트 기사가 뉴스에 뜹니다. 기사에 나온 선수가 실제로 시장에 나옵니다.
+                시장이 열리기 4~5라운드 전부터 불만설과 스카우트 기사가 뉴스에 뜹니다. 기사에 나온 선수가 실제로 시장에 나오고,
+                여름에는 특집의 [할인 매물]에서 기사에 적힌 할인율로 삽니다.
               </GuideRule>
               <GuideRule name="리그가 끝나면">이적시장 없이 바로 챔피언스리그 본선으로 갑니다.</GuideRule>
               <GuideRule name="멀티 리그">
-                이적창이 세 번 열리고, 룰렛으로 나온 구단과 선수를 맞바꿉니다. 클래식은 {transferLegendPct}% 확률로 나옵니다.
+                이적시장이 세 번 열리고, 룰렛으로 나온 구단과 선수를 맞바꿉니다. 클래식은 {transferLegendPct}% 확률로 나옵니다.
               </GuideRule>
             </GuideRules>
 
@@ -1053,36 +1066,33 @@ export function SystemGuideContent({
             <p className="text-[11px] text-slate-300 tabular-nums">
               자유계약(FA) 선수는 시즌마다 {MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명까지 데려옵니다. FFP 2단계여도 됩니다.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">선수</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">OVR</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">계약금</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">알아 둘 것</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {(
-                    [
-                      ['일반', `${ALWAYS_FA_GENERAL_MIN_OVR}~${ALWAYS_FA_GENERAL_MAX_OVR}`, '€2~8M', '늘 몇 명씩 있습니다'],
-                      ['긴급', `${ALWAYS_FA_EMERGENCY_FREE_MIN_OVR}~${ALWAYS_FA_EMERGENCY_FREE_MAX_OVR}`, '€0', '1~2명'],
-                      ['노장', `${ALWAYS_FA_VET_MIN_OVR}~${ALWAYS_FA_VET_MAX_OVR}`, '€6~12M', `${ALWAYS_FA_RARE_VET_MIN_AGE}세 이상, 2명까지`],
-                      ['불화로 나온 스타', `${FA_DRAMA_MIN_OVR}~${FA_DRAMA_MAX_OVR}`, '€16~26M', '뉴스에 먼저 나오고, 사기가 두 단계 낮은 채로 옵니다'],
-                      ['최근 방출', '82 이상', '시장가의 35~45%', '최소 €14M'],
-                    ] as [string, string, string, string][]
-                  ).map(([kind, ovr, fee, note]) => (
-                    <tr key={kind}>
-                      <td className="px-2.5 py-2 font-bold text-slate-100 whitespace-nowrap">{kind}</td>
-                      <td className="px-2.5 py-2 font-mono text-slate-200 whitespace-nowrap">{ovr}</td>
-                      <td className="px-2.5 py-2 font-mono text-emerald-300 whitespace-nowrap">{fee}</td>
-                      <td className="px-2.5 py-2 text-slate-400">{note}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="자유계약 선수"
+              template="7rem 5rem 8rem 1fr"
+              columns={[
+                { label: '선수' },
+                { label: 'OVR' },
+                { label: '계약금' },
+                { label: '알아 둘 것', phone: 'line', hideLabelOnPhone: true },
+              ]}
+              rows={(
+                [
+                  ['일반', `${ALWAYS_FA_GENERAL_MIN_OVR}~${ALWAYS_FA_GENERAL_MAX_OVR}`, '€2~8M', '늘 몇 명씩 있습니다'],
+                  ['긴급', `${ALWAYS_FA_EMERGENCY_FREE_MIN_OVR}~${ALWAYS_FA_EMERGENCY_FREE_MAX_OVR}`, '€0', '1~2명'],
+                  ['노장', `${ALWAYS_FA_VET_MIN_OVR}~${ALWAYS_FA_VET_MAX_OVR}`, '€8~11M', `${ALWAYS_FA_RARE_VET_MIN_AGE}세 이상, 2명까지`],
+                  ['불화로 나온 스타', `${FA_DRAMA_MIN_OVR}~${FA_DRAMA_MAX_OVR}`, '€16~26M', '뉴스에 먼저 나오고, 사기가 두 단계 낮은 채로 옵니다'],
+                  ['최근 방출', '82 이상', '시장가의 38~44%', '최소 €14M'],
+                ] as [string, string, string, string][]
+              ).map(([kind, ovr, fee, note]) => ({
+                key: kind,
+                cells: [
+                  <strong className="text-slate-100">{kind}</strong>,
+                  <span className="font-mono text-slate-200">{ovr}</span>,
+                  <span className="font-mono text-emerald-300">{fee}</span>,
+                  <span className="text-slate-400">{note}</span>,
+                ],
+              }))}
+            />
           </div>
 
           {/* 4-2. Staff Coaches Catalog */}
@@ -1092,29 +1102,30 @@ export function SystemGuideContent({
           >
             <div className="hud-title text-[13px] tabular-nums">수석코치 {STAFF_COACH_LIST.length}종</div>
             <p className="text-[11px] text-slate-300">
-              겨울 이적시장(19R, 분데스리가는 17R)에 분야마다 한 명씩 세 명이 추천됩니다. 그중 한 명을 데려오면 시즌이 끝날 때까지 함께
+              겨울 이적시장(20팀 리그 19R, 18팀 리그 17R)에 분야마다 한 명씩 세 명이 추천됩니다. 그중 한 명을 데려오면 시즌이 끝날 때까지 함께
               합니다.
             </p>
             <GuideRules>
               <GuideRule name={<span className="text-sky-200">전술 특화 5종</span>}>
-                그 전술을 쓰면 공격, 중원, 수비가 {STAFF_COACH_TACTIC_OVR_LIFT}씩 오르고, 상성에서 앞설 때 이득이{' '}
-                {STAFF_COACH_TACTIC_MATCHUP_MULT}배가 됩니다.
+                그 전술을 쓰면 공격, 중원, 수비가 {STAFF_COACH_TACTIC_OVR_LIFT}씩 오릅니다.
               </GuideRule>
               <GuideRule name={<span className="text-emerald-200">라인 강화 3종</span>}>
-                맡은 라인이 {STAFF_COACH_LINE_LIFT}, 팀 케미가 {STAFF_COACH_CHEM_LIFT} 오릅니다.
+                맡은 라인이 {STAFF_COACH_LINE_LIFT} 오릅니다.
               </GuideRule>
               <GuideRule name={<span className="text-amber-200">전술 분석</span>}>
-                전술이 읽혔을 때 타격이 {Math.round(COACH_ADAPTATION_MITIGATION * 100)}% 줄어듭니다.
+                전술 노출도가 {Math.round(COACH_ADAPTATION_MITIGATION * 100)}% 덜 쌓이고, 상성에서 앞설 때 이득이{' '}
+                {STAFF_COACH_TACTIC_MATCHUP_MULT}배가 됩니다.
               </GuideRule>
-              <GuideRule name={<span className="text-amber-200">체력</span>}>
-                후반 체력 소모가 {Math.round(STAFF_COACH_LATE_STAMINA_REDUCTION * 100)}% 줄어듭니다.
+              <GuideRule name={<span className="text-amber-200">라커룸 · 케미</span>}>
+                팀 케미가 {STAFF_COACH_CHEM_LIFT} 오르고, 졌을 때 사기 하락을 {STAFF_COACH_MORALE_DEFENSE}단계 막습니다.
               </GuideRule>
-              <GuideRule name={<span className="text-amber-200">교체</span>}>
-                교체로 들어온 선수의 OVR이 {STAFF_COACH_SUB_OVR_LIFT} 오릅니다. 감독 특성과 합쳐 {STAFF_COACH_SUB_COMBINED_CAP}까지입니다.
+              <GuideRule name={<span className="text-amber-200">체력 · 교체</span>}>
+                65분부터 체력 소모가 {Math.round(STAFF_COACH_LATE_STAMINA_REDUCTION * 100)}% 줄고, 후반에 들어간 선수의 OVR이{' '}
+                {STAFF_COACH_SUB_OVR_LIFT} 오릅니다(교체 카드의 귀재 감독이면 {STAFF_COACH_SUB_COMBINED_CAP}).
               </GuideRule>
               <GuideRule name={<span className="text-amber-200">육성</span>}>
                 OVR {STAFF_COACH_DEV_MAX_BASE_OVR} 이하 선수의 OVR이 {STAFF_COACH_DEV_OVR_LIFT} 오르고, 각성 확률이{' '}
-                {STAFF_COACH_DEV_AWAKENING_MULT}배가 됩니다.
+                {STAFF_COACH_DEV_AWAKENING_MULT}배, 훈련 속도가 {STAFF_COACH_DEV_FOCUSED_TRAINING_MULT}배가 됩니다.
               </GuideRule>
             </GuideRules>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1138,7 +1149,7 @@ export function SystemGuideContent({
                     </div>
                     <div className="mt-0.5 font-bold text-emerald-300">{coach.shortBadge}</div>
                     {coach.tacticId && (
-                      <div className="text-[10px] text-sky-300/90">대상: {TACTICS[coach.tacticId]?.name}</div>
+                      <div className="text-[10px] text-sky-300/90">대상: {TACTICS[coach.tacticId]?.shortName}</div>
                     )}
                   </div>
                 </div>
@@ -1194,7 +1205,7 @@ export function SystemGuideContent({
                 {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 지치거나 경고를 받은 선수의 교체를 권합니다. 경기는 멈추지 않고,
                 [75분 자동 정지]를 켜면 그때 한 번 멈춥니다.
               </GuideRule>
-              <GuideRule name="감독의 지휘 등급">
+              <GuideRule name="우리 감독의 능력 등급">
                 전술 지휘, 동기 부여, 위기 관리 등급이 높을수록 지시, 격려, 템포가 잘 먹힙니다. 등급은 스쿼드 화면의 [감독·효과]에
                 있습니다.
               </GuideRule>
@@ -1276,8 +1287,7 @@ export function SystemGuideContent({
                     수비가 붙으면 발재간으로 벗어납니다. 작고 빠른 선수는 잔 터치로, 힘센 선수는 등으로 버티며 돌아섭니다.
                   </GuideRule>
                   <GuideRule name="자유도">
-                    끝까지 올리면 개인기가 하프당 2.2번쯤에서 4번쯤으로 늡니다. 점유율 전술은 패스를, 역습과 측면 공략은 1대1을 더
-                    고릅니다.
+                    끝까지 올리면 개인기가 하프당 2.2번쯤에서 4번쯤으로 늡니다. 점유율 전술은 패스를, 역습과 측면은 1대1을 더 고릅니다.
                   </GuideRule>
                   <GuideRule name="오버래핑">
                     앞이 막힌 윙어는 공을 지키며 풀백을 기다립니다. 한번 올라간 풀백은 끝까지 달립니다.
@@ -1300,7 +1310,7 @@ export function SystemGuideContent({
                   <GuideRule name="화면 고르기">
                     광각 TV, 액션 줌, 전술 바둑알 가운데 고릅니다. [전체화면]은 버튼이나 ESC로 나옵니다.
                   </GuideRule>
-                  <GuideRule name="우리 팀 찾기">
+                  <GuideRule name="내 팀 찾기">
                     발밑의 밝은 고리와 머리 위 하늘색 ▼가 우리 선수입니다. 이름이 늘 보이는 선수는 역할이나 중심축을 맡았습니다.
                   </GuideRule>
                   <GuideRule name="공의 궤적">
@@ -1402,7 +1412,7 @@ export function SystemGuideContent({
                   몸값의 16~30%이고 OVR이 높을수록 큽니다. 각성으로 오른 몫은 절반, 유스는 OVR 84까지 무료, 85부터 절반입니다.
                 </GuideRule>
                 <GuideRule name="재계약 비용">
-                  몸값의 48~90%입니다. 우리 팀에서 각성한 선수는 30% 싸고, 출전에 불만이 있으면 20% 비쌉니다.
+                  몸값의 48~90%입니다. 내 팀에서 각성한 선수는 30% 싸고, 출전에 불만이 있으면 20% 비쌉니다.
                 </GuideRule>
                 <GuideRule name="선수를 팔 때">
                   수수료 15%를 뗍니다. 계약이 끝나 가는 선수는 구단마다 15~45% 깎아 부릅니다. 데려온 지 한 시즌이 안 된 선수는
@@ -1428,7 +1438,7 @@ export function SystemGuideContent({
                 <GuideRule name="성장">
                   1군에서 뛸수록 OVR이 오릅니다(한 시즌 최대 +{YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN}). 훈련장에서도 30% 빨리 큽니다.
                 </GuideRule>
-                <GuideRule name="팀 적응">적응 기간이 없고, 유스끼리는 같은 팀 선수처럼 시너지가 이어집니다.</GuideRule>
+                <GuideRule name="팀 적응">적응 기간이 없고, 유스끼리는 성골 선으로 시너지가 이어집니다.</GuideRule>
                 <GuideRule name="각성">각성으로 오른 OVR은 잠재력에 들어가지 않습니다. 각성한 뒤에도 원래 잠재력까지 더 자랍니다.</GuideRule>
               </GuideRules>
             </GuideFold>
@@ -1454,10 +1464,11 @@ export function SystemGuideContent({
                 받으면 팀 사기 +1입니다.
               </GuideRule>
               <GuideRule name="브리핑과 중간결산">
-                개막 전에 팀과 예산, 유스를 짚어 보고, 시즌 절반(19R, 분데스리가 17R)에 전반기를 정리합니다.
+                개막 전에 팀과 예산, 유스를 짚어 보고, 시즌 절반(20팀 리그 19R, 18팀 리그 17R)에 전반기를 정리합니다.
               </GuideRule>
               <GuideRule name="[실시간 배당]">
-                우승과 발롱도르 배당을 봅니다. 지난 라운드를 누르면 그때 순위와 기록이 나옵니다.
+                리그 우승과 리그 MVP 배당을 봅니다. 발롱도르 배당은 챔피언스리그 화면에서 봅니다. 지난 라운드를 누르면 그때 순위와
+                기록이 나옵니다.
               </GuideRule>
               <GuideRule name="개인상">
                 골이나 도움이 같으면 공동 수상입니다. 골든 글러브도 무실점 경기가 같으면 함께 받습니다.
@@ -1494,11 +1505,11 @@ export function SystemGuideContent({
             <div className="space-y-2 pt-1">
               <div className="text-[11px] font-bold text-emerald-300">강한 리그에서 우승할수록 점수가 큽니다</div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-[11px] tabular-nums">
+                <table className="w-full text-left text-[11px] tabular-nums max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
                   <thead className="border-b border-line-strong text-slate-500">
                     <tr>
                       <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">리그</th>
-                      <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">리그 평균 OVR</th>
+                      <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">평균 OVR</th>
                       <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">순위 점수</th>
                       <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">우승하면</th>
                     </tr>
@@ -1538,39 +1549,43 @@ export function SystemGuideContent({
               <strong className="text-slate-100">5대 리그를 모두 체크</strong>해 시작한 커리어만 오릅니다. 중위권 클럽, 빅클럽, 스토리
               모드 기록은 내 명예의 전당에 남습니다.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">랭킹</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">무엇이 오르나</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">하루</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">주간</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">역대</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  <tr>
-                    <td className="px-2.5 py-2 font-bold text-sky-200 whitespace-nowrap">단일 시즌</td>
-                    <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">시즌 1 기록</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">{GLOBAL_DAILY_TOP_LIMIT}위</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">{GLOBAL_WEEKLY_TOP_LIMIT}위</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">{GLOBAL_ALL_TIME_TOP_LIMIT}위</td>
-                  </tr>
-                  <tr>
-                    <td className="px-2.5 py-2 font-bold text-amber-200 whitespace-nowrap">왕조</td>
-                    <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">시즌 3까지 마친 기록</td>
-                    <td className="px-2.5 py-2 text-slate-500 whitespace-nowrap">없음</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">{GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}위</td>
-                    <td className="px-2.5 py-2 text-slate-200 whitespace-nowrap">{GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}위</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="글로벌 랭킹 종류"
+              template="6rem 1fr 5rem 5rem 5rem"
+              columns={[
+                { label: '랭킹' },
+                { label: '무엇이 오르나', hideLabelOnPhone: true },
+                { label: '일일' },
+                { label: '주간' },
+                { label: '역대' },
+              ]}
+              rows={[
+                {
+                  key: 'season',
+                  cells: [
+                    <strong className="text-sky-200">단일 시즌</strong>,
+                    <span className="text-slate-300">시즌 1 기록</span>,
+                    <span className="text-slate-200">{GLOBAL_DAILY_TOP_LIMIT}위까지</span>,
+                    <span className="text-slate-200">{GLOBAL_WEEKLY_TOP_LIMIT}위까지</span>,
+                    <span className="text-slate-200">{GLOBAL_ALL_TIME_TOP_LIMIT}위까지</span>,
+                  ],
+                },
+                {
+                  key: 'dynasty',
+                  cells: [
+                    <strong className="text-amber-200">왕조</strong>,
+                    <span className="text-slate-300">시즌 3까지 마친 기록</span>,
+                    <span className="text-slate-500">없음</span>,
+                    <span className="text-slate-200">{GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}위까지</span>,
+                    <span className="text-slate-200">{GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}위까지</span>,
+                  ],
+                },
+              ]}
+            />
             <GuideRules>
               <GuideRule name="올리는 때">시즌을 마친 그날 올려야 합니다(한국 시간 자정까지).</GuideRule>
               <GuideRule name="새로 시작">
-                주간 랭킹은 월요일 0시에 비웁니다. 지난 날짜의 하루 랭킹은 {GLOBAL_PAST_DAY_ARCHIVE_LIMIT}위까지 남습니다.
+                주간 랭킹은 월요일 0시에 비웁니다. 지난 날짜의 일일 랭킹은 {GLOBAL_PAST_DAY_ARCHIVE_LIMIT}위까지 남습니다.
               </GuideRule>
               <GuideRule name="예전 기록">
                 체급이 생기기 전 글로벌 기록은 정리했습니다. 내 명예의 전당 기록은 그대로입니다.
@@ -1586,7 +1601,9 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--sky text-[13px]">저장, 이어하기, 화면 소리</div>
             <GuideRules>
               <GuideRule name="이어하기">
-                커리어는 저절로 저장됩니다. 맨 위 [타이틀]로 나가도 지워지지 않고, 타이틀 화면의 [이어하기]로 돌아옵니다.
+                커리어는 저절로 저장됩니다. 맨 위의 집 버튼{' '}
+                <House className="inline h-3.5 w-3.5 align-[-2px] text-slate-200" aria-hidden="true" />으로 타이틀 화면에 나가도
+                지워지지 않고, [이어하기]로 돌아옵니다.
               </GuideRule>
               <GuideRule name="못 읽은 저장">
                 지우지 않고 따로 둡니다. 타이틀 화면에서 파일로 내보냅니다.
@@ -1615,7 +1632,7 @@ export function SystemGuideContent({
             </p>
             <GuideRules>
               <GuideRule name="이적시장">
-                겨울에 한 번 열립니다(19R, 분데스리가 17R). 같은 리그 구단과 다른 4대 리그 상위 네 팀씩, 그 시절 선수를 사고팝니다.
+                겨울에 한 번 열립니다(20팀 리그 19R, 18팀 리그 17R). 같은 리그 구단과 다른 4대 리그 상위 네 팀씩, 그 시절 선수를 사고팝니다.
               </GuideRule>
               <GuideRule name="유스와 FA">
                 유스는 언제든 €0로 올리고, 자유계약(FA)은 한 시즌 {MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명까지 데려옵니다.
@@ -1627,36 +1644,33 @@ export function SystemGuideContent({
                 핵심 선수가 처음부터 들어가 있습니다. 제자리와 시너지 2선만 맞으면 OVR 85~89도 보통 속도로 자랍니다.
               </GuideRule>
               <GuideRule name="기록">
-                일반 커리어와 따로 남습니다. 글로벌 랭킹과 도전과제 {ALL_ACHIEVEMENTS.length}개에는 들어가지 않습니다.
+                일반 커리어와 따로 남습니다. 글로벌 랭킹과 업적 {ALL_ACHIEVEMENTS.length}개에는 들어가지 않습니다.
               </GuideRule>
             </GuideRules>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] tabular-nums">
-                <thead className="border-b border-line-strong text-slate-500">
-                  <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">시나리오</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">난이도</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">챔스</th>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">이적 자금</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {STORY_SCENARIOS.map((sc) => (
-                    <tr key={sc.id}>
-                      <td className="px-2.5 py-2">
-                        <span className="font-bold text-slate-100">
-                          {sc.seasonLabel} {sc.clubName}
-                        </span>
-                        <span className="block text-slate-400">{sc.title}</span>
-                      </td>
-                      <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">{sc.difficulty}</td>
-                      <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">{sc.hasUcl ? '16강부터' : '없음'}</td>
-                      <td className="px-2.5 py-2 font-mono font-bold text-amber-300 whitespace-nowrap">€{sc.cashBudgetM}M</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <GuideTable
+              label="스토리 모드 시나리오"
+              template="1fr 6rem 7rem 5rem"
+              columns={[
+                { label: '시나리오', phone: 'line', hideLabelOnPhone: true },
+                { label: '난이도' },
+                { label: '챔피언스리그' },
+                { label: '이적 자금' },
+              ]}
+              rows={STORY_SCENARIOS.map((sc) => ({
+                key: sc.id,
+                cells: [
+                  <>
+                    <span className="font-bold text-slate-100">
+                      {sc.seasonLabel} {sc.clubName}
+                    </span>
+                    <span className="block text-slate-400">{sc.title}</span>
+                  </>,
+                  <span className="text-slate-300">{sc.difficulty}</span>,
+                  <span className="text-slate-300">{sc.hasUcl ? '16강부터' : '없음'}</span>,
+                  <span className="font-mono font-bold text-amber-300">€{sc.cashBudgetM}M</span>,
+                ],
+              }))}
+            />
           </div>
 
           {/* 6-5. Multiplayer League & 1v1 */}
@@ -1666,7 +1680,7 @@ export function SystemGuideContent({
           >
             <div className="hud-title text-[13px]">멀티플레이</div>
             <p className="text-[11px] text-slate-300">
-              2~4명이 한 시즌을 함께 보내는 멀티 리그와 1대1 대결이 있습니다. 싱글플레이 커리어와는 따로 저장됩니다.
+              2~4명이 한 시즌을 함께 보내는 멀티 리그와 1대1 블라인드 대전이 있습니다. 싱글플레이 커리어와는 따로 저장됩니다.
             </p>
             <GuideRules>
               <GuideRule name="함께 뛰는 시즌">
@@ -1679,7 +1693,7 @@ export function SystemGuideContent({
               <GuideRule name="맞대결 점수">
                 맞대결 수가 적으면 한 판의 무게를 줄입니다. {MP_H2H_PRIOR_MATCHES}경기를 반씩 나눠 가진 셈 치고 계산합니다.
               </GuideRule>
-              <GuideRule name="1대1 대결">
+              <GuideRule name="1대1 블라인드 대전">
                 서로 선수를 모른 채 뽑습니다. 홈 이점이 없는 중립 경기장에서 뜁니다.
               </GuideRule>
               <GuideRule name="제한 시간">

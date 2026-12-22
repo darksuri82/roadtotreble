@@ -202,7 +202,7 @@ describe('v12.66 guide numbers come from the game', () => {
     expect(tutorialSrc).not.toContain('★ N/11');
     expect(ffpNoticeSrc).not.toContain('€20M');
     expect(injuryGuideSrc).toContain('{FFP_TIER2_LOSS_MORALE_EXTRA}단계');
-    expect(roleGuideSrc).toContain('{ROLE_MASTERY_MIN_MATCHES}G+');
+    expect(roleGuideSrc).toContain('{ROLE_MASTERY_MIN_MATCHES}경기 이상');
     expect(trainingSrc).toContain('코치 가속 ×{STAFF_COACH_DEV_FOCUSED_TRAINING_MULT}');
     const summary = getPhilosophyTargetSummary();
     for (const t of MANAGER_TRAIT_LIST) {

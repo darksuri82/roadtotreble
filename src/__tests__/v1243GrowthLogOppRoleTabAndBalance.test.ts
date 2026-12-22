@@ -438,7 +438,7 @@ describe('v12.43.0 growth log: accumulation, merge and legacy backfill', () => {
         onInspectPlayer: () => undefined,
       }),
     );
-    for (const text of ['전체', '능력치 성장', '스타일 해금', '포텐 각성', '누적 스탯 성장', '해금 스타일', '성장 선수']) {
+    for (const text of ['전체', '능력치 성장', '스타일 해금', '각성', '쌓인 능력치 성장', '해금 스타일', '성장 선수']) {
       expect(html).toContain(text);
     }
     expect(html).toContain('후방조율');
@@ -521,7 +521,7 @@ describe('v12.43.0 match preview: opposing player roles', () => {
     const html = renderToStaticMarkup(
       createElement(OpponentRoleScoutPanel, { report, locked: false, onCounterSetup: () => undefined }),
     );
-    expect(html).toContain('상대 감독 숙련도');
+    expect(html).toContain('상대 감독 역할 호흡');
     expect(html).toContain('대응 필요');
     expect(html).toContain('상대 10번');
     expect(html).toContain('추천: '); // v12.88 "추천: <player> · <role>" (was 추천 카운터: …)

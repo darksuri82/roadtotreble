@@ -142,8 +142,12 @@ export function StoryIntroModal({
           <div className="overflow-hidden rounded-md border border-line-strong bg-canvas p-1">
             <StoryPixelSceneSvg
               backdrop={current.backdrop}
+              homeGround={current.neutralVenue ? 'neutral' : slides[0].backdrop}
               characters={current.characters}
-              accentColor={meta.accentColor}
+              clubPrimary={meta.clubProfile.primaryColor}
+              clubSecondary={meta.clubProfile.secondaryColor}
+              managerAvatar={meta.managerAvatar}
+              trophy={current.trophy}
             />
           </div>
 

@@ -340,9 +340,9 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "마사지와 특식을 건다",
+        "label": "마사지와 하루 휴식을 건다",
         "toneTag": "보상",
-        "quote": "\"마사지사 두 명 더 불렀어. 저녁은 특식이고. 다리부터 살려 놓고 {opponentName} 얘기하자.\"",
+        "quote": "\"마사지사 두 명 더 불렀어. 내일 훈련은 없다. 다리부터 살려 놓고 {opponentName} 얘기하자.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "reactionText": "마사지 순서를 두고 가위바위보가 시작됐습니다. 주장이 꼴찌입니다."
@@ -366,7 +366,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "quote": "\"세 번째 오면 내가 나갈게! 먼저 먹고도 아무도 고개 안 숙이더라. 오늘은 마음껏 틀어!\"",
         "successEffect": {
           "teamMoraleDelta": 2,
-          "reactionText": "감독이 춤추는 영상이 단체방에 올라왔습니다. 지워 달라는 부탁은 거절당했습니다."
+          "reactionText": "감독이 춤추는 걸 누가 찍어 뒀습니다. 지워 달라는 부탁은 거절당했습니다."
         }
       },
       {
@@ -404,16 +404,15 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "team",
     "trigger": "any",
-    "sceneIdOverride": "team_charter_lounge",
-    "title": "비행기에서도 끼리끼리",
-    "speakerLabel": "전세기 라운지 · 주장",
-    "prompt": "사흘이나 합숙하고 오는데 자리는 또 끼리끼리입니다. 고참 따로, 어린 선수 따로요. 한번 섞어 주시죠.",
+    "title": "돌아오는 길에도 끼리끼리",
+    "speakerLabel": "원정에서 돌아오는 길 · 주장",
+    "prompt": "원정 다녀오는 길인데 자리는 또 끼리끼리입니다. 고참 따로, 어린 선수 따로요. 한번 섞어 주시죠.",
     "choices": [
       {
         "id": "a",
-        "label": "내리면 고기 굽자",
-        "toneTag": "회식",
-        "quote": "\"내리면 훈련장 잔디에서 고기 굽자. 나한테 서운한 것도 다 말해. 머리 스타일 얘기만 빼고.\"",
+        "label": "등번호 순으로 앉힌다",
+        "toneTag": "자리 섞기",
+        "quote": "\"지금부터 자리는 등번호 순이다. 나한테 서운한 것도 옆자리에 다 말해. 머리 스타일 얘기만 빼고.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "reactionText": "첫마디가 감독 머리 얘기였습니다. 고참과 막내가 같이 웃습니다."
@@ -423,11 +422,11 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "b",
         "label": "제비를 뽑아 5대5를 한다",
         "toneTag": "미니 게임",
-        "quote": "\"제비뽑기로 섞어서 5대5 하자. 진 팀이 커피야. 골키퍼도 앞에 서 봐.\"",
+        "quote": "\"내일 제비뽑기로 섞어서 5대5 하자. 진 팀이 공 줍기야. 골키퍼도 앞에 서 봐.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "benchMoraleDelta": 1,
-          "reactionText": "골키퍼가 바이시클 킥을 하다 엉덩방아를 찧었습니다. 그 영상이 단체방에 열 번 올라왔습니다."
+          "reactionText": "골키퍼가 바이시클 킥을 하다 엉덩방아를 찧었습니다. 그날 제일 큰 박수가 나왔습니다."
         }
       },
       {
@@ -443,7 +442,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "successChance": 0.55,
         "failEffect": {
           "teamMoraleDelta": -1,
-          "reactionText": "이어폰을 도로 끼는 선수가 몇 있습니다. 창밖은 온통 구름입니다."
+          "reactionText": "이어폰을 도로 끼는 선수가 몇 있습니다. 돌아가는 길이 조용합니다."
         }
       }
     ]
@@ -477,25 +476,25 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "quote": "\"15분 안에 못 넣으면 저쪽은 열 명이 내려앉는다. 그럼 저녁이고 뭐고 없어. 시작하자마자 밀어.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
-          "reactionText": "선수들이 문 앞에 바짝 붙어 섭니다. 나가라는 말만 기다립니다."
+          "reactionText": "선수들이 몸 푸는 시간부터 당기자고 합니다."
         }
       },
       {
         "id": "c",
-        "label": "무실점에 커피를 건다",
+        "label": "무실점에 휴식을 건다",
         "toneTag": "내기",
-        "quote": "\"이기는 건 기본이고, 골까지 안 먹으면 수비진 커피는 내가 산다. 제일 비싼 걸로.\"",
+        "quote": "\"이기는 건 기본이고, 골까지 안 먹으면 수비진은 내일 늦잠 자도 된다. 열 시까지.\"",
         "successEffect": {
           "secondaryGroup": "DF_GK",
           "secondaryGroupDelta": 2,
-          "reactionText": "수비수들이 벌써 메뉴판 사진을 돌려 봅니다."
+          "reactionText": "수비수들이 벌써 알람을 지웁니다."
         },
         "riskLabel": "도박 (55%)",
         "successChance": 0.55,
         "failEffect": {
           "secondaryGroup": "FW",
           "secondaryGroupDelta": -1,
-          "reactionText": "\"저희 건요?\" 공격수들이 입을 내밉니다."
+          "reactionText": "\"저희는요?\" 공격수들이 입을 내밉니다."
         }
       }
     ]
@@ -512,7 +511,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "choices": [
       {
         "id": "a",
-        "label": "노트북을 덮는다",
+        "label": "그만 보게 한다",
         "toneTag": "위로",
         "quote": "\"그만 봐. 못 넣은 슛은 열 번 봐도 안 들어가. 거기까지 간 건 잘한 거야.\"",
         "successEffect": {
@@ -689,14 +688,14 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "음료수 한 잔씩 사",
+        "label": "패스한 사람부터 챙겨",
         "toneTag": "공 나누기",
-        "quote": "\"이따 미드필더들한테 음료수 하나씩 사 줘. 그래야 다음에도 공이 온다.\"",
+        "quote": "\"샤워실에서 그만 미끄러지고 미드필더들한테 가 봐. 고맙다고 해야 다음에도 공이 온다.\"",
         "successEffect": {
           "targetMoraleDelta": 1,
           "secondaryGroup": "MF",
           "secondaryGroupDelta": 2,
-          "reactionText": "공격수들이 음료수를 나르고, 미드필더들은 제일 비싼 걸 고릅니다."
+          "reactionText": "공격수들이 미드필더들 앞에 한 줄로 섭니다. 미드필더들은 못 이기는 척 악수를 받아 줍니다."
         }
       }
     ]
@@ -783,11 +782,11 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "내려올 땐 산책이더라",
+        "label": "내려올 땐 걷더라",
         "toneTag": "호통",
         "riskLabel": "하이리스크 (55%)",
         "successChance": 0.55,
-        "quote": "\"올라갈 땐 전력 질주, 내려올 땐 산책이더라. 뒤에 있는 애들은 무슨 죄야?\"",
+        "quote": "\"올라갈 땐 전력 질주더니 내려올 땐 걸어오더라. 뒤에 있는 애들은 무슨 죄야?\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "secondaryGroup": "DF_GK",
@@ -825,10 +824,10 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "b",
         "label": "직접 술래를 한다",
         "toneTag": "놀이",
-        "quote": "\"말로 하지 말고 공으로 하자. 내가 술래 할게. 스무 번 돌리면 음료수 산다.\"",
+        "quote": "\"말로 하지 말고 공으로 하자. 내가 술래 할게. 스무 번 돌리면 너희 말대로 한다.\"",
         "successEffect": {
           "targetMoraleDelta": 1,
-          "reactionText": "감독이 3분 만에 잔디에 드러누웠습니다. 음료수 값은 냈습니다."
+          "reactionText": "감독이 3분 만에 잔디에 드러누웠습니다. 미드필더들은 약속부터 받아 냅니다."
         }
       },
       {
@@ -1101,13 +1100,13 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "sceneIdOverride": "locker_home",
     "title": "잠을 설친 {playerName}",
     "speakerLabel": "라커룸 · {playerName}",
-    "prompt": "다친 자리에 제가 들어갈 수도 있다고 들었습니다. 어젯밤에 잠을 좀 설쳤어요. 티 납니까?",
+    "prompt": "다친 자리에 제가 들어갈 수도 있다고 들었습니다. 어젯밤에 잠을 좀 설쳤어요.",
     "choices": [
       {
         "id": "a",
         "label": "땜빵 아니야",
         "toneTag": "신뢰",
-        "quote": "\"땜빵 아니야, {playerName}. 훈련장에서 하는 걸 보고 떠올린 이름이야. 불리면 네 거 해.\"",
+        "quote": "\"땜빵 아니야. 훈련장에서 하는 걸 보고 떠올린 이름이야. 불리면 네 거 해.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
           "reactionText": "그날 훈련에서 {playerName}이(가) 물 마시는 시간에도 공을 찹니다."
@@ -1147,24 +1146,24 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "player_poor_rating",
-    "title": "수건을 뒤집어쓴 {playerName}",
+    "title": "제 평점을 본 {playerName}",
     "speakerLabel": "라커룸 · {playerName}",
-    "prompt": "(수건을 뒤집어쓴 채) 제 평점 봤습니다. 팬들이 뭐라고 하는지도요. 드릴 말씀이 없습니다.",
+    "prompt": "제 평점 봤습니다. 팬들이 뭐라고 하는지도요. 드릴 말씀이 없습니다.",
     "choices": [
       {
         "id": "a",
-        "label": "수건부터 치워",
+        "label": "정신 차리라고 한다",
         "toneTag": "호통",
         "riskLabel": "하이리스크 하이리턴 (55%)",
         "successChance": 0.55,
-        "quote": "\"수건 치우고 나 봐, {playerName}. 오늘 산책하러 나왔어? 또 이러면 벤치에도 네 자리 없다.\"",
+        "quote": "\"고개 들어. 오늘 산책하러 나왔어? 또 이러면 벤치에도 네 자리 없다.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
           "reactionText": "{playerName}이(가) 씻지도 않고 훈련장으로 갑니다. \"한 시간만 더 하겠습니다.\""
         },
         "failEffect": {
           "targetMoraleDelta": -2,
-          "reactionText": "{playerName}이(가) 문을 닫고 나갑니다. 그 소리에 다들 고개를 듭니다."
+          "reactionText": "{playerName}이(가) 이튿날 훈련장에서 눈을 피합니다."
         }
       },
       {
@@ -1174,7 +1173,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "quote": "\"못한 건 너도 알고 나도 알아. 영상에서 두 장면만 같이 보자. 그다음엔 잊어.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
-          "reactionText": "두 장면을 보는 데 4분 걸렸습니다. {playerName}이(가) 수건을 목에 겁니다."
+          "reactionText": "두 장면을 보는 데 4분 걸렸습니다. {playerName}이(가) 먼저 노트북을 덮습니다."
         }
       },
       {
@@ -1185,7 +1184,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "successEffect": {
           "targetMoraleDelta": 1,
           "teamMoraleDelta": 1,
-          "reactionText": "수건 속에서 웃음소리가 납니다. 옆 선수들이 수건을 벗겨 버립니다."
+          "reactionText": "{playerName}이(가) 이튿날 태클을 못되게 합니다. 당한 선수들만 억울합니다."
         }
       }
     ]
@@ -1244,13 +1243,13 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "trigger": "player_mom_or_hattrick",
     "title": "물 담긴 트로피",
     "speakerLabel": "라커룸 · {playerName}",
-    "prompt": "(젖은 머리로 트로피를 안고) 이거 어디다 둬야 합니까? 다들 여기다 자꾸 물을 담습니다.",
+    "prompt": "이 트로피 어디다 둬야 합니까? 다들 여기다 자꾸 물을 담습니다.",
     "choices": [
       {
         "id": "a",
         "label": "베고 자",
         "toneTag": "칭찬",
-        "quote": "\"오늘은 네 마음대로 해, {playerName}. 그만큼 뛰었어. 집에 가서 베고 자.\"",
+        "quote": "\"오늘은 네 마음대로 해. 그만큼 뛰었어. 집에 가서 베고 자.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "이튿날 {playerName}의 목에 담이 왔습니다. 트로피 탓이랍니다."
@@ -1290,6 +1289,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "player_bench_unhappy",
+    "targetPositions": ["DF", "MF", "FW"],
     "title": "감독실에 온 {playerName}",
     "speakerLabel": "감독실 · {playerName}",
     "prompt": "오늘도 몸만 풀다 들어왔습니다. 아픈 데도 없습니다. 제가 뭐가 부족한 겁니까?",
@@ -1298,17 +1298,17 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "a",
         "label": "아껴 뒀다고 설명한다",
         "toneTag": "설명",
-        "quote": "\"부족해서 뺀 거 아니야, {playerName}. 일정이 몰려 있어서 아껴 뒀다. 곧 선발로 나가. 네가 제일 먼저 알게 해 줄게.\"",
+        "quote": "\"부족해서 뺀 거 아니야. 일정이 몰려 있어서 아껴 뒀다. 곧 선발로 나가. 네가 제일 먼저 알게 해 줄게.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
-          "reactionText": "{playerName}이(가) 문을 나서다 돌아봅니다. \"기다리고 있겠습니다.\""
+          "reactionText": "{playerName}이(가) 한참 만에 답합니다. \"기다리고 있겠습니다.\""
         }
       },
       {
         "id": "b",
         "label": "65분을 맡긴다",
         "toneTag": "역할",
-        "quote": "\"저쪽 다리 풀렸을 때 네가 들어가면 제일 무서워. 65분에 들어가서 끝내는 사람, 그거 해 줘.\"",
+        "quote": "\"저쪽 다리 풀렸을 때 네가 들어가면 제일 무서워. 65분에 들어가서 경기 끝내는 사람, 그거 해 줘.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "{playerName}이(가) 묻습니다. \"60분은 안 됩니까?\""
@@ -1327,7 +1327,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         },
         "failEffect": {
           "targetMoraleDelta": -2,
-          "reactionText": "\"알겠습니다.\" {playerName}이(가) 나갑니다. 문이 덜 닫혔는데 돌아보지 않습니다."
+          "reactionText": "\"알겠습니다.\" 이튿날 {playerName}이(가) 인사만 하고 지나갑니다."
         }
       }
     ]
@@ -1337,6 +1337,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "player_big_game_ace",
+    "targetPositions": ["FW", "MF"],
     "title": "열 번째 듣는 노래",
     "speakerLabel": "입장 터널 · {playerName}",
     "prompt": "(헤드폰을 벗으며) 부르셨어요? 같은 노래를 열 번째 듣고 있었습니다. 이러면 좀 덜 떨리거든요.",
@@ -1394,7 +1395,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "a",
         "label": "이상하면 손 들어",
         "toneTag": "배려",
-        "quote": "\"돌아와서 좋다, {playerName}. 첫날부터 전력으로 뛰지 마. 조금이라도 이상하면 손 들어. 창피한 거 아니야.\"",
+        "quote": "\"돌아와서 좋다. 첫날부터 전력으로 뛰지 마. 조금이라도 이상하면 손 들어. 창피한 거 아니야.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "{playerName}이(가) 한 손을 번쩍 들어 보입니다. \"연습입니다.\""
@@ -1404,7 +1405,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "b",
         "label": "다 같이 맞아 준다",
         "toneTag": "환영",
-        "quote": "(라커룸을 향해) \"다들 여기 봐! {playerName}이(가) 의무실에서 탈출했다!\"",
+        "quote": "\"내일 라커룸 문 천천히 열어. 다들 너 맞으려고 물병 들고 서 있다.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "teamMoraleDelta": 1,
@@ -1436,13 +1437,13 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "trigger": "fatigue_overload",
     "title": "시원해서 얹은 얼음",
     "speakerLabel": "의무실 · {playerName}",
-    "prompt": "(무릎에 얼음주머니를 얹고) 다음 경기도 뛸 수 있습니다. 이건 그냥… 시원해서 하는 겁니다.",
+    "prompt": "다음 경기도 뛸 수 있습니다. 무릎에 얼음은 그냥… 시원해서 얹은 겁니다.",
     "choices": [
       {
         "id": "a",
         "label": "쉬는 날은 내가 정해",
         "toneTag": "관리",
-        "quote": "\"시원한 거 알겠고, 쉬는 날은 내가 정한다. 다음 달에도 뛰어야지. 고맙다, {playerName}.\"",
+        "quote": "\"시원한 거 알겠고, 쉬는 날은 내가 정한다. 다음 달에도 뛰어야지. 고맙다.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "{playerName}이(가) 얼음을 내려놓으려다 눈치를 보고 다시 얹습니다."
@@ -1482,17 +1483,18 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "any",
+    "targetPositions": ["DF", "MF", "FW"],
     "title": "잔디 탓",
     "speakerLabel": "훈련장 · {playerName}",
-    "prompt": "저 부르셨습니까? 아까 그 패스는… 발에 뭐가 걸렸습니다. 아마 잔디가요.",
+    "prompt": "저 찾으셨다고 들었습니다. 아까 그 패스는… 발에 뭐가 걸렸습니다. 아마 잔디가요.",
     "choices": [
       {
         "id": "a",
-        "label": "뛰기 싫으면 조끼 벗어",
+        "label": "내일도 그러면 조끼 벗어",
         "toneTag": "호통",
         "riskLabel": "하이리스크 (60%)",
         "successChance": 0.6,
-        "quote": "\"그다음에 걸어 다닌 것도 잔디가 시켰어? 뛰기 싫으면 조끼 벗고 들어가.\"",
+        "quote": "\"그다음에 걸어 다닌 것도 잔디가 시켰어? 내일도 그러면 조끼 벗고 들어가.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "{playerName}이(가) 조끼를 고쳐 입고 맨 앞에서 뜁니다."
@@ -1514,12 +1516,12 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "산책이냐고 놀린다",
+        "label": "잔디한테 물어봤다",
         "toneTag": "놀리기",
-        "quote": "\"공원 산책하는 줄 알았다. 강아지만 있으면 딱이던데. 내일은 축구화 신고 와.\"",
+        "quote": "\"잔디한테 물어봤는데 자기는 아니래. 내일은 축구화 끈부터 묶고 와.\"",
         "successEffect": {
           "targetMoraleDelta": 1,
-          "reactionText": "이튿날 {playerName}의 라커에 누가 강아지 목줄을 걸어 놨습니다."
+          "reactionText": "이튿날 {playerName}의 라커에 '잔디 무죄'라고 적힌 종이가 붙어 있습니다."
         }
       }
     ]
@@ -1529,6 +1531,13 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "lose_streak",
+    "variants": [
+      {
+        "id": "striker",
+        "title": "그것만 넣었어도",
+        "prompt": "제가 그 찬스만 넣었어도 안 졌습니다. 동료들 얼굴을 못 보겠어요."
+      }
+    ],
     "title": "그 공만 안 놓쳤어도",
     "speakerLabel": "라커룸 · {playerName}",
     "prompt": "제가 그 공만 안 놓쳤어도 안 졌습니다. 동료들 얼굴을 못 보겠어요.",
@@ -1545,25 +1554,25 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "b",
-        "label": "일어나",
+        "label": "사과는 운동장에서",
         "toneTag": "채찍",
         "riskLabel": "하이리스크 (60%)",
         "successChance": 0.6,
-        "quote": "\"미안하면 앉아 있지 말고 일어나. 선수는 운동장에서 사과하는 거야.\"",
+        "quote": "\"미안하면 그만 사과하고 뛰어. 선수는 운동장에서 사과하는 거야.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
-          "reactionText": "{playerName}이(가) 일어나 축구화 끈을 다시 묶습니다."
+          "reactionText": "이튿날 {playerName}이(가) 훈련장 문을 제일 먼저 엽니다."
         },
         "failEffect": {
           "targetMoraleDelta": -2,
-          "reactionText": "{playerName}이(가) 일어나려다 도로 앉습니다."
+          "reactionText": "{playerName}이(가) 훈련 내내 공을 피해 다닙니다."
         }
       },
       {
         "id": "c",
         "label": "밥이나 먹으러 가자",
         "toneTag": "동료애",
-        "quote": "\"그 앞에 열 명이 못 막았고, 나도 벤치에서 못 봤어. 혼자 진 거 아니야. 밥이나 먹으러 가자.\"",
+        "quote": "\"열한 명이 다 못 막았고, 나도 벤치에서 못 봤어. 혼자 진 거 아니야. 밥이나 먹으러 가자.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "teamMoraleDelta": 1,
@@ -1579,7 +1588,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "trigger": "any",
     "title": "요즘 말이 없는 벤치",
     "speakerLabel": "감독실 · {playerName}",
-    "prompt": "라커룸 분위기요? 솔직히 말씀드리면, 벤치에 있는 친구들이 요즘 말이 없습니다.",
+    "prompt": "라커룸 분위기 물어보셨죠. 솔직히 말씀드리면, 벤치에 있는 친구들이 요즘 말이 없습니다.",
     "choices": [
       {
         "id": "a",
@@ -1589,7 +1598,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "successEffect": {
           "targetMoraleDelta": 2,
           "teamMoraleDelta": 1,
-          "reactionText": "{playerName}이(가) 나가자마자 복도에서 고함이 들립니다. 곧이어 웃음소리도요."
+          "reactionText": "얼마 안 가 복도에서 {playerName}의 고함이 들립니다. 곧이어 웃음소리도요."
         }
       },
       {
@@ -1616,7 +1625,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "successChance": 0.6,
         "failEffect": {
           "targetMoraleDelta": -1,
-          "reactionText": "{playerName}이(가) 웃지 않고 묻습니다. \"저 지금도 제일 많이 뛰는데요.\""
+          "reactionText": "{playerName}이(가) 웃지 않고 묻습니다. \"저 지금도 제일 먼저 나오는데요.\""
         }
       }
     ]
@@ -1626,9 +1635,10 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "cup_or_ucl",
+    "targetPositions": ["DF", "MF", "FW"],
     "title": "잔디를 밟아 본 {playerName}",
     "speakerLabel": "입장 터널 · {playerName}",
-    "prompt": "잔디 밟아 보고 왔습니다. 어릴 때 이런 경기는 TV로만 봤는데, 생각보다 풀이 짧네요.",
+    "prompt": "잔디 밟아 보고 왔습니다. 어릴 때 이런 경기는 TV로만 봤는데, 오늘은 제가 그 안에 서 있네요.",
     "choices": [
       {
         "id": "a",
@@ -1681,10 +1691,10 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "a",
         "label": "아무 데도 안 가",
         "toneTag": "확답",
-        "quote": "\"아무 데도 안 가. 넌 내 계획 한가운데 있어, {playerName}. 휴대폰 끄고 공 차러 가자.\"",
+        "quote": "\"아무 데도 안 가. 넌 내 계획 한가운데 있어. 휴대폰 끄고 공 차러 가자.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
-          "reactionText": "{playerName}이(가) 휴대폰을 감독 책상 서랍에 넣고 나갑니다."
+          "reactionText": "{playerName}이(가) 휴대폰을 감독 책상 서랍에 맡기고 갑니다."
         }
       },
       {
@@ -1720,6 +1730,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "any",
+    "targetPositions": ["DF", "MF", "FW"],
     "title": "공이 거기 있었어요",
     "speakerLabel": "훈련 후 훈련장 · {playerName}",
     "prompt": "아까 그거, 어떻게 한 건지 저도 모르겠습니다. 그냥 발을 뻗었는데 공이 거기 있었어요.",
@@ -1728,7 +1739,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "a",
         "label": "내일도 모르고 해",
         "toneTag": "칭찬",
-        "quote": "\"코치들 다 입 벌리고 있더라. 모르고 한 게 제일 잘한 거야, {playerName}. 내일도 모르고 해.\"",
+        "quote": "\"코치들 다 입 벌리고 있더라. 모르고 한 게 제일 잘한 거야. 내일도 모르고 해.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "reactionText": "{playerName}이(가) 이미 정리한 콘을 한 번 더 정리합니다. 귀가 빨갛습니다."
@@ -1754,7 +1765,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "c",
         "label": "뒷정리를 빼 준다",
         "toneTag": "공개 칭찬",
-        "quote": "(선수들을 불러 세우며) \"아까 {playerName}이(가) 한 거 봤지? 오늘 뒷정리는 {playerName} 빼고 다 한다.\"",
+        "quote": "\"오늘 뒷정리는 넌 빠져. 그거 본 사람들이 다 하기로 했다.\"",
         "successEffect": {
           "targetMoraleDelta": 2,
           "teamMoraleDelta": 1,
@@ -2301,11 +2312,11 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "id": "c",
         "label": "반대로 하나 넣어 봐",
         "toneTag": "보상",
-        "quote": "\"막기만 하면 억울하지? 우리 코너킥 때 머리로 하나 넣어. 저녁은 내가 풀코스로 산다.\"",
+        "quote": "\"막기만 하면 억울하지? 우리 코너킥 때 머리로 하나 넣어. 넣는 사람은 다음 훈련 코치 시켜 준다.\"",
         "successEffect": {
           "targetMoraleDelta": 1,
           "frozenReliefBonus": 1,
-          "reactionText": "수비수들이 벌써 양복을 입고 가야 하냐고 묻습니다."
+          "reactionText": "수비수들이 벌써 누구한테 셔틀런을 시킬지 정해 놨습니다."
         }
       }
     ]
@@ -2376,7 +2387,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
         "quote": "\"봐주기만 할 거야? 잘하면 네 자리다. 그래야 저 친구도 빨리 낫지.\"",
         "successEffect": {
           "targetMoraleDelta": 3,
-          "reactionText": "의무실 안에서 목소리가 들립니다. \"다 들린다!\" {playerName}이(가) 웃으며 뛰어갑니다."
+          "reactionText": "의무실까지 그 말이 퍼졌습니다. \"다 들린다!\" {playerName}이(가) 웃으며 뛰어갑니다."
         },
         "failEffect": {
           "targetMoraleDelta": -1,
@@ -2411,6 +2422,7 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "player",
     "trigger": "player_big_game_ace",
+    "targetPositions": ["FW", "MF"],
     "title": "버스 옆자리",
     "speakerLabel": "구단 버스 · {playerName}",
     "prompt": "옆자리 비었습니다. 앉으시죠. 경기장 가는 길은 왜 이렇게 매번 긴지 모르겠어요.",

@@ -4,14 +4,10 @@ import type { AwakeningPremonitionAlertItem } from '../../types/game';
 
 interface AwakeningPremonitionModalProps {
   alert: AwakeningPremonitionAlertItem;
+  /** the match it showed in, e.g. '코파 이탈리아 8강' */
+  stageLabel: string;
   onDismiss: () => void;
 }
-
-const COMP_LABELS = {
-  league: '리그',
-  cup: '자국 컵',
-  ucl: 'UCL',
-} as const;
 
 const PREMONITION_STEPS = [
   { label: '훈련', status: '완료', Icon: Check },
@@ -35,6 +31,7 @@ const PRISM_SPARKS: ReadonlyArray<{
 
 export function AwakeningPremonitionModal({
   alert,
+  stageLabel,
   onDismiss,
 }: AwakeningPremonitionModalProps) {
   useBodyScrollLock(true);
@@ -119,7 +116,7 @@ export function AwakeningPremonitionModal({
                   잠재력 꿈틀
                 </span>
                 <span className="text-[10.5px] font-semibold tabular-nums text-slate-300 whitespace-nowrap">
-                  {COMP_LABELS[alert.competition]} {alert.round}R
+                  {stageLabel}
                 </span>
               </div>
               <h3 className="modal-title modal-title--mono mt-1.5 truncate text-base sm:text-lg">

@@ -15,6 +15,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { SwipeTable } from '../common/SwipeTable';
 import { useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
@@ -346,20 +347,37 @@ export function SquadManagerModal({
             <span className="text-[11px] font-semibold text-slate-400">
               포메이션
             </span>
-            <button
-              id="quick-best-xi-btn"
-              type="button"
-              disabled={editLocked}
-              onClick={() => {
-                setSelectedSlot(null);
-                autoOptimizeLineup();
-              }}
-              title="OVR과 케미가 가장 높은 11명을 세웁니다"
-              className="btn-ghost whitespace-nowrap min-h-9 gap-1 rounded-md border-emerald-500/45 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
-            >
-              <Wand2 className="w-3 h-3" />
-              빠른 선발
-            </button>
+            <div className="flex items-center gap-1.5">
+              {showAcademyAndFa && (
+                <button
+                  id="squad-open-always-fa-btn"
+                  type="button"
+                  disabled={editLocked}
+                  onClick={() => setFaModalOpen(true)}
+                  className="btn-ghost min-h-9 gap-1.5 rounded-md border-emerald-500/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/12 whitespace-nowrap tabular-nums"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  FA 영입
+                  <span className="rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black text-emerald-200">
+                    {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                  </span>
+                </button>
+              )}
+              <button
+                id="quick-best-xi-btn"
+                type="button"
+                disabled={editLocked}
+                onClick={() => {
+                  setSelectedSlot(null);
+                  autoOptimizeLineup();
+                }}
+                title="OVR과 케미가 가장 높은 11명을 세웁니다"
+                className="btn-ghost whitespace-nowrap min-h-9 gap-1 rounded-md border-emerald-500/45 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
+              >
+                <Wand2 className="w-3 h-3" />
+                빠른 선발
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
             {FORMATION_LIST.map((f) => (
@@ -401,7 +419,7 @@ export function SquadManagerModal({
                     key={t.id}
                     type="button"
                     disabled={editLocked}
-                    title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
+                    title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                     onClick={() => setDefaultTactic(t.id)}
                     className={`min-h-9 min-w-0 truncate rounded-md border px-1 py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors duration-150 ${
                       state.defaultTactic === t.id
@@ -428,7 +446,7 @@ export function SquadManagerModal({
               type="button"
               disabled={editLocked}
               onClick={() => setPitchClickMode('swap')}
-              className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+              className={`inline-flex min-h-9 items-center gap-1 rounded px-2.5 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
                 pitchClickMode === 'swap'
                   ? 'bg-hover text-emerald-200'
                   : 'text-slate-400 hover:text-slate-200'
@@ -444,7 +462,7 @@ export function SquadManagerModal({
                 setSelectedSlot(null);
                 setPitchClickMode('role');
               }}
-              className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+              className={`inline-flex min-h-9 items-center gap-1 rounded px-2.5 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
                 pitchClickMode === 'role'
                   ? 'bg-hover text-sky-200'
                   : 'text-slate-400 hover:text-slate-200'
@@ -530,12 +548,12 @@ export function SquadManagerModal({
         className="lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* v12.88 phone: 3x2 grid so 아카데미 · 성장 · 목록 are never hidden off-screen; desktop: one row that never clips */}
-          <div className="grid grid-cols-3 gap-0.5 rounded-md border border-line bg-canvas p-0.5 w-full lg:flex lg:w-auto lg:shrink-0 lg:items-center">
+          {/* v12.88 phone: 3x2 grid so 아카데미 · 성장 · 목록 are never hidden off-screen; a wide desktop puts them on one row the width of the column */}
+          <div className="grid w-full grid-cols-3 gap-0.5 rounded-md border border-line bg-canvas p-0.5 xl:flex">
             <button
               type="button"
               onClick={() => setRightTab('tactics')}
-              className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                 rightTab === 'tactics'
                   ? 'border-sky-400/40 bg-hover text-sky-100'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -551,7 +569,7 @@ export function SquadManagerModal({
               id="squad-effects-tab-btn"
               type="button"
               onClick={() => setRightTab('effects')}
-              className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                 rightTab === 'effects'
                   ? 'border-transparent bg-hover text-sky-100'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -564,7 +582,7 @@ export function SquadManagerModal({
               <button
                 type="button"
                 onClick={() => setRightTab('training')}
-                className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   rightTab === 'training'
                     ? premonitionCount > 0
                       ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100'
@@ -595,7 +613,7 @@ export function SquadManagerModal({
               <button
                 type="button"
                 onClick={() => setRightTab('academy')}
-                className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   rightTab === 'academy'
                     ? hasAcademyBreakthrough
                       ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
@@ -627,7 +645,7 @@ export function SquadManagerModal({
                 id="squad-growth-tab-btn"
                 type="button"
                 onClick={() => setRightTab('growth')}
-                className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   rightTab === 'growth'
                     ? 'border-transparent bg-hover text-sky-100'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -645,44 +663,26 @@ export function SquadManagerModal({
             <button
               type="button"
               onClick={() => setRightTab('stats')}
-              className={`flex-1 sm:flex-none inline-flex min-h-9 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[11px] sm:text-xs xl:flex-auto font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                 rightTab === 'stats'
                   ? 'border-transparent bg-hover text-white'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               <ListOrdered className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-              <span className="lg:hidden">목록</span>
-              <span className="hidden lg:inline">목록 / 기록</span>
+              목록·기록
               <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
                 ({rows.length})
               </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            {showAcademyAndFa && (
-              <button
-                id="squad-open-always-fa-btn"
-                type="button"
-                disabled={editLocked}
-                onClick={() => setFaModalOpen(true)}
-                className="btn-ghost min-h-9 gap-1.5 rounded-md border-emerald-500/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/12 whitespace-nowrap tabular-nums"
-              >
-                <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                FA 영입
-                <span className="rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black text-emerald-200">
-                  {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
-                </span>
-              </button>
-            )}
-            {rightTab === 'stats' && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
-                <ArrowUpDown className="w-3 h-3" />
-                정렬: {SORT_KEY_LABEL[sortBy]}
-              </span>
-            )}
-          </div>
+          {rightTab === 'stats' && (
+            <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap">
+              <ArrowUpDown className="w-3 h-3" />
+              정렬: {SORT_KEY_LABEL[sortBy]}
+            </span>
+          )}
         </div>
 
         <div key={rightTab} data-swipe-body className={TAB_SLIDE_CLASS[rightTabDir]}>
@@ -799,7 +799,7 @@ export function SquadManagerModal({
             }}
           />
         ) : (
-        <div className="overflow-x-auto rounded-md bg-canvas">
+        <SwipeTable className="rounded-md bg-canvas">
           <table className="w-full text-left text-xs tabular-nums whitespace-nowrap">
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold text-slate-500">
@@ -810,13 +810,11 @@ export function SquadManagerModal({
                     OVR
                   </button>
                 </th>
-                <th className="py-2.5 px-2 text-center">STA</th>
-                <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortBy('apps')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortBy === 'apps' ? 'text-white' : ''}`}>
-                    출전(선발/교체)
+                <th className="py-2.5 px-2.5 text-center">
+                  <button type="button" onClick={() => setSortBy('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortBy === 'rating' ? 'text-white' : ''}`}>
+                    평점
                   </button>
                 </th>
-                <th className="py-2.5 px-2 text-center">출전시간</th>
                 <th className="py-2.5 px-2 text-center">
                   <button type="button" onClick={() => setSortBy('goals')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortBy === 'goals' ? 'text-white' : ''}`}>
                     득점
@@ -827,6 +825,12 @@ export function SquadManagerModal({
                     도움
                   </button>
                 </th>
+                <th className="py-2.5 px-2 text-center">
+                  <button type="button" onClick={() => setSortBy('apps')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortBy === 'apps' ? 'text-white' : ''}`}>
+                    출전(선발/교체)
+                  </button>
+                </th>
+                <th className="py-2.5 px-2 text-center">출전시간</th>
                 <th className="py-2.5 px-2 text-center">
                   <button type="button" onClick={() => setSortBy('xg')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortBy === 'xg' ? 'text-white' : ''}`}>
                     xG
@@ -842,11 +846,7 @@ export function SquadManagerModal({
                     MOM
                   </button>
                 </th>
-                <th className="py-2.5 px-2.5 text-center">
-                  <button type="button" onClick={() => setSortBy('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortBy === 'rating' ? 'text-white' : ''}`}>
-                    평점
-                  </button>
-                </th>
+                <th className="py-2.5 px-2 text-center">스태미나</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -888,7 +888,7 @@ export function SquadManagerModal({
                     key={r.player.id}
                     className="transition-colors duration-150 hover:bg-slate-400/5"
                   >
-                    <td className="py-2 px-3">
+                    <td className="py-2 px-3 max-sm:w-36 max-sm:min-w-36 max-sm:max-w-36 max-sm:px-2 max-sm:whitespace-normal break-keep">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <CountryFlagSvg
                           code={r.player.nationalityCode}
@@ -975,7 +975,7 @@ export function SquadManagerModal({
                         {r.label} · {r.player.club}
                       </span>
                     </td>
-                    <td className="py-2 px-2 text-center text-[11px] font-semibold text-slate-300">
+                    <td className="py-2 px-2 max-sm:min-w-16 max-sm:max-w-16 max-sm:px-1 max-sm:whitespace-normal text-center text-[11px] font-semibold text-slate-300">
                       {formatMainPositions(r.player)}
                     </td>
                     <td
@@ -1019,16 +1019,14 @@ export function SquadManagerModal({
                         )}
                       </div>
                     </td>
-                    <td
-                      className={`py-2 px-2 text-center font-bold ${
-                        sta >= 92
-                          ? 'text-emerald-300'
-                          : sta <= 75
-                            ? 'text-amber-300'
-                            : 'text-slate-300'
-                      }`}
-                    >
-                      {sta}
+                    <td className="py-2 px-2.5 text-center font-display text-sm font-bold text-emerald-300">
+                      {r.apps > 0 ? r.avgRating.toFixed(2) : '-'}
+                    </td>
+                    <td className="py-2 px-2 text-center font-bold text-white">
+                      {r.goals}
+                    </td>
+                    <td className="py-2 px-2 text-center font-semibold text-sky-300">
+                      {r.assists}
                     </td>
                     <td className="py-2 px-2 text-center text-slate-300">
                       <strong className="text-white">{r.apps}</strong>{' '}
@@ -1038,12 +1036,6 @@ export function SquadManagerModal({
                     </td>
                     <td className="py-2 px-2 text-center text-slate-300">
                       {r.mins.toLocaleString()}분
-                    </td>
-                    <td className="py-2 px-2 text-center font-bold text-white">
-                      {r.goals}
-                    </td>
-                    <td className="py-2 px-2 text-center font-semibold text-sky-300">
-                      {r.assists}
                     </td>
                     <td className="py-2 px-2 text-center text-slate-400">
                       {r.xg.toFixed(1)}
@@ -1056,15 +1048,23 @@ export function SquadManagerModal({
                     <td className="py-2 px-2 text-center font-bold text-amber-300">
                       {r.mom}
                     </td>
-                    <td className="py-2 px-2.5 text-center font-display text-sm font-bold text-emerald-300">
-                      {r.apps > 0 ? r.avgRating.toFixed(2) : '-'}
+                    <td
+                      className={`py-2 px-2 text-center font-bold ${
+                        sta >= 92
+                          ? 'text-emerald-300'
+                          : sta <= 75
+                            ? 'text-amber-300'
+                            : 'text-slate-300'
+                      }`}
+                    >
+                      {sta}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        </SwipeTable>
         )}
         </div>
       </div>

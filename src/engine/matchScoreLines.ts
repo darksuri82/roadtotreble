@@ -4,7 +4,8 @@
  * pure helpers keep those lines in step with the goals the record actually holds, so the scoreboard and
  * the commentary never disagree. Leaf module: types only.
  */
-import type { MatchEvent } from '../types/league';
+import type { ExtraTimeInfo, MatchEvent } from '../types/league';
+import { josaOf } from '../utils/josa';
 
 const SCORE_IN_LINE = /(\d+) - (\d+)/;
 
@@ -72,6 +73,41 @@ export function restampExtraTimeHalftimeLine(
     return { ...ev, description };
   });
   return changed ? out : (events as MatchEvent[]);
+}
+
+/**
+ * v12.91 the 120' line. A one-off tie names the winner of the match; a second leg names the aggregate and
+ * the side that goes through, because the night's score alone can be a draw (or even a defeat) for it.
+ */
+export function extraTimeClosingLine(p: {
+  homeClub: { id: string; shortName: string };
+  awayClub: { id: string; shortName: string };
+  homeGoals: number;
+  awayGoals: number;
+  /** first-leg goals of tonight's home / away side; undefined for a one-off match */
+  aggHomeBefore?: number;
+  aggAwayBefore?: number;
+  winnerTeamId: string;
+  penalties?: ExtraTimeInfo['penalties'];
+}): string {
+  const { homeClub, awayClub, homeGoals, awayGoals, penalties } = p;
+  const score = `${homeClub.shortName} ${homeGoals} - ${awayGoals} ${awayClub.shortName}`;
+  const homeWon = p.winnerTeamId === homeClub.id;
+  const winner = homeWon ? homeClub.shortName : awayClub.shortName;
+  const secondLeg = p.aggHomeBefore !== undefined && p.aggAwayBefore !== undefined;
+  const aggHome = (p.aggHomeBefore ?? 0) + homeGoals;
+  const aggAway = (p.aggAwayBefore ?? 0) + awayGoals;
+  if (penalties) {
+    const agg = secondLeg ? `, 합산 ${aggHome}-${aggAway}` : '';
+    return `연장전 종료 (${score}${agg})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`;
+  }
+  if (!secondLeg) return `연장전 종료! ${score} (${winner} 승리!)`;
+  const lost = homeWon ? aggAway : aggHome;
+  const verdict =
+    aggHome === aggAway
+      ? `합산 ${aggHome}-${aggAway}, 원정 골로 ${winner} 진출`
+      : `합산 ${homeWon ? aggHome : aggAway}-${lost}${josaOf(lost, '으로/로')} ${winner} 진출`;
+  return `연장전 종료! 2차전 ${score}, ${verdict}`;
 }
 
 /** v12.87 a half's closing line, extra time's included (105' / 120') */

@@ -1,4 +1,4 @@
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
   evaluatePlayerRoleSuitability,
@@ -7,6 +7,7 @@ import {
   type RoleSuitabilityGrade,
   type RoleSuitabilityResult,
   type SetPieceKind,
+  readRoleAttr,
   type SetPieceSuitabilityResult,
 } from '../../engine/playerRoleTacticsEngine';
 import { getPrimaryPosition } from '../../engine/positionEngine';
@@ -388,9 +389,11 @@ export function buildMatchupFacingDetail(params: {
   } = params;
 
   const myAttrs = getPlayerAttributes(myPlayer);
+  // v12.91.0 the attribute sheet every other screen shows (the matchup itself is judged on the
+  // synergy-lifted starters, so its own key stats read 1~2 higher for the same man)
   const myStatSummary = item.suitability.keyStats
     .slice(0, 2)
-    .map((ks) => `${ATTR_SHORT_CODE[ks.key]} ${ks.value}`)
+    .map((ks) => `${ATTR_SHORT_CODE[ks.key]} ${readRoleAttr(myPlayer, ks.key)}`)
     .join('·');
 
   const oppForm = FORMATIONS[oppFormation] ?? FORMATIONS['4-3-3'];
@@ -441,7 +444,7 @@ export function buildMatchupFacingDetail(params: {
     return pickTopPlayer(facing.length > 0 ? facing : pool, scorer);
   };
 
-  let oppFacingSummary = `상대 ${tacticName} (${oppFormation})`;
+  let oppFacingSummary = `상대 ${tacticName} (${formatFormationShort(oppFormation)})`;
   let actionHint: string | null = null;
 
   if (item.kind === 'focal') {
@@ -525,7 +528,7 @@ export function buildMatchupFacingDetail(params: {
         const a = getPlayerAttributes(facingAtt.player);
         oppFacingSummary = `상대 ${facingAtt.sub} ${facingAtt.player.name} (PAC ${a.pac}·DRI ${a.dri})`;
         actionHint = hasCoverRole
-          ? '인버티드 FB로 바꾸면 뒤가 덜 빕니다'
+          ? '인버티드 풀백으로 바꾸면 뒤가 덜 빕니다'
           : '홀딩 앵커나 커버링 CB를 두면 뒷공간 부담이 60% 줄어듭니다';
       } else if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);

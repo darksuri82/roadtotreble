@@ -1,5 +1,4 @@
 import {
-  guardClubKitContrast,
   normalizeAvatarForGender,
   resolveManagerRigSourceFromAvatar,
 } from '../components/common/PixelManagerAvatar';
@@ -25,7 +24,7 @@ import type {
 import type { Player } from '../types/player';
 import { shadeHex } from './clubhousePixelAtlas';
 import { MANAGER_RIG_FOOT_Y, bakeManagerFrameGrid } from './clubhouseManagerRig';
-import { bakeClubhousePlayerFrameGrid } from './pitchPixelSprites';
+import { bakeClubhousePlayerFrameGrid, resolveDefaultPitchShorts } from './pitchPixelSprites';
 import {
   SD_SPRITE_CELL,
   SD_SPRITE_CENTER_X,
@@ -273,31 +272,29 @@ export function resolvePlayerNpcAppearance(params: {
   player: Player;
   clubPrimary: string;
   clubSecondary: string;
+  /** matchday: the shorts that go with a change kit */
+  clubShorts?: string;
   roleTag: ClubhouseNpcRoleTag;
   isAcademyYouth: boolean;
   matchdayKit?: boolean;
 }): LayeredCharAppearance {
   const {
     player,
-    clubPrimary,
-    clubSecondary,
+    clubPrimary: kitPrimary,
+    clubSecondary: kitSecondary,
+    clubShorts,
     roleTag,
     isAcademyYouth,
     matchdayKit = false,
   } = params;
   const h = hashString(`${player.id}:${player.nationalityCode}`);
-  const kit = guardClubKitContrast(clubPrimary, clubSecondary);
 
   const appearance = resolvePlayerAppearance(player);
   const tokens = getPlayerAppearanceVisualTokens(appearance);
 
+  // The club's own colours go to the sprite as they are, like on the pitch: it works out the keeper's
+  // shirt and the contrast by itself, and doing that here as well gives a different kit.
   const isGk = player.position === 'GK';
-  const kitPrimary = isGk
-    ? '#eab308'
-    : isAcademyYouth
-      ? shadeHex(kit.primary, 0.88)
-      : kit.primary;
-  const kitSecondary = isGk ? '#1e293b' : isAcademyYouth ? '#38bdf8' : kit.trim;
 
   const bibAccent = matchdayKit
     ? null
@@ -342,7 +339,7 @@ export function resolvePlayerNpcAppearance(params: {
     topHighlight: shadeHex(kitPrimary, 1.2),
     topAccent: kitSecondary,
     innerMain: kitSecondary,
-    bottomMain: isGk ? '#1e293b' : '#172030',
+    bottomMain: isGk ? '#1e293b' : (clubShorts ?? resolveDefaultPitchShorts(kitPrimary)),
     bottomShade: '#0d131d',
     bottomHighlight: '#2d3b54',
     shoeMain: h % 2 === 0 ? '#f8fafc' : '#38bdf8',

@@ -27,7 +27,7 @@ describe('v12.91 scouting notes on screen', () => {
   const shown = ACTIVE.filter((p) => getDisplayScoutNote(p.scoutNote) !== null);
 
   it('hides the stock sentences and keeps every individually written note', () => {
-    // measured on the v12.91 data: 1,934 stock · 243 individual out of 2,177
+    // measured on the v12.91 data: 1,941 stock · 236 individual out of 2,177
     expect(hidden.length).toBeGreaterThanOrEqual(1850);
     expect(hidden.length).toBeLessThanOrEqual(2000);
     expect(shown.length).toBeGreaterThanOrEqual(200);

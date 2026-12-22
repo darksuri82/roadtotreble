@@ -31,6 +31,8 @@ const FRAME_TAILS: readonly string[] = [
   '의 공격 가담과 크로스가 예리한 우측 윙백',
   '의 측면 돌파와 헌신적 수비 가담이 돋보이는 미드필더',
   '의 공수 전환 속도가 돋보이는 좌측 윙백',
+  // every player of the 16 clubs in uclTeams.json carries this one
+  ' UEFA 챔피언스리그 주전 멤버',
   // fallback written when a story or season player has no note of their own
   ' 소속',
 ];

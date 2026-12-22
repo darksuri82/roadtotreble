@@ -650,7 +650,7 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
     expect(transferSrc).toContain('MarketSquadTacticsTab');
     expect(transferSrc).toContain('스쿼드 · 전술');
     expect(transferSrc).toContain('겨울 이적시장 마감 확인');
-    expect(transferSrc).toContain('이번 시장 영입 · 재매각 불가');
+    expect(transferSrc).toContain('이번 시장 영입 · 다시 팔 수 없음');
 
     // Pillar 5: FA modal locker-room fallout badge
     expect(faSrc).toContain('라커룸 불화 · 계약 해지');

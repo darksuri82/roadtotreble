@@ -115,7 +115,7 @@ export function compareWithUserStarter(
       compareOvr: null,
       delta: 0,
       verdict: 'fill',
-      lineLabel: `우리 팀에 ${targetSub} 선수가 없습니다`,
+      lineLabel: `내 팀에 ${targetSub} 선수가 없습니다`,
       deltaBadge: '빈자리',
       attDelta: 0,
       midDelta: 0,

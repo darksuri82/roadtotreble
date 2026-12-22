@@ -9,7 +9,8 @@ import type {
   TacticalHistoryEntry,
 } from '../types/game';
 import type { TacticId } from '../types/league';
-import { getBestCounterTactic } from './tacticEngine';
+import { josa } from '../utils/josa';
+import { getBestCounterTactic, TACTICS } from './tacticEngine';
 
 /**
  * AI Pre-Match Tactical Adaptation (Repeated Pattern Counter) Engine
@@ -543,6 +544,11 @@ const AUTO_VARIATION_ORDER: readonly TacticId[] = [
   'wingplay',
   'gegenpressing',
 ];
+
+/** v12.91 the result window's line for a skipped match the assistant varied. */
+export function coachVariationLine(from: TacticId, to: TacticId): string {
+  return `기본 전술 ${josa(TACTICS[from].shortName, '이/가')} 읽혀 코치가 전술을 ${josa(TACTICS[to].shortName, '으로/로')} 바꿨습니다.`;
+}
 
 export function pickAutoVariedTactic(params: {
   history: readonly TacticalHistoryEntry[];

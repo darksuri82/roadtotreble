@@ -59,7 +59,7 @@
       "shot_stopper",
       "sweeper_keeper"
     ],
-    "scoutNote": "발롱도르를 수상한 축구사 유일의 골키퍼, 검은 거미",
+    "scoutNote": "발롱도르를 받은 하나뿐인 골키퍼, 검은 거미",
     "isLegend": true,
     "classicEra": "60s",
     "classicSeasonTag": "1963",
@@ -145,7 +145,7 @@
       "playmaker_10",
       "complete_forward"
     ],
-    "scoutNote": "토탈 풋볼의 상징이자 발롱도르 3회 수상자",
+    "scoutNote": "크루이프 턴의 주인, 토탈 풋볼로 발롱도르 3회",
     "isLegend": true,
     "classicEra": "70s",
     "classicSeasonTag": "1974",
@@ -1300,7 +1300,7 @@
       "box_to_box",
       "deep_playmaker"
     ],
-    "scoutNote": "서로 다른 세 구단에서 UCL을 우승한 유일한 선수",
+    "scoutNote": "서로 다른 세 구단에서 UCL 트로피를 든 유일한 선수",
     "isLegend": true,
     "classicEra": "90s",
     "classicSeasonTag": "1998",
@@ -2033,7 +2033,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "수비 앞에서 롱패스로 경기를 푼 레지스타, 프리킥 키커",
+    "scoutNote": "수비 앞에서 롱패스로 경기를 풀고 프리킥도 찬 미드필더",
     "isLegend": true,
     "classicEra": "00s",
     "classicSeasonTag": "2006",
@@ -2484,7 +2484,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "결승전의 사나이, 센터백을 등지고 버티던 공격수",
+    "scoutNote": "12 UCL 결승 동점골, 센터백을 등지고 버티던 공격수",
     "isLegend": true,
     "classicEra": "00s",
     "classicSeasonTag": "2010",
@@ -3755,7 +3755,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "레알 마드리드 UCL 왕조의 붙박이 우풀백",
+    "scoutNote": "레알에서 UCL을 여섯 번 든 오른쪽 풀백",
     "isLegend": true,
     "classicEra": "10s",
     "classicSeasonTag": "2017",

@@ -8,18 +8,18 @@ import type { PlayerSeasonStats } from '../types/league';
 import type { Player } from '../types/player';
 import type { StoryModeRuntimeState } from '../types/storyMode';
 import { getAllExplorableWorldClubs } from './cashTransferEngine';
-import { isPlayerRetiringLocked } from './dynastyAgingEngine';
+import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { isSoleClubGoalkeeper } from './rosterIntegrity';
 import { getQuarantinedUserDepartedIds } from './userDepartureEngine';
 
 const UNHAPPY_REASONS: readonly string[] = [
-  '출전 시간 불만 · 구단 방출 명단 등재',
+  '못 뛰어서 불만 · 방출 명단에 오름',
   '감독과 갈등 · 이적 허용',
 ];
 
 const SLUMP_REASONS: readonly string[] = [
-  '극심한 폼 저하 · 구단 헐값 매각 검토',
-  '전술 부적응 · 이적 요청 접수',
+  '부진 · 싸게라도 팔려고 함',
+  '전술이 안 맞음 · 이적 요청',
 ];
 
 function hashSeed(input: string): number {
@@ -63,8 +63,8 @@ export function resolveUpcomingHintWindow(
  * Deterministically pre-seeds upcoming bargain stars (2~3 real players) and 1 big-club mega offer
  * target (our team's ace + real European big club) 4~5 rounds before the market opens.
  *
- * When the actual Winter (19R/17R) or Summer market opens, `cashTransferEngine` / `offseasonEngine`
- * consumes these exact seeded IDs so news rumors match real market listings 100%.
+ * When the market opens the same IDs are listed at the discount the news named: `cashTransferEngine` for
+ * the winter window, the offseason wizard's `summerBargains` for the summer one.
  */
 export function ensureUpcomingTransferHints(params: {
   season: SeasonState;
@@ -79,6 +79,9 @@ export function ensureUpcomingTransferHints(params: {
     season.transferWindows ?? [],
   );
   if (!winInfo) return season.upcomingTransferHints ?? null;
+  const isSummer = winInfo.windowType === 'summer';
+  // v12.91.0: no summer market follows the last season or a story run, so there is nothing to announce
+  if (isSummer && (storyMode || (season.seasonNumber ?? 1) >= 3)) return season.upcomingTransferHints ?? null;
 
   const existing = season.upcomingTransferHints;
   if (
@@ -118,6 +121,8 @@ export function ensureUpcomingTransferHints(params: {
       if (player.isLegend) continue;
       if (player.ovr < 80 || player.ovr > 87) continue;
       if (isPlayerRetiringLocked(player)) continue;
+      // he must still be playing when the summer market opens, a year older
+      if (isSummer && getPlayerAge(player) > 31) continue;
       if (isSoleClubGoalkeeper(entry.roster, player.id)) continue;
       eligibleBargains.push({
         player,

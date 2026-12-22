@@ -11,6 +11,7 @@ import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { formatFormationShort } from '../../data/formations';
 import { SEASON1_BASE_OPENING_GRANT_M } from '../../engine/budgetEngine';
 import { detectWeakSquadPositions } from '../../engine/cashTransferEngine';
 import { getBoardTarget, resolveTierProfile } from '../../engine/clubTierEngine';
@@ -46,7 +47,7 @@ import { InfoHelpButton } from '../common/InfoHelpButton';
 type KickoffTabId = 'overview' | 'youth' | 'squad';
 const KICKOFF_TABS: readonly { id: KickoffTabId; label: string }[] = [
   { id: 'overview', label: '브리핑' },
-  { id: 'youth', label: '신입 유스' },
+  { id: 'youth', label: '아카데미 유스' },
   { id: 'squad', label: '스쿼드 · 일정' },
 ];
 const TAB_IDS: readonly KickoffTabId[] = ['overview', 'youth', 'squad'];
@@ -109,6 +110,12 @@ export function SeasonKickoffModal({
     [season?.academyYouth],
   );
 
+  // only players who joined for this season are "new"; the rest have been in the academy since last year
+  const newYouthCount = academyYouth.filter(
+    (y) => (y.academyJoinedSeason ?? 1) === seasonNumber,
+  ).length;
+  const allYouthNew = newYouthCount > 0 && newYouthCount === academyYouth.length;
+
   const starterAvgOvr = useMemo(() => {
     if (starters.length === 0) return 0;
     return round1(starters.reduce((sum, p) => sum + p.ovr, 0) / starters.length);
@@ -150,13 +157,10 @@ export function SeasonKickoffModal({
 
   const userOddsEntry = openingTitleOdds?.entries.find((e) => e.isUser) ?? null;
   const top4Odds = (openingTitleOdds?.entries ?? []).slice(0, 4);
-  const userExpectedRank = openingTitleOdds
-    ? Math.max(
-        1,
-        openingTitleOdds.entries.findIndex((e) => e.isUser) + 1 ||
-          openingTitleOdds.entries.length + 1,
-      )
-    : 5;
+  // the list holds the top few plus my club, so a club outside them needs its saved place
+  const userListIdx = openingTitleOdds?.entries.findIndex((e) => e.isUser) ?? -1;
+  const userExpectedRank =
+    userOddsEntry?.oddsRank ?? (userListIdx >= 0 && userListIdx < 5 ? userListIdx + 1 : null);
 
   const tierProfile = resolveTierProfile(state.clubTier);
   const seasonGoalText = tierProfile
@@ -229,7 +233,7 @@ export function SeasonKickoffModal({
           </div>
 
           <span className="hud-chip shrink-0 border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200 font-display text-[11px] font-black tabular-nums whitespace-nowrap">
-            OVR {formatDecimal1(starterAvgOvr)}
+            선발 OVR {formatDecimal1(starterAvgOvr)}
           </span>
         </div>
 
@@ -257,7 +261,7 @@ export function SeasonKickoffModal({
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <span>{t.label}</span>
+                <span>{t.id === 'youth' && allYouthNew ? '신입 유스' : t.label}</span>
                 {t.id === 'youth' && academyYouth.length > 0 && (
                   <span className="ml-1 rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black text-emerald-300 tabular-nums">
                     {academyYouth.length}
@@ -294,10 +298,10 @@ export function SeasonKickoffModal({
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300 tabular-nums">
                       <span className="rounded border border-line-strong bg-panel px-1.5 py-px font-bold">
-                        {state.formation}
+                        {formatFormationShort(state.formation)}
                       </span>
                       <span className="rounded border border-line bg-panel px-1.5 py-px font-semibold text-slate-300">
-                        {tacticMeta.name}
+                        {tacticMeta.shortName}
                       </span>
                       {traitMeta && (
                         <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1.5 py-px font-bold text-amber-200">
@@ -333,7 +337,7 @@ export function SeasonKickoffModal({
                   {seasonNumber === 1 ? (
                     <div className="space-y-1 border-t border-line pt-2 text-[11px] text-slate-300">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">기본 지원금</span>
+                        <span className="text-slate-400">개막 지원금</span>
                         <strong className="text-slate-100">+€{openingGrantM}M</strong>
                       </div>
                       <div className="flex items-center justify-between">
@@ -363,7 +367,7 @@ export function SeasonKickoffModal({
                   </h3>
                   {userOddsEntry && (
                     <span className="text-[11px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
-                      우리 팀 {userExpectedRank}위 · {formatOddsMultiplier(userOddsEntry.decimalOdds)} ({formatOddsPct(userOddsEntry.probabilityPct)})
+                      내 팀{userExpectedRank ? ` ${userExpectedRank}위` : ''} · {formatOddsMultiplier(userOddsEntry.decimalOdds)} ({formatOddsPct(userOddsEntry.probabilityPct)})
                     </span>
                   )}
                 </div>
@@ -382,7 +386,7 @@ export function SeasonKickoffModal({
                         <span className="text-slate-400">{idx + 1}위</span>
                         {entry.isUser && (
                           <span className="rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black leading-tight text-emerald-200">
-                            MY
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -409,7 +413,11 @@ export function SeasonKickoffModal({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <GraduationCap className="w-4 h-4 text-emerald-400 shrink-0" />
                       <h3 className="text-xs sm:text-[13px] font-black text-white truncate">
-                        성골 유스 {academyYouth.length}명 입단
+                        {allYouthNew
+                          ? `성골 유스 ${newYouthCount}명 입단 (우리 아카데미 출신)`
+                          : newYouthCount > 0
+                            ? `아카데미 유스 ${academyYouth.length}명 · 새로 입단 ${newYouthCount}명`
+                            : `아카데미 유스 ${academyYouth.length}명`}
                       </h3>
                     </div>
                     <button
@@ -444,11 +452,12 @@ export function SeasonKickoffModal({
                           <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-canvas p-0.5">
                             <PixelYouthPortraitSvg
                               playerId={y.id}
+                              player={y}
                               nationalityCode={y.nationalityCode}
                               position={y.position}
                               clubPrimaryColor={clubPrimaryColor}
                               clubSecondaryColor={clubSecondaryColor}
-                              size={48}
+                              size={56}
                               className="rounded-[2px]"
                             />
                           </div>
@@ -512,7 +521,7 @@ export function SeasonKickoffModal({
                         '1군에서 경험치 6.5를 채울 때마다 OVR +1(한 시즌 최대 +4). 각성과는 따로 셉니다.',
                         '훈련장에서 30% 빠릅니다. 조건 셋을 다 맞추면 24~31경기, 둘이면 47~65경기쯤에 각성합니다.',
                         'OVR 84까지는 유지비와 재계약이 무료, 85부터는 절반입니다.',
-                        '백금선은 아카데미 동기, 같은 감독 궁합, 29세 이상 · OVR 86 이상 선배 중 하나만 맞아도 이어집니다.',
+                        '성골 선은 아카데미 동기, 같은 감독 궁합, 29세 이상 · OVR 86 이상 선배 중 하나만 맞아도 이어집니다.',
                         '잠재력은 추정치입니다. 1군에서 5경기, 12경기를 채우면 범위가 좁아집니다.',
                         `아카데미에 남겨도 ${winterRound}R과 오프시즌에 자랍니다. 드물게 한 번에 +3~+6이 오릅니다.`,
                       ]}
@@ -528,7 +537,7 @@ export function SeasonKickoffModal({
                     { k: 'adapt', label: '적응기 없음', sub: '바로 제 실력', tone: 'text-emerald-300' },
                     { k: 'train', label: '훈련 30% 빠름', sub: '각성까지', tone: 'text-sky-300' },
                     { k: 'wage', label: '유지비 무료', sub: 'OVR 84까지', tone: 'text-amber-300' },
-                    { k: 'bond', label: '백금선', sub: '성골 유대', tone: 'text-slate-100' },
+                    { k: 'bond', label: '성골 선', sub: '유스끼리 시너지', tone: 'text-slate-100' },
                   ].map((perk) => (
                     <div
                       key={perk.k}
@@ -566,6 +575,7 @@ export function SeasonKickoffModal({
                             <div className="shrink-0 overflow-hidden rounded-md border border-line-strong bg-canvas p-0.5">
                               <PixelYouthPortraitSvg
                                 playerId={youth.id}
+                                player={youth}
                                 nationalityCode={youth.nationalityCode}
                                 position={youth.position}
                                 clubPrimaryColor={clubPrimaryColor}

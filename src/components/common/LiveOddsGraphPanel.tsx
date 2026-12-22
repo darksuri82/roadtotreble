@@ -66,6 +66,8 @@ export interface LiveOddsGraphPanelProps {
   mode?: OddsGraphMode;
   primaryTabLabel?: string;
   secondaryTabLabel?: string;
+  /** The player award beside the UCL title odds ('발롱도르'; story mode calls it '최우수 선수') */
+  awardName?: string;
   footerContextText?: string;
   /** Disable internal swipe/arrow key listeners when embedded inside a parent tabbed modal/page */
   disableKeyAndSwipe?: boolean;
@@ -133,6 +135,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
   mode = 'league',
   primaryTabLabel,
   secondaryTabLabel,
+  awardName = '발롱도르',
   footerContextText,
   disableKeyAndSwipe = false,
 }: LiveOddsGraphPanelProps) {
@@ -145,7 +148,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
   const resolvedPrimaryTabLabel =
     primaryTabLabel ?? (isUclMode ? 'UCL 우승 배당' : '우승 배당');
   const resolvedSecondaryTabLabel =
-    secondaryTabLabel ?? (isUclMode ? '발롱도르 배당' : '리그 MVP 배당');
+    secondaryTabLabel ?? (isUclMode ? `${awardName} 배당` : '리그 MVP 배당');
 
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: CATEGORY_TABS,
@@ -545,7 +548,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         ? '챔피언스리그 우승 배당'
         : '리그 우승 배당'
       : isUclMode
-        ? '발롱도르 배당'
+        ? `${awardName} 배당`
         : '리그 MVP 배당';
 
   return (
@@ -889,7 +892,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                   setHoveredRound(null);
                   setPinnedRound(target.round === latestRound ? null : target.round);
                 }}
-                className="h-1.5 flex-1 min-w-0 cursor-pointer accent-emerald-400"
+                className="h-1.5 pointer-coarse:h-9 flex-1 min-w-0 cursor-pointer accent-emerald-400"
               />
               <button
                 type="button"
@@ -919,7 +922,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                         setHoveredRound(null);
                         setPinnedRound(s.round === latestRound ? null : s.round);
                       }}
-                      className={`min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`min-h-8 min-w-9 rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
                         isAct
                           ? isViewingPastSnapshot
                             ? 'border-amber-400/60 bg-amber-500/18 text-amber-200'
@@ -980,7 +983,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                         <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
                           {rankIdx + 1}.
                         </span>
-                        <span className="text-[11px] font-extrabold text-white truncate">
+                        <span className="min-w-0 break-keep text-[11px] font-extrabold leading-tight text-white">
                           {item.label}
                         </span>
                         {item.isUser && (
@@ -991,18 +994,18 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                                 : 'bg-emerald-500/20 text-emerald-300'
                             }`}
                           >
-                            우리
+                            내 팀
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">
+                      <div className="break-keep text-[10px] leading-snug text-slate-400">
                         {item.recordText}
                       </div>
                       {isUclMode &&
                         category === 'title' &&
                         item.domesticSummary &&
                         item.domesticSummary !== item.recordText && (
-                          <div className="text-[10px] text-sky-300/80 truncate">
+                          <div className="break-keep text-[10px] leading-snug text-sky-300">
                             자국 {item.domesticSummary}
                           </div>
                         )}
@@ -1090,6 +1093,7 @@ export interface LiveOddsModalProps {
   defaultCategory?: OddsCategoryTab;
   title?: string;
   subtitle?: string;
+  awardName?: string;
   onClose: () => void;
 }
 
@@ -1104,6 +1108,7 @@ export function LiveOddsModal({
   defaultCategory = 'title',
   title,
   subtitle,
+  awardName = '발롱도르',
   onClose,
 }: LiveOddsModalProps) {
   useBodyScrollLock(true);
@@ -1111,11 +1116,11 @@ export function LiveOddsModal({
 
   const isUcl = mode === 'ucl';
   const modalTitle =
-    title ?? (isUcl ? '챔피언스리그 · 발롱도르 배당' : '리그 배당');
+    title ?? (isUcl ? `챔피언스리그 · ${awardName} 배당` : '리그 배당');
   const modalSubtitle =
     subtitle ??
     (isUcl
-      ? `${leagueName ? `${leagueName} · ` : ''}라운드마다 바뀌는 우승 · 발롱도르 배당`
+      ? `${leagueName ? `${leagueName} · ` : ''}라운드마다 바뀌는 우승 · ${awardName} 배당`
       : `${leagueName ? `${leagueName} · ` : ''}${
           currentRound === 0
             ? '개막 전 배당'
@@ -1172,7 +1177,7 @@ export function LiveOddsModal({
           <button
             type="button"
             onClick={onClose}
-            className="btn-primary min-h-9 px-4 text-xs whitespace-nowrap"
+            className="btn-ghost min-h-9 px-4 text-xs whitespace-nowrap"
           >
             닫기
           </button>

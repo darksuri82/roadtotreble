@@ -198,7 +198,9 @@ describe('v12.76 broadcast pace, touch and fullscreen', () => {
 
   it('taps land where the finger is: no spill, no click-through, no jump', () => {
     expect(infoHelpSrc).toContain('swallowNextClick');
-    expect(pitchBoardSrc).toContain('sm:hidden h-[46px]" aria-hidden');
+    // v12.91 the touch detail bar takes the legend's own 46px, so no empty strip waits over the pitch
+    expect(pitchBoardSrc).toContain('sm:pointer-fine:hidden flex h-[46px]');
+    expect(pitchBoardSrc).toContain('min-h-[46px]');
     const base = indexCss.slice(indexCss.indexOf('@layer base {'), indexCss.indexOf('@layer components {'));
     expect(base).toContain('touch-action: manipulation;');
   });

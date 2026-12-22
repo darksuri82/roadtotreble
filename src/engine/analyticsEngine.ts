@@ -8,6 +8,7 @@ import type {
 } from '../types/league';
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
+import { cupLeagueRoundOf, cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
 import { USER_CLUB_ID } from './matchEngine';
 import { getPrimaryPosition } from './positionEngine';
 import { getPlayerStaminaStat } from './staminaEngine';
@@ -20,6 +21,13 @@ import {
   synthesizeClubStintsFromEntry,
 } from './standingsEngine';
 
+/** When a match was played: league round, cup ties right after their league round, the Champions League last. */
+function playedOrder(m: MatchResult, cupTriggerRounds?: readonly number[]): number {
+  if (m.competition === 'ucl') return 1000 + m.round;
+  if (m.competition === 'cup') return cupLeagueRoundOf(m.round, cupTriggerRounds) + 0.5;
+  return m.round;
+}
+
 /**
  * Computes comprehensive end-of-season team metrics for the user's club:
  * rank, points, W/D/L, home/away splits, xG vs GF (finishing), xGA vs GA,
@@ -30,12 +38,14 @@ export function computeTeamSeasonAnalytics(params: {
   userMatchHistory: MatchResult[];
   clubs: Club[];
   userClubId?: string;
+  cupTriggerRounds?: readonly number[];
 }): TeamSeasonAnalytics {
   const {
     standings,
     userMatchHistory,
     clubs,
     userClubId = USER_CLUB_ID,
+    cupTriggerRounds,
   } = params;
 
   const clubMap = new Map<string, Club>(clubs.map((c) => [c.id, c]));
@@ -60,7 +70,12 @@ export function computeTeamSeasonAnalytics(params: {
   let biggestWin: TeamSeasonAnalytics['biggestWin'] = null;
   let biggestMargin = 0;
 
-  const ordered = [...userMatchHistory].sort((a, b) => a.round - b.round);
+  let shootoutWins = 0;
+  let shootoutLosses = 0;
+
+  const ordered = [...userMatchHistory].sort(
+    (a, b) => playedOrder(a, cupTriggerRounds) - playedOrder(b, cupTriggerRounds),
+  );
 
   for (const m of ordered) {
     const isHome = m.homeTeamId === userClubId;
@@ -78,6 +93,11 @@ export function computeTeamSeasonAnalytics(params: {
     totalShots += uShots;
     totalSot += uSot;
     if (og === 0) cleanSheets += 1;
+    const shootout = m.extraTime?.penalties;
+    if (shootout) {
+      if (shootout.winnerTeamId === userClubId) shootoutWins += 1;
+      else shootoutLosses += 1;
+    }
 
     const split = isHome ? homeRecord : awayRecord;
     split.played += 1;
@@ -105,6 +125,12 @@ export function computeTeamSeasonAnalytics(params: {
         const oppClub = clubMap.get(oppId);
         biggestWin = {
           round: m.round,
+          roundLabel:
+            m.competition === 'cup'
+              ? cupStageNameAt(m.round, cupTriggerRounds)
+              : m.competition === 'ucl'
+                ? uclStageNameAt(m.round)
+                : `${m.round}R`,
           opponentName: oppClub?.name ?? '상대팀',
           opponentShortName: oppClub?.shortName ?? 'OPP',
           userGoals: ug,
@@ -165,6 +191,8 @@ export function computeTeamSeasonAnalytics(params: {
     cleanSheets,
     maxWinStreak,
     maxUnbeatenStreak,
+    shootoutWins,
+    shootoutLosses,
     biggestWin,
   };
 }
@@ -355,6 +383,7 @@ export function computeMatchesOnlyAnalytics(params: {
   rankLabel?: string;
   competitionScope?: 'cup' | 'ucl' | 'combined';
   leaguePoints?: number | null;
+  cupTriggerRounds?: readonly number[];
 }): TeamSeasonAnalytics {
   const {
     matches,
@@ -364,12 +393,14 @@ export function computeMatchesOnlyAnalytics(params: {
     rankLabel,
     competitionScope = 'combined',
     leaguePoints = null,
+    cupTriggerRounds,
   } = params;
   const synthetic = computeTeamSeasonAnalytics({
     standings: [],
     userMatchHistory: matches,
     clubs,
     userClubId,
+    cupTriggerRounds,
   });
   const won = synthetic.homeRecord.won + synthetic.awayRecord.won;
   const drawn = synthetic.homeRecord.drawn + synthetic.awayRecord.drawn;

@@ -10,7 +10,7 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BENCH_SLOTS, FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   buildHistoricalClubForMatch,
@@ -28,7 +28,10 @@ import {
   DEFAULT_ROULETTE_LEGEND_RATE,
   spinClubRoulette,
 } from '../../engine/draftEngine';
-import { reconstructHallOfFameSquad } from '../../engine/legacyEngine';
+import {
+  HOF_AUTO_INDUCTION_MIN_SCORE,
+  reconstructHallOfFameSquad,
+} from '../../engine/legacyEngine';
 import {
   optimizeBestLineup,
   optimizeCurrentStartersForFormation,
@@ -58,7 +61,7 @@ import {
   buildGlobalClubForMatch,
   buildSquadSnapshotFromHofEntry,
 } from '../../services/globalRankingService';
-import { useGame } from '../../store/GameContext';
+import { readCareerSaveSummary, useGame } from '../../store/GameContext';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import type {
   DraftState,
@@ -89,6 +92,9 @@ import type { SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { RouletteReelsView } from '../draft/RouletteReelsView';
+import { findCareerWithSquad } from './careerSquad';
+import { countDreamDraftPlayers, loadDreamDraft, storeDreamDraft } from './dreamDraftSave';
+import type { DreamDraftProgress } from './dreamDraftSave';
 import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../../engine/liveResolveMerge';
 import { createMatchRng } from '../../engine/matchSeed';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
@@ -97,6 +103,8 @@ import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
 import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 
 type DreamStage =
   | 'select_opponent'
@@ -107,6 +115,7 @@ type DreamStage =
   | 'result';
 
 const DREAM_CLUB_NAME = '드림 챌린저스';
+const DRAFTED_TEAM_LABEL = '새로 뽑은 팀';
 
 function createEmptyDraft(): DraftState {
   return {
@@ -127,6 +136,7 @@ export function DreamMatchArena() {
     openLegacyModal,
     closeDreamMatch,
     recordDreamMatchOutcome,
+    resumeCareerSave,
   } = useGame();
 
   const initialOpponent = dreamMatchInitialOpponentId
@@ -156,7 +166,7 @@ export function DreamMatchArena() {
   );
   const [knockoutRules, setKnockoutRules] = useState<boolean>(true);
   const [challengerSourceLabel, setChallengerSourceLabel] =
-    useState<string>('새로 뽑은 팀');
+    useState<string>(DRAFTED_TEAM_LABEL);
 
   // Challenger team state (completely isolated from regular season state)
   const [userClub, setUserClub] = useState<UserClubProfile>(() => ({
@@ -429,42 +439,26 @@ export function DreamMatchArena() {
     ],
   );
 
-  const currentSeasonStarters = useMemo(
-    () => state.starters.filter((p): p is Player => p !== null),
-    [state.starters],
+  const career = useMemo(() => findCareerWithSquad(state), [state]);
+  const unfinishedCareer = useMemo(
+    () => !career && readCareerSaveSummary() !== null,
+    [career],
   );
-  const hasCurrentSeasonSquad = currentSeasonStarters.length === 11;
   const currentSeasonSummary = useMemo(() => {
-    if (!hasCurrentSeasonSquad) return null;
-    const tactic = state.season?.defaultTactic ?? state.defaultTactic;
+    if (!career) return null;
+    const tactic = career.season?.defaultTactic ?? career.defaultTactic;
     const curChem = calculateChemistry(
-      state.formation,
-      state.starters,
+      career.formation,
+      career.starters,
       tactic,
-      state.manager.traitId,
-    );
-    const curRatings = calculateTeamRatings(
-      state.formation,
-      currentSeasonStarters,
-      curChem.total,
-      state.manager.traitId,
-      curChem.slotSynergies,
-      tactic,
+      career.manager.traitId,
     );
     return {
       tactic,
-      avgOvr: curRatings.rawOvr,
+      avgOvr: starterAverageOvr(career.starters),
       chemistry: curChem.total,
     };
-  }, [
-    hasCurrentSeasonSquad,
-    state.season?.defaultTactic,
-    state.defaultTactic,
-    state.formation,
-    state.starters,
-    state.manager.traitId,
-    currentSeasonStarters,
-  ]);
+  }, [career]);
 
   const filledStarters = useMemo(
     () => starters.filter((p): p is Player => p !== null),
@@ -691,23 +685,23 @@ export function DreamMatchArena() {
   };
 
   const handleSelectCurrentSeasonTeam = () => {
-    if (!hasCurrentSeasonSquad) return;
-    const curTactic = state.season?.defaultTactic ?? state.defaultTactic;
-    setUserClub({ ...state.userClub });
+    if (!career) return;
+    const curTactic = career.season?.defaultTactic ?? career.defaultTactic;
+    setUserClub({ ...career.userClub });
     setManager({
-      name: state.manager.name || DEFAULT_MANAGER_NAME,
-      avatar: state.manager.avatar ?? DEFAULT_MANAGER_AVATAR,
-      traitId: state.manager.traitId,
+      name: career.manager.name || DEFAULT_MANAGER_NAME,
+      avatar: career.manager.avatar ?? DEFAULT_MANAGER_AVATAR,
+      traitId: career.manager.traitId,
       rerollsRemaining: 0,
       hasSpun: true,
     });
-    setFormation(state.formation);
+    setFormation(career.formation);
     setDefaultTactic(curTactic);
     setActiveTactic(curTactic);
-    setStarters([...state.starters]);
-    setBench([...state.bench]);
+    setStarters([...career.starters]);
+    setBench([...career.bench]);
     setLegacyFallbackNotice(false);
-    setChallengerSourceLabel(`이번 시즌 팀 · ${state.userClub.name}`);
+    setChallengerSourceLabel(`이번 시즌 팀 · ${career.userClub.name}`);
     setMatchResult(null);
     setStage('tactics_room');
   };
@@ -724,8 +718,73 @@ export function DreamMatchArena() {
     setLegacyFallbackNotice(false);
     setActiveTactic(defaultTactic);
     setUserClub((prev) => (prev.name.trim() ? prev : { ...prev, name: DREAM_CLUB_NAME }));
-    setChallengerSourceLabel('새로 뽑은 팀');
+    setChallengerSourceLabel(DRAFTED_TEAM_LABEL);
     setStage('draft');
+  };
+
+  // Every stage starts at the top: on a phone the roulette sits above the pitch.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [stage]);
+
+  // The drafted team stays on the device, so leaving or reloading does not lose the picks.
+  useEffect(() => {
+    const drafting = stage === 'draft';
+    const draftedTeamReady =
+      stage === 'tactics_room' &&
+      draft.completed &&
+      challengerSourceLabel === DRAFTED_TEAM_LABEL &&
+      !liveHalftime;
+    if (!drafting && !draftedTeamReady) return;
+    if (countDreamDraftPlayers({ starters, bench }) === 0) return;
+    storeDreamDraft({
+      opponentId: selectedOpponentId,
+      clubName: userClub.name,
+      managerTraitId: manager.traitId,
+      formation,
+      tactic: defaultTactic,
+      leaguePool: draftLeaguePool,
+      starters,
+      bench,
+      draft,
+    });
+  }, [
+    stage,
+    draft,
+    challengerSourceLabel,
+    liveHalftime,
+    starters,
+    bench,
+    selectedOpponentId,
+    userClub.name,
+    manager.traitId,
+    formation,
+    defaultTactic,
+    draftLeaguePool,
+  ]);
+
+  const savedDraft = useMemo(
+    () => (stage === 'select_opponent' || stage === 'select_challenger' ? loadDreamDraft() : null),
+    [stage],
+  );
+  const savedDraftOpponent = savedDraft ? getHistoricalTeamById(savedDraft.opponentId) : null;
+
+  const handleResumeDraft = (saved: DreamDraftProgress) => {
+    setUserClub((prev) => ({ ...prev, name: saved.clubName || DREAM_CLUB_NAME }));
+    setManager((prev) => ({ ...prev, traitId: saved.managerTraitId }));
+    setFormation(saved.formation);
+    setDefaultTactic(saved.tactic);
+    setActiveTactic(saved.tactic);
+    setDraftLeaguePool(saved.leaguePool);
+    setStarters(saved.starters);
+    setBench(saved.bench);
+    setDraft(saved.draft);
+    setPreviewCandidate(null);
+    setDraftSelectedSlot(null);
+    setLegacyFallbackNotice(false);
+    setMatchResult(null);
+    setChallengerSourceLabel(DRAFTED_TEAM_LABEL);
+    setStage(saved.draft.completed ? 'tactics_room' : 'draft');
   };
 
   const handleSpinDreamDraft = () => {
@@ -1850,6 +1909,31 @@ export function DreamMatchArena() {
       {/* ================================================================= */}
       {stage === 'select_opponent' && (
         <div className="space-y-4">
+          {savedDraft && !savedDraft.draft.completed && savedDraftOpponent && (
+            <div
+              id="dream-draft-resume"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/45 bg-panel px-4 py-3"
+            >
+              <p className="min-w-0 text-xs text-slate-300 break-keep tabular-nums">
+                <strong className="text-white">
+                  뽑던 팀 {countDreamDraftPlayers(savedDraft)}/16
+                </strong>{' '}
+                · 상대 {savedDraftOpponent.displayName}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSelfOpponent(null);
+                  setUseGlobalOpponent(false);
+                  setSelectedOpponentId(savedDraftOpponent.id);
+                  handleResumeDraft(savedDraft);
+                }}
+                className="btn-primary min-h-9 shrink-0 px-3.5 py-1.5 text-xs"
+              >
+                이어 뽑기
+              </button>
+            </div>
+          )}
           {/* Dedicated 3-Mode Arena Selector: Historical 24 Clubs vs Decade Best XI vs Self Dream Match (My HOF & Dynasty) */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <button
@@ -1935,7 +2019,7 @@ export function DreamMatchArena() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed break-keep">
-                  끝까지 치른 시즌의 내 팀
+                  명예의 전당과 왕조 기록에 남은 내 팀
                 </p>
               </div>
               <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
@@ -1971,7 +2055,7 @@ export function DreamMatchArena() {
                   ? '그 시즌의 실제 선발과 벤치, 감독 전술로 나옵니다.'
                   : opponentCategory === 'era_xi'
                     ? '그 시대를 대표하는 11명과 벤치입니다.'
-                    : '내가 끝까지 치른 시즌의 팀을 상대로 부릅니다.'}
+                    : '명예의 전당과 왕조 기록에 남은 내 팀을 상대로 부릅니다.'}
               </p>
             </div>
           </div>
@@ -1979,7 +2063,8 @@ export function DreamMatchArena() {
           {opponentCategory === 'my_hof' ? (
             selfHofOpponents.length === 0 ? (
               <div className="empty-state">
-                아직 팀이 없습니다. 시즌을 끝까지 치르면 그 팀이 여기에 남습니다.
+                아직 팀이 없습니다. 시즌 1에서 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상이거나
+                UCL에서 우승하면 자동으로 남습니다. 나머지는 시즌 결산에서 [명예의 전당 수동 등록]을 누르세요.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -2111,10 +2196,10 @@ export function DreamMatchArena() {
                           )}
                         </div>
                         <p className="mt-0.5 text-[11px] text-amber-200/90 break-keep">
-                          {team.managerName} · 지휘력 {team.managerRating} · {trait.name}
+                          {team.managerName} · 감독 OVR {team.managerRating} · {trait.name}
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-500 break-keep tabular-nums">
-                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].name} · 평균 OVR{' '}
+                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].shortName} · 평균 OVR{' '}
                           <strong className="text-white">{team.teamAvgOvr}</strong> · 케미{' '}
                           <strong className="text-emerald-300">{team.chemistry}</strong>
                         </p>
@@ -2211,9 +2296,9 @@ export function DreamMatchArena() {
                   </h2>
                 </div>
                 <p className="text-xs text-amber-200 mt-0.5 break-keep">
-                  {formatManagerTitle(activeOpponent.managerName)} (지휘력 {activeOpponent.managerRating} ·{' '}
+                  {formatManagerTitle(activeOpponent.managerName)} (감독 OVR {activeOpponent.managerRating} ·{' '}
                   {MANAGER_TRAITS[activeOpponent.managerTraitId].name}) ·{' '}
-                  {formatFormationShort(activeOpponent.formation)} · {TACTICS[activeOpponent.defaultTactic].name}
+                  {formatFormationShort(activeOpponent.formation)} · {TACTICS[activeOpponent.defaultTactic].shortName}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums break-keep">
                   평균 OVR {activeOpponent.teamAvgOvr} · 팀 케미 {activeOpponent.chemistry} · 감독 궁합{' '}
@@ -2253,20 +2338,20 @@ export function DreamMatchArena() {
               </div>
 
               {/* Current Ongoing Season Squad */}
-              {hasCurrentSeasonSquad && currentSeasonSummary && (
+              {career && currentSeasonSummary && (
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-sky-400/45 bg-sky-950/25 p-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <JerseySvg
-                      primaryColor={state.userClub.primaryColor}
-                      secondaryColor={state.userClub.secondaryColor}
-                      pattern={state.userClub.pattern}
-                      label={state.userClub.shortName}
+                      primaryColor={career.userClub.primaryColor}
+                      secondaryColor={career.userClub.secondaryColor}
+                      pattern={career.userClub.pattern}
+                      label={career.userClub.shortName}
                       size={32}
                     />
                     <PixelManagerAvatar
-                      avatar={state.manager.avatar}
-                      clubPrimaryColor={state.userClub.primaryColor}
-                      clubSecondaryColor={state.userClub.secondaryColor}
+                      avatar={career.manager.avatar}
+                      clubPrimaryColor={career.userClub.primaryColor}
+                      clubSecondaryColor={career.userClub.secondaryColor}
                       size={26}
                     />
                     <div className="min-w-0">
@@ -2274,13 +2359,13 @@ export function DreamMatchArena() {
                         <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
                           이번 시즌
                         </span>
-                        <span className="truncate text-xs font-black text-white">
-                          {state.userClub.name}
+                        <span className="break-keep text-xs font-black text-white">
+                          {career.userClub.name}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 truncate mt-0.5 tabular-nums">
-                        {formatFormationShort(state.formation)} · {TACTICS[currentSeasonSummary.tactic].name} · OVR{' '}
-                        {currentSeasonSummary.avgOvr} · 케미 {currentSeasonSummary.chemistry}
+                      <p className="mt-0.5 text-[11px] text-slate-400 break-keep tabular-nums">
+                        {formatFormationShort(career.formation)} · {TACTICS[currentSeasonSummary.tactic].shortName} · 선발 OVR{' '}
+                        {formatDecimal1(currentSeasonSummary.avgOvr)} · 케미 {currentSeasonSummary.chemistry}
                       </p>
                     </div>
                   </div>
@@ -2295,15 +2380,22 @@ export function DreamMatchArena() {
               )}
 
               {legacyState.hallOfFame.length === 0 ? (
-                !hasCurrentSeasonSquad && (
+                !career && (
                   <div className="empty-state">
-                    <p>진행 중인 시즌이나 명예의 전당 팀이 없습니다.</p>
+                    <p>
+                      {unfinishedCareer
+                        ? '이번 시즌은 아직 선수를 뽑는 중입니다. 드래프트를 마치면 그 팀으로 나갑니다.'
+                        : '진행 중인 시즌이나 명예의 전당 팀이 없습니다.'}
+                    </p>
                     <button
                       type="button"
-                      onClick={closeDreamMatch}
+                      onClick={() => {
+                        closeDreamMatch();
+                        if (unfinishedCareer && state.phase === 'title') resumeCareerSave();
+                      }}
                       className="btn-ghost mt-2 min-h-9 px-3.5 py-1.5 text-xs"
                     >
-                      나가서 시즌 시작
+                      {unfinishedCareer ? '드래프트 이어하기' : '나가서 시즌 시작'}
                     </button>
                   </div>
                 )
@@ -2339,16 +2431,16 @@ export function DreamMatchArena() {
                               />
                             )}
                             <div className="min-w-0">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <span className="truncate text-xs font-extrabold text-white">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                <span className="break-keep text-xs font-extrabold text-white">
                                   {entry.userClub.name}
                                 </span>
                                 <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-amber-300">
                                   {entry.seasonScore.grade} {entry.seasonScore.totalScore.toLocaleString()}
                                 </span>
                               </div>
-                              <p className="text-[10px] text-slate-500 truncate tabular-nums">
-                                {formatFormationShort(entry.formation)} · {TACTICS[entry.defaultTactic].name} · OVR {entry.teamAvgOvr} · 케미 {entry.chemistry}
+                              <p className="text-[11px] text-slate-400 break-keep tabular-nums">
+                                {formatFormationShort(entry.formation)} · {TACTICS[entry.defaultTactic].shortName} · OVR {entry.teamAvgOvr} · 케미 {entry.chemistry}
                                 {!hasFull && ' · 예전 기록'}
                               </p>
                             </div>
@@ -2379,7 +2471,7 @@ export function DreamMatchArena() {
                         <InfoHelpButton
                           title="새로 뽑아서 출전"
                           items={[
-                            '포메이션, 전술, 감독 강점을 고르고 룰렛으로 선발 11명과 벤치 5명을 뽑습니다.',
+                            '포메이션, 전술, 감독 특성을 고르고 룰렛으로 선발 11명과 벤치 5명을 뽑습니다.',
                             '여기서는 클래식 카드가 4% 확률로 나옵니다.',
                             '남은 자리는 한 번에 채워도 됩니다.',
                           ]}
@@ -2389,15 +2481,39 @@ export function DreamMatchArena() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setStage('draft_setup')}
-                  className="btn-ghost w-full gap-2 border-sky-400/45 px-4 py-3 text-sm text-sky-100 hover:bg-sky-500/10"
-                >
-                  <Dices className="h-4 w-4 text-sky-300" />
-                  <span>16명 뽑기</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="space-y-2">
+                  {savedDraft && (
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-sky-400/45 bg-sky-950/25 p-3">
+                      <div className="min-w-0">
+                        <p className="break-keep text-xs font-black text-white">
+                          {savedDraft.clubName || DREAM_CLUB_NAME}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                          {formatFormationShort(savedDraft.formation)} ·{' '}
+                          {savedDraft.draft.completed
+                            ? '지난번에 뽑은 팀'
+                            : `뽑는 중 ${countDreamDraftPlayers(savedDraft)}/16`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleResumeDraft(savedDraft)}
+                        className="btn-primary min-h-9 shrink-0 px-3.5 py-1.5 text-xs"
+                      >
+                        {savedDraft.draft.completed ? '출전' : '이어 뽑기'}
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStage('draft_setup')}
+                    className="btn-ghost w-full gap-2 border-sky-400/45 px-4 py-3 text-sm text-sky-100 hover:bg-sky-500/10"
+                  >
+                    <Dices className="h-4 w-4 text-sky-300" />
+                    <span>{savedDraft ? '16명 새로 뽑기' : '16명 뽑기'}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -2415,7 +2531,7 @@ export function DreamMatchArena() {
                 새 팀 설정
               </h2>
               <p className="mt-1 pl-2.5 text-xs text-slate-400 break-keep">
-                상대: <strong className="text-amber-300">{activeOpponent.displayName}</strong> ({formatFormationShort(activeOpponent.formation)} · {TACTICS[activeOpponent.defaultTactic].name})
+                상대: <strong className="text-amber-300">{activeOpponent.displayName}</strong> ({formatFormationShort(activeOpponent.formation)} · {TACTICS[activeOpponent.defaultTactic].shortName})
               </p>
             </div>
             <button
@@ -2449,7 +2565,7 @@ export function DreamMatchArena() {
 
               <div>
                 <div className="text-xs font-bold text-slate-300 mb-1.5">
-                  뽑을 리그 (1개 이상)
+                  선수를 뽑을 리그 (1개 이상)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {LEAGUES.map((lg) => {
@@ -2520,7 +2636,7 @@ export function DreamMatchArena() {
                           : 'border-line text-slate-300 hover:bg-hover hover:text-white'
                       }`}
                     >
-                      {t.name}
+                      {t.shortName}
                     </button>
                   ))}
                 </div>
@@ -2531,7 +2647,7 @@ export function DreamMatchArena() {
           {/* Manager Trait Picker (14 traits) */}
           <div>
             <div className="text-xs font-bold text-slate-300 mb-2">
-              {formatManagerTitle(manager.name)}의 강점
+              감독 특성
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {MANAGER_TRAIT_LIST.map((tr) => {
@@ -2552,7 +2668,7 @@ export function DreamMatchArena() {
                         : 'border-line hover:bg-hover'
                     }`}
                   >
-                    <div className="text-xs font-extrabold text-white truncate">
+                    <div className="text-xs font-extrabold text-white break-keep">
                       {tr.name}
                     </div>
                     <div className="mt-0.5 text-[10px] text-slate-500 line-clamp-2 break-keep">
@@ -2609,7 +2725,7 @@ export function DreamMatchArena() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+            <div className="order-2 lg:order-1 lg:col-span-5">
               <PitchBoard
                 formation={formation}
                 starters={draftDisplayedStarters}
@@ -2653,7 +2769,7 @@ export function DreamMatchArena() {
               />
             </div>
 
-            <div className="lg:col-span-7">
+            <div className="order-1 lg:order-2 lg:col-span-7">
               <RouletteReelsView
                 hasSpun={draft.hasSpun}
                 reels={draft.reels}
@@ -2736,7 +2852,7 @@ export function DreamMatchArena() {
           <MatchDayTacticsRoom
             opponent={oppMatchBundle.club}
             opponentRoster={oppMatchBundle.fullRoster}
-            opponentSubtitle={`${formatManagerTitle(activeOpponent.managerName)} (지휘력 ${activeOpponent.managerRating}) · ${activeOpponent.nickname}`}
+            opponentSubtitle={`${formatManagerTitle(activeOpponent.managerName)} (감독 OVR ${activeOpponent.managerRating}) · ${activeOpponent.nickname}`}
             opponentManagerOverride={{
               name: activeOpponent.managerName,
               ovr: activeOpponent.managerRating,
@@ -2793,7 +2909,7 @@ export function DreamMatchArena() {
                 className="btn-ghost min-h-11 border-amber-400/50 px-4 py-2.5 text-xs sm:text-sm text-amber-200 hover:bg-amber-500/10"
               >
                 <Zap className="h-4 w-4 text-amber-300" />
-                <span>결과 바로 보기</span>
+                <span>경기 스킵</span>
               </button>
             </div>
           </MatchDayTacticsRoom>

@@ -15,7 +15,7 @@ import {
 import { memo, useMemo, useRef, useState } from 'react';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATIONS, FORMATION_LIST } from '../../data/formations';
+import { FORMATIONS, FORMATION_LIST, formatFormationShort } from '../../data/formations';
 import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
@@ -27,6 +27,7 @@ import {
   resolveAiAceMark,
   TURNING_POINT_MIN_DELTA,
 } from '../../engine/aiPlayerTacticsEngine';
+import { findOpponentAceStarter } from '../../engine/bigMatchSpotlightEngine';
 import {
   applySlotSynergiesToStarters,
   calculateTeamRatings,
@@ -70,6 +71,7 @@ import {
   type TeamStyleAxisId,
   type TeamStyleTweaks,
 } from '../../types/tactics';
+import { playerFamilyName } from '../../utils/playerShortName';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -91,14 +93,9 @@ import {
   type OpponentPlayerInspectContext,
 } from './OpponentPitchView';
 
-function shortFormationLabel(id: FormationId): string {
-  if (id === '4-4-2-diamond') return '4-4-2◇';
-  if (id === '3-5-2-dm') return '3-5-2 DM';
-  return id;
-}
-
 interface MatchDayTacticsRoomProps {
   opponent: Club;
+  /** The match-day squad: the first eleven start the match (`resolveOpponentMatchdayRoster` in solo). */
   opponentRoster: Player[];
   opponentSubtitle?: string;
   opponentManagerOverride?: {
@@ -177,17 +174,20 @@ interface MatchDayTacticsRoomProps {
 type PitchTabMode = 'split' | 'opponent' | 'our_squad';
 
 function StatComparePill({
+  code,
   label,
   ourVal,
   oppVal,
 }: {
+  /** ATT / MID / DEF, shown only where there is room for it */
+  code: string;
   label: string;
   ourVal: number;
   oppVal: number;
 }) {
   const diff = ourVal - oppVal;
   return (
-    <div className="flex items-center justify-between gap-1.5 rounded-md border border-line px-2 sm:px-2.5 py-1.5 text-xs tabular-nums">
+    <div className="flex items-center justify-between gap-1 rounded-md border border-line px-2 sm:gap-1.5 sm:px-2.5 py-1.5 text-xs tabular-nums">
       <span
         className={`font-display font-bold ${
           diff > 0
@@ -199,7 +199,10 @@ function StatComparePill({
       >
         {ourVal}
       </span>
-      <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">{label}</span>
+      <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+        <span className="hidden sm:inline">{code} </span>
+        {label}
+      </span>
       <span
         className={`font-display font-bold ${
           diff < 0
@@ -320,7 +323,9 @@ function MatchDayTacticsRoomView({
           roster: opponentRoster.slice(0, 11),
         });
   const showOpponentStyleFingerprint =
-    !isolateFromGameContext || opponentTeamStyleProp !== undefined;
+    !blindOpponentStatus && (!isolateFromGameContext || opponentTeamStyleProp !== undefined);
+  // v12.91 the ace named on the banner is one of the eleven shown below it
+  const oppAce = useMemo(() => findOpponentAceStarter(opponentRoster), [opponentRoster]);
 
   const ourRatings = useMemo(
     () =>
@@ -727,7 +732,7 @@ function MatchDayTacticsRoomView({
             className="btn-ghost whitespace-nowrap min-h-9 gap-1 rounded-md border-sky-400/35 px-2.5 py-1 text-[11px] text-sky-200 hover:bg-sky-500/10 shrink-0"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            전술·상성 도감
+            전술 도감
           </button>
         </div>
       </div>
@@ -759,13 +764,13 @@ function MatchDayTacticsRoomView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap shrink-0 ${badgeCls}`}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap shrink-0 ${badgeCls}`}
                 >
                   <span>{spotlight.icon}</span>
                   <span>{spotlight.badgeLabel}</span>
                 </span>
                 {spotlight.mandatoryLive2D && (
-                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-black text-amber-200 whitespace-nowrap shrink-0">
                     2D 직접 지휘
                   </span>
                 )}
@@ -773,9 +778,9 @@ function MatchDayTacticsRoomView({
                   {spotlight.headline}
                 </span>
               </div>
-              {spotlight.opponentAce && (
-                <span className="rounded border border-line bg-canvas px-2 py-0.5 text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap shrink-0">
-                  상대 에이스 <strong className="text-amber-300">{spotlight.opponentAce.playerName}</strong> ({spotlight.opponentAce.position} · {spotlight.opponentAce.ovr})
+              {oppAce && (
+                <span className="rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap shrink-0">
+                  상대 에이스 <strong className="text-amber-300">{oppAce.playerName}</strong> ({oppAce.position} · {oppAce.ovr})
                 </span>
               )}
             </div>
@@ -786,17 +791,17 @@ function MatchDayTacticsRoomView({
             {spotlight.tag === 'mvp_duel' && spotlight.mvpDuel && (
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-md bg-canvas px-2.5 py-2 text-[11px] tabular-nums">
                 <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
-                  <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+                  <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-black text-emerald-200 whitespace-nowrap shrink-0">
                     MVP {spotlight.mvpDuel.userPlayer.mvpRank}위
                   </span>
                   <div className="min-w-0">
                     <div className="truncate font-extrabold text-white">
                       {spotlight.mvpDuel.userPlayer.playerName}{' '}
-                      <span className="text-[10px] font-bold text-slate-400">
+                      <span className="text-[11px] font-bold text-slate-400">
                         ({spotlight.mvpDuel.userPlayer.position})
                       </span>
                     </div>
-                    <div className="text-[10px] font-semibold text-emerald-300 whitespace-nowrap">
+                    <div className="text-[11px] font-semibold text-emerald-300 whitespace-nowrap">
                       {spotlight.mvpDuel.userPlayer.goals}골 {spotlight.mvpDuel.userPlayer.assists}도움 · ★{spotlight.mvpDuel.userPlayer.avgRating.toFixed(2)}
                     </div>
                   </div>
@@ -808,15 +813,15 @@ function MatchDayTacticsRoomView({
                   <div className="min-w-0 sm:text-right">
                     <div className="truncate font-extrabold text-white">
                       {spotlight.mvpDuel.opponentPlayer.playerName}{' '}
-                      <span className="text-[10px] font-bold text-slate-400">
+                      <span className="text-[11px] font-bold text-slate-400">
                         ({spotlight.mvpDuel.opponentPlayer.position})
                       </span>
                     </div>
-                    <div className="text-[10px] font-semibold text-amber-300 whitespace-nowrap">
+                    <div className="text-[11px] font-semibold text-amber-300 whitespace-nowrap">
                       {spotlight.mvpDuel.opponentPlayer.goals}골 {spotlight.mvpDuel.opponentPlayer.assists}도움 · ★{spotlight.mvpDuel.opponentPlayer.avgRating.toFixed(2)}
                     </div>
                   </div>
-                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-black text-amber-200 whitespace-nowrap shrink-0">
                     MVP {spotlight.mvpDuel.opponentPlayer.mvpRank}위
                   </span>
                 </div>
@@ -855,7 +860,7 @@ function MatchDayTacticsRoomView({
         const neededText =
           diff === 0
             ? firstLegBanner.awayGoalsRule
-              ? `이기면 진출, 비기면 원정골로 가립니다 (지금 우리 ${userAwayGoals} · 상대 ${oppAwayGoals})`
+              ? `이기면 진출, 비기면 원정골로 가립니다 (지금 내 팀 ${userAwayGoals} · 상대 ${oppAwayGoals})`
               : '이겨야 진출합니다. 비기면 연장으로 갑니다'
             : diff === 1
               ? `비기기만 해도 진출합니다. 1골 차로 지면 ${levelText}`
@@ -905,14 +910,15 @@ function MatchDayTacticsRoomView({
 
       {/* 2) Streamlined Head-to-Head Comparison Bar (Our Team vs Opponent) */}
       <div className="rounded-lg bg-canvas p-2.5 sm:p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {/* phone: two rows of one shape (side | formation · tactic | manager), left-aligned; wider: side by side */}
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-2">
           {/* Our Team Summary */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="hud-chip border-emerald-500/30 bg-emerald-500/15 text-emerald-300 whitespace-nowrap">
-              우리 팀
+              내 팀
             </span>
             <span className="font-display text-xs font-bold text-white whitespace-nowrap">
-              {shortFormationLabel(formation)}
+              {formatFormationShort(formation)}
             </span>
             <span className="text-slate-600">·</span>
             <span className="text-xs font-bold text-emerald-300 whitespace-nowrap">
@@ -920,27 +926,27 @@ function MatchDayTacticsRoomView({
             </span>
           </div>
 
-          <span className="font-display text-xs font-black text-slate-500">
+          <span className="hidden font-display text-xs font-black text-slate-500 sm:inline">
             VS
           </span>
 
           {/* Opponent Summary */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="text-right min-w-0">
-              <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:block sm:text-right">
+              <div className="flex min-w-0 items-center gap-1.5 sm:justify-end">
                 <span className="truncate text-sm font-extrabold text-white">
                   {opponent.name}
                 </span>
                 {opponentSubtitle && (
-                  <span className="hidden sm:inline text-[10px] text-slate-400 whitespace-nowrap">
+                  <span className="hidden sm:inline text-[11px] text-slate-400 whitespace-nowrap">
                     ({opponentSubtitle})
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:justify-end">
                 {blindOpponentStatus ? (
                   <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
                       blindOpponentStatus === 'locked'
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                         : 'bg-amber-500/15 text-amber-300 border-amber-400/35'
@@ -960,7 +966,7 @@ function MatchDayTacticsRoomView({
                 ) : (
                   <>
                     <span className="font-display font-bold text-sky-300 whitespace-nowrap">
-                      {shortFormationLabel(opponent.formation)}
+                      {formatFormationShort(opponent.formation)}
                     </span>
                     <span className="text-slate-600">·</span>
                     <span className="font-bold text-amber-300 whitespace-nowrap">
@@ -970,17 +976,17 @@ function MatchDayTacticsRoomView({
                 )}
                 <span className="text-slate-600">·</span>
                 <span
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 whitespace-nowrap"
                   title={
                     oppIsHuman
                       ? `${oppManager.name} (${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`
-                      : `${oppManager.name} (OVR ${oppManager.ovr} · ${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`
+                      : `${oppManager.name} (감독 OVR ${oppManager.ovr} · ${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`
                   }
                 >
                   {oppManager.name}
                   {!oppIsHuman && (
                   <span
-                    className={`rounded border px-1 py-px text-[10px] font-black tabular-nums ${
+                    className={`rounded border px-1 py-px text-[11px] font-black tabular-nums ${
                       oppManager.ovr >= 90
                         ? 'border-amber-400/30 bg-amber-400/15 text-amber-300'
                         : oppManager.ovr >= 84
@@ -988,7 +994,7 @@ function MatchDayTacticsRoomView({
                           : 'border-line bg-slate-400/7 text-slate-400'
                     }`}
                   >
-                    {oppManager.ovr}
+                    감독 OVR {oppManager.ovr}
                   </span>
                   )}
                 </span>
@@ -1000,6 +1006,7 @@ function MatchDayTacticsRoomView({
               pattern={opponent.pattern}
               label={opponent.shortName}
               size={38}
+              className="max-sm:order-first max-sm:h-7 max-sm:w-7"
             />
           </div>
         </div>
@@ -1007,17 +1014,20 @@ function MatchDayTacticsRoomView({
         {/* Dual Stat Comparison Bar (OUR vs OPP) */}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <StatComparePill
-            label="ATT 공격"
+            code="ATT"
+            label="공격"
             ourVal={Math.round(displayAtt)}
             oppVal={opponent.att}
           />
           <StatComparePill
-            label="MID 중원"
+            code="MID"
+            label="중원"
             ourVal={Math.round(displayMid)}
             oppVal={opponent.mid}
           />
           <StatComparePill
-            label="DEF 수비"
+            code="DEF"
+            label="수비"
             ourVal={Math.round(displayDef)}
             oppVal={opponent.def}
           />
@@ -1025,9 +1035,9 @@ function MatchDayTacticsRoomView({
 
         {/* Concise Dual Manager Ability Strip (My Manager vs Opponent Manager) */}
         {(liveManagerEffect || oppManagerEffect) && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
             <div
-              className="flex items-center justify-between gap-2 rounded-md border border-line px-2.5 py-1.5 min-w-0"
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border border-line px-2.5 py-1.5 min-w-0"
               title={
                 managerTraitId
                   ? `${MANAGER_TRAITS[managerTraitId]?.name}: ${MANAGER_TRAITS[managerTraitId]?.effectSummary}`
@@ -1035,43 +1045,43 @@ function MatchDayTacticsRoomView({
               }
             >
               <div className="flex items-center gap-1.5 min-w-0 shrink-0">
-                <span className="text-[10px] font-bold text-emerald-400/90 whitespace-nowrap">
+                <span className="text-[11px] font-bold text-emerald-400/90 whitespace-nowrap">
                   내 감독
                 </span>
                 <span className={`font-bold truncate ${managerTraitId ? 'text-slate-100' : 'text-slate-500'}`}>
                   {managerTraitId ? MANAGER_TRAITS[managerTraitId]?.name : '특성 없음'}
                 </span>
                 {liveManagerEffect && liveManagerEffect.targetCount > 0 && (
-                  <span className="text-[10px] font-semibold text-amber-300 tabular-nums">
+                  <span className="text-[11px] font-semibold text-amber-300 tabular-nums">
                     ★{Math.min(liveManagerEffect.matchedCount, liveManagerEffect.targetCount)}/{liveManagerEffect.targetCount}
                   </span>
                 )}
               </div>
               {liveManagerEffect?.compactSummary && (
-                <span className="truncate font-semibold text-emerald-300/90 tabular-nums">
+                <span className="break-keep font-semibold text-emerald-300/90 tabular-nums">
                   {liveManagerEffect.compactSummary}
                 </span>
               )}
             </div>
 
             <div
-              className="flex items-center justify-between gap-2 rounded-md border border-line px-2.5 py-1.5 min-w-0"
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border border-line px-2.5 py-1.5 min-w-0"
               title={`${oppManager.name} (${oppIsHuman ? '' : `OVR ${oppManager.ovr} · `}${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''}): ${MANAGER_TRAITS[oppManager.traitId]?.effectSummary ?? ''}`}
             >
               <div className="flex items-center gap-1.5 min-w-0 shrink-0">
-                <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
                   상대 감독
                 </span>
                 <span className="font-bold text-slate-100 truncate">
                   {MANAGER_TRAITS[oppManager.traitId]?.name ?? '-'}
                 </span>
                 {!blindOpponentStatus && oppManagerEffect.targetCount > 0 && (
-                  <span className="text-[10px] font-semibold text-amber-300 tabular-nums">
+                  <span className="text-[11px] font-semibold text-amber-300 tabular-nums">
                     ★{Math.min(oppManagerEffect.matchedCount, oppManagerEffect.targetCount)}/{oppManagerEffect.targetCount}
                   </span>
                 )}
               </div>
-              <span className="truncate font-semibold text-amber-200/90 tabular-nums">
+              <span className="break-keep font-semibold text-amber-200/90 tabular-nums">
                 {blindOpponentStatus
                   ? '전술 비공개'
                   : oppManagerEffect.compactSummary}
@@ -1087,7 +1097,7 @@ function MatchDayTacticsRoomView({
               내 전술 완성도{' '}
               <strong className="text-emerald-300">{tacticFits[activeTactic]}%</strong>
             </span>
-            <span className="text-[10px] font-semibold text-slate-400">
+            <span className="text-[11px] font-semibold text-slate-400">
               양쪽이 확정하면 상성 공개
             </span>
           </div>
@@ -1098,7 +1108,7 @@ function MatchDayTacticsRoomView({
         {/* Compact Opposing-Manager Pre-Match Tactical Exposure & Hired Staff Coach Strip */}
         {(tacticalExposure || staffCoachId) && !blindOpponentStatus && (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-line px-2.5 py-1.5 text-[10.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-line px-2.5 py-1.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {tacticalExposure && (() => {
                   const score = tacticalExposure.exposureScore;
@@ -1131,8 +1141,8 @@ function MatchDayTacticsRoomView({
                         전술 노출도 {score}/100 · {statusLabel}
                       </span>
                       {!oppIsHuman && (
-                        <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                          {oppManager.name}({oppManager.ovr}) {aiLevelLabel}
+                        <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+                          {oppManager.name} (감독 OVR {oppManager.ovr}) {aiLevelLabel}
                         </span>
                       )}
                       <InfoHelpButton
@@ -1165,7 +1175,7 @@ function MatchDayTacticsRoomView({
               !oppIsHuman &&
               tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD && (
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[10.5px] ${
+                  className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[11px] ${
                     tacticalExposure.exposureScore >= EXPOSURE_DANGER_THRESHOLD
                       ? 'border-rose-500/45 bg-rose-950/35 text-rose-200'
                       : 'border-amber-500/35 bg-amber-950/25 text-amber-200'
@@ -1182,7 +1192,7 @@ function MatchDayTacticsRoomView({
                     )}
                     %
                   </span>
-                  <span className="text-[10px] font-semibold opacity-85 whitespace-nowrap">
+                  <span className="text-[11px] font-semibold opacity-85 whitespace-nowrap">
                     바꾸면 내려갑니다
                   </span>
                 </div>
@@ -1208,7 +1218,7 @@ function MatchDayTacticsRoomView({
                   guideSection="guide-tactics-5zone"
                   popoverWidthClass="w-[min(22rem,calc(100vw-1.5rem))]"
                 >
-                  <div className="space-y-1 text-[10.5px] tabular-nums">
+                  <div className="space-y-1 text-[11px] tabular-nums">
                     {tacticCompareRows.map((row, idx) => {
                       const isCur = row.id === activeTactic;
                       return (
@@ -1230,7 +1240,7 @@ function MatchDayTacticsRoomView({
                               {row.name}
                             </span>
                             {idx === 0 && (
-                              <span className="hud-chip border-emerald-500/30 bg-emerald-500/15 text-emerald-300 whitespace-nowrap text-[10px]">
+                              <span className="hud-chip border-emerald-500/30 bg-emerald-500/15 text-emerald-300 whitespace-nowrap text-[11px]">
                                 추천
                               </span>
                             )}
@@ -1248,12 +1258,12 @@ function MatchDayTacticsRoomView({
                               <button
                                 type="button"
                                 onClick={() => onSelectTactic(row.id)}
-                                className="btn-ghost whitespace-nowrap min-h-8 rounded px-2 py-1 text-[10px] text-emerald-300 hover:border-emerald-400/60"
+                                className="btn-ghost whitespace-nowrap min-h-8 rounded px-2 py-1 text-[11px] text-emerald-300 hover:border-emerald-400/60"
                               >
                                 적용
                               </button>
                             ) : (
-                              <span className={`text-[10px] font-bold whitespace-nowrap ${isCur ? 'text-emerald-300' : 'text-slate-500'}`}>
+                              <span className={`text-[11px] font-bold whitespace-nowrap ${isCur ? 'text-emerald-300' : 'text-slate-500'}`}>
                                 {isCur ? '선택됨' : '-'}
                               </span>
                             )}
@@ -1265,13 +1275,13 @@ function MatchDayTacticsRoomView({
                 </InfoHelpButton>
               )}
               {locked && (
-                <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300 whitespace-nowrap text-[10px]">
+                <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300 whitespace-nowrap text-[11px]">
                   확정됨
                 </span>
               )}
             </span>
-            <span className="min-w-0 truncate text-[10px] font-bold text-slate-400 tabular-nums">
-              {TACTICS[activeTactic].name} · {tacticFits[activeTactic]}%
+            <span className="min-w-0 truncate text-[11px] font-bold text-slate-400 tabular-nums">
+              {TACTICS[activeTactic].shortName} · {tacticFits[activeTactic]}%
             </span>
           </div>
 
@@ -1288,7 +1298,7 @@ function MatchDayTacticsRoomView({
                   onClick={() => {
                     if (!locked) onSelectTactic(t.id);
                   }}
-                  title={`${t.name} (라인업 완성도 ${fitPct}%${isMgrPreferred ? ' · 감독 추천 전술' : ''})`}
+                  title={`${t.shortName} (라인업 완성도 ${fitPct}%${isMgrPreferred ? ' · 감독 추천 전술' : ''})`}
                   className={`relative min-w-0 min-h-9 rounded-md py-1.5 px-1 text-center transition-colors duration-150 ${
                     locked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                   } ${
@@ -1299,14 +1309,14 @@ function MatchDayTacticsRoomView({
                         : 'bg-panel text-slate-300 border border-line hover:border-line-strong hover:text-white font-bold'
                   }`}
                 >
-                  <div className="truncate text-[10px] sm:text-[11px] leading-tight">
+                  <div className="truncate text-[11px] leading-tight">
                     {isMgrPreferred && (
                       <span className="text-amber-300 mr-0.5">★</span>
                     )}
                     {t.shortName}
                   </div>
                   <div
-                    className={`mt-0.5 truncate text-[10px] font-bold tabular-nums ${
+                    className={`mt-0.5 truncate text-[11px] font-bold tabular-nums ${
                       active
                         ? 'text-emerald-300'
                         : fitPct >= 84
@@ -1341,7 +1351,7 @@ function MatchDayTacticsRoomView({
             </div>
             <div className={`grid gap-2 ${showOpponentStyleFingerprint ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <TeamStyleFingerprint
-                caption="우리"
+                caption="내 팀"
                 tactic={activeTactic}
                 tweaks={teamStyleControl.tweaks}
               />
@@ -1388,7 +1398,7 @@ function MatchDayTacticsRoomView({
               </button>
             )}
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1">
+          <div className="grid grid-cols-[repeat(5,auto)] gap-1">
             {FORMATION_LIST.map((f) => (
               <button
                 key={f.id}
@@ -1400,7 +1410,7 @@ function MatchDayTacticsRoomView({
                   setSelectedSlot(null);
                   onChangeFormation(f.id);
                 }}
-                className={`min-h-9 rounded-md py-1.5 px-1 text-[10px] sm:text-[11px] font-bold tabular-nums transition-colors duration-150 truncate ${
+                className={`min-h-9 rounded-md py-1.5 px-0.5 text-[11px] font-bold tabular-nums tracking-tight transition-colors duration-150 whitespace-nowrap ${
                   locked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                 } ${
                   formation === f.id
@@ -1408,7 +1418,7 @@ function MatchDayTacticsRoomView({
                     : 'bg-panel text-slate-300 border border-line hover:border-line-strong hover:text-white'
                 }`}
               >
-                {shortFormationLabel(f.id)}
+                {formatFormationShort(f.id)}
               </button>
             ))}
           </div>
@@ -1459,7 +1469,7 @@ function MatchDayTacticsRoomView({
                   <>
                     {adv > 0 && (
                       <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-200 tabular-nums whitespace-nowrap">
-                        우세 {adv}
+                        우위 {adv}
                       </span>
                     )}
                     {risk > 0 && (
@@ -1504,7 +1514,7 @@ function MatchDayTacticsRoomView({
                 }`}
               >
                 <span className="block sm:inline">내 팀 전술 · 매치업</span>
-                <span className="block sm:inline sm:ml-1 text-[10px] font-semibold text-slate-500 tabular-nums">
+                <span className="block sm:inline sm:ml-1 text-[11px] font-semibold text-slate-500 tabular-nums">
                   역할 {effectivePlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
                   {effectivePlayerTactics.focalPoint ? ' · 중심축' : ''}
                 </span>
@@ -1518,7 +1528,7 @@ function MatchDayTacticsRoomView({
                 }`}
               >
                 <span className="block sm:inline">상대 선수별 역할</span>
-                <span className="block sm:inline sm:ml-1 text-[10px] font-semibold text-slate-500 tabular-nums">
+                <span className="block sm:inline sm:ml-1 text-[11px] font-semibold text-slate-500 tabular-nums">
                   역할 {oppRoleScout.items.filter((i) => i.kind === 'role').length}
                   {oppRoleScout.items.some((i) => i.kind === 'focal') ? ' · 중심축' : ''}
                   {oppRoleScout.exposedCount > 0 && (
@@ -1547,7 +1557,7 @@ function MatchDayTacticsRoomView({
             directRoleMatchup &&
             directRoleMatchup.tripleFit.items.length > 0 && (
               <div
-                className={`flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] font-bold break-keep ${
+                className={`flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-bold break-keep ${
                   directRoleMatchup.tripleFit.tone === 'dissonance'
                     ? 'border-rose-500/45 bg-rose-950/30 text-rose-200'
                     : directRoleMatchup.tripleFit.tone === 'resonance'
@@ -1559,11 +1569,11 @@ function MatchDayTacticsRoomView({
                   {directRoleMatchup.tripleFit.summaryLine}
                 </span>
                 <div className="flex items-center gap-1 tabular-nums shrink-0">
-                  <span className="rounded bg-canvas px-1.5 py-px text-[10px] text-slate-300 whitespace-nowrap">
+                  <span className="rounded bg-canvas px-1.5 py-px text-[11px] text-slate-300 whitespace-nowrap">
                     호흡 {directRoleMatchup.tripleFit.avgFamiliarityPct}%
                   </span>
                   {directRoleMatchup.tripleFit.xgDelta !== 0 && (
-                    <span className="rounded border border-current/35 px-1.5 py-px font-mono text-[10px] whitespace-nowrap">
+                    <span className="rounded border border-current/35 px-1.5 py-px font-mono text-[11px] whitespace-nowrap">
                       {directRoleMatchup.tripleFit.xgDelta > 0
                         ? `+${directRoleMatchup.tripleFit.xgDelta.toFixed(2)} xG`
                         : `${directRoleMatchup.tripleFit.xgDelta.toFixed(2)} xG`}
@@ -1576,7 +1586,6 @@ function MatchDayTacticsRoomView({
           {/* v12.41.0: opposing manager's expected roles, counter risks, focal read, ace mark */}
           {!blindOpponentStatus && oppRolePlan && (() => {
             const oppById = new Map(opponentRoster.map((p) => [p.id, p] as const));
-            const lastName = (n: string) => n.split(' ').pop() ?? n;
             const oppRoles = oppRolePlan.config.individualRoles;
             const oppFocal = oppRolePlan.config.focalPoint;
             const counters = (directRoleMatchup?.playerMatchups ?? []).filter(
@@ -1590,7 +1599,7 @@ function MatchDayTacticsRoomView({
               return null;
             }
             return (
-              <div className="space-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5 text-[10.5px] break-keep">
+              <div className="space-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5 text-[11px] break-keep">
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="font-extrabold text-slate-300 whitespace-nowrap">
                     상대 예상 역할
@@ -1602,17 +1611,17 @@ function MatchDayTacticsRoomView({
                         key={`${r.playerId}-${r.roleId}`}
                         className="rounded border border-line bg-canvas px-1.5 py-px font-bold text-slate-200 whitespace-nowrap"
                       >
-                        {p ? lastName(p.name) : '?'} {ROLE_CHIP_SHORT_LABELS[r.roleId]}
+                        {p ? playerFamilyName(p.name) : '?'} {ROLE_CHIP_SHORT_LABELS[r.roleId]}
                       </span>
                     );
                   })}
                   {oppFocal && (
                     <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px font-bold text-amber-200 whitespace-nowrap">
-                      중심축 {lastName(oppById.get(oppFocal.playerId)?.name ?? '?')}
+                      중심축 {playerFamilyName(oppById.get(oppFocal.playerId)?.name ?? '?')}
                     </span>
                   )}
-                  <span className="text-[10px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
-                    숙련 {oppRolePlan.proficiencyPct}%
+                  <span className="text-[11px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                    호흡 {oppRolePlan.proficiencyPct}%
                   </span>
                   <InfoHelpButton
                     title="상대 감독 선수 전술"
@@ -1621,10 +1630,10 @@ function MatchDayTacticsRoomView({
                     guideTab="tactics"
                     guideSection="guide-tactics-player-roles"
                     items={[
-                      '상대 감독도 선수마다 역할을 줍니다. 감독 OVR이 높을수록 숙련도(82~98%)와 역할 수가 늘어납니다.',
+                      '상대 감독도 선수마다 역할을 줍니다. 감독 OVR이 높을수록 호흡(82~98%)과 역할 수가 늘어납니다.',
                       '역할끼리 맞물리면 여기에 상성 우위나 주의로 뜨고, 경기 뒤 리포트에 남습니다.',
-                      '같은 선수를 4경기 연속 중심축으로 쓰면 OVR 82 이상 감독이 읽어 효과가 35~65% 줄어듭니다.',
-                      'OVR 83 이상 감독은 우리 공격 중심축에 전담 마크를 붙입니다. 그만큼 그쪽 수비가 헐거워져 두 번째 공격수에게 기회가 갑니다.',
+                      '같은 선수를 4경기 연속 중심축으로 쓰면 감독 OVR 82 이상인 팀이 읽어 효과가 35~65% 줄어듭니다.',
+                      '감독 OVR 83 이상인 팀은 내 팀 공격 중심축에 전담 마크를 붙입니다. 그만큼 그쪽 수비가 헐거워져 두 번째 공격수에게 기회가 갑니다.',
                       '수비 중심축에는 마크가 붙지 않습니다. 대신 노련한 감독은 반대편으로 공격합니다.',
                     ]}
                   />
@@ -1642,9 +1651,9 @@ function MatchDayTacticsRoomView({
                               : 'border-rose-500/45 bg-rose-500/12 text-rose-100'
                           }`}
                         >
-                          {hit ? '상성 우위' : '상성 주의'} {lastName(m.playerName)}{' '}
+                          {hit ? '상성 우위' : '상성 주의'} {playerFamilyName(m.playerName)}{' '}
                           {m.roleId ? ROLE_CHIP_SHORT_LABELS[m.roleId] : ''} vs{' '}
-                          {lastName(m.counterOppPlayerName ?? '?')}{' '}
+                          {playerFamilyName(m.counterOppPlayerName ?? '?')}{' '}
                           {m.counterRoleId ? ROLE_CHIP_SHORT_LABELS[m.counterRoleId] : ''}
                         </span>
                       );
@@ -1661,9 +1670,9 @@ function MatchDayTacticsRoomView({
                   <div className="flex items-center gap-1 font-bold text-rose-200">
                     <Crosshair className="w-3 h-3 shrink-0" />
                     <span className="min-w-0">
-                      {lastName(oppAceMark.targetName)} 전담 마크 예상 · xG -{oppAceMark.xgPenalty.toFixed(2)}
+                      {playerFamilyName(oppAceMark.targetName)} 전담 마크 예상 · xG -{oppAceMark.xgPenalty.toFixed(2)}
                       {oppAceMark.secondOptionName
-                        ? ` · ${lastName(oppAceMark.secondOptionName)} 득점 기회 ↑`
+                        ? ` · ${playerFamilyName(oppAceMark.secondOptionName)} 득점 기회 ↑`
                         : ''}
                     </span>
                   </div>
@@ -1719,7 +1728,7 @@ function MatchDayTacticsRoomView({
                     return (
                       <div
                         key={`room-mu-${item.kind}-${item.playerId}`}
-                        className={`rounded-md border px-2.5 py-2 text-[10.5px] space-y-1 ${rowBorder}`}
+                        className={`rounded-md border px-2.5 py-2 text-[11px] space-y-1 ${rowBorder}`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -1729,11 +1738,11 @@ function MatchDayTacticsRoomView({
                             <span className="font-extrabold text-white">
                               {item.label} {item.playerName}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
+                            <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
                               ({facing.myStatSummary})
                             </span>
                             <span
-                              className={`rounded border px-1 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.suitability.grade)}`}
+                              className={`rounded border px-1 py-px text-[11px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.suitability.grade)}`}
                             >
                               {item.suitability.grade}
                             </span>
@@ -1753,7 +1762,7 @@ function MatchDayTacticsRoomView({
                                     setRolePickerPlayerId(item.playerId);
                                   }
                                 }}
-                                className="min-h-8 rounded border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
+                                className="min-h-8 rounded border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
                               >
                                 변경
                               </button>
@@ -1766,7 +1775,7 @@ function MatchDayTacticsRoomView({
                                     onSetFocalPoint?.(null);
                                   }
                                 }}
-                                className="min-h-8 rounded border border-line bg-canvas px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:text-rose-200 hover:border-rose-400/45 cursor-pointer whitespace-nowrap"
+                                className="min-h-8 rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-slate-400 hover:text-rose-200 hover:border-rose-400/45 cursor-pointer whitespace-nowrap"
                               >
                                 해제
                               </button>
@@ -1788,7 +1797,7 @@ function MatchDayTacticsRoomView({
                   {directRoleMatchup.synergyReport.warnings.map((w) => (
                     <div
                       key={`room-warn-${w.id}`}
-                      className="flex items-start gap-1.5 rounded-md border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[10px] font-semibold text-rose-200"
+                      className="flex items-start gap-1.5 rounded-md border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200"
                     >
                       <AlertTriangle className="mt-0.5 w-3 h-3 shrink-0" />
                       <span>{w.detail}</span>
@@ -1800,7 +1809,7 @@ function MatchDayTacticsRoomView({
 
           {!playerTacticsOpen &&
             (!directRoleMatchup || directRoleMatchup.playerMatchups.length === 0) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <Swords className="w-3.5 h-3.5 shrink-0 text-slate-500" />
                   지정한 역할·중심축 없음
@@ -1883,7 +1892,7 @@ function MatchDayTacticsRoomView({
               <Eye className="hidden sm:block w-3.5 h-3.5 shrink-0 text-sky-300" />
               {blindOpponentStatus
                 ? '상대 스쿼드'
-                : `상대 (${shortFormationLabel(opponent.formation)})`}
+                : `상대 (${formatFormationShort(opponent.formation)})`}
             </button>
             <button
               type="button"
@@ -1895,7 +1904,7 @@ function MatchDayTacticsRoomView({
               }`}
             >
               <Users className="hidden sm:block w-3.5 h-3.5 shrink-0 text-emerald-300" />
-              내 선발 ({shortFormationLabel(formation)})
+              내 선발 ({formatFormationShort(formation)})
             </button>
           </div>
         </div>
@@ -1909,6 +1918,8 @@ function MatchDayTacticsRoomView({
               roster={opponentRoster}
               opponentManagerOverride={oppManager}
               onClickPlayerName={onClickOpponentPlayerName}
+              tacticHidden={Boolean(blindOpponentStatus)}
+              isolateFromGameContext={isolateFromGameContext}
             />
           </div>
         )}
@@ -1928,7 +1939,7 @@ function MatchDayTacticsRoomView({
                 <button
                   type="button"
                   onClick={() => setSelectedSlot(null)}
-                  className="shrink-0 whitespace-nowrap font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
+                  className="tap-pad shrink-0 whitespace-nowrap font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
                 >
                   선택 취소
                 </button>
@@ -2011,13 +2022,13 @@ function MatchDayTacticsRoomView({
                 showBench
                 showChemBreakdown={false}
                 compact
-                headerLabel="우리 팀 선발 · 벤치"
+                headerLabel="내 팀 선발 · 벤치"
                 headerRight={
                   selectedSlot && !locked ? (
                     <button
                       type="button"
                       onClick={() => setSelectedSlot(null)}
-                      className="text-[11px] font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
+                      className="tap-pad text-[11px] font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
                     >
                       취소
                     </button>
@@ -2032,6 +2043,8 @@ function MatchDayTacticsRoomView({
                 roster={opponentRoster}
                 opponentManagerOverride={oppManager}
                 onClickPlayerName={onClickOpponentPlayerName}
+                tacticHidden={Boolean(blindOpponentStatus)}
+                isolateFromGameContext={isolateFromGameContext}
               />
             </div>
           </div>

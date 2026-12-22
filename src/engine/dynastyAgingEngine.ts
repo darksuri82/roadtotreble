@@ -147,6 +147,25 @@ function classifySeasonPerformance(
   return { tier: 'average', avgRating: rating, appearances: app };
 }
 
+/**
+ * v12.91 What a homegrown youth's season really looked like: starts and substitute games are told apart,
+ * so 29 games off the bench never read as a first-team starter. Text only; the growth itself is unchanged.
+ */
+export function homegrownGrowthReason(apps: number, starts: number, ovrDelta: number): string {
+  const role =
+    starts >= 12 && starts * 2 >= apps
+      ? '1군 주전으로 뛰며'
+      : starts > 0 && starts * 3 >= apps && apps >= 6
+        ? '선발과 교체를 오가며'
+        : apps >= 6
+          ? '교체로 꾸준히 뛰며'
+          : apps > 0
+            ? '1군 훈련을 함께하고 몇 경기 뛰며'
+            : '1군 훈련을 함께하며';
+  if (ovrDelta <= 0) return '성골 유스 · 이미 잠재력까지 다 자람';
+  return `성골 유스 · ${role} ${ovrDelta >= 5 ? '크게 ' : ''}성장 (+${ovrDelta} OVR)`;
+}
+
 function isLongLivedProfile(player: Player): boolean {
   if (player.position === 'GK') return true;
   if (
@@ -394,7 +413,6 @@ export function evaluatePlayerOffseasonEvolution(params: {
 
     const inSeasonGain = player.youthInSeasonOvrGain ?? 0;
     let rawGain: number;
-    let growthReason: string;
     if (isStarterAndTrained) {
       if (inSeasonGain >= 3) {
         // Already grew +3..+5 in-season via real match exp -> strong +4..+6 offseason leap
@@ -406,13 +424,10 @@ export function evaluatePlayerOffseasonEvolution(params: {
           ? 6 + Math.floor(rng() * 3) // +6..+8
           : 5 + Math.floor(rng() * 4); // +5..+8
       }
-      growthReason = '성골 유스 · 1군 주전으로 뛰며 크게 성장';
     } else if (isRotation) {
       rawGain = 3 + Math.floor(rng() * 3); // +3..+5
-      growthReason = '성골 유스 · 1군 로테이션으로 뛰며 성장';
     } else {
       rawGain = 2 + Math.floor(rng() * 2); // +2..+3
-      growthReason = '성골 유스 · 1군 훈련에 함께하며 성장';
     }
 
     // v12.15.1: Respect true potentialCap (up to 95 Yamal tier) AND exclude Awakening gain (limit-break up to 99)
@@ -450,7 +465,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
         newStamina: updated.stamina,
         retired: false,
         fromPremonition: hadPremonitionUnawakened || undefined,
-        reason: `${growthReason} (+${actualDelta} OVR)`,
+        reason: homegrownGrowthReason(apps, starts, actualDelta),
       },
     };
   }
@@ -993,6 +1008,8 @@ export function runOffseasonWorldEvolution(params: {
   storyCrisisLog?: SeasonStoryCrisisLog;
   existingRetiredIds?: string[];
   seasonNumberCompleted: 1 | 2;
+  /** v12.91.0: players the news has promised for this summer's market — no AI club may take them first */
+  pinnedPlayerIds?: ReadonlySet<string>;
   rng?: () => number;
 }): {
   nextUserStarters: (Player | null)[];
@@ -1310,7 +1327,9 @@ export function runOffseasonWorldEvolution(params: {
 
     // Identify weakest starter slot on buyer
     const starters11 = buyerRoster.slice(0, 11);
-    const weakest = [...starters11].sort((a, b) => a.ovr - b.ovr)[0];
+    const weakest = starters11
+      .filter((p) => !params.pinnedPlayerIds?.has(p.id))
+      .sort((a, b) => a.ovr - b.ovr)[0];
     if (!weakest) continue;
 
     const needPos = weakest.position;
@@ -1337,6 +1356,7 @@ export function runOffseasonWorldEvolution(params: {
         (p) =>
           !p.isLegend &&
           !movedPlayerIds.has(p.id) &&
+          !params.pinnedPlayerIds?.has(p.id) &&
           !isPlayerRetiringLocked(p) &&
           p.position === needPos &&
           p.ovr >= minTargetOvr &&

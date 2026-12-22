@@ -8,6 +8,7 @@ import type {
   ManagerEventResolution,
   ManagerEventSceneId,
 } from '../../types/condition';
+import { getSceneMatchOutcome } from '../../data/managerEvents';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import { ManagerChoiceCards, ManagerOutcomeChips } from './ManagerChoiceCards';
 import { PixelEventSceneBanner } from './PixelEventSceneBanner';
@@ -100,6 +101,8 @@ export function ManagerEventModal({
             targetPlayer={
               about?.targetScope === 'player' && about.targetPlayerName
                 ? {
+                    id: about.targetPlayerId,
+                    age: about.targetPlayerAge,
                     name: about.targetPlayerName,
                     nationality: about.targetPlayerNationality,
                     nationalityCode: about.targetPlayerNationalityCode,
@@ -113,6 +116,7 @@ export function ManagerEventModal({
                 : null
             }
             compact={!activeEvent}
+            matchOutcome={activeEvent ? getSceneMatchOutcome(activeEvent) : lastResolution?.matchOutcome}
           />
         </div>
 
@@ -126,7 +130,15 @@ export function ManagerEventModal({
 
           {activeEvent ? (
             <>
-              {activeEvent.matchContext && <MatchLine ctx={activeEvent.matchContext} />}
+              {/* a scene before a match names that match; every other one follows the match just played */}
+              {activeEvent.nextMatchLabel ? (
+                <p className="text-xs text-slate-300 break-keep">
+                  <span className="mr-1.5 text-slate-500">다음 경기</span>
+                  {activeEvent.nextMatchLabel}
+                </p>
+              ) : (
+                activeEvent.matchContext && <MatchLine ctx={activeEvent.matchContext} />
+              )}
               <p className="text-sm leading-relaxed text-slate-100 break-keep">{activeEvent.prompt}</p>
               <ManagerChoiceCards event={activeEvent} onSelect={onSelectChoice} />
             </>

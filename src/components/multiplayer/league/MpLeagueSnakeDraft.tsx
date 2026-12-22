@@ -130,7 +130,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
       <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="hud-title hud-title--gold text-base">
-            감독 능력 · 포메이션
+            감독 특성 · 포메이션
           </h2>
           <button
             type="button"

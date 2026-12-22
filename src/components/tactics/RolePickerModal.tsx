@@ -346,7 +346,7 @@ function RolePickerModalInner({
                   <span className="font-mono text-[10px] font-extrabold text-slate-400">
                     {entry.slotLabel}
                   </span>
-                  <span className="text-[11px] font-bold max-w-[84px] truncate">
+                  <span className="text-[11px] font-bold">
                     {entry.player.name}
                   </span>
                   {roleDef && (

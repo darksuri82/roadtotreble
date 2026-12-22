@@ -1,5 +1,6 @@
 import {
   Award,
+  Coins,
   Crown,
   Flame,
   Medal,
@@ -15,6 +16,7 @@ import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { formatFormationShort } from '../../data/formations';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_SCORE_PENALTY_PCT,
@@ -23,6 +25,7 @@ import {
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_SCORE_PENALTY_PCT,
   FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
+  UNCAPPED_BUDGET_M,
 } from '../../engine/budgetEngine';
 import {
   calculateChemistry,
@@ -202,7 +205,7 @@ export function TeamSeasonArchiveTab({
 
   const managerTrait = managerTraitId ? MANAGER_TRAITS[managerTraitId] : null;
   const staffCoach = staffCoachId ? STAFF_COACHES[staffCoachId] : null;
-  const tacticName = TACTICS[tactic]?.name ?? tactic;
+  const tacticName = TACTICS[tactic]?.shortName ?? tactic;
 
   const { awakenedList, priorAwakenedList } = useMemo(() => {
     const idSet = thisSeasonAwakenedIds ? new Set(thisSeasonAwakenedIds) : null;
@@ -272,6 +275,15 @@ export function TeamSeasonArchiveTab({
         icon: <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
       };
     }
+    // story mode has no draft budget at all: only the money left for the winter market is real
+    if (budgetState.capM >= UNCAPPED_BUDGET_M) {
+      return {
+        label: `남은 이적 자금 €${budgetState.transferCashM}M`,
+        sub: null,
+        cls: 'bg-emerald-500/10 text-emerald-200',
+        icon: <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
+      };
+    }
     return {
       label: `예산 준수 (€${budgetState.initialSpentM}M / €${budgetState.capM}M)`,
       sub: `남은 이적 자금 €${budgetState.transferCashM}M`,
@@ -300,7 +312,7 @@ export function TeamSeasonArchiveTab({
                   {milestoneLabel}
                 </span>
                 <span className="hud-chip">
-                  {formation} · {tacticName}
+                  {formatFormationShort(formation)} · {tacticName}
                 </span>
               </div>
               <h2 className="mt-1 truncate text-base sm:text-xl font-black text-white">
@@ -343,7 +355,7 @@ export function TeamSeasonArchiveTab({
                   title={`선발 11인 기본 평균 OVR ${starterBaseAvg.toFixed(1)} · 전체 ${allSquadPlayers.length}인 스쿼드 평균 ${squadBaseAvg.toFixed(1)}`}
                   className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"
                 >
-                  <span className="text-slate-400">총 OVR</span>
+                  <span className="text-slate-400">선발 OVR</span>
                   <strong className="font-display text-sm text-slate-100">
                     {starterBaseAvg.toFixed(1)}
                   </strong>
@@ -475,9 +487,11 @@ export function TeamSeasonArchiveTab({
                 >
                   {ffpBadge.label}
                 </div>
-                <div className="text-[10.5px] text-slate-400 break-keep">
-                  {ffpBadge.sub}
-                </div>
+                {ffpBadge.sub && (
+                  <div className="text-[10.5px] text-slate-400 break-keep">
+                    {ffpBadge.sub}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-1">
@@ -790,7 +804,7 @@ export function TeamSeasonArchiveTab({
                       <button
                         type="button"
                         onClick={() => onInspectStats?.(item.stat!)}
-                        className="-my-1 truncate py-1 text-left text-xs font-extrabold text-white hover:text-emerald-300 transition-colors duration-150 cursor-pointer"
+                        className="tap-pad -my-1 truncate py-1 text-left text-xs font-extrabold text-white hover:text-emerald-300 transition-colors duration-150 cursor-pointer"
                       >
                         {item.stat.playerName}
                       </button>

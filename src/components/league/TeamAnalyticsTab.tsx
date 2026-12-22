@@ -1,4 +1,5 @@
 import { ArrowUpDown, Crown, Diamond } from 'lucide-react';
+import { SwipeTable } from '../common/SwipeTable';
 import { useState } from 'react';
 import { formatMainPositions } from '../../engine/positionEngine';
 import type {
@@ -48,6 +49,16 @@ export function TeamAnalyticsTab({
   onSelectPlayer,
 }: TeamAnalyticsTabProps) {
   const [sortKey, setSortKey] = useState<SquadSortKey>('rating');
+  // A tie settled on penalties is a draw in W-D-L, so the line says how those ended
+  const shootoutText =
+    t.shootoutWins || t.shootoutLosses
+      ? ` · 승부차기 ${[
+          t.shootoutWins ? `${t.shootoutWins}승` : '',
+          t.shootoutLosses ? `${t.shootoutLosses}패` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}`
+      : '';
 
   const sortedSquad = [...squadRows].sort((a, b) => {
     switch (sortKey) {
@@ -99,6 +110,7 @@ export function TeamAnalyticsTab({
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
+                {shootoutText}
               </div>
             </>
           ) : t.competitionScope === 'cup' || t.competitionScope === 'ucl' ? (
@@ -121,6 +133,7 @@ export function TeamAnalyticsTab({
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
+                {shootoutText}
               </div>
             </>
           ) : (
@@ -284,7 +297,7 @@ export function TeamAnalyticsTab({
             <span className="shrink-0 text-slate-500">가장 크게 이긴 경기</span>
             {t.biggestWin ? (
               <span className="min-w-0 truncate font-bold text-white">
-                {t.biggestWin.round}R {t.biggestWin.isHome ? 'vs' : '@'}{' '}
+                {t.biggestWin.roundLabel} {t.biggestWin.isHome ? 'vs' : '@'}{' '}
                 {t.biggestWin.opponentName} ({t.biggestWin.userGoals}-
                 {t.biggestWin.oppGoals})
               </span>
@@ -309,20 +322,15 @@ export function TeamAnalyticsTab({
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-md bg-canvas">
+        <SwipeTable className="rounded-md bg-canvas">
           <table className="w-full text-left text-xs tabular-nums whitespace-nowrap">
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold text-slate-500">
                 <th className="py-2.5 px-3">선수</th>
                 <th className="py-2.5 px-2 text-center">뛴 자리</th>
-                <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('apps')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'apps' ? 'text-white' : ''}`}>
-                    출전(선발/교체)
-                  </button>
-                </th>
-                <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('mins')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mins' ? 'text-white' : ''}`}>
-                    출전시간
+                <th className="py-2.5 px-3 text-center">
+                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
+                    평점
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
@@ -333,6 +341,16 @@ export function TeamAnalyticsTab({
                 <th className="py-2.5 px-2 text-center">
                   <button type="button" onClick={() => setSortKey('assists')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'assists' ? 'text-white' : ''}`}>
                     도움
+                  </button>
+                </th>
+                <th className="py-2.5 px-2 text-center">
+                  <button type="button" onClick={() => setSortKey('apps')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'apps' ? 'text-white' : ''}`}>
+                    출전(선발/교체)
+                  </button>
+                </th>
+                <th className="py-2.5 px-2 text-center">
+                  <button type="button" onClick={() => setSortKey('mins')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mins' ? 'text-white' : ''}`}>
+                    출전시간
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
@@ -353,11 +371,6 @@ export function TeamAnalyticsTab({
                 <th className="py-2.5 px-2 text-center">
                   <button type="button" onClick={() => setSortKey('mom')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mom' ? 'text-white' : ''}`}>
                     MOM
-                  </button>
-                </th>
-                <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
-                    평점
                   </button>
                 </th>
               </tr>
@@ -410,6 +423,15 @@ export function TeamAnalyticsTab({
                       {row.primaryDeployedPosition}
                     </span>
                   </td>
+                  <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
+                    {row.appearances > 0 ? row.avgRating.toFixed(2) : '-'}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-bold text-white">
+                    {row.goals}
+                  </td>
+                  <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
+                    {row.assists}
+                  </td>
                   <td className="py-2.5 px-2 text-center text-slate-300">
                     <strong className="text-white">{row.appearances}</strong>{' '}
                     <span className="text-[10px] text-slate-500">
@@ -418,12 +440,6 @@ export function TeamAnalyticsTab({
                   </td>
                   <td className="py-2.5 px-2 text-center text-slate-300">
                     {row.minutesPlayed.toLocaleString()}분
-                  </td>
-                  <td className="py-2.5 px-2 text-center font-bold text-white">
-                    {row.goals}
-                  </td>
-                  <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
-                    {row.assists}
                   </td>
                   <td className="py-2.5 px-2 text-center font-bold text-emerald-300">
                     {row.goalContributions}
@@ -439,14 +455,11 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-bold text-amber-300">
                     {row.momCount}
                   </td>
-                  <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
-                    {row.appearances > 0 ? row.avgRating.toFixed(2) : '-'}
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </SwipeTable>
       </div>
     </div>
   );

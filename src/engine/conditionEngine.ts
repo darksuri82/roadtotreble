@@ -83,6 +83,23 @@ export function createDefaultManagerEventsState(): ManagerEventsState {
   };
 }
 
+/** How many past events are remembered: old enough ones may come back. */
+const SEEN_EVENTS_LIMIT = 80;
+
+export function mergeSeenEventIds(
+  before: readonly string[] | undefined,
+  now: readonly string[] | undefined,
+): string[] {
+  const latest = new Set(now ?? []);
+  return [...(before ?? []).filter((id) => !latest.has(id)), ...latest].slice(-SEEN_EVENTS_LIMIT);
+}
+
+/** A new season starts with an empty slate, but remembers what was asked before so the unseen comes first. */
+export function carryManagerEventsToNewSeason(previous: ManagerEventsState | undefined): ManagerEventsState {
+  const seenBeforeIds = mergeSeenEventIds(previous?.seenBeforeIds, previous?.usedEventIds);
+  return { ...createDefaultManagerEventsState(), ...(seenBeforeIds.length > 0 ? { seenBeforeIds } : {}) };
+}
+
 export function getPlayerCondition(
   map: PlayerConditionMap | undefined | null,
   playerId: string,

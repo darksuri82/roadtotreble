@@ -99,7 +99,7 @@ export function describeGrowthEntry(entry: PlayerGrowthLogEntry): string {
       return `「${entry.playstyleName ?? entry.playstyleId ?? '스타일'}」 해금${rolePart}${ratingPart}`;
     }
     case 'awakening':
-      return `포텐 각성 · ${ovrPart || 'OVR 상승'}`;
+      return `각성 · ${ovrPart || 'OVR 상승'}`;
     case 'youth_or_season': {
       const head =
         entry.source === 'youth_match'
@@ -251,7 +251,7 @@ function PlayerNameLink({
     <button
       type="button"
       onClick={() => onInspect(player.id)}
-      className="min-w-0 truncate text-left font-bold text-white underline-offset-2 hover:underline cursor-pointer"
+      className="tap-pad min-w-0 truncate text-left font-bold text-white underline-offset-2 hover:underline cursor-pointer"
     >
       {player.name}
     </button>
@@ -274,7 +274,7 @@ const FILTERS: { id: GrowthFilter; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'stats', label: '능력치 성장' },
   { id: 'styles', label: '스타일 해금' },
-  { id: 'awakening', label: '포텐 각성' },
+  { id: 'awakening', label: '각성' },
 ];
 
 const FEED_RENDER_LIMIT = 60;
@@ -352,7 +352,7 @@ export function SquadGrowthHistoryTab({
       {/* Summary strip */}
       <div className="grid grid-cols-3 gap-1.5">
         <div className="rounded-md bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">누적 스탯 성장</div>
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">쌓인 능력치 성장</div>
           <div className="text-sm font-black tabular-nums text-sky-200">+{overview.totalStatGain}</div>
         </div>
         <div className="rounded-md bg-canvas px-2 py-1.5">
@@ -360,7 +360,7 @@ export function SquadGrowthHistoryTab({
           <div className="text-sm font-black tabular-nums text-amber-200">{overview.unlockedStyleCount}개</div>
         </div>
         <div className="rounded-md bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">포텐 각성</div>
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">각성</div>
           <div className="text-sm font-black tabular-nums text-rose-200">{overview.awakenedCount}명</div>
         </div>
       </div>
@@ -589,7 +589,7 @@ export function SquadGrowthHistoryTab({
       {filter === 'awakening' && (
         <div className="space-y-2">
           {awakened.length === 0 && premonitionPlayers.length === 0 && focusedPlayers.length === 0 && (
-            <EmptyLine text="아직 포텐 각성 기록이 없습니다" />
+            <EmptyLine text="아직 각성 기록이 없습니다" />
           )}
           {awakened.length > 0 && (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -710,7 +710,7 @@ export function PlayerGrowthDetailPanel({
           </div>
         </div>
         <div className="rounded-md bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">누적 스탯</div>
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">쌓인 능력치</div>
           <div className="text-[12px] font-black tabular-nums text-sky-200">+{summary.totalStatGain}</div>
         </div>
         <div className="rounded-md bg-canvas px-2 py-1.5">

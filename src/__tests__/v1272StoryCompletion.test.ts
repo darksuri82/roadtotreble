@@ -289,7 +289,7 @@ describe('v12.72.0 star conditions that ask for a decision', () => {
     expect(label('0304_arsenal', 3).shortLabel).toBe('무패 우승 또는 리그·UCL 더블');
     expect(label('2324_leverkusen', 2).shortLabel).toContain('2명 각성');
     expect(label('0910_inter', 2).shortLabel).toBe('트리오 공격P 90+ & 밀리토 28골+');
-    expect(label('0708_manutd', 3).shortLabel).toBe('박지성 시즌 베스트 XI 선정');
+    expect(label('0708_manutd', 3).shortLabel).toBe('박지성 시즌 베스트 11 선정');
     // the ids stay the same, so the collection keeps old records
     expect(label('1819_tottenham', 2).id).toBe('tot_desk_60');
     expect(label('0304_arsenal', 2).id).toBe('ars_invincible');

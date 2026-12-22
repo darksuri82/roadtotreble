@@ -45,6 +45,8 @@ export const BOTTLENECK_PENALTY_SLOPE = 0.9;
 export const PLAYSTYLE_AFFINITY_BONUS = 5;
 export const PLAYSTYLE_CONFLICT_PENALTY = -3;
 export const FOCAL_POINT_STAMINA_MULT = 1.15;
+/** Opposing managers from this OVR up play around a defensive focal point (and lean on an attacking one). */
+export const ELITE_FOCAL_ATTENTION_MIN_OVR = 85;
 /**
  * v12.84.0 the defensive core axes run less than an attacking one: the line commander mostly
  * organises (+6 %), the breakwater chases the opposing ace down (+12 %).
@@ -251,7 +253,7 @@ const ATTR_KOREAN_LABELS: Record<RoleAttributeKey, string> = {
   def: '수비',
   pac: '속도',
   phy: '피지컬',
-  stamina: '체력',
+  stamina: '스태미나',
   iq: 'IQ',
   gk_div: '다이빙',
   gk_han: '핸들링',
@@ -804,7 +806,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'regista_line_breaker',
       label: '롱패스와 배후 침투',
-      detail: '레지스타가 길게 찔러 주면 스트라이커가 수비 뒤로 뛰어듭니다',
+      detail: '딥라잉 조율사가 길게 찔러 주면 스트라이커가 수비 뒤로 뛰어듭니다',
       involvedPlayerIds: [registas[0].playerId, lineBreakers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { transitionThreat: 3.2, midfieldControl: 1.2 });
@@ -840,7 +842,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'cb_buildup_cover_pair',
       label: '센터백 역할 분담',
-      detail: '볼플레잉 CB는 공을 풀어 나가고, 커버링 스토퍼는 뒷공간을 지킵니다',
+      detail: '빌드업 CB는 공을 풀어 나가고, 커버링 스토퍼는 뒷공간을 지킵니다',
       involvedPlayerIds: [bpCbs[0].playerId, stoppers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { pressResistance: 2.0, boxCompactness: 1.8 });
@@ -909,8 +911,8 @@ export function evaluateRoleCombinationSynergy(
   if (registas.length > 0 && boxToBoxes.length > 0) {
     synergies.push({
       id: 'regista_box_to_box',
-      label: '레지스타 + 박스투박스 분업',
-      detail: '레지스타가 템포를 잡고, 박스투박스가 그만큼 더 뜁니다',
+      label: '조율사 + 박스투박스 분업',
+      detail: '딥라잉 조율사가 템포를 잡고, 박스투박스가 그만큼 더 뜁니다',
       involvedPlayerIds: [registas[0].playerId, boxToBoxes[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { midfieldControl: 2.2, pressResistance: 1.4, boxPresence: 1.2 });
@@ -946,7 +948,7 @@ export function evaluateRoleCombinationSynergy(
       id: 'soft_midfield_screen',
       severity: 'warn',
       detail:
-        '레지스타와 프리롤 10번만으로는 중원 몸싸움에서 밀립니다. 홀딩 앵커가 없습니다',
+        '딥라잉 조율사와 프리롤 10번만으로는 중원 몸싸움에서 밀립니다. 홀딩 앵커가 없습니다',
     });
     addZoneModifiers(zoneModifiers, { boxCompactness: -2.2, flankDefense: -1.4 });
   }
@@ -1288,7 +1290,7 @@ export function evaluateTacticFormationRoleFit(params: {
           severity: 'danger',
           label: '점유율인데 빌드업 역할 없음',
           detail:
-            '레지스타, 인버티드 FB, 빌드업 CB가 없어 공이 앞으로 이어지지 않습니다.',
+            '딥라잉 조율사, 인버티드 풀백, 빌드업 CB가 없어 공이 앞으로 이어지지 않습니다.',
         },
         {
           xg: -0.09,
@@ -1318,7 +1320,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_wing_strong_res',
           scope: 'tactic',
-          label: `측면 공략 × ${names.join(' + ')}`,
+          label: `측면 × ${names.join(' + ')}`,
           detail: '측면에서 박스로 가는 길을 둘 이상이 함께 엽니다.',
           involvedPlayerIds: [
             ...wideResRoles.map((r) => r.playerId),
@@ -1343,7 +1345,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_wing_mild_res',
           scope: 'tactic',
-          label: `측면 공략 × ${tag}`,
+          label: `측면 × ${tag}`,
           detail: '측면 공격이 조금 더 매끄러워집니다.',
         },
         {
@@ -1368,7 +1370,7 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_wing_width_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '측면 공략인데 측면 폭 부족',
+          label: '측면 전술인데 측면 폭 부족',
           detail:
             '안으로 좁히는 선수가 많아 터치라인이 빕니다.',
           involvedPlayerIds: [
@@ -1409,7 +1411,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_counter_strong_res',
           scope: 'tactic',
-          label: `선수비 후역습 × ${names.join(' + ')}`,
+          label: `역습 × ${names.join(' + ')}`,
           detail: '내려서서 버티다가 뺏으면 곧장 앞으로 달립니다.',
         },
         {
@@ -1432,7 +1434,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_counter_mild_res',
           scope: 'tactic',
-          label: `선수비 후역습 × ${tag}`,
+          label: `역습 × ${tag}`,
           detail: '수비와 역습이 조금씩 단단해집니다.',
         },
         {
@@ -1456,7 +1458,7 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_counter_block_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '선수비 후역습인데 내려설 숫자 부족',
+          label: '역습 전술인데 내려설 숫자 부족',
           detail:
             '올라가 있는 선수가 많아 내려서도 막을 숫자가 모자랍니다.',
         },
@@ -1491,7 +1493,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_gegen_strong_res',
           scope: 'tactic',
-          label: `게겐프레싱 × ${names.join(' + ')}`,
+          label: `압박 × ${names.join(' + ')}`,
           detail: '앞에서 공을 뺏고, 흘러나온 공까지 먼저 잡습니다.',
         },
         {
@@ -1510,7 +1512,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_gegen_mild_res',
           scope: 'tactic',
-          label: `게겐프레싱 × ${tag}`,
+          label: `압박 × ${tag}`,
           detail: '압박이 한 박자 빨라집니다.',
         },
         {
@@ -1534,7 +1536,7 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_gegen_press_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '게겐프레싱인데 앞선 압박에 빈틈',
+          label: '압박 전술인데 앞선 압박에 빈틈',
           detail:
             '프리롤 10번 쪽에서 첫 압박이 풀립니다. 그 뒤로 역습을 맞기 쉽습니다.',
         },
@@ -2458,12 +2460,12 @@ export interface RoleCounterPair {
 export const ROLE_COUNTER_PAIRS: readonly RoleCounterPair[] = [
   { winner: 'ball_winner_anchor', loser: 'free_roam_10', delta: 0.2, reason: '홀딩 앵커가 프리롤 10번의 포켓을 그림자처럼 지운다' },
   { winner: 'ball_winner_anchor', loser: 'mezzala', delta: 0.12, reason: '앵커가 하프스페이스 늦은 침투 길목을 먼저 막는다' },
-  { winner: 'mezzala', loser: 'regista', delta: 0.12, reason: '메찰라가 앞으로 붙어 레지스타의 첫 터치를 노린다' },
-  { winner: 'regista', loser: 'ball_winner_anchor', delta: 0.08, reason: '레지스타의 원터치 전환이 앵커의 커버 범위를 벗어난다' },
-  { winner: 'touchline_winger', loser: 'inverted_fb', delta: 0.18, reason: '인버티드 FB가 안으로 들어간 사이 윙어가 바깥에서 1대1을 얻는다' },
+  { winner: 'mezzala', loser: 'regista', delta: 0.12, reason: '메찰라가 앞으로 붙어 조율사의 첫 터치를 노린다' },
+  { winner: 'regista', loser: 'ball_winner_anchor', delta: 0.08, reason: '조율사의 원터치 전환이 앵커의 커버 범위를 벗어난다' },
+  { winner: 'touchline_winger', loser: 'inverted_fb', delta: 0.18, reason: '인버티드 풀백이 안으로 들어간 사이 윙어가 바깥에서 1대1을 얻는다' },
   { winner: 'touchline_winger', loser: 'overlapping_wb', delta: 0.14, reason: '윙백이 올라간 뒷공간을 윙어가 그대로 찌른다' },
   { winner: 'inside_forward', loser: 'overlapping_wb', delta: 0.12, reason: '오버래핑 뒤 하프스페이스로 컷인 침투가 열린다' },
-  { winner: 'inverted_fb', loser: 'inside_forward', delta: 0.12, reason: '인버티드 FB가 컷인 동선인 하프스페이스를 미리 메운다' },
+  { winner: 'inverted_fb', loser: 'inside_forward', delta: 0.12, reason: '인버티드 풀백이 컷인 동선인 하프스페이스를 미리 메운다' },
   { winner: 'covering_stopper', loser: 'line_breaker_st', delta: 0.2, reason: '커버링 스토퍼가 라인 뒤 침투 공간을 먼저 지운다' },
   { winner: 'covering_stopper', loser: 'target_man', delta: 0.12, reason: '스토퍼의 공중 경합·몸싸움이 타겟맨 포스트 플레이를 끊는다' },
   { winner: 'target_man', loser: 'ball_playing_cb', delta: 0.16, reason: '타겟맨이 몸으로 밀고 들어오면 빌드업 CB가 버티지 못한다' },
@@ -2477,9 +2479,9 @@ export const ROLE_COUNTER_PAIRS: readonly RoleCounterPair[] = [
   // v12.54.0
   { winner: 'false_nine', loser: 'covering_stopper', delta: 0.14, reason: '내려오는 폴스 9을 따라 나온 스토퍼 뒤 공간이 열린다' },
   { winner: 'ball_winner_anchor', loser: 'false_nine', delta: 0.12, reason: '폴스 9이 내려올 자리에 앵커가 먼저 서 있다' },
-  { winner: 'box_to_box', loser: 'regista', delta: 0.1, reason: '박스투박스가 쉬지 않고 붙어 레지스타의 템포를 끊는다' },
+  { winner: 'box_to_box', loser: 'regista', delta: 0.1, reason: '박스투박스가 쉬지 않고 붙어 조율사의 템포를 끊는다' },
   { winner: 'box_to_box', loser: 'free_roam_10', delta: 0.08, reason: '박스투박스가 프리롤 10번을 끝까지 따라붙는다' },
-  { winner: 'shadow_striker', loser: 'regista', delta: 0.12, reason: '레지스타가 놓친 사이 섀도 스트라이커가 박스로 들어간다' },
+  { winner: 'shadow_striker', loser: 'regista', delta: 0.12, reason: '조율사가 놓친 사이 섀도 스트라이커가 박스로 들어간다' },
   { winner: 'ball_winner_anchor', loser: 'shadow_striker', delta: 0.1, reason: '앵커가 섀도 스트라이커의 2선 침투 길목을 따라간다' },
   { winner: 'tuck_in_fb', loser: 'inside_forward', delta: 0.1, reason: '안으로 좁혀 선 풀백이 접고 들어오는 길을 먼저 막는다' },
   { winner: 'touchline_winger', loser: 'tuck_in_fb', delta: 0.12, reason: '풀백이 안으로 좁힌 만큼 터치라인이 비어 윙어가 달린다' },
@@ -3468,7 +3470,7 @@ export function evaluatePlayerRoleMatchups(
       const suit = evaluateFocalPointSuitability(player, sub, defMode, myInput.managerTraitId);
       const suitBias = clamp((suit.score - 72) / 20, -1.35, 1.0);
       // An elite opposing manager (OVR 85+) steers play away from an obvious defensive leader
-      const eliteMgrAttention = oppManagerOvr >= 85 ? (oppManagerOvr - 84) * 0.55 : 0;
+      const eliteMgrAttention = oppManagerOvr >= ELITE_FOCAL_ATTENTION_MIN_OVR ? (oppManagerOvr - 84) * 0.55 : 0;
       const keeper = player.position === 'GK' || sub === 'GK';
       const mySkill =
         defMode === 'line_marshal'
@@ -3560,7 +3562,7 @@ export function evaluatePlayerRoleMatchups(
       );
       const suitBias = clamp((suit.score - 72) / 20, -1.35, 1.0);
       // Elite opposing managers (OVR 85+) actively apply focused double-teaming onto an obvious focal point
-      const eliteMgrAttention = oppManagerOvr >= 85 ? (oppManagerOvr - 84) * 0.55 : 0;
+      const eliteMgrAttention = oppManagerOvr >= ELITE_FOCAL_ATTENTION_MIN_OVR ? (oppManagerOvr - 84) * 0.55 : 0;
 
       const myFocalSkill =
         fp.mode === 'finish'

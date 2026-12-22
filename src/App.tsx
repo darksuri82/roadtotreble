@@ -29,9 +29,11 @@ import { FormationSelect } from './components/setup/FormationSelect';
 import { ManagerRouletteScreen } from './components/setup/ManagerRouletteScreen';
 import { TitleScreen } from './components/setup/TitleScreen';
 import { UclDashboard } from './components/ucl/UclDashboard';
+import { getLeagueById } from './engine/dataLoader';
 import { resetBodyScrollOnPhaseChange } from './hooks/useBodyScrollLock';
 import { useGlobalModalA11y } from './hooks/useGlobalModalA11y';
 import { GameProvider, useGame } from './store/GameContext';
+import { describeMatchStage } from './utils/matchStage';
 
 /** v12.91 a screen file that did not arrive: a card in its place, with the header and the save intact. */
 function ScreenRecovery({ status, onRetry }: ChunkRecoveryProps<object>) {
@@ -140,6 +142,11 @@ function GameRouter() {
       state.season?.budgetState &&
       state.season.budgetState.ffpTier >= 1,
   );
+  const matchStageContext = {
+    leagueName: state.season ? getLeagueById(state.season.leagueId).koreanName : null,
+    cup: state.season?.cup,
+    uclCompleted: state.season?.ucl?.completed,
+  };
   const pendingAwakeningAlert =
     activeBlockingModal === 'awakening_celebration'
       ? (state.season?.pendingAwakeningAlerts?.[0] ?? null)
@@ -252,6 +259,8 @@ function GameRouter() {
         <AwakeningCelebrationModal
           key={`awakening-${pendingAwakeningAlert.playerId}-${pendingAwakeningAlert.round}`}
           alert={pendingAwakeningAlert}
+          stageLabel={describeMatchStage(pendingAwakeningAlert, matchStageContext)}
+          carriesOver={!state.storyMode}
           onDismiss={dismissAwakeningAlert}
           club={state.userClub}
         />
@@ -260,6 +269,7 @@ function GameRouter() {
         <AwakeningPremonitionModal
           key={`premonition-${pendingPremonitionAlert.playerId}-${pendingPremonitionAlert.round}`}
           alert={pendingPremonitionAlert}
+          stageLabel={describeMatchStage(pendingPremonitionAlert, matchStageContext)}
           onDismiss={dismissPremonitionAlert}
         />
       )}

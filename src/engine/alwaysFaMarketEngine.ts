@@ -978,6 +978,7 @@ export function executeAlwaysFaSigning(
       nextBench,
       signedPlayer,
       FLUID_MAX_SQUAD_SIZE,
+      state.formation,
     );
     if (!inserted.inserted) {
       return {

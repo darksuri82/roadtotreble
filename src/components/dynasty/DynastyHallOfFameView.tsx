@@ -1,4 +1,5 @@
 import { Maximize2, ShieldCheck, X } from 'lucide-react';
+import { SwipeTable } from '../common/SwipeTable';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   backfillDynastyPlayerLedger,
@@ -54,7 +55,7 @@ type RecordPosFilter = 'ALL' | Position;
 
 const HOF_TABS: ReadonlyArray<{ id: DynastyHallOfFameTabId; label: string }> = [
   { id: 'honors', label: '선수 시상' },
-  { id: 'best_xi', label: '베스트 XI' },
+  { id: 'best_xi', label: '베스트 11' },
   { id: 'records', label: '전체 기록' },
 ];
 
@@ -953,7 +954,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
               조건에 맞는 선수가 없습니다.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-line bg-canvas">
+            <SwipeTable className="rounded-md border border-line bg-canvas">
               <table className="w-full text-left text-[11px] sm:text-xs tabular-nums">
                 <thead>
                   <tr className="border-b border-line bg-panel text-[10px] text-slate-400">
@@ -1076,7 +1077,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </SwipeTable>
           )}
         </section>
       )}

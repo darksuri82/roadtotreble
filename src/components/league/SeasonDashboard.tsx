@@ -20,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { getStoryNoUclReason } from '../../data/story/storyRegistry';
 import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
@@ -68,6 +68,8 @@ import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
+import { CoachVariationToggle } from './CoachVariationToggle';
+import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import { JerseySvg } from '../common/JerseySvg';
 import { LiveOddsModal } from '../common/LiveOddsGraphPanel';
 import { MatchDetailModal } from '../common/MatchDetailModal';
@@ -129,8 +131,10 @@ import {
   formatSpotlightSkipStopMessage,
   shouldBlockSkipForSpotlight,
 } from '../../engine/bigMatchSpotlightEngine';
+import { resolveOpponentMatchdayRoster } from '../../engine/opponentMatchdayRoster';
 import { StandingsTable } from './StandingsTable';
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
+import { SeasonTransferHistoryCard } from './SeasonTransferHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { josa } from '../../utils/josa';
@@ -404,18 +408,26 @@ export function SeasonDashboard() {
     : Boolean(nextLeagueFixture?.homeTeamId === USER_CLUB_ID);
 
   const nextOpponentRoster = useMemo(
-    () =>
-      season && nextOpponent
-        ? resolveClubRoster({
-            clubId: nextOpponent.id,
-            club: nextOpponent,
-            leagueId: season.leagueId,
-            season,
-            userStarters: state.starters,
-            userBench: state.bench,
-          })
-        : [],
-    [season, nextOpponent, state.starters, state.bench],
+    () => {
+      if (!season || !nextOpponent) return [];
+      const matchday = resolveOpponentMatchdayRoster({
+        season,
+        competition: isNextCupMatch ? 'cup' : 'league',
+        club: nextOpponent,
+        userStarters: state.starters,
+        userBench: state.bench,
+      });
+      if (matchday.length > 0) return matchday;
+      return resolveClubRoster({
+        clubId: nextOpponent.id,
+        club: nextOpponent,
+        leagueId: season.leagueId,
+        season,
+        userStarters: state.starters,
+        userBench: state.bench,
+      });
+    },
+    [season, nextOpponent, isNextCupMatch, state.starters, state.bench],
   );
 
   const nextMatchSpotlight = useMemo<BigMatchSpotlightInfo | null>(
@@ -426,7 +438,8 @@ export function SeasonDashboard() {
             dynasty: state.dynasty,
             userSquad: [...state.starters, ...state.bench],
             opponentClub: nextOpponent,
-            opponentRoster: nextOpponentRoster,
+            // the same roster the store's skip gate reads, so a mandatory match is called the same way
+            opponentRoster: season.aiRosters[nextOpponent.id] ?? [],
             competition: isNextCupMatch ? 'cup' : 'league',
             round: isNextCupMatch ? season.currentRound : nextRoundNumber,
             cupStage: isNextCupMatch ? (pendingCupStage ?? null) : null,
@@ -439,7 +452,6 @@ export function SeasonDashboard() {
       state.dynasty,
       state.starters,
       state.bench,
-      nextOpponentRoster,
       isNextCupMatch,
       nextRoundNumber,
       pendingCupStage,
@@ -776,6 +788,16 @@ export function SeasonDashboard() {
     setActiveTab,
   ]);
 
+  // v12.91 every hook stays above the early return below (a hook after it crashes the screen)
+  useEffect(() => {
+    if (!primaryCtaEl || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      setPrimaryCtaBelowView(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    io.observe(primaryCtaEl);
+    return () => io.disconnect();
+  }, [primaryCtaEl]);
+
   if (!season) return null;
 
   const displayStandings = season.standings;
@@ -835,15 +857,6 @@ export function SeasonDashboard() {
       return b.avgRating - a.avgRating || b.momCount - a.momCount;
     })
     .slice(0, 10);
-
-  useEffect(() => {
-    if (!primaryCtaEl || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => {
-      setPrimaryCtaBelowView(!entry.isIntersecting && entry.boundingClientRect.top > 0);
-    });
-    io.observe(primaryCtaEl);
-    return () => io.disconnect();
-  }, [primaryCtaEl]);
 
   const handleStartUnifiedSkip = () => {
     if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
@@ -1125,7 +1138,7 @@ export function SeasonDashboard() {
                     ? 'border-line bg-canvas text-slate-400'
                     : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
               return (
-                <span className={`rounded border px-1.5 py-px text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${tone}`}>
+                <span className={`rounded border px-1.5 py-px text-[11px] font-bold whitespace-nowrap ${tone}`}>
                   {label}
                 </span>
               );
@@ -1188,8 +1201,8 @@ export function SeasonDashboard() {
                   </span>
                   {injuredCount > 0 && (
                     <span
-                      title="우리 팀 부상자 수"
-                      className="inline-flex items-center gap-1 rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-px text-[10px] font-bold text-rose-200 whitespace-nowrap"
+                      title="내 팀 부상자 수"
+                      className="inline-flex items-center gap-1 rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-px text-[11px] font-bold text-rose-200 whitespace-nowrap"
                     >
                       <PixelStatusIcon variant="injury" size={10} />
                       부상 {injuredCount}
@@ -1216,10 +1229,10 @@ export function SeasonDashboard() {
                     season.budgetState.ffpTier >= 1
                       ? buildFfpPenaltyHelpItems(season.budgetState).join(' · ')
                       : (season.budgetState.openingGrantM ?? 0) > 0
-                        ? `이적 자금 €${season.budgetState.transferCashM}M (기본 €${season.budgetState.openingGrantM}M + 드래프트 이월 €${season.budgetState.draftBudgetCarryover ?? 0}M)`
+                        ? `이적 자금 €${season.budgetState.transferCashM}M (시작할 때 개막 지원금 €${season.budgetState.openingGrantM}M + 드래프트 이월 €${season.budgetState.draftBudgetCarryover ?? 0}M)`
                         : `이적 자금 €${season.budgetState.transferCashM}M`
                   }
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] font-bold whitespace-nowrap tabular-nums ${
                     season.budgetState.ffpTier === 2
                       ? 'border-rose-500/45 bg-rose-500/18 text-rose-200'
                       : season.budgetState.ffpTier === 1
@@ -1254,7 +1267,7 @@ export function SeasonDashboard() {
                 return (
                   <span className="inline-flex items-center gap-1">
                     <span
-                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
+                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[11px] font-bold whitespace-nowrap tabular-nums ${
                         pendingM > 0
                           ? 'border-sky-500/35 bg-sky-500/12 text-sky-200'
                           : pendingM < 0
@@ -1340,7 +1353,7 @@ export function SeasonDashboard() {
                         <>
                           {/* v12.88 phone: a dot, so the badge never squeezes the tab label to "경…" */}
                           <span aria-hidden="true" className="sm:hidden h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
-                          <span className="hidden sm:inline-block rounded border border-amber-400/40 bg-amber-500/20 px-1 py-px text-[10px] font-extrabold leading-tight text-amber-200 shrink-0">
+                          <span className="hidden sm:inline-block rounded border border-amber-400/40 bg-amber-500/20 px-1 py-px text-[11px] font-extrabold leading-tight text-amber-200 shrink-0">
                             {t.badge}
                           </span>
                         </>
@@ -1375,7 +1388,7 @@ export function SeasonDashboard() {
                     <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                     <span className="truncate">뉴스 · 커뮤</span>
                     {unreadNewsCount > 0 && (
-                      <span className="inline-flex items-center rounded bg-rose-500 px-1 py-px font-display text-[10px] font-black text-white leading-tight tabular-nums shrink-0">
+                      <span className="inline-flex items-center rounded bg-rose-600 px-1 py-px font-display text-[11px] font-black text-white leading-tight tabular-nums shrink-0">
                         N{unreadNewsCount}
                       </span>
                     )}
@@ -1398,7 +1411,7 @@ export function SeasonDashboard() {
                     >
                       <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                       <span className="truncate">FA 영입</span>
-                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[10px] font-black text-emerald-200 leading-tight shrink-0">
+                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[11px] font-black text-emerald-200 leading-tight shrink-0">
                         {faRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
                       </span>
                     </button>
@@ -1428,11 +1441,11 @@ export function SeasonDashboard() {
                 >
                   <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="truncate">트로피함</span>
-                  <span className="rounded border border-amber-300/50 bg-amber-400/15 px-1 py-px font-display text-[10px] font-black text-amber-200 leading-tight shrink-0">
+                  <span className="rounded border border-amber-300/50 bg-amber-400/15 px-1 py-px font-display text-[11px] font-black text-amber-200 leading-tight shrink-0">
                     {liveTrophyItems.length}
                   </span>
                   {hasNewTrophies && (
-                    <span className="rounded bg-amber-400 px-1 py-px text-[10px] font-black text-slate-950 leading-tight shrink-0">
+                    <span className="rounded bg-amber-400 px-1 py-px text-[11px] font-black text-slate-950 leading-tight shrink-0">
                       NEW
                     </span>
                   )}
@@ -1521,7 +1534,7 @@ export function SeasonDashboard() {
                       nextRoundLabel:
                         isNextCupMatch && season.cup && pendingCupStage
                           ? `${season.cup.meta.koreanName} ${CUP_STAGE_LABELS[pendingCupStage]}`
-                          : `ROUND ${nextRoundNumber}`,
+                          : `${nextRoundNumber}라운드`,
                       nextOpponent,
                       isHome: isNextHome,
                       isImportantMatch: isImportantNextMatch,
@@ -1664,8 +1677,8 @@ export function SeasonDashboard() {
                         state.storyMode.bigMatchClubIds.includes(
                           nextOpponent.id,
                         )
-                      ? `빅매치 · ROUND ${nextRoundNumber} (${nextOpponent.name})`
-                      : `다음 경기 · ROUND ${nextRoundNumber}`
+                      ? `빅매치 · ${nextRoundNumber}라운드 (${nextOpponent.name})`
+                      : `다음 경기 · ${nextRoundNumber}라운드`
                 }
                 headerAccent={isNextCupMatch ? 'cup' : 'league'}
                 activeTactic={activeTactic}
@@ -1841,6 +1854,11 @@ export function SeasonDashboard() {
                       {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '연속 스킵'}
                     </button>
                   </div>
+                  {!isNextMatchMandatoryLive2D && (
+                    <div className="flex justify-end">
+                      <CoachVariationToggle />
+                    </div>
+                  )}
 
                   {!state.storyMode && (
                     <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas/80 px-2.5 py-1.5 text-[11px]">
@@ -1908,7 +1926,7 @@ export function SeasonDashboard() {
                           className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-transparent bg-canvas px-3 py-2 text-left text-xs tabular-nums transition-colors duration-150 hover:border-emerald-500/40 cursor-pointer"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="shrink-0 text-[10px] text-slate-500">
+                            <span className="shrink-0 text-[11px] text-slate-500">
                               {m.round}R
                             </span>
                             <span className="truncate font-semibold text-slate-200">
@@ -2104,13 +2122,13 @@ export function SeasonDashboard() {
                     <span>{lg.koreanName}</span>
                     {isMine && (
                       <span
-                        className={`rounded border px-1 text-[10px] font-black ${
+                        className={`rounded border px-1 text-[11px] font-black whitespace-nowrap ${
                           active
                             ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                             : 'border-line text-emerald-300/80'
                         }`}
                       >
-                        MY
+                        내 팀
                       </span>
                     )}
                   </button>
@@ -2166,7 +2184,7 @@ export function SeasonDashboard() {
                       </span>
                     </div>
                     {viewedBgLeague?.cup && (
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
                         <Trophy className="w-3 h-3" />
                         {viewedBgLeague.cup.completed && viewedBgLeague.cup.championTeamId
                           ? `${viewedBgLeague.cup.meta.koreanName} 우승: ${
@@ -2178,7 +2196,7 @@ export function SeasonDashboard() {
                     )}
                   </div>
                   <p className="text-[11px] leading-relaxed text-slate-400 break-keep">
-                    우리 리그와 함께 라운드가 넘어갑니다. 여기 기록도 발롱도르와 월드베스트 XI 후보에 들어갑니다.
+                    내 리그와 함께 라운드가 넘어갑니다. 여기 기록도 발롱도르와 월드 베스트 11 후보에 들어갑니다.
                   </p>
                 </div>
               )}
@@ -2356,37 +2374,12 @@ export function SeasonDashboard() {
           )}
 
           {/* Transfer History */}
-          <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-3">
-            <div className="hud-title hud-title--mono text-xs tabular-nums">
-              시즌 이적 내역 ({season.transferMarket.history.length}건)
-            </div>
-            {season.transferMarket.history.length === 0 ? (
-              <p className="empty-state">이번 시즌 이적 없음</p>
-            ) : (
-              <div className="space-y-2">
-                {season.transferMarket.history.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2.5 text-xs tabular-nums"
-                  >
-                    <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                      제{item.windowIndex}차 ({item.round}R)
-                      {item.marketValueM ? ` · €${item.marketValueM}M` : ''}
-                    </span>
-                    <div className="flex min-w-0 items-center gap-2 truncate">
-                      <span className="text-rose-300 line-through">
-                        {item.outPlayer.name} ({item.outPlayer.ovr})
-                      </span>
-                      <span className="text-slate-600">→</span>
-                      <span className="font-bold text-emerald-300">
-                        {item.inPlayer.name} ({item.inPlayer.ovr})
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <SeasonTransferHistoryCard
+            season={season}
+            starters={state.starters}
+            bench={state.bench}
+            userClubName={state.userClub.name}
+          />
         </div>
       )}
 
@@ -2574,7 +2567,7 @@ export function SeasonDashboard() {
               <div className="modal-header shrink-0">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <h3 className="modal-title">
-                    {m.competitionLabel ?? `ROUND ${m.round}`} 경기 결과
+                    {m.competitionLabel ?? `${m.round}라운드`} 경기 결과
                   </h3>
                   <span className={`rounded border px-1.5 py-px text-[11px] font-black whitespace-nowrap ${outcomeCls}`}>
                     {outcome}
@@ -2608,8 +2601,8 @@ export function SeasonDashboard() {
                     >
                       {home.name}
                     </span>
-                    <span className="text-[10px] text-slate-500">
-                      {m.homeFormation} · {TACTICS[m.homeTactic].shortName}
+                    <span className="text-[11px] text-slate-500">
+                      {formatFormationShort(m.homeFormation)} · {TACTICS[m.homeTactic].shortName}
                     </span>
                   </div>
 
@@ -2633,11 +2626,18 @@ export function SeasonDashboard() {
                     >
                       {away.name}
                     </span>
-                    <span className="text-[10px] text-slate-500">
-                      {m.awayFormation} · {TACTICS[m.awayTactic].shortName}
+                    <span className="text-[11px] text-slate-500">
+                      {formatFormationShort(m.awayFormation)} · {TACTICS[m.awayTactic].shortName}
                     </span>
                   </div>
                 </div>
+
+                {/* v12.91 the assistant played this one with another tactic: say so where the tactic is read */}
+                {m.coachVariedFrom && (
+                  <div className="rounded-md border border-sky-400/35 bg-sky-500/[0.08] px-2.5 py-1.5 text-[11px] font-bold text-sky-200 break-keep">
+                    {coachVariationLine(m.coachVariedFrom, isHome ? m.homeTactic : m.awayTactic)}
+                  </div>
+                )}
 
                 {/* Goal & Assist List */}
                 <div className="rounded-lg bg-canvas p-3 space-y-1.5">
@@ -2685,25 +2685,25 @@ export function SeasonDashboard() {
                 {/* Stats Strip */}
                 <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
                   <div className="rounded-md bg-canvas px-1 py-2">
-                    <div className="text-[10px] text-slate-500">점유율</div>
+                    <div className="text-[11px] text-slate-500">점유율</div>
                     <div className="font-display text-sm font-bold text-white">
-                      {m.homePossession}%:{100 - m.homePossession}%
+                      {m.homePossession}:{100 - m.homePossession}
                     </div>
                   </div>
                   <div className="rounded-md bg-canvas px-1 py-2">
-                    <div className="text-[10px] text-slate-500">xG</div>
+                    <div className="text-[11px] text-slate-500">xG</div>
                     <div className="font-display text-sm font-bold text-emerald-300">
-                      {m.homeXg.toFixed(2)}:{m.awayXg.toFixed(2)}
+                      {m.homeXg.toFixed(1)}:{m.awayXg.toFixed(1)}
                     </div>
                   </div>
                   <div className="rounded-md bg-canvas px-1 py-2">
-                    <div className="text-[10px] text-slate-500">슈팅</div>
+                    <div className="text-[11px] text-slate-500">슈팅</div>
                     <div className="font-display text-sm font-bold text-white">
                       {m.homeShots}:{m.awayShots}
                     </div>
                   </div>
                   <div className="rounded-md bg-canvas px-1 py-2">
-                    <div className="text-[10px] text-slate-500">유효슈팅</div>
+                    <div className="text-[11px] text-slate-500">유효슈팅</div>
                     <div className="font-display text-sm font-bold text-sky-300">
                       {m.homeShotsOnTarget}:{m.awayShotsOnTarget}
                     </div>
@@ -2713,7 +2713,7 @@ export function SeasonDashboard() {
                 {m.spotlightOutcomeNote && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-2.5 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
                     {m.spotlightBadge && (
-                      <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                      <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[11px] font-black text-amber-200 whitespace-nowrap shrink-0">
                         {m.spotlightBadge}
                       </span>
                     )}
@@ -3121,7 +3121,7 @@ export function SeasonDashboard() {
           roundLabel={
             isNextCupMatch && pendingCupStage
               ? CUP_STAGE_LABELS[pendingCupStage]
-              : `ROUND ${nextRoundNumber}`
+              : `${nextRoundNumber}라운드`
           }
           headerAccent={isNextCupMatch ? 'cup' : 'league'}
           spotlight={nextMatchSpotlight}

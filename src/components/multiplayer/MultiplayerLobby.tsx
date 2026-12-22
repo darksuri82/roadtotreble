@@ -360,7 +360,7 @@ export function MultiplayerLobby({
               {/* Draft Pool Multi-select */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-slate-300">드래프트 풀</span>
+                  <span className="font-bold text-slate-300">선수를 뽑을 리그</span>
                   <span className="font-mono text-[10px] text-slate-400 tabular-nums">
                     {createPool.length}/5 리그
                   </span>
@@ -694,8 +694,8 @@ export function MultiplayerLobby({
       {/* 2-Seat Player Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {[
-          { label: 'HOME · 방장', player: hostPlayer, isHostSeat: true },
-          { label: 'AWAY · 도전자', player: guestPlayer, isHostSeat: false },
+          { label: '홈 · 방장', player: hostPlayer, isHostSeat: true },
+          { label: '원정 · 도전자', player: guestPlayer, isHostSeat: false },
         ].map(({ label, player, isHostSeat }) => {
           const isOnline = player ? onlinePlayerIds.includes(player.player_id) : false;
           const isMe = player?.player_id === playerId;
@@ -714,7 +714,7 @@ export function MultiplayerLobby({
                   {label}
                   {isMe && (
                     <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-                      나
+                      내 팀
                     </span>
                   )}
                 </span>

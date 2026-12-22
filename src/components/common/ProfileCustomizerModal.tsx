@@ -471,7 +471,7 @@ export function ProfileCustomizerModal({
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="감독 이름 입력"
-                    className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-emerald-400"
+                    className="w-full min-h-9 rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-emerald-400"
                   />
                 </div>
               </div>
@@ -677,7 +677,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FC 유나이티드 드림"
-                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
+                      className="w-full min-h-9 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
                     />
                   </div>
                   <div>
@@ -699,7 +699,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FUD"
-                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
+                      className="w-24 min-h-9 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
                     />
                   </div>
                 </div>
@@ -736,7 +736,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     메인 색
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
+                  <label className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
                       aria-label="메인 색 직접 고르기"
@@ -751,7 +751,7 @@ export function ProfileCustomizerModal({
                           primaryColor: e.target.value,
                         }))
                       }
-                      className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                      className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
                     />
                     <span>{clubProfile.primaryColor.toUpperCase()}</span>
                   </label>
@@ -784,7 +784,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     보조 색
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
+                  <label className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
                       aria-label="보조 색 직접 고르기"
@@ -799,7 +799,7 @@ export function ProfileCustomizerModal({
                           secondaryColor: e.target.value,
                         }))
                       }
-                      className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                      className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
                     />
                     <span>{clubProfile.secondaryColor.toUpperCase()}</span>
                   </label>

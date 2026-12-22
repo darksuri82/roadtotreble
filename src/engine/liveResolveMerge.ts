@@ -124,6 +124,38 @@ function blendHalfMetric(live: number, engineHalf: number, outcome: LiveHalfOutc
   return live + engineHalf * skippedShare;
 }
 
+/**
+ * The coach's half-time read of this record. v12.91 in a second leg "ahead" and "behind" are the tie's,
+ * not the night's: 1-0 up after losing the first leg 0-3 still needs goals.
+ */
+export function readHalftimeHint(
+  halftime: LiveHalftimeState,
+): ReturnType<typeof buildHalftimeTacticalHint> | null {
+  const home = halftime.isUserHome;
+  if (
+    !halftime.homeTactic ||
+    !halftime.awayTactic ||
+    !halftime.homeFormation ||
+    !halftime.awayFormation ||
+    !halftime.userTacticAtKickoff
+  ) {
+    return null;
+  }
+  const homeGoals = (halftime.aggHomeBeforeMatch ?? 0) + halftime.homeGoals;
+  const awayGoals = (halftime.aggAwayBeforeMatch ?? 0) + halftime.awayGoals;
+  return buildHalftimeTacticalHint({
+    userTactic: halftime.userTacticAtKickoff,
+    oppTactic: home ? halftime.awayTactic : halftime.homeTactic,
+    userFormation: halftime.userFormationAtKickoff,
+    oppFormation: home ? halftime.awayFormation : halftime.homeFormation,
+    userGoals: home ? homeGoals : awayGoals,
+    oppGoals: home ? awayGoals : homeGoals,
+    userXg: home ? halftime.homeXg : halftime.awayXg,
+    oppXg: home ? halftime.awayXg : halftime.homeXg,
+    ...halftime.tacticalHintContext,
+  });
+}
+
 /** v12.55 the first half as the pitch played it, written into the half-time state. */
 export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHalfOutcome): LiveHalftimeState {
   if (outcome.half !== 1) return halftime;
@@ -140,23 +172,7 @@ export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHal
   const homeXg = round2(blendHalfMetric(m.homeXg, halftime.homeXg, outcome));
   const awayXg = round2(blendHalfMetric(m.awayXg, halftime.awayXg, outcome));
   // v12.84.0 the half-time read (and its pick) speaks of the half the pitch played, not the planned one
-  const home = halftime.isUserHome;
-  const canRead = Boolean(
-    halftime.homeTactic && halftime.awayTactic && halftime.homeFormation && halftime.awayFormation && halftime.userTacticAtKickoff,
-  );
-  const hint = canRead
-    ? buildHalftimeTacticalHint({
-        userTactic: halftime.userTacticAtKickoff,
-        oppTactic: home ? halftime.awayTactic : halftime.homeTactic,
-        userFormation: halftime.userFormationAtKickoff,
-        oppFormation: home ? halftime.awayFormation : halftime.homeFormation,
-        userGoals: home ? goals.home : goals.away,
-        oppGoals: home ? goals.away : goals.home,
-        userXg: home ? homeXg : awayXg,
-        oppXg: home ? awayXg : homeXg,
-        ...halftime.tacticalHintContext,
-      })
-    : null;
+  const hint = readHalftimeHint({ ...halftime, homeGoals: goals.home, awayGoals: goals.away, homeXg, awayXg });
   return {
     ...halftime,
     ...(hint

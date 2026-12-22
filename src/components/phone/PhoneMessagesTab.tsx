@@ -1,15 +1,19 @@
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import {
-  getInboxTemplate,
+  getInboxAnswerAudience,
+  getInboxAttachmentScene,
+  getInboxPromptText,
   matchesLeftToAnswer,
   rebuildInboxEvent,
+  toPhoneText,
   type PhoneMessage,
   type PhoneThread,
 } from '../../engine/managerPhoneEngine';
 import { useGame } from '../../store/GameContext';
 import type { ClubBusinessEvent, ClubBusinessState } from '../../types/clubBusiness';
 import { ManagerChoiceCards, ManagerOutcomeChips } from '../common/ManagerChoiceCards';
+import { PixelEventSceneBanner } from '../common/PixelEventSceneBanner';
 import type { ClubDeskTab } from '../club/ClubOfficePanels';
 import { ThreadPortrait } from './ThreadPortrait';
 
@@ -18,14 +22,11 @@ function formatWhen(m: Pick<PhoneMessage, 'seasonNumber' | 'round' | 'competitio
   return m.seasonNumber === currentSeason ? day : `시즌 ${m.seasonNumber} · ${day}`;
 }
 
-function previewText(m: PhoneMessage): string {
-  if (m.item) {
-    if (m.item.text) return m.item.text;
-    const title = getInboxTemplate(m.item)?.title ?? '';
-    const named = title.replaceAll('{playerName}', m.item.playerName ?? '선수').replace(/\{[a-zA-Z]+\}/g, '');
-    return m.item.status === 'answered' ? `답장: ${m.item.chosenLabel ?? ''}` : named;
-  }
-  return m.title ?? m.body ?? '';
+/** The newest line of a thread, in the words that were written. */
+function previewText(m: PhoneMessage, names: { teamName: string; managerName: string }): string {
+  if (!m.item) return m.title ?? m.body ?? '';
+  if (m.item.text) return m.item.text;
+  return m.item.status === 'answered' ? `답장: ${m.item.chosenLabel ?? ''}` : getInboxPromptText(m.item, names);
 }
 
 interface DeskLink {
@@ -52,6 +53,8 @@ export function PhoneThreadList({
   seasonNumber: number;
   onOpen: (thread: PhoneThread) => void;
 }) {
+  const { state } = useGame();
+  const names = { teamName: state.userClub.name, managerName: state.manager.name };
   if (threads.length === 0) return <p className="empty-state py-10 text-xs">받은 메시지가 없습니다.</p>;
   return (
     <ul className="-mx-2 divide-y divide-line">
@@ -77,11 +80,11 @@ export function PhoneThreadList({
                 </span>
                 <span className="mt-0.5 flex items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate text-xs ${t.unread > 0 ? 'text-slate-200' : 'text-slate-400'}`}>
-                    {previewText(last)}
+                    {previewText(last, names)}
                   </span>
                   {waiting && <span className="shrink-0 text-[11px] font-bold text-amber-300">답장 대기</span>}
                   {t.unread > 0 && (
-                    <span className="shrink-0 rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-4 text-white tabular-nums">
+                    <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-[11px] font-black leading-4 text-white tabular-nums">
                       {t.unread}
                     </span>
                   )}
@@ -116,18 +119,45 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
   const isPress = message.channel === 'media_office';
   const matchIndex = season?.managerInbox?.matchIndex ?? item.matchIndex;
   const left = matchesLeftToAnswer(item, matchIndex);
+  const attached = item.status === 'open' ? getInboxAttachmentScene(item) : undefined;
+  const audience = getInboxAnswerAudience(item);
 
   return (
     <>
+      {attached && (
+        <div className="w-60 max-w-full sm:w-70">
+          <PixelEventSceneBanner
+            sceneId={attached}
+            managerAvatar={state.manager.avatar}
+            userClub={state.userClub}
+            targetScope={event?.targetScope}
+            targetPlayer={
+              event?.targetPlayerName
+                ? {
+                    id: event.targetPlayerId,
+                    name: event.targetPlayerName,
+                    nationalityCode: event.targetPlayerNationalityCode,
+                    position: event.targetPlayerPosition,
+                    mainPosition: event.targetPlayerMainPosition,
+                    age: event.targetPlayerAge,
+                  }
+                : null
+            }
+            compact
+            bare
+          />
+        </div>
+      )}
       <div className={BUBBLE}>
         {isPress && <span className="mb-0.5 block text-[11px] font-bold text-slate-400">기자단 질문</span>}
-        {event?.prompt ?? `${item.playerName ?? '선수'} 관련 문의`}
+        {event?.prompt ?? getInboxPromptText(item, { teamName: state.userClub.name, managerName: state.manager.name })}
       </div>
       {item.status === 'open' &&
         (event ? (
           <div className="space-y-1.5 pt-1">
             <p className="text-[11px] text-slate-500 tabular-nums">
-              {left > 0 ? `앞으로 ${left}경기 안에 답장` : '다음 경기 전까지 답장'}
+              {left > 1 ? `앞으로 ${left}경기 안에 답장` : '다음 경기 전까지 답장'}
+              {audience && ` · ${audience} 전할 말`}
             </p>
             <ManagerChoiceCards event={event} onSelect={(choiceId) => answerInboxMessage(item.id, choiceId)} />
           </div>
@@ -139,7 +169,7 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
         <>
           <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-sm bg-emerald-500/14 px-3 py-2 text-[13px] leading-relaxed text-emerald-50 break-keep">
             <span className="mb-0.5 block text-[11px] font-bold text-emerald-300">{item.chosenLabel}</span>
-            {item.chosenQuote}
+            {toPhoneText(item.chosenQuote ?? '')}
           </div>
           {item.reactionText && <p className="text-xs leading-relaxed text-slate-300 break-keep">{item.reactionText}</p>}
           <ManagerOutcomeChips outcomes={item.outcomes ?? []} settlementM={item.cashDeltaM ?? 0} />

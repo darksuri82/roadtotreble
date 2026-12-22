@@ -395,7 +395,7 @@ describe('v12.61.0 release', () => {
 
   it('the buy floor answers with a message after the NFS lock', () => {
     expect(gameContextSrc).toContain('영입 제시액이 너무 낮습니다');
-    const nfsAt = gameContextSrc.indexOf("lastActionMessage: `[NFS] ${targetPlayer.name} 영입 불가");
+    const nfsAt = gameContextSrc.indexOf("lastActionMessage: `[판매 불가] ${targetPlayer.name}");
     const floorAt = gameContextSrc.indexOf('transferMarket: { ...tm, lastActionMessage: buyFeeFloorMessage }');
     expect(nfsAt).toBeGreaterThan(0);
     expect(floorAt).toBeGreaterThan(nfsAt);

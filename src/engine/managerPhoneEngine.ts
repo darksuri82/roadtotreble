@@ -1,10 +1,19 @@
-import { ALL_MANAGER_EVENTS, assembleManagerEvent } from '../data/managerEvents';
+import {
+  ALL_MANAGER_EVENTS,
+  applyManagerEventVariant,
+  assembleManagerEvent,
+  interpolateEventText,
+  resolveManagerEventSceneId,
+} from '../data/managerEvents';
 import { COMMERCIAL_MANAGER_EVENTS } from '../data/managerEventsCommercial';
+import { mentionsNextOpponent } from '../data/managerEventGuards';
 import type { ClubBusinessEvent, ClubBusinessEventKind } from '../types/clubBusiness';
 import type {
   ActiveManagerEvent,
   ManagerEventResolution,
+  ManagerEventSceneId,
   ManagerEventTemplate,
+  ManagerEventTriggerType,
   PlayerConditionMap,
 } from '../types/condition';
 import type { MatchCompetition } from '../types/managerMoment';
@@ -16,10 +25,11 @@ import type {
 } from '../types/managerPhone';
 import type { Player } from '../types/player';
 import { pickSeededIndex } from '../utils/uiRandom';
+import { getPlayerCondition, isPlayerRecoveringRust } from './conditionEngine';
 
 /** Newest texts kept in the save. */
 export const INBOX_LIMIT = 24;
-/** An unanswered question lapses after this many matches. */
+/** An unanswered question lapses after this many matches, unless it is about the last or the next one. */
 export const INBOX_ANSWER_WINDOW = 4;
 /** How much of the thread follows the club into the next season. */
 export const INBOX_CARRY_LIMIT = 16;
@@ -38,8 +48,10 @@ export function sanitizeInboxState(raw: unknown): ManagerInboxState | undefined 
     (it): it is ManagerInboxItem =>
       Boolean(it) && typeof it === 'object' && typeof it.id === 'string' && typeof it.senderName === 'string',
   );
+  const now = Number.isFinite(r.matchIndex) ? Number(r.matchIndex) : null;
   return {
-    items: items.slice(0, INBOX_LIMIT),
+    // questions about a match played long ago were still open in older saves
+    items: items.slice(0, INBOX_LIMIT).map((it) => (now !== null && hasLapsed(it, now) ? expire(it) : it)),
     serial: Number.isFinite(r.serial) ? Number(r.serial) : items.length,
     matchesSinceQuestion: Number.isFinite(r.matchesSinceQuestion) ? Number(r.matchesSinceQuestion) : 0,
     ...(Number.isFinite(r.matchIndex) ? { matchIndex: Number(r.matchIndex) } : {}),
@@ -54,11 +66,77 @@ export function getInboxTemplate(item: Pick<ManagerInboxItem, 'templateId'>): Ma
   return item.templateId ? TEMPLATE_BY_ID.get(item.templateId) : undefined;
 }
 
-function channelOf(template: ManagerEventTemplate): { channel: PhoneChannelId; name: string } {
+/** Whoever says the words sends the text: a player his own, the captain for the team, the coach for a line. */
+function senderOf(
+  template: ManagerEventTemplate,
+  names: { player?: string; captain?: string | null },
+): { channel: PhoneChannelId; name: string } {
   if (template.category === 'commercial') return { channel: 'club', name: '사업팀' };
   if (template.category === 'press_conference') return { channel: 'media_office', name: '홍보팀' };
-  // dressing-room events describe a player from the outside, so the coach reports them, never the player
-  return template.targetScope === 'team' ? { channel: 'captain', name: '주장' } : { channel: 'staff', name: '수석코치' };
+  if (template.targetScope === 'player') return { channel: 'player', name: names.player ?? '선수' };
+  return template.targetScope === 'team'
+    ? { channel: 'captain', name: names.captain ?? '주장' }
+    : { channel: 'staff', name: '수석코치' };
+}
+
+/** Subjects that belong to one match: the result just played or the opponent coming up. */
+const ONE_MATCH_TRIGGERS: ReadonlySet<ManagerEventTriggerType> = new Set([
+  'big_match',
+  'cup_or_ucl',
+  'title_race',
+  'player_big_game_ace',
+  'lose_streak',
+  'heavy_loss',
+  'conceded_many',
+  'xg_underperform',
+  'big_win',
+  'comeback_win',
+  'win_streak',
+  'unbeaten_run',
+  'clean_sheet_streak',
+  'player_mom_or_hattrick',
+  'player_poor_rating',
+  'player_goal_drought',
+]);
+/** Words that only hold on the day they are written: the result, the weather, a meeting still going on. */
+const ABOUT_ONE_DAY = /오늘|어제|방금|아까|지금|아침부터|분째|시간째|비가|물에|다녀오는 길|다음 경기|이번 경기|이런 경기/;
+
+const ANSWER_WINDOW_BY_ID = new Map<string, number>(
+  [...TEMPLATE_BY_ID.values()].map((t) => [
+    t.id,
+    ONE_MATCH_TRIGGERS.has(t.trigger) || ABOUT_ONE_DAY.test(t.prompt) || mentionsNextOpponent(t) ? 1 : INBOX_ANSWER_WINDOW,
+  ]),
+);
+
+function answerWindowOf(item: Pick<ManagerInboxItem, 'templateId'>): number {
+  return (item.templateId ? ANSWER_WINDOW_BY_ID.get(item.templateId) : undefined) ?? INBOX_ANSWER_WINDOW;
+}
+
+function hasLapsed(item: ManagerInboxItem, matchIndex: number): boolean {
+  return item.status === 'open' && matchIndex - item.matchIndex >= answerWindowOf(item);
+}
+
+function expire(item: ManagerInboxItem): ManagerInboxItem {
+  const { unread: _unread, ...rest } = item;
+  void _unread;
+  return { ...rest, status: 'expired' };
+}
+
+/** The matter settled itself: the benched player started, the injured one is fit again. */
+function isMatterClosed(item: ManagerInboxItem, conditions: PlayerConditionMap | undefined): boolean {
+  if (item.status !== 'open' || !item.playerId || !conditions) return false;
+  const trigger = getInboxTemplate(item)?.trigger;
+  const condition = getPlayerCondition(conditions, item.playerId);
+  if (trigger === 'player_bench_unhappy') return condition.consecutiveBenchMatches === 0;
+  if (trigger === 'player_returning_injury') return !isPlayerRecoveringRust(condition);
+  return false;
+}
+
+/** A text carries words only: no stage directions in brackets, no quotation marks around the whole line. */
+export function toPhoneText(text: string): string {
+  const spoken = text.replace(/^\s*\([^)]*\)\s*/, '').trim();
+  const inner = /^"([^"]*)"$/.exec(spoken);
+  return inner ? inner[1].trim() : spoken;
 }
 
 const HEAVY_TRIGGERS = new Set(['lose_streak', 'heavy_loss', 'conceded_many', 'player_poor_rating']);
@@ -92,6 +170,7 @@ export function addInboxQuestion(
   state: ManagerInboxState,
   params: {
     template: ManagerEventTemplate;
+    variantId?: string;
     target?: Player;
     streak: number;
     opponentName: string;
@@ -104,19 +183,19 @@ export function addInboxQuestion(
   },
 ): ManagerInboxState {
   const { template, target } = params;
-  const from = channelOf(template);
-  const senderName = from.channel === 'captain' ? (params.captainName ?? from.name) : from.name;
+  const from = senderOf(template, { player: target?.name, captain: params.captainName });
   const next = push(state, {
     seasonNumber: params.seasonNumber,
     round: params.round,
     competition: params.competition,
     matchIndex: params.matchIndex,
     channel: from.channel,
-    senderName,
+    senderName: from.name,
     status: 'open',
     unread: true,
     mood: moodOfTemplate(template),
     templateId: template.id,
+    ...(params.variantId ? { variantId: params.variantId } : {}),
     ...(target ? { playerId: target.id, playerName: target.name } : {}),
     opponentName: params.opponentName,
     rank: params.rank,
@@ -125,15 +204,17 @@ export function addInboxQuestion(
   return { ...next, matchesSinceQuestion: 0 };
 }
 
-/** One match later: open questions get closer to lapsing. */
-export function tickInbox(state: ManagerInboxState, matchIndex: number): ManagerInboxState {
+/** One match later: open questions get closer to lapsing, and the ones that settled themselves close. */
+export function tickInbox(
+  state: ManagerInboxState,
+  matchIndex: number,
+  conditions?: PlayerConditionMap,
+): ManagerInboxState {
   let changed = false;
   const items = state.items.map((it) => {
-    if (it.status !== 'open' || matchIndex - it.matchIndex < INBOX_ANSWER_WINDOW) return it;
+    if (!hasLapsed(it, matchIndex) && !isMatterClosed(it, conditions)) return it;
     changed = true;
-    const { unread: _unread, ...rest } = it;
-    void _unread;
-    return { ...rest, status: 'expired' as const };
+    return expire(it);
   });
   return {
     ...state,
@@ -144,7 +225,20 @@ export function tickInbox(state: ManagerInboxState, matchIndex: number): Manager
 }
 
 export function matchesLeftToAnswer(item: ManagerInboxItem, matchIndex: number): number {
-  return Math.max(0, INBOX_ANSWER_WINDOW - (matchIndex - item.matchIndex));
+  return Math.max(0, answerWindowOf(item) - (matchIndex - item.matchIndex));
+}
+
+/** The picture a proposal came with. Only the club's business team sends one: it shows what the deal is about. */
+export function getInboxAttachmentScene(item: ManagerInboxItem): ManagerEventSceneId | undefined {
+  const template = getInboxTemplate(item);
+  return template?.category === 'commercial' ? resolveManagerEventSceneId({ template }) : undefined;
+}
+
+/** Whom an answer to the coach is for: he asks about a line of the team, and the reply is spoken to them. */
+export function getInboxAnswerAudience(item: ManagerInboxItem): string | undefined {
+  const template = getInboxTemplate(item);
+  if (template?.category !== 'locker_room' || template.targetScope !== 'position_group') return undefined;
+  return { FW: '공격수들에게', MF: '미드필더들에게', DF_GK: '수비수들에게' }[template.positionGroup ?? 'FW'];
 }
 
 /** Rebuilds the question and its choices from the template. Null when the player has left or the text is gone. */
@@ -164,8 +258,9 @@ export function rebuildInboxEvent(
     ? [...squad.starters, ...squad.bench].find((p) => p?.id === item.playerId)
     : undefined;
   if (template.targetScope === 'player' && !target) return null;
-  return assembleManagerEvent({
+  const event = assembleManagerEvent({
     template,
+    variantId: item.variantId,
     targetPlayer: target ?? undefined,
     streak: item.streak ?? 2,
     starters: squad.starters,
@@ -176,6 +271,29 @@ export function rebuildInboxEvent(
     nextOpponentName: item.opponentName,
     userRank: item.rank ?? 1,
   });
+  return {
+    ...event,
+    prompt: toPhoneText(event.prompt),
+    choices: event.choices.map((c) => ({ ...c, quote: toPhoneText(c.quote) })),
+  };
+}
+
+/** The words of a question for the thread list, also after the player has left. */
+export function getInboxPromptText(
+  item: ManagerInboxItem,
+  names: { teamName: string; managerName: string },
+): string {
+  const template = getInboxTemplate(item);
+  if (!template) return '';
+  return toPhoneText(
+    interpolateEventText(applyManagerEventVariant(template, item.variantId).prompt, {
+      ...names,
+      opponentName: item.opponentName ?? '다음 상대',
+      rank: item.rank ?? 1,
+      streak: item.streak ?? 2,
+      playerName: item.playerName,
+    }),
+  );
 }
 
 export function recordInboxAnswer(
@@ -207,34 +325,101 @@ export function recordInboxAnswer(
 
 // ── Follow-up after a face-to-face scene ────────────────────────────────────
 
-const FOLLOW_UPS = {
+type FollowUpWriter = 'captain' | 'coach' | 'player';
+
+/** After a talk in the dressing room: they heard the words themselves. */
+const DRESSING_ROOM_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly string[]>> = {
   captain: {
     good: [
       '회복조까지 남아서 한참 떠들다 갔습니다. 분위기 괜찮습니다.',
-      '방금 단체방에 다음 경기 영상 올라왔습니다. 시키지도 않았는데요.',
+      '애들이 다음 경기 영상을 먼저 틀어 놨습니다. 시키지도 않았는데요.',
       '내일 훈련 30분 먼저 나오기로 했습니다. 다들 그러자네요.',
+      '막내가 아까 그 말을 벽에 적어 놨습니다. 지우지 말까요?',
+      '집에 가는 길에 몇 명이 전화했습니다. 다음 경기 얘기만 하네요.',
     ],
     bad: [
       '몇 명은 말없이 먼저 들어갔습니다. 내일 제가 따로 얘기해 보겠습니다.',
       '솔직히 라커룸이 좀 조용합니다. 하루만 지켜봐 주세요.',
       '벤치 쪽에서 불만이 조금 나옵니다. 심각한 건 아닙니다.',
+      '아까 그 말에 마음 상한 사람이 있습니다. 누군지는 제가 압니다.',
+      '오늘은 다들 일찍 흩어졌습니다. 내일은 좀 나을 겁니다.',
     ],
   },
   coach: {
     good: [
-      '오후 훈련 강도 데이터가 이번 주 최고입니다. 오늘 얘기가 먹힌 것 같습니다.',
+      '오후 훈련 강도가 이번 주 최고였습니다. 오늘 얘기가 먹힌 것 같습니다.',
       '세트피스 연습까지 자청해서 더 했습니다. 내일은 회복 위주로 가겠습니다.',
+      '그 얘기 듣고 자기들끼리 모여서 움직임을 맞춰 보더군요. 저는 구경만 했습니다.',
+      '훈련 끝나고도 몇 명이 남았습니다. 불을 못 끄고 있습니다.',
     ],
     bad: [
       '오후 훈련 집중도가 떨어집니다. 내일은 짧게 끊어 가시죠.',
       '훈련 기록이 평소보다 낮습니다. 전술 미팅은 하루 미루는 게 낫겠습니다.',
+      '그 얘기 뒤로 말수가 줄었습니다. 내일은 공 가지고 노는 훈련부터 하겠습니다.',
+      '몇 명이 저한테 무슨 뜻이냐고 물어봅니다. 제가 풀어서 다시 얘기하겠습니다.',
     ],
   },
   player: {
-    good: ['아까 해주신 말씀 잘 들었습니다. 경기장에서 보여드리겠습니다.', '집에 와서도 계속 생각났습니다. 준비하고 있겠습니다.'],
-    bad: ['조금 서운했습니다. 그래도 훈련은 빠지지 않겠습니다.', '제 생각은 좀 다릅니다. 다음에 다시 말씀드릴게요.'],
+    good: [
+      '아까 해 주신 말씀 잘 들었습니다. 경기장에서 보여 드리겠습니다.',
+      '집에 와서도 계속 생각났습니다. 준비하고 있겠습니다.',
+      '감사합니다. 오늘은 좀 일찍 자려고요.',
+      '말씀 듣고 나니 마음이 편해졌습니다. 내일 훈련 먼저 나가 있겠습니다.',
+    ],
+    bad: [
+      '조금 서운했습니다. 그래도 훈련은 빠지지 않겠습니다.',
+      '제 생각은 좀 다릅니다. 다음에 다시 말씀드릴게요.',
+      '무슨 말씀인지는 압니다. 오늘은 그냥 쉬겠습니다.',
+      '아까는 대답을 못 했습니다. 며칠만 시간을 주세요.',
+    ],
   },
-} as const;
+};
+
+/** After an interview: nobody spoke to them, they read it or saw it. */
+const PRESS_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly string[]>> = {
+  captain: {
+    good: [
+      '인터뷰 봤습니다. 식당에서 다들 그 얘기만 합니다.',
+      '기사 제목을 누가 라커룸에 붙여 놨습니다. 분위기 좋습니다.',
+      '회견 보고 애들이 웃었습니다. 오늘 훈련은 시끄러웠어요.',
+      '기사 봤습니다. 저희 대신 말씀해 주셔서 감사합니다.',
+    ],
+    bad: [
+      '인터뷰 얘기로 라커룸이 좀 어수선합니다. 제가 정리하겠습니다.',
+      '기사 제목만 보고 오해한 친구들이 있습니다. 내일 한마디 해 주시면 좋겠습니다.',
+      '기자들이 저한테도 전화합니다. 저는 아무 말 안 했습니다.',
+      '회견 보고 몇 명이 조용해졌습니다. 하루 이틀이면 풀릴 겁니다.',
+    ],
+  },
+  coach: {
+    good: [
+      '인터뷰 나간 뒤로 훈련 분위기가 좋습니다. 본인들 얘기인 줄 압니다.',
+      '기사를 접어서 주머니에 넣고 훈련하는 선수도 있습니다.',
+      '회견 보고 다들 한 바퀴씩 더 뛰었습니다. 시킨 적은 없습니다.',
+      '그 인터뷰, 전술 미팅 때 한 번 더 틀어 달라고 합니다.',
+    ],
+    bad: [
+      '기사 읽고 온 선수들 표정이 굳어 있습니다. 오늘은 가볍게만 했습니다.',
+      '인터뷰 얘기를 자꾸 물어봅니다. 훈련이 두 번 끊겼습니다.',
+      '기사 제목이 세게 나갔습니다. 해당 선수들은 제가 따로 챙기겠습니다.',
+      '회견 뒤로 서로 눈치를 봅니다. 내일은 미니 게임으로 풀어 보겠습니다.',
+    ],
+  },
+  player: {
+    good: [
+      '기사 봤습니다. 부모님이 먼저 보내 주셨어요.',
+      '인터뷰 봤습니다. 그렇게 말씀해 주실 줄 몰랐습니다.',
+      '기사 봤습니다. 다음 경기에서 갚겠습니다.',
+      '회견 다시 돌려 봤습니다. 내일 훈련 일찍 나가겠습니다.',
+    ],
+    bad: [
+      '기사 봤습니다. 저한테 먼저 말씀해 주셨으면 좋았을 텐데요.',
+      '인터뷰 봤습니다. 오늘은 휴대폰을 꺼 두려고요.',
+      '기사 제목 때문에 연락이 많이 옵니다. 훈련에서 뵙겠습니다.',
+      '회견 봤습니다. 드릴 말씀은 있는데 내일 하겠습니다.',
+    ],
+  },
+};
 
 export function addMomentFollowUp(
   state: ManagerInboxState,
@@ -258,7 +443,8 @@ export function addMomentFollowUp(
       : event.targetScope === 'position_group'
         ? ('coach' as const)
         : ('captain' as const);
-  const lines = FOLLOW_UPS[who][good ? 'good' : 'bad'];
+  const book = event.category === 'press_conference' ? PRESS_FOLLOW_UPS : DRESSING_ROOM_FOLLOW_UPS;
+  const lines = book[who][good ? 'good' : 'bad'];
   const text = lines[pickSeededIndex(lines.length, `${event.templateId}|${resolution.chosenLabel}|${params.matchIndex}`)];
   return push(state, {
     seasonNumber: params.seasonNumber,
@@ -394,13 +580,25 @@ function deskMessage(e: ClubBusinessEvent): PhoneMessage {
   };
 }
 
+/** The sender by today's rules: older saves put the words of a player under the coach's name. */
+function inboxSender(it: ManagerInboxItem): { channel: PhoneChannelId; name: string } {
+  const template = getInboxTemplate(it);
+  if (template?.category === 'locker_room' && template.targetScope === 'player' && it.playerName) {
+    return senderOf(template, { player: it.playerName });
+  }
+  return { channel: it.channel, name: it.senderName };
+}
+
 function inboxMessage(it: ManagerInboxItem): PhoneMessage {
+  const from = inboxSender(it);
+  // the captain is a player too: one man, one thread
+  const isPlayer = from.channel === 'player' || from.channel === 'captain';
   return {
     id: it.id,
     source: 'inbox',
-    channel: it.channel,
-    threadKey: `${it.channel}:${it.playerId && it.channel === 'player' ? it.playerId : it.senderName}`,
-    senderName: it.senderName,
+    channel: from.channel,
+    threadKey: `${isPlayer ? 'player' : from.channel}:${from.name}`,
+    senderName: from.name,
     seasonNumber: it.seasonNumber,
     round: it.round,
     competition: it.competition,
@@ -438,6 +636,8 @@ export function buildPhoneThreads(messages: readonly PhoneMessage[]): PhoneThrea
     if (t) {
       t.messages.push(m);
       if (m.unread) t.unread += 1;
+      if (m.channel === 'captain') t.channel = 'captain';
+      if (!t.playerId && m.playerId) t.playerId = m.playerId;
     } else {
       byKey.set(m.threadKey, {
         key: m.threadKey,

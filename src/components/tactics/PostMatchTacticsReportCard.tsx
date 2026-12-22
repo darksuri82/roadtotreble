@@ -138,7 +138,7 @@ export function PostMatchTacticsReportCard({
                 }`}
               >
                 <span className={hit ? 'text-emerald-300' : 'text-rose-300'}>
-                  {hit ? '상성 우세' : '상성 열세'}
+                  {hit ? '상성 우위' : '상성 열위'}
                 </span>{' '}
                 {tp.playerName} {ROLE_CHIP_SHORT_LABELS[tp.roleId]}
                 {tp.oppPlayerName ? ` vs ${tp.oppPlayerName} ${ROLE_CHIP_SHORT_LABELS[tp.oppRoleId]}` : ''}

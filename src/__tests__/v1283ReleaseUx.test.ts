@@ -337,7 +337,7 @@ describe('v12.83 live touchline console', () => {
   });
 
   it('15) the starter strip keeps long names on one line on a phone', () => {
-    expect(stripCardName('Bruno Borges Fernandes')).toBe('Borges Fernandes');
+    expect(stripCardName('Bruno Borges Fernandes')).toBe('Fernandes');
     expect(stripCardName('Rodri')).toBe('Rodri');
     expect(stripCardName('  ')).toBe('  ');
   });

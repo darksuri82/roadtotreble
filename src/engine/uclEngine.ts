@@ -1856,7 +1856,7 @@ export function getUserUclResultLabel(
   if (ucl.userEliminatedAt === 'r16') return '16강';
   if (ucl.userEliminatedAt === 'playoff') return '16강 플레이오프';
   if (ucl.userEliminatedAt === 'league_phase') return '리그 페이즈 탈락';
-  return ucl.completed ? '참가' : '진행 중';
+  return ucl.completed ? '탈락' : '진행 중';
 }
 
 export function didUserWinUcl(

@@ -27,7 +27,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '궁합 1~9명 MID +3.2 · 점유율 +6.5% | 점유율 전술 시 ATT +1.0 · MID +1.0 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '딥라잉·플레이메이커·빌드업 CB·인버티드 크랙을 9명까지 모을수록 중원과 점유율이 오릅니다.',
+      '후방조율·찬스메이커·빌드업 CB·크랙을 9명까지 모을수록 중원과 점유율이 오릅니다.',
     badgeColor: '#38bdf8',
     category: 'builder',
     philosophyTarget: 9,
@@ -47,7 +47,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '궁합 1~9명 ATT +2.2 · MID +1.8 | 압박 전술 시 ATT/DEF +0.8 · 체력 소모 완화(1.35→1.15배) | 궁합 +1',
     draftGuideTip:
-      '박스투박스·볼위너·라인브레이커·공격형 윙백을 9명까지 모을수록 공격과 중원이 오릅니다. 압박 전술의 체력 소모도 줄어듭니다.',
+      'B2B·볼위너·침투형·오버래핑을 9명까지 모을수록 공격과 중원이 오릅니다. 압박 전술의 체력 소모도 줄어듭니다.',
     badgeColor: '#f97316',
     category: 'builder',
     philosophyTarget: 9,
@@ -66,7 +66,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '궁합 1~9명 DEF +3.3 | 역습 전술 시 DEF +1.2 · 상대 xG -0.14 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '파이터 CB·선방형 GK·볼위너·라인브레이커를 9명까지 모으고 역습 전술을 쓰면 수비가 가장 단단해집니다.',
+      '파이터 CB·슈퍼세이브·볼위너·침투형을 9명까지 모으고 역습 전술을 쓰면 수비가 가장 단단해집니다.',
     badgeColor: '#94a3b8',
     category: 'builder',
     philosophyTarget: 9,
@@ -85,7 +85,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '궁합 1~6명 ATT +2.6 | 측면 전술 시 ATT +1.2 · xG +0.15 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '윙어·공격형 윙백·포처가 6명이면 효과가 다 찹니다. 측면 전술과 함께 쓰면 공격이 더 오릅니다.',
+      '측면돌파·오버래핑·크랙·포처가 6명이면 효과가 다 찹니다. 측면 전술과 함께 쓰면 공격이 더 오릅니다.',
     badgeColor: '#22c55e',
     category: 'builder',
     philosophyTarget: 6,
@@ -104,7 +104,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '하프타임에 전술이나 포메이션을 바꾸면 변경 효과 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (지고 있으면 ATT +1.0 · xG +0.12 더)',
     draftGuideTip:
-      '플레이메이커·딥라잉·박스투박스·완성형 FW는 개인 OVR +1을 받습니다. 전반이 안 풀리면 하프타임에 전술을 바꾸세요.',
+      '찬스메이커·후방조율·B2B·완성형 FW는 개인 OVR +1을 받습니다. 전반이 안 풀리면 하프타임에 전술을 바꾸세요.',
     badgeColor: '#f59e0b',
     category: 'specialist',
     philosophyTarget: 0,
@@ -122,7 +122,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 A·M·D +2.5 · xG +0.14 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '완성형 FW·선방형 GK·파이터 CB·플레이메이커로 큰 경기에 나설 뼈대를 세우세요.',
+      '완성형 FW·슈퍼세이브·파이터 CB·찬스메이커로 큰 경기에 나설 뼈대를 세우세요.',
     badgeColor: '#ef4444',
     category: 'specialist',
     philosophyTarget: 0,
@@ -158,7 +158,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '상대 OVR이 우리와 비슷하거나(1.5 이내) 더 높으면 A·M·D +1.2~+3.5 · 격차가 클수록 크게 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '라인브레이커·볼위너·선방형 GK·박스투박스로 막고 버티다 강팀의 뒷공간을 노리세요.',
+      '침투형·볼위너·슈퍼세이브·B2B로 막고 버티다 강팀의 뒷공간을 노리세요.',
     badgeColor: '#eab308',
     category: 'specialist',
     philosophyTarget: 0,
@@ -221,7 +221,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '어떤 전술이든 궁합 1~6명 DEF +3.0 · 상대 xG 최대 -0.15 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '파이터 CB·빌드업 CB·볼위너·선방형 GK 6명이면 어떤 전술을 써도 뒷문이 단단합니다.',
+      '파이터 CB·빌드업 CB·볼위너·슈퍼세이브 6명이면 어떤 전술을 써도 뒷문이 단단합니다.',
     badgeColor: '#60a5fa',
     category: 'builder',
     philosophyTarget: 6,
@@ -258,7 +258,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '후반 교체 선수 OVR +3.0 · 팀 A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11 (최대 +0.33)',
     draftGuideTip:
-      '벤치에 라인브레이커·포처·크랙과 체력 86 이상 선수를 두고 후반에 넣으세요.',
+      '벤치에 침투형·포처·크랙과 스태미나 86 이상 선수를 두고 후반에 넣으세요.',
     badgeColor: '#f472b6',
     category: 'specialist',
     philosophyTarget: 0,
@@ -385,7 +385,7 @@ export function evaluateManagerPlayerSynergy(
       isMatch: true,
       bonus: 1,
       badgeLabel: '감독 궁합',
-      reason: `${trait.name}: 체력 ${player.stamina} (+1 OVR)`,
+      reason: `${trait.name}: 스태미나 ${player.stamina} (+1 OVR)`,
       matchedPlaystyles,
     };
   }
@@ -1025,7 +1025,7 @@ function getCriteriaLabels(traitId: ManagerTraitId): string[] {
     (ps) => PLAYSTYLES[ps]?.shortName ?? PLAYSTYLES[ps]?.name ?? ps,
   );
   if (traitId === 'super_sub') {
-    return ['체력 86+', ...styleNames];
+    return ['스태미나 86+', ...styleNames];
   }
   return styleNames;
 }

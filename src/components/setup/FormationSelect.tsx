@@ -152,7 +152,7 @@ export function FormationSelect() {
                   guideTab="legacy"
                   guideSection="guide-legacy-reset"
                   items={[
-                    '고른 리그의 구단만 룰렛에 나옵니다. 우리 팀이 뛸 리그는 드래프트가 끝난 뒤 따로 고릅니다.',
+                    '고른 리그의 구단만 룰렛에 나옵니다. 내 팀이 뛸 리그는 드래프트가 끝난 뒤 따로 고릅니다.',
                     '스몰클럽으로 5대 리그를 모두 고르면 글로벌 랭킹에 오를 수 있습니다.',
                     '리그를 덜 골라도 내 명예의 전당과 왕조 아카이브에는 남습니다.',
                   ]}
@@ -258,7 +258,7 @@ export function FormationSelect() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-white">
-                        {t.name}
+                        {t.shortName}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         {isManagerSynergy && (
@@ -294,7 +294,7 @@ export function FormationSelect() {
             <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="hud-title text-sm sm:text-base truncate">
-                  10종 포메이션 선택 (포백 4 · 쓰리백 6)
+                  10종 포메이션 선택 (포백 4 · 스리백 6)
                 </h2>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -358,7 +358,7 @@ export function FormationSelect() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-semibold text-emerald-300/90 truncate">
+                      <span className="text-[11px] leading-snug font-semibold text-emerald-300/90 break-keep">
                         {fmt.shortTag}
                       </span>
 
@@ -506,11 +506,11 @@ export function FormationSelect() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <div className="min-w-0 truncate">
-                        <span className="font-display text-base font-bold text-white">
+                      <div className="min-w-0 break-keep">
+                        <span className="block font-display text-base font-bold leading-tight text-white">
                           {formatFormationTitle(fmt.id)}
                         </span>
-                        <span className="ml-1.5 text-[10px] font-semibold text-emerald-300">
+                        <span className="block text-[11px] font-semibold text-emerald-300">
                           {fmt.shortTag}
                         </span>
                       </div>

@@ -1,4 +1,5 @@
 import { PLAYER_APPEARANCE_MAP, PLAYER_BEARD_STYLE_MAP } from '../data/appearances';
+import { STORY_PLAYER_LOOK_MAP } from '../data/appearances/storyPlayers';
 import {
   PLAYER_HAIR_COLOR_PALETTES,
   PLAYER_HEIGHT_PIXEL_METRICS,
@@ -412,7 +413,8 @@ const CURATED_APPEARANCE_CACHE = new Map<string, PlayerAppearance>();
  * Resolves a player's unique appearance:
  * 1) Curated `PLAYER_APPEARANCE_MAP[player.id]`, with facial hair from `PLAYER_BEARD_STYLE_MAP`
  *    (then the curated entry's own `beardStyle`, then 'none' - never a hash roll)
- * 2) Deterministic nationality + position + age + id-hash fallback generator
+ * 2) A player named in a story chapter: his `STORY_PLAYER_LOOK_MAP` look on the generated height
+ * 3) Deterministic nationality + position + age + id-hash fallback generator
  */
 export function resolvePlayerAppearance(
   player: AppearanceInputPlayer,
@@ -428,7 +430,12 @@ export function resolvePlayerAppearance(
     CURATED_APPEARANCE_CACHE.set(player.id, resolved);
     return resolved;
   }
-  return generateFallbackPlayerAppearance(player);
+  const generated = generateFallbackPlayerAppearance(player);
+  if (!hasOwn(STORY_PLAYER_LOOK_MAP, player.id)) return generated;
+  const storyLook = STORY_PLAYER_LOOK_MAP[player.id];
+  const samePerson =
+    typeof storyLook === 'string' ? resolvePlayerAppearance({ ...player, id: storyLook }) : storyLook;
+  return { ...samePerson, height: generated.height };
 }
 
 /**

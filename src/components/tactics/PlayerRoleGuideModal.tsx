@@ -95,7 +95,7 @@ function RoleCatalogCard({ roleId }: { roleId: PlayerRoleId }) {
       {/* ① name · chip · position · stamina */}
       <div className="flex items-center gap-1.5 min-w-0">
         <RoleChip roleId={roleId} />
-        <span className="min-w-0 truncate font-extrabold text-white">{def.name}</span>
+        <span className="min-w-0 break-keep font-extrabold leading-tight text-white">{def.name}</span>
         <span className="shrink-0 font-mono text-[10px] text-slate-500">
           {def.allowedSubPositions.join('·')}
         </span>
@@ -350,8 +350,8 @@ function StepsTab() {
         <p className="leading-snug text-slate-400">
           체력을 더 씁니다. 공격 <strong className="text-rose-300">+{focalStaminaPct}%</strong> · 라인 지휘{' '}
           <strong className="text-rose-300">+{lineStaminaPct}%</strong> · 방파제{' '}
-          <strong className="text-rose-300">+{breakStaminaPct}%</strong>. 라인 지휘는 선발 골키퍼도 맡습니다. OVR{' '}
-          {AI_ACE_MARK_MIN_OVR} 이상인 상대 감독은 공격 중심축에게{' '}
+          <strong className="text-rose-300">+{breakStaminaPct}%</strong>. 라인 지휘는 선발 골키퍼도 맡습니다. 감독 OVR{' '}
+          {AI_ACE_MARK_MIN_OVR} 이상인 팀은 공격 중심축에게{' '}
           <strong className="text-rose-300">전담 마크</strong>를 붙입니다. 그만큼 다른 공격수에게 기회가 갑니다.
         </p>
       </StepCard>
@@ -374,8 +374,8 @@ function StepsTab() {
         title={`${FOCAL_STREAK_READ_THRESHOLD}경기 연속이면 읽힌다`}
       >
         <p className="leading-snug text-slate-400">
-          같은 선수를 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 중심축으로 쓰면 OVR{' '}
-          {FOCAL_STREAK_READ_MIN_OVR} 이상인 상대 감독이 움직임을 읽습니다. 중심축 효과가{' '}
+          같은 선수를 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 중심축으로 쓰면 감독 OVR{' '}
+          {FOCAL_STREAK_READ_MIN_OVR} 이상인 팀이 움직임을 읽습니다. 중심축 효과가{' '}
           <strong className="text-rose-300">35~65%</strong> 줄고, 다른 선수로 바꾸면 처음부터 다시 셉니다.
         </p>
       </StepCard>
@@ -388,8 +388,8 @@ function StepsTab() {
         <p className="leading-snug text-slate-400">
           맡은 역할로 뛰면 그 역할의 핵심 능력치가 오릅니다. 완성형 선수는 더 오르지 않습니다. 골키퍼 역할은{' '}
           <strong className="text-violet-200">KIC·POS·IQ</strong>나 <strong className="text-violet-200">REF·DIV·HAN</strong>이 오릅니다.{' '}
-          <strong className="text-amber-200">{ROLE_MASTERY_MIN_MATCHES}G+ · 숙련 · 평균 {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}+</strong>를 채우면 그 역할의
-          플레이스타일 하나를 얻습니다.
+          <strong className="text-amber-200">{ROLE_MASTERY_MIN_MATCHES}경기 이상 뛰며 평균 평점 {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}</strong>을 지키고
+          활약을 쌓으면 그 역할의 플레이스타일 하나를 얻습니다.
         </p>
       </StepCard>
     </div>

@@ -100,7 +100,7 @@ function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheet
               <button
                 type="button"
                 onClick={() => jumpTo(idx)}
-                className="inline-flex min-h-6 items-baseline gap-1 rounded-sm text-left hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                className="inline-flex min-h-6 items-center gap-1 rounded-sm text-left hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
               >
                 <span className="font-mono text-[9.5px] text-emerald-400/80 tabular-nums">0{idx + 1}</span>
                 {sec.title}
@@ -140,11 +140,14 @@ function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheet
 interface WhatsNewModalProps {
   onClose: () => void;
   onOpenPatchNotes?: () => void;
+  /** first visit with no saved career: the way to the tutorial sits next to the other buttons */
+  onOpenTutorial?: () => void;
 }
 
 export function WhatsNewModal({
   onClose,
   onOpenPatchNotes,
+  onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
   const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12910');
@@ -276,9 +279,9 @@ export function WhatsNewModal({
                     <>
                       <div className="grid grid-cols-3 gap-1.5 text-center">
                         {[
-                          ['메시지', '선수·이사회·스폰서'],
+                          ['메시지', '홍보팀·주장·스폰서'],
                           ['구단 업무', '협상·친선·유스'],
-                          ['구단 현황', '자금·목표'],
+                          ['구단 현황', '목표·자금·계약'],
                         ].map(([label, sub]) => (
                           <div key={label} className="rounded-md bg-raised px-1 py-2">
                             <div className="text-[12px] font-extrabold text-white whitespace-nowrap">{label}</div>
@@ -287,7 +290,7 @@ export function WhatsNewModal({
                         ))}
                       </div>
                       <p>
-                        • 예전 [구단 업무] 버튼 자리에 있습니다. 문자는 답하지 않아도 불이익이 없습니다.
+                        • 시즌 화면의 [핸드폰] 버튼으로 엽니다. 문자는 답하지 않아도 불이익이 없습니다.
                       </p>
                       <p>
                         • 체급이 생기기 전에 시작한 커리어에는 메시지와 구단 현황만 나옵니다.
@@ -300,7 +303,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 경기마다 뜨던 팝업이 연패, 대패, 토너먼트 전날, 막판 우승·강등 싸움 같은 때만 나옵니다. <strong className="text-emerald-300">한 시즌에 다섯 번쯤</strong>입니다.
+                        • 경기마다 뜨던 팝업이 연패, 대패, 토너먼트 전날, 막판 우승·강등 싸움 같은 때만 나옵니다. <strong className="text-emerald-300">한 시즌에 많아야 열 번</strong>입니다.
                       </p>
                       <p>
                         • 배경 8장을 새로 그렸습니다. 사기가 상한을 넘어 오르던 문제도 고쳤습니다.
@@ -330,14 +333,43 @@ export function WhatsNewModal({
                   ),
                 },
                 {
-                  title: '바로잡은 표시',
+                  title: '시즌과 이적',
                   body: (
                     <>
                       <p>
-                        • 저장하고 다시 켜도 무패 행진과 빅매치 표시가 이어집니다.
+                        • 시즌 막판 뉴스가 예고한 선수를 여름 이적시장 <strong className="text-emerald-300">[할인 매물]</strong>에서 그 할인율로 삽니다.
                       </p>
                       <p>
-                        • 이적 직후 적응 감점(OVR −1)이 선수 상세와 스쿼드에도 나옵니다.
+                        • 경기 전에 본 상대 11명이 실제로 뜁니다. 드림 매치는 저장된 커리어의 선수단으로 바로 시작합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '그림과 배치',
+                  body: (
+                    <>
+                      <p>
+                        • 뉴스, 라커룸, 훈련장의 선수가 2D 경기와 <strong className="text-emerald-300">같은 얼굴</strong>로 나옵니다.
+                      </p>
+                      <p>
+                        • 포메이션 카드가 겹치지 않고, 휴대폰에서 잘리던 글과 작은 버튼을 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 문제',
+                  body: (
+                    <>
+                      <p>
+                        • 연속 스킵 중 팝업이 뜨면 화면이 멈추던 문제를 고쳤습니다.
+                      </p>
+                      <p>
+                        • 다시 켜면 경기 스코어, 임대 표시, 영입 경로가 사라지던 문제를 고쳤습니다.
+                      </p>
+                      <p>
+                        • 1대1에서 경기 끝에 연결이 끊겨도 결과가 남습니다.
                       </p>
                     </>
                   ),
@@ -586,7 +618,7 @@ export function WhatsNewModal({
 
         {/* Footer */}
         <div className="modal-footer flex-wrap justify-between sm:px-5">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
+          <label className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
             <span className="relative flex h-4 w-4 items-center justify-center">
               <input
                 id="whats-new-dont-show-checkbox"
@@ -609,7 +641,22 @@ export function WhatsNewModal({
             </span>
           </label>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            {onOpenTutorial && (
+              <button
+                id="whats-new-tutorial-btn"
+                type="button"
+                onClick={() => {
+                  if (dontShowAgain) {
+                    dismissWhatsNewForVersion(CURRENT_APP_VERSION);
+                  }
+                  onOpenTutorial();
+                }}
+                className="btn-ghost px-3 py-2 text-xs text-emerald-200"
+              >
+                입문 튜토리얼
+              </button>
+            )}
             {onOpenPatchNotes && (
               <button
                 type="button"

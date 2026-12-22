@@ -6,6 +6,12 @@ import type { FormOptions, Material } from './pixelCanvas';
  * H/h hair. All art is lit from the left; blit with `flip` for the other side.
  */
 export const SKIN: Material = ['n', 'o', 'O'];
+/**
+ * The one player a scene is about keeps inks of his own (u v w skin, x z hair), so when the event names
+ * him the scene takes his match look and nobody else in the room changes. See sceneInks.
+ */
+export const SUBJECT_SKIN: Material = ['u', 'v', 'w'];
+export const SUBJECT_INKS = { n: 'u', o: 'v', O: 'w', H: 'x', h: 'z' } as const;
 const CUT: FormOptions = { cut: '0' };
 
 export const HEAD_FRONT = [
@@ -86,7 +92,15 @@ export interface KitInks {
   shirt: Material;
   shorts: Material;
   socks: Material;
+  /** upper of the boot: lighter than the floor shadow it stands in */
   boot: string;
+  /** bright line under the boot, so the foot ends on the floor and not in the dark */
+  sole: string;
+}
+
+/** boot seen head-on or from behind: laces edge, upper, one-pixel sole. 3 pixels tall */
+function boot(c: PixelCanvas, x: number, y: number, w: number, kit: KitInks): void {
+  c.rect(x + 1, y, w - 2, 1, kit.boot).rect(x, y + 1, w, 1, kit.boot).rect(x, y + 2, w, 1, kit.sole);
 }
 
 /** shirt numbers, two sizes so near and far players keep one pixel size */
@@ -114,7 +128,7 @@ export function standingBackHandsOnHips(kit: KitInks): PixelCanvas {
   const leg = (hx: number, kx: number, ax: number) => {
     f.form(capsule(hx, 40, 3.8, kx, 48, 3), SKIN);
     f.form(join(capsule(kx, 50, 2.9, ax, 54, 3), capsule(ax, 54, 3, ax, 60, 2)), kit.socks);
-    f.rect(Math.round(ax) - 3, 61, 6, 3, kit.boot);
+    boot(f, Math.round(ax) - 3, 61, 6, kit);
   };
   leg(16, 15.5, 15);
   leg(24, 25.5, 26.5);
@@ -135,7 +149,7 @@ export function seatedElbowsOnKnees(kit: KitInks, head: 'bowed' | 'towel' | 'han
   for (const s of [-1, 1]) {
     const x = (v: number) => 20 + s * v;
     f.form(join(capsule(x(8), 42, 3, x(8.5), 47, 3), capsule(x(8.5), 47, 3, x(8), 54, 2)), kit.socks);
-    f.rect(s < 0 ? 8 : 26, 55, 7, 3, kit.boot);
+    boot(f, s < 0 ? 8 : 26, 55, 7, kit);
     f.form(capsule(x(8), 40, 3.4, x(8.5), 43, 2.8), SKIN);
   }
   f.form(poly([[9, 32], [31, 32], [33, 41], [24, 43], [20, 40], [16, 43], [7, 41]]), kit.shorts, CUT);
@@ -168,7 +182,7 @@ export function leaningOnWall(kit: KitInks): PixelCanvas {
   const leg = (hx: number, kx: number, ax: number) => {
     f.form(capsule(hx, 40, 3.8, kx, 48, 3), SKIN);
     f.form(join(capsule(kx, 50, 2.9, ax, 54, 3), capsule(ax, 54, 3, ax, 60, 2)), kit.socks);
-    f.rect(Math.round(ax) - 3, 61, 6, 3, kit.boot);
+    boot(f, Math.round(ax) - 3, 61, 6, kit);
   };
   leg(14, 13.5, 13);
   leg(21.5, 23, 24);
@@ -248,7 +262,12 @@ export function playerBack(u: number, kit: KitInks, light: -1 | 1, number: strin
     const x = (v: number) => c + s * v * u;
     f.form(capsule(x(0.36), at(3.0), u * 0.3, x(0.42), at(3.8), u * 0.24), SKIN, lit);
     f.form(join(capsule(x(0.42), at(3.9), u * 0.23, x(0.42), at(4.3), u * 0.25), capsule(x(0.42), at(4.3), u * 0.25, x(0.4), at(4.95), u * 0.16)), kit.socks, lit);
-    f.fill(oval(x(0.42), at(5.15), u * 0.28, u * 0.18), kit.boot);
+    // heel, then the wider sole, on whole pixels at every player size
+    const half = Math.max(2, Math.round(u * 0.26));
+    const mid = Math.round(x(0.42));
+    const top = Math.round(at(4.95));
+    const tall = Math.max(2, Math.round(u * 0.2));
+    f.rect(mid - half + 1, top, half * 2 - 2, tall, kit.boot).rect(mid - half, top + 1, half * 2, tall - 1, kit.boot).rect(mid - half, top + tall, half * 2, 1, kit.sole);
   }
   f.form(poly([[c - at(0.6), at(2.6)], [c + at(0.6), at(2.6)], [c + at(0.74), at(3.5)], [c + at(0.06), at(3.5)], [c, at(3.3)], [c - at(0.06), at(3.5)], [c - at(0.74), at(3.5)]]), kit.shorts, { ...lit, cut: '0' });
   f.form(poly([[c - at(0.86), at(1.3)], [c - at(0.4), at(1.08)], [c + at(0.4), at(1.08)], [c + at(0.86), at(1.3)], [c + at(0.7), at(2.0)], [c + at(0.62), at(2.75)], [c - at(0.62), at(2.75)], [c - at(0.7), at(2.0)]]), kit.shirt, lit);

@@ -71,9 +71,9 @@ const POSITION_PLAYER_KO: Record<Position, string> = {
 };
 
 const BARGAIN_REASONS: readonly string[] = [
-  '출전 시간 불만 · 구단 방출 명단 등재',
-  '전술 부적응 · 이적 요청 접수',
-  '계약 만료 임박 · 구단 할인 급매',
+  '못 뛰어서 불만 · 방출 명단에 오름',
+  '전술이 안 맞음 · 이적 요청',
+  '계약 만료 직전 · 급매',
   '감독과 갈등 · 겨울 이적 허용',
 ];
 
@@ -173,7 +173,7 @@ export function getAllExplorableWorldClubs(
 
 /**
  * Computes direct cash purchase price from another club:
- * - Summer Offseason: regular market value (0% premium)
+ * - Summer Offseason: regular market value (0% premium), less the discount of an announced bargain
  * - Winter Window: +15~25% mid-season premium
  */
 export function computeClubDirectBuyPriceM(params: {
@@ -182,14 +182,16 @@ export function computeClubDirectBuyPriceM(params: {
   leagueSize: number;
   isWinter: boolean;
   isStarter?: boolean;
+  /** v12.91.0: summer only — `summerBargains` */
+  summerDiscountPct?: number;
 }): DirectBuyPricing {
-  const { player, clubRank, leagueSize, isWinter, isStarter = true } = params;
+  const { player, clubRank, leagueSize, isWinter, isStarter = true, summerDiscountPct = 0 } = params;
   const marketValueM = computePlayerMarketValueM(player);
   if (!isWinter) {
     return {
       marketValueM,
-      premiumPct: 0,
-      askingPriceM: marketValueM,
+      premiumPct: summerDiscountPct > 0 ? -summerDiscountPct : 0,
+      askingPriceM: Math.max(1, Math.round(marketValueM * (1 - summerDiscountPct / 100))),
     };
   }
 
@@ -1119,8 +1121,13 @@ export function evaluateSellingClubStance(params: {
   leagueSize: number;
   isStarter: boolean;
   isWinter: boolean;
+  /** v12.91.0: the club itself put him on the market at a discount (`summerBargains`) */
+  isListed?: boolean;
 }): SellingClubStanceInfo {
   const { player, club, clubRank, leagueSize, isStarter, isWinter } = params;
+  if (params.isListed) {
+    return { stance: 'negotiable', label: '협상 가능', reason: '구단이 할인해 내놓은 선수', difficultyScore: 0 };
+  }
   const age = getPlayerAge(player);
   const clubAvg = getClubAverageStrength(club);
   const reasons: string[] = [];
@@ -1199,6 +1206,8 @@ export function evaluateTransferNegotiation(params: {
   leagueSize: number;
   isStarter: boolean;
   isWinter: boolean;
+  /** v12.91.0: listed at a discount — the asking price is always accepted */
+  isListed?: boolean;
   askingPriceM: number;
   offeredPriceM: number;
   rng?: () => number;
@@ -1225,6 +1234,7 @@ export function evaluateTransferNegotiation(params: {
     leagueSize,
     isStarter,
     isWinter,
+    isListed: params.isListed,
   });
 
   // Strict counter-offer markup bounds (+8% .. +20% above baseline askingPriceM)
@@ -1332,6 +1342,8 @@ export function evaluateTransferNegotiation(params: {
       counterProb = 0;
     }
   }
+
+  if (params.isListed && safeOffer >= safeAsking) acceptProb = 1;
 
   const roll = rng();
   if (roll < acceptProb) {

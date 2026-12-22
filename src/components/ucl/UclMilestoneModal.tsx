@@ -14,6 +14,7 @@ import {
   PixelTrophySvg,
 } from '../common/PixelTrophySvg';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatTieSummary } from './uclTieVerdict';
 
 export type UclMilestoneStage = 'r16' | 'qf' | 'sf' | 'final' | 'champion';
 
@@ -82,60 +83,6 @@ function findUserTie(
       (t) => t.teamAId === USER_CLUB_ID || t.teamBId === USER_CLUB_ID,
     ) ?? null
   );
-}
-
-function formatTieSummary(
-  tie: UclKnockoutTie,
-  clubsById: Record<string, Club>,
-  userShortName: string,
-): { oppName: string; scoreText: string } {
-  const isUserA = tie.teamAId === USER_CLUB_ID;
-  const oppId = isUserA ? tie.teamBId : tie.teamAId;
-  const oppClub = clubsById[oppId];
-  const oppName = oppClub?.name ?? oppId;
-
-  if (tie.stage === 'final' && tie.leg1) {
-    const m = tie.leg1;
-    const isHome = m.homeTeamId === USER_CLUB_ID;
-    const ug = isHome ? m.homeGoals : m.awayGoals;
-    const og = isHome ? m.awayGoals : m.homeGoals;
-    const pen = m.extraTime?.penalties;
-    if (pen) {
-      const up = isHome ? pen.homePenGoals : pen.awayPenGoals;
-      const op = isHome ? pen.awayPenGoals : pen.homePenGoals;
-      return {
-        oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (PK ${up}-${op})`,
-      };
-    }
-    if (m.extraTime) {
-      return {
-        oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (연장 승)`,
-      };
-    }
-    return {
-      oppName,
-      scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName}`,
-    };
-  }
-
-  const uAgg = isUserA ? tie.aggTeamA : tie.aggTeamB;
-  const oAgg = isUserA ? tie.aggTeamB : tie.aggTeamA;
-  const deciderPen = tie.leg2?.extraTime?.penalties;
-  if (deciderPen && tie.leg2) {
-    const isHomeLeg2 = tie.leg2.homeTeamId === USER_CLUB_ID;
-    const up = isHomeLeg2 ? deciderPen.homePenGoals : deciderPen.awayPenGoals;
-    const op = isHomeLeg2 ? deciderPen.awayPenGoals : deciderPen.homePenGoals;
-    return {
-      oppName,
-      scoreText: `합산 ${uAgg} : ${oAgg} (PK ${up}-${op})`,
-    };
-  }
-  return {
-    oppName,
-    scoreText: `합산 ${uAgg} : ${oAgg}`,
-  };
 }
 
 export function UclMilestoneModal({
@@ -310,7 +257,7 @@ export function UclMilestoneModal({
                 <div className="min-w-0 rounded-lg border border-line bg-canvas px-4 py-3">
                   <div className="flex items-center gap-1 text-[10px] font-semibold text-amber-300">
                     <Award className="h-3.5 w-3.5" />
-                    우리 팀 최고 활약
+                    내 팀 최고 활약
                   </div>
                   <div className="mt-1 flex items-baseline justify-between gap-2">
                     <span className="truncate text-sm font-extrabold text-white">

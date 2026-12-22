@@ -1,3 +1,4 @@
+import type { SquadsByClubId } from '../../../engine/playerArtIdentity';
 import type { Club } from '../../../types/league';
 import type { MpCastLive, MpLeagueHuman } from '../../../types/mpLeague';
 import type { UclKnockoutTie } from '../../../types/ucl';
@@ -9,6 +10,8 @@ export interface MpUclMulticastBoardProps {
   clubsById: Record<string, Club>;
   humans: MpLeagueHuman[];
   myClubId: string | null;
+  /** squads by club id, for the shoot-out picture */
+  squads?: SquadsByClubId;
   /** Render inline inside the dashboard (above the live bracket) instead of a blocking full-screen modal */
   inline?: boolean;
   /** Pre-match ties used to map home/away goals to Team A / Team B for live bracket overlays */
@@ -29,6 +32,7 @@ export function MpUclMulticastBoard(props: MpUclMulticastBoardProps) {
       clubsById={props.clubsById}
       humans={props.humans}
       myClubId={props.myClubId}
+      squads={props.squads}
       inline={props.inline}
       bracketTies={props.bracketTies}
       onLiveOverlays={props.onLiveOverlays}

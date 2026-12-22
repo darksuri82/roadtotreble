@@ -53,7 +53,7 @@ import {
 import {
   RPG_DEFAULT_CAMERA_MODE,
   computeRpgCameraViewport,
-  resolveRpgFollowViewSize,
+  resolveMatchdayFollowViewSize,
   screenToWorld,
   worldToViewportPct,
   type RpgCameraMode,
@@ -62,6 +62,8 @@ import {
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
+import { playerFamilyName } from '../../utils/playerShortName';
 import type { BigMatchSpotlightInfo, ChemistryResult, FormationId, ManagerTraitId, StaffCoachId, TacticalHistoryEntry } from '../../types/game';
 import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
@@ -271,12 +273,15 @@ export function MatchdayLockerTunnelView({
   const enteringPitchRef = useRef<boolean>(false);
   const enterTimerRef = useRef<number | null>(null);
 
-  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile 320x240)
+  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile as tall as the room)
   const [cameraMode, setCameraMode] = useState<RpgCameraMode>(RPG_DEFAULT_CAMERA_MODE);
   const cameraModeRef = useRef<RpgCameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
   const [followView, setFollowView] = useState(() =>
-    resolveRpgFollowViewSize(typeof window !== 'undefined' ? window.innerWidth : undefined),
+    resolveMatchdayFollowViewSize(
+      typeof window !== 'undefined' ? window.innerWidth : undefined,
+      typeof window !== 'undefined' ? window.innerHeight : undefined,
+    ),
   );
   const followViewRef = useRef(followView);
   useEffect(() => {
@@ -285,8 +290,8 @@ export function MatchdayLockerTunnelView({
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onResize = () => {
-      const next = resolveRpgFollowViewSize(window.innerWidth);
-      setFollowView((prev) => (prev.isDesktop === next.isDesktop ? prev : next));
+      const next = resolveMatchdayFollowViewSize(window.innerWidth, window.innerHeight);
+      setFollowView((prev) => (prev.viewW === next.viewW && prev.viewH === next.viewH ? prev : next));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -540,6 +545,7 @@ export function MatchdayLockerTunnelView({
               player: npc.player,
               clubPrimary: npc.clubPrimary,
               clubSecondary: npc.clubSecondary,
+              clubShorts: npc.clubShorts,
               roleTag: npc.isSpotlightRival ? 'star' : 'starter',
               isAcademyYouth: false,
               matchdayKit: true,
@@ -678,6 +684,7 @@ export function MatchdayLockerTunnelView({
                 player: npc.player,
                 clubPrimary: npc.clubPrimary,
                 clubSecondary: npc.clubSecondary,
+                clubShorts: npc.clubShorts,
                 roleTag: npc.isSpotlightRival ? 'star' : 'starter',
                 isAcademyYouth: false,
                 matchdayKit: true,
@@ -792,7 +799,7 @@ export function MatchdayLockerTunnelView({
           const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
           return {
             id: n.id,
-            name: n.name,
+            name: n.player ? playerFamilyName(n.name) : n.name,
             role: n.role,
             leftPct: quantizeTagPct(p.leftPct),
             topPct: quantizeTagPct(p.topPct),
@@ -800,10 +807,6 @@ export function MatchdayLockerTunnelView({
             isSpotlightRival: n.isSpotlightRival,
           };
         });
-        if (!lastNpcTags || !sameNpcTags(lastNpcTags, nextNpcTags)) {
-          lastNpcTags = nextNpcTags;
-          setNpcTags(nextNpcTags);
-        }
         const nextTriggerTags: ProjectedTriggerTag[] = world.map.layers.triggers.map((t) => {
           const anchor = computeMatchdayTriggerTagAnchor(world.map, t);
           const p = worldToViewportPct(anchor.worldX, anchor.worldY, vp);
@@ -816,6 +819,53 @@ export function MatchdayLockerTunnelView({
             anchorBelow: anchor.anchorBelow,
           };
         });
+        // Name tags never cover each other, a face or a board button: a blocked one moves up or under the feet
+        const tagScaleX = canvas.clientWidth / 100;
+        const tagScaleY = canvas.clientHeight / 100;
+        const buttonRects = nextTriggerTags
+          .filter((t) => t.visible)
+          .map((t) => {
+            const half = nameTagWidth(t.label, 16) / 2;
+            const y = t.topPct * tagScaleY;
+            return {
+              left: t.leftPct * tagScaleX - half,
+              right: t.leftPct * tagScaleX + half,
+              top: t.anchorBelow ? y : y - 21,
+              bottom: t.anchorBelow ? y + 21 : y,
+            };
+          });
+        const bodyPx = (h: number) => (h / vp.viewH) * 100 * tagScaleY;
+        const shownNpcs = nextNpcTags.filter((t) => t.visible);
+        const faces = shownNpcs.map((t) => ({
+          left: t.leftPct * tagScaleX - bodyPx(7),
+          right: t.leftPct * tagScaleX + bodyPx(7),
+          top: t.topPct * tagScaleY + bodyPx(4),
+          bottom: t.topPct * tagScaleY + bodyPx(18),
+        }));
+        const tagOffsets = placeNameTags(
+          shownNpcs
+            .map((t, i) => ({
+              id: t.id,
+              cx: t.leftPct * tagScaleX,
+              top: t.topPct * tagScaleY - NAME_TAG_HEIGHT,
+              width: nameTagWidth(`${t.isSpotlightRival ? '★ ' : ''}${t.name}`, 10),
+              offsets: [0, bodyPx(40) + NAME_TAG_HEIGHT, -(NAME_TAG_HEIGHT + 1), bodyPx(40) + 2 * NAME_TAG_HEIGHT + 1],
+              ownFace: faces[i],
+              first: t.isSpotlightRival || t.role === 'opponent_manager',
+            }))
+            .sort((a, b) => Number(b.first) - Number(a.first)),
+          buttonRects,
+          faces,
+        );
+        for (const t of shownNpcs) {
+          const move = tagOffsets.get(t.id) ?? null;
+          if (move === null) t.visible = false;
+          else if (move !== 0) t.topPct = quantizeTagPct(t.topPct + move / tagScaleY);
+        }
+        if (!lastNpcTags || !sameNpcTags(lastNpcTags, nextNpcTags)) {
+          lastNpcTags = nextNpcTags;
+          setNpcTags(nextNpcTags);
+        }
         if (!lastTriggerTags || !sameTriggerTags(lastTriggerTags, nextTriggerTags)) {
           lastTriggerTags = nextTriggerTags;
           setTriggerTags(nextTriggerTags);
@@ -1350,7 +1400,7 @@ export function MatchdayLockerTunnelView({
                 type="button"
                 onClick={() => handleChangeWalkinMode(m.id)}
                 aria-pressed={walkinMode === m.id}
-                className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap pointer-coarse:min-h-8 ${
+                className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap pointer-coarse:min-h-9 ${
                   walkinMode === m.id
                     ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                     : 'border-line bg-canvas text-slate-400 hover:text-slate-200'
@@ -1371,9 +1421,14 @@ export function MatchdayLockerTunnelView({
               cameraMode === 'follow_zoom'
                 ? followView.isDesktop
                   ? 'aspect-[15/8] min-h-[200px]'
-                  : 'aspect-[4/3] min-h-[270px] sm:max-h-[70dvh]'
+                  : 'min-h-[270px]'
                 : 'aspect-[2/1] min-h-[200px]'
             }`}
+            style={
+              cameraMode === 'follow_zoom' && !followView.isDesktop
+                ? { aspectRatio: `${followView.viewW} / ${followView.viewH}` }
+                : undefined
+            }
           >
             <canvas
               ref={canvasRef}
@@ -1405,9 +1460,9 @@ export function MatchdayLockerTunnelView({
                         left: `${trig.leftPct}%`,
                         top: `${trig.topPct}%`,
                       }}
-                      className={`pointer-events-auto absolute -translate-x-1/2 ${
+                      className={`hit-40 pointer-events-auto absolute -translate-x-1/2 ${
                         trig.anchorBelow ? 'translate-y-0' : '-translate-y-full'
-                      } rounded border px-1.5 py-0.5 text-[10px] sm:text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
+                      } rounded border px-1.5 py-0.5 text-[11px] font-black leading-4 whitespace-nowrap cursor-pointer ${
                         trig.id === 'pitch_exit'
                           ? 'border-emerald-300/80 bg-[#052e16]/90 text-emerald-200'
                           : trig.id === 'trophy_plinth'
@@ -1429,7 +1484,7 @@ export function MatchdayLockerTunnelView({
                         left: `${tag.leftPct}%`,
                         top: `${tag.topPct}%`,
                       }}
-                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1 py-px text-[9.5px] sm:text-[10px] font-bold leading-none whitespace-nowrap ${
+                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1 py-px text-[11px] font-bold leading-none whitespace-nowrap ${
                         tag.isSpotlightRival
                           ? 'border-amber-300/80 bg-[#271806]/90 text-amber-200'
                           : tag.role === 'opponent_manager'
@@ -1458,7 +1513,7 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer pointer-coarse:min-h-9"
               >
                 <ClipboardList className="h-3 w-3 shrink-0" />
                 전술 보드 앞으로
@@ -1473,7 +1528,7 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer pointer-coarse:min-h-9"
               >
                 그라운드로 나가기
                 <ArrowRight className="h-3 w-3 shrink-0" />

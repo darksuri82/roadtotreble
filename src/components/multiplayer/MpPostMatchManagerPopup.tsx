@@ -14,6 +14,7 @@ import { pickSeededIndex, pickUiRandomIndex } from '../../utils/uiRandom';
 import {
   type ManagerExpressionId,
   type ManagerPoseId,
+  getManagerAvatarHiResRects,
   PixelManagerAvatar,
   resolveManagerPalette,
 } from '../common/PixelManagerAvatar';
@@ -202,13 +203,52 @@ export function pickPostMatchDialogue(
   return pool[idx];
 }
 
-/**
- * Renders the Losing Custom Manager in 4 hilarious full-body defeated pixel-art motions
- * (1: Turf-pounding on hands & knees, 2: Kneeling wail + snapped tactic board,
- *  3: Laid out flat on back with ghost soul escaping, 4: OTL face-planted in tears)
- * using the manager's exact custom skin tone, hair color/bald gleam, and outfit colors!
- */
-function PixelDefeatedManagerMotionSvg({
+const LOSER_W = 80;
+const LOSER_H = 66;
+/** the turf he ends up on */
+const LOSER_TURF_Y = 57;
+/** rows of the avatar above his folded legs */
+const KNEELING_ROWS = 45;
+
+/** each fall is the loser's own avatar in a pose of its own: upright on his knees, or laid flat on the grass */
+const LOSER_LOOK: Record<
+  MpPostMatchSceneMeta['loserMotion'],
+  { expression: ManagerExpressionId; pose: ManagerPoseId; facing: 'front' | 'back'; flat: boolean }
+> = {
+  turf_pound: { expression: 'crying_wail', pose: 'default', facing: 'front', flat: false },
+  kneel_wail: { expression: 'crying_wail', pose: 'hands_on_head_despair', facing: 'front', flat: false },
+  flat_soul_out: { expression: 'dizzy_shock', pose: 'arms_up_cheer', facing: 'front', flat: true },
+  otl_faceplant: { expression: 'crying_wail', pose: 'arms_up_cheer', facing: 'back', flat: true },
+};
+
+type Dot = readonly [x: number, y: number, w: number, h: number, fill: string];
+
+const LOSER_PROPS: Record<MpPostMatchSceneMeta['loserMotion'], readonly Dot[]> = {
+  // both fists have just hit the grass, tears in front of his knees
+  turf_pound: [
+    [21, 52, 3, 1, '#fbbf24'], [22, 48, 2, 2, '#fde68a'], [16, 50, 2, 2, '#2f7552'], [18, 55, 3, 1, '#fbbf24'],
+    [56, 52, 3, 1, '#fbbf24'], [56, 48, 2, 2, '#fde68a'], [62, 50, 2, 2, '#2f7552'], [59, 55, 3, 1, '#fbbf24'],
+    [27, 62, 26, 2, '#4f97c4'], [32, 62, 13, 1, '#a9d6ee'],
+  ],
+  // the tactics board in two halves, one on each side
+  kneel_wail: [
+    [2, 49, 15, 11, '#0f172a'], [3, 50, 13, 9, '#e2e8f0'], [5, 52, 3, 2, '#ef4444'], [10, 55, 3, 2, '#0ea5e9'], [14, 51, 2, 3, '#0f172a'],
+    [63, 49, 15, 11, '#0f172a'], [64, 50, 13, 9, '#e2e8f0'], [70, 52, 3, 2, '#0ea5e9'], [66, 55, 3, 2, '#ef4444'], [64, 51, 2, 3, '#0f172a'],
+  ],
+  // the soul leaving
+  flat_soul_out: [
+    [17, 4, 10, 10, '#e0f2fe'], [15, 7, 14, 7, '#bae6fd'], [18, 14, 7, 3, '#7dd3fc'], [20, 17, 3, 3, '#7dd3fc'], [19, 21, 2, 2, '#38bdf8'],
+    [18, 8, 2, 2, '#0f172a'], [24, 8, 2, 2, '#0f172a'], [21, 11, 2, 2, '#0f172a'],
+  ],
+  // a cloud of his own, and a puddle around the face
+  otl_faceplant: [
+    [12, 3, 20, 6, '#475569'], [15, 1, 11, 4, '#64748b'], [14, 9, 1, 3, '#38bdf8'], [20, 10, 1, 3, '#38bdf8'], [27, 9, 1, 3, '#38bdf8'],
+    [9, 35, 28, 29, '#3f7fa8'], [5, 40, 36, 19, '#3f7fa8'], [13, 62, 17, 1, '#a9d6ee'], [6, 54, 1, 4, '#a9d6ee'],
+  ],
+};
+
+/** The loser after the whistle: the very avatar of the lobby and the dugout, dot for dot, brought to the ground. */
+export function PixelDefeatedManagerMotionSvg({
   avatar,
   clubPrimaryColor,
   clubSecondaryColor,
@@ -221,310 +261,40 @@ function PixelDefeatedManagerMotionSvg({
   motion: MpPostMatchSceneMeta['loserMotion'];
   width?: number;
 }) {
-  const pal = resolveManagerPalette(
-    avatar,
-    clubPrimaryColor,
-    clubSecondaryColor,
-  );
-  const { cfg, skin, hair, topMain, topShade, bottomMain, shoeMain } = pal;
-  const isBald = cfg.hairStyle === 'bald' || cfg.hairStyle === 'shaved';
-  const O = '#141016';
-
-  const W = 44;
-  const H = 36;
-  const pixels: (string | null)[][] = Array.from({ length: H }, () =>
-    Array<string | null>(W).fill(null),
-  );
-
-  const px = (x: number, y: number, color: string) => {
-    if (x >= 0 && x < W && y >= 0 && y < H) {
-      pixels[y][x] = color;
-    }
-  };
-
-  const rect = (x: number, y: number, w: number, h: number, color: string) => {
-    for (let dy = 0; dy < h; dy += 1) {
-      for (let dx = 0; dx < w; dx += 1) {
-        px(x + dx, y + dy, color);
-      }
-    }
-  };
-
-  // Pitch turf strip at bottom (y=30..34)
-  rect(2, 31, 40, 3, '#0f291e');
-  rect(4, 31, 36, 1, '#10b981');
-
-  if (motion === 'turf_pound') {
-    // =======================================================================
-    // MOTION 1: ON HANDS & KNEES POUNDING THE TURF (엎드려 땅 치며 오열)
-    // =======================================================================
-    // Dark storm cloud & rain drops overhead (y=2..11)
-    rect(12, 2, 16, 4, '#334155');
-    rect(10, 3, 20, 3, '#475569');
-    rect(14, 1, 10, 2, '#64748b');
-    px(13, 8, '#38bdf8');
-    px(13, 9, '#38bdf8');
-    px(19, 7, '#38bdf8');
-    px(19, 8, '#38bdf8');
-    px(25, 8, '#38bdf8');
-    px(25, 9, '#38bdf8');
-
-    // Tear puddle on the turf under face (x=6..15, y=30..32)
-    rect(6, 30, 10, 2, '#38bdf8');
-    rect(8, 30, 6, 1, '#bae6fd');
-
-    // Horizontal torso on all fours (x=17..29, y=20..26)
-    rect(17, 19, 13, 1, O);
-    rect(17, 20, 12, 6, topMain);
-    rect(18, 24, 11, 2, topShade);
-    rect(17, 26, 12, 1, O);
-
-    // Kneeling legs & shoes at right (x=28..38, y=23..31)
-    rect(28, 22, 7, 5, bottomMain);
-    rect(29, 27, 6, 4, bottomMain);
-    rect(28, 30, 6, 1, O);
-    rect(35, 25, 3, 6, shoeMain);
-    rect(35, 24, 3, 1, O);
-
-    // Back supporting arm planted on turf (x=17..19, y=26..31)
-    rect(17, 26, 3, 3, topMain);
-    rect(17, 29, 3, 2, skin.base);
-
-    // Lowered head facing down toward turf (x=7..17, y=17..27)
-    rect(8, 17, 9, 9, skin.base);
-    rect(7, 18, 10, 7, skin.base);
-    rect(8, 16, 9, 1, O);
-    rect(7, 17, 1, 8, O);
-    rect(8, 26, 9, 1, O);
-
-    // Hair / Bald crown / Cap on top-left of lowered head
-    if (isBald) {
-      rect(9, 17, 7, 3, skin.base);
-      rect(10, 18, 2, 1, '#ffffff');
-    } else if (cfg.hairStyle === 'cap') {
-      rect(7, 16, 10, 5, clubPrimaryColor);
-      rect(8, 17, 8, 2, clubSecondaryColor);
-      rect(6, 20, 4, 2, '#141a24');
-    } else {
-      rect(7, 16, 10, 5, hair.base);
-      rect(9, 17, 6, 2, hair.highlight);
-      rect(7, 18, 3, 6, hair.base);
-      if (
-        cfg.hairStyle === 'long_wave' ||
-        cfg.hairStyle === 'ponytail' ||
-        cfg.hairStyle === 'twintail' ||
-        cfg.hairStyle === 'half_up' ||
-        cfg.hairStyle === 'braid' ||
-        cfg.hairStyle === 'long_tied'
-      ) {
-        rect(14, 16, 6, 4, hair.base);
-      }
-    }
-
-    // Crying face & waterfall tears pouring straight into the turf puddle!
-    rect(10, 22, 3, 1, O); // shut crying eye
-    rect(10, 23, 2, 7, '#38bdf8'); // tear stream 1
-    px(11, 25, '#bae6fd');
-    rect(14, 23, 2, 7, '#38bdf8'); // tear stream 2
-    rect(12, 24, 2, 2, '#881337'); // wailing mouth
-
-    // Raised/slamming left arm & fist pounding the ground! (x=3..8, y=22..30)
-    rect(5, 23, 3, 4, topMain);
-    rect(3, 27, 4, 3, skin.base);
-    rect(3, 26, 4, 1, O);
-    rect(3, 30, 4, 1, O);
-
-    // Turf impact shockwaves & flying grass tufts around slamming fist!
-    px(1, 27, '#fbbf24');
-    px(2, 26, '#fde68a');
-    px(1, 29, '#10b981');
-    px(8, 28, '#fbbf24');
-    px(9, 27, '#fde68a');
-    px(2, 24, '#f43f5e');
-    px(3, 23, '#f43f5e');
-  } else if (motion === 'kneel_wail') {
-    // =======================================================================
-    // MOTION 2: KNEELING HEAD-CLUTCH WAIL + SNAPPED TACTIC BOARD (무릎 꿇고 절규)
-    // =======================================================================
-    // Purple gloom lines overhead (x=14..26, y=1..5)
-    rect(14, 1, 1, 4, '#a855f7');
-    rect(18, 2, 1, 4, '#9333ea');
-    rect(22, 1, 1, 4, '#a855f7');
-    rect(26, 2, 1, 4, '#9333ea');
-
-    // Head (x=14..25, y=7..17)
-    rect(14, 7, 12, 10, skin.base);
-    rect(14, 6, 12, 1, O);
-    rect(13, 8, 1, 8, O);
-    rect(26, 8, 1, 8, O);
-    rect(15, 17, 10, 1, O);
-
-    if (isBald) {
-      rect(16, 8, 3, 1, '#ffffff');
-    } else {
-      rect(14, 6, 12, 4, hair.base);
-      rect(16, 7, 8, 1, hair.highlight);
-    }
-
-    // Crying eyes + sideways fountain tears shooting left & right!
-    rect(16, 12, 3, 1, O);
-    rect(21, 12, 3, 1, O);
-    // Fountain tear arcs
-    rect(9, 12, 5, 2, '#38bdf8');
-    rect(7, 14, 3, 4, '#38bdf8');
-    rect(26, 12, 5, 2, '#38bdf8');
-    rect(30, 14, 3, 4, '#38bdf8');
-    // Wailing mouth
-    rect(18, 14, 4, 2, '#881337');
-    rect(18, 14, 4, 1, '#ffffff');
-
-    // Both hands clutching sides of head (x=11..13 & x=26..28, y=9..18)
-    rect(11, 12, 2, 7, topMain);
-    rect(11, 9, 2, 3, skin.base);
-    rect(27, 12, 2, 7, topMain);
-    rect(27, 9, 2, 3, skin.base);
-
-    // Torso (x=14..25, y=18..26)
-    rect(14, 18, 12, 8, topMain);
-    rect(19, 18, 2, 6, clubSecondaryColor);
-
-    // Folded kneeling legs on the turf (x=12..27, y=26..31)
-    rect(12, 26, 16, 4, bottomMain);
-    rect(11, 29, 3, 2, shoeMain);
-    rect(26, 29, 3, 2, shoeMain);
-
-    // Broken tactic board snapped in two on the grass (x=31..41, y=27..31)
-    rect(31, 27, 4, 4, '#e2e8f0');
-    rect(32, 28, 2, 2, '#0f172a');
-    rect(37, 28, 4, 3, '#e2e8f0');
-    rect(38, 29, 2, 1, '#ef4444');
-  } else if (motion === 'flat_soul_out') {
-    // =======================================================================
-    // MOTION 3: LAID FLAT ON BACK ON GRASS + GHOST SOUL FLOATING OUT (영혼 가출)
-    // =======================================================================
-    // Floating translucent white/cyan pixel ghost soul rising above body! (x=18..27, y=2..14)
-    rect(20, 3, 6, 7, '#e0f2fe');
-    rect(19, 5, 8, 5, '#bae6fd');
-    rect(21, 10, 4, 3, '#7dd3fc');
-    px(22, 13, '#7dd3fc');
-    px(23, 15, '#38bdf8');
-    // Soul eyes
-    px(21, 6, '#0f172a');
-    px(24, 6, '#0f172a');
-    rect(22, 8, 2, 1, '#0f172a');
-
-    // Manager lying flat horizontally on back on the pitch (x=6..38, y=22..31)
-    // Head on left (x=6..15, y=21..30)
-    rect(7, 21, 9, 9, skin.base);
-    rect(6, 22, 1, 7, O);
-    rect(7, 20, 9, 1, O);
-    rect(7, 30, 9, 1, O);
-
-    if (isBald) {
-      rect(7, 22, 3, 7, skin.base);
-      px(8, 23, '#ffffff');
-    } else {
-      rect(6, 21, 4, 9, hair.base);
-      rect(7, 20, 6, 2, hair.base);
-    }
-
-    // Dizzy X-eyes & open gasping mouth facing up
-    px(11, 23, O);
-    px(13, 23, O);
-    px(12, 24, O);
-    px(11, 25, O);
-    px(13, 25, O);
-    rect(14, 24, 2, 3, '#881337');
-
-    // Horizontal torso on back (x=16..28, y=23..30)
-    rect(16, 23, 12, 7, topMain);
-    rect(16, 22, 12, 1, O);
-    rect(16, 30, 12, 1, O);
-    // Arms splayed flat
-    rect(18, 28, 8, 2, topShade);
-    rect(25, 28, 2, 2, skin.base);
-
-    // Legs & shoes pointing up at right (x=28..38, y=24..30)
-    rect(28, 24, 7, 6, bottomMain);
-    rect(28, 23, 7, 1, O);
-    rect(35, 22, 3, 8, shoeMain);
-    rect(35, 21, 3, 1, O);
-  } else {
-    // =======================================================================
-    // MOTION 4: OTL FACE-PLANTED ON THE TURF (땅에 얼굴 파묻고 좌절 OTL)
-    // =======================================================================
-    // Despair lightning & dark cloud overhead (x=14..28, y=2..10)
-    rect(15, 2, 12, 4, '#1e1b4b');
-    rect(13, 3, 16, 3, '#312e81');
-    px(20, 7, '#facc15');
-    px(19, 8, '#facc15');
-    px(20, 9, '#facc15');
-    px(19, 10, '#facc15');
-
-    // Face planted flat on the grass (x=7..16, y=23..31)
-    rect(7, 30, 11, 2, '#38bdf8'); // tear puddle
-    rect(8, 23, 8, 7, skin.base);
-    rect(8, 22, 8, 1, O);
-    if (!isBald) {
-      rect(8, 22, 8, 4, hair.base);
-      rect(9, 23, 5, 1, hair.highlight);
-    } else {
-      rect(10, 23, 2, 1, '#ffffff');
-    }
-    // Hands planted flat beside head (x=5..8, y=29..31)
-    rect(5, 29, 3, 2, skin.base);
-
-    // Arched back / torso sloping upward toward hips (x=16..28, y=18..27)
-    rect(16, 20, 6, 7, topMain);
-    rect(21, 18, 8, 8, topMain);
-    rect(16, 19, 6, 1, O);
-    rect(21, 17, 8, 1, O);
-    // Arms reaching down to ground
-    rect(14, 24, 3, 6, topShade);
-
-    // Bent kneeling legs & shoes at right (x=28..37, y=20..31)
-    rect(28, 20, 5, 10, bottomMain);
-    rect(33, 28, 4, 3, shoeMain);
-    rect(28, 30, 9, 1, O);
-  }
-
-  const rects: { x: number; y: number; w: number; fill: string }[] = [];
-  for (let y = 0; y < H; y += 1) {
-    let x = 0;
-    while (x < W) {
-      const col = pixels[y][x];
-      if (!col) {
-        x += 1;
-        continue;
-      }
-      let w = 1;
-      while (x + w < W && pixels[y][x + w] === col) {
-        w += 1;
-      }
-      rects.push({ x, y, w, fill: col });
-      x += w;
-    }
-  }
-
+  const { flat, ...look } = LOSER_LOOK[motion];
+  const { bottomMain } = resolveManagerPalette(avatar, clubPrimaryColor, clubSecondaryColor);
+  const { rects } = getManagerAvatarHiResRects({ avatar, clubPrimaryColor, clubSecondaryColor, ...look });
+  const props = LOSER_PROPS[motion].map(([x, y, w, h, fill], idx) => (
+    <rect key={idx} x={x} y={y} width={w} height={h} fill={fill} />
+  ));
   return (
     <svg
       width={width}
-      height={Math.round((width * H) / W)}
-      viewBox={`0 0 ${W} ${H}`}
+      height={Math.round((width * LOSER_H) / LOSER_W)}
+      viewBox={`0 0 ${LOSER_W} ${LOSER_H}`}
       shapeRendering="crispEdges"
       className="pixel-crisp select-none"
       aria-label="진 감독"
     >
-      {rects.map((r, idx) => (
-        <rect
-          key={idx}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={1}
-          fill={r.fill}
-        />
-      ))}
+      <rect x={2} y={flat ? 34 : LOSER_TURF_Y - 4} width={76} height={flat ? 31 : 12} fill="#0f291e" />
+      <rect x={4} y={flat ? 34 : LOSER_TURF_Y - 4} width={72} height={1} fill="#1f5b43" />
+      {motion === 'otl_faceplant' && props}
+      {!flat && (
+        <>
+          <path d={`M27 ${LOSER_TURF_Y - 5}h26v1h1v7h-1v1h-12v-1h-2v1h-12v-1h-1v-7h1z`} fill="#141016" />
+          <rect x={27} y={LOSER_TURF_Y - 4} width={12} height={7} fill={bottomMain} />
+          <rect x={41} y={LOSER_TURF_Y - 4} width={12} height={7} fill={bottomMain} />
+        </>
+      )}
+      {/* standing art down to the hips, over the folded legs; or the whole man on the grass, head to the left */}
+      <g transform={flat ? 'translate(11 70) rotate(-90)' : `translate(16 ${LOSER_TURF_Y - KNEELING_ROWS})`}>
+        {rects
+          .filter((r) => flat || r.y < KNEELING_ROWS)
+          .map((r, idx) => (
+            <rect key={idx} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
+          ))}
+      </g>
+      {motion !== 'otl_faceplant' && props}
     </svg>
   );
 }
@@ -534,8 +304,8 @@ function ManagerStage({ row, caption, children }: { row: MpRoomPlayerRow; captio
     <figure className="min-w-0 rounded-lg bg-canvas p-2 text-center">
       <div className="flex h-28 items-center justify-center overflow-hidden rounded-md bg-panel">{children}</div>
       <figcaption className="mt-2 space-y-0.5">
-        <strong className="block truncate text-xs font-black text-white">{formatManagerTitle(row.nickname)}</strong>
-        <span className="block truncate text-[11px] text-slate-400">{caption ?? row.club_profile.name}</span>
+        <strong className="block break-keep text-xs font-black leading-tight text-white">{formatManagerTitle(row.nickname)}</strong>
+        <span className="block break-keep text-[11px] leading-tight text-slate-400">{caption ?? row.club_profile.name}</span>
       </figcaption>
     </figure>
   );
@@ -679,7 +449,7 @@ export function MpPostMatchManagerPopup({
                   label={myRow.club_profile.shortName}
                   size={24}
                 />
-                <span className="min-w-0 truncate text-xs font-extrabold text-white">
+                <span className="min-w-0 break-keep text-xs font-extrabold leading-tight text-white">
                   {myRow.club_profile.name}
                 </span>
               </div>
@@ -708,7 +478,7 @@ export function MpPostMatchManagerPopup({
               </div>
 
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate text-xs font-extrabold text-white">
+                <span className="min-w-0 break-keep text-xs font-extrabold leading-tight text-white">
                   {oppRow.club_profile.name}
                 </span>
                 <JerseySvg
@@ -773,7 +543,7 @@ export function MpPostMatchManagerPopup({
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
               <span
-                className={`min-w-0 truncate ${
+                className={`min-w-0 break-keep ${
                   outcome === 'WIN'
                     ? 'text-emerald-300'
                     : outcome === 'LOSS'
@@ -781,7 +551,9 @@ export function MpPostMatchManagerPopup({
                       : 'text-amber-300'
                 }`}
               >
-                {speakerRow.club_profile.name} · {formatManagerTitle(speakerRow.nickname)}
+                {speakerRow.club_profile.name.startsWith(speakerRow.nickname)
+                  ? speakerRow.club_profile.name
+                  : `${speakerRow.club_profile.name} · ${formatManagerTitle(speakerRow.nickname)}`}
               </span>
               <span className="max-w-[55%] shrink-0 truncate text-[11px] text-slate-400 tabular-nums">
                 {seriesSummaryText}

@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import type { Club, PenaltyKickLog } from '../../types/league';
-import { guardClubKitContrast } from './PixelManagerAvatar';
+import { resolveMatchKitColors } from '../../engine/pitchPixelSprites';
+import { resolveShootoutCast, type SquadsByClubId } from '../../engine/playerArtIdentity';
+import { MatchPlayerFigure } from './MatchFigures';
 
 export interface PenaltyShootoutVisualProps {
   homeClub?: Club | null;
@@ -18,6 +20,8 @@ export interface PenaltyShootoutVisualProps {
   variant?: 'compact' | 'broadcast';
   /** v12.88 the strip's title (the domestic cup and the dream match use the same scene) */
   title?: string;
+  /** both squads, starters first: the kicker and the keeper are drawn from them */
+  squads?: SquadsByClubId;
 }
 
 const PK_ANIM_CSS = `
@@ -45,19 +49,19 @@ const PK_ANIM_CSS = `
     opacity: 1;
   }
   100% {
-    transform: translate(calc(var(--pk-dx) + var(--pk-rebound-x)), calc(var(--pk-dy) + var(--pk-rebound-y))) scale(0.64);
-    opacity: 0.72;
+    transform: translate(calc(var(--pk-dx) + var(--pk-rebound-x)), calc(var(--pk-dy) + var(--pk-rebound-y))) scale(0.72);
+    opacity: 1;
   }
 }
 @keyframes uclPkKeeperDive {
   0% {
-    transform: translate(0px, 0px) rotate(0deg);
+    transform: translate(0px, 0px);
   }
   30% {
-    transform: translate(calc(var(--gk-dx) * 0.35), calc(var(--gk-dy) * 0.35)) rotate(calc(var(--gk-rot) * 0.5));
+    transform: translate(calc(var(--gk-dx) * 0.35), calc(var(--gk-dy) * 0.35));
   }
   100% {
-    transform: translate(var(--gk-dx), var(--gk-dy)) rotate(var(--gk-rot));
+    transform: translate(var(--gk-dx), var(--gk-dy));
   }
 }
 @keyframes uclPkNetRipple {
@@ -110,6 +114,12 @@ const ZONE_COORDS: Record<ShotZone, { x: number; y: number; side: -1 | 0 | 1 }> 
   ct: { x: 180, y: 36, side: 0 },
 };
 
+/** a saved or missed ball drops onto the grass just in front of the goal line (y 76) */
+const LOOSE_BALL_Y = 86;
+
+/** the goal line the keeper stands on */
+const KEEPER_FOOT_Y = 76;
+
 const SHOT_ZONES: readonly ShotZone[] = ['tl', 'tr', 'bl', 'br', 'ct'];
 
 const PK_CROWD_PIXELS: ReadonlyArray<{ x: number; y: number; c: string }> = Array.from(
@@ -144,15 +154,14 @@ function resolveKickChoreography(kick: PenaltyKickLog, idx: number) {
     } else {
       gkSide = oppositeDive ? (target.side === -1 ? 1 : -1) : target.side;
     }
-    const gkDx = gkSide * (oppositeDive ? 50 : 28);
-    const gkDy = oppositeDive ? 8 : 11;
-    const gkRot = gkSide * (oppositeDive ? 42 : 24);
+    // his gloves reach 28 ahead of him: 24 keeps them inside the posts, 8 leaves him short of the ball
+    const gkDx = gkSide * (oppositeDive ? 24 : 8);
+    const gkDy = oppositeDive ? -4 : 0;
     return {
       targetX: target.x,
       targetY: target.y,
       gkDx,
       gkDy,
-      gkRot,
       missType: null as 'saved' | 'post' | null,
       reboundX: 0,
       reboundY: 0,
@@ -168,12 +177,11 @@ function resolveKickChoreography(kick: PenaltyKickLog, idx: number) {
     return {
       targetX: postX,
       targetY: postY,
-      gkDx: gkSide * 38,
-      gkDy: 7,
-      gkRot: gkSide * 32,
+      gkDx: gkSide * 24,
+      gkDy: postY < 30 ? -14 : -4,
       missType: 'post' as const,
       reboundX: gkSide * 20,
-      reboundY: -10,
+      reboundY: LOOSE_BALL_Y - postY,
     };
   }
 
@@ -181,16 +189,16 @@ function resolveKickChoreography(kick: PenaltyKickLog, idx: number) {
   const saveZone: ShotZone = zone === 'ct' ? 'br' : zone;
   const st = ZONE_COORDS[saveZone];
   const saveX = st.side < 0 ? 124 : 236;
-  const saveY = st.y > 50 ? 60 : 42;
+  const saveY = st.y > 50 ? 60 : 46;
   return {
     targetX: saveX,
     targetY: saveY,
-    gkDx: st.side * 52,
-    gkDy: st.y > 50 ? 10 : -2,
-    gkRot: st.side * 46,
+    // the gloves (28 ahead of him, 16 above the ground) meet the ball
+    gkDx: st.side * 28,
+    gkDy: saveY + 16 - KEEPER_FOOT_Y,
     missType: 'saved' as const,
     reboundX: st.side * 16,
-    reboundY: 16,
+    reboundY: LOOSE_BALL_Y - saveY,
   };
 }
 
@@ -228,6 +236,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
   inProgress,
   variant = 'compact',
   title = '승부차기',
+  squads,
 }: PenaltyShootoutVisualProps) {
   const isBroadcast = variant === 'broadcast';
   const clampedRevealed = Math.min(kicks.length, Math.max(0, revealedCount));
@@ -247,17 +256,21 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   const activeTeamId = latestKick?.teamId ?? nextKick?.teamId ?? homeTeamId;
   const kickerIsHome = activeTeamId === homeTeamId;
-  const kickerClub = kickerIsHome ? homeClub : awayClub;
-  const keeperClub = kickerIsHome ? awayClub : homeClub;
-
-  const kickerKit = guardClubKitContrast(
-    kickerClub?.primaryColor ?? '#38bdf8',
-    kickerClub?.secondaryColor ?? '#f8fafc',
+  // the shirts of the match itself (the visitors change when the colours clash)
+  const kits = resolveMatchKitColors(
+    homeClub?.primaryColor ?? '#38bdf8',
+    homeClub?.secondaryColor ?? '#f8fafc',
+    awayClub?.primaryColor ?? '#f59e0b',
+    awayClub?.secondaryColor ?? '#0f172a',
   );
-  const keeperKit = guardClubKitContrast(
-    keeperClub?.secondaryColor ?? '#f59e0b',
-    keeperClub?.primaryColor ?? '#0f172a',
-  );
+  const kickerKit = kickerIsHome ? kits.home : kits.away;
+  const keeperKit = kickerIsHome ? kits.away : kits.home;
+  const cast = resolveShootoutCast({
+    squads,
+    kickerName: (latestKick ?? nextKick)?.kickerName,
+    kickerTeamId: activeTeamId,
+    keeperTeamId: kickerIsHome ? awayTeamId : homeTeamId,
+  });
 
   const choreo = latestKick
     ? resolveKickChoreography(latestKick, shownKicks.length - 1)
@@ -268,6 +281,8 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   const spotX = 180;
   const spotY = 114;
+  // the ball is drawn sitting on the spot; it scales around its own centre so it lands on the trail's end
+  const ballCenterY = spotY - 2;
   const winnerClub =
     !inProgress && winnerId
       ? winnerId === homeTeamId
@@ -469,45 +484,24 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             style={
               choreo
                 ? ({
-                    transformOrigin: '180px 64px',
                     '--gk-dx': `${choreo.gkDx}px`,
                     '--gk-dy': `${choreo.gkDy}px`,
-                    '--gk-rot': `${choreo.gkRot}deg`,
                     animation: 'uclPkKeeperDive 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards',
                   } as React.CSSProperties)
                 : undefined
             }
           >
-            {/* Ground shadow */}
-            <rect x={170} y={74} width={20} height={2} fill="#04120b" opacity={0.65} />
-            {/* Head + dark outline */}
-            <rect x={176} y={42} width={8} height={8} fill="#090d13" />
-            <rect x={177} y={43} width={6} height={2} fill="#1e293b" />
-            <rect x={177} y={45} width={6} height={4} fill="#f1c7a4" />
-            <rect x={178} y={46} width={1} height={1} fill="#0f172a" />
-            <rect x={181} y={46} width={1} height={1} fill="#0f172a" />
-            {/* Outstretched arms + luminous pixel gloves */}
-            <rect x={161} y={48} width={13} height={5} fill="#090d13" />
-            <rect x={165} y={49} width={9} height={3} fill={keeperKit.primary} />
-            <rect x={162} y={49} width={3} height={3} fill="#f8fafc" />
-            <rect x={186} y={48} width={13} height={5} fill="#090d13" />
-            <rect x={186} y={49} width={9} height={3} fill={keeperKit.primary} />
-            <rect x={195} y={49} width={3} height={3} fill="#f8fafc" />
-            {/* Torso jersey with contrast outline & collar */}
-            <rect x={173} y={50} width={14} height={14} fill="#090d13" />
-            <rect x={174} y={51} width={12} height={12} fill={keeperKit.primary} />
-            <rect x={174} y={51} width={12} height={2} fill={keeperKit.highlight} opacity={0.55} />
-            <rect x={178} y={51} width={4} height={2} fill={keeperKit.secondary} />
-            <rect x={174} y={61} width={12} height={2} fill={keeperKit.shade} />
-            {/* Shorts & legs */}
-            <rect x={174} y={64} width={12} height={4} fill="#090d13" />
-            <rect x={175} y={64} width={10} height={3} fill="#1e293b" />
-            <rect x={174} y={68} width={4} height={7} fill="#090d13" />
-            <rect x={175} y={68} width={2} height={5} fill="#cbd5e1" />
-            <rect x={175} y={73} width={3} height={2} fill="#0f172a" />
-            <rect x={182} y={68} width={4} height={7} fill="#090d13" />
-            <rect x={183} y={68} width={2} height={5} fill="#cbd5e1" />
-            <rect x={182} y={73} width={3} height={2} fill="#0f172a" />
+            <MatchPlayerFigure
+              x={180}
+              footY={KEEPER_FOOT_Y}
+              player={cast.keeper}
+              kitPrimary={keeperKit.primary}
+              kitSecondary={keeperKit.secondary}
+              action={choreo ? 'gk_dive' : 'gk_ready'}
+              frame={choreo ? 4 : 0}
+              view={choreo ? 0 : 3}
+              flip={choreo ? choreo.gkDx < 0 : false}
+            />
           </g>
 
           {/* Shot Arc Trail + Stepped Pixel Impact Burst */}
@@ -570,8 +564,9 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             style={
               latestKick && choreo
                 ? ({
+                    transformOrigin: `${spotX}px ${ballCenterY}px`,
                     '--pk-dx': `${choreo.targetX - spotX}px`,
-                    '--pk-dy': `${choreo.targetY - spotY}px`,
+                    '--pk-dy': `${choreo.targetY - ballCenterY}px`,
                     '--pk-rebound-x': `${choreo.reboundX}px`,
                     '--pk-rebound-y': `${choreo.reboundY}px`,
                     animation: latestKick.scored
@@ -589,27 +584,18 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             <rect x={spotX - 2} y={spotY - 5} width={2} height={1} fill="#ffffff" />
           </g>
 
-          {/* Detailed 1px-Outlined Foreground Pixel Kicker */}
-          <g>
-            <rect x={150} y={124} width={16} height={2} fill="#04120b" opacity={0.65} />
-            {/* Head */}
-            <rect x={154} y={96} width={8} height={8} fill="#090d13" />
-            <rect x={155} y={97} width={6} height={2} fill="#334155" />
-            <rect x={155} y={99} width={6} height={4} fill="#e8be9e" />
-            {/* Jersey with contrast guard */}
-            <rect x={151} y={104} width={14} height={12} fill="#090d13" />
-            <rect x={152} y={105} width={12} height={10} fill={kickerKit.primary} />
-            <rect x={152} y={105} width={12} height={2} fill={kickerKit.highlight} opacity={0.5} />
-            <rect x={155} y={105} width={6} height={2} fill={kickerKit.secondary} />
-            <rect x={152} y={113} width={12} height={2} fill={kickerKit.shade} />
-            {/* Shorts & Boots */}
-            <rect x={152} y={116} width={12} height={4} fill="#090d13" />
-            <rect x={153} y={116} width={10} height={3} fill={kickerKit.secondary} />
-            <rect x={153} y={120} width={4} height={5} fill="#090d13" />
-            <rect x={154} y={120} width={2} height={3} fill={kickerKit.primary} />
-            <rect x={159} y={120} width={4} height={5} fill="#090d13" />
-            <rect x={160} y={120} width={2} height={3} fill={kickerKit.primary} />
-          </g>
+          {/* The kicker the strip below names, from behind as he faces the goal */}
+          <MatchPlayerFigure
+            x={156}
+            footY={128}
+            player={cast.kicker}
+            kitPrimary={kickerKit.primary}
+            kitSecondary={kickerKit.secondary}
+            kitShorts={kickerKit.shorts}
+            action={latestKick ? 'power_kick' : 'idle'}
+            frame={latestKick ? 5 : 0}
+            view={4}
+          />
 
           {/* Subtle dark frame trim */}
           <rect x={0} y={0} width={360} height={1} fill="#02050a" opacity={0.7} />
@@ -674,7 +660,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                   !kick &&
                   nextKick?.teamId === row.teamId &&
                   idx === row.kicks.length;
-                const dotSize = isBroadcast ? 'h-6 w-6 text-[11px]' : 'h-4 w-4 text-[9px]';
+                const dotSize = isBroadcast ? 'h-6 w-6 text-[11px]' : 'h-4 w-4 text-[11px]';
                 if (kick) {
                   return (
                     <span

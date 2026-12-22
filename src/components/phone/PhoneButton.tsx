@@ -45,7 +45,7 @@ export function PhoneButton({
       {unread > 0 && (
         <span
           key={unread}
-          className="pop-in shrink-0 rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-4 text-white"
+          className="pop-in shrink-0 rounded-full bg-rose-600 px-1.5 text-[11px] font-black leading-4 text-white"
         >
           {unread}
         </span>

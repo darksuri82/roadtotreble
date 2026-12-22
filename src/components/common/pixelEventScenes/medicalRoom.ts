@@ -1,4 +1,4 @@
-import { HEAD_BOWED, HEAD_SIDE, SKIN } from './figures';
+import { HEAD_BOWED, HEAD_SIDE, SKIN, SUBJECT_INKS, SUBJECT_SKIN } from './figures';
 import { box, capsule, join, oval, PixelCanvas, poly } from './pixelCanvas';
 import { scatter } from './sceneTypes';
 import type { SceneArt, SceneLayer } from './sceneTypes';
@@ -147,13 +147,13 @@ function paint(): SceneLayer[] {
   for (const [x, h] of [[52, 8], [64, 10], [78, 8], [94, 10], [108, 9], [126, 9]]) c.rect(x, 89, 2, h - 2, '8').rect(x + 2, 88, 4, h - 2, '6');
   // pillow and player
   c.form(join(oval(20, 82, 9, 5), oval(27, 83, 9, 4.6)), ['7', '6', '6'], { cut: '0', rim: 1, core: 2 });
-  c.form(join(capsule(66, 82, 4.4, 88, 76, 3.8), capsule(88, 76, 3.8, 108, 83, 2.8)), SKIN, CUT);
+  c.form(join(capsule(66, 82, 4.4, 88, 76, 3.8), capsule(88, 76, 3.8, 108, 83, 2.8)), SUBJECT_SKIN, CUT);
   c.form(capsule(106, 82.4, 3.4, 120, 84.5, 2.4), ['7', 'S', 'S'], CUT).form(poly([[119, 78], [123, 78], [124, 87], [119, 87]]), ['8', '7', '6'], CUT);
-  c.form(join(capsule(64, 83.5, 4.2, 92, 84.6, 3.2), capsule(92, 84.6, 3.2, 112, 85, 2.4)), SKIN, CUT);
+  c.form(join(capsule(64, 83.5, 4.2, 92, 84.6, 3.2), capsule(92, 84.6, 3.2, 112, 85, 2.4)), SUBJECT_SKIN, CUT);
   c.form(capsule(110, 85, 3, 124, 85.4, 2.4), ['7', 'S', 'S'], CUT).form(poly([[123, 80], [127, 80], [128, 88], [123, 88]]), ['8', '7', '6'], CUT);
   c.form(poly([[56, 78], [66, 77], [76, 77], [77, 87], [56, 88]]), ['2', '3', '4'], CUT);
   c.form(poly([[34, 77], [40, 75], [58, 77], [59, 88], [36, 88]]), ['p', 'P', '+'], { cut: '0', rim: 1, core: 3 });
-  c.form(join(capsule(40, 80, 3, 50, 86, 2.6), capsule(50, 86, 2.6, 60, 82, 2)), SKIN, CUT).form(capsule(39.5, 79.5, 3.4, 45, 83.5, 3), ['p', 'P', '+'], CUT);
+  c.form(join(capsule(40, 80, 3, 50, 86, 2.6), capsule(50, 86, 2.6, 60, 82, 2)), SUBJECT_SKIN, CUT).form(capsule(39.5, 79.5, 3.4, 45, 83.5, 3), ['p', 'P', '+'], CUT);
   // head lying back: face to the ceiling
   c.art(18, 70, [
     '.....oOO.....'.replace(/O/g, 'O'),
@@ -166,7 +166,7 @@ function paint(): SceneLayer[] {
     '.HHHHnnoonnnn',
     '..HHHHnnnnnnn',
     '...HHH.nnnnn.',
-  ]);
+  ], { inks: SUBJECT_INKS });
   // ice pack, strapped on
   c.form(oval(91, 75, 8.5, 5), ['a', '9', '6'], { cut: '0', rim: 2, core: 2 }).rect(86, 74, 3, 2, '6').rect(92, 76, 3, 1, 'a').rect(89, 70, 3, 10, '7');
   // the physio's hands go over the ice
@@ -186,6 +186,8 @@ export const MEDICAL_ROOM: SceneArt = {
     0: '#081017', 1: '#0f1e28', 2: '#17303b', 3: '#23474f', 4: '#3a6c70', 5: '#72aaa6', 6: '#dfeee8', 7: '#a5bfc2', 8: '#5a737e',
     9: '#6cc3dd', a: '#1c4a66', R: '#d0545a', Y: '#dca955',
     n: '#8a5745', o: '#c98f6e', O: '#ecbd97', H: '#081017', h: '#23474f',
+    // the patient when no player is named
+    u: '#8a5745', v: '#c98f6e', w: '#ecbd97', x: '#081017', z: '#23474f',
   },
   paint,
 };

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import {
   getHexColorLuminance,
-  getManagerAvatarRects,
+  getManagerAvatarHiResRects,
   type PixelManagerAvatarRects,
 } from '../common/PixelManagerAvatar';
 import {
@@ -80,6 +80,16 @@ const STARS: ReadonlyArray<readonly [number, number, string, number]> = [
   [407, 6, '#e2e8f0', 1.1],
 ];
 
+/**
+ * Backing pixels per pitch pixel: the managers are the 48x58 head coach of every other screen, drawn at
+ * half a pitch pixel per dot, so each of their dots still fills one whole canvas pixel.
+ */
+const CANVAS_SCALE = 2;
+const MANAGER_DOT = 1 / CANVAS_SCALE;
+/** the sprite's middle column and the row under its soles */
+const MANAGER_ANCHOR_X = 24;
+const MANAGER_ANCHOR_Y = 57;
+
 function rasterizeAvatarRects(
   data: PixelManagerAvatarRects,
 ): HTMLCanvasElement | null {
@@ -102,7 +112,7 @@ function buildSpritePack(params: {
   clubSecondaryColor: string;
 }): SpritePack | null {
   const normal = rasterizeAvatarRects(
-    getManagerAvatarRects({
+    getManagerAvatarHiResRects({
       avatar: params.avatar,
       clubPrimaryColor: params.clubPrimaryColor,
       clubSecondaryColor: params.clubSecondaryColor,
@@ -111,7 +121,7 @@ function buildSpritePack(params: {
     }),
   );
   const kick = rasterizeAvatarRects(
-    getManagerAvatarRects({
+    getManagerAvatarHiResRects({
       avatar: params.avatar,
       clubPrimaryColor: params.clubPrimaryColor,
       clubSecondaryColor: params.clubSecondaryColor,
@@ -120,7 +130,7 @@ function buildSpritePack(params: {
     }),
   );
   const celebrate = rasterizeAvatarRects(
-    getManagerAvatarRects({
+    getManagerAvatarHiResRects({
       avatar: params.avatar,
       clubPrimaryColor: params.clubPrimaryColor,
       clubSecondaryColor: params.clubSecondaryColor,
@@ -129,7 +139,7 @@ function buildSpritePack(params: {
     }),
   );
   const concede = rasterizeAvatarRects(
-    getManagerAvatarRects({
+    getManagerAvatarHiResRects({
       avatar: params.avatar,
       clubPrimaryColor: params.clubPrimaryColor,
       clubSecondaryColor: params.clubSecondaryColor,
@@ -710,8 +720,8 @@ function drawCharacter(
   if (Math.abs(totalTilt) > 0.01) {
     ctx.rotate(totalTilt);
   }
-  ctx.scale(flipX, 1);
-  ctx.drawImage(sprite, -14, -33);
+  ctx.scale(flipX * MANAGER_DOT, MANAGER_DOT);
+  ctx.drawImage(sprite, -MANAGER_ANCHOR_X, -MANAGER_ANCHOR_Y);
   ctx.restore();
 }
 
@@ -963,6 +973,7 @@ export function TitleMinigameCanvas({
     const { clubPrimaryColor: cPrimary } = metaRef.current;
     const isGoal = world.goalCelebration !== null;
 
+    ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
 
     // 1) Static stadium sky + roof + mowed striped pitch + chalk lines + floodlight towers
@@ -1192,8 +1203,8 @@ export function TitleMinigameCanvas({
     <div className="relative w-full aspect-[280/108] overflow-hidden select-none bg-[#060b14]">
       <canvas
         ref={canvasRef}
-        width={MINIGAME_WIDTH}
-        height={MINIGAME_HEIGHT}
+        width={MINIGAME_WIDTH * CANVAS_SCALE}
+        height={MINIGAME_HEIGHT * CANVAS_SCALE}
         aria-label="1v1 미니 축구 경기장"
         className="pixel-crisp block h-full w-full select-none bg-[#060b14]"
         style={{ imageRendering: 'pixelated' }}

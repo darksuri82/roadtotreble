@@ -782,7 +782,7 @@ export function evaluateCoreAceNfsStatus(params: {
       isCoreAce: true,
       isLockedNfs: false,
       unlockedByPrestige: true,
-      reason: '우리 팀 성적을 보고 협상에 응함 · 주전급을 내줘야 함',
+      reason: '내 팀 성적을 보고 협상에 응함 · 주전급을 내줘야 함',
     };
   }
 
@@ -1631,7 +1631,7 @@ export function evaluateTradePackage(
     allAiOutgoing.filter((p) => p.position === 'GK').length;
   if (postUserGks < 1) {
     return makeBlocked(
-      '우리 팀에 골키퍼가 한 명은 남아야 합니다.',
+      '내 팀에 골키퍼가 한 명은 남아야 합니다.',
       '수석코치: "골키퍼가 없으면 다음 경기를 못 치릅니다."',
     );
   }

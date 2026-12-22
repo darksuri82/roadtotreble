@@ -713,7 +713,7 @@ describe('v12.8.0 Transfer Market Realism & Balance Patch', () => {
     expect(blockedWinter.season!.transferMarket.signedPlayerIds).not.toContain(
       nfsPlayer.id,
     );
-    expect(blockedWinter.season!.transferMarket.lastActionMessage).toContain('NFS');
+    expect(blockedWinter.season!.transferMarket.lastActionMessage).toContain('판매 불가');
 
     // Offseason engine-level NFS block
     let off = handleEnterDynastyOffseason(base, makeSeededRng(606));
@@ -745,7 +745,7 @@ describe('v12.8.0 Transfer Market Realism & Balance Patch', () => {
     expect(blockedOff.dynasty!.offseason!.summerSignedPlayerIds).not.toContain(
       offNfsPlayer.id,
     );
-    expect(blockedOff.dynasty!.offseason!.summerLastMessage).toContain('NFS');
+    expect(blockedOff.dynasty!.offseason!.summerLastMessage).toContain('판매 불가');
 
     // Legacy save hydration compatibility (missing v12.8.0 optional fields)
     const legacySnapshot = structuredClone(winter);

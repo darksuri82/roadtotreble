@@ -79,6 +79,12 @@ import type { OptimisticSettingsSyncController } from '../../services/multiplaye
 import { describeServiceError } from '../../services/serviceErrorText';
 import { createPreSeasonLive } from '../../engine/mpLeagueDraft';
 import { startMpLeagueRoom } from '../../services/mpLeagueService';
+import {
+  loadUnsavedMpResult,
+  formatMpSeries,
+  nextMpSeriesWins,
+  storeUnsavedMpResult,
+} from '../../services/multiplayerResultSave';
 import { useGame } from '../../store/GameContext';
 import type {
   FormationId,
@@ -128,6 +134,7 @@ import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
 import { MpLeagueRoot } from './league/MpLeagueRoot';
+import { useMpReportSave } from './useMpReportSave';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { MpTempoLabel } from './MpOpeningOrdersRow';
@@ -135,6 +142,7 @@ import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
 import { useMpLiveSyncLag } from './useMpLiveSyncLag';
+import { withDistinctClubNames } from '../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
@@ -146,6 +154,20 @@ const MP_CLOSED_GUEST_BREAK_GRACE_MS = 4_000;
 const MP_REMATCH_ACK_WAIT_MS = 45_000;
 /** v12.77 a reloaded screen cannot tell how far behind it is: its 2nd-half orders of a league match close */
 const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 · 후반 지시 마감';
+
+/** "My match report is open": the other manager's rematch waits for this. */
+function buildResultAck(match: MpMatchState, isHost: boolean): MpTacticSubmission {
+  return {
+    phase: 'result_ack',
+    barrierKey: `ack:${match.matchId}`,
+    formation: isHost ? match.hostFormation : match.guestFormation,
+    tactic: isHost ? match.hostTactic : match.guestTactic,
+    starters: (isHost ? match.hostStarters : match.guestStarters) ?? [],
+    bench: (isHost ? match.hostBench : match.guestBench) ?? [],
+    subPlayerIds: [],
+    submittedAt: new Date().toISOString(),
+  };
+}
 
 function buildClubFromLineup(params: {
   id: string;
@@ -420,6 +442,15 @@ export function MultiplayerArena() {
   }, []);
   const lastRemoteMatchPhaseRef = useRef<string | null>(null);
   const transitionGuardRef = useRef<Set<string>>(new Set());
+  const {
+    pending: reportSavePending,
+    failing: reportSaveFailing,
+    start: startReportSave,
+    stop: stopReportSave,
+    retryNow: retryReportSave,
+  } = useMpReportSave((snap) =>
+    setSnapshot((prev) => (prev && prev.room.id === snap.room.id ? snap : prev)),
+  );
   const autoJoinedRef = useRef(false);
   const settingsSyncRef = useRef<OptimisticSettingsSyncController | null>(null);
 
@@ -449,9 +480,30 @@ export function MultiplayerArena() {
       }
       setSnapshot(res.data);
       setSavedReconnectCode(res.data.room.code);
+      // v12.91.1 the page closed before the server had the last result: finish sending it, straight to the report
+      const openMatch = res.data.room.match_state;
+      const unsaved =
+        res.data.room.host_player_id === playerId
+          ? loadUnsavedMpResult(res.data.room.id, openMatch?.matchId)
+          : null;
+      if (unsaved && openMatch?.finalResult && openMatch.phase !== 'finished') {
+        setLocalCommittedMatchId(openMatch.matchId);
+        startReportSave({
+          roomId: res.data.room.id,
+          matchId: openMatch.matchId,
+          playerId,
+          ack: buildResultAck(openMatch, true),
+          finished: {
+            ...openMatch,
+            phase: 'finished',
+            seriesWins: unsaved.seriesWins,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
       clearRoomCodeFromUrl();
     },
-    [playerId, nickname, state.manager.name, state.manager.avatar, state.userClub],
+    [playerId, nickname, state.manager.name, state.manager.avatar, state.userClub, startReportSave],
   );
 
   // Auto-join when opened via invite link (?room=XXXXXX)
@@ -560,18 +612,18 @@ export function MultiplayerArena() {
   }, [activeRoomId, playerId]);
 
   const room = snapshot?.room ?? null;
-  const players = snapshot?.players ?? [];
   const isHost = Boolean(room && room.host_player_id === playerId);
+  const matchRows = useMemo(() => withDistinctClubNames(snapshot?.players ?? []), [snapshot?.players]);
   const hostRow = useMemo(
     () =>
-      players.find((p) => p.player_id === room?.host_player_id) ??
-      players.find((p) => p.seat === 0) ??
+      matchRows.find((p) => p.player_id === room?.host_player_id) ??
+      matchRows.find((p) => p.seat === 0) ??
       null,
-    [players, room?.host_player_id],
+    [matchRows, room?.host_player_id],
   );
   const guestRow = useMemo(
-    () => players.find((p) => p.player_id !== hostRow?.player_id) ?? null,
-    [players, hostRow?.player_id],
+    () => matchRows.find((p) => p.player_id !== hostRow?.player_id) ?? null,
+    [matchRows, hostRow?.player_id],
   );
   const myRow = isHost ? hostRow : guestRow;
   const oppRow = isHost ? guestRow : hostRow;
@@ -1741,6 +1793,8 @@ export function MultiplayerArena() {
 
   const handleLeaveRoom = async () => {
     settingsSyncRef.current?.reset();
+    stopReportSave();
+    storeUnsavedMpResult(null);
     if (room) {
       clearLocalMpDraft(room.code, playerId);
       await leaveRoom(room.id, playerId);
@@ -1759,6 +1813,7 @@ export function MultiplayerArena() {
     if (!room || !isHost) return;
     setBusy(true);
     transitionGuardRef.current.clear();
+    stopReportSave();
     const res = await resetRoomForSameTeamRematch(room.id, room.settings, seriesWins);
     if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
@@ -1772,6 +1827,7 @@ export function MultiplayerArena() {
     setBusy(true);
     transitionGuardRef.current.clear();
     clearLocalMpDraft(room.code, playerId);
+    stopReportSave();
     const res = await startBlindDraft(room.id, room.settings, seriesWins);
     if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
@@ -2196,59 +2252,26 @@ export function MultiplayerArena() {
     if (!room || !matchState?.finalResult) return;
     setLocalCommittedMatchId(matchState.matchId);
     // v12.77 tell the other side this report is open (the host waits for it before a rematch)
-    const ackStarters = (isHost ? matchState.hostStarters : matchState.guestStarters) ?? [];
-    const ackRoomId = room.id;
-    const ackSub: MpTacticSubmission = {
-      phase: 'result_ack',
-      barrierKey: `ack:${matchState.matchId}`,
-      formation: isHost ? matchState.hostFormation : matchState.guestFormation,
-      tactic: isHost ? matchState.hostTactic : matchState.guestTactic,
-      starters: ackStarters,
-      bench: (isHost ? matchState.hostBench : matchState.guestBench) ?? [],
-      subPlayerIds: [],
-      submittedAt: new Date().toISOString(),
-    };
-    // (a lost write is tried again: the host's rematch waits for this ack)
-    const sendAck = (attempt: number) => {
-      void submitTacticBarrier(ackRoomId, playerId, ackSub).then((r) => {
-        if (r.error && attempt < 3) window.setTimeout(() => sendAck(attempt + 1), 1500 * (attempt + 1));
-      });
-    };
-    sendAck(0);
-
+    const ackSub = buildResultAck(matchState, isHost);
     // Host records final series tally and marks room status 'finished' ONCE
+    let finished: MpMatchState | null = null;
     if (isHost && !isMpFinishedStatus(room.status) && matchState.phase !== 'finished') {
       const guardKey = `finish:${matchState.matchId}`;
       if (!transitionGuardRef.current.has(guardKey)) {
         transitionGuardRef.current.add(guardKey);
-        const res = matchState.finalResult;
-        const nextSeries = { ...seriesWins };
-        if (res.extraTime?.penalties) {
-          if (res.extraTime.penalties.winnerTeamId === MP_HOST_TEAM_ID) {
-            nextSeries.host += 1;
-          } else {
-            nextSeries.guest += 1;
-          }
-        } else if (res.homeGoals > res.awayGoals) {
-          nextSeries.host += 1;
-        } else if (res.awayGoals > res.homeGoals) {
-          nextSeries.guest += 1;
-        } else {
-          nextSeries.draws += 1;
-        }
-        void (async () => {
-          await publishMatchState(room.id, 'finished', {
-            ...matchState,
-            phase: 'finished',
-            seriesWins: nextSeries,
-            updatedAt: new Date().toISOString(),
-          });
-          const snap = await fetchRoomSnapshot(room.id);
-          if (snap.data) setSnapshot(snap.data);
-        })();
+        const nextSeries = nextMpSeriesWins(seriesWins, matchState.finalResult);
+        storeUnsavedMpResult({ roomId: room.id, matchId: matchState.matchId, seriesWins: nextSeries });
+        finished = {
+          ...matchState,
+          phase: 'finished',
+          seriesWins: nextSeries,
+          updatedAt: new Date().toISOString(),
+        };
       }
     }
-  }, [room, matchState, isHost, seriesWins, playerId]);
+    // v12.91.1 both writes are sent until the server has them (the host's rematch waits for the ack)
+    startReportSave({ roomId: room.id, matchId: matchState.matchId, playerId, ack: ackSub, finished });
+  }, [room, matchState, isHost, seriesWins, playerId, startReportSave]);
 
   // v12.77 my mid-half order chip (until the host plays it; a too-late one waits for the next break)
   const deferredOrderNote = useCallback(
@@ -2827,9 +2850,9 @@ export function MultiplayerArena() {
                 </div>
               </div>
               {/* v12.77 the opening focus (one at a time; the same chip again clears it) */}
-              <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
+              <div className="flex flex-col gap-1.5 rounded-md bg-canvas px-2.5 py-1.5 sm:flex-row sm:items-center">
                 <span className="shrink-0 text-[11px] font-bold text-slate-400">시작 지시</span>
-                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+                <div className="grid w-full min-w-0 grid-cols-5 gap-1 sm:w-auto sm:flex-1" role="group" aria-label="경기 시작 지시">
                   {LIVE_FOCUS_UI.map((opt) => {
                     const active = myTouchlineDirectives.focus === opt.id;
                     return (
@@ -2853,7 +2876,7 @@ export function MultiplayerArena() {
                         } ${myLocked ? '' : 'cursor-pointer'}`}
                       >
                         <LiveFocusGlyph focus={opt.id} dir={isHost ? 1 : -1} />
-                        <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                        <span className="whitespace-nowrap text-[10.5px] font-bold leading-none">{opt.label}</span>
                       </button>
                     );
                   })}
@@ -3027,10 +3050,12 @@ export function MultiplayerArena() {
     // v12.77 the host's rematch resets the room: it waits until the guest has opened his report too
     // (or has dropped out), so a guest still watching his broadcast is never cut off
     const rematchReady = oppResultAcked || !opponentOnline || rematchWaitExpiredId === currentMatchId;
+    // The host still owes the server this result: no rematch until it is in
+    const resultRecorded = matchState?.phase === 'finished';
+    const resultUnsaved = isHost && Boolean(reportSavePending?.finished);
     const showPostMatchPopup = dismissedPostMatchPopupId !== currentMatchId;
-    const seriesSummaryText = `전적 ${hostRow.nickname} ${seriesWins.host}승 · ${
-      seriesWins.draws > 0 ? `${seriesWins.draws}무 · ` : ''
-    }${guestRow.nickname} ${seriesWins.guest}승`;
+    const shownSeries = resultRecorded ? seriesWins : nextMpSeriesWins(seriesWins, finalResult);
+    const seriesSummaryText = formatMpSeries(shownSeries, hostRow.nickname, guestRow.nickname, isHost);
 
     return (
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
@@ -3094,7 +3119,7 @@ export function MultiplayerArena() {
             </button>
             {isHost ? (
               <>
-                {!rematchReady && (
+                {!rematchReady && !resultUnsaved && (
                   <span className="inline-flex min-h-9 items-center gap-1.5 px-1 text-[11px] font-bold text-slate-400 whitespace-nowrap">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
                     {oppRow.nickname} 리포트 확인 중
@@ -3103,7 +3128,7 @@ export function MultiplayerArena() {
                 <button
                   id="mp-rematch-draft-btn"
                   type="button"
-                  disabled={busy || !rematchReady}
+                  disabled={busy || !rematchReady || resultUnsaved}
                   onClick={handleNewDraftRematch}
                   className="btn-ghost border-amber-400/45 text-amber-200 hover:bg-amber-500/10 px-4 py-2.5 text-xs whitespace-nowrap disabled:opacity-50"
                 >
@@ -3113,7 +3138,7 @@ export function MultiplayerArena() {
                 <button
                   id="mp-rematch-same-btn"
                   type="button"
-                  disabled={busy || !rematchReady}
+                  disabled={busy || !rematchReady || resultUnsaved}
                   onClick={handleSameTeamRematch}
                   className="btn-primary px-4 py-2.5 text-xs whitespace-nowrap"
                 >
@@ -3124,7 +3149,13 @@ export function MultiplayerArena() {
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold text-slate-400 whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                {opponentOnline ? '방장이 재대결을 고르는 중' : '방장 연결 끊김 · 재접속 대기'}
+                {!opponentOnline
+                  ? '방장 연결 끊김 · 재접속 대기'
+                  : resultRecorded
+                    ? '방장이 재대결을 고르는 중'
+                    : oppResultAcked
+                      ? '방장이 결과를 저장하는 중'
+                      : '방장이 아직 경기를 보는 중'}
               </span>
             )}
             <TwoTapConfirmButton
@@ -3142,6 +3173,28 @@ export function MultiplayerArena() {
         {errorMsg && (
           <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
             {errorMsg}
+          </div>
+        )}
+
+        {reportSaveFailing && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-200"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-keep">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              {resultUnsaved
+                ? '결과를 저장하지 못했습니다. 다시 보내는 중입니다.'
+                : '리포트를 연 것을 상대에게 알리지 못했습니다. 다시 보내는 중입니다.'}
+            </span>
+            <button
+              id="mp-resend-result-btn"
+              type="button"
+              onClick={retryReportSave}
+              className="btn-ghost min-h-9 shrink-0 border-amber-400/45 px-3 text-xs text-amber-200"
+            >
+              다시 보내기
+            </button>
           </div>
         )}
 

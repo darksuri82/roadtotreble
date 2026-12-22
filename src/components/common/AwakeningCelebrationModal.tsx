@@ -8,16 +8,14 @@ import { PixelPlayerSpriteSvg } from './PixelPlayerSpriteSvg';
 
 interface AwakeningCelebrationModalProps {
   alert: AwakeningAlertItem;
+  /** the match it happened in, e.g. '코파 이탈리아 8강' */
+  stageLabel: string;
+  /** false in story mode: the campaign is one season, so nothing carries on after it */
+  carriesOver?: boolean;
   onDismiss: () => void;
   /** v12.70 his club's kit (only its shape shows in the backlit figure; falls back to a neutral kit) */
   club?: Pick<UserClubProfile, 'primaryColor' | 'secondaryColor'> | null;
 }
-
-const COMP_LABELS = {
-  league: '리그',
-  cup: '자국 컵',
-  ucl: 'UCL',
-} as const;
 
 const AWAKENING_STEPS = [
   { label: '훈련', status: '완료', Icon: Check },
@@ -42,6 +40,8 @@ const RISING_EMBERS: ReadonlyArray<{
 
 export function AwakeningCelebrationModal({
   alert,
+  stageLabel,
+  carriesOver = true,
   onDismiss,
   club = null,
 }: AwakeningCelebrationModalProps) {
@@ -145,6 +145,8 @@ export function AwakeningCelebrationModal({
               playerId={alert.playerId}
               nationalityCode={alert.nationalityCode}
               position={alert.position}
+              mainPosition={alert.mainPosition}
+              age={alert.age}
               kitPrimary={club?.primaryColor ?? '#9f1239'}
               kitSecondary={club?.secondaryColor ?? '#f8fafc'}
               action="idle"
@@ -165,7 +167,7 @@ export function AwakeningCelebrationModal({
                   {isJackpot ? '대각성' : '각성'}
                 </span>
                 <span className="text-[10.5px] font-semibold tabular-nums text-slate-300 whitespace-nowrap">
-                  {COMP_LABELS[alert.competition]} {alert.round}R
+                  {stageLabel}
                 </span>
               </div>
               <h3 className="modal-title modal-title--crimson mt-1.5 truncate text-base sm:text-lg">
@@ -195,7 +197,9 @@ export function AwakeningCelebrationModal({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className="hud-chip">{alert.mainPosition ?? alert.position}</span>
-                <span className="text-[10.5px] text-slate-400 break-keep">시즌이 끝나도 유지</span>
+                {carriesOver && (
+                  <span className="text-[10.5px] text-slate-400 break-keep">시즌이 끝나도 유지</span>
+                )}
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 tabular-nums">
                 <span className="text-lg sm:text-xl font-black text-slate-400">

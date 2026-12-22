@@ -1183,14 +1183,16 @@ function buildOutdoorSceneMap(
       if (tx <= 20) {
         const light = Math.floor(tx / 2) % 2 === 0;
         let tile: GroundTileId = light ? 'grass_light' : 'grass_dark';
-        if (tx === 3 && ty === 6) tile = 'grass_line_tl';
-        else if (tx === 18 && ty === 6) tile = 'grass_line_tr';
-        else if (tx === 3 && ty === 17) tile = 'grass_line_bl';
-        else if (tx === 18 && ty === 17) tile = 'grass_line_br';
+        if (tx === 3 && ty === 6) tile = 'grass_goal_tl';
+        else if (tx === 18 && ty === 6) tile = 'grass_goal_tr';
+        else if (tx === 3 && ty === 17) tile = 'grass_goal_bl';
+        else if (tx === 18 && ty === 17) tile = 'grass_goal_br';
+        else if (tx === 10 && ty === 6) tile = 'grass_line_t_top';
+        else if (tx === 10 && ty === 17) tile = 'grass_line_t_bottom';
         else if ((ty === 6 || ty === 17) && tx > 3 && tx < 18)
           tile = 'grass_line_h';
         else if ((tx === 3 || tx === 18) && ty > 6 && ty < 17)
-          tile = 'grass_line_v';
+          tile = tx === 3 ? 'grass_goal_v_l' : 'grass_goal_v_r';
         else if (tx === 10 && ty > 6 && ty < 17)
           tile = ty === 11 ? 'grass_spot' : 'grass_line_v';
         setTile(tx, ty, tile, false);
@@ -1198,13 +1200,13 @@ function buildOutdoorSceneMap(
         const light = Math.floor((tx - 22) / 2) % 2 === 0;
         let tile: GroundTileId = light ? 'academy_light' : 'academy_dark';
         if (tx === 23 && ty === 7) tile = 'grass_line_tl';
-        else if (tx === 36 && ty === 7) tile = 'grass_line_tr';
+        else if (tx === 36 && ty === 7) tile = 'grass_goal_tr';
         else if (tx === 23 && ty === 17) tile = 'grass_line_bl';
-        else if (tx === 36 && ty === 17) tile = 'grass_line_br';
+        else if (tx === 36 && ty === 17) tile = 'grass_goal_br';
         else if ((ty === 7 || ty === 17) && tx > 23 && tx < 36)
           tile = 'grass_line_h';
         else if ((tx === 23 || tx === 36) && ty > 7 && ty < 17)
-          tile = 'grass_line_v';
+          tile = tx === 23 ? 'grass_line_v' : 'grass_goal_v_r';
         setTile(tx, ty, tile, false);
       }
     }
@@ -1472,6 +1474,14 @@ export function buildClubhouseCampusMap(
   const bundle = buildClubhouseSceneBundle();
   return sceneId === 'outdoor' ? bundle.outdoor : bundle.indoor;
 }
+
+/** Where the door of each room leads: the same place as the sign over it. */
+export const CLUBHOUSE_ZONE_DOORS: Record<ClubhouseZoneId, { to: ClubhouseZoneId; label: string }> = {
+  office: { to: 'pitch', label: '야외 훈련장으로' },
+  locker: { to: 'academy', label: '유스 구장으로' },
+  pitch: { to: 'office', label: '본관 감독실로' },
+  academy: { to: 'locker', label: '본관 라커룸으로' },
+};
 
 export function getZoneAtTile(
   map: ClubhouseMapData,
@@ -1779,8 +1789,8 @@ export function generateNpcDialogueForPlayer(params: {
     const hasRealGrowth = currentRound >= 3 && devProg >= 1.4;
     const roleText = assignedRoleLabel
       ? fam >= 75
-        ? `'${assignedRoleLabel}' 역할은 이제 몸에 익었습니다(익숙도 ${fam}%). 어디에 서야 할지 고민이 줄었어요.`
-        : `'${assignedRoleLabel}' 역할은 아직 익히는 중입니다(익숙도 ${fam}%). 움직임부터 하나씩 맞춰 보고 있어요.`
+        ? `'${assignedRoleLabel}' 역할은 이제 몸에 익었습니다(호흡 ${fam}%). 어디에 서야 할지 고민이 줄었어요.`
+        : `'${assignedRoleLabel}' 역할은 아직 익히는 중입니다(호흡 ${fam}%). 움직임부터 하나씩 맞춰 보고 있어요.`
       : hasRealGrowth
         ? `따로 훈련한 보람이 있습니다. ${mainPos} 자리에서 판단이 조금 빨라졌어요.`
         : `집중 육성에 뽑아 주셔서 감사합니다. ${mainPos} 기본기랑 ${strength.label}부터 해 보겠습니다.`;
@@ -1827,7 +1837,7 @@ export function generateNpcDialogueForPlayer(params: {
       npcId: `npc_${player.id}`,
       playerId: player.id,
       hasExclamation,
-      moodTag: '사기 저하 · 면담 필요',
+      moodTag: '사기가 낮음 · 면담 필요',
       headline: `${player.name} · 라커룸`,
       lines: [
         '요즘 제 플레이가 마음에 안 들어서 좀 답답했습니다.',
@@ -2261,6 +2271,14 @@ export function createClubhouseWorld(state: GameState): ClubhouseWorld {
     weather: atm.weather,
     timeOfDay: atm.timeOfDay,
   };
+}
+
+/**
+ * Where a door sign hangs. Outside it is over the door, inside it is on the door itself: never on the
+ * walkway in front of it, which is where the manager arrives and stands.
+ */
+export function getPortalLabelWorldY(portal: Pick<ClubhousePortal, 'centerTy' | 'arrow'>): number {
+  return Math.round((portal.centerTy + (portal.arrow === 'down' ? 0.7 : -1.05)) * CLUBHOUSE_TILE_SIZE);
 }
 
 /** Transitions the active scene cleanly through a portal (`indoor <-> outdoor`). */

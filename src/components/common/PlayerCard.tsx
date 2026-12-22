@@ -177,7 +177,7 @@ export function PlayerCard({
               <span className={`font-display text-xl font-bold leading-none ${style.ovrText}`}>
                 {hasPenalty && fit ? fit.effectiveOvr : player.ovr}
               </span>
-              <span className="mt-1 truncate max-w-[50px] text-[9px] font-bold tracking-wide text-slate-400">
+              <span className="mt-1 whitespace-nowrap text-[11px] font-bold tracking-tighter text-slate-400">
                 {mainPosText}
               </span>
             </div>
@@ -189,14 +189,14 @@ export function PlayerCard({
                 {player.isLoanedIn && (
                   <span
                     title={`6개월 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 팔 수 없음 · 시즌이 끝나면 복귀`}
-                    className="rounded border border-sky-400/50 bg-sky-500/20 px-1 py-px text-[9px] font-black text-sky-200 leading-none shrink-0 whitespace-nowrap"
+                    className="rounded border border-sky-400/50 bg-sky-500/20 px-1 py-px text-[11px] font-black text-sky-200 leading-none shrink-0 whitespace-nowrap"
                   >
                     임대
                   </span>
                 )}
                 {isLegend && eraMeta && (
                   <span
-                    className={`rounded px-1 py-px text-[9px] font-black leading-none shrink-0 ${eraMeta.inlineChipClass}`}
+                    className={`rounded px-1 py-px text-[11px] font-black leading-none shrink-0 ${eraMeta.inlineChipClass}`}
                   >
                     {classicBadgeText}
                   </span>
@@ -228,7 +228,7 @@ export function PlayerCard({
                 )}
                 {ovrBr.moraleBonus !== 0 && (
                   <span
-                    className={`rounded px-1 py-0.5 text-[9px] font-black leading-none ${
+                    className={`rounded px-1 py-0.5 text-[11px] font-black leading-none ${
                       ovrBr.moraleBonus > 0
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-sky-500/20 text-sky-300'
@@ -240,7 +240,7 @@ export function PlayerCard({
                   </span>
                 )}
                 {ovrBr.injuryPenalty < 0 && (
-                  <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1 py-0.5 text-[9px] font-black text-rose-200 leading-none">
+                  <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1 py-0.5 text-[11px] font-black text-rose-200 leading-none">
                     {ovrBr.isUnavailableInjured
                       ? '결장'
                       : ovrBr.injuryPenalty}
@@ -258,7 +258,7 @@ export function PlayerCard({
                 </span>
                 <GeneratedPlayerChip player={player} />
                 {player.secondaryPositions.length > 0 && (
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[11px] text-slate-500">
                     · 부 {player.secondaryPositions.slice(0, 2).join('/')}
                   </span>
                 )}
@@ -270,19 +270,19 @@ export function PlayerCard({
             {mgrSynergy.isMatch && (
               <span
                 title={mgrSynergy.reason}
-                className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 border border-amber-400/45 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-200"
+                className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 border border-amber-400/45 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-200"
               >
                 <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
                 감독 궁합
               </span>
             )}
             {hasPenalty && fit && (
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${penaltyBadgeColor}`}>
+              <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${penaltyBadgeColor}`}>
                 {fit.penalty}
               </span>
             )}
             {player.playstyles[0] && (
-              <span className="rounded bg-panel/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+              <span className="rounded bg-panel/90 px-1.5 py-0.5 text-[11px] font-medium text-slate-300">
                 {PLAYSTYLES[player.playstyles[0]]?.shortName ?? player.playstyles[0]}
               </span>
             )}
@@ -324,39 +324,39 @@ export function PlayerCard({
         )}
 
         {/* Row 1: OVR + Penalty + Position + Cost / Tier */}
-        <div className="relative z-10 flex items-center justify-between gap-1">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-1">
           <div className="flex items-center gap-1 min-w-0 tabular-nums">
             <span className={`font-display text-lg font-bold leading-none ${isAwakened ? 'text-rose-200' : style.ovrText}`}>
               {player.ovr}
             </span>
             {hasPenalty && fit && (
-              <span className={`rounded px-1 py-px text-[9px] font-bold leading-none ${penaltyBadgeColor}`}>
+              <span className={`rounded px-1 py-px text-[11px] font-bold leading-none ${penaltyBadgeColor}`}>
                 {fit.penalty}
               </span>
             )}
             <span
-              className={`truncate rounded px-1 py-px text-[9px] font-bold leading-none ${style.posBadge}`}
+              className={`truncate rounded px-1 py-px text-[11px] font-bold leading-none ${style.posBadge}`}
             >
               {mainPosText}
             </span>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="ml-auto flex items-center gap-1 shrink-0">
             {typeof draftCostM === 'number' && (
               <span
-                className="rounded border border-amber-400/30 bg-amber-500/12 px-1 py-px text-[8.5px] font-black tabular-nums text-amber-200 whitespace-nowrap"
+                className="rounded border border-amber-400/30 bg-amber-500/12 px-1 py-px text-[11px] font-black tabular-nums text-amber-200 whitespace-nowrap"
                 title={`드래프트 예산 €${draftCostM}M`}
               >
                 €{draftCostM}M
               </span>
             )}
             {isAwakened && player.awakening ? (
-              <span className="inline-flex items-center gap-0.5 rounded-md border border-rose-400/50 bg-rose-500/20 px-1.5 py-px text-[8.5px] font-black text-rose-200 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 rounded-md border border-rose-400/50 bg-rose-500/20 px-1.5 py-px text-[11px] font-black text-rose-200 whitespace-nowrap">
                 <Flame className="w-2.5 h-2.5 text-orange-300" />
                 각성+{player.awakening.ovrGain}
               </span>
             ) : isLegend || isSuperstar ? (
               <span
-                className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-[8.5px] shrink-0 ${style.badge}`}
+                className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-[11px] shrink-0 ${style.badge}`}
               >
                 {isLegend ? (
                   <>
@@ -371,7 +371,7 @@ export function PlayerCard({
                 )}
               </span>
             ) : (
-              <span className={`rounded px-1 py-px text-[8.5px] font-semibold shrink-0 ${style.badge}`}>
+              <span className={`rounded px-1 py-px text-[11px] font-semibold shrink-0 ${style.badge}`}>
                 {TIER_LABELS[tier]}
               </span>
             )}
@@ -380,27 +380,27 @@ export function PlayerCard({
 
         {/* Row 2: Flag + Name + Compact Playstyles/Manager Synergy/Restrained Awakening Hint */}
         <div className="relative z-10 space-y-1 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1 min-w-0">
             <CountryFlagSvg
               code={player.nationalityCode}
               nationality={player.nationality}
               size="xs"
             />
             <h3
-              className="min-w-0 line-clamp-2 break-keep text-xs font-bold text-slate-100 group-hover:text-white leading-tight"
+              className="min-w-0 max-w-[calc(100%-1.5rem)] line-clamp-2 break-keep text-xs font-bold text-slate-100 group-hover:text-white leading-tight"
               title={player.name}
             >
               {player.name}
             </h3>
             {isLegend && player.classicSeasonTag && (
-              <span className="shrink-0 text-[8.5px] font-bold text-slate-400 tabular-nums">
+              <span className="shrink-0 text-[11px] font-bold text-slate-400 tabular-nums">
                 '{player.classicSeasonTag.slice(-2)}
               </span>
             )}
             {mgrSynergy.isMatch && (
               <span
                 title={mgrSynergy.reason}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-400/18 px-1 py-px text-[8.5px] font-extrabold text-amber-200 leading-none whitespace-nowrap"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-400/18 px-1 py-px text-[11px] font-extrabold text-amber-200 leading-none whitespace-nowrap"
               >
                 <Star className="w-2 h-2 fill-amber-300 text-amber-300 shrink-0" />
                 궁합+1
@@ -409,7 +409,7 @@ export function PlayerCard({
             {typeof expectedLinkCount === 'number' && expectedLinkCount > 0 && (
               <span
                 title={`이 자리에 놓으면 연결 ${expectedLinkCount}선${expectedLinkCount >= 8 ? ' (시너지 +3)' : expectedLinkCount >= 4 ? ' (시너지 +2)' : expectedLinkCount >= 2 ? ' (시너지 +1)' : ''}`}
-                className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8.5px] font-extrabold leading-none tabular-nums ${
+                className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[11px] font-extrabold leading-none tabular-nums ${
                   expectedLinkCount >= 2
                     ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
                     : 'border-line-strong bg-panel/90 text-slate-300'
@@ -422,7 +422,7 @@ export function PlayerCard({
             {awakeningHint && !isLegend && !isAwakened && (
               <span
                 title={awakeningHint.tooltip}
-                className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8px] font-extrabold leading-none whitespace-nowrap ${
+                className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[11px] font-extrabold leading-none whitespace-nowrap ${
                   awakeningHint.level === 'high'
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
                     : 'border-line-strong bg-panel/85 text-rose-300/85'
@@ -439,7 +439,7 @@ export function PlayerCard({
               return (
                 <span
                   key={ps}
-                  className={`truncate rounded px-1 py-px text-[8.5px] font-semibold leading-tight ${
+                  className={`truncate rounded px-1 py-px text-[11px] font-semibold leading-tight ${
                     isMatchedStyle
                       ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
                       : 'bg-panel/90 text-emerald-300/85'
@@ -454,7 +454,7 @@ export function PlayerCard({
 
         {/* Row 3: Inline A/M/D + Compact Action/Lock */}
         <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-line pt-1 tabular-nums">
-          <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
             <span>
               A<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
             </span>
@@ -467,13 +467,13 @@ export function PlayerCard({
           </div>
 
           {lockedBadgeLabel ? (
-            <span className="inline-flex max-w-[92px] items-center gap-0.5 rounded border border-line-strong bg-canvas/90 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-400">
+            <span className="inline-flex max-w-[92px] items-center gap-0.5 rounded border border-line-strong bg-canvas/90 px-1.5 py-0.5 text-[11px] font-extrabold text-slate-400">
               <Lock className="w-2.5 h-2.5 shrink-0" />
               <span className="truncate">{lockedBadgeLabel}</span>
             </span>
           ) : onConfirmAction && selected ? (
             disableConfirmAction ? (
-              <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">
+              <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 text-[11px] font-bold text-slate-400">
                 대기
               </span>
             ) : (
@@ -493,7 +493,7 @@ export function PlayerCard({
               </button>
             )
           ) : (
-            <span className="text-[9px] font-semibold text-slate-500 group-hover:text-emerald-300 shrink-0">
+            <span className="text-[11px] font-semibold text-slate-500 group-hover:text-emerald-300 shrink-0">
               {selected ? '선택됨' : '미리보기'}
             </span>
           )}
@@ -541,13 +541,13 @@ export function PlayerCard({
               {player.ovr}
             </span>
             {hasPenalty && fit && (
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${penaltyBadgeColor}`}>
+              <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${penaltyBadgeColor}`}>
                 → {fit.effectiveOvr} ({fit.penalty})
               </span>
             )}
             {ovrBr.moraleBonus !== 0 && (
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
+                className={`rounded px-1.5 py-0.5 text-[11px] font-black ${
                   ovrBr.moraleBonus > 0
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                     : 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
@@ -557,19 +557,19 @@ export function PlayerCard({
               </span>
             )}
             {ovrBr.injuryPenalty < 0 && (
-              <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+              <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1.5 py-0.5 text-[11px] font-black text-rose-200">
                 부상 {ovrBr.isUnavailableInjured ? '결장' : ovrBr.injuryPenalty}
               </span>
             )}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <span
-              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${style.posBadge}`}
+              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${style.posBadge}`}
             >
               {mainPosText}
             </span>
             {player.secondaryPositions.length > 0 && (
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 부 {player.secondaryPositions.slice(0, 2).join('/')}
               </span>
             )}
@@ -578,13 +578,13 @@ export function PlayerCard({
 
         <div className="flex flex-col items-end gap-1 shrink-0">
           {isAwakened && player.awakening ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[11px] font-black text-rose-200 whitespace-nowrap">
               <Flame className="w-3 h-3 text-orange-300" />
               각성 +{player.awakening.ovrGain}
             </span>
           ) : (isLegend || isSuperstar) ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] shrink-0 ${style.badge}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] shrink-0 ${style.badge}`}
             >
               {isLegend ? (
                 <>
@@ -599,12 +599,12 @@ export function PlayerCard({
               )}
             </span>
           ) : (
-            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${style.badge}`}>
+            <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${style.badge}`}>
               {TIER_LABELS[tier]}
             </span>
           )}
           {typeof draftCostM === 'number' && (
-            <span className="rounded border border-amber-400/30 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-amber-200 whitespace-nowrap">
+            <span className="rounded border border-amber-400/30 bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-amber-200 whitespace-nowrap">
               €{draftCostM}M
             </span>
           )}
@@ -652,7 +652,7 @@ export function PlayerCard({
             {isLegend ? classicSubtitle : player.club}
           </span>
           {!isLegend && (
-            <span className="text-[10px] text-slate-500 shrink-0">
+            <span className="text-[11px] text-slate-500 shrink-0">
               ({LEAGUE_LABELS[player.leagueId]})
             </span>
           )}
@@ -664,7 +664,7 @@ export function PlayerCard({
         {mgrSynergy.isMatch && (
           <span
             title={mgrSynergy.reason}
-            className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200"
+            className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-400/15 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-200"
           >
             <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
             감독 궁합 +1
@@ -673,7 +673,7 @@ export function PlayerCard({
         {awakeningHint && !isLegend && !isAwakened && (
           <span
             title={awakeningHint.tooltip}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-extrabold ${
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-extrabold ${
               awakeningHint.level === 'high'
                 ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
                 : 'border-line-strong bg-panel/85 text-rose-300/85'
@@ -688,7 +688,7 @@ export function PlayerCard({
           return (
             <span
               key={ps}
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+              className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                 isMatchedStyle
                   ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
                   : 'bg-panel/90 text-emerald-300/90'
@@ -703,15 +703,15 @@ export function PlayerCard({
       {/* Clean Compact ATT / MID / DEF */}
       <div className="relative z-10 grid grid-cols-3 gap-1.5 border-t border-line pt-2 text-center">
         <div>
-          <div className="text-[9px] text-slate-500">ATT</div>
+          <div className="text-[11px] text-slate-500">ATT</div>
           <div className="font-display text-sm font-bold text-slate-200">{player.att}</div>
         </div>
         <div>
-          <div className="text-[9px] text-slate-500">MID</div>
+          <div className="text-[11px] text-slate-500">MID</div>
           <div className="font-display text-sm font-bold text-slate-200">{player.mid}</div>
         </div>
         <div>
-          <div className="text-[9px] text-slate-500">DEF</div>
+          <div className="text-[11px] text-slate-500">DEF</div>
           <div className="font-display text-sm font-bold text-slate-200">{player.def}</div>
         </div>
       </div>

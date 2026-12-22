@@ -77,9 +77,9 @@ export function PhoneClubTab() {
           </div>
           {started && (
             <p className="text-xs text-slate-400 tabular-nums break-keep">
-              지금 순위로 끝나면 지원금{' '}
+              이 순위로 끝나면 이사회 지원금{' '}
               <strong className="text-white">€{review.grantM}M</strong>
-              <span className="text-slate-500"> (기본 €{CLUB_TIER_PROFILES[tier].boardGrantM}M)</span>
+              <span className="text-slate-500"> (목표 순위면 €{CLUB_TIER_PROFILES[tier].boardGrantM}M)</span>
             </p>
           )}
         </section>

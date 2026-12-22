@@ -5,19 +5,31 @@ import { HISTORICAL_BENCHMARK_TEAMS } from '../../data/historicalTeams';
 import { getPhilosophyTargetSummary } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
+  AI_ACE_MARK_MIN_OVR,
   FOCAL_STREAK_READ_MIN_OVR,
   FOCAL_STREAK_READ_THRESHOLD,
 } from '../../engine/aiPlayerTacticsEngine';
 import {
   COMPLEMENTARY_STYLE_PAIRS,
   ELITE_PAIR_MIN_OVR,
+  HOMEGROWN_MENTOR_MIN_AGE,
+  HOMEGROWN_MENTOR_MIN_OVR,
 } from '../../engine/chemistryEngine';
 import { ALL_CLUBS_WITH_LEAGUE } from '../../engine/dataLoader';
 import {
   BOTTLENECK_THRESHOLD,
+  DEFENSIVE_FOCAL_STAMINA_MULT,
+  FOCAL_POINT_STAMINA_MULT,
   PLAYSTYLE_AFFINITY_BONUS,
   PLAYSTYLE_CONFLICT_PENALTY,
 } from '../../engine/playerRoleTacticsEngine';
+import {
+  ROLE_DEV_MAX_ELIGIBLE_AGE,
+  ROLE_DEV_MAX_ELIGIBLE_OVR,
+  ROLE_DEV_SEASON_STAT_CAP,
+  ROLE_MASTERY_MIN_AVG_RATING,
+  ROLE_MASTERY_MIN_MATCHES,
+} from '../../engine/roleDevelopmentEngine';
 import { ZONE_OPP_XG_PENALTY_MAX, ZONE_XG_BONUS_MAX } from '../../engine/unifiedTacticsEngine';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -38,6 +50,9 @@ const TACTICS_GUIDE_TABS: readonly TacticsGuideTab[] = [
   'condition',
   'attributes',
 ];
+
+/** 1.15 -> 15 */
+const extraPct = (mult: number) => Math.round((mult - 1) * 100);
 
 interface TacticsGuideModalProps {
   open: boolean;
@@ -107,7 +122,7 @@ function TacticsGuideModalInner({
             <button
               type="button"
               onClick={() => setActiveTab('tactics')}
-              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'tactics'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -122,7 +137,7 @@ function TacticsGuideModalInner({
             <button
               type="button"
               onClick={() => setActiveTab('condition')}
-              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'condition'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -137,7 +152,7 @@ function TacticsGuideModalInner({
             <button
               type="button"
               onClick={() => setActiveTab('attributes')}
-              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'attributes'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -172,7 +187,7 @@ function TacticsGuideModalInner({
                     그만큼 덜 통합니다.
                   </GuideRule>
                   <GuideRule name="다섯 구역 싸움">
-                    중원, 측면, 뒷공간, 박스, 압박 다섯 곳에서 맞붙습니다. 앞선 구역이 많을수록 우리 전력과 점유율이 오르고 찬스가
+                    중원, 측면, 전환(뒷공간), 박스, 압박 다섯 곳에서 맞붙습니다. 앞선 구역이 많을수록 우리 전력과 점유율이 오르고 찬스가
                     늘어납니다.
                   </GuideRule>
                 </GuideRules>
@@ -182,7 +197,7 @@ function TacticsGuideModalInner({
                     <div className="font-mono font-bold text-slate-100">각 ±2.9</div>
                   </div>
                   <div className="rounded-md bg-canvas px-2 py-1.5">
-                    <div className="text-slate-400">우리 xG</div>
+                    <div className="text-slate-400">내 팀 xG</div>
                     <div className="font-mono font-bold text-emerald-300">최대 +{ZONE_XG_BONUS_MAX}</div>
                   </div>
                   <div className="rounded-md bg-canvas px-2 py-1.5">
@@ -212,22 +227,29 @@ function TacticsGuideModalInner({
 
               {/* Section 3: Synergy lines & manager fit */}
               <section className="space-y-2.5">
-                <div className="hud-title hud-title--gold text-[13px]">3. 시너지 네 가지와 감독 궁합</div>
+                <div className="hud-title hud-title--gold text-[13px]">3. 시너지 다섯 가지와 감독 궁합</div>
                 <p className="text-[11px] text-slate-300">
                   붙어 선 두 선수가 아래 조건에 맞으면 선이 하나씩 이어집니다. 한 선수에게 2 / 4 / 8선이 모이면 OVR이{' '}
                   <strong className="text-emerald-300">+1 / +2 / +3</strong> 오릅니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-[11px]">
                   <div className="rounded-md bg-canvas p-2.5">
-                    <div className="font-bold text-emerald-300">같은 팀 · 전 소속팀</div>
-                    <p className="mt-0.5 text-slate-400">지금 같은 팀이거나, 예전에 1군에서 같은 팀 유니폼을 입은 사이</p>
+                    <div className="font-bold text-emerald-300">구단</div>
+                    <p className="mt-0.5 text-slate-400">지금 같은 팀이거나, 예전에 1군에서 같은 팀에 있던 사이</p>
                   </div>
                   <div className="rounded-md bg-canvas p-2.5">
-                    <div className="font-bold text-sky-300">같은 국적</div>
+                    <div className="font-bold text-slate-100">성골</div>
+                    <p className="mt-0.5 text-slate-400">
+                      우리 유스 출신이 같은 유스 출신, {HOMEGROWN_MENTOR_MIN_AGE}세 이상 OVR {HOMEGROWN_MENTOR_MIN_OVR}+ 선배,
+                      함께 감독 궁합이 맞는 동료와 이웃할 때
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-canvas p-2.5">
+                    <div className="font-bold text-sky-300">국적</div>
                     <p className="mt-0.5 text-slate-400">국적이 같은 선수끼리</p>
                   </div>
                   <div className="rounded-md bg-canvas p-2.5">
-                    <div className="font-bold text-amber-300">스타일 궁합</div>
+                    <div className="font-bold text-amber-300">스타일</div>
                     <p className="mt-0.5 text-slate-400">
                       {COMPLEMENTARY_STYLE_PAIRS.slice(0, 2)
                         .map(([s1, s2]) => `${PLAYSTYLES[s1]?.shortName ?? s1}↔${PLAYSTYLES[s2]?.shortName ?? s2}`)
@@ -236,7 +258,7 @@ function TacticsGuideModalInner({
                     </p>
                   </div>
                   <div className="rounded-md bg-canvas p-2.5">
-                    <div className="font-bold text-purple-300">엘리트</div>
+                    <div className="font-bold text-purple-300">{ELITE_PAIR_MIN_OVR}+</div>
                     <p className="mt-0.5 text-slate-400">둘 다 기본 OVR {ELITE_PAIR_MIN_OVR} 이상</p>
                   </div>
                 </div>
@@ -276,11 +298,11 @@ function TacticsGuideModalInner({
                 <div className="hud-title hud-title--crimson text-[13px]">4. 상대 감독과 하프타임</div>
                 <GuideRules>
                   <GuideRule name="상대 감독">
-                    5대 리그 {clubCount}구단, UCL {uclExtCount}구단, 역대 강팀 {historicalCount}팀에 실제 감독이 있습니다. 지휘력(70~99)과
-                    즐겨 쓰는 전술이 저마다 다릅니다.
+                    5대 리그 {clubCount}구단, UCL {uclExtCount}구단, 역대 강팀 {historicalCount}팀에 실제 감독이 있습니다. 감독
+                    OVR(73~99)과 즐겨 쓰는 전술이 저마다 다릅니다.
                   </GuideRule>
                   <GuideRule name="상대의 하프타임">
-                    밀리는 팀은 포메이션이나 전술을 바꾸고 최대 2명을 교체합니다. 지휘력 88 이상이면 더 과감합니다.
+                    밀리는 팀은 포메이션이나 전술을 바꾸고 최대 2명을 교체합니다. 감독 OVR 88 이상이면 더 과감합니다.
                   </GuideRule>
                   <GuideRule name="수석코치 조언">
                     전반 기록만 보고 하는 말입니다. 상대가 후반에 판을 바꾸면 빗나가기도 합니다.
@@ -301,12 +323,14 @@ function TacticsGuideModalInner({
                     <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>점입니다.
                   </GuideRule>
                   <GuideRule name="역할의 대가">
-                    공격에 나서면 뒤가 빕니다. 오버래핑 WB는 홀딩 앵커나 커버링 CB와 함께 쓰면 뒷공간 부담이 60% 줄어듭니다.
+                    공격에 나서면 뒤가 빕니다. 오버래핑 윙백은 홀딩 앵커나 커버링 스토퍼와 함께 쓰면 뒷공간 부담이 60% 줄어듭니다.
                   </GuideRule>
                   <GuideRule name="팀 중심축 (최대 1명)">
-                    공격 중심축은 체력을 15% 더 쓰고 명장이 전담 마크를 붙입니다. 수비 중심축은{' '}
-                    <strong className="text-sky-300">라인 지휘</strong>가 6%, <strong className="text-sky-300">방파제</strong>가 12%를 더
-                    쓰고 전담 마크는 받지 않습니다.
+                    공격 중심축은 체력을 {extraPct(FOCAL_POINT_STAMINA_MULT)}% 더 쓰고, 감독 OVR {AI_ACE_MARK_MIN_OVR} 이상인 팀이
+                    전담 마크를 붙입니다. 수비 중심축은 <strong className="text-sky-300">라인 지휘</strong>가{' '}
+                    {extraPct(DEFENSIVE_FOCAL_STAMINA_MULT.line_marshal)}%,{' '}
+                    <strong className="text-sky-300">방파제</strong>가 {extraPct(DEFENSIVE_FOCAL_STAMINA_MULT.breakwater)}%를 더 쓰고
+                    전담 마크는 받지 않습니다.
                   </GuideRule>
                   <GuideRule name="키커와 교체">
                     PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다. 교체는 빈도와 우선순위를 정하고, 빼지 않을 선수를{' '}
@@ -316,20 +340,21 @@ function TacticsGuideModalInner({
                     역할이 팀 전술, 포메이션과 맞으면 이득이고 어긋나면 손해입니다. 새 역할은 75%로 시작해 선발 3경기면 몸에 뱁니다.
                   </GuideRule>
                   <GuideRule name="역할로 크는 선수">
-                    29세 이하, OVR 87 이하 선수는 역할을 맡아 뛰면 핵심 능력치가 오릅니다(한 시즌 최대 +3). 11경기 이상 평균 평점
-                    7.10을 지키며 활약을 쌓으면 플레이스타일도 하나 얻습니다.
+                    {ROLE_DEV_MAX_ELIGIBLE_AGE}세 이하, OVR {ROLE_DEV_MAX_ELIGIBLE_OVR} 이하 선수는 역할을 맡아 뛰면 핵심 능력치가
+                    오릅니다(한 시즌 최대 +{ROLE_DEV_SEASON_STAT_CAP}). {ROLE_MASTERY_MIN_MATCHES}경기 이상 평균 평점{' '}
+                    {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}을 지키며 활약을 쌓으면 플레이스타일도 하나 얻습니다.
                   </GuideRule>
                   <GuideRule name="골키퍼 역할">
                     <strong className="text-cyan-200">스위퍼 키퍼</strong>는 박스 밖까지 나와 뒷공간을 끊고 빌드업에 가담합니다.{' '}
                     <strong className="text-indigo-200">라인 샷스토퍼</strong>는 골라인을 지키며 반사 선방을 노립니다.
                   </GuideRule>
                   <GuideRule name="역할 상성">
-                    커버링 CB는 배후 침투 ST를, 홀딩 앵커는 프리롤 10번을 잡습니다. 전체 상성표는 선수 중심 전술의{' '}
+                    커버링 스토퍼는 배후 침투 스트라이커를, 홀딩 앵커는 프리롤 플레이메이커를 잡습니다. 전체 상성표는 선수 중심 전술의{' '}
                     <strong className="text-sky-300">역할·상성 가이드</strong>에 있습니다.
                   </GuideRule>
                   <GuideRule name="읽히는 중심축">
-                    같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 지휘력{' '}
-                    {FOCAL_STREAK_READ_MIN_OVR} 이상 감독이 읽습니다. 효과가 35~65% 줄어듭니다.
+                    같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 감독 OVR{' '}
+                    {FOCAL_STREAK_READ_MIN_OVR} 이상인 팀이 읽습니다. 효과가 35~65% 줄어듭니다.
                   </GuideRule>
                 </GuideRules>
               </section>

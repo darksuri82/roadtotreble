@@ -17,9 +17,11 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { PLAYSTYLES } from '../../data/playstyles';
+import { AI_ACE_MARK_MIN_OVR } from '../../engine/aiPlayerTacticsEngine';
 import {
+  ELITE_FOCAL_ATTENTION_MIN_OVR,
   evaluateFocalPointSuitability,
   evaluatePlayerRoleMatchups,
   evaluatePlayerRoleSuitability,
@@ -73,7 +75,8 @@ import {
 } from './playerTacticsUiMeta';
 import { roleTradeoffLine } from './playerRoleGuideData';
 import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
-import { formatPitchPlayerShortName } from '../../utils/playerShortName';
+import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
+import { playerFamilyName } from '../../utils/playerShortName';
 import { RolePickerModal } from './RolePickerModal';
 
 export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'subs' | 'matchup';
@@ -138,7 +141,7 @@ function getVerdictMeta(verdict: 'advantage' | 'even' | 'risk') {
       dotCls: 'bg-emerald-400',
       badgeCls: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200',
       cardBorderCls: 'border-emerald-500/35 bg-emerald-950/15',
-      label: '우세',
+      label: '우위',
     };
   }
   if (verdict === 'risk') {
@@ -406,7 +409,7 @@ export function PlayerTacticsPanel({
           <button
             type="button"
             onClick={() => setRoleGuideOpen(true)}
-            className="btn-ghost min-h-9 gap-1 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
+            className="btn-ghost min-h-9 gap-1 px-2.5 py-0.5 text-[11px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
           >
             역할·상성 가이드
           </button>
@@ -414,7 +417,7 @@ export function PlayerTacticsPanel({
             <button
               type="button"
               onClick={onResetPlayerTactics}
-              className="btn-ghost min-h-9 gap-1 px-2.5 py-0.5 text-[10.5px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
+              className="btn-ghost min-h-9 gap-1 px-2.5 py-0.5 text-[11px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
             >
               <RotateCcw className="w-3 h-3" />
               초기화
@@ -436,7 +439,7 @@ export function PlayerTacticsPanel({
         >
           <UserCog className="w-3.5 h-3.5 shrink-0 text-sky-300" />
           <span className="truncate">개별 역할</span>
-          <span className="font-mono text-[10px] text-sky-300 tabular-nums">
+          <span className="font-mono text-[11px] text-sky-300 tabular-nums">
             {config.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
           </span>
         </button>
@@ -466,7 +469,7 @@ export function PlayerTacticsPanel({
           <RefreshCw className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
           <span className="truncate">교체 정책</span>
           {config.substitutionPolicy.protectedPlayerIds.length > 0 && (
-            <span className="font-mono text-[10px] text-emerald-300 tabular-nums">
+            <span className="font-mono text-[11px] text-emerald-300 tabular-nums">
               보호 {config.substitutionPolicy.protectedPlayerIds.length}
             </span>
           )}
@@ -484,12 +487,12 @@ export function PlayerTacticsPanel({
           <Swords className="w-3.5 h-3.5 shrink-0 text-rose-300" />
           <span className="truncate">맞대결</span>
           {matchupRiskCount > 0 ? (
-            <span className="rounded bg-rose-500/20 px-1 text-[10px] font-black text-rose-200 tabular-nums">
+            <span className="rounded bg-rose-500/20 px-1 text-[11px] font-black text-rose-200 tabular-nums">
               경계 {matchupRiskCount}
             </span>
           ) : matchupAdvantageCount > 0 ? (
-            <span className="rounded bg-emerald-500/20 px-1 text-[10px] font-black text-emerald-200 tabular-nums">
-              우세 {matchupAdvantageCount}
+            <span className="rounded bg-emerald-500/20 px-1 text-[11px] font-black text-emerald-200 tabular-nums">
+              우위 {matchupAdvantageCount}
             </span>
           ) : null}
         </button>
@@ -517,7 +520,7 @@ export function PlayerTacticsPanel({
                       <span className="font-bold text-slate-300 truncate">
                         {benched.name}
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                      <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
                         벤치 · {def.name}
                       </span>
                     </div>
@@ -527,7 +530,7 @@ export function PlayerTacticsPanel({
                         onClick={() =>
                           onSetPlayerIndividualRole(assign.playerId, null)
                         }
-                        className="btn-ghost min-h-9 px-2.5 py-0.5 text-[10.5px] text-rose-200 border-rose-500/40 whitespace-nowrap"
+                        className="btn-ghost min-h-9 px-2.5 py-0.5 text-[11px] text-rose-200 border-rose-500/40 whitespace-nowrap"
                       >
                         역할 해제
                       </button>
@@ -567,23 +570,23 @@ export function PlayerTacticsPanel({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] font-extrabold text-slate-400 whitespace-nowrap">
+                        <span className="font-mono text-[11px] font-extrabold text-slate-400 whitespace-nowrap">
                           {info.slotLabel}
                         </span>
                         <span className="text-xs font-extrabold text-white truncate max-w-[130px] sm:max-w-none">
                           {info.player.name}
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
+                          className={`rounded border px-1.5 py-px text-[11px] font-extrabold whitespace-nowrap ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
                         >
                           {def.name}
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(suit.grade)}`}
+                          className={`rounded border px-1.5 py-px text-[11px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(suit.grade)}`}
                         >
                           {suit.grade} · {suit.score}
                         </span>
-                        <span className="text-[10px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
                           <span className={getFamiliarityTextCls(famPct)}>호흡 {famPct}%</span> · {statProg.bracket.badgeLabel}
                         </span>
                       </div>
@@ -593,7 +596,7 @@ export function PlayerTacticsPanel({
                         {suit.keyStats.map((ks) => (
                           <span
                             key={ks.key}
-                            className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold tabular-nums whitespace-nowrap ${
+                            className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[11px] font-bold tabular-nums whitespace-nowrap ${
                               ks.isWeak
                                 ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
                                 : ks.value >= 84
@@ -608,19 +611,19 @@ export function PlayerTacticsPanel({
                           </span>
                         ))}
                         {matchedAffinity && (
-                          <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-px text-[11px] font-bold text-emerald-200 whitespace-nowrap">
                             <Sparkles className="w-2.5 h-2.5" />
                             {PLAYSTYLES[matchedAffinity]?.shortName ?? matchedAffinity} +5
                           </span>
                         )}
                         {suit.playstyleBonus < 0 && (
-                          <span className="rounded border border-rose-500/35 bg-rose-500/10 px-1.5 py-px text-[10px] font-bold text-rose-200 whitespace-nowrap">
+                          <span className="rounded border border-rose-500/35 bg-rose-500/10 px-1.5 py-px text-[11px] font-bold text-rose-200 whitespace-nowrap">
                             스타일 안 맞음 -3
                           </span>
                         )}
                         {staminaPctDelta !== 0 && (
                           <span
-                            className={`rounded border px-1.5 py-px text-[10px] font-bold tabular-nums whitespace-nowrap ${
+                            className={`rounded border px-1.5 py-px text-[11px] font-bold tabular-nums whitespace-nowrap ${
                               staminaPctDelta > 0
                                 ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
                                 : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
@@ -637,7 +640,7 @@ export function PlayerTacticsPanel({
                         <button
                           type="button"
                           onClick={() => openRolePickerFor(assign.playerId)}
-                          className="btn-ghost min-h-9 px-2.5 py-0.5 text-[10.5px] text-sky-200 border-sky-400/35 hover:bg-sky-500/10 whitespace-nowrap"
+                          className="btn-ghost min-h-9 px-2.5 py-0.5 text-[11px] text-sky-200 border-sky-400/35 hover:bg-sky-500/10 whitespace-nowrap"
                         >
                           변경
                         </button>
@@ -656,14 +659,14 @@ export function PlayerTacticsPanel({
                   </div>
 
                   {/* Role-Specialized Growth & 3-Gate Playstyle Mastery Strip */}
-                  <div className="rounded-md bg-panel/70 px-2 py-1.5 space-y-1 text-[10px] tabular-nums">
+                  <div className="rounded-md bg-panel/70 px-2 py-1.5 space-y-1 text-[11px] tabular-nums">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-300 truncate">
                         {statProg.cappedReason
                           ? statProg.cappedReason
                           : `${statProg.targetStatsLabel} +1까지 ${statProg.progressPct}%`}
                       </span>
-                      <span className="text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                      <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0">
                         시즌 {statProg.seasonStatGains}/3 · 누적 {statProg.careerStatGains}/6
                       </span>
                     </div>
@@ -675,13 +678,13 @@ export function PlayerTacticsPanel({
                         />
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
                       <span className="font-semibold text-slate-300 whitespace-nowrap">
                         {mastery.targetPlaystyleName} 익히기
                       </span>
                       {mastery.eligible ? (
                         <span className="truncate">
-                          숙련{' '}
+                          호흡{' '}
                           <strong className={mastery.gateAPassed ? 'text-emerald-300' : 'text-slate-200'}>
                             {mastery.qualityPoints.toFixed(1)}/{mastery.qualityTarget}
                           </strong>
@@ -707,13 +710,13 @@ export function PlayerTacticsPanel({
                   </div>
 
                   {/* 2-line IP / OOP summary */}
-                  <div className="space-y-0.5 border-t border-line pt-1.5 text-[10.5px] leading-snug">
+                  <div className="space-y-0.5 border-t border-line pt-1.5 text-[11px] leading-snug">
                     <div className="flex items-start gap-1.5">
-                      <span className="w-9 shrink-0 text-[10px] font-bold leading-[1.45] text-emerald-300">움직임</span>
+                      <span className="w-9 shrink-0 text-[11px] font-bold leading-[1.45] text-emerald-300">움직임</span>
                       <span className="text-slate-300">{def.ipSummary}</span>
                     </div>
                     <div className="flex items-start gap-1.5">
-                      <span className="w-9 shrink-0 text-[10px] font-bold leading-[1.45] text-amber-300">대가</span>
+                      <span className="w-9 shrink-0 text-[11px] font-bold leading-[1.45] text-amber-300">대가</span>
                       <span className="text-slate-400">{roleTradeoffLine(def.oopTradeoff)}</span>
                     </div>
                   </div>
@@ -740,7 +743,7 @@ export function PlayerTacticsPanel({
           {/* Quick Starter Picker Strip (Click any outfield starter to inspect/assign role) */}
           {!locked && roleEligibleList.length > 0 && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[10px]">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold text-slate-400">
                   선발에서 바로 고르기
                 </span>
@@ -758,20 +761,20 @@ export function PlayerTacticsPanel({
                       key={item.player.id}
                       type="button"
                       onClick={() => openRolePickerFor(item.player.id)}
-                      className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         roleDef
                           ? ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
                           : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
                       }`}
                     >
-                      <span className="font-mono text-[10px] opacity-75">
+                      <span className="font-mono text-[11px] opacity-75">
                         {item.slotLabel}
                       </span>
-                      <span className="max-w-[68px] truncate" title={item.player.name}>
-                        {formatPitchPlayerShortName(item.player.name, 6)}
+                      <span title={item.player.name}>
+                        {playerFamilyName(item.player.name)}
                       </span>
                       {roleDef && (
-                        <span className="text-[10px] font-black opacity-95">
+                        <span className="text-[11px] font-black opacity-95">
                           · {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
                         </span>
                       )}
@@ -786,16 +789,16 @@ export function PlayerTacticsPanel({
           {(config.individualRoles.length > 0 || config.focalPoint !== null) && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-[10.5px] font-extrabold text-slate-200 whitespace-nowrap">
-                  {TACTICS[activeTactic]?.shortName ?? activeTactic} × {formation} × 역할 궁합
+                <span className="text-[11px] font-extrabold text-slate-200 whitespace-nowrap">
+                  {TACTICS[activeTactic]?.shortName ?? activeTactic} × {formatFormationShort(formation)} × 역할 궁합
                 </span>
                 <div className="flex items-center gap-1 tabular-nums">
-                  <span className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-bold text-slate-300 whitespace-nowrap">
+                  <span className="rounded border border-line bg-panel px-1.5 py-px text-[11px] font-bold text-slate-300 whitespace-nowrap">
                     평균 호흡 {tripleFit.avgFamiliarityPct}%
                   </span>
                   {tripleFit.xgDelta !== 0 && (
                     <span
-                      className={`rounded border px-1.5 py-px font-mono text-[10px] font-bold whitespace-nowrap ${
+                      className={`rounded border px-1.5 py-px font-mono text-[11px] font-bold whitespace-nowrap ${
                         tripleFit.xgDelta > 0
                           ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
                           : 'border-rose-500/45 bg-rose-500/12 text-rose-200'
@@ -810,7 +813,7 @@ export function PlayerTacticsPanel({
               </div>
 
               {tripleFit.items.length === 0 ? (
-                <div className="text-[10.5px] text-slate-400">
+                <div className="text-[11px] text-slate-400">
                   {tripleFit.summaryLine}. {TACTICS[activeTactic]?.shortName}에 맞는 역할을 묶으면 보너스가 붙습니다.
                 </div>
               ) : (
@@ -818,7 +821,7 @@ export function PlayerTacticsPanel({
                   {tripleFit.resonances.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-start gap-1.5 rounded-md bg-emerald-950/30 px-2.5 py-1.5 text-[10.5px]"
+                      className="flex items-start gap-1.5 rounded-md bg-emerald-950/30 px-2.5 py-1.5 text-[11px]"
                     >
                       <CheckCircle2 className="mt-0.5 w-3.5 h-3.5 shrink-0 text-emerald-400" />
                       <div className="min-w-0">
@@ -832,7 +835,7 @@ export function PlayerTacticsPanel({
                   {tripleFit.dissonances.map((item) => (
                     <div
                       key={item.id}
-                      className={`flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-[10.5px] ${
+                      className={`flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] ${
                         item.severity === 'danger'
                           ? 'bg-rose-950/40 text-rose-200'
                           : 'bg-amber-950/35 text-amber-200'
@@ -853,7 +856,7 @@ export function PlayerTacticsPanel({
           {/* Real-Time Combination Synergy & Space Vacancy Diagnostic Banner */}
           {config.individualRoles.length > 0 && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-slate-300">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-300">
                 <span>역할 조합 · 공간 진단</span>
                 <InfoHelpButton
                   title="역할 조합 · 공간 진단"
@@ -868,7 +871,7 @@ export function PlayerTacticsPanel({
               </div>
               {synergyReport.synergies.length === 0 &&
               synergyReport.warnings.length === 0 ? (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-400">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400">
                   <CheckCircle2 className="w-3 h-3 shrink-0 text-slate-500" />
                   공간 충돌 없음
                 </span>
@@ -877,7 +880,7 @@ export function PlayerTacticsPanel({
                   {synergyReport.synergies.map((syn) => (
                     <div
                       key={syn.id}
-                      className="flex items-start gap-1.5 rounded-md bg-emerald-950/30 px-2.5 py-1.5 text-[10.5px]"
+                      className="flex items-start gap-1.5 rounded-md bg-emerald-950/30 px-2.5 py-1.5 text-[11px]"
                     >
                       <CheckCircle2 className="mt-0.5 w-3.5 h-3.5 shrink-0 text-emerald-400" />
                       <div className="min-w-0">
@@ -891,7 +894,7 @@ export function PlayerTacticsPanel({
                   {synergyReport.warnings.map((warn) => (
                     <div
                       key={warn.id}
-                      className={`flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-[10.5px] ${
+                      className={`flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] ${
                         warn.severity === 'danger'
                           ? 'bg-rose-950/40 text-rose-200'
                           : 'bg-amber-950/35 text-amber-200'
@@ -933,7 +936,7 @@ export function PlayerTacticsPanel({
                     onSetFocalPoint(null);
                     setFocalPickerOpen(false);
                   }}
-                  className="btn-ghost min-h-9 px-2.5 py-0.5 text-[10.5px] text-rose-200 border-rose-500/40 hover:bg-rose-500/10 whitespace-nowrap"
+                  className="btn-ghost min-h-9 px-2.5 py-0.5 text-[11px] text-rose-200 border-rose-500/40 hover:bg-rose-500/10 whitespace-nowrap"
                 >
                   중심축 해제
                 </button>
@@ -960,7 +963,7 @@ export function PlayerTacticsPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span
-                      className={`font-mono text-[10px] font-black whitespace-nowrap ${
+                      className={`font-mono text-[11px] font-black whitespace-nowrap ${
                         focalIsDefensive ? 'text-sky-200' : 'text-amber-200'
                       }`}
                     >
@@ -970,11 +973,11 @@ export function PlayerTacticsPanel({
                       {focalSlotInfo.player.name}
                     </span>
                     <span
-                      className={`rounded border px-1.5 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(focalSuitability.grade)}`}
+                      className={`rounded border px-1.5 py-px text-[11px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(focalSuitability.grade)}`}
                     >
                       {focalSuitability.grade} · {focalSuitability.score}
                     </span>
-                    <span className="text-[10px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
                       <span className={getFamiliarityTextCls(focalFamPct)}>호흡 {focalFamPct}%</span> ·{' '}
                       {focalStatProg.bracket.badgeLabel}
                     </span>
@@ -983,7 +986,7 @@ export function PlayerTacticsPanel({
                     <button
                       type="button"
                       onClick={() => setFocalPickerOpen((prev) => !prev)}
-                      className="btn-ghost min-h-9 px-2.5 py-0.5 text-[10.5px] text-amber-200 border-amber-400/35 whitespace-nowrap"
+                      className="btn-ghost min-h-9 px-2.5 py-0.5 text-[11px] text-amber-200 border-amber-400/35 whitespace-nowrap"
                     >
                       선수 변경
                     </button>
@@ -995,7 +998,7 @@ export function PlayerTacticsPanel({
                   {focalSuitability.keyStats.map((ks) => (
                     <span
                       key={ks.key}
-                      className={`rounded border px-1.5 py-px text-[10px] font-bold tabular-nums whitespace-nowrap ${
+                      className={`rounded border px-1.5 py-px text-[11px] font-bold tabular-nums whitespace-nowrap ${
                         ks.isWeak
                           ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
                           : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
@@ -1007,14 +1010,14 @@ export function PlayerTacticsPanel({
                 </div>
 
                 {/* Focal Stat Progress */}
-                <div className="rounded bg-panel/70 px-2 py-1 text-[10px] tabular-nums space-y-1">
+                <div className="rounded bg-panel/70 px-2 py-1 text-[11px] tabular-nums space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-300 truncate">
                       {focalStatProg.cappedReason
                         ? focalStatProg.cappedReason
                         : `${focalStatProg.targetStatsLabel} +1까지 ${focalStatProg.progressPct}%`}
                     </span>
-                    <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                    <span className="text-[11px] text-slate-500 whitespace-nowrap">
                       시즌 {focalStatProg.seasonStatGains}/3 · 누적 {focalStatProg.careerStatGains}/6
                     </span>
                   </div>
@@ -1075,11 +1078,11 @@ export function PlayerTacticsPanel({
                                     : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
                                 }`}
                               >
-                                <div className="text-[10px] sm:text-[10.5px] font-extrabold truncate">
+                                <div className="text-[11px] font-extrabold truncate">
                                   <span className="sm:hidden">{m.shortLabel}</span>
                                   <span className="hidden sm:inline">{m.label}</span>
                                 </div>
-                                <div className="mt-0.5 text-[10px] text-slate-400 truncate">{statsText}</div>
+                                <div className="mt-0.5 text-[11px] text-slate-400 truncate">{statsText}</div>
                               </button>
                             );
                           })}
@@ -1089,11 +1092,11 @@ export function PlayerTacticsPanel({
                   })}
                 </div>
 
-                <div className={`text-[10px] leading-snug ${focalIsDefensive ? 'text-sky-200/85' : 'text-amber-200/85'}`}>
+                <div className={`text-[11px] leading-snug ${focalIsDefensive ? 'text-sky-200/85' : 'text-amber-200/85'}`}>
                   체력 소모 +{focalExtraStaminaPct}%(역할까지 맡기면 최대 +32%) ·{' '}
                   {focalIsDefensive
-                    ? '명장(OVR 85 이상)은 이 선수 반대쪽으로 공격을 돌립니다.'
-                    : '명장(OVR 85 이상)은 이 선수에게 두 명을 붙입니다.'}
+                    ? `감독 OVR ${ELITE_FOCAL_ATTENTION_MIN_OVR} 이상인 팀은 이 선수 반대쪽으로 공격을 돌립니다.`
+                    : `감독 OVR ${AI_ACE_MARK_MIN_OVR} 이상인 팀은 이 선수에게 전담 마크를 붙입니다.`}
                 </div>
               </div>
               );
@@ -1114,7 +1117,7 @@ export function PlayerTacticsPanel({
                     <button
                       type="button"
                       onClick={() => setFocalPickerOpen((prev) => !prev)}
-                      className="btn-ghost min-h-9 gap-1 px-2.5 py-1 text-[10.5px] border-amber-400/45 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap"
+                      className="btn-ghost min-h-9 gap-1 px-2.5 py-1 text-[11px] border-amber-400/45 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap"
                     >
                       선수 변경
                     </button>
@@ -1130,7 +1133,7 @@ export function PlayerTacticsPanel({
                   <button
                     type="button"
                     onClick={() => setFocalPickerOpen((prev) => !prev)}
-                    className="btn-ghost min-h-9 gap-1 px-2.5 py-1 text-[10.5px] border-amber-400/45 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap"
+                    className="btn-ghost min-h-9 gap-1 px-2.5 py-1 text-[11px] border-amber-400/45 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap"
                   >
                     <Plus className="w-3 h-3" />
                     중심축 지정
@@ -1142,7 +1145,7 @@ export function PlayerTacticsPanel({
             {/* Starter Picker for Focal Point */}
             {focalPickerOpen && !locked && (
               <div className="rounded-md bg-panel p-2 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                   <span className="font-bold">중심축으로 쓸 선발</span>
                   <button
                     type="button"
@@ -1197,22 +1200,22 @@ export function PlayerTacticsPanel({
                           });
                           setFocalPickerOpen(false);
                         }}
-                        className={`flex min-h-9 items-center justify-between gap-1 rounded border px-2 py-1.5 text-left text-[10.5px] transition-colors cursor-pointer ${
+                        className={`flex min-h-9 items-center justify-between gap-1 rounded border px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
                           isSelected
                             ? 'border-amber-400/65 bg-amber-500/15 text-white'
                             : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
                         }`}
                       >
                         <div className="flex items-center gap-1 min-w-0">
-                          <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                          <span className="font-mono text-[11px] text-slate-500 shrink-0">
                             {item.slotLabel}
                           </span>
-                          <span className="truncate font-bold">
-                            {item.player.name}
+                          <span className="truncate font-bold" title={item.player.name}>
+                            {playerFamilyName(item.player.name)}
                           </span>
                         </div>
                         <span
-                          className={`shrink-0 rounded border px-1 py-px text-[10px] font-black tabular-nums ${getGradeBadgeClasses(suit.grade)}`}
+                          className={`shrink-0 rounded border px-1 py-px text-[11px] font-black tabular-nums ${getGradeBadgeClasses(suit.grade)}`}
                         >
                           {suit.grade}
                         </span>
@@ -1230,7 +1233,7 @@ export function PlayerTacticsPanel({
               <span className="text-xs font-extrabold text-white whitespace-nowrap">
                 세트피스 키커
               </span>
-              <span className="text-[10px] text-slate-400 whitespace-nowrap">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
                 다시 누르면 자동
               </span>
             </div>
@@ -1264,13 +1267,13 @@ export function PlayerTacticsPanel({
                           {meta.label}
                         </span>
                         {currentPlayer && currentSuit ? (
-                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap tabular-nums">
+                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-px text-[11px] font-bold text-emerald-200 whitespace-nowrap tabular-nums">
                             {currentPlayer.name} · {currentSuit.grade} (
                             {formatSetPieceStatSummary(currentPlayer, meta.kind)})
                           </span>
                         ) : (
-                          <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                            자동 · 가장 잘 차는 선수
+                          <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+                            자동<span className="max-sm:hidden"> · 가장 잘 차는 선수</span>
                           </span>
                         )}
                       </div>
@@ -1281,7 +1284,7 @@ export function PlayerTacticsPanel({
                             <button
                               type="button"
                               onClick={() => onSetSetPieceTaker(meta.kind, null)}
-                              className="min-h-8 rounded border border-line bg-canvas px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
+                              className="min-h-8 rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
                             >
                               자동
                             </button>
@@ -1294,7 +1297,7 @@ export function PlayerTacticsPanel({
                                   prev === meta.kind ? null : meta.kind,
                                 )
                               }
-                              className="inline-flex min-h-8 items-center gap-0.5 rounded border border-line bg-canvas px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
+                              className="inline-flex min-h-8 items-center gap-0.5 rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
                             >
                               전체
                               {showAll ? (
@@ -1309,7 +1312,7 @@ export function PlayerTacticsPanel({
                     </div>
 
                     {/* Top 3 1-Click Recommendation Chips */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1">
+                    <div className="grid grid-cols-1 gap-1">
                       {top3.map((cand, rankIdx) => {
                         const isPicked = currentId === cand.player.id;
                         return (
@@ -1331,7 +1334,7 @@ export function PlayerTacticsPanel({
                           >
                             <div className="flex items-center gap-1 min-w-0">
                               <span
-                                className={`shrink-0 font-mono text-[10px] font-black ${
+                                className={`shrink-0 font-mono text-[11px] font-black ${
                                   rankIdx === 0
                                     ? 'text-amber-300'
                                     : 'text-slate-500'
@@ -1339,17 +1342,17 @@ export function PlayerTacticsPanel({
                               >
                                 #{rankIdx + 1}
                               </span>
-                              <span className="truncate text-[10.5px] font-bold">
-                                {cand.player.name}
+                              <span className="truncate text-[11px] font-bold">
+                                <ResponsivePlayerName name={cand.player.name} />
                               </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0 tabular-nums">
-                              <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                              <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
                                 {cand.statSummary}
                               </span>
                               <span
                                 title={SET_PIECE_SCORE_BASIS[meta.kind]}
-                                className={`rounded border px-1 py-px text-[10px] font-black ${getGradeBadgeClasses(cand.suitability.grade)}`}
+                                className={`rounded border px-1 py-px text-[11px] font-black ${getGradeBadgeClasses(cand.suitability.grade)}`}
                               >
                                 {cand.suitability.grade} {cand.suitability.score}
                               </span>
@@ -1361,7 +1364,7 @@ export function PlayerTacticsPanel({
 
                     {/* Optional Expanded List (All Other Outfield Starters) */}
                     {showAll && !locked && (
-                      <div className="pt-1 border-t border-line grid grid-cols-2 sm:grid-cols-3 gap-1">
+                      <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-1">
                         {ranked.slice(3).map((cand) => {
                           const isPicked = currentId === cand.player.id;
                           return (
@@ -1375,18 +1378,18 @@ export function PlayerTacticsPanel({
                                 );
                                 setExpandedSetPieceAll(null);
                               }}
-                              className={`flex min-h-9 items-center justify-between gap-1 rounded border px-2 py-1 text-left text-[10px] transition-colors cursor-pointer ${
+                              className={`flex min-h-9 items-center justify-between gap-1 rounded border px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
                                 isPicked
                                   ? 'border-emerald-400/60 bg-emerald-500/15 text-white'
                                   : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
                               }`}
                             >
-                              <span className="truncate font-semibold">
-                                {cand.player.name}
+                              <span className="truncate font-semibold" title={cand.player.name}>
+                                {playerFamilyName(cand.player.name)}
                               </span>
                               <span
                                 title={SET_PIECE_SCORE_BASIS[meta.kind]}
-                                className="shrink-0 font-mono text-[10px] tabular-nums"
+                                className="shrink-0 font-mono text-[11px] tabular-nums"
                               >
                                 {cand.statSummary} · {cand.suitability.score}
                               </span>
@@ -1414,7 +1417,7 @@ export function PlayerTacticsPanel({
               <span className="text-xs font-extrabold text-white whitespace-nowrap">
                 교체 빈도
               </span>
-              <span className="text-[10px] text-slate-400 whitespace-nowrap">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
                 자동진행에도 적용
               </span>
             </div>
@@ -1435,23 +1438,23 @@ export function PlayerTacticsPanel({
                         : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
                     }`}
                   >
-                    <div className="text-[10.5px] sm:text-[11px] font-extrabold truncate">
+                    <div className="text-[11px] font-extrabold truncate">
                       {opt.label}
                     </div>
                     <div
-                      className={`mt-0.5 flex flex-wrap items-center gap-x-1 font-mono text-[10px] font-bold tabular-nums leading-tight ${
+                      className={`mt-0.5 flex flex-wrap items-center gap-x-1 font-mono text-[11px] font-bold tabular-nums leading-tight ${
                         active ? 'text-emerald-300' : 'text-slate-400'
                       }`}
                     >
                       <span className="whitespace-nowrap">{opt.timing}</span>
-                      <span className="hidden sm:inline opacity-60">·</span>
+                      <span className="hidden sm:inline text-slate-400">·</span>
                       <span className="whitespace-nowrap">{opt.count}</span>
                     </div>
                   </button>
                 );
               })}
             </div>
-            <div className="text-[10.5px] text-slate-400">
+            <div className="text-[11px] text-slate-400">
               {
                 SUB_FREQUENCY_OPTIONS.find(
                   (o) => o.id === config.substitutionPolicy.frequency,
@@ -1482,14 +1485,14 @@ export function PlayerTacticsPanel({
                         : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
                     }`}
                   >
-                    <div className="text-[10px] sm:text-[11px] font-extrabold leading-tight truncate">
+                    <div className="text-[11px] font-extrabold leading-tight truncate">
                       {opt.label}
                     </div>
                   </button>
                 );
               })}
             </div>
-            <div className="text-[10.5px] text-slate-400">
+            <div className="text-[11px] text-slate-400">
               {
                 SUB_PRIORITY_OPTIONS.find(
                   (o) => o.id === config.substitutionPolicy.priority,
@@ -1508,7 +1511,7 @@ export function PlayerTacticsPanel({
                   {MAX_PROTECTED_PLAYERS})
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
                 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 아래면 풀림
               </span>
             </div>
@@ -1536,21 +1539,21 @@ export function PlayerTacticsPanel({
                         : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                      <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
                         {item.slotLabel}
                       </span>
-                      <span className="truncate text-[11px] font-bold">
-                        {item.player.name}
+                      <span className="min-w-0 break-keep text-[11px] font-bold leading-tight" title={item.player.name}>
+                        {playerFamilyName(item.player.name)}
                       </span>
                       {isFocused && (
-                        <span className="shrink-0 rounded bg-teal-500/20 px-1 text-[10px] font-bold text-teal-200">
+                        <span className="shrink-0 rounded bg-teal-500/20 px-1 text-[11px] font-bold text-teal-200">
                           육성
                         </span>
                       )}
                     </div>
                     <span
-                      className={`shrink-0 text-[10px] font-extrabold whitespace-nowrap tabular-nums ${
+                      className={`shrink-0 text-[11px] font-extrabold whitespace-nowrap tabular-nums ${
                         isProtected ? 'text-emerald-300' : 'text-slate-500'
                       }`}
                     >
@@ -1583,15 +1586,15 @@ export function PlayerTacticsPanel({
                   <span className="font-extrabold text-white truncate">
                     {nextOpponent.opponent.name}
                   </span>
-                  <span className="font-mono text-[10.5px] font-bold text-sky-300 whitespace-nowrap">
-                    {nextOpponent.opponent.formation}
+                  <span className="font-mono text-[11px] font-bold text-sky-300 whitespace-nowrap">
+                    {formatFormationShort(nextOpponent.opponent.formation)}
                   </span>
                   <span className="text-slate-600">·</span>
                   <span className="font-bold text-amber-300 whitespace-nowrap">
                     {TACTICS[nextOpponent.opponent.defaultTactic]?.shortName}
                   </span>
                 </div>
-                <span className="text-[10px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+                <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                   {oppManager.name} (OVR {oppManager.ovr})
                 </span>
               </div>
@@ -1653,7 +1656,7 @@ export function PlayerTacticsPanel({
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${vMeta.badgeCls}`}
+                                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] font-black whitespace-nowrap ${vMeta.badgeCls}`}
                               >
                                 <span
                                   className={`h-1.5 w-1.5 rounded-full ${vMeta.dotCls}`}
@@ -1663,18 +1666,18 @@ export function PlayerTacticsPanel({
                               <span className="text-xs font-extrabold text-white">
                                 {item.label} {item.playerName}
                               </span>
-                              <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
+                              <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
                                 ({facing.myStatSummary})
                               </span>
                               <span
-                                className={`rounded border px-1 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.suitability.grade)}`}
+                                className={`rounded border px-1 py-px text-[11px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.suitability.grade)}`}
                               >
                                 {item.suitability.grade}
                               </span>
                             </div>
 
                             {/* Facing Opponent Line */}
-                            <div className="text-[10.5px] font-semibold text-slate-400">
+                            <div className="text-[11px] font-semibold text-slate-400">
                               <span className="font-mono font-black text-slate-500 mr-1">
                                 vs
                               </span>
@@ -1695,7 +1698,7 @@ export function PlayerTacticsPanel({
                                     setSection('focal_setpiece');
                                   }
                                 }}
-                                className="btn-ghost min-h-9 px-2.5 py-0.5 text-[10.5px] text-sky-200 border-sky-400/35 whitespace-nowrap"
+                                className="btn-ghost min-h-9 px-2.5 py-0.5 text-[11px] text-sky-200 border-sky-400/35 whitespace-nowrap"
                               >
                                 변경
                               </button>
@@ -1708,7 +1711,7 @@ export function PlayerTacticsPanel({
                                     onSetFocalPoint(null);
                                   }
                                 }}
-                                className="btn-ghost min-h-9 px-2 py-0.5 text-[10.5px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
+                                className="btn-ghost min-h-9 px-2 py-0.5 text-[11px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
                               >
                                 해제
                               </button>
@@ -1723,7 +1726,7 @@ export function PlayerTacticsPanel({
 
                         {/* Actionable Manager Hint */}
                         {facing.actionHint && (
-                          <div className="text-[10px] font-bold text-amber-300/95">
+                          <div className="text-[11px] font-bold text-amber-300/95">
                             • {facing.actionHint}
                           </div>
                         )}
@@ -1735,7 +1738,7 @@ export function PlayerTacticsPanel({
                   {synergyReport.warnings.map((warn) => (
                     <div
                       key={`brief-${warn.id}`}
-                      className={`flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-[10.5px] ${
+                      className={`flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-[11px] ${
                         warn.severity === 'danger'
                           ? 'border-rose-500/45 bg-rose-950/30 text-rose-200'
                           : 'border-amber-400/40 bg-amber-950/25 text-amber-200'

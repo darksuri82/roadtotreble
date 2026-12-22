@@ -56,7 +56,7 @@ describe('v12.89.0 release', () => {
     }
     expect(systemGuideSrc).toContain('<GuideClubTierSection />');
     expect(tutorialSrc).toContain('<ClubTierVisual />');
-    expect(tierPickerSrc).toContain('글로벌 랭킹 공식 등재');
+    expect(tierPickerSrc).toContain('글로벌 랭킹 등록 가능');
     expect(tierPickerSrc).toContain('TIER_RANKING_NOTICE');
     // outdated wording: players the user let go no longer show up as free agents
     for (const src of [seasonDashboardSrc, uclDashboardSrc]) expect(src).not.toContain('방출 선수 즉시 노출');

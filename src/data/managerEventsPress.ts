@@ -152,6 +152,34 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "team",
     "trigger": "lose_streak",
+    "variants": [
+      {
+        "id": "top",
+        "title": "흔들리는 윗자리",
+        "prompt": "{streak}연패입니다. 순위표 윗자리가 흔들리는데, 어디가 문제입니까?",
+        "choices": {
+          "a": {
+            "quote": "\"여기서 입 열면 저만 벌금 뭅니다. 오늘 이 질문, 시즌 끝나고 다시 해 주시죠.\""
+          },
+          "c": {
+            "quote": "\"저 혼자 지는 게 아닙니다. 선수들도 거울을 봐야 합니다. 저까지 포함해서요.\""
+          }
+        }
+      },
+      {
+        "id": "mid",
+        "title": "{streak}연패 뒤의 질문",
+        "prompt": "{streak}연패입니다. 다음 경기까지 지면 말이 길어질 텐데, 어디부터 손보실 겁니까?",
+        "choices": {
+          "a": {
+            "quote": "\"여기서 입 열면 저만 벌금 뭅니다. 오늘 이 질문, 시즌 끝나고 다시 해 주시죠.\""
+          },
+          "c": {
+            "quote": "\"저 혼자 지는 게 아닙니다. 선수들도 거울을 봐야 합니다. 저까지 포함해서요.\""
+          }
+        }
+      }
+    ],
     "title": "후임 감독 이름이 도는 밤",
     "speakerLabel": "경기 후 기자회견 · 타블로이드 기자",
     "prompt": "{streak}연패입니다. 후임 감독 이름까지 돌고 있어요. 라커룸이 감독님 말을 듣긴 합니까?",
@@ -191,7 +219,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         },
         "failEffect": {
           "teamMoraleDelta": -2,
-          "reactionText": "'감독, 선수 탓' 기사가 단체방에 올라왔습니다. 아무도 답을 안 답니다."
+          "reactionText": "'감독, 선수 탓' 기사가 라커룸에 돌았습니다. 아무도 말을 안 꺼냅니다."
         }
       }
     ]
@@ -204,7 +232,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "sceneIdOverride": "press_official",
     "title": "절반을 바꾼다는 기사",
     "speakerLabel": "공식 기자회견 · 이적 전문 기자",
-    "prompt": "오늘 아침 '감독이 다음 이적시장에서 스쿼드 절반을 바꾼다'는 보도가 나왔습니다. 절반, 맞습니까?",
+    "prompt": "'감독이 다음 이적시장에서 스쿼드 절반을 바꾼다'는 보도가 나왔습니다. 절반, 맞습니까?",
     "choices": [
       {
         "id": "a",
@@ -218,9 +246,9 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "b",
-        "label": "이 열여섯 명으로 간다",
+        "label": "지금 있는 선수들로 간다",
         "toneTag": "신뢰",
-        "quote": "\"지금 열여섯 명으로 갑니다. 누가 수표책을 들고 와도 대답은 같아요.\"",
+        "quote": "\"지금 있는 선수들로 갑니다. 누가 수표책을 들고 와도 대답은 같아요.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "reactionText": "훈련 전 둥글게 모였을 때 박수가 평소보다 길었습니다."
@@ -325,12 +353,12 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "고기를 산다",
-        "toneTag": "한턱",
-        "quote": "\"점수 대신 고기를 사겠습니다. 단, 내일 회복 훈련에 늦으면 그 사람이 계산합니다.\"",
+        "label": "회복 훈련을 뺀다",
+        "toneTag": "휴식",
+        "quote": "\"점수 대신 내일 하루를 주겠습니다. 단, 모레 훈련에 늦으면 그 사람은 두 배로 뜁니다.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
-          "reactionText": "회복 훈련 지각자는 한 명도 없었습니다."
+          "reactionText": "모레 훈련 지각자는 한 명도 없었습니다."
         }
       }
     ]
@@ -341,7 +369,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "targetScope": "team",
     "trigger": "cup_or_ucl",
     "title": "다음 주가 없는 경기",
-    "speakerLabel": "공식 기자회견 · 대회 전담 기자",
+    "speakerLabel": "사전 기자회견 · 대회 전담 기자",
     "prompt": "이번엔 다음 주가 없는 경기입니다. {opponentName}전을 앞두고, 어젯밤 잠은 주무셨습니까?",
     "choices": [
       {
@@ -370,10 +398,10 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "id": "c",
         "label": "90분 안에 끝낸다",
         "toneTag": "장담",
-        "quote": "\"저 나이에 연장은 힘듭니다. 90분 안에 끝내고 일찍 자겠습니다.\"",
+        "quote": "\"제 나이에 연장은 힘듭니다. 90분 안에 끝내고 일찍 자겠습니다.\"",
         "successEffect": {
           "teamMoraleDelta": 2,
-          "reactionText": "\"감독님 일찍 재워 드리자!\" 훈련 마지막 구호가 바뀌었습니다."
+          "reactionText": "\"감독님 일찍 재워 드리자!\" 훈련이 끝나고 누가 외치자 다들 웃습니다."
         },
         "riskLabel": "도박 (60%)",
         "successChance": 0.6,
@@ -413,9 +441,9 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "b",
-        "label": "시즌은 길다",
+        "label": "급할수록 천천히",
         "toneTag": "침착",
-        "quote": "\"한 경기로 끝나는 시즌은 없습니다. 서두르는 쪽이 먼저 구멍이 날 거예요.\"",
+        "quote": "\"급한 팀이 먼저 구멍이 납니다. 저희는 하던 대로 합니다.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "secondaryGroup": "MF",
@@ -539,7 +567,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "trigger": "any",
     "title": "심판에게 하고 싶은 말",
     "speakerLabel": "경기 후 인터뷰 · 기자단",
-    "prompt": "요즘 리그가 VAR로 시끄럽습니다. 심판들한테 하고 싶은 말, 하나쯤 있으시죠?",
+    "prompt": "요즘 리그가 판정으로 시끄럽습니다. 심판들한테 하고 싶은 말, 하나쯤 있으시죠?",
     "choices": [
       {
         "id": "a",
@@ -555,7 +583,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "id": "b",
         "label": "세 골 넣으면 된다",
         "toneTag": "정공법",
-        "quote": "\"화면 볼 일 없게 세 골 넣으면 됩니다. 저희가 할 일은 그거예요.\"",
+        "quote": "\"판정 볼 일 없게 세 골 넣으면 됩니다. 저희가 할 일은 그거예요.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "secondaryGroup": "FW",
@@ -569,7 +597,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "toneTag": "항의",
         "riskLabel": "하이리스크 (60%)",
         "successChance": 0.6,
-        "quote": "\"일주일을 준비한 경기가 선 하나로 끝납니다. 협회도 그만큼은 준비하고 나오라고 하세요.\"",
+        "quote": "\"일주일을 준비한 경기가 휘슬 하나로 끝납니다. 협회도 그만큼은 준비하고 나오라고 하세요.\"",
         "successEffect": {
           "teamMoraleDelta": 2,
           "reactionText": "회견을 본 선수들이 지나가며 감독 어깨를 한 번씩 치고 갑니다."
@@ -811,9 +839,9 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "열여섯 명 시간표",
+        "label": "선수단 출전 시간표",
         "toneTag": "로테이션",
-        "quote": "\"열여섯 명 출전 시간표요. 빈칸이 많은 선수부터 채울 겁니다.\"",
+        "quote": "\"선수단 출전 시간표요. 빈칸이 많은 선수부터 채울 겁니다.\"",
         "successEffect": {
           "benchMoraleDelta": 2,
           "reactionText": "벤치 선수들이 제 칸을 보러 감독실 앞을 서성입니다. 주전들은 못 본 척합니다.",
@@ -827,6 +855,12 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "team",
     "trigger": "any",
+    "variants": [
+      {
+        "id": "leader",
+        "prompt": "새로 나온 도박사 배당률 보셨습니까? {teamName} 우승에 걸면 본전이나 건진다던데요. 벌써 끝난 겁니까?"
+      }
+    ],
     "title": "도박사들의 숫자",
     "speakerLabel": "공식 기자회견 · 축구 전문 기자",
     "prompt": "새로 나온 도박사 배당률 보셨습니까? {teamName} 우승에 걸면 꽤 많이 돌려준다던데요.",
@@ -1044,7 +1078,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "successEffect": {
           "targetMoraleDelta": 1,
           "teamMoraleDelta": 1,
-          "reactionText": "미드필더들이 수비수와 공격수에게 커피를 돌립니다."
+          "reactionText": "수비수와 공격수가 서로 제가 받쳐 줬다고 우깁니다."
         }
       },
       {
@@ -1315,6 +1349,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "player",
     "trigger": "player_poor_rating",
+    "targetPositions": ["DF", "MF", "FW"],
     "title": "1면에 실린다는 {playerName} 평점",
     "speakerLabel": "경기 후 기자회견 · 타블로이드 기자",
     "prompt": "팬들이 매긴 {playerName} 선수 평점, 내일 1면에 실립니다. 다음 경기에도 쓰실 겁니까?",
@@ -1411,7 +1446,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "targetScope": "player",
     "trigger": "player_bench_unhappy",
     "title": "{playerName}의 에이전트가 먹은 저녁",
-    "speakerLabel": "공식 기자회견 · 가십 전문 기자",
+    "speakerLabel": "기자회견 · 가십 전문 기자",
     "prompt": "{playerName} 선수 에이전트가 어젯밤 다른 구단 사람과 저녁을 먹었답니다. 알고 계셨습니까?",
     "choices": [
       {
@@ -1452,6 +1487,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "player",
     "trigger": "player_big_game_ace",
+    "targetPositions": ["FW", "MF"],
     "title": "{playerName} 이야기로 한 시간",
     "speakerLabel": "빅매치 기자회견 · 중계진",
     "prompt": "{opponentName} 전술 회의가 {playerName} 선수 이야기로만 한 시간 갔답니다. 이쪽 대책은 있습니까?",
@@ -1646,6 +1682,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "player",
     "trigger": "any",
+    "targetPositions": ["MF", "DF"],
     "title": "표에서 튀어나온 이름, {playerName}",
     "speakerLabel": "공식 기자회견 · 데이터 기자",
     "prompt": "골도 도움도 아닌 칸에서 자꾸 눈에 띄는 이름이 있습니다. {playerName} 선수요. 어떤 선수입니까?",
@@ -1841,8 +1878,9 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "team",
     "trigger": "title_race",
+    "sceneIdOverride": "club_trophy_corridor",
     "title": "옆방에 모인 이사회",
-    "speakerLabel": "이사회 회의실 · 단독 인터뷰",
+    "speakerLabel": "트로피 복도 · 단독 인터뷰",
     "prompt": "옆방에 이사회가 모여 있네요. 지금 {rank}위인데, 올해는 트로피를 가져오라는 말 들으셨죠?",
     "choices": [
       {
@@ -1890,7 +1928,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "targetScope": "team",
     "trigger": "transfer_rumor",
     "title": "공항에서 본 스카우트",
-    "speakerLabel": "이사회 회의실 · 이적시장 기자",
+    "speakerLabel": "공식 기자회견 · 이적시장 기자",
     "prompt": "공항에서 {teamName} 스카우트를 봤다는 제보가 셋입니다. 누구를 보러 간 겁니까?",
     "choices": [
       {
@@ -1922,12 +1960,12 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
       },
       {
         "id": "c",
-        "label": "마지막 통화는 치킨집",
+        "label": "처남 마중 갔다",
         "toneTag": "딴청",
-        "quote": "\"어젯밤 제가 마지막으로 통화한 건 치킨집입니다. 확인시켜 드릴까요?\"",
+        "quote": "\"제 처남이 그 시간에 입국했습니다. 스카우트가 차를 태워 주러 간 거예요. 확인시켜 드릴까요?\"",
         "successEffect": {
           "teamMoraleDelta": 1,
-          "reactionText": "훈련장으로 치킨이 배달됐습니다. 영수증엔 감독 이름이 적혀 있습니다."
+          "reactionText": "이튿날 훈련장에 처남이 왔습니다. 선수들이 몸값을 묻습니다."
         }
       }
     ]
@@ -2286,7 +2324,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "targetScope": "player",
     "trigger": "transfer_rumor",
     "title": "{playerName} 집 앞의 이삿짐 차",
-    "speakerLabel": "이사회 회의실 · 이적 전문 기자",
+    "speakerLabel": "공식 기자회견 · 이적 전문 기자",
     "prompt": "{playerName} 선수 집 앞에 이삿짐 차가 서 있는 사진이 돕니다. 떠나는 겁니까?",
     "choices": [
       {
@@ -2372,7 +2410,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "successEffect": {
           "targetMoraleDelta": 1,
           "teamMoraleDelta": 1,
-          "reactionText": "{playerName}이(가) 형들에게 음료수를 하나씩 돌립니다."
+          "reactionText": "{playerName}이(가) 그날 저녁 형들 짐까지 들고 버스에 오릅니다."
         }
       }
     ]
@@ -2417,7 +2455,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "id": "c",
         "label": "들어가라고 소리친다",
         "toneTag": "챙기기",
-        "quote": "(잔디 쪽으로) \"{playerName}! 감기 걸린다, 들어가. 10분만 하기로 했잖아!\"",
+        "quote": "(잔디 쪽으로) \"{playerCallName}! 감기 걸린다, 들어가. 10분만 하기로 했잖아!\"",
         "successEffect": {
           "targetMoraleDelta": 1,
           "reactionText": "{playerName}이(가) 손가락 다섯 개를 펴 보입니다. 5분만 더 하겠답니다."

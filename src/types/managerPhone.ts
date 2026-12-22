@@ -42,6 +42,8 @@ export interface ManagerInboxItem {
   mood?: PhoneMood;
   /** question */
   templateId?: string;
+  /** which wording of the template was sent (none: the default text) */
+  variantId?: string;
   playerId?: string;
   playerName?: string;
   opponentName?: string;

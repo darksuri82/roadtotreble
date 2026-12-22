@@ -1,5 +1,6 @@
 import { AlertTriangle, Eye, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
@@ -170,7 +171,7 @@ function PixelTacticalScoutBanner({
       {/* Bottom-Right Formation & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
         <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 tabular-nums text-slate-200 whitespace-nowrap">
-          {formation}
+          {formatFormationShort(formation)}
         </span>
         {managerName && (
           <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
@@ -201,7 +202,7 @@ export function TacticalAdaptationModal({
   }, [onDismiss]);
 
   const isDanger = alert.tier === 'danger';
-  const tacticName = TACTICS[alert.repeatedTactic]?.name ?? alert.repeatedTactic;
+  const tacticName = TACTICS[alert.repeatedTactic]?.shortName ?? alert.repeatedTactic;
   const roundLabel =
     typeof alert.triggeredAtRound === 'number'
       ? `${alert.triggeredAtRound}R 경기 뒤`
@@ -279,7 +280,7 @@ export function TacticalAdaptationModal({
                 계속 쓴 전술
               </span>
               <span className="font-bold text-white whitespace-nowrap">
-                {alert.repeatedFormation} · {tacticName}
+                {formatFormationShort(alert.repeatedFormation)} · {tacticName}
               </span>
             </div>
 

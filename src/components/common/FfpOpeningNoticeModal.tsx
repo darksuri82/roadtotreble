@@ -5,19 +5,18 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
   FFP_TIER1_MAX_EXCESS_RATIO,
   FFP_TIER1_SCORE_PENALTY_PCT,
-  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
-  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
   FFP_TIER2_WINTER_MAX_LOANS,
+  describeMpFfpTransferRule,
 } from '../../engine/budgetEngine';
 import { CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -26,7 +25,7 @@ import type {
   SeasonBudgetState,
   UserClubProfile,
 } from '../../types/game';
-import { getManagerAvatarRects } from './PixelManagerAvatar';
+import { ManagerFigure } from './MatchFigures';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface FfpOpeningNoticeModalProps {
@@ -55,18 +54,6 @@ function PixelFfpAuditBanner({
   const accentDeep = isTier2 ? '#881337' : '#78350f';
   const primary = userClub?.primaryColor ?? '#10b981';
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
-
-  const mgrSprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor: primary,
-        clubSecondaryColor: secondary,
-        expression: 'dizzy_shock',
-        pose: 'hands_on_head_despair',
-      }),
-    [managerAvatar, primary, secondary],
-  );
 
   return (
     <div className="w-full overflow-hidden border-b border-line bg-canvas">
@@ -176,12 +163,17 @@ function PixelFfpAuditBanner({
         <rect x="172" y="29" width="16" height="16" fill={primary} opacity="0.85" />
         <rect x="176" y="33" width="8" height="8" fill={secondary} opacity="0.85" />
 
-        {/* Embedded Custom User Manager Sprite (Native 1:1 Integer Grid, Flustered at Hearing!) */}
-        <g transform="translate(166 58)">
-          {mgrSprite.rects.map((r, idx) => (
-            <rect key={`ffp-m-${idx}`} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-          ))}
-        </g>
+        {/* The manager at the hearing, head in hands (the table hides his legs) */}
+        <ManagerFigure
+          x={180}
+          footY={112}
+          avatar={managerAvatar}
+          clubPrimaryColor={primary}
+          clubSecondaryColor={secondary}
+          expression="dizzy_shock"
+          pose="hands_on_head_despair"
+          shadow={false}
+        />
 
         {/* Crisp Pixel Sweat Drop & Tension Sparks beside Manager */}
         <rect x="197" y="61" width="2" height="2" fill="#38bdf8" />
@@ -316,13 +308,13 @@ export function FfpOpeningNoticeModal({
       : isTier2
         ? [
             {
-              label: `1 · 3차 이적시장 영입 불가, 2차는 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회만`,
+              label: describeMpFfpTransferRule(2),
               severe: true,
             },
           ]
         : [
             {
-              label: `이적시장마다 영입 기회 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`,
+              label: describeMpFfpTransferRule(1),
               severe: false,
             },
           ]),
@@ -333,7 +325,7 @@ export function FfpOpeningNoticeModal({
       severe: isTier2,
     },
     {
-      label: `명예의 전당 · 일일 랭킹 점수 -${
+      label: `${isSolo ? '명예의 전당 · 일일 랭킹' : '시즌'} 점수 -${
         isTier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT
       }%`,
       severe: isTier2,

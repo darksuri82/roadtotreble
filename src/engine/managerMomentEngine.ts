@@ -1,12 +1,19 @@
-import { ALL_MANAGER_EVENTS } from '../data/managerEvents';
+import { ALL_MANAGER_EVENTS, fitsManagerEventTarget } from '../data/managerEvents';
 import { COMMERCIAL_MANAGER_EVENTS } from '../data/managerEventsCommercial';
-import { isManagerEventAllowed } from '../data/managerEventGuards';
+import {
+  isDropSettled,
+  isManagerEventAllowed,
+  isTitleSettled,
+  isUclLineSettled,
+  resolveManagerEventVariantId,
+} from '../data/managerEventGuards';
 import type { ManagerEventTemplate, ManagerEventTriggerType, PlayerConditionMap } from '../types/condition';
 import type { MatchResult } from '../types/league';
 import type {
   EligibleManagerEvent,
   ManagerMomentContext,
   ManagerMomentKind,
+  NextFixtureContext,
 } from '../types/managerMoment';
 import type { Player } from '../types/player';
 import { pickSeededIndex } from '../utils/uiRandom';
@@ -28,25 +35,72 @@ export const MOMENT_POPUP_MIN_GAP = 3;
 export const MOMENT_POPUP_SEASON_CAP = 10;
 export const INBOX_QUESTION_GAP = 4;
 
-/** Events that fit a tense run-in without naming a title or a big opponent. */
+/** Events that fit a tense run-in without naming a title or a big opponent: tired legs, dry spells, small doubts. */
 const RUN_IN_EVENT_IDS: readonly string[] = [
   'pc_team_17_season_fatigue_mindset',
   'lr_plr_11_captain_leadership',
   'lr_team_09_midseason_team_dinner',
   'pc_team_13_tactic_predictable',
   'pc_team_12_referee_controversy',
+  'pc_team_19_tv_tactics_debate',
+  'pc_team_23_xg_clinical_studio',
+  'pc_team_26_medical_workload_q',
+  'lr_team_14_medical_recovery_talk',
+  'lr_plr_08_fatigue_overwork_care',
+  'lr_plr_03_goal_drought_talk',
+  'lr_pos_11_df_high_line_courage',
+];
+
+/**
+ * Said face to face or not at all: at the bus door, in the tunnel, over a picture that is on the screen right now.
+ * They open as a scene and never arrive as a text.
+ */
+export const FACE_TO_FACE_EVENT_IDS: ReadonlySet<string> = new Set([
+  'pc_team_10_unbeaten_pressure',
+  'pc_team_14_home_atmosphere',
+  'pc_team_19_tv_tactics_debate',
+  'pc_team_20_rainy_away_mudfight',
+  'pc_team_21_boardroom_ambition',
+  'pc_team_23_xg_clinical_studio',
+  'pc_team_24_away_bus_hostile',
+  'pc_player_13_rainy_hero_comeback',
+  'pc_group_11_df_high_line_risk',
+  'lr_team_02_big_match_hype',
+  'lr_team_03_cup_ucl_knockout',
+  'lr_team_05_heavy_loss_recovery',
+  'lr_team_08_comeback_celebration',
+  'lr_team_11_away_bus_rally',
+  'lr_team_12_video_room_conceded',
+  'lr_team_16_boardroom_target_speech',
+  'lr_team_18_heavy_loss_video_reset',
+  'lr_pos_08_mf_cup_battle',
+  'lr_plr_03_goal_drought_talk',
+  'lr_plr_06_ace_big_match_talk',
+  'lr_plr_12_ucl_revenge_fire',
+  'lr_player_17_away_bus_ace_chat',
+]);
+
+/** Said after any good win: they take turns with the few scenes a rout or a comeback has of its own. */
+const AFTER_WIN_SPARE_IDS: readonly string[] = [
+  'pc_team_14_home_atmosphere',
+  'pc_plr_09_workrate_praise',
+  'pc_pos_04_mf_engine_praise',
+  'pc_team_25_defensive_wall_praise',
+  'lr_pos_09_df_clean_sheet_reward',
 ];
 
 interface MomentRule {
   triggers: readonly ManagerEventTriggerType[];
   ids?: readonly string[];
+  /** also true after such a match; asked only instead of a scene the player has met before */
+  spareIds?: readonly string[];
 }
 
 /** Heaviest first: the first moment that still has a fresh event wins. */
 const MOMENT_RULES: Record<ManagerMomentKind, MomentRule> = {
-  losing_streak: { triggers: ['lose_streak'] },
+  losing_streak: { triggers: ['lose_streak'], ids: ['lr_plr_03_goal_drought_talk', 'pc_team_23_xg_clinical_studio'] },
   heavy_loss: { triggers: ['heavy_loss', 'conceded_many'] },
-  title_decider: { triggers: ['title_race', 'player_big_game_ace', 'big_match'] },
+  title_decider: { triggers: ['title_race', 'player_big_game_ace', 'big_match'], ids: RUN_IN_EVENT_IDS },
   relegation_decider: { triggers: ['big_match'], ids: RUN_IN_EVENT_IDS },
   ucl_decider: { triggers: ['big_match', 'player_big_game_ace'], ids: RUN_IN_EVENT_IDS },
   knockout_eve: { triggers: ['cup_or_ucl', 'big_match'] },
@@ -54,8 +108,8 @@ const MOMENT_RULES: Record<ManagerMomentKind, MomentRule> = {
     triggers: ['comeback_win', 'player_mom_or_hattrick', 'big_win'],
     ids: ['pc_plr_09_workrate_praise', 'pc_team_14_home_atmosphere', 'pc_pos_04_mf_engine_praise'],
   },
-  comeback: { triggers: ['comeback_win'] },
-  big_win: { triggers: ['big_win', 'player_mom_or_hattrick'] },
+  comeback: { triggers: ['comeback_win'], spareIds: AFTER_WIN_SPARE_IDS },
+  big_win: { triggers: ['big_win', 'player_mom_or_hattrick'], spareIds: AFTER_WIN_SPARE_IDS },
   unbeaten_milestone: { triggers: ['unbeaten_run', 'win_streak'] },
   star_benched: { triggers: ['player_bench_unhappy'] },
 };
@@ -73,6 +127,14 @@ const MOMENT_ORDER: readonly ManagerMomentKind[] = [
   'unbeaten_milestone',
   'star_benched',
 ];
+
+/** The match ahead in a few words, for the line under a pre-match scene: "UCL 16강 2차전 첼시전 · 원정". */
+export function formatNextMatchLabel(next: NextFixtureContext | null): string | undefined {
+  if (!next) return undefined;
+  const name = [next.label, `${next.opponentName}전`].filter(Boolean).join(' ');
+  // finals are played on neutral ground
+  return next.isFinal ? name : `${name} · ${next.isHome ? '홈' : '원정'}`;
+}
 
 /** Minimum standings gap that makes a league win an upset: same yardstick as the cup news. */
 export function isGiantKilling(c: ManagerMomentContext): boolean {
@@ -97,9 +159,10 @@ export function detectManagerMoments(
   if (c.next?.kind === 'ucl_knockout' || (c.next?.kind === 'cup' && c.next.isLateRound)) found.add('knockout_eve');
   if (leagueNext && roundsLeft >= 1 && roundsLeft <= 8) {
     const reach = roundsLeft <= 4 ? 4 : 6;
-    if (c.userRank <= 3 && c.pointsBehindLeader <= reach) found.add('title_decider');
-    else if (c.pointsAboveDrop <= reach) found.add('relegation_decider');
-    else if (Math.abs(c.pointsAboveUclLine) <= reach) found.add('ucl_decider');
+    const titleGap = c.userRank === 1 ? (c.leadOverSecond ?? 0) : c.pointsBehindLeader;
+    if (c.userRank <= 3 && titleGap <= reach && !isTitleSettled(c)) found.add('title_decider');
+    else if (c.pointsAboveDrop <= reach && !isDropSettled(c)) found.add('relegation_decider');
+    else if (Math.abs(c.pointsAboveUclLine) <= reach && !isUclLineSettled(c)) found.add('ucl_decider');
   }
   if (isGiantKilling(c)) found.add('giant_killing');
   if (c.comeback) found.add('comeback');
@@ -176,10 +239,10 @@ function findInjuryCover(view: ManagerEventSquadView): Player | undefined {
     .sort((a, b) => b.ovr - a.ovr)[0];
 }
 
-function lowestRatedStarter(view: ManagerEventSquadView, below: number): Player | undefined {
+function lowestRatedStarters(view: ManagerEventSquadView, below: number): Player[] {
   return view.starters
     .filter((p): p is Player => p !== null && typeof view.ratings[p.id] === 'number' && view.ratings[p.id] <= below)
-    .sort((a, b) => view.ratings[a.id] - view.ratings[b.id])[0];
+    .sort((a, b) => view.ratings[a.id] - view.ratings[b.id]);
 }
 
 /** Scorer of the goal that decided a win: the one that put the club ahead for good. */
@@ -202,14 +265,20 @@ function findEventTarget(
   view: ManagerEventSquadView,
   seed: string,
 ): Player | undefined {
-  const squad = squadOf(view);
+  // a text written for a role on the pitch never reaches a player of another one
+  const inRole = (p: Player) => !template.targetPositions || template.targetPositions.includes(p.position);
+  const squad = squadOf(view).filter(inRole);
   const available = squad.filter((p) => !isPlayerUnavailable(getPlayerCondition(view.conditions, p.id)));
-  const starters = view.starters.filter((p): p is Player => p !== null);
+  const starters = view.starters.filter((p): p is Player => p !== null && inRole(p));
   const pickFrom = (list: readonly Player[]) =>
     list.length > 0 ? list[pickSeededIndex(list.length, `${seed}|${template.id}|who`)] : undefined;
   const byOvr = [...available].sort((a, b) => b.ovr - a.ovr);
 
-  if (template.id === 'lr_plr_10_clutch_mistake_console') return lowestRatedStarter(view, 6.2);
+  if (template.id === 'lr_plr_10_clutch_mistake_console') {
+    // the last man in front of the goal first: a lost ball there is the goal that decided it
+    const worst = lowestRatedStarters(view, 6.2);
+    return worst.find((p) => p.position === 'DF' || p.position === 'GK') ?? worst[0];
+  }
   if (template.id === 'pc_player_13_rainy_hero_comeback') {
     const id = findDecisiveScorerId(view.lastMatch, view.userClubId);
     return squad.find((p) => p.id === id);
@@ -218,22 +287,30 @@ function findEventTarget(
     return findSquadCaptain(view.starters) ?? undefined;
   }
   if (template.id === 'lr_plr_14_hidden_gem_praise') {
-    return pickFrom(view.bench.filter((p): p is Player => p !== null && (p.age ?? 99) <= 24));
+    return pickFrom(view.bench.filter((p): p is Player => p !== null && (p.age ?? 99) <= 24 && inRole(p)));
   }
   if (template.id === 'pc_plr_09_workrate_praise') {
-    return pickFrom(starters.filter((p) => p.position !== 'FW' && p.id !== view.momPlayerId && (view.ratings[p.id] ?? 0) >= 6.8));
+    // the ones who really cover the ground: the best engines among those who played well
+    return pickFrom(
+      starters
+        .filter((p) => p.id !== view.momPlayerId && (view.ratings[p.id] ?? 0) >= 6.8)
+        .sort((a, b) => b.stamina - a.stamina)
+        .slice(0, 3),
+    );
   }
   switch (template.trigger) {
     case 'player_poor_rating':
-      return lowestRatedStarter(view, 5.9);
+      return lowestRatedStarters(view, 5.9).find(inRole);
     case 'player_mom_or_hattrick':
       return squad.find((p) => p.id === view.momPlayerId);
     case 'player_injury_cover':
       return findInjuryCover(view);
     case 'player_returning_injury':
       return squad.find((p) => isPlayerRecoveringRust(getPlayerCondition(view.conditions, p.id)));
-    case 'player_bench_unhappy':
-      return findBenchedStar(view, 3);
+    case 'player_bench_unhappy': {
+      const star = findBenchedStar(view, 3);
+      return star && inRole(star) ? star : undefined;
+    }
     case 'player_goal_drought':
       return starters
         .filter((p) => p.position === 'FW' && getPlayerCondition(view.conditions, p.id).recentGoalDrought >= 3)
@@ -309,11 +386,16 @@ export function collectEligibleManagerEvents(params: {
     if (template.targetScope === 'player') {
       target = findEventTarget(template, view, seed);
       if (!target) continue;
-      if (template.targetMaxAge !== undefined && !(typeof target.age === 'number' && target.age <= template.targetMaxAge)) {
-        continue;
-      }
+      if (!fitsManagerEventTarget(template, target)) continue;
     }
-    out.push({ templateId: template.id, template, target, streak: streakFor(template.trigger, context) });
+    const variantId = resolveManagerEventVariantId(template, context, target);
+    out.push({
+      templateId: template.id,
+      template,
+      ...(variantId ? { variantId } : {}),
+      target,
+      streak: streakFor(template.trigger, context),
+    });
   }
   return out;
 }
@@ -339,12 +421,22 @@ const REPEATABLE_MOMENTS: ReadonlySet<ManagerMomentKind> = new Set([
   'knockout_eve',
 ]);
 
+/** Events the player has not met before come first; when all of them are old, the old ones are fine. */
+function preferUnseen<T extends EligibleManagerEvent>(list: T[], seenBeforeIds: readonly string[] | undefined): T[] {
+  if (!seenBeforeIds || seenBeforeIds.length === 0) return list;
+  const seen = new Set(seenBeforeIds);
+  const fresh = list.filter((e) => !seen.has(e.templateId));
+  return fresh.length > 0 ? fresh : list;
+}
+
 /** The face-to-face scene for the heaviest moment that still has a fresh event. */
 export function pickMomentEvent(params: {
   moments: readonly ManagerMomentKind[];
   context: ManagerMomentContext;
   view: ManagerEventSquadView;
   usedEventIds: readonly string[];
+  /** events of earlier seasons, or of other story scenarios */
+  seenBeforeIds?: readonly string[];
   seed: string;
 }): (EligibleManagerEvent & { template: ManagerEventTemplate; moment: ManagerMomentKind }) | null {
   const eligible = collectEligibleManagerEvents(params);
@@ -352,15 +444,16 @@ export function pickMomentEvent(params: {
   for (const moment of params.moments) {
     const rule = MOMENT_RULES[moment];
     const repeatable = REPEATABLE_MOMENTS.has(moment);
-    for (const pool of [
-      eligible.filter(
-        (e) => rule.triggers.includes(e.template.trigger) && (repeatable || !recent.has(e.template.trigger)),
-      ),
-      eligible.filter((e) => rule.ids?.includes(e.templateId)),
-    ]) {
-      if (pool.length === 0) continue;
-      return { ...pool[pickSeededIndex(pool.length, `${params.seed}|${moment}`)], moment };
-    }
+    const byTrigger = eligible.filter(
+      (e) => rule.triggers.includes(e.template.trigger) && (repeatable || !recent.has(e.template.trigger)),
+    );
+    const byId = eligible.filter((e) => rule.ids?.includes(e.templateId));
+    const seen = new Set(params.seenBeforeIds ?? []);
+    const unseen = (list: typeof eligible) => list.filter((e) => !seen.has(e.templateId));
+    // a spare never adds a scene of its own: something of this moment must still be open
+    const spare = byTrigger.length > 0 ? eligible.filter((e) => rule.spareIds?.includes(e.templateId)) : [];
+    const pool = [unseen(byTrigger), unseen(byId), unseen(spare), byTrigger, byId].find((list) => list.length > 0);
+    if (pool) return { ...pool[pickSeededIndex(pool.length, `${params.seed}|${moment}`)], moment };
   }
   return null;
 }
@@ -375,6 +468,8 @@ export function pickInboxEvent(params: {
   context: ManagerMomentContext;
   view: ManagerEventSquadView;
   usedEventIds: readonly string[];
+  /** events of earlier seasons */
+  seenBeforeIds?: readonly string[];
   seed: string;
   commercial?: {
     sentThisSeason: number;
@@ -404,10 +499,10 @@ export function pickInboxEvent(params: {
       return { templateId: template.id, template, streak: 2 };
     }
   }
-  const all = collectEligibleManagerEvents(params);
+  const all = collectEligibleManagerEvents(params).filter((e) => !FACE_TO_FACE_EVENT_IDS.has(e.templateId));
   const recent = recentTopics(usedEventIds, 5);
   const newTopics = all.filter((e) => !recent.has(e.template.trigger));
-  const eligible = newTopics.length > 0 ? newTopics : all;
+  const eligible = preferUnseen(newTopics.length > 0 ? newTopics : all, params.seenBeforeIds);
   if (eligible.length === 0) return null;
   // something that just happened comes before small talk
   const specific = eligible.filter((e) => e.template.trigger !== 'any' && e.template.trigger !== 'transfer_rumor');

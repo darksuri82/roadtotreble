@@ -261,7 +261,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'martinez', name: '하비 마르티네스', pos: 'MF', main: ['CDM', 'CB'], ovr: 87,
         nat: '스페인', code: 'ES', sta: 91, styles: ['ball_winner', 'stopper_cb'],
-        note: '바르사전 합계 7-0, 상대 패스 길을 끊어 낸 미드필더',
+        note: '바르사전 합산 7-0, 상대 패스 길을 끊어 낸 미드필더',
         f: [72, 86, 72, 81, 91, 94, 87, 66],
       },
       {
@@ -436,7 +436,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'rafinha', name: '하피냐 알칸타라', pos: 'MF', main: ['CM', 'CAM'], sec: ['RW'], ovr: 81,
         nat: '브라질', code: 'BR', sta: 85, styles: ['box_to_box'],
-        note: '왼발 탈압박과 전방 압박을 겸한 중원 교체 카드',
+        note: '교체로 들어와 왼발로 압박을 벗기고 앞에서부터 쫓은 미드필더',
         f: [76, 83, 77, 85, 68, 72, 72, 70],
       },
       {
@@ -618,7 +618,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'gundogan', name: '일카이 귄도안', pos: 'MF', main: ['CAM', 'CM'], sec: ['CDM'], ovr: 87,
         nat: '독일', code: 'DE', sta: 87, styles: ['box_to_box', 'playmaker_10'],
-        note: 'FA컵 결승 12초 골 포함 멀티골을 넣은 주장',
+        note: 'FA 컵 결승 12초 골 포함 멀티골을 넣은 주장',
         f: [87, 91, 83, 89, 74, 78, 68, 66],
       },
       {
@@ -638,7 +638,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'ortega', name: '슈테판 오르테가', pos: 'GK', main: ['GK'], ovr: 82,
         nat: '독일', code: 'DE', sta: 78, styles: ['sweeper_keeper'],
-        note: 'FA컵 우승까지 골문을 맡은, 발밑 좋은 키퍼',
+        note: 'FA 컵 우승까지 골문을 맡은, 발밑 좋은 키퍼',
         f: [40, 79, 64, 62, 68, 74, 76, 56], gk: [82, 81, 84, 83, 82],
       },
       {
@@ -662,7 +662,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'mahrez', name: '리야드 마레즈', pos: 'FW', main: ['RW'], sec: ['RM', 'CAM'], ovr: 85,
         nat: '알제리', code: 'DZ', sta: 84, styles: ['inverted_winger'],
-        note: 'FA컵 4강 해트트릭, 긴 패스도 발끝에 세우는 첫 터치',
+        note: 'FA 컵 4강 해트트릭, 긴 패스도 발끝에 세우는 첫 터치',
         f: [87, 87, 88, 93, 62, 48, 62, 82],
       },
       {
@@ -796,7 +796,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'schmeichel', name: '피터 슈마이켈', pos: 'GK', main: ['GK'], ovr: 91,
         nat: '덴마크', code: 'DK', sta: 86, styles: ['shot_stopper'],
-        note: 'FA컵 4강에서 베르캄프의 PK를 막은 거구 골키퍼',
+        note: 'FA 컵 4강에서 베르캄프의 PK를 막은 거구 골키퍼',
         f: [44, 78, 68, 60, 82, 84, 92, 64], gk: [93, 91, 94, 86, 93],
       },
       {
@@ -826,7 +826,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'giggs', name: '라이언 긱스', pos: 'MF', main: ['LM', 'LW'], ovr: 90,
         nat: '웨일스', code: 'GB-WLS', sta: 92, styles: ['classic_winger', 'line_breaker'],
-        note: 'FA컵 4강 아스널전, 60m를 혼자 몰고 가 넣은 골',
+        note: 'FA 컵 4강 아스널전, 60m를 혼자 몰고 가 넣은 골',
         f: [84, 88, 92, 95, 70, 62, 70, 92],
       },
       {
@@ -888,7 +888,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'sheringham', name: '테디 셰링엄', pos: 'FW', main: ['ST', 'CAM'], ovr: 84,
         nat: '잉글랜드', code: 'GB-ENG', sta: 82, styles: ['complete_forward', 'playmaker_10'],
-        note: 'FA컵 결승골, 캄프 누 91분 동점골과 93분 어시스트',
+        note: 'FA 컵 결승골, 캄프 누 91분 동점골과 93분 어시스트',
         f: [90, 88, 82, 86, 87, 54, 78, 62],
       },
       {
@@ -1278,7 +1278,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'pirlo', name: '안드레아 피를로', pos: 'MF', main: ['CDM', 'CM'], ovr: 90,
         nat: '이탈리아', code: 'IT', sta: 83, styles: ['deep_playmaker'],
-        note: '세리에 A 올해의 선수, 로빙 패스와 프리킥의 레지스타',
+        note: '세리에 A 올해의 선수, 수비 앞에서 띄우는 롱패스와 프리킥',
         f: [84, 97, 96, 90, 62, 74, 63, 58],
       },
       {
@@ -2339,7 +2339,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'oshea', name: '존 오셰이', pos: 'DF', main: ['RB', 'LB', 'CB'], sec: ['CDM'], ovr: 80,
         nat: '아일랜드', code: 'IE', sta: 86, styles: ['stopper_cb'],
-        note: '수비와 미드필드 전 포지션을 소화한 퍼거슨의 만능 땜빵',
+        note: '수비와 미드필드 어느 자리든 메운 수비수',
         f: [62, 78, 78, 76, 82, 86, 80, 68],
       },
       {
@@ -2521,7 +2521,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'pirlo', name: '안드레아 피를로', pos: 'MF', main: ['CDM', 'CM'], ovr: 91,
         nat: '이탈리아', code: 'IT', sta: 89, styles: ['deep_playmaker'],
-        note: '결승전 선제골로 이어진 프리킥, 포백 앞의 레지스타',
+        note: '결승전 선제골로 이어진 프리킥, 포백 앞에서 뿌리는 롱패스',
         f: [84, 98, 95, 92, 66, 78, 66, 62],
       },
       {

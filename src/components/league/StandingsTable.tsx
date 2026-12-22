@@ -140,8 +140,8 @@ export const StandingsTable = memo(function StandingsTable({
                         {row.teamName}
                       </span>
                       {row.isUser && (
-                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-px text-[10px] font-bold leading-tight text-emerald-300 shrink-0">
-                          MY
+                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-px text-[10px] font-bold leading-tight text-emerald-300 shrink-0 whitespace-nowrap">
+                          내 팀
                         </span>
                       )}
                     </div>
@@ -184,7 +184,7 @@ export const StandingsTable = memo(function StandingsTable({
                   <td className="py-1 sm:py-2 pr-3 pl-2 hidden md:table-cell">
                     <div className="flex items-center justify-end gap-1">
                       {row.form.length === 0 ? (
-                        <span className="text-slate-600">-</span>
+                        <span className="text-slate-400">-</span>
                       ) : (
                         row.form.map((f, fIdx) => (
                           <span

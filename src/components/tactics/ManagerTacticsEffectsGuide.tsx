@@ -216,7 +216,7 @@ function TacticDetail({ id, mine }: { id: TacticId; mine: TacticId }) {
   return (
     <div key={id} className="tab-in-fade space-y-2 rounded-md border border-line bg-canvas p-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="text-[13px] font-extrabold text-slate-100">{t.name}</span>
+        <span className="text-[13px] font-extrabold text-slate-100">{t.shortName}</span>
         {id === mine && (
           <span className="rounded border border-emerald-400/40 bg-emerald-500/10 px-1 text-[10px] font-bold text-emerald-200">내 전술</span>
         )}

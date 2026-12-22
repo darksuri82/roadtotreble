@@ -207,7 +207,8 @@ describe('v12.62 save lines sit on the shooting side', () => {
     expect(broadcastSrc).toContain('displayTeamIdForEvent(ev, halftime.homeTeamId, halftime.awayTeamId)');
     expect(displayTeamIdForEvent({ type: 'save', teamId: 'h' }, 'h', 'a')).toBe('a');
     expect(displayTeamIdForEvent({ type: 'goal', teamId: 'h' }, 'h', 'a')).toBe('h');
-    expect(scoreboardSrc).toContain("e.type === 'save'\n            ? e.teamId === result.homeTeamId");
+    // v12.91 the scoreboard feed reads the same helper
+    expect(scoreboardSrc).toContain('displayTeamIdForEvent(e, result.homeTeamId, result.awayTeamId)');
   });
 });
 

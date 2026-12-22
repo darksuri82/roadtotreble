@@ -60,9 +60,9 @@ export function MpOpeningOrdersRow({
           })}
         </div>
       </div>
-      <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
+      <div className="flex flex-col gap-1.5 rounded-md bg-canvas px-2.5 py-1.5 sm:flex-row sm:items-center">
         <span className="shrink-0 text-[11px] font-bold text-slate-400">시작 지시</span>
-        <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+        <div className="grid w-full min-w-0 grid-cols-5 gap-1 sm:w-auto sm:flex-1" role="group" aria-label="경기 시작 지시">
           {LIVE_FOCUS_UI.map((opt) => {
             const active = directives.focus === opt.id;
             return (
@@ -86,7 +86,7 @@ export function MpOpeningOrdersRow({
                 } ${locked ? '' : 'cursor-pointer'}`}
               >
                 <LiveFocusGlyph focus={opt.id} dir={attackDir} />
-                <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                <span className="whitespace-nowrap text-[10.5px] font-bold leading-none">{opt.label}</span>
               </button>
             );
           })}

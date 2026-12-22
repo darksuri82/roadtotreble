@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
 import { createMatchRng } from '../../../engine/matchSeed';
+import { withDistinctClubNames } from '../../../utils/distinctClubNames';
 import {
   buildAutoPick,
   collectTakenIds,
@@ -410,9 +411,12 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
       const forceBuild = Date.now() - draftDoneAtRef.current > DRAFT_SQUAD_WAIT_MS;
       const humans: MpLeagueHuman[] = [];
       const squads: Record<string, MpSquadInput> = {};
+      const managerRows = withDistinctClubNames(
+        p.players.filter((r) => draft.order.includes(r.player_id)),
+      );
       for (let i = 0; i < draft.order.length; i += 1) {
         const pid = draft.order[i];
-        const row = p.players.find((r) => r.player_id === pid);
+        const row = managerRows.find((r) => r.player_id === pid);
         if (!row) continue;
         const clubId = mpHumanClubId(i);
         const board = rebuildSquadFromPicks(p.picks, pid);

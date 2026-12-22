@@ -268,7 +268,7 @@ export function AcademyPanel({
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
                       감독 궁합 <strong className="text-amber-200">약 70%</strong>(최소 1명) · 멀티 포지션{' '}
-                      <strong className="text-sky-200">약 75%</strong>(최소 2명) · 우리 팀에 많은 국적 1~2명
+                      <strong className="text-sky-200">약 75%</strong>(최소 2명) · 내 팀에 많은 국적 1~2명
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
@@ -416,7 +416,7 @@ export function AcademyPanel({
                       훈련장에서는 일반 선수보다 30% 빠릅니다
                     </div>
                     <p className="mt-0.5 text-slate-300">
-                      조건 셋은 <strong className="text-white">주 포지션 · 시너지 4선 이상 · ★ 감독 궁합</strong>입니다. 65분 이상 뛰면서 다 맞추면 약{' '}
+                      조건 셋은 <strong className="text-white">주포지션 · 시너지 4선 이상 · ★ 감독 궁합</strong>입니다. 65분 이상 뛰면서 다 맞추면 약{' '}
                       <strong className="text-orange-300">24~31경기</strong>, 둘이면 47~65경기 만에 각성합니다(OVR <strong className="text-orange-300">+2~+10</strong>).
                     </p>
                   </div>
@@ -552,6 +552,7 @@ export function AcademyPanel({
                         >
                           <PixelYouthPortraitSvg
                             playerId={youth.id}
+                            player={youth}
                             nationalityCode={youth.nationalityCode}
                             position={youth.position}
                             clubPrimaryColor={clubPrimaryColor}
@@ -602,7 +603,7 @@ export function AcademyPanel({
                           <button
                             type="button"
                             onClick={() => onInspectPlayer?.(youth)}
-                            className="block max-w-full text-left cursor-pointer group"
+                            className="block max-w-full text-left cursor-pointer group pointer-coarse:min-h-9"
                           >
                             <div className="text-sm font-black text-white truncate underline-offset-2 group-hover:underline">
                               {youth.name}
@@ -749,12 +750,13 @@ export function AcademyPanel({
                 <div className="shrink-0 overflow-hidden rounded-md border border-emerald-500/35 bg-canvas p-0.5">
                   <PixelYouthPortraitSvg
                     playerId={swapTargetYouth.id}
+                    player={swapTargetYouth}
                     nationalityCode={swapTargetYouth.nationalityCode}
                     position={swapTargetYouth.position}
                     clubPrimaryColor={clubPrimaryColor}
                     clubSecondaryColor={clubSecondaryColor}
                     isBreakthrough={Boolean(swapTargetYouth.academyBreakthroughTag)}
-                    size={48}
+                    size={56}
                     className="rounded-[3px]"
                   />
                 </div>

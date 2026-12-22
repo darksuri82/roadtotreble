@@ -432,7 +432,7 @@ function UclLeaguePhaseFastSimModalInner({
                       resTag === 'W'
                         ? 'bg-emerald-500 text-slate-950'
                         : resTag === 'L'
-                          ? 'bg-rose-500 text-white'
+                          ? 'bg-rose-600 text-white'
                           : 'bg-slate-600 text-white';
 
                     return (

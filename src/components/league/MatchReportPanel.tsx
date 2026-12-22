@@ -4,15 +4,19 @@ import { formatFormationShort } from '../../data/formations';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { TACTICS } from '../../engine/tacticEngine';
+import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import type { YouthMatchGrowthEvent } from '../../types/game';
 import type { Club, MatchResult } from '../../types/league';
 import { ClubTag } from '../common/ClubTag';
+import { GoalAssistName, GoalScorerName } from '../common/GoalEventNames';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { playerFamilyName } from '../../utils/playerShortName';
 import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
-import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
+import { secondLegResultLabel } from '../ucl/uclTieVerdict';
+import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
 
 interface MatchReportPanelProps {
   match: MatchResult;
@@ -48,7 +52,7 @@ export function MatchReportPanel({
   );
 
   const isUserHome = home.id === myTeamId;
-  const momShortName = match.momPlayerName.trim().split(/\s+/).pop() || match.momPlayerName;
+  const momShortName = playerFamilyName(match.momPlayerName);
   const userGoals = isUserHome ? match.homeGoals : match.awayGoals;
   const oppGoals = isUserHome ? match.awayGoals : match.homeGoals;
   const outcome = match.extraTime?.penalties
@@ -60,6 +64,16 @@ export function MatchReportPanel({
       : userGoals < oppGoals
         ? 'LOSS'
         : 'DRAW';
+  // Level on the night after extra time without a shoot-out: a second leg settled on aggregate.
+  const tieWinnerId = outcome === 'DRAW' ? match.extraTime?.winnerTeamId : undefined;
+  const outcomeTone = tieWinnerId ? (tieWinnerId === myTeamId ? 'WIN' : 'LOSS') : outcome;
+  const outcomeLabel = tieWinnerId
+    ? secondLegResultLabel(tieWinnerId === myTeamId, false)
+    : outcome === 'WIN'
+      ? '승리'
+      : outcome === 'DRAW'
+        ? '무승부'
+        : '패배';
 
   // v12.83 the closing lines read the record's goals (older saves wrote them before the pitch's goals)
   const timelineEvents = restampScoreLines(sortRecordEvents(match.events), match.homeTeamId, match.awayTeamId);
@@ -109,20 +123,20 @@ export function MatchReportPanel({
           )}
           <span
             className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold ${
-              outcome === 'WIN'
+              outcomeTone === 'WIN'
                 ? 'bg-emerald-500/15 text-emerald-300'
-                : outcome === 'DRAW'
+                : outcomeTone === 'DRAW'
                   ? 'bg-slate-400/10 text-slate-300'
                   : 'bg-rose-500/15 text-rose-300'
             }`}
           >
-            {outcome === 'WIN' ? '승리' : outcome === 'DRAW' ? '무승부' : '패배'}
+            {outcomeLabel}
           </span>
         </div>
       </div>
 
       {/* Scoreboard */}
-      <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.5rem,auto)_minmax(0,1fr)] items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-3">
         <div className="flex min-w-0 flex-col items-center text-center">
           <JerseySvg
             primaryColor={home.primaryColor}
@@ -138,7 +152,7 @@ export function MatchReportPanel({
           >
             {home.name}
           </span>
-          <span className="text-[10px] text-slate-500">
+          <span className="break-keep text-[11px] text-slate-500">
             {formatFormationShort(match.homeFormation)} · {TACTICS[match.homeTactic].shortName}
           </span>
         </div>
@@ -155,7 +169,7 @@ export function MatchReportPanel({
             </div>
           )}
           <div
-            className="mt-1 inline-flex max-w-full items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300"
+            className="mt-1 inline-flex max-w-full flex-wrap items-center justify-center gap-x-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-300"
             title={`MOM ${match.momPlayerName} (${match.momRating.toFixed(1)})`}
           >
             <Star className="w-2.5 h-2.5 fill-current shrink-0" />
@@ -190,7 +204,7 @@ export function MatchReportPanel({
           >
             {away.name}
           </span>
-          <span className="text-[10px] text-slate-500">
+          <span className="break-keep text-[11px] text-slate-500">
             {formatFormationShort(match.awayFormation)} · {TACTICS[match.awayTactic].shortName}
           </span>
         </div>
@@ -205,7 +219,7 @@ export function MatchReportPanel({
               className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/40 bg-emerald-500/[0.10] px-3 py-1.5 text-[11px] font-extrabold text-emerald-100 break-keep tabular-nums"
             >
               <span>{ev.headline}</span>
-              <span className="rounded border border-emerald-400/45 bg-emerald-500/20 px-1.5 py-px text-[10px] text-emerald-200 whitespace-nowrap shrink-0">
+              <span className="rounded border border-emerald-400/45 bg-emerald-500/20 px-1.5 py-px text-[11px] text-emerald-200 whitespace-nowrap shrink-0">
                 OVR +{ev.ovrDelta}
               </span>
             </div>
@@ -213,11 +227,17 @@ export function MatchReportPanel({
         </div>
       )}
 
+      {match.coachVariedFrom && (
+        <div className="rounded-md border border-sky-400/35 bg-sky-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-sky-200 break-keep">
+          {coachVariationLine(match.coachVariedFrom, home.isUser ? match.homeTactic : match.awayTactic)}
+        </div>
+      )}
+
       {/* v12.15.0: Big-Match Spotlight & Gambit 1-line outcome note */}
       {match.spotlightOutcomeNote && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
           {match.spotlightBadge && (
-            <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+            <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[11px] font-black text-amber-200 whitespace-nowrap shrink-0">
               {match.spotlightBadge}
             </span>
           )}
@@ -233,27 +253,27 @@ export function MatchReportPanel({
       {/* Metrics Bar */}
       <div className="grid grid-cols-4 divide-x divide-line rounded-lg bg-canvas text-center text-[11px] tabular-nums">
         <div className="px-1 py-2">
-          <div className="whitespace-nowrap text-[10px] text-slate-500">점유율</div>
+          <div className="whitespace-nowrap text-[11px] text-slate-500">점유율</div>
           <div className="font-display whitespace-nowrap text-[13px] font-bold text-white sm:text-sm">
-            {match.homePossession}% : {100 - match.homePossession}%
+            {match.homePossession}:{100 - match.homePossession}
           </div>
         </div>
         <div className="px-1 py-2">
-          <div className="whitespace-nowrap text-[10px] text-slate-500">xG</div>
+          <div className="whitespace-nowrap text-[11px] text-slate-500">xG</div>
           <div className="font-display whitespace-nowrap text-sm font-bold text-emerald-300">
-            {match.homeXg.toFixed(2)} : {match.awayXg.toFixed(2)}
+            {match.homeXg.toFixed(1)}:{match.awayXg.toFixed(1)}
           </div>
         </div>
         <div className="px-1 py-2">
-          <div className="whitespace-nowrap text-[10px] text-slate-500">슈팅</div>
+          <div className="whitespace-nowrap text-[11px] text-slate-500">슈팅</div>
           <div className="font-display whitespace-nowrap text-sm font-bold text-white">
-            {match.homeShots} : {match.awayShots}
+            {match.homeShots}:{match.awayShots}
           </div>
         </div>
         <div className="px-1 py-2">
-          <div className="whitespace-nowrap text-[10px] text-slate-500">유효슈팅</div>
+          <div className="whitespace-nowrap text-[11px] text-slate-500">유효슈팅</div>
           <div className="font-display whitespace-nowrap text-sm font-bold text-sky-300">
-            {match.homeShotsOnTarget} : {match.awayShotsOnTarget}
+            {match.homeShotsOnTarget}:{match.awayShotsOnTarget}
           </div>
         </div>
       </div>
@@ -263,70 +283,26 @@ export function MatchReportPanel({
         <div className="grid grid-cols-2 gap-3 divide-x divide-line rounded-lg bg-canvas p-2.5 text-[11px]">
           <div className="space-y-1">
             {homeGoalEvents.map((ev, i) => (
-              <div key={i} className="text-slate-200 flex items-center gap-1 flex-wrap">
-                <span className="font-display tabular-nums text-emerald-400">
-                  {formatMatchEventMinute(ev)}
-                </span>
-                {ev.scorerId && onSelectPlayer ? (
-                  <PlayerNameButton
-                    onClick={() => onSelectPlayer(ev.scorerId!)}
-                    className="font-semibold text-slate-100"
-                  >
-                    {ev.scorerName}
-                  </PlayerNameButton>
-                ) : (
-                  <span className="font-semibold">{ev.scorerName}</span>
-                )}
-                {ev.assistName && (
-                  <span className="text-slate-500 inline-flex items-center gap-0.5">
-                    (
-                    {ev.assistId && onSelectPlayer ? (
-                      <PlayerNameButton
-                        onClick={() => onSelectPlayer(ev.assistId!)}
-                        className="text-slate-400"
-                      >
-                        {ev.assistName}
-                      </PlayerNameButton>
-                    ) : (
-                      ev.assistName
-                    )}
-                    )
+              <div key={i} className="text-slate-200 flex flex-wrap items-center gap-x-1">
+                <span className="inline-flex max-w-full items-center gap-1">
+                  <span className="font-display tabular-nums text-emerald-400">
+                    {formatMatchEventMinute(ev)}
                   </span>
-                )}
+                  <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-semibold text-slate-100" />
+                </span>
+                <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-slate-400" />
               </div>
             ))}
           </div>
           <div className="space-y-1 pl-3 text-right">
             {awayGoalEvents.map((ev, i) => (
-              <div key={i} className="text-slate-200 flex items-center justify-end gap-1 flex-wrap">
-                {ev.scorerId && onSelectPlayer ? (
-                  <PlayerNameButton
-                    onClick={() => onSelectPlayer(ev.scorerId!)}
-                    className="font-semibold text-slate-100"
-                  >
-                    {ev.scorerName}
-                  </PlayerNameButton>
-                ) : (
-                  <span className="font-semibold">{ev.scorerName}</span>
-                )}
-                {ev.assistName && (
-                  <span className="text-slate-500 inline-flex items-center gap-0.5">
-                    (
-                    {ev.assistId && onSelectPlayer ? (
-                      <PlayerNameButton
-                        onClick={() => onSelectPlayer(ev.assistId!)}
-                        className="text-slate-400"
-                      >
-                        {ev.assistName}
-                      </PlayerNameButton>
-                    ) : (
-                      ev.assistName
-                    )}
-                    )
+              <div key={i} className="text-slate-200 flex flex-wrap-reverse items-center justify-end gap-x-1">
+                <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-slate-400" />
+                <span className="inline-flex max-w-full items-center gap-1">
+                  <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-semibold text-slate-100" />
+                  <span className="font-display tabular-nums text-amber-400">
+                    {formatMatchEventMinute(ev)}
                   </span>
-                )}
-                <span className="font-display tabular-nums text-amber-400">
-                  {formatMatchEventMinute(ev)}
                 </span>
               </div>
             ))}
@@ -345,7 +321,7 @@ export function MatchReportPanel({
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          경기 로그
+          경기 기록
         </button>
         <button
           type="button"
@@ -390,7 +366,7 @@ export function MatchReportPanel({
                       isUserTeam={evClub.id === myTeamId}
                     />
                   )}
-                  <span className="leading-snug">{ev.description}</span>
+                  <span className="leading-snug">{readMatchLine(ev.description)}</span>
                 </div>
               </div>
             );
@@ -416,7 +392,7 @@ export function MatchReportPanel({
                   isUserTeam
                 />
               )}
-              우리 팀 평점
+              내 팀 평점
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               {userRatings.map((r) => (
@@ -442,10 +418,10 @@ export function MatchReportPanel({
                       </span>
                     )}
                     {r.goals > 0 && (
-                      <span className="shrink-0 text-[10px]">⚽{r.goals}</span>
+                      <span className="shrink-0 text-[11px]">⚽{r.goals}</span>
                     )}
                     {r.assists > 0 && (
-                      <span className="shrink-0 text-[10px]">🅰️{r.assists}</span>
+                      <span className="shrink-0 text-[11px]">🅰️{r.assists}</span>
                     )}
                   </div>
                   <span
@@ -492,7 +468,7 @@ export function MatchReportPanel({
                       </span>
                     )}
                     {r.goals > 0 && (
-                      <span className="shrink-0 text-[10px]">⚽{r.goals}</span>
+                      <span className="shrink-0 text-[11px]">⚽{r.goals}</span>
                     )}
                   </div>
                   <span className="font-display text-xs font-bold text-slate-200 tabular-nums shrink-0">

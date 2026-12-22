@@ -30,6 +30,7 @@ import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
 import { josa } from '../utils/josa';
 import type { JosaPair } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
+import { playerFamilyName } from '../utils/playerShortName';
 
 export const ALL_MANAGER_EVENTS: ManagerEventTemplate[] = [
   ...PRESS_CONFERENCE_EVENTS,
@@ -86,6 +87,8 @@ export function interpolateEventText(
     rank: String(vars.rank),
     streak: String(Math.max(2, vars.streak)),
     playerName: vars.playerName ?? '핵심 선수',
+    // how a manager calls him across the pitch: the family name alone
+    playerCallName: vars.playerName ? playerFamilyName(vars.playerName) : '너',
     positionGroup: vars.positionGroup ?? '선수단',
   };
   // v12.88 "{managerName} 감독" with the default name "신임 감독" is not doubled
@@ -126,6 +129,10 @@ export interface ManagerEventSelectionInput {
   matchesPlayed?: number;
   /** v12.91 leaves out questions the last match or the next one does not bear out (rng draws stay the same) */
   isAllowed?: (template: ManagerEventTemplate) => boolean;
+  /** v12.91 which wording of the chosen event fits (no rng draw) */
+  pickVariantId?: (template: ManagerEventTemplate, target: Player | undefined) => string | undefined;
+  /** v12.91 the match ahead, named under scenes that take place before it */
+  nextMatchLabel?: string;
   rng?: () => number;
 }
 
@@ -183,6 +190,10 @@ export function resolveManagerEventSceneId(params: {
   if (sp.includes('메디컬') || sp.includes('의무실') || id.includes('medical')) {
     return 'medical_rehab_room';
   }
+  // the way back from an away match: a plane after a European trip, the bus after any other
+  if (id.includes('midseason_team_dinner')) {
+    return lastMatch && lastMatch.competition !== 'ucl' ? 'team_bus_away' : 'team_charter_lounge';
+  }
   if (sp.includes('이사회') || sp.includes('라운지') || id.includes('boardroom')) {
     return 'club_boardroom';
   }
@@ -203,12 +214,6 @@ export function resolveManagerEventSceneId(params: {
     ) {
       return 'press_hostile_away';
     }
-    if (
-      tr === 'transfer_rumor' &&
-      (sp.includes('이적') || sp.includes('구단') || id.includes('market') || id.includes('contract'))
-    ) {
-      return 'club_boardroom';
-    }
     if (tr === 'unbeaten_run' || id.includes('trophy_corridor')) {
       return 'club_trophy_corridor';
     }
@@ -224,18 +229,20 @@ export function resolveManagerEventSceneId(params: {
     ) {
       return 'press_night_flash';
     }
+    // where the interview takes place comes from who is speaking, before what the next match is
+    if (sp.includes('경기 후') || sp.includes('믹스트존')) {
+      return 'press_mixed_zone';
+    }
     if (
       tr === 'cup_or_ucl' ||
       tr === 'big_match' ||
       tr === 'title_race' ||
       tr === 'player_big_game_ace' ||
-      isCupOrUclNext ||
-      lastMatch?.competition === 'ucl'
+      (isCupOrUclNext && sp.includes('사전 기자회견'))
     ) {
       return 'press_ucl_night';
     }
     if (
-      sp.includes('경기 후') ||
       sp.includes('방송사') ||
       tr === 'big_win' ||
       tr === 'comeback_win' ||
@@ -484,10 +491,45 @@ export function buildManagerEventMatchContext(params: {
  * Picks a context-aware, non-repeating manager event when cooldown allows.
  * Guarantees no event template repeats within the same season.
  */
-/** A template about a young player only fits a target whose known age is under its cap. */
-function fitsTemplateTargetAge(template: ManagerEventTemplate, player: Player | undefined): boolean {
-  if (template.targetMaxAge === undefined) return true;
-  return typeof player?.age === 'number' && player.age <= template.targetMaxAge;
+/** A text about a young player, or about a role on the pitch, only fits a target of that age or position. */
+export function fitsManagerEventTarget(
+  template: Pick<ManagerEventTemplate, 'targetMaxAge' | 'targetPositions'>,
+  player: Player | undefined,
+): boolean {
+  if (
+    template.targetMaxAge !== undefined &&
+    !(typeof player?.age === 'number' && player.age <= template.targetMaxAge)
+  ) {
+    return false;
+  }
+  return !template.targetPositions || !player || template.targetPositions.includes(player.position);
+}
+
+/** The template in the wording that was chosen for this moment. An unknown id falls back to the default text. */
+export function applyManagerEventVariant(
+  template: ManagerEventTemplate,
+  variantId: string | undefined,
+): ManagerEventTemplate {
+  const variant = variantId ? template.variants?.find((v) => v.id === variantId) : undefined;
+  if (!variant) return template;
+  return {
+    ...template,
+    title: variant.title ?? template.title,
+    prompt: variant.prompt ?? template.prompt,
+    choices: template.choices.map((c) => {
+      const over = variant.choices?.[c.id];
+      if (!over) return c;
+      return {
+        ...c,
+        label: over.label ?? c.label,
+        quote: over.quote ?? c.quote,
+        successEffect: { ...c.successEffect, reactionText: over.reactionText ?? c.successEffect.reactionText },
+        ...(c.failEffect
+          ? { failEffect: { ...c.failEffect, reactionText: over.failReactionText ?? c.failEffect.reactionText } }
+          : {}),
+      };
+    }) as ManagerEventTemplate['choices'],
+  };
 }
 
 export function pickNextManagerEvent(
@@ -518,6 +560,8 @@ export function pickNextManagerEvent(
     dynastyUsedCommercialIds = [],
     matchesPlayed = 10,
     isAllowed,
+    pickVariantId,
+    nextMatchLabel,
     rng = Math.random,
   } = input;
 
@@ -774,7 +818,7 @@ export function pickNextManagerEvent(
     const sortedTriggers = [...triggerCandidates].sort((a, b) => b.priority - a.priority);
     for (const tc of sortedTriggers) {
       const matching = available.filter(
-        (e) => e.trigger === tc.trigger && fitsTemplateTargetAge(e, tc.player),
+        (e) => e.trigger === tc.trigger && fitsManagerEventTarget(e, tc.player),
       );
       if (matching.length > 0) {
         chosenTemplate = matching[Math.floor(rng() * matching.length)];
@@ -797,7 +841,9 @@ export function pickNextManagerEvent(
   // Ensure a concrete target player for player-scoped templates
   if (chosenTemplate.targetScope === 'player' && !targetPlayer) {
     const healthySquad = squad.filter((p) => !isPlayerUnavailable(conditionMap[p.id]));
-    const pickPool = healthySquad.length > 0 ? healthySquad : squad;
+    const template = chosenTemplate;
+    const fitting = healthySquad.filter((p) => fitsManagerEventTarget(template, p));
+    const pickPool = fitting.length > 0 ? fitting : healthySquad.length > 0 ? healthySquad : squad;
     // Prefer top OVR stars or starters
     const weighted = [...pickPool].sort((a, b) => b.ovr - a.ovr).slice(0, 8);
     targetPlayer = weighted[Math.floor(rng() * weighted.length)] ?? pickPool[0];
@@ -805,6 +851,8 @@ export function pickNextManagerEvent(
 
   return assembleManagerEvent({
     template: chosenTemplate,
+    variantId: pickVariantId?.(chosenTemplate, targetPlayer),
+    nextMatchLabel,
     targetPlayer,
     streak: streakVal,
     starters,
@@ -824,6 +872,8 @@ export function pickNextManagerEvent(
 /** Fills a template for one moment of the season: names, tuned risk, scene and match card. */
 export function assembleManagerEvent(input: {
   template: ManagerEventTemplate;
+  variantId?: string;
+  nextMatchLabel?: string;
   targetPlayer?: Player;
   streak: number;
   starters: (Player | null)[];
@@ -838,8 +888,8 @@ export function assembleManagerEvent(input: {
   lastMatchOpponentName?: string;
   lastMatchWasUserHome?: boolean;
 }): ActiveManagerEvent {
+  const chosenTemplate = applyManagerEventVariant(input.template, input.variantId);
   const {
-    template: chosenTemplate,
     targetPlayer,
     streak: streakVal,
     starters,
@@ -944,6 +994,7 @@ export function assembleManagerEvent(input: {
     targetPlayerOvr: targetPlayer?.ovr,
     targetPlayerPosition: targetPlayer?.position,
     targetPlayerMainPosition: targetPlayer?.mainPositions[0],
+    targetPlayerAge: targetPlayer?.age,
     targetPlayerMorale: targetCond?.morale ?? 0,
     targetPlayerInjured: Boolean(targetCond && isPlayerActivelyInjured(targetCond)),
     title: interpolateEventText(chosenTemplate.title, vars),
@@ -952,7 +1003,24 @@ export function assembleManagerEvent(input: {
     prompt: interpolateEventText(chosenTemplate.prompt, vars),
     choices: interpolatedChoices,
     matchContext,
+    ...(input.nextMatchLabel && looksAheadToNextMatch(chosenTemplate) ? { nextMatchLabel: input.nextMatchLabel } : {}),
   };
+}
+
+const PRE_MATCH_TRIGGERS: ReadonlySet<ManagerEventTriggerType> = new Set([
+  'big_match',
+  'cup_or_ucl',
+  'player_big_game_ace',
+]);
+
+/** The scene takes place before the next match (tunnel, bus, pre-match press), so that match is the one to name. */
+export function looksAheadToNextMatch(template: Pick<ManagerEventTemplate, 'trigger' | 'speakerLabel'>): boolean {
+  return PRE_MATCH_TRIGGERS.has(template.trigger) || /사전 기자회견|빅매치|경기 직전/.test(template.speakerLabel);
+}
+
+/** The result the manager's face follows. A scene before a match has none yet. */
+export function getSceneMatchOutcome(event: ActiveManagerEvent): ManagerEventMatchContext['outcome'] | undefined {
+  return event.nextMatchLabel ? undefined : event.matchContext?.outcome;
 }
 
 export function classifyChoiceRiskTier(
@@ -1264,6 +1332,7 @@ export function resolveManagerEventChoice(params: {
       eventTitle: event.title,
       category: event.category,
       sceneId: event.sceneId,
+      matchOutcome: getSceneMatchOutcome(event),
       chosenLabel: choice.label,
       chosenQuote: choice.quote,
       wasRisky,
@@ -1286,6 +1355,8 @@ export function resolveManagerEventChoice(params: {
         ...(event.targetScope === 'player' && event.targetPlayerName
           ? {
               targetPlayerName: event.targetPlayerName,
+              ...(event.targetPlayerId ? { targetPlayerId: event.targetPlayerId } : {}),
+              ...(typeof event.targetPlayerAge === 'number' ? { targetPlayerAge: event.targetPlayerAge } : {}),
               ...(event.targetPlayerNationality ? { targetPlayerNationality: event.targetPlayerNationality } : {}),
               ...(event.targetPlayerNationalityCode
                 ? { targetPlayerNationalityCode: event.targetPlayerNationalityCode }

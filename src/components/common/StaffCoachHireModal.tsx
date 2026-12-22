@@ -44,7 +44,7 @@ export function StaffCoachCardGrid({
           coach.category === 'tactic' &&
           coach.tacticId === activeTactic;
         const linkedTacticName = coach.tacticId
-          ? TACTICS[coach.tacticId]?.name
+          ? TACTICS[coach.tacticId]?.shortName
           : null;
 
         return (
@@ -227,7 +227,7 @@ export function StaffCoachHireModal({
           <span className="min-w-0 text-[11px] text-slate-400 break-keep">
             지금 전술{' '}
             <strong className="text-slate-200">
-              {TACTICS[activeTactic]?.name ?? activeTactic}
+              {TACTICS[activeTactic]?.shortName ?? activeTactic}
             </strong>
           </span>
           <StaffCoachSkipButton armed={armedChoice === 'skip'} onPress={pressSkip} />

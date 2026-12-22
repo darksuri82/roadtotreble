@@ -79,7 +79,7 @@ const CAREER_PHASE_LABEL: Partial<Record<GamePhase, string>> = {
 function describeCareerSave(summary: CareerSaveSummary): string {
   // progress first so a narrow screen truncates the club name, not the round
   const parts: string[] = [];
-  parts.push(`시즌 ${summary.seasonNumber}/3`);
+  parts.push(`시즌 ${summary.seasonNumber}/3${summary.phase === 'offseason' ? ' 준비' : ''}`);
   if (summary.phase === 'season' && summary.round !== null) {
     parts.push(
       summary.totalRounds ? `${summary.round}/${summary.totalRounds}R` : `${summary.round}R`,
@@ -299,7 +299,7 @@ export function TitleScreen() {
                   id="hero-version-badge"
                   type="button"
                   onClick={() => setShowWhatsNew(true)}
-                  className="hit-40 font-mono font-bold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-9 items-center px-1 font-mono text-[11px] font-bold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline cursor-pointer whitespace-nowrap"
                   title="이번 업데이트 보기"
                 >
                   {CURRENT_APP_VERSION}
@@ -310,7 +310,7 @@ export function TitleScreen() {
                 id="hero-tutorial-btn"
                 type="button"
                 onClick={() => setTutorialMode('replay')}
-                className="hit-40 inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-slate-300 underline-offset-4 hover:text-white hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="btn-ghost min-h-9 shrink-0 gap-1.5 px-3 text-xs"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                 입문 튜토리얼
@@ -410,7 +410,7 @@ export function TitleScreen() {
                   }}
                   aria-label="이전 화면"
                   title={bannerPage === 1 ? '미니 축구' : '첫 화면'}
-                  className="hit-40 absolute left-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-6 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
+                  className="absolute left-0.5 top-1/2 -translate-y-1/2 z-10 flex h-10 w-9 items-center justify-center rounded-md text-white/25 pointer-coarse:text-white/70 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
@@ -423,7 +423,7 @@ export function TitleScreen() {
                   }}
                   aria-label="다음 화면"
                   title={bannerPage === 1 ? '미니 축구' : '첫 화면'}
-                  className="hit-40 absolute right-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-6 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 z-10 flex h-10 w-9 items-center justify-center rounded-md text-white/25 pointer-coarse:text-white/70 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
                   <ChevronRight className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
@@ -437,49 +437,26 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className="hit-40 absolute bottom-1 right-2 z-10 inline-flex items-center gap-1 px-1 py-0.5 text-[10.5px] sm:text-[11px] font-semibold text-emerald-200/70 transition-colors duration-150 group-hover:text-emerald-200/80 hover:!text-emerald-200 cursor-pointer whitespace-nowrap touch-manipulation [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
+                    className="hit-40 absolute bottom-1 right-2 z-10 inline-flex items-center gap-1 px-1 py-0.5 text-[11px] font-semibold text-emerald-200/85 transition-colors duration-150 hover:!text-emerald-200 cursor-pointer whitespace-nowrap touch-manipulation [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
                     title="1v1 미니 축구"
                   >
                     <span>미니 축구 ›</span>
                   </button>
                 )}
 
-                {/* Minimal frameless page indicator dots */}
+                {/* Page dots only show where you are; the two arrows change the page */}
                 <div
-                  role="tablist"
-                  aria-label="첫 화면과 미니 축구"
-                  className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={bannerPage === 1}
-                    aria-label="첫 화면"
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      handleToggleBannerPage(1);
-                    }}
-                    className={`hit-40 h-1 w-2.5 rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
-                      bannerPage === 1
-                        ? 'scale-x-100 bg-emerald-400/75'
-                        : 'scale-x-40 bg-white/25 hover:bg-white/60'
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={bannerPage === 2}
-                    aria-label="1v1 미니 축구"
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      handleToggleBannerPage(2);
-                    }}
-                    className={`hit-40 h-1 w-2.5 rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
-                      bannerPage === 2
-                        ? 'scale-x-100 bg-emerald-400/75'
-                        : 'scale-x-40 bg-white/25 hover:bg-white/60'
-                    }`}
-                  />
+                  {([1, 2] as const).map((page) => (
+                    <span
+                      key={page}
+                      className={`h-1 rounded-full transition-colors duration-150 ${
+                        bannerPage === page ? 'w-2.5 bg-emerald-400/75' : 'w-1 bg-white/25'
+                      }`}
+                    />
+                  ))}
                 </div>
               </div>
 
@@ -511,7 +488,7 @@ export function TitleScreen() {
                     </span>
                     <span
                       aria-hidden="true"
-                      className="hidden sm:inline text-slate-700"
+                      className="hidden sm:inline text-slate-600"
                     >
                       ·
                     </span>
@@ -1031,6 +1008,15 @@ export function TitleScreen() {
             setShowWhatsNew(false);
             setShowPatchNotes(true);
           }}
+          onOpenTutorial={
+            careerSave || seasonCount > 0
+              ? undefined
+              : () => {
+                  whatsNewClosedThisSession = true;
+                  setShowWhatsNew(false);
+                  setTutorialMode('replay');
+                }
+          }
         />
       )}
     </>

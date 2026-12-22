@@ -21,6 +21,7 @@ import {
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
   PREMONITION_PROGRESS_THRESHOLD,
 } from '../../engine/awakeningEngine';
+import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
 import { STAFF_COACH_DEV_FOCUSED_TRAINING_MULT } from '../../engine/staffCoachEngine';
 import type {
   AwakeningPremonitionRecord,
@@ -32,13 +33,15 @@ import type {
   UserClubProfile,
 } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
+import { josa } from '../../utils/josa';
+import { playerFamilyName } from '../../utils/playerShortName';
 import type { PlayerSeasonStats } from '../../types/league';
 import {
   formatPlayerRecordName,
   type Player,
   type PlayerAwakeningRecord,
 } from '../../types/player';
-import { getManagerAvatarRects } from '../common/PixelManagerAvatar';
+import { ManagerFigure, MatchPlayerFigure } from '../common/MatchFigures';
 
 interface TrainingGroundTabProps {
   starters: (Player | null)[];
@@ -132,8 +135,8 @@ function BayerSkySeam({
  * High-density 1px native-grid (360x132, crispEdges) Pixel Training Ground Diorama:
  * Bayer-dithered sky, distant cypress/pine treeline, club-colored pavilion & waving pennant,
  * lattice floodlights, perspective mowed pitch, 3D mini-goal, agility ladder, cones,
- * free-kick mannequins, ball basket, tactics board, live touchline Pixel Manager
- * (`getManagerAvatarRects`), and 0..2 dynamic trainees with premonition prism aura.
+ * free-kick mannequins, ball basket, tactics board, the manager on the touchline and 0..2 trainees,
+ * each a frame of his own match sprite, with the premonition prism aura.
  */
 function PixelTrainingGroundBanner({
   clubName,
@@ -147,7 +150,7 @@ function PixelTrainingGroundBanner({
   secondary: string;
   managerAvatar: ManagerAvatarConfig;
   trainees: Array<{
-    id: string;
+    player: Player;
     shortName: string;
     isPremonition: boolean;
   }>;
@@ -167,16 +170,6 @@ function PixelTrainingGroundBanner({
         ? '#e2e8f0'
         : secondary;
   const flagTrim = primaryLum < 45 ? '#cbd5e1' : primary;
-
-  const managerSprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor: primary,
-        clubSecondaryColor: secondary,
-      }),
-    [managerAvatar, primary, secondary],
-  );
 
   // Sky palette shifts between serene quiet twilight (0 trainees) and crisp floodlit evening (active)
   const sky = isQuietPitch
@@ -198,10 +191,6 @@ function PixelTrainingGroundBanner({
         beamOpacity: 0.068,
         lampCore: '#ffffff',
       };
-
-  const skinTones = ['#f3c9a4', '#d8a378'];
-  const skinShades = ['#d29a70', '#b3784f'];
-  const hairTones = ['#151d2e', '#4c2612'];
 
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-canvas">
@@ -514,126 +503,40 @@ function PixelTrainingGroundBanner({
 
         {/* ── 7. DYNAMIC PIXEL TRAINEES (0, 1, or 2) ── */}
         {trainees.map((t, idx) => {
-          const isShootingPose = idx === 0;
-          const baseX = trainees.length === 1 ? 156 : idx === 0 ? 124 : 188;
-          const baseY = idx === 0 ? 73 : 76;
-          const skin = skinTones[idx % skinTones.length];
-          const skinSh = skinShades[idx % skinShades.length];
-          const hair = hairTones[idx % hairTones.length];
-
+          const cx = trainees.length === 1 ? 166 : idx === 0 ? 134 : 202;
+          const footY = idx === 0 ? 100 : 104;
           return (
-            <g key={t.id}>
-              {/* ⚡ Premonition Violet-Cyan Pixel Energy Aura & Sparks */}
+            <g key={t.player.id}>
+              {/* Premonition: a violet-cyan ring under the boots and sparks beside him */}
               {t.isPremonition && (
                 <g>
-                  {/* Concentric pixel ground aura ring under boots */}
-                  <rect x={baseX - 4} y={baseY + 21} width="22" height="4" fill="#7c3aed" opacity="0.36" />
-                  <rect x={baseX - 2} y={baseY + 22} width="18" height="2" fill="#22d3ee" opacity="0.58" />
-                  <rect x={baseX + 1} y={baseY + 22} width="12" height="1" fill="#a5f3fc" opacity="0.85" />
-                  {/* Vertical pixel energy pillars & crackling lightning arcs */}
-                  <rect x={baseX - 5} y={baseY + 4} width="1" height="5" fill="#22d3ee" opacity="0.9" />
-                  <rect x={baseX - 4} y={baseY + 8} width="1" height="4" fill="#c084fc" opacity="0.85" />
-                  <rect x={baseX + 17} y={baseY + 3} width="1" height="5" fill="#c084fc" opacity="0.9" />
-                  <rect x={baseX + 16} y={baseY + 7} width="1" height="4" fill="#67e8f9" opacity="0.85" />
-                  {/* Overhead prism spark crown */}
-                  <rect x={baseX + 5} y={baseY - 6} width="2" height="2" fill="#67e8f9" />
-                  <rect x={baseX + 6} y={baseY - 8} width="1" height="2" fill="#ffffff" />
-                  <rect x={baseX - 1} y={baseY - 3} width="2" height="1" fill="#c084fc" opacity="0.85" />
-                  <rect x={baseX + 12} y={baseY - 4} width="2" height="1" fill="#67e8f9" opacity="0.85" />
+                  <rect x={cx - 18} y={footY - 2} width="36" height="5" fill="#7c3aed" opacity="0.4" />
+                  <rect x={cx - 14} y={footY - 1} width="28" height="3" fill="#22d3ee" opacity="0.58" />
+                  <rect x={cx - 24} y={footY - 46} width="1" height="8" fill="#22d3ee" opacity="0.9" />
+                  <rect x={cx - 23} y={footY - 38} width="1" height="6" fill="#c084fc" opacity="0.85" />
+                  <rect x={cx + 23} y={footY - 50} width="1" height="8" fill="#c084fc" opacity="0.9" />
+                  <rect x={cx + 22} y={footY - 42} width="1" height="6" fill="#67e8f9" opacity="0.85" />
+                  <rect x={cx - 21} y={footY - 26} width="2" height="1" fill="#c084fc" opacity="0.85" />
+                  <rect x={cx + 20} y={footY - 28} width="2" height="1" fill="#67e8f9" opacity="0.85" />
                 </g>
               )}
-
-              {/* Ground Shadow */}
-              <rect x={baseX} y={baseY + 22} width="14" height="2" fill="#042412" opacity="0.72" />
-
-              {isShootingPose ? (
-                /* POSE A: Dynamic Ball Control / Curling Strike toward Mini-Goal */
-                <g>
-                  {/* Head & Hair with 1px dark contrast outline */}
-                  <rect x={baseX + 3} y={baseY} width="7" height="8" fill={kitOutline} />
-                  <rect x={baseX + 3} y={baseY + 1} width="7" height="2" fill={hair} />
-                  <rect x={baseX + 4} y={baseY + 3} width="5" height="4" fill={skin} />
-                  <rect x={baseX + 4} y={baseY + 6} width="5" height="1" fill={skinSh} />
-                  <rect x={baseX + 4} y={baseY + 4} width="1" height="1" fill={kitOutline} />
-                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={kitOutline} />
-
-                  {/* Torso leaning forward in strike motion */}
-                  <rect x={baseX + 1} y={baseY + 7} width="10" height="9" fill={kitOutline} />
-                  <rect x={baseX + 2} y={baseY + 8} width="8" height="7" fill={primary} />
-                  {/* Contrast collar & chest stripe */}
-                  <rect x={baseX + 4} y={baseY + 8} width="4" height="1" fill={kitTrimHighlight} />
-                  <rect x={baseX + 2} y={baseY + 10} width="8" height="2" fill={kitTrimHighlight} opacity="0.92" />
-                  {/* Raised balance arms */}
-                  <rect x={baseX - 1} y={baseY + 8} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX} y={baseY + 9} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 10} y={baseY + 9} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 10} y={baseY + 10} width="2" height="2" fill={skin} />
-
-                  {/* Shorts + Planted Leg + Striking Leg */}
-                  <rect x={baseX + 1} y={baseY + 15} width="10" height="4" fill={kitOutline} />
-                  <rect x={baseX + 2} y={baseY + 15} width="8" height="3" fill={kitTrimHighlight} />
-                  {/* Striking left leg forward toward ball */}
-                  <rect x={baseX} y={baseY + 18} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 1} y={baseY + 18} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 1} y={baseY + 20} width="2" height="1" fill={primary} />
-                  <rect x={baseX - 1} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  {/* Planted trailing leg */}
-                  <rect x={baseX + 7} y={baseY + 18} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 8} y={baseY + 18} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 8} y={baseY + 20} width="2" height="1" fill={primary} />
-                  <rect x={baseX + 8} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-
-                  {/* Struck Football + Crisp 1px Motion Arc toward Mini-Goal */}
-                  <rect x={baseX - 8} y={baseY + 17} width="5" height="5" fill={kitOutline} />
-                  <rect x={baseX - 7} y={baseY + 18} width="3" height="3" fill="#f8fafc" />
-                  <rect x={baseX - 6} y={baseY + 19} width="1" height="1" fill="#0f172a" />
-                  <rect x={baseX - 12} y={baseY + 16} width="3" height="1" fill="#f8fafc" opacity="0.6" />
-                  <rect x={baseX - 15} y={baseY + 15} width="2" height="1" fill="#cbd5e1" opacity="0.38" />
-                </g>
-              ) : (
-                /* POSE B: High-Speed Sprint & Agility Dribble Drill */
-                <g>
-                  {/* Head & Hair */}
-                  <rect x={baseX + 4} y={baseY} width="7" height="8" fill={kitOutline} />
-                  <rect x={baseX + 4} y={baseY + 1} width="7" height="2" fill={hair} />
-                  <rect x={baseX + 5} y={baseY + 3} width="5" height="4" fill={skin} />
-                  <rect x={baseX + 5} y={baseY + 6} width="5" height="1" fill={skinSh} />
-                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={kitOutline} />
-                  <rect x={baseX + 8} y={baseY + 4} width="1" height="1" fill={kitOutline} />
-
-                  {/* Forward Sprint Torso */}
-                  <rect x={baseX + 2} y={baseY + 7} width="10" height="9" fill={kitOutline} />
-                  <rect x={baseX + 3} y={baseY + 8} width="8" height="7" fill={primary} />
-                  <rect x={baseX + 5} y={baseY + 8} width="4" height="1" fill={kitTrimHighlight} />
-                  <rect x={baseX + 3} y={baseY + 10} width="8" height="2" fill={kitTrimHighlight} opacity="0.92" />
-                  {/* Pumping sprint arms */}
-                  <rect x={baseX} y={baseY + 9} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 1} y={baseY + 10} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 11} y={baseY + 8} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 11} y={baseY + 9} width="2" height="2" fill={skin} />
-
-                  {/* Shorts & Wide Striding Sprint Legs */}
-                  <rect x={baseX + 2} y={baseY + 15} width="10" height="4" fill={kitOutline} />
-                  <rect x={baseX + 3} y={baseY + 15} width="8" height="3" fill={kitTrimHighlight} />
-                  {/* Trailing push-off leg */}
-                  <rect x={baseX + 1} y={baseY + 18} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 2} y={baseY + 18} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 1} y={baseY + 20} width="2" height="1" fill={primary} />
-                  <rect x={baseX} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  {/* Leading stride leg */}
-                  <rect x={baseX + 9} y={baseY + 18} width="3" height="4" fill={kitOutline} />
-                  <rect x={baseX + 9} y={baseY + 18} width="2" height="2" fill={skin} />
-                  <rect x={baseX + 10} y={baseY + 20} width="2" height="1" fill={primary} />
-                  <rect x={baseX + 10} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-
-                  {/* Turf sprint kick-up dust flecks + ball ahead */}
-                  <rect x={baseX - 3} y={baseY + 20} width="2" height="1" fill="#86efac" opacity="0.55" />
-                  <rect x={baseX - 6} y={baseY + 21} width="2" height="1" fill="#cbd5e1" opacity="0.4" />
-                  <rect x={baseX + 15} y={baseY + 18} width="5" height="5" fill={kitOutline} />
-                  <rect x={baseX + 16} y={baseY + 19} width="3" height="3" fill="#f8fafc" />
-                  <rect x={baseX + 17} y={baseY + 20} width="1" height="1" fill="#0f172a" />
-                </g>
-              )}
+              <MatchPlayerFigure
+                x={cx}
+                footY={footY}
+                player={toMatchSpritePlayer(t.player)}
+                kitPrimary={primary}
+                kitSecondary={secondary}
+                action={idx === 0 ? 'power_kick' : 'dribble_run'}
+                frame={idx === 0 ? 4 : 2}
+                view={idx === 0 ? 0 : 1}
+                flip={idx === 0}
+              />
+              {/* The ball: struck toward the mini-goal, or pushed ahead of the run */}
+              <g transform={idx === 0 ? `translate(${cx - 32} ${footY - 17})` : `translate(${cx + 15} ${footY - 5})`}>
+                <rect x="0" y="0" width="5" height="5" fill={kitOutline} />
+                <rect x="1" y="1" width="3" height="3" fill="#f8fafc" />
+                <rect x="2" y="2" width="1" height="1" fill="#0f172a" />
+              </g>
             </g>
           );
         })}
@@ -653,23 +556,14 @@ function PixelTrainingGroundBanner({
           </g>
         )}
 
-        {/* ── 8. LIVE TOUCHLINE PIXEL MANAGER (`getManagerAvatarRects`) ── */}
-        <g>
-          {/* Touchline turf shadow */}
-          <rect x="323" y="108" width="18" height="3" fill="#042412" opacity="0.72" />
-          <g transform="translate(318 76)">
-            {managerSprite.rects.map((r, idx) => (
-              <rect
-                key={`tg-mgr-${idx}`}
-                x={r.x}
-                y={r.y}
-                width={r.w}
-                height={1}
-                fill={r.fill}
-              />
-            ))}
-          </g>
-        </g>
+        {/* ── 8. THE MANAGER ON THE TOUCHLINE ── */}
+        <ManagerFigure
+          x={332}
+          footY={110}
+          avatar={managerAvatar}
+          clubPrimaryColor={primary}
+          clubSecondaryColor={secondary}
+        />
       </svg>
 
       {/* Clean HTML Footer Caption Bar (never overlaps pixel diorama) */}
@@ -891,8 +785,8 @@ export function TrainingGroundTab({
         secondary={clubSecondary}
         managerAvatar={managerAvatar}
         trainees={activeTrainees.map((t) => ({
-          id: t.player.id,
-          shortName: t.player.name.split(' ').slice(-1)[0] || t.player.name,
+          player: t.player,
+          shortName: playerFamilyName(t.player.name),
           isPremonition: Boolean(t.premonition),
         }))}
       />
@@ -1283,7 +1177,7 @@ export function TrainingGroundTab({
               투입할 수 있는 선수 ({eligibleCandidates.length}명)
             </span>
             <span className="text-[10px] text-slate-500 tabular-nums">
-              OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR}은 성장 느림
+              OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 권장 · 85~{josa(String(FOCUSED_DEVELOPMENT_MAX_OVR), '은/는')} 성장 느림
               {isStoryMode ? ' (📖 공명 선수는 예외)' : ''}
             </span>
           </div>
@@ -1368,7 +1262,7 @@ export function TrainingGroundTab({
                       </span>
                       {managerTraitId && (
                         <>
-                          <span className="text-slate-700">|</span>
+                          <span className="text-slate-600">|</span>
                           <span
                             className={
                               cond.hasManagerFit ? 'text-emerald-300' : 'text-slate-500'
@@ -1378,7 +1272,7 @@ export function TrainingGroundTab({
                           </span>
                         </>
                       )}
-                      <span className="text-slate-700">|</span>
+                      <span className="text-slate-600">|</span>
                       <span
                         className={
                           candSynergyMet
@@ -1396,7 +1290,7 @@ export function TrainingGroundTab({
                       </span>
                       {progress > 0 && (
                         <>
-                          <span className="text-slate-700">|</span>
+                          <span className="text-slate-600">|</span>
                           <span className="text-teal-300 tabular-nums">
                             숙련도 {Math.floor(progress)}%
                           </span>

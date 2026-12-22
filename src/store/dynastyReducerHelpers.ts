@@ -42,7 +42,7 @@ import {
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { appendBusinessEvent } from '../engine/clubBusinessEngine';
 import { isClubTier } from '../engine/clubTierEngine';
-import { createDefaultManagerEventsState } from '../engine/conditionEngine';
+import { carryManagerEventsToNewSeason } from '../engine/conditionEngine';
 import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
 import {
   createDomesticCupState,
@@ -57,6 +57,7 @@ import {
 import {
   getPlayerAge,
   recalculateClubStrengthFromRoster,
+  isPlayerRetiringLocked,
   runOffseasonWorldEvolution,
 } from '../engine/dynastyAgingEngine';
 import {
@@ -76,16 +77,19 @@ import {
   buildDynastyBestXi,
   buildExpiringContractsList,
   buildFormerUserPlayerRecord,
+  collectSeasonSignedIds,
   computeDynastyScore,
   computeOffseasonFinanceSummary,
   computeSeasonMatchdayRevenue,
   countSquadGoalkeepers,
   countSquadPlayers,
   estimateOffseasonListingValuation,
+  findAnnouncedBuyout,
   generateBigClubCashBids,
   generateEmergencyBackupPlayer,
   generateRelegationBuyoutPool,
   generateSummerBosmanPool,
+  getAnnouncedSummerBargains,
   insertPlayerIntoEmptySlot,
   isRivalClub,
   isWorthyRivalBetrayal,
@@ -152,6 +156,7 @@ import {
   spinTransferClubs,
 } from '../engine/transferEngine';
 import { stampTransferTiming } from '../engine/transferNewsTiming';
+import { carryTransferLogToSeason } from '../engine/seasonTransferLog';
 import {
   carryUserDeparturesToSeason,
   getQuarantinedUserDepartedIds,
@@ -878,6 +883,14 @@ export function handleEnterDynastyOffseason(
     { userClubName: state.userClub.name, ffpChemPenalty: season.budgetState?.chemPenalty ?? 0 },
   );
 
+  // v12.91.0: the players the news promised for this summer stay where they are until our market opens
+  const announcedBuyout = findAnnouncedBuyout({
+    season,
+    ownedPlayerIds: new Set(
+      [...state.starters, ...state.bench].filter((p): p is Player => p !== null).map((p) => p.id),
+    ),
+  });
+
   // Step 1: Run full World & User aging / performance growth / AI breakouts / AI rebuilding
   const evolution = runOffseasonWorldEvolution({
     userClubName: state.userClub.name,
@@ -896,6 +909,10 @@ export function handleEnterDynastyOffseason(
     storyCrisisLog: season.storyCrisisLog,
     existingRetiredIds: baseDynasty.retiredPlayerIds,
     seasonNumberCompleted: curSeasonNum as 1 | 2,
+    pinnedPlayerIds: new Set([
+      ...getAnnouncedSummerBargains(season).map((b) => b.playerId),
+      ...(announcedBuyout ? [announcedBuyout.player.id] : []),
+    ]),
     rng,
   });
 
@@ -957,14 +974,7 @@ export function handleEnterDynastyOffseason(
   });
   const nextClubBusiness = settleBusinessForOffseason(season, finance);
 
-  const prevSeasonSignedIds = Array.from(
-    new Set([
-      ...(season.transferMarket.history ?? []).map((h) => h.inPlayer.id),
-      ...(season.transferMarket.tradeHistory ?? []).flatMap((t) =>
-        t.receivedPlayers.map((p) => p.id),
-      ),
-    ]),
-  );
+  const prevSeasonSignedIds = collectSeasonSignedIds(season);
   const awardWinnerIds: string[] = [];
   if (season.awards?.poty?.isUserTeam) awardWinnerIds.push(season.awards.poty.playerId);
   // v12.59.0 shared 득점왕 / 도움왕: every user co-winner counts
@@ -989,6 +999,7 @@ export function handleEnterDynastyOffseason(
     prevSeasonSignedIds,
     awardWinnerIds,
     totalTeamMatches: season.totalRounds,
+    announcedIds: season.expiringContractIds,
   });
 
   const classicContracts = buildClassicContractsList(postSquad);
@@ -1003,6 +1014,7 @@ export function handleEnterDynastyOffseason(
         ? season.upcomingTransferHints.seededMegaOffer
         : null,
     expiringPlayerIds: new Set(expiringContracts.map((c) => c.player.id)),
+    announcedExpiringIds: new Set(season.expiringContractIds ?? []),
     rng,
   });
   const offeredStaffCoachIds = rollMidSeasonStaffCoachOffers({
@@ -1091,6 +1103,16 @@ export function handleEnterDynastyOffseason(
     for (const p of r) globallyUsedIds.add(p.id);
   }
 
+  // v12.91.0: the bargains the late-season news announced, as long as the player is still at that club
+  const summerBargains = getAnnouncedSummerBargains(season)
+    .filter((b) =>
+      (evolution.nextUserAiRosters[b.clubId] ??
+        evolution.nextOtherLeagues[b.leagueId]?.aiRosters?.[b.clubId] ??
+        []
+      ).some((p) => p.id === b.playerId && !isPlayerRetiringLocked(p)),
+    )
+    .map(({ playerId, clubId, discountPct, bargainReason }) => ({ playerId, clubId, discountPct, bargainReason }));
+
   const bosmanPool = generateSummerBosmanPool({
     excludedPlayerIds: globallyUsedIds,
     seasonNumber: targetSeasonNumber,
@@ -1106,7 +1128,15 @@ export function handleEnterDynastyOffseason(
       ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
       ...evolution.nextRetiredIds,
       ...getQuarantinedUserDepartedIds(season),
+      ...summerBargains.map((b) => b.playerId),
     ]),
+    announced: announcedBuyout
+      ? {
+          playerId: announcedBuyout.player.id,
+          clubId: announcedBuyout.club.id,
+          buyoutFeeM: announcedBuyout.buyoutFeeM,
+        }
+      : null,
     rng,
   });
 
@@ -1162,6 +1192,7 @@ export function handleEnterDynastyOffseason(
   const summerNfsExcludedIds = new Set<string>([
     ...bosmanPool.map((b) => b.player.id),
     ...buyoutTargets.map((b) => b.player.id),
+    ...summerBargains.map((b) => b.playerId),
   ]);
   const summerNfs = generateWindowNfsMap({
     season: {
@@ -1201,6 +1232,7 @@ export function handleEnterDynastyOffseason(
     scoutedPosition: null,
     bosmanPool,
     buyoutTargets,
+    summerBargains,
     summerAttemptedPlayerIds: [],
     summerSignedPlayerIds: [],
     summerLastMessage: null,
@@ -3088,7 +3120,7 @@ export function handleOffseasonDirectCashBuy(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `[NFS] ${params.targetPlayer.name} 영입 불가. ${nfsReason}`,
+          summerLastMessage: `[판매 불가] ${params.targetPlayer.name}. ${nfsReason}`,
         },
       },
     };
@@ -3446,6 +3478,7 @@ export function handleStartNextDynastySeason(
   const nextBudget: SeasonBudgetState = {
     ...createDefaultSeasonBudgetState(),
     transferCashM: carryCashM,
+    openingCashM: carryCashM,
   };
 
   const validStarters = nextStarters.filter((p): p is Player => p !== null);
@@ -3546,6 +3579,7 @@ export function handleStartNextDynastySeason(
         offeredCoachIds: off.offeredStaffCoachIds,
         pendingSelection: false,
         completed: true,
+        hiredRound: 0,
       }
     : createInitialStaffCoachState();
 
@@ -3626,7 +3660,7 @@ export function handleStartNextDynastySeason(
     ]),
     faSigningsUsed: 0,
     playerConditions: {},
-    managerEvents: createDefaultManagerEventsState(),
+    managerEvents: carryManagerEventsToNewSeason(prevSeason.managerEvents),
     pendingInjuryAlerts: [],
     budgetState: nextBudget,
     pendingFfpOpeningNotice: false,
@@ -3738,6 +3772,7 @@ export function handleStartNextDynastySeason(
     pendingMidSeasonReview: false,
     midSeasonReviewShown: false,
     recentMarketNewsCues: [],
+    transferLog: carryTransferLogToSeason(prevSeason.transferLog, off.targetSeasonNumber),
     acquiredInCurrentWindowIds: [],
     faDramaShockHints: [],
     youthMatchGrowthEvents: [],

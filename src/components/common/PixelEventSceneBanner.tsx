@@ -8,8 +8,10 @@ import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import type { Position, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { guardClubKitContrast, PixelManagerAvatar } from './PixelManagerAvatar';
+import type { ManagerExpressionId, ManagerPoseId } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
 import { PixelEventScene } from './pixelEventScenes/PixelEventScene';
 import { SCENE_ARTS } from './pixelEventScenes/sceneArts';
 import type { SceneMood } from './pixelEventScenes/sceneTypes';
@@ -21,7 +23,7 @@ export const SCENE_META: Record<ManagerEventSceneId, { label: string }> = {
   tv_broadcast_studio: { label: 'TV 전술 스튜디오' },
   press_rainy_pitch: { label: '빗속 터치라인' },
   club_boardroom: { label: '이사회 회의실' },
-  locker_home: { label: '홈 라커룸' },
+  locker_home: { label: '라커룸' },
   stadium_tunnel: { label: '선수 입장 터널' },
   manager_office: { label: '감독실' },
   training_pitch: { label: '훈련장' },
@@ -29,7 +31,7 @@ export const SCENE_META: Record<ManagerEventSceneId, { label: string }> = {
   team_bus_away: { label: '구단 버스' },
   video_analysis_room: { label: '영상 분석실' },
   medical_rehab_room: { label: '의무실' },
-  press_hostile_away: { label: '원정 믹스트존' },
+  press_hostile_away: { label: '원정 기자회견장' },
   press_night_flash: { label: '붐비는 기자회견장' },
   locker_prematch_tactics: { label: '경기 직전 라커룸' },
   locker_defeat_silence: { label: '조용한 라커룸' },
@@ -46,6 +48,35 @@ export const SCENE_META: Record<ManagerEventSceneId, { label: string }> = {
   commercial_concert_pitch: { label: '경기장 콘서트 무대' },
   commercial_tour_stage: { label: '구단 행사 무대' },
 };
+
+/** Scenes with a board, a screen or a showcase in the middle: the manager stands beside it (0..360 scene grid). */
+const MANAGER_X: Partial<Record<ManagerEventSceneId, number>> = {
+  tv_broadcast_studio: 262,
+  locker_home: 133,
+  celebration_locker: 98,
+  video_analysis_room: 330,
+  locker_prematch_tactics: 281,
+  team_charter_lounge: 145,
+  club_trophy_corridor: 139,
+  commercial_megastore: 230,
+  commercial_finance_desk: 262,
+  commercial_concert_pitch: 298,
+  commercial_tour_stage: 128,
+};
+
+export interface ManagerSceneLook {
+  expression: ManagerExpressionId;
+  pose: ManagerPoseId;
+}
+
+/** Face and stance the scene asks for. A lost match wins over the place it is talked about in. */
+export function getManagerSceneLook(sceneId: ManagerEventSceneId, matchOutcome?: 'W' | 'D' | 'L'): ManagerSceneLook {
+  if (matchOutcome === 'L' || sceneId === 'locker_defeat_silence' || sceneId === 'press_night_flash') {
+    return { expression: 'grim', pose: 'arms_crossed_smug' };
+  }
+  if (sceneId === 'celebration_locker') return { expression: 'cheer_grin', pose: 'fist_pump' };
+  return { expression: 'default', pose: 'default' };
+}
 
 /** 4x4 Bayer ordered dithering band for native 360x144 crispEdges pixel gradients */
 function BayerDitherBand({
@@ -95,6 +126,8 @@ interface PixelEventSceneBannerProps {
   targetScope?: 'team' | 'position_group' | 'player';
   positionGroup?: PositionGroupId;
   targetPlayer?: {
+    id?: string;
+    age?: number;
     name: string;
     nationality?: string;
     nationalityCode?: string;
@@ -107,6 +140,10 @@ interface PixelEventSceneBannerProps {
   compact?: boolean;
   /** time of day for the repainted scenes that have one; each scene keeps its own default */
   mood?: SceneMood;
+  /** result of the match the scene follows: it decides the manager's face */
+  matchOutcome?: 'W' | 'D' | 'L';
+  /** the picture alone, without the place and player strips (attached to a phone message) */
+  bare?: boolean;
 }
 
 function SceneBackgroundSvg({
@@ -1464,6 +1501,7 @@ function SceneBackgroundSvg({
   }
 }
 
+/** Desk in front of the manager. Same width fit as the backdrop, so both layers share one pixel size. */
 function ForegroundDeskOverlay({
   sceneId,
   primary,
@@ -1483,9 +1521,9 @@ function ForegroundDeskOverlay({
     return (
       <svg
         viewBox="0 0 360 56"
-        preserveAspectRatio="xMidYMax meet"
+        preserveAspectRatio="xMidYMin slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] sm:h-[46%] w-full"
         aria-hidden="true"
       >
         {/* Crisp 1px-outlined Broadcast Microphones */}
@@ -1523,9 +1561,9 @@ function ForegroundDeskOverlay({
     return (
       <svg
         viewBox="0 0 360 56"
-        preserveAspectRatio="xMidYMax meet"
+        preserveAspectRatio="xMidYMin slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] sm:h-[46%] w-full"
         aria-hidden="true"
       >
         {/* Broadcast Tablet & Studio Mug */}
@@ -1547,9 +1585,9 @@ function ForegroundDeskOverlay({
     return (
       <svg
         viewBox="0 0 360 56"
-        preserveAspectRatio="xMidYMax meet"
+        preserveAspectRatio="xMidYMin slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] sm:h-[46%] w-full"
         aria-hidden="true"
       >
         {/* Signing contract folder & dual desk mics */}
@@ -1573,9 +1611,9 @@ function ForegroundDeskOverlay({
     return (
       <svg
         viewBox="0 0 360 56"
-        preserveAspectRatio="xMidYMax meet"
+        preserveAspectRatio="xMidYMin slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] sm:h-[46%] w-full"
         aria-hidden="true"
       >
         {/* Laptop & Financial Ledger */}
@@ -1606,6 +1644,8 @@ export function PixelEventSceneBanner({
   targetPlayer,
   compact = false,
   mood,
+  matchOutcome,
+  bare = false,
 }: PixelEventSceneBannerProps) {
   const meta = SCENE_META[sceneId] ?? SCENE_META.press_official;
   const rawPrimary = userClub?.primaryColor ?? '#10b981';
@@ -1627,56 +1667,66 @@ export function PixelEventSceneBanner({
 
   const repainted = Boolean(SCENE_ARTS[sceneId]);
   const sceneProps = { sceneId, primary: guarded.primary, secondary: guarded.secondary };
-  // repainted scenes hold people of their own, so the manager is drawn at the scene's pixel size
-  const spriteFit = !repainted
-    ? ''
-    : compact
-      ? 'h-auto w-[52px] sm:w-[68px]'
-      : 'h-auto w-16 sm:w-[90px]';
+  // one manager size for every scene, so he does not grow between two events
+  const spriteFit = compact ? 'h-auto w-[52px] sm:w-[68px]' : 'h-auto w-16 sm:w-[90px]';
+  const look = getManagerSceneLook(sceneId, matchOutcome);
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
+  // the player named under the picture is the one drawn in it, with his match skin and hair
+  const subject =
+    hasTargetPlayer && targetPlayer?.id && targetPlayer.position
+      ? resolvePlayerAppearance({
+          id: targetPlayer.id,
+          nationalityCode: targetPlayer.nationalityCode ?? '',
+          position: targetPlayer.position,
+          mainPositions: targetPlayer.mainPosition ? [targetPlayer.mainPosition] : undefined,
+          age: targetPlayer.age,
+        })
+      : undefined;
 
   return (
-    <div className="w-full overflow-hidden border-b border-line bg-canvas">
+    <div className={`w-full overflow-hidden border-line bg-canvas ${bare ? 'rounded-lg border' : 'border-b'}`}>
       {/* Non-Overlapping Top Scene Header Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-panel px-3 py-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="shrink-0 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-slate-100 whitespace-nowrap">
-            {meta.label}
-          </span>
-          {userClub?.shortName && (
-            <span className="hidden sm:inline-block truncate text-[11px] font-bold text-slate-400">
-              {userClub.name}
+      {!bare && (
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-panel px-3 py-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="shrink-0 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-slate-100 whitespace-nowrap">
+              {meta.label}
+            </span>
+            {userClub?.shortName && (
+              <span className="hidden sm:inline-block truncate text-[11px] font-bold text-slate-400">
+                {userClub.name}
+              </span>
+            )}
+          </div>
+          {!hasTargetPlayer && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-slate-300 whitespace-nowrap">
+              {targetScope === 'position_group' ? (
+                positionGroup === 'FW' ? (
+                  <>
+                    <Target className="h-3 w-3 shrink-0" aria-hidden />
+                    공격진 미팅
+                  </>
+                ) : positionGroup === 'MF' ? (
+                  <>
+                    <Settings2 className="h-3 w-3 shrink-0" aria-hidden />
+                    미드필더진 미팅
+                  </>
+                ) : (
+                  <>
+                    <Shield className="h-3 w-3 shrink-0" aria-hidden />
+                    수비진·GK 미팅
+                  </>
+                )
+              ) : (
+                <>
+                  <Users className="h-3 w-3 shrink-0" aria-hidden />
+                  팀 전체
+                </>
+              )}
             </span>
           )}
         </div>
-        {!hasTargetPlayer && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-slate-300 whitespace-nowrap">
-            {targetScope === 'position_group' ? (
-              positionGroup === 'FW' ? (
-                <>
-                  <Target className="h-3 w-3 shrink-0" aria-hidden />
-                  공격진 미팅
-                </>
-              ) : positionGroup === 'MF' ? (
-                <>
-                  <Settings2 className="h-3 w-3 shrink-0" aria-hidden />
-                  미드필더진 미팅
-                </>
-              ) : (
-                <>
-                  <Shield className="h-3 w-3 shrink-0" aria-hidden />
-                  수비진·GK 미팅
-                </>
-              )
-            ) : (
-              <>
-                <Users className="h-3 w-3 shrink-0" aria-hidden />
-                팀 전체
-              </>
-            )}
-          </span>
-        )}
-      </div>
+      )}
 
       {/* Unobstructed 360×144 Native Pixel Art Stage + Custom User Manager Foreground */}
       <div
@@ -1686,17 +1736,18 @@ export function PixelEventSceneBanner({
       >
         <div className="absolute inset-0">
           {repainted ? (
-            <PixelEventScene {...sceneProps} plane="back" mood={mood} />
+            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} />
           ) : (
             <SceneBackgroundSvg {...sceneProps} />
           )}
         </div>
 
-        {/* Custom User Manager Pixel Avatar standing/sitting cleanly in scene center */}
+        {/* Custom User Manager Pixel Avatar: in the middle, or beside what the scene has to show there */}
         <div
-          className={`absolute left-1/2 -translate-x-1/2 z-10 flex flex-col items-center ${
-            isDeskScene ? (repainted && !compact ? 'bottom-3.5 sm:bottom-1.5' : 'bottom-1 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
+          className={`absolute -translate-x-1/2 z-10 flex flex-col items-center ${
+            isDeskScene ? (compact ? 'bottom-1 sm:bottom-1.5' : 'bottom-3.5 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
           }`}
+          style={{ left: `${((MANAGER_X[sceneId] ?? 180) / 360) * 100}%` }}
         >
           {!isDeskScene && (
             <svg viewBox="0 0 28 4" shapeRendering="crispEdges" className="absolute -bottom-0.5 left-1/2 w-3/5 -translate-x-1/2" aria-hidden="true">
@@ -1710,6 +1761,8 @@ export function PixelEventSceneBanner({
               clubSecondaryColor={rawSecondary}
               size={compact ? 56 : 80}
               className={spriteFit}
+              expression={look.expression}
+              pose={look.pose}
             />
           </div>
         </div>
@@ -1717,7 +1770,7 @@ export function PixelEventSceneBanner({
         {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
         <div className="pointer-events-none absolute inset-0 z-[15]">
           {repainted ? (
-            <PixelEventScene {...sceneProps} plane="front" mood={mood} />
+            <PixelEventScene {...sceneProps} plane="front" mood={mood} subject={subject} />
           ) : (
             <ForegroundDeskOverlay {...sceneProps} />
           )}
@@ -1725,7 +1778,7 @@ export function PixelEventSceneBanner({
       </div>
 
       {/* Non-Overlapping Footer Caption & Target Player Strip */}
-      {(managerName || (hasTargetPlayer && targetPlayer)) && (
+      {!bare && (managerName || (hasTargetPlayer && targetPlayer)) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel px-3 py-1.5">
           {managerName ? (
             <div className="flex items-center gap-1.5 min-w-0">

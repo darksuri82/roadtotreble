@@ -25,7 +25,7 @@ const ROWS: [string, (p: ClubTierProfile) => string][] = [
   ['기본 스폰서', (p) => `€${p.baseSponsorM}M`],
   ['이사회 지원금', (p) => `€${p.boardGrantM}M`],
   ['시작 평판', (p) => `${p.startingReputation}`],
-  ['글로벌 랭킹', (p) => (p.rankingEligible ? '등재' : '대상 아님')],
+  ['글로벌 랭킹', (p) => (p.rankingEligible ? '등록 가능' : '대상 아님')],
 ];
 
 /** v12.89 guide: club tiers. v12.91: the manager's phone, which holds the club desk (solo careers). */
@@ -80,7 +80,7 @@ export function GuideClubTierSection() {
         </div>
         <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
           <li>목표는 이사회가 바라는 리그 순위이고, 기본 스폰서는 평판 50일 때 금액입니다.</li>
-          <li>체급은 내 구단의 살림만 바꿉니다. 상대 구단의 선수 능력치는 세 체급 모두 같습니다.</li>
+          <li>체급은 내 팀의 살림만 바꿉니다. 상대 구단의 선수 능력치는 세 체급 모두 같습니다.</li>
           <li>이사회 지원금은 목표보다 한 순위 낮을 때마다 10%씩 줄고, 높을 때마다 10%씩 늘어납니다. 평판도 함께 움직여 다음 시즌 스폰서 금액이 달라집니다.</li>
           <li>오프시즌 정산이 적자면 이월 잔금에서 빠지고, 모자란 금액은 다음 시즌 수입에서 먼저 갚습니다.</li>
           <li>체급이 생기기 전에 시작한 커리어는 예전 규칙 그대로 이어지고, 명예의 전당에는 빅클럽으로 표시됩니다.</li>
@@ -95,13 +95,14 @@ export function GuideClubTierSection() {
         </p>
         <GuideRules>
           <GuideRule name="메시지">
-            홍보팀, 주장, 수석코치, 사업팀의 문자가 옵니다. 질문에는 {INBOX_ANSWER_WINDOW}경기 안에 답하면 되고, 답하지 않아도
+            홍보팀, 주장, 선수, 수석코치, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 지난 경기나 다음
+            경기를 두고 한 질문은 다음 경기 전까지, 나머지는 {INBOX_ANSWER_WINDOW}경기 안에 답하면 됩니다. 답하지 않아도
             불이익은 없습니다.
           </GuideRule>
           <GuideRule name="구단 업무">
             스폰서, 친선, 유스, 수지를 봅니다. 구단 체급을 고르고 시작한 커리어에만 있습니다.
           </GuideRule>
-          <GuideRule name="구단 현황">이사회 목표와 지금 순위, 이적 자금, 팀 사기를 봅니다.</GuideRule>
+          <GuideRule name="구단 현황">이사회 목표와 지금 순위, 이적 자금, 평판, 팀 사기, 스폰서 계약을 봅니다.</GuideRule>
           <GuideRule name="다음 시즌">지난 문자와 이사회 평가는 새 시즌에도 남습니다.</GuideRule>
         </GuideRules>
         <p className="pt-1 text-[11px] text-slate-300 tabular-nums">

@@ -70,7 +70,7 @@ export function OpponentRoleScoutPanel({
         className={`flex flex-wrap items-center gap-1.5 rounded-md border bg-panel px-2.5 py-1.5 text-[11px] font-bold break-keep ${toneCls}`}
       >
         <span className="w-full min-w-0 sm:w-auto sm:flex-1">{report.tacticFitLine}</span>
-        <span className="hud-chip shrink-0">상대 감독 숙련도 {report.proficiencyPct}%</span>
+        <span className="hud-chip shrink-0">상대 감독 역할 호흡 {report.proficiencyPct}%</span>
         <span className="hud-chip shrink-0 border-emerald-500/40 bg-emerald-500/12 text-emerald-200">
           대응함 {report.counteredCount}
         </span>
@@ -135,12 +135,12 @@ export function OpponentRoleScoutPanel({
             <div className="leading-snug">
               {item.status === 'countered' ? (
                 <span className="font-bold text-emerald-200">
-                  ✓ 우리 {roleShort(item.myRoleId)} {item.myPlayerName}, 유리한 맞대결
+                  ✓ 내 팀 {roleShort(item.myRoleId)} {item.myPlayerName}, 유리한 맞대결
                   {item.reason ? ` · ${item.reason}` : ''}
                 </span>
               ) : item.status === 'reverse' ? (
                 <span className="font-bold text-rose-200">
-                  우리 {roleShort(item.myRoleId)} {item.myPlayerName}, 불리한 맞대결
+                  내 팀 {roleShort(item.myRoleId)} {item.myPlayerName}, 불리한 맞대결
                   {item.reason ? ` · ${item.reason}` : ''}
                   {recommendationText(item) ? ` · ${recommendationText(item)}` : ''}
                 </span>

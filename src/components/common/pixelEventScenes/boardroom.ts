@@ -3,7 +3,7 @@ import { HEAD_FRONT, seatedDirector } from './figures';
 import { box, PixelCanvas, poly } from './pixelCanvas';
 import type { SceneArt, SceneLayer } from './sceneTypes';
 
-/** Board meeting: four directors around the table, last year's numbers on the wall, the ground at dusk. */
+/** Board meeting: four directors around the table, old team photos on the wall, the ground at dusk. */
 const W = 360;
 const H = 144;
 
@@ -34,6 +34,22 @@ function chair(c: PixelCanvas, x: number) {
   c.rect(x + 6, 54, 31, 1, '4').rect(x + 6, 55, 1, 42, '4');
 }
 
+/** how many frames hang on the wall; the last one is empty */
+const PHOTO_FRAMES = 5;
+
+/** 24x21 frame on a cord: two rows of players in club colours, or bare backing board */
+function photoFrame(c: PixelCanvas, x: number, y: number, k: number, empty: boolean) {
+  c.line(x + 11, y - 3, x + 5, y, '4').line(x + 12, y - 3, x + 18, y, '4').rect(x + 11, y - 4, 2, 1, '6');
+  c.rect(x, y, 24, 21, '0').rect(x, y, 24, 20, empty ? '6' : '5').rect(x, y, 24, 1, empty ? '7' : '6').rect(x + 2, y + 2, 20, 16, empty ? '3' : '7');
+  if (empty) {
+    c.rect(x + 3, y + 3, 18, 14, '1').line(x + 6, y + 12, x + 12, y + 6, '4').line(x + 11, y + 13, x + 17, y + 7, '4');
+    return;
+  }
+  c.rect(x + 3, y + 3, 18, 14, k % 2 ? 'a' : '9').rect(x + 3, y + 13, 18, 4, 'c');
+  for (let i = 0; i < 5; i++) c.rect(x + 5 + i * 3, y + 5, 2, 2, i % 2 ? 'n' : 'o').rect(x + 5 + i * 3, y + 7, 2, 3, 'P');
+  for (let i = 0; i < 4; i++) c.rect(x + 6 + i * 3 + (k % 2), y + 9, 2, 2, i % 2 ? 'o' : 'n').rect(x + 6 + i * 3 + (k % 2), y + 11, 2, 3, i === 1 ? 'S' : 'P');
+}
+
 function paint(): SceneLayer[] {
   const c = new PixelCanvas(W, H);
   c.rect(0, 0, W, H, '1').rect(0, 0, W, 9, '0').rect(0, 9, W, 2, '3');
@@ -47,16 +63,9 @@ function paint(): SceneLayer[] {
   // crest and lamp strip behind the manager
   c.rect(146, 28, 68, 62, '0').rect(147, 29, 66, 60, '2').rect(147, 29, 66, 1, '4');
   crest(c, 180, 32);
-  // wall screen with the accounts
-  c.rect(226, 28, 88, 42, '0').rect(228, 30, 84, 38, '9').rect(228, 30, 84, 1, 'b');
-  for (let y = 38; y < 66; y += 7) c.rect(232, y, 76, 1, 'a');
-  [9, 13, 11, 17, 21, 18, 25].forEach((h, i) => c.rect(235 + i * 10, 65 - h, 6, h, i === 6 ? 'P' : 'b').rect(235 + i * 10, 65 - h, 6, 1, i === 6 ? 'S' : '8'));
-  c.line(236, 52, 262, 47, '6').line(262, 47, 282, 41, '6').line(282, 41, 302, 34, '6').rect(232, 65, 76, 1, '8');
-  // trophy niche
-  c.rect(322, 30, 32, 54, '0').rect(324, 32, 28, 50, '2').rect(324, 32, 28, 2, '6').rect(324, 60, 28, 2, '4');
-  c.art(331, 40, ['.6666666666666.'.slice(0, 14), '6.6777666666.6', '6.6776666665.6', '.66776666655.6', '..677666655.6.', '...6766655....', '....66665.....', '.....665......', '......65......', '......65......', '....666655....', '...44444444...'].map((r) => r.replace(/^(.{14}).*$/, '$1')));
-  c.rect(329, 52, 18, 8, '3').rect(329, 52, 18, 1, '4').rect(334, 55, 8, 2, '6');
-  c.rect(327, 68, 5, 13, 'P').rect(333, 70, 5, 11, 'b').rect(339, 67, 4, 14, '8').rect(344, 71, 6, 10, '4');
+  // team photos of other years, and one frame still waiting for a picture
+  for (let k = 0; k < PHOTO_FRAMES; k++) photoFrame(c, 223 + k * 27, 26, k, k === PHOTO_FRAMES - 1);
+  c.rect(218, 52, W - 218, 2, '3').rect(218, 52, W - 218, 1, '4');
 
   // directors, two each side
   const white = ['8', '7', '7'] as const;

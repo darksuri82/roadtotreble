@@ -47,12 +47,10 @@ function CupNodeCard({
   const et = node.result?.extraTime;
   const clickable = Boolean(node.played && node.result && onSelectMatch);
 
-  const badge =
-    node.played && et
-      ? et.penalties
-        ? `PK ${et.penalties.homePenGoals}-${et.penalties.awayPenGoals}`
-        : '연장'
-      : null;
+  // "연장" stands on the winner's line and "PK n" on both, each in its own place before the score
+  const pens = node.played ? et?.penalties : undefined;
+  const homeTag = pens ? `PK ${pens.homePenGoals}` : et && homeWon ? '연장' : null;
+  const awayTag = pens ? `PK ${pens.awayPenGoals}` : et && awayWon ? '연장' : null;
 
   const content = (
     <>
@@ -81,6 +79,11 @@ function CupNodeCard({
             {home?.name ?? node.homeTeamId}
           </span>
         </div>
+        {homeTag && (
+          <span className="ml-auto shrink-0 text-[11px] font-bold tabular-nums text-purple-300">
+            {homeTag}
+          </span>
+        )}
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
             homeWon ? 'text-amber-300' : 'text-slate-400'
@@ -90,14 +93,7 @@ function CupNodeCard({
         </span>
       </div>
 
-      {/* Divider + Optional PK/ET badge */}
-      <div className="relative h-px bg-line">
-        {badge && (
-          <span className="absolute right-2 -top-2 whitespace-nowrap rounded bg-canvas px-1.5 py-px text-[10px] font-bold tabular-nums text-purple-300 ring-1 ring-line">
-            {badge}
-          </span>
-        )}
-      </div>
+      <div className="h-px bg-line" />
 
       {/* Away Row */}
       <div
@@ -124,6 +120,11 @@ function CupNodeCard({
             {away?.name ?? node.awayTeamId}
           </span>
         </div>
+        {awayTag && (
+          <span className="ml-auto shrink-0 text-[11px] font-bold tabular-nums text-purple-300">
+            {awayTag}
+          </span>
+        )}
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
             awayWon ? 'text-amber-300' : 'text-slate-400'
@@ -241,11 +242,11 @@ export function CupBracketView({
           </div>
         ) : cup.userEliminatedAt ? (
           <span className="whitespace-nowrap rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300">
-            우리 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
+            내 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
           </span>
         ) : (
           <span className="whitespace-nowrap rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-            우리 팀 {CUP_STAGE_LABELS[cup.currentStage]} 진행 중
+            내 팀 {CUP_STAGE_LABELS[cup.currentStage]} 진행 중
           </span>
         )}
       </div>

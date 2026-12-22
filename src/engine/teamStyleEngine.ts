@@ -801,8 +801,12 @@ export function teamStyleLevelLabel(axis: TeamStyleAxisId, level: number): strin
 /** Short colour name from the three most defining axes (e.g. "좁고 느린 짧은 연계"). */
 export function describeTeamStyleColour(levels: TeamStyleLevels): string {
   const parts: string[] = [];
-  if (levels.width <= -1) parts.push(levels.width <= -2 ? '좁고' : '좁은 편');
-  else if (levels.width >= 1) parts.push(levels.width >= 2 ? '넓고' : '넓은 편');
+  // another describing word follows ("좁고 빠른 …"), or the name itself does ("좁은 전진 패스")
+  const joins = levels.tempo !== 0 || levels.passing <= -1;
+  if (levels.width !== 0) {
+    const word = levels.width < 0 ? (joins ? '좁고' : '좁은') : joins ? '넓고' : '넓은';
+    parts.push(Math.abs(levels.width) >= 2 ? word : `조금 ${word}`);
+  }
   if (levels.tempo <= -1) parts.push('느린');
   else if (levels.tempo >= 1) parts.push('빠른');
   const core =

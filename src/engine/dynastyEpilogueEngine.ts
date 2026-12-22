@@ -12,6 +12,7 @@ import {
   type PixelTrophyVariant,
 } from '../components/common/PixelTrophySvg';
 import type { DynastyEpilogueSceneId } from '../components/dynasty/PixelDynastyEpilogueSvg';
+import { formatFormationShort, formatFormationText } from '../data/formations';
 import type {
   DynastyBestXiSlot,
   DynastyEpilogueBetrayalFact,
@@ -26,6 +27,8 @@ import type { MatchResult } from '../types/league';
 import type { GlobalSquadSnapshotPlayer } from '../types/legacy';
 import type { Player } from '../types/player';
 import { formatManagerTitle } from '../utils/managerTitle';
+import { lookFromSquadRecords } from './playerArtIdentity';
+import type { AppearanceInputPlayer } from './playerAppearanceEngine';
 import { josa } from './teamStoryEngine';
 import { computeDynastySeasonSquadDiff } from './trophyCabinetEngine';
 
@@ -44,6 +47,8 @@ export interface DynastyEpilogueSceneParams {
   trophyCount: number;
   rivalColor?: string;
   seasonTrophyCounts: number[];
+  /** the players the caption names, in the order of the picture */
+  cast?: AppearanceInputPlayer[];
 }
 
 export interface DynastyEpilogueChapter {
@@ -339,7 +344,15 @@ export function buildDynastyEpilogueChapters(
     trophyCount: over.trophyCount ?? totalTrophies,
     seasonTrophyCounts,
     ...(over.rivalColor ? { rivalColor: over.rivalColor } : {}),
+    ...(over.cast?.length ? { cast: over.cast } : {}),
   });
+
+  const squadRecords = [
+    ...snaps.flatMap(squadOf),
+    ...[...(input.finalStarters ?? []), ...(input.finalBench ?? [])].filter((p) => Boolean(p)),
+  ];
+  const castOf = (...who: { id?: string; name: string }[]): AppearanceInputPlayer[] =>
+    who.flatMap((w) => lookFromSquadRecords(squadRecords, w) ?? []);
 
   const make = (
     sceneId: DynastyEpilogueSceneId,
@@ -385,7 +398,7 @@ export function buildDynastyEpilogueChapters(
                 ? `${josa(club, '은/는')} 첫 시즌부터 ${leagueName} 챔피언이 됐다.`
                 : `첫해는 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord})로 끝났다.`
             }`,
-            `빈 관중석을 앞에 둔 ${club}의 첫날. ${josa(mgr, '은/는')} ${s1.formation ?? '전술'} 구상을 마치고 터치라인으로 나갔다. ${
+            `빈 관중석을 앞에 둔 ${club}의 첫날. ${josa(mgr, '은/는')} ${s1.formation ? formatFormationText(s1.formation) : '전술'} 구상을 마치고 터치라인으로 나갔다. ${
               s1.isLeagueChampion
                 ? `${josa(club, '은/는')} 그 시즌에 곧바로 리그 정상에 올랐다.`
                 : `그해 순위표에서 찾은 자리는 ${s1.finalLeagueRank}위(${s1.leagueRecord})였다.`
@@ -411,7 +424,7 @@ export function buildDynastyEpilogueChapters(
           { label: '시즌 1 리그', value: `${s1.finalLeagueRank}위`, tone: s1.isLeagueChampion ? 'gold' : 'slate' },
           { label: '전적', value: s1.leagueRecord, tone: 'slate' },
           s1.formation
-            ? { label: '포메이션', value: s1.formation, tone: 'emerald' }
+            ? { label: '포메이션', value: formatFormationShort(s1.formation), tone: 'emerald' }
             : { label: '승점', value: `${s1.leaguePoints}`, tone: 'emerald' },
         ]
       : [
@@ -424,7 +437,7 @@ export function buildDynastyEpilogueChapters(
 
   // ── 2) BREAKOUT (awakening strictly attributed via awakenedSeasonNumber) ──
   {
-    type Awk = { name: string; orig: number; gain: number; season: DynastySeasonNumber; youth: boolean };
+    type Awk = { id: string; name: string; orig: number; gain: number; season: DynastySeasonNumber; youth: boolean };
     const bySeason = new Map<number, Map<string, Awk>>();
     const addAwk = (
       p: { id: string; name: string; isYouthAcademy?: boolean; awakening?: Player['awakening'] },
@@ -435,6 +448,7 @@ export function buildDynastyEpilogueChapters(
       const m = bySeason.get(sn) ?? new Map<string, Awk>();
       if (!m.has(p.id)) {
         m.set(p.id, {
+          id: p.id,
           name: p.name,
           orig: rec.originalOvr,
           gain: rec.ovrGain,
@@ -497,6 +511,7 @@ export function buildDynastyEpilogueChapters(
             { label: '상승폭', value: `+${best.gain}`, tone: 'gold' },
             { label: '그 시즌 각성', value: `${bestCount}명`, tone: 'slate' },
           ],
+          scene: { cast: castOf(best) },
         }),
       });
     }
@@ -580,6 +595,7 @@ export function buildDynastyEpilogueChapters(
               ? { label: '나이', value: `${y.age}세`, tone: 'slate' }
               : { label: '공격 포인트', value: `${debutGoals + debutAssists}`, tone: 'slate' },
           ],
+          scene: { cast: castOf(y) },
         }),
       });
     }
@@ -716,7 +732,7 @@ export function buildDynastyEpilogueChapters(
               ? { label: '함께한 경기', value: `${b.appearancesWithUser}`, tone: 'sky' }
               : { label: '포지션', value: b.position, tone: 'sky' },
           ],
-          scene: { rivalColor: b.toClubPrimaryColor },
+          scene: { rivalColor: b.toClubPrimaryColor, cast: castOf({ name: b.playerName }) },
         }),
       });
     }
@@ -851,6 +867,7 @@ export function buildDynastyEpilogueChapters(
             { label: '떠난 선수', value: `${diff.retired.length + diff.departed.length}명`, tone: 'slate' },
             { label: '새 얼굴', value: `${newcomers}명`, tone: 'emerald' },
           ],
+          scene: { cast: castOf({ id: v.playerId, name: v.playerName }) },
         }),
       };
       if (!bestCand || cand.score > bestCand.score) bestCand = cand;
@@ -1014,6 +1031,12 @@ export function buildDynastyEpilogueChapters(
             { label: '올라온 유스', value: grad.playerName, tone: 'emerald' },
             { label: '유스 승격', value: `${diff.youthPromoted.length}명`, tone: 'sky' },
           ],
+          scene: {
+            cast: castOf(
+              { id: vet.playerId, name: vet.playerName },
+              { id: grad.playerId, name: grad.playerName },
+            ),
+          },
         }),
       };
       if (!bestBaton || cand.score > bestBaton.score) bestBaton = cand;
@@ -1074,7 +1097,11 @@ export function buildDynastyEpilogueChapters(
           ...(topAward.recipientName ? [{ label: '수상자', value: topAward.recipientName, tone: 'emerald' as const }] : []),
           { label: '개인상 합계', value: `${individualItems.length}개`, tone: 'sky' },
         ],
-        scene: { trophyVariants: individualItems.slice(0, 3).map((a) => a.variant), trophyCount: individualItems.length },
+        scene: {
+          trophyVariants: individualItems.slice(0, 3).map((a) => a.variant),
+          trophyCount: individualItems.length,
+          cast: topAward.recipientName ? castOf({ name: topAward.recipientName }) : [],
+        },
       }),
     });
   }
@@ -1094,12 +1121,12 @@ export function buildDynastyEpilogueChapters(
   const trophyHall = (): DynastyEpilogueChapter => {
     const indText = individualItems.length > 0 ? `와 개인상 ${individualItems.length}개` : '';
     return make('dynasty_trophy_hall', {
-      kicker: '에필로그 · 트로피 룸',
+      kicker: '에필로그 · 트로피함',
       title: pick(
         [
           '진열장에 놓인 3년',
           '박물관으로 간 트로피',
-          '트로피 룸에 불이 켜지면',
+          '트로피함에 불이 켜지면',
           '트로피로 남은 3시즌',
         ],
         `${seed}-th`,
@@ -1110,8 +1137,8 @@ export function buildDynastyEpilogueChapters(
             ? `구단 박물관 진열장에 3년의 기록이 놓였다. 리그 ${leagueTitles}회, ${cupName} ${cupTitles}회, 챔피언스리그 ${uclTitles}회. 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`
             : `구단 박물관 진열장에 3년의 기록이 놓였다. 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`,
           titleSplitKnown
-            ? `구단 트로피 룸에 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 모두 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`
-            : `구단 트로피 룸에 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`,
+            ? `구단 트로피함에 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 모두 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`
+            : `구단 트로피함에 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`,
           `${josa(mgr, '와/과')} ${josa(club, '이/가')} 함께 보낸 3년은 트로피 ${josa(`${totalTrophies}개${indText}`, '으로/로')} 남았다.`,
         ],
         `${seed}-thc`,
@@ -1142,7 +1169,7 @@ export function buildDynastyEpilogueChapters(
         { label: '3시즌 우승', value: `${totalTrophies}개`, tone: 'gold' },
         { label: '리그 순위', value: rankPath || bestRankText, tone: 'emerald' },
         xiCount > 0
-          ? { label: '베스트 XI', value: `${xiCount}명`, tone: 'sky' }
+          ? { label: '베스트 11', value: `${xiCount}명`, tone: 'sky' }
           : { label: '3시즌 승점', value: `${pointsSum}`, tone: 'sky' },
       ],
       scene: { trophyVariants: clubVariants.slice(0, 3), trophyCount: totalTrophies },

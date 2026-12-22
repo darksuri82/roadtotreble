@@ -10,8 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { newsTimeOrder } from '../../engine/newsEngine';
+import { collectPlayerArtSources } from '../../engine/playerArtIdentity';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
+import { useGame } from '../../store/GameContext';
 import type {
   CommunityBoardPost,
   CommunityBoardTag,
@@ -326,6 +329,45 @@ function buildFallbackHeroVisual(
   };
 }
 
+/** The headline picture, cast from the save's own squads: the player named under it is the one drawn. */
+function HeadlinePicture({
+  meta,
+  clubName,
+  managerAvatar,
+  clubPrimaryColor,
+  clubSecondaryColor,
+}: {
+  meta: NewsHeroVisualMeta;
+  clubName: string;
+  managerAvatar?: Partial<ManagerAvatarConfig> | null;
+  clubPrimaryColor?: string;
+  clubSecondaryColor?: string;
+}) {
+  const { state } = useGame();
+  const { starters, bench, season, userClub } = state;
+  const primary = clubPrimaryColor ?? userClub.primaryColor;
+  const secondary = clubSecondaryColor ?? userClub.secondaryColor;
+  const castSources = useMemo(
+    () => ({
+      ...collectPlayerArtSources({ starters, bench, season }),
+      clubName,
+      clubPrimaryColor: primary,
+      clubSecondaryColor: secondary,
+      clubs: season?.clubs,
+    }),
+    [starters, bench, season, clubName, primary, secondary],
+  );
+  return (
+    <NewsHeroVisualSvg
+      meta={meta}
+      managerAvatar={managerAvatar}
+      clubPrimaryColor={primary}
+      clubSecondaryColor={secondary}
+      castSources={castSources}
+    />
+  );
+}
+
 const NEWS_MODAL_TABS: readonly NewsModalTab[] = ['news', 'community'];
 
 export function NewsFeedPanel({
@@ -347,6 +389,9 @@ export function NewsFeedPanel({
   onEscape?: () => void;
   embedded?: boolean;
 }) {
+  const { state } = useGame();
+  // A club that is not in the Champions League still gets news while it is played: no UCL badge on those
+  const isUclClub = state.season?.ucl?.userParticipated !== false;
   const [activeTab, setActiveTab] = useState<NewsModalTab>('news');
   const [expandedNewsIds, setExpandedNewsIds] = useState<Record<string, boolean>>({});
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -379,15 +424,12 @@ export function NewsFeedPanel({
   const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
     const rawItems = (feed?.items ?? []).map(cleanNewsItem);
     const newsOnly = rawItems.filter((it) => it.category !== 'community');
-    const latestRound = newsOnly.reduce((max, it) => Math.max(max, it.round), 0);
 
+    // Newest round first; inside one round the biggest story leads
     const sortedNews = [...newsOnly].sort((a, b) => {
-      const aLatest = a.round === latestRound ? 1 : 0;
-      const bLatest = b.round === latestRound ? 1 : 0;
-      if (aLatest !== bLatest) return bLatest - aLatest;
-      const pDiff = (b.priority ?? 50) - (a.priority ?? 50);
-      if (pDiff !== 0) return pDiff;
-      return b.round - a.round;
+      const timeDiff = newsTimeOrder(b) - newsTimeOrder(a);
+      if (timeDiff !== 0) return timeDiff;
+      return (b.priority ?? 50) - (a.priority ?? 50);
     });
 
     const top = sortedNews[0] ?? null;
@@ -429,11 +471,18 @@ export function NewsFeedPanel({
     setExpandedNewsIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const formatRoundBadge = (round: number, competition: string) => {
+  const formatRoundBadge = ({
+    round,
+    competition,
+    roundLabel,
+  }: Pick<SeasonNewsItem, 'round' | 'competition' | 'roundLabel'>) => {
     if (round >= 99) return '시즌 결산';
     if (round === 98) return '리그 결산';
     if (competition === 'offseason') return '오프시즌';
-    if (competition === 'ucl') return `UCL ${round}R`;
+    if (competition === 'ucl' && !isUclClub) return '리그 종료 뒤';
+    if (roundLabel) return roundLabel;
+    // older saves have no label: steps 9+ are the knockout legs, not a "9th round"
+    if (competition === 'ucl') return round > 8 ? 'UCL 토너먼트' : `UCL ${round}R`;
     return `${round}R`;
   };
 
@@ -460,7 +509,7 @@ export function NewsFeedPanel({
         >
           <Newspaper className="w-3.5 h-3.5 shrink-0" />
           <span>주요 뉴스</span>
-          <span className="rounded bg-slate-400/10 px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
+          <span className="rounded bg-slate-400/10 px-1.5 py-px text-[11px] font-bold tabular-nums text-slate-300">
             {(headlineItem ? 1 : 0) + otherNewsItems.length}
           </span>
         </button>
@@ -476,7 +525,7 @@ export function NewsFeedPanel({
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
           <span>커뮤니티</span>
-          <span className="rounded bg-rose-500/20 px-1.5 py-px text-[10px] font-bold tabular-nums text-rose-200">
+          <span className="rounded bg-rose-500/20 px-1.5 py-px text-[11px] font-bold tabular-nums text-rose-200">
             {communityPosts.length}
           </span>
         </button>
@@ -509,27 +558,28 @@ export function NewsFeedPanel({
               >
                 {/* Pixel-Art Visual Banner */}
                 <div className="relative border-b border-line">
-                  <NewsHeroVisualSvg
+                  <HeadlinePicture
                     meta={heroMeta}
+                    clubName={clubName}
                     managerAvatar={managerAvatar}
                     clubPrimaryColor={clubPrimaryColor}
                     clubSecondaryColor={clubSecondaryColor}
                   />
                   <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
                     {isRivalShock && (
-                      <span className="rounded border border-rose-400/60 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
-                        라이벌 이적
+                      <span className="rounded border border-rose-400/60 bg-canvas/85 px-1.5 py-0.5 text-[11px] font-black text-rose-200 whitespace-nowrap">
+                        {heroMeta.badgeText === '빅클럽 이적' ? '빅클럽 이적' : '라이벌 이적'}
                       </span>
                     )}
-                    <span className="ml-auto rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-200 whitespace-nowrap">
-                      {formatRoundBadge(headlineItem.round, headlineItem.competition)}
+                    <span className="ml-auto rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-200 whitespace-nowrap">
+                      {formatRoundBadge(headlineItem)}
                     </span>
                   </div>
                 </div>
 
                   {/* Headline Text + Spoiler + Article Comments */}
                   <div className="p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span
                         className={`rounded border px-1.5 py-px font-extrabold whitespace-nowrap ${CATEGORY_BADGE[headlineItem.category].cls}`}
                       >
@@ -563,7 +613,7 @@ export function NewsFeedPanel({
                           <button
                             type="button"
                             onClick={() => setActiveTab('community')}
-                            className="min-h-8 px-1 text-[10.5px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
+                            className="min-h-8 px-1 text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
                           >
                             커뮤니티 보기
                           </button>
@@ -579,12 +629,12 @@ export function NewsFeedPanel({
                               }`}
                             >
                               <div className="min-w-0">
-                                <span className="font-extrabold text-slate-400 mr-1.5 text-[10.5px]">
+                                <span className="font-extrabold text-slate-400 mr-1.5 text-[11px]">
                                   {c.author}
                                 </span>
                                 <span className="text-slate-100">{c.text}</span>
                               </div>
-                              <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/85 font-bold tabular-nums shrink-0">
+                              <span className="inline-flex items-center gap-0.5 text-[11px] text-amber-300/85 font-bold tabular-nums shrink-0">
                                 <ThumbsUp className="w-2.5 h-2.5" />
                                 {c.likes}
                               </span>
@@ -601,7 +651,7 @@ export function NewsFeedPanel({
                 {/* ═══ LOWER SECTION: OTHER NEWS (Scroll down) ═══ */}
                 {otherNewsItems.length > 0 && (
                   <div className="space-y-2.5 pt-1">
-                    <div className="hud-title hud-title--mono px-0.5 text-xs">다른 뉴스</div>
+                    <div className="hud-title hud-title--mono text-xs">다른 뉴스</div>
 
                     {otherNewsItems.map((item) => {
                       const meta = CATEGORY_BADGE[item.category];
@@ -612,7 +662,7 @@ export function NewsFeedPanel({
                           key={item.id}
                           className="rounded-lg border border-line bg-raised p-3 space-y-1.5"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className={`rounded border px-1.5 py-px font-extrabold whitespace-nowrap ${meta.cls}`}
@@ -624,7 +674,7 @@ export function NewsFeedPanel({
                               </span>
                             </div>
                             <span className="tabular-nums text-slate-500 whitespace-nowrap">
-                              {formatRoundBadge(item.round, item.competition)}
+                              {formatRoundBadge(item)}
                             </span>
                           </div>
 
@@ -646,7 +696,7 @@ export function NewsFeedPanel({
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(item.id)}
-                                className="inline-flex min-h-8 items-center gap-1 text-[10.5px] font-bold tabular-nums text-slate-400 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+                                className="inline-flex min-h-8 items-center gap-1 text-[11px] font-bold tabular-nums text-slate-400 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                               >
                                 <MessageCircle className="w-3 h-3" />
                                 댓글 {item.comments!.length}
@@ -671,12 +721,12 @@ export function NewsFeedPanel({
                                   }`}
                                 >
                                   <div className="min-w-0">
-                                    <span className="font-extrabold text-slate-400 mr-1.5 text-[10px]">
+                                    <span className="font-extrabold text-slate-400 mr-1.5 text-[11px]">
                                       {c.author}
                                     </span>
                                     <span className="text-slate-200">{c.text}</span>
                                   </div>
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 tabular-nums shrink-0">
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500 tabular-nums shrink-0">
                                     <ThumbsUp className="w-2.5 h-2.5" />
                                     {c.likes}
                                   </span>
@@ -700,7 +750,7 @@ export function NewsFeedPanel({
                 <span className="hud-title hud-title--crimson text-xs">
                   지금 뜨는 글
                 </span>
-                <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">
                   라운드마다 새 글
                 </span>
               </div>
@@ -711,7 +761,7 @@ export function NewsFeedPanel({
                   className="rounded-lg border border-line bg-raised p-3 space-y-2"
                 >
                   {/* Post Meta Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         className={`rounded border px-1.5 py-px font-black whitespace-nowrap ${BOARD_TAG_STYLE[post.boardTag]}`}
@@ -723,10 +773,10 @@ export function NewsFeedPanel({
                       </span>
                       <span className="text-slate-600">·</span>
                       <span className="tabular-nums text-slate-500 whitespace-nowrap">
-                        {formatRoundBadge(post.round, post.competition)}
+                        {formatRoundBadge(post)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400 tabular-nums shrink-0">
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums shrink-0">
                       <span className="inline-flex items-center gap-0.5">
                         <Eye className="w-3 h-3 text-slate-500" />
                         {post.views.toLocaleString()}
@@ -753,7 +803,7 @@ export function NewsFeedPanel({
                   {/* Comments Thread */}
                   {post.comments.length > 0 && (
                     <div className="rounded-md bg-canvas p-2.5 space-y-1.5">
-                      <div className="text-[10px] font-extrabold tabular-nums text-rose-300">
+                      <div className="text-[11px] font-extrabold tabular-nums text-rose-300">
                         댓글 {post.comments.length}
                       </div>
                       {post.comments.map((c, idx) => (
@@ -766,12 +816,12 @@ export function NewsFeedPanel({
                           }`}
                         >
                           <div className="min-w-0">
-                            <span className="font-extrabold text-slate-400 mr-1.5 text-[10px]">
+                            <span className="font-extrabold text-slate-400 mr-1.5 text-[11px]">
                               {c.author}
                             </span>
                             <span className="text-slate-100">{c.text}</span>
                           </div>
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/80 font-bold tabular-nums shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[11px] text-amber-300/80 font-bold tabular-nums shrink-0">
                             <ThumbsUp className="w-2.5 h-2.5" />
                             {c.likes}
                           </span>

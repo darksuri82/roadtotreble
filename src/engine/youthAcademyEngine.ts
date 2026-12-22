@@ -2699,6 +2699,7 @@ export function executeAcademyYouthCallUp(
       nextBench,
       promotedPlayer,
       FLUID_MAX_SQUAD_SIZE,
+      state.formation,
     );
     if (!inserted.inserted) {
       return {

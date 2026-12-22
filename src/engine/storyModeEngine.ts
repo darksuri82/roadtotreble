@@ -20,6 +20,7 @@ import type {
   StoryUclR16Prepared,
 } from '../types/storyMode';
 import { getPlayerAttributes } from './attributeEngine';
+import { mergeSeenEventIds } from './conditionEngine';
 import { didUserWinCup } from './cupEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
@@ -539,10 +540,10 @@ export function evaluateStoryChecklist(params: {
           : 'in_progress',
       progressText:
         wonLeague && wonCup
-          ? 'EPL·FA컵 더블'
+          ? 'EPL·FA 컵 더블'
           : pts >= 85
             ? `리그 승점 ${pts}점`
-            : `승점 ${pts}/85 · FA컵 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'}`,
+            : `승점 ${pts}/85 · FA 컵 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'}`,
     });
   } else if (storyMode.scenarioId === '0708_manutd') {
     // 1) League + UCL Double
@@ -595,10 +596,10 @@ export function evaluateStoryChecklist(params: {
       );
       if (inWorldBestXi) {
         star3Status = 'achieved';
-        star3Text = `박지성 시즌 베스트 XI 선정 (공격포인트 ${parkContrib.total})`;
+        star3Text = `박지성 시즌 베스트 11 선정 (공격포인트 ${parkContrib.total})`;
       } else {
         star3Status = 'failed';
-        star3Text = `시즌 베스트 XI 탈락 (평균 평점 ${parkAvgRating.toFixed(2)} · 공격포인트 ${parkContrib.total})`;
+        star3Text = `시즌 베스트 11 탈락 (평균 평점 ${parkAvgRating.toFixed(2)} · 공격포인트 ${parkContrib.total})`;
       }
     }
 
@@ -875,6 +876,14 @@ export function saveStoryCodex(codex: StoryCodexStorage): void {
   }
 }
 
+/** Adds the events of the running scenario to the record every scenario shares. */
+export function rememberStoryEventIds(eventIds: readonly string[]): void {
+  const codex = loadStoryCodex();
+  const known = new Set(codex.seenEventIds ?? []);
+  if (eventIds.every((id) => known.has(id))) return;
+  saveStoryCodex({ ...codex, seenEventIds: mergeSeenEventIds(codex.seenEventIds, eventIds) });
+}
+
 export function recordStoryCompletionInCodex(params: {
   codex: StoryCodexStorage;
   summary: StoryChecklistSummary;
@@ -905,6 +914,7 @@ export function recordStoryCompletionInCodex(params: {
   };
 
   const nextCodex: StoryCodexStorage = {
+    ...codex,
     version: 1,
     records: {
       ...codex.records,

@@ -12,6 +12,7 @@ import {
 import {
   reconstructSquadFromSeasonSnapshot,
 } from '../../services/globalRankingService';
+import { formatFormationShort } from '../../data/formations';
 import type { ClubTier } from '../../types/clubBusiness';
 import type {
   DynastyBestXiSlot,
@@ -479,7 +480,7 @@ export function DynastyArchiveDetailView({
                 : 'border-line bg-canvas text-slate-400 hover:text-white'
             }`}
           >
-            연대기 · 보관함 · 명단
+            연대기 · 트로피함 · 명단
           </button>
         </div>
 
@@ -590,7 +591,7 @@ export function DynastyArchiveDetailView({
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <span>보관함 ({trophyItems.length})</span>
+            <span>트로피함 ({trophyItems.length})</span>
           </button>
           <button
             type="button"
@@ -792,8 +793,8 @@ export function DynastyArchiveDetailView({
                     시즌 {activeSnap.seasonNumber} 마지막 명단
                   </span>
                   <span className="hud-chip text-emerald-300">
-                    {seasonSquadBundle.formation} ·{' '}
-                    {TACTICS[seasonSquadBundle.tactic]?.name ?? seasonSquadBundle.tactic}
+                    {formatFormationShort(seasonSquadBundle.formation)} ·{' '}
+                    {TACTICS[seasonSquadBundle.tactic]?.shortName ?? seasonSquadBundle.tactic}
                   </span>
                   {seasonSquadBundle.staffCoachId && (
                     <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200">
@@ -823,7 +824,7 @@ export function DynastyArchiveDetailView({
                 tactic={seasonSquadBundle.tactic}
                 slotExtraMeta={(_area, _idx, player) =>
                   typeof player.age === 'number' ? (
-                    <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                    <span className="font-bold text-slate-400">
                       {player.age}세
                     </span>
                   ) : null

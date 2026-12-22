@@ -107,7 +107,7 @@ describe('v12.68.0 motion and focus', () => {
 
   it('gives compact controls an enlarged tap area without changing layout (v12.76: touch only, no spill onto neighbours)', () => {
     expect(indexCss).toMatch(/\.modal-close::after \{[^}]*width: 2\.25rem;[^}]*height: 2\.25rem;/);
-    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 32px\)/);
+    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 36px\)/);
     expect(indexCss).toMatch(/@media \(pointer: coarse\) \{\s*\.hit-40::after/);
     expect(COMPONENT_SOURCES['../components/common/InfoHelpButton.tsx']).toContain('hit-40 inline-flex');
   });

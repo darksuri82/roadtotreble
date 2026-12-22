@@ -17,6 +17,7 @@ import { useGame } from '../../store/GameContext';
 import type { ManagerTraitId } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
 import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard, type SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -207,7 +208,7 @@ export function StorySetupScreen() {
                     빠른 선발
                   </button>
                   <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                    OVR <strong className="text-white">{ratings.ovr}</strong> · A{formatDecimal1(ratings.effectiveAtt)}/M{formatDecimal1(ratings.effectiveMid)}/D{formatDecimal1(ratings.effectiveDef)}
+                    선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong> · A{formatDecimal1(ratings.effectiveAtt)}/M{formatDecimal1(ratings.effectiveMid)}/D{formatDecimal1(ratings.effectiveDef)}
                   </span>
                 </div>
               }
@@ -333,7 +334,7 @@ export function StorySetupScreen() {
                             : 'border-line text-slate-400 hover:bg-hover hover:text-white'
                         }`}
                       >
-                        {t.name}
+                        {t.shortName}
                       </button>
                     );
                   })}

@@ -57,8 +57,7 @@ export function ManagerChoiceCards({
                 )}
               </span>
             </span>
-            {/* two lines here; the whole answer is in the result */}
-            <span className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-300 break-keep">{choice.quote}</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-300 break-keep">{choice.quote}</span>
             {win.length > 0 && (
               <span className="mt-2 flex flex-wrap items-center gap-1">
                 {win.map((s) => (

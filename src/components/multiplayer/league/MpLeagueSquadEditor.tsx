@@ -48,6 +48,8 @@ import { TrainingGroundTab } from '../../league/TrainingGroundTab';
 import { TwoTapConfirmButton } from '../../common/TwoTapConfirmButton';
 import { PlayerTacticsPanel } from '../../tactics/PlayerTacticsPanel';
 import { TeamStylePanel } from '../../tactics/TeamStylePanel';
+import { formatDecimal1 } from '../../../utils/numberFormat';
+import { starterAverageOvr } from '../../../utils/teamOvr';
 
 interface MpLeagueSquadEditorProps {
   squad: MpSquadInput;
@@ -494,7 +496,7 @@ export function MpLeagueSquadEditor({
                         <button
                           key={t.id}
                           type="button"
-                          title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
+                          title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                           onClick={() => setTactic(t.id)}
                           className={`min-h-9 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                             tactic === t.id
@@ -523,7 +525,7 @@ export function MpLeagueSquadEditor({
                     {selected ? '바꿀 선수를 누르세요' : '선수를 누르거나 끌어서 자리를 바꿉니다'}
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
-                    OVR {Math.round(ratings.ovr)}
+                    선발 OVR {formatDecimal1(starterAverageOvr(starters))}
                   </span>
                 </div>
 

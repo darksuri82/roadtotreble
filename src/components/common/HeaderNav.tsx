@@ -9,6 +9,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { LazyPatchNotesModal, LazySystemGuideModal } from './lazyDocModals';
 import { getAchievementProgress } from '../../engine/legacyEngine';
@@ -27,6 +28,8 @@ import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 
 const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'setup', label: '전술' },
@@ -47,7 +50,6 @@ export function HeaderNav() {
   const {
     state,
     chemistry,
-    ratings,
     legacyState,
     multiplayerOpen,
     openLegacyModal,
@@ -87,6 +89,7 @@ export function HeaderNav() {
   // The title screen already has its own version badge and 글로벌 랭킹 / 패치노트 rows.
   const isTitleScreen = state.phase === 'title' && !multiplayerOpen;
   // v12.88 one season format everywhere ("시즌 2/3"); the offseason already counts the season it builds
+  const starterOvr = starterAverageOvr(state.starters);
   const seasonNo =
     state.phase === 'offseason' && state.dynasty?.offseason
       ? state.dynasty.offseason.targetSeasonNumber
@@ -139,7 +142,7 @@ export function HeaderNav() {
                   <button
                     type="button"
                     onClick={() => setShowPatchNotes(true)}
-                    className="inline-flex shrink-0 cursor-pointer whitespace-nowrap font-mono text-[11px] font-bold tabular-nums text-emerald-400 hover:text-emerald-300"
+                    className="hit-40 inline-flex shrink-0 cursor-pointer whitespace-nowrap font-mono text-[11px] font-bold tabular-nums text-emerald-400 hover:text-emerald-300"
                     title="패치노트"
                   >
                     {CURRENT_APP_VERSION}
@@ -164,8 +167,8 @@ export function HeaderNav() {
                       {' · '}
                     </>
                   )}
-                  <span className="max-sm:hidden">{formatManagerTitle(state.manager.name)} · </span>
-                  {state.formation}
+                  <span className={seasonChip ? 'hidden 2xl:inline' : 'max-sm:hidden'}>{formatManagerTitle(state.manager.name)} · </span>
+                  {formatFormationShort(state.formation)}
                 </p>
               </div>
             )}
@@ -207,9 +210,9 @@ export function HeaderNav() {
               state.phase !== 'story_setup' && (
                 <div className="hidden sm:flex items-center gap-2.5 border-l border-line px-2.5 text-[11px] tabular-nums whitespace-nowrap shrink-0">
                   <span className="inline-flex items-baseline gap-1 text-slate-500">
-                    OVR
+                    선발 OVR
                     <strong className="font-display text-[13px] text-white">
-                      {ratings.ovr || '-'}
+                      {starterOvr > 0 ? formatDecimal1(starterOvr) : '-'}
                     </strong>
                   </span>
                   <span className="inline-flex items-baseline gap-1 text-slate-500">
@@ -254,7 +257,7 @@ export function HeaderNav() {
                   type="button"
                   onClick={() => openLegacyModal('hof')}
                   className={`inline-flex ${linkCls} hover:text-amber-200`}
-                  title={`명예의 전당 · 도전과제 ${ALL_ACHIEVEMENTS.length}종`}
+                  title={`명예의 전당 · 업적 ${ALL_ACHIEVEMENTS.length}개`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="hidden lg:inline">명예의 전당</span>

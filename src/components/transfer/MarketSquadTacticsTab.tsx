@@ -15,6 +15,7 @@ import { useGame } from '../../store/GameContext';
 import type { Player, SubPosition } from '../../types/player';
 import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
@@ -110,12 +111,12 @@ export function MarketSquadTacticsTab({
           <div className="flex items-center gap-2 min-w-0">
             <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {selectedPlayer ? (
-              <span className="font-bold text-emerald-200 truncate">
+              <span className="font-bold text-emerald-200 break-keep">
                 <strong className="text-white">{selectedPlayer.name}</strong> 선택 · 바꿀 자리를 고르세요
               </span>
             ) : (
-              <span className="text-slate-300 truncate">
-                두 선수를 차례로 고르거나 끌어 놓으면 자리가 바뀝니다
+              <span className="text-slate-300 break-keep">
+                두 선수를 고르면 자리가 바뀝니다
               </span>
             )}
           </div>
@@ -190,31 +191,31 @@ export function MarketSquadTacticsTab({
 
           <div className="grid grid-cols-5 gap-1.5 text-center tabular-nums">
             <div className="rounded-md bg-emerald-500/[0.10] px-1.5 py-1.5">
-              <div className="text-[10px] font-bold text-emerald-300/80">선발 OVR</div>
+              <div className="text-[11px] font-bold text-emerald-300/80">선발 OVR</div>
               <div className="mt-0.5 text-sm font-black text-emerald-200 leading-none">
-                {formatDecimal1(ratings.rawOvr)}
+                {formatDecimal1(starterAverageOvr(state.starters))}
               </div>
             </div>
             <div className="rounded-md bg-raised px-1.5 py-1.5">
-              <div className="text-[10px] font-bold text-slate-500">ATT</div>
+              <div className="text-[11px] font-bold text-slate-500">ATT</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveAtt)}
               </div>
             </div>
             <div className="rounded-md bg-raised px-1.5 py-1.5">
-              <div className="text-[10px] font-bold text-slate-500">MID</div>
+              <div className="text-[11px] font-bold text-slate-500">MID</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveMid)}
               </div>
             </div>
             <div className="rounded-md bg-raised px-1.5 py-1.5">
-              <div className="text-[10px] font-bold text-slate-500">DEF</div>
+              <div className="text-[11px] font-bold text-slate-500">DEF</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveDef)}
               </div>
             </div>
             <div className="rounded-md bg-sky-500/[0.10] px-1.5 py-1.5">
-              <div className="text-[10px] font-bold text-sky-300/80">팀 케미</div>
+              <div className="text-[11px] font-bold text-sky-300/80">팀 케미</div>
               <div className="mt-0.5 text-sm font-black text-sky-200 leading-none">
                 {chemistry.total}
               </div>
@@ -228,7 +229,7 @@ export function MarketSquadTacticsTab({
             <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
               포메이션
             </span>
-            <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
+            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">
               {formatFormationShort(state.formation)}
             </span>
           </div>
@@ -263,7 +264,7 @@ export function MarketSquadTacticsTab({
             <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
               기본 전술
             </span>
-            <span className="text-[10px] text-slate-400 whitespace-nowrap">
+            <span className="text-[11px] text-slate-400 whitespace-nowrap">
               다음 경기부터
             </span>
           </div>
@@ -287,7 +288,7 @@ export function MarketSquadTacticsTab({
                     </span>
                     {active && <Check className="w-3 h-3 text-sky-300 shrink-0" />}
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 line-clamp-1">
+                  <div className="mt-0.5 text-[11px] leading-snug text-slate-400 break-keep">
                     {t.description}
                   </div>
                 </button>
@@ -304,7 +305,7 @@ export function MarketSquadTacticsTab({
               <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
                 선수 중심 전술
               </span>
-              <span className="text-[10.5px] font-bold text-sky-200 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-bold text-sky-200 tabular-nums whitespace-nowrap">
                 역할 {state.playerTactics?.individualRoles.length ?? 0}/{MAX_INDIVIDUAL_ROLES}
               </span>
             </div>
@@ -354,7 +355,7 @@ export function MarketSquadTacticsTab({
           <div className="text-[11px] font-extrabold text-slate-300">
             선발 11명
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[10.5px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[11px]">
             {formationSlots.map((slot, idx) => {
               const p = state.starters[idx];
               const fit = p
@@ -376,7 +377,7 @@ export function MarketSquadTacticsTab({
                   <span className="font-extrabold text-slate-400 shrink-0 w-7">
                     {slot.label}
                   </span>
-                  <span className="truncate font-semibold flex-1">
+                  <span className="min-w-0 flex-1 break-keep font-semibold leading-tight">
                     {p ? p.name : '빈자리'}
                   </span>
                   <span

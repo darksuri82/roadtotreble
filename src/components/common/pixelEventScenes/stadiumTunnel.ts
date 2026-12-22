@@ -105,8 +105,8 @@ function paint(): SceneLayer[] {
   c.rect(IN.x0, 98, 164, 1, 'd');
 
   // the two lines, heads on one eye level
-  const home: KitInks = { shirt: ['p', 'P', '+'], shorts: ['5', 'S', 'S'], socks: ['p', 'P', '+'], boot: '0' };
-  const away: KitInks = { shirt: ['3', '4', '5'], shorts: ['1', '2', '4'], socks: ['3', '4', '5'], boot: '0' };
+  const home: KitInks = { shirt: ['p', 'P', '+'], shorts: ['5', 'S', 'S'], socks: ['p', 'P', '+'], boot: '5', sole: 'w' };
+  const away: KitInks = { shirt: ['3', '4', '5'], shorts: ['1', '2', '4'], socks: ['3', '4', '5'], boot: 'd', sole: 'w' };
   const line: Array<[number, number, number, string, string]> = [[10, 113, 57, '9', '8'], [13, 82, 55, '6', '3'], [17, 40, 52, '4', '5']];
   for (const [u, x, y, l1, r1] of line) {
     const l = playerBack(u, home, 1, l1, 'S');

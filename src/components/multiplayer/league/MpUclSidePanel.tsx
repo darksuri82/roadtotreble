@@ -142,9 +142,9 @@ export const SideUclStandings = memo(function SideUclStandings({
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
-        <span className="text-center text-emerald-400/80">승</span>
+        <span className="text-center text-emerald-400">승</span>
         <span className="text-center">무</span>
-        <span className="text-center text-rose-400/80">패</span>
+        <span className="text-center text-rose-400">패</span>
         <span className="text-center">득실</span>
         <span className="text-center text-slate-300">승점</span>
       </div>
@@ -200,15 +200,15 @@ export const SideUclStandings = memo(function SideUclStandings({
                   {r.teamName}
                 </span>
                 {isMine && (
-                  <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300">
-                    MY
+                  <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300 whitespace-nowrap">
+                    내 팀
                   </span>
                 )}
               </span>
               <span className="text-center text-slate-500">{r.played}</span>
               <span className="text-center font-semibold text-emerald-300/90">{r.won}</span>
               <span className="text-center text-slate-400">{r.drawn}</span>
-              <span className="text-center text-rose-300/80">{r.lost}</span>
+              <span className="text-center text-rose-300">{r.lost}</span>
               <span className="text-center text-slate-400">
                 {r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}
               </span>

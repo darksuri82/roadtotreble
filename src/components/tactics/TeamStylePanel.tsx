@@ -329,7 +329,7 @@ export function TeamStyleFingerprint({ tactic, tweaks, caption, className = '' }
         <TeamStyleMap levels={levels} compact title={colour} />
       </div>
       <div className="min-w-0">
-        {caption && <div className="text-[10px] font-semibold text-slate-500 truncate">{caption}</div>}
+        {caption && <div className="text-[11px] font-semibold text-slate-500 truncate">{caption}</div>}
         <div className="text-[11px] font-bold text-slate-200 break-keep leading-snug">{colour}</div>
       </div>
     </div>
@@ -405,7 +405,7 @@ export function TeamStylePanel({
             disabled={locked}
             onClick={onReset}
             title={`${tacticName} 처음 값으로`}
-            className="btn-ghost min-h-9 shrink-0 gap-1 px-2.5 py-1 text-[10.5px] whitespace-nowrap"
+            className="btn-ghost min-h-9 shrink-0 gap-1 px-2.5 py-1 text-[11px] whitespace-nowrap"
           >
             <RotateCcw className="h-3 w-3" />
             되돌리기
@@ -434,7 +434,7 @@ export function TeamStylePanel({
               <div className="rounded-md bg-canvas p-1">
                 <TeamStyleMap levels={levels} />
               </div>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10.5px] leading-snug sm:grid-cols-1">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] leading-snug sm:grid-cols-1">
                 <ul className="space-y-0.5">
                   {traits.strengths.map((s) => (
                     <li key={s} className="flex gap-1 text-slate-300 break-keep">
@@ -461,8 +461,8 @@ export function TeamStylePanel({
                 return (
                   <div key={axis} className="flex items-center gap-2">
                     <div className="w-[62px] shrink-0">
-                      <div className="text-[10.5px] font-bold text-slate-300 break-keep">{meta.name}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{teamStyleLevelLabel(axis, current)}</div>
+                      <div className="text-[11px] font-bold text-slate-300 break-keep">{meta.name}</div>
+                      <div className="text-[11px] text-slate-500 truncate">{teamStyleLevelLabel(axis, current)}</div>
                     </div>
                     <div
                       className="grid min-w-0 flex-1 grid-cols-5 gap-1"
@@ -504,7 +504,7 @@ export function TeamStylePanel({
                   </div>
                 );
               })}
-              <div className="flex items-center justify-between pl-[70px] text-[10px] text-slate-500">
+              <div className="flex items-center justify-between pl-[70px] text-[11px] text-slate-500">
                 <span>낮음</span>
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="inline-block h-[2px] w-3 rounded-sm bg-sky-400/55" />
@@ -514,13 +514,13 @@ export function TeamStylePanel({
               </div>
 
               <div id="team-style-detail-orders" className="mt-1 space-y-1.5 border-t border-line pt-2">
-                <div className="text-[10px] font-semibold text-slate-500">세부 지시</div>
+                <div className="text-[11px] font-semibold text-slate-500">세부 지시</div>
                 {TEAM_STYLE_DETAIL_AXES.map((axis) => {
                   const meta = TEAM_STYLE_AXIS_META[axis];
                   const current = levels[axis];
                   return (
                     <div key={axis} className="flex items-center gap-2">
-                      <div className="w-[62px] shrink-0 text-[10.5px] font-bold text-slate-300 break-keep">{meta.name}</div>
+                      <div className="w-[62px] shrink-0 text-[11px] font-bold text-slate-300 break-keep">{meta.name}</div>
                       <div className="grid min-w-0 flex-1 grid-cols-3 gap-1" role="radiogroup" aria-label={meta.name}>
                         {DETAIL_LEVELS.map((lv) => {
                           const selected = current === lv;
@@ -536,7 +536,7 @@ export function TeamStylePanel({
                               disabled={locked}
                               title={`${meta.name} · ${label}${isPreset ? ' (기본)' : ''}`}
                               onClick={() => onSetAxis(axis, lv)}
-                              className={`relative flex h-9 min-w-0 items-center justify-center rounded-md border px-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                              className={`relative flex h-9 min-w-0 items-center justify-center rounded-md border px-1 text-[11px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
                                 selected
                                   ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
                                   : 'border-line bg-canvas text-slate-500 hover:border-line-strong hover:text-slate-300'
@@ -563,7 +563,7 @@ export function TeamStylePanel({
           </div>
 
           {strain && (
-            <div className="mt-2.5 border-l-2 border-amber-400/60 pl-2 text-[10.5px] text-amber-200/90 break-keep">
+            <div className="mt-2.5 border-l-2 border-amber-400/60 pl-2 text-[11px] text-amber-200/90 break-keep">
               {strain.text}
             </div>
           )}

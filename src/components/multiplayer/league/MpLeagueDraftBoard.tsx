@@ -32,6 +32,7 @@ import {
   collectTakenIds,
   draftRoundOf,
   findNextOpenDraftSlot,
+  mayAutoDraftOverspend,
   rebuildSquadFromPicks,
   resolveMpRouletteTargetDisplay,
   rollCandidates,
@@ -232,6 +233,7 @@ export function MpLeagueDraftBoard({
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pickNotice, setPickNotice] = useState<string | null>(null);
+  const [confirmingAuto, setConfirmingAuto] = useState(false);
   const [activeTabPlayerId, setActiveTabPlayerId] = useState<string>(playerId);
   const [turnSoundOn, setTurnSoundOn] = useState<boolean>(readTurnSoundPref);
   const [turnToast, setTurnToast] = useState<string | null>(null);
@@ -368,6 +370,16 @@ export function MpLeagueDraftBoard({
   const iAgreedAuto = ackKeys.includes(autoKey);
   const allAuto =
     players.length > 0 && players.every((p) => p.activity?.ackKeys?.includes(autoKey));
+
+  const autoMayOverspend = mayAutoDraftOverspend(board.starters, board.bench);
+  const handleAgreeAuto = () => {
+    if (autoMayOverspend && !confirmingAuto) {
+      setConfirmingAuto(true);
+      return;
+    }
+    setConfirmingAuto(false);
+    onAck(autoKey);
+  };
 
   // Allow planning/previewing on my pitch even during opponents' turns; automatically clear if taken
   const activePreview =
@@ -794,7 +806,7 @@ export function MpLeagueDraftBoard({
                       key={ps}
                       className="hud-chip border-amber-400/35 bg-amber-500/12 text-amber-200"
                     >
-                      {PLAYSTYLES[ps]?.name ?? ps}
+                      {PLAYSTYLES[ps]?.shortName ?? ps}
                     </span>
                   ))}
                   {managerTraitId === 'galactico_manager' && (
@@ -874,8 +886,8 @@ export function MpLeagueDraftBoard({
                 id="mpl-auto-draft-btn"
                 type="button"
                 disabled={iAgreedAuto}
-                title="모두 누르면 남은 지명을 저절로 끝냅니다"
-                onClick={() => onAck(autoKey)}
+                title="모두 누르면 남은 지명을 예산 안에서 저절로 끝냅니다"
+                onClick={handleAgreeAuto}
                 className={`min-h-9 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors duration-150 ${
                   iAgreedAuto
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
@@ -898,6 +910,30 @@ export function MpLeagueDraftBoard({
             </button>
           </div>
         </div>
+
+        {confirmingAuto && !iAgreedAuto && !draftFinished && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-[11px] font-bold text-amber-200">
+            <span className="break-keep">
+              자금이 모자라 자동으로 뽑으면 예산을 넘길 수 있습니다.
+            </span>
+            <span className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmingAuto(false)}
+                className="btn-ghost min-h-9 px-3 py-1 text-[11px]"
+              >
+                직접 뽑기
+              </button>
+              <button
+                type="button"
+                onClick={handleAgreeAuto}
+                className="btn-ghost min-h-9 border-amber-400/50 px-3 py-1 text-[11px] text-amber-200"
+              >
+                자동으로 뽑기
+              </button>
+            </span>
+          </div>
+        )}
 
         {/* Compact Rotating Round Order & Roulette Track */}
         {!draftFinished && currentRoundOrder.length > 0 && (
@@ -930,7 +966,7 @@ export function MpLeagueDraftBoard({
                       )}
                       <span>{nick}</span>
                       {pid === playerId && (
-                        <span className="text-[10px] font-black text-emerald-400">MY</span>
+                        <span className="text-[10px] font-black text-emerald-400 whitespace-nowrap">내 팀</span>
                       )}
                     </span>
                   </span>
@@ -952,6 +988,7 @@ export function MpLeagueDraftBoard({
       <DraftBudgetBar
         players={[...board.starters, ...board.bench]}
         previewPlayer={activePreview}
+        multiplayer
         compact
       />
 

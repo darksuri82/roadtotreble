@@ -1714,6 +1714,7 @@ export function evaluatePostMatchAwakening(
         playerName: player.name,
         position: player.position,
         mainPosition: player.mainPositions[0] ?? (player.position === 'GK' ? 'GK' : 'CM'),
+        age: player.age,
         nationality: player.nationality,
         nationalityCode: player.nationalityCode,
         originalOvr: finalRecord.originalOvr,

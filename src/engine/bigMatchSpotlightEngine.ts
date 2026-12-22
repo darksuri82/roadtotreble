@@ -430,7 +430,7 @@ export function evaluateBigMatchSpotlight(params: {
         subtext: isFinal
           ? '이기면 우승, 지면 준우승입니다.'
           : isUclSfDecider && resolvedUclLeg === 2
-            ? '1·2차전 합계로 결승에 오를 팀이 정해집니다.'
+            ? '1·2차전 합산으로 결승에 오를 팀이 정해집니다.'
             : '이기면 결승에 오릅니다.',
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
@@ -522,8 +522,8 @@ export function evaluateBigMatchSpotlight(params: {
         primary.reason === 'hijacked'
           ? '영입 직전에 빼앗겼던'
           : primary.reason === 'released'
-            ? '우리가 내보냈던'
-            : '우리 팀에서 뛰었던';
+            ? '내 팀이 내보냈던'
+            : '내 팀에서 뛰었던';
       return {
         tag: 'revenge',
         icon: '⚔️',
@@ -688,8 +688,8 @@ export function evaluateBigMatchSpotlight(params: {
             ? `${oppStreak.winStreak}연승 중인 ${opponentClub.name}`
             : `${oppStreak.unbeatenStreak}경기 무패 중인 ${opponentClub.name}`
           : userStreak.winStreak >= 7
-            ? `우리 팀 ${userStreak.winStreak}연승, 다음 상대는 ${opponentClub.name}`
-            : `우리 팀 ${userStreak.unbeatenStreak}경기 무패, 다음 상대는 ${opponentClub.name}`;
+            ? `내 팀 ${userStreak.winStreak}연승, 다음 상대는 ${opponentClub.name}`
+            : `내 팀 ${userStreak.unbeatenStreak}경기 무패, 다음 상대는 ${opponentClub.name}`;
         return {
           tag: 'unbeaten_clash',
           icon: '🏆',
@@ -868,11 +868,11 @@ export function buildSpotlightPostMatchSummary(params: {
         );
       } else if (oScore > uScore + 0.15) {
         parts.push(
-          `MVP 맞대결 열세: ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
+          `MVP 맞대결 열위: ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
         );
       } else {
         parts.push(
-          `MVP 맞대결 백중세: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} 팽팽히 맞섰습니다.`,
+          `MVP 맞대결 팽팽: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} 팽팽히 맞섰습니다.`,
         );
       }
     } else if (uRating) {

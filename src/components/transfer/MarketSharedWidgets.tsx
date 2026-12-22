@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { applyTalkToOffer, getSaleTalkId } from '../../engine/clubBusinessEngine';
 import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
@@ -28,6 +29,7 @@ import type {
 import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
 import { formatPlayerRecordName, type Player } from '../../types/player';
 import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedInt } from '../../utils/numberFormat';
+import { playerFamilyName } from '../../utils/playerShortName';
 import { useGame } from '../../store/GameContext';
 import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
@@ -74,7 +76,7 @@ export function CompactFourStats({
             } space-y-1`}
           >
             <div className="flex items-baseline justify-between gap-1 tabular-nums">
-              <span className="text-[10px] font-bold text-slate-500">
+              <span className="text-[11px] font-bold text-slate-500">
                 {s.label}
               </span>
               <span
@@ -116,7 +118,7 @@ export function StarterCompareStrip({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-[10.5px] font-semibold tabular-nums ${toneClass}`}
+      className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-[11px] font-semibold tabular-nums ${toneClass}`}
     >
       <span className="truncate">{comparison.lineLabel}</span>
       <span className="shrink-0 font-black whitespace-nowrap">
@@ -171,10 +173,10 @@ export function StarterHeadToHeadCard({
     <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
-          우리 선수와 비교
+          내 선수와 비교
         </span>
         <span
-          className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums whitespace-nowrap ${verdictPill}`}
+          className={`rounded border px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums whitespace-nowrap ${verdictPill}`}
         >
           {comparison.verdict === 'upgrade'
             ? `OVR +${comparison.delta}`
@@ -232,7 +234,7 @@ export function StarterHeadToHeadCard({
                     key={opt.player.id}
                     type="button"
                     onClick={() => onSelectComparePlayerId(opt.player.id)}
-                    className={`min-h-8 rounded border px-2 text-[10.5px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-8 rounded border px-2 text-[11px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
                       isActive
                         ? 'border-emerald-400/50 bg-emerald-500/[0.14] text-emerald-100'
                         : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -252,9 +254,9 @@ export function StarterHeadToHeadCard({
         <>
           <div className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-2 text-xs">
             <div className="min-w-0">
-              <div className="text-[10px] text-slate-500">비교하는 선수</div>
+              <div className="text-[11px] text-slate-500">비교하는 선수</div>
               <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-                <span className="text-[10.5px] font-extrabold text-slate-400 shrink-0">
+                <span className="text-[11px] font-extrabold text-slate-400 shrink-0">
                   {comparison.comparePosLabel}
                 </span>
                 <span className="font-bold text-slate-200 truncate">
@@ -287,12 +289,12 @@ export function StarterHeadToHeadCard({
                 key={row.label}
                 className="rounded bg-panel px-2 py-1.5 text-center"
               >
-                <div className="text-[10px] font-bold text-slate-500">{row.label}</div>
+                <div className="text-[11px] font-bold text-slate-500">{row.label}</div>
                 <div className="mt-0.5 text-xs font-black text-white leading-none">
                   {row.val}
                 </div>
                 <div
-                  className={`mt-1 text-[10px] font-extrabold leading-none ${
+                  className={`mt-1 text-[11px] font-extrabold leading-none ${
                     row.delta > 0
                       ? 'text-emerald-300'
                       : row.delta < 0
@@ -454,7 +456,7 @@ export function MarketSellNegotiationDesk({
           매각할 선수를 고르세요
         </div>
         <p className="text-xs text-slate-400 leading-relaxed break-keep max-w-xs mx-auto">
-          명단에서 <strong className="text-slate-200">[오퍼 타진]</strong>을 누르면 관심 있는 구단이 값을 부릅니다. 선수마다 시장당 한 번입니다.
+          명단에서 <strong className="text-slate-200">[제안 받기]</strong>를 누르면 관심 있는 구단이 값을 부릅니다. 선수마다 시장당 한 번입니다.
         </p>
       </div>
     );
@@ -475,12 +477,12 @@ export function MarketSellNegotiationDesk({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
+              className={`rounded border px-1.5 py-px text-[11px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
             >
               {player.mainPositions[0] ?? player.position}
             </span>
             {roleLabel && (
-              <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+              <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                 {roleLabel}
               </span>
             )}
@@ -488,7 +490,7 @@ export function MarketSellNegotiationDesk({
             <button
               type="button"
               onClick={() => onInspectPlayer(player)}
-              className="text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+              className="tap-pad text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
             >
               {formatPlayerRecordName(player)}
             </button>
@@ -520,7 +522,7 @@ export function MarketSellNegotiationDesk({
             <div className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(player.ovr)}`}>
               {player.ovr}
             </div>
-            <div className="text-[10px] font-bold text-slate-500 mt-0.5">OVR</div>
+            <div className="text-[11px] font-bold text-slate-500 mt-0.5">OVR</div>
           </div>
           {compactMobile && (
             <button
@@ -570,7 +572,7 @@ export function MarketSellNegotiationDesk({
               <div className="text-xs font-extrabold text-white break-keep">
                 {scanLabel}
               </div>
-              <div className="text-[10.5px] text-slate-400 tabular-nums">
+              <div className="text-[11px] text-slate-400 tabular-nums">
                 시장가 €{marketValueM}M 기준
               </div>
             </div>
@@ -582,7 +584,7 @@ export function MarketSellNegotiationDesk({
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 tabular-nums">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 tabular-nums">
                 <span className="inline-flex items-center gap-1 text-slate-400">
                   <FastForward className="w-3 h-3" />
                   눌러서 바로 보기
@@ -607,11 +609,11 @@ export function MarketSellNegotiationDesk({
                 />
                 <span>
                   {offers.length > 0
-                    ? `도착한 오퍼 (${offers.length}건)`
+                    ? `도착한 제안 (${offers.length}건)`
                     : '관심 구단 없음'}
                 </span>
               </div>
-              <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
                 예산 €{availableCashM}M
               </span>
             </div>
@@ -620,14 +622,14 @@ export function MarketSellNegotiationDesk({
               <div className="space-y-3">
                 <div className="rounded-lg bg-canvas p-3.5 space-y-1.5">
                   <div className="text-xs font-extrabold text-slate-200 break-keep">
-                    이번 시장에는 온 오퍼가 없습니다
+                    이번 시장에는 온 제안이 없습니다
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
                     {noBidReason ??
                       '이 포지션을 찾는 구단이 없었습니다.'}
                   </p>
-                  <div className="pt-1 text-[10.5px] text-slate-500 break-keep">
-                    오퍼 타진은 선수마다 시장당 한 번입니다.
+                  <div className="pt-1 text-[11px] text-slate-500 break-keep">
+                    제안은 선수마다 시장당 한 번만 받을 수 있습니다.
                   </div>
                 </div>
 
@@ -657,13 +659,13 @@ export function MarketSellNegotiationDesk({
                         />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
+                            <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[11px] font-black text-amber-200 whitespace-nowrap">
                               급매 · 1회
                             </span>
                             <span className="text-xs font-black text-white truncate">
                               {quickSaleOffer.buyingClub.name}
                             </span>
-                            <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                            <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                               {quickSaleOffer.leagueLabel}
                             </span>
                           </div>
@@ -671,7 +673,7 @@ export function MarketSellNegotiationDesk({
                             {quickSaleOffer.pitch}
                           </p>
                           {quickSaleOffer.depreciationReason && (
-                            <p className="mt-0.5 text-[10.5px] text-rose-300/90 leading-snug break-keep">
+                            <p className="mt-0.5 text-[11px] text-rose-300/90 leading-snug break-keep">
                               {quickSaleOffer.depreciationReason}
                             </p>
                           )}
@@ -681,7 +683,7 @@ export function MarketSellNegotiationDesk({
                         <div className="font-display text-lg font-black text-amber-300 leading-none">
                           +€{quickProceeds.netProceedsM}M
                         </div>
-                        <div className="mt-1 text-[10px] font-bold text-slate-400">
+                        <div className="mt-1 text-[11px] font-bold text-slate-400">
                           실수령
                         </div>
                       </div>
@@ -737,7 +739,12 @@ export function MarketSellNegotiationDesk({
                   const offer = { ...listed, offerCashM: talked.priceM };
                   const proceeds = computeSaleNetProceeds(offer.offerCashM);
                   const afterCashM = availableCashM + proceeds.netProceedsM;
-                  const isPremium = offer.deltaPct >= 0;
+                  // the listed % is only true until the first haggle, so it follows the price on the card
+                  const deltaPct =
+                    marketValueM > 0
+                      ? Math.round((offer.offerCashM / marketValueM - 1) * 100)
+                      : offer.deltaPct;
+                  const isPremium = deltaPct >= 0;
 
                   return (
                     <div
@@ -753,7 +760,7 @@ export function MarketSellNegotiationDesk({
                     >
                       <div
                         className={`absolute inset-x-0 top-0 h-[2px] ${
-                          offer.deltaPct >= 10
+                          deltaPct >= 10
                             ? 'bg-amber-400/80'
                             : isPremium
                               ? 'bg-emerald-400/70'
@@ -775,20 +782,20 @@ export function MarketSellNegotiationDesk({
                               <span className="text-xs sm:text-[13px] font-black text-white truncate">
                                 {offer.buyingClub.name}
                               </span>
-                              <span className="text-[10.5px] font-semibold text-slate-400 whitespace-nowrap">
+                              <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
                                 {offer.leagueLabel}
                               </span>
                               {offer.demandTag && (
-                                <span className="rounded border border-sky-400/30 bg-sky-500/[0.10] px-1.5 py-px text-[10px] font-extrabold text-sky-200 whitespace-nowrap">
+                                <span className="rounded border border-sky-400/30 bg-sky-500/[0.10] px-1.5 py-px text-[11px] font-extrabold text-sky-200 whitespace-nowrap">
                                   {offer.demandTag}
                                 </span>
                               )}
                             </div>
                             <p className="mt-0.5 text-[11px] text-slate-400 leading-snug break-keep">
-                              &ldquo;{offer.pitch}&rdquo;
+                              &ldquo;{offer.pitch.replace(`€${listed.offerCashM}M`, `€${offer.offerCashM}M`)}&rdquo;
                             </p>
                             {offer.depreciationReason && (
-                              <p className="mt-0.5 text-[10.5px] text-rose-300/90 leading-snug break-keep">
+                              <p className="mt-0.5 text-[11px] text-rose-300/90 leading-snug break-keep">
                                 {offer.depreciationReason}
                               </p>
                             )}
@@ -800,15 +807,15 @@ export function MarketSellNegotiationDesk({
                             +€{proceeds.netProceedsM}M
                           </div>
                           <div
-                            className={`mt-1 inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
+                            className={`mt-1 inline-block rounded border px-1.5 py-px text-[11px] font-extrabold whitespace-nowrap ${
                               isPremium
                                 ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200'
                                 : 'border-amber-400/35 bg-amber-500/[0.10] text-amber-200'
                             }`}
                           >
                             {isPremium
-                              ? `시장가 +${offer.deltaPct}%`
-                              : `시장가 ${offer.deltaPct}%`}
+                              ? `시장가 +${deltaPct}%`
+                              : `시장가 ${deltaPct}%`}
                           </div>
                         </div>
                       </div>
@@ -903,7 +910,7 @@ export function MarketSellNegotiationDesk({
                     }}
                     className="btn-ghost min-h-9 px-3 text-[11.5px] whitespace-nowrap"
                   >
-                    {offers.length > 0 ? '오퍼 거절' : '닫기'}
+                    {offers.length > 0 ? '제안 거절' : '닫기'}
                   </button>
                   <button
                     type="button"
@@ -970,7 +977,7 @@ export function MarketInspectorModeSwitch({
         <span>피치에 세워 보기</span>
         {chemDelta !== 0 && (
           <span
-            className={`rounded px-1 py-px text-[10px] font-black leading-none ${
+            className={`rounded px-1 py-px text-[11px] font-black leading-none ${
               chemDelta > 0
                 ? 'bg-emerald-500/25 text-emerald-200'
                 : 'bg-rose-500/20 text-rose-200'
@@ -1007,22 +1014,20 @@ export function MarketPreviewSummaryStrip({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-canvas px-2.5 py-2 text-[11px] font-bold tabular-nums">
       <span
-        className={`inline-flex items-center gap-1 whitespace-nowrap ${deltaTone(preview.ovrDelta)}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap ${deltaTone(preview.starterOvrDelta)}`}
       >
         <span className="text-slate-400 font-semibold">선발 OVR</span>
         {previewActive ? (
           <>
             <span>
-              {preview.ovrBefore} → {preview.ovrAfter}
+              {formatDecimal1(preview.starterOvrBefore)} → {formatDecimal1(preview.starterOvrAfter)}
             </span>
-            {preview.ovrDelta !== 0 && (
-              <strong className="font-black">
-                {preview.ovrDelta > 0 ? `+${preview.ovrDelta}` : preview.ovrDelta}
-              </strong>
+            {preview.starterOvrDelta !== 0 && (
+              <strong className="font-black">{formatSignedDelta1(preview.starterOvrDelta, '')}</strong>
             )}
           </>
         ) : (
-          <span>{preview.ovrBefore}</span>
+          <span>{formatDecimal1(preview.starterOvrBefore)}</span>
         )}
       </span>
 
@@ -1175,7 +1180,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
     },
   ];
 
-  const ovrDeltaText = formatSignedInt(preview.ovrDelta, '');
+  const ovrDeltaText = formatSignedDelta1(preview.starterOvrDelta, '');
   const chemDeltaText = formatSignedInt(preview.chemDelta, '');
 
   const replacedStarterReleaseBlocked = Boolean(
@@ -1195,15 +1200,15 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             : 'border-line bg-canvas'
         }`}
       >
-        <div className="flex items-center justify-between gap-1.5 text-[10.5px]">
+        <div className="flex items-center justify-between gap-1.5 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
             {!isShowingPreview ? (
               <>
                 <span className="text-[11px] font-extrabold text-slate-200 whitespace-nowrap shrink-0">
                   현재 내 포메이션
                 </span>
-                <span className="text-[10px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
-                  {formation}
+                <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+                  {formatFormationShort(formation)}
                 </span>
               </>
             ) : (
@@ -1217,7 +1222,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     onClick={onResetSlot}
                     title="원본 포메이션으로 돌아가기"
                     aria-label="원본 포메이션으로 돌아가기"
-                    className="hit-40 inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/[0.10] px-2 text-[10.5px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.22] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="hit-40 inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/[0.10] px-2 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.22] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3 shrink-0" />
                     되돌리기
@@ -1227,18 +1232,18 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 tabular-nums text-[10.5px] font-bold">
+          <div className="flex items-center gap-2.5 shrink-0 tabular-nums text-[11px] font-bold">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="text-slate-500 font-semibold">선발 OVR</span>
               {isShowingPreview ? (
                 <>
                   <span className="text-slate-200">
-                    {preview.ovrBefore}→{preview.ovrAfter}
+                    {formatDecimal1(preview.starterOvrBefore)}→{formatDecimal1(preview.starterOvrAfter)}
                   </span>
                   {ovrDeltaText && (
                     <strong
                       className={`font-black ${
-                        preview.ovrDelta > 0
+                        preview.starterOvrDelta > 0
                           ? 'text-emerald-300'
                           : 'text-rose-300'
                       }`}
@@ -1248,7 +1253,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                   )}
                 </>
               ) : (
-                <span className="text-white">{preview.ovrBefore}</span>
+                <span className="text-white">{formatDecimal1(preview.starterOvrBefore)}</span>
               )}
             </span>
 
@@ -1280,9 +1285,9 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
 
         {/* Active Swap Target Detail Line (shown only during starter preview) */}
         {isShowingPreview && (
-          <div className="mt-1 pt-1 border-t border-line flex items-center justify-between gap-1.5 text-[10px]">
+          <div className="mt-1 pt-1 border-t border-line flex items-center justify-between gap-1.5 text-[11px]">
             <div className="flex items-center gap-1 min-w-0 truncate">
-              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.15] px-1 py-px text-[10px] font-black text-emerald-200 shrink-0 whitespace-nowrap">
+              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.15] px-1 py-px text-[11px] font-black text-emerald-200 shrink-0 whitespace-nowrap">
                 IN
               </span>
               {preview.replacedPlayer ? (
@@ -1305,7 +1310,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             <div className="flex items-center gap-1 shrink-0">
               {preview.candidateFit && (
                 <span
-                  className={`rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap tabular-nums ${fitTone}`}
+                  className={`rounded border px-1.5 py-px text-[11px] font-extrabold whitespace-nowrap tabular-nums ${fitTone}`}
                 >
                   {preview.candidateFit.slotLabel}·{preview.candidateFit.label}
                   {preview.candidateFit.penalty < 0
@@ -1321,7 +1326,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     onClick={() =>
                       onPickReleasePlayerId(preview.replacedPlayer!.id)
                     }
-                    className={`hit-40 min-h-7 rounded border px-2 text-[10px] font-extrabold whitespace-nowrap cursor-pointer ${
+                    className={`hit-40 min-h-7 rounded border px-2 text-[11px] font-extrabold whitespace-nowrap cursor-pointer ${
                       selectedReleasePlayerId === preview.replacedPlayer.id
                         ? 'border-rose-400/65 bg-rose-500/25 text-rose-100'
                         : 'border-line-strong bg-white/[0.04] text-slate-200 hover:border-rose-400/50 hover:text-rose-200'
@@ -1373,7 +1378,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         {/* Slim Guide OR Active Preview Legend + Stat Delta Bar */}
         {isShowingPreview ? (
           <div className="rounded-md bg-canvas px-2 py-1.5 space-y-1 tabular-nums">
-            <div className="flex items-center justify-between gap-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-1.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
                   <span className="h-[2px] w-2.5 rounded-full bg-emerald-400" />
@@ -1403,14 +1408,14 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                   key={tile.label}
                   className="min-w-0 overflow-hidden px-1 py-0.5 flex items-baseline justify-center gap-1"
                 >
-                  <span className="text-[10px] font-bold text-slate-500">
+                  <span className="text-[11px] font-bold text-slate-500">
                     {tile.label}
                   </span>
-                  <span className="text-[10px] font-black text-white">
+                  <span className="text-[11px] font-black text-white">
                     {tile.value}
                   </span>
                   <span
-                    className={`text-[10px] font-extrabold ${
+                    className={`text-[11px] font-extrabold ${
                       tile.deltaNum > 0
                         ? 'text-emerald-300'
                         : tile.deltaNum < 0
@@ -1426,9 +1431,9 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                 title={traitName ? `감독 특성: ${traitName}` : undefined}
                 className="min-w-0 overflow-hidden px-1 py-0.5 flex items-baseline justify-center gap-0.5"
               >
-                <span className="text-[10px] font-bold text-slate-500">궁합</span>
+                <span className="text-[11px] font-bold text-slate-500">궁합</span>
                 <span
-                  className={`truncate text-[10px] font-black ${
+                  className={`truncate text-[11px] font-black ${
                     preview.candidateManagerMatch
                       ? 'text-amber-200'
                       : 'text-slate-400'
@@ -1440,11 +1445,11 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas px-2 py-1.5 text-[10px] text-slate-400 tabular-nums">
-            <span className="truncate text-[10.5px] text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas px-2 py-1.5 text-[11px] text-slate-400 tabular-nums">
+            <span className="truncate text-[11px] text-slate-300">
               피치에서 내 선수를 고르면 교체 미리보기
             </span>
-            <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[10px]">
+            <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[11px]">
               <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 구단
@@ -1472,22 +1477,26 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           </div>
         )}
 
-        {/* Always-Visible 5-Player Bench Strip (NEVER alters starters above) */}
+        {/* Always-visible bench strip: every bench seat the squad has (NEVER alters starters above) */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-1.5 px-0.5 text-[10.5px] tabular-nums">
+          <div className="flex items-center justify-between gap-1.5 px-0.5 text-[11px] tabular-nums">
             <span className="font-extrabold text-slate-300 whitespace-nowrap">
-              벤치 ({benchCount}/5)
+              벤치 ({benchCount}/{realBench.length})
             </span>
-            <span className="text-[10px] text-slate-400 truncate">
+            <span className="text-[11px] text-slate-400 truncate">
               {isReleaseMode
                 ? '벤치에서 고르면 방출 대상'
                 : '한 번 더 누르면 취소'}
             </span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1 tabular-nums">
-            {Array.from({ length: 5 }, (_, idx) => {
-              const bp = realBench[idx] ?? null;
+          <div
+            className={`grid gap-1 tabular-nums ${
+              realBench.length > 5 ? 'grid-cols-6' : 'grid-cols-5'
+            }`}
+          >
+            {realBench.map((benchPlayer, idx) => {
+              const bp = benchPlayer ?? null;
               const isReleaseOut = Boolean(
                 isReleaseMode &&
                   bp &&
@@ -1530,7 +1539,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                         ? `벤치 #${idx + 1} 빈자리`
                         : `벤치 #${idx + 1} 빈자리`
                   }
-                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors ${
+                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors pointer-coarse:min-h-9 ${
                     isReleaseOut
                       ? 'border-rose-400/90 bg-rose-500/[0.20] ring-1 ring-rose-400/55 cursor-pointer'
                       : isLockedBench
@@ -1545,7 +1554,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                   }`}
                 >
                   {isReleaseOut && (
-                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/85 bg-rose-600 px-1 py-px text-[8px] font-black leading-none text-white shadow-sm">
+                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/85 bg-rose-600 px-1 py-px text-[11px] font-black leading-none text-white shadow-sm">
                       OUT
                     </span>
                   )}
@@ -1556,7 +1565,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     />
                   )}
                   {!isReleaseMode && isBenchCompareActive && (
-                    <span className="absolute -top-1.5 -right-1 rounded border border-sky-300/80 bg-sky-500 px-1 py-px text-[8px] font-black leading-none text-slate-950 shadow-sm">
+                    <span className="absolute -top-1.5 -right-1 rounded border border-sky-300/80 bg-sky-500 px-1 py-px text-[11px] font-black leading-none text-slate-950 shadow-sm">
                       벤치
                     </span>
                   )}
@@ -1565,7 +1574,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     <>
                       <div className="flex items-center justify-center gap-0.5 leading-none">
                         <span
-                          className={`text-[9px] font-bold ${
+                          className={`text-[11px] font-bold ${
                             isReleaseOut
                               ? 'text-rose-200'
                               : isBenchCompareActive
@@ -1575,12 +1584,12 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                         >
                           {bp.mainPositions[0] ?? bp.position}
                         </span>
-                        <span className="font-display text-[10px] font-black text-white">
+                        <span className="font-display text-[11px] font-black text-white">
                           {bp.ovr}
                         </span>
                       </div>
                       <div
-                        className={`mt-0.5 truncate text-[9.5px] font-semibold leading-tight ${
+                        className={`mt-0.5 break-keep text-[11px] font-semibold leading-tight ${
                           isReleaseOut
                             ? 'text-rose-100'
                             : isBenchCompareActive
@@ -1588,11 +1597,11 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                               : 'text-slate-300'
                         }`}
                       >
-                        {bp.name}
+                        {playerFamilyName(bp.name)}
                       </div>
                     </>
                   ) : (
-                    <div className="py-1 text-[9.5px] font-semibold text-slate-500">
+                    <div className="py-1 text-[11px] font-semibold text-slate-500">
                       벤치 {idx + 1}
                     </div>
                   )}
@@ -1612,9 +1621,9 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                 ? candidate.ovr - targetBench.ovr
                 : null;
               return (
-                <div className="flex items-center justify-between gap-1.5 rounded-md bg-sky-500/[0.10] px-2 py-1 text-[10px] tabular-nums">
+                <div className="flex items-center justify-between gap-1.5 rounded-md bg-sky-500/[0.10] px-2 py-1 text-[11px] tabular-nums">
                   <div className="flex items-center gap-1 min-w-0 truncate">
-                    <span className="text-[10px] font-black text-sky-200 shrink-0 whitespace-nowrap">
+                    <span className="text-[11px] font-black text-sky-200 shrink-0 whitespace-nowrap">
                       벤치 비교
                     </span>
                     {targetBench ? (
@@ -1656,7 +1665,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     onClick={() =>
                       onSelectSlot({ area: 'bench', index: activeBenchIndex })
                     }
-                    className="hit-40 inline-flex min-h-7 items-center gap-0.5 rounded px-1.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/[0.22] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="hit-40 inline-flex min-h-7 items-center gap-0.5 rounded px-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/[0.22] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     닫기
                     <X className="w-3 h-3 shrink-0" />

@@ -1,5 +1,51 @@
 import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from '../../engine/dataLoader';
 import { GuideRule, GuideRules } from './GuideRules';
+import { GuideTable } from './GuideTable';
+
+const ATTACK_ROUTES: { name: string; tone: string; attrs: string; stops: string; scene: string }[] = [
+  {
+    name: '단독 돌파',
+    tone: 'text-amber-300',
+    attrs: 'DRI · PAC · SHO',
+    stops: '수비수 DEF',
+    scene: '혼자 수비를 제치고 끝냅니다. 도움 없는 골이 많습니다.',
+  },
+  {
+    name: '얼리 크로스 · 컷백',
+    tone: 'text-cyan-300',
+    attrs: 'CRO · DRI → AER · SHO',
+    stops: '수비수 AER · DEF',
+    scene: '윙어와 윙백이 올리고 9번이 머리나 발로 끝냅니다. 측면 전술에서 늘어납니다.',
+  },
+  {
+    name: '원투와 스루패스',
+    tone: 'text-emerald-300',
+    attrs: 'PAS → PAC · SHO',
+    stops: '수비 라인 · GK',
+    scene: '짧게 주고받다 수비 사이로 찔러 1대1을 만듭니다. 점유율 전술에서 늘어납니다.',
+  },
+  {
+    name: '압박 탈취 · 역습',
+    tone: 'text-orange-300',
+    attrs: 'PAC · PAS · SHO',
+    stops: '수비 복귀 속도',
+    scene: '공을 뺏자마자 뒷공간으로 달립니다. 압박과 역습 전술에서 늘어납니다.',
+  },
+  {
+    name: '중거리 · 감아차기',
+    tone: 'text-sky-300',
+    attrs: 'SHO · DRI',
+    stops: 'GK DIV · REF',
+    scene: '미드필더가 박스 앞에서 때리거나, 반대발 윙어가 안으로 들어와 먼 쪽 골대로 감아 찹니다.',
+  },
+  {
+    name: '코너킥 · 프리킥 · PK',
+    tone: 'text-rose-300',
+    attrs: 'CRO · AER · SHO',
+    stops: '수비 AER · GK',
+    scene: '센터백과 9번의 헤더, 키커의 직접 프리킥. 세트피스 장인 감독이면 코너킥과 프리킥이 2.8배 자주 나옵니다.',
+  },
+];
 
 const FIELD_ATTRS: { name: string; tone: string; detail: string }[] = [
   { name: 'SHO · 슈팅', tone: 'text-rose-300', detail: '마무리, 중거리 슛, 페널티킥과 승부차기' },
@@ -62,68 +108,25 @@ export function AttributeRoutesGuideContent() {
           <p className="text-[11px] text-slate-400">찬스를 만드는 선수, 막는 수비, 마무리하는 선수의 능력치를 차례로 견줍니다.</p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-[11px] break-keep">
-            <thead>
-              <tr className="border-b border-line-strong text-slate-500">
-                <th className="py-2.5 px-3 whitespace-nowrap">공격 방법</th>
-                <th className="py-2.5 px-2.5 whitespace-nowrap">공격 능력치</th>
-                <th className="py-2.5 px-2.5 whitespace-nowrap">막는 쪽</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">어떤 장면인가</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-amber-300 whitespace-nowrap">단독 돌파</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">DRI · PAC · SHO</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비수 DEF</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  혼자 수비를 제치고 끝냅니다. 도움 없는 골이 많습니다.
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-cyan-300 whitespace-nowrap">얼리 크로스 · 컷백</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">CRO · DRI → AER · SHO</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비수 AER · DEF</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  윙어와 윙백이 올리고 9번이 머리나 발로 끝냅니다. <strong className="text-emerald-300">측면 공략</strong>에서 늘어납니다.
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-emerald-300 whitespace-nowrap">원투와 스루패스</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">PAS → PAC · SHO</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비 라인 · GK</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  짧게 주고받다 수비 사이로 찔러 1대1을 만듭니다. <strong className="text-sky-300">점유율</strong>에서 늘어납니다.
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-orange-300 whitespace-nowrap">압박 탈취 · 역습</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">PAC · PAS · SHO</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비 복귀 속도</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  공을 뺏자마자 뒷공간으로 달립니다. <strong className="text-orange-300">게겐프레싱과 선수비 후역습</strong>에서 늘어납니다.
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-sky-300 whitespace-nowrap">중거리 · 감아차기</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">SHO · DRI</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">GK DIV · REF</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  미드필더가 박스 앞에서 때리거나, 반대발 윙어가 안으로 들어와 먼 쪽 골대로 감아 찹니다.
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">코너킥 · 프리킥 · PK</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">CRO · AER · SHO</td>
-                <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비 AER · GK</td>
-                <td className="py-2.5 px-3 text-slate-300">
-                  센터백과 9번의 헤더, 키커의 직접 프리킥. <strong className="text-teal-300">세트피스 장인</strong> 감독이면 코너킥과 프리킥이 2.8배 자주 나옵니다.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <GuideTable
+          label="골이 나오는 길"
+          template="8.5rem 9.5rem 7.5rem 1fr"
+          columns={[
+            { label: '공격 방법', phone: 'line', hideLabelOnPhone: true },
+            { label: '공격 능력치', hideLabelOnPhone: true },
+            { label: '막는 쪽' },
+            { label: '어떤 장면인가', phone: 'line', hideLabelOnPhone: true },
+          ]}
+          rows={ATTACK_ROUTES.map((r) => ({
+            key: r.name,
+            cells: [
+              <strong className={r.tone}>{r.name}</strong>,
+              <span className="font-mono text-slate-200">{r.attrs}</span>,
+              <span className="font-mono text-slate-400">{r.stops}</span>,
+              <span className="text-slate-300">{r.scene}</span>,
+            ],
+          }))}
+        />
       </div>
 
       {/* 3. Player archetypes */}
@@ -149,13 +152,13 @@ export function AttributeRoutesGuideContent() {
           <GuideRule name={<span className="text-sky-300">점유율</span>}>
             골키퍼까지 공을 돌리고 풀백이 안쪽으로 들어와 짧게 이어 갑니다.
           </GuideRule>
-          <GuideRule name={<span className="text-orange-300">게겐프레싱</span>}>
+          <GuideRule name={<span className="text-orange-300">압박</span>}>
             라인을 올리고 셋이 에워싸 공을 뺏은 뒤 곧장 앞으로 찌릅니다.
           </GuideRule>
-          <GuideRule name={<span className="text-amber-300">선수비 후역습</span>}>
+          <GuideRule name={<span className="text-amber-300">역습</span>}>
             가운데를 잠그고 버티다가, 뺏는 순간 윙어와 ST의 뒷공간으로 길게 보냅니다.
           </GuideRule>
-          <GuideRule name={<span className="text-emerald-300">측면 공략</span>}>
+          <GuideRule name={<span className="text-emerald-300">측면</span>}>
             풀백이 터치라인을 타고 올라가고, 최전방은 박스로 뛰어들어 크로스를 기다립니다.
           </GuideRule>
         </GuideRules>

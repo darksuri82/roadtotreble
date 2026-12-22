@@ -307,7 +307,9 @@ export function findClubKeyStar(
     const { p, goals } = scorers[0];
     return { name: p.name, id: p.id, stat: `리그 ${goals}골`, ovr: p.ovr, position: p.position };
   }
-  const top = [...roster].sort((a, b) => b.ovr - a.ovr)[0];
+  // nobody has scored yet: the best outfield player, since the posts talk about him on the ball
+  const outfield = roster.filter((p) => p.position !== 'GK');
+  const top = [...(outfield.length > 0 ? outfield : roster)].sort((a, b) => b.ovr - a.ovr)[0];
   return { name: top.name, id: top.id, stat: `OVR ${top.ovr}`, ovr: top.ovr, position: top.position };
 }
 
@@ -1151,6 +1153,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       if (hero) {
         ctx.hero = hero.playerName;
         ctx.heroRating = hero.rating.toFixed(1);
+        ctx.heroIsMom = Boolean(mom);
       }
       // Rotation: league regulars (by starts) who did not start this cup match
       const startThreshold = Math.max(3, Math.floor(round * 0.5));

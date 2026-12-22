@@ -117,7 +117,9 @@ function paint(): SceneLayer[] {
   // laptop, phone, scouting files on the dark side
   f.fill(poly([[214, 79], [246, 79], [249, 95], [217, 95]]), '0').rect(216, 80, 30, 14, '3').rect(217, 81, 28, 12, 'b').rect(219, 83, 12, 1, 'a').rect(219, 85, 18, 1, 'a').rect(219, 88, 8, 4, 'g').rect(229, 88, 12, 1, 'a').rect(229, 90, 9, 1, 'a').rect(212, 95, 40, 2, 'a').rect(212, 97, 40, 1, '0');
   f.rect(264, 92, 34, 4, 'a').rect(266, 88, 32, 4, 'P').rect(262, 84, 33, 4, '9').rect(265, 80, 30, 4, '3').rect(264, 95, 34, 1, '3').rect(266, 91, 32, 1, 'p').rect(262, 87, 33, 1, 'a').rect(270, 85, 14, 1, '0').rect(282, 89, 9, 1, 'S');
-  f.art(312, 87, ['.99a...', '999aa..', '9a99aa.', '.9aa9a.', '..aaa..']).art(324, 90, ['.9a..', '99aa.', '9aaa.', '.aa..']);
+  // drafts that did not work out, crumpled on the desk top with their shadow under them
+  f.rect(311, 98, 9, 1, '0').rect(325, 100, 7, 1, '0');
+  f.art(312, 94, ['.99a...', '999aa..', '9a99aa.', '.9aa9a.', '..aaa..']).art(325, 97, ['.9a..', '99aa.', '9aaa.', '.aa..']);
   return [
     { plane: 'back', canvas: c },
     { plane: 'front', canvas: f },

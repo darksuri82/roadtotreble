@@ -75,7 +75,7 @@ function lineSeed(row: MpFriendRankRow): number {
 function MeChip() {
   return (
     <span className="hud-chip shrink-0 border-sky-400/45 bg-sky-500/12 text-sky-200">
-      나
+      내 팀
     </span>
   );
 }
@@ -107,7 +107,7 @@ export function MpLeagueDuelResultPopup({
   const ctx: DuelLineCtx = {
     winner: winnerNick,
     loser: loserNick,
-    club: winner?.profile.name ?? '우리 팀',
+    club: winner?.profile.name ?? '내 팀',
     diff,
   };
   const cheerLine = WINNER_LINES[lineSeed(winRow) % WINNER_LINES.length](ctx);

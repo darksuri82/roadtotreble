@@ -658,7 +658,18 @@ function runTalk(state: GameState, action: Extract<ClubBusinessAction, { kind: '
   return applyTalkToOffseason(withBusiness(state, logged), nextTalk);
 }
 
+/** The manager's own errand answers on the desk in front of him, so its message arrives read. A paid debt is news. */
 export function clubBusinessReducer(state: GameState, action: ClubBusinessAction): GameState {
+  const next = runBusinessAction(state, action);
+  const before = state.season?.clubBusiness;
+  const after = next.season?.clubBusiness;
+  if (!before || !after || after.events === before.events) return next;
+  const known = new Set(before.events.map((e) => e.id));
+  const seenNow = after.events.filter((e) => e.unread && !known.has(e.id) && e.kind !== 'debt_repaid').map((e) => e.id);
+  return seenNow.length > 0 ? withBusiness(next, markBusinessEventsRead(after, seenNow)) : next;
+}
+
+function runBusinessAction(state: GameState, action: ClubBusinessAction): GameState {
   if (!isClubBusinessActive(state)) return state;
   const biz = state.season!.clubBusiness!;
   switch (action.kind) {

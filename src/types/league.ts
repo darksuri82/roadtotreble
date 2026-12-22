@@ -222,7 +222,7 @@ export interface AiHalftimeAdjustment {
   previousTactic: TacticId;
   newTactic: TacticId;
   subsMade: { outPlayerName: string; inPlayerName: string }[];
-  headline: string; // e.g. "⚡ 한지 플릭 하프타임 대응: 3-5-2 DM 전환 · 선수비 후역습"
+  headline: string; // e.g. "⚡ 한지 플릭 감독 하프타임 대응: 3-5-2 DM 전환 · 역습 전술"
   updatedStarters?: Player[];
   updatedBench?: Player[];
 }
@@ -251,7 +251,12 @@ export interface MatchResult {
   awayFormation: FormationId;
   homeTacticBonus: number;
   awayTacticBonus: number;
+  /** the tactic, the shape or a man was changed at half time (automatic second-half subs do not count) */
   halftimeAdjusted?: boolean;
+  /** v12.91 a live order or sub in the second half re-played the rest of it */
+  secondHalfAdjusted?: boolean;
+  /** v12.91 a skipped match the assistant played with another tactic: the default he moved away from */
+  coachVariedFrom?: TacticId;
   aiPreMatchCounter?: AiPreMatchCounterInfo;
   aiHalftimeAdjustment?: AiHalftimeAdjustment;
   halftimeHomeGoals?: number;
@@ -658,8 +663,13 @@ export interface TeamSeasonAnalytics {
   cleanSheets: number;
   maxWinStreak: number;
   maxUnbeatenStreak: number;
+  /** v12.91.0: ties settled on penalties. They count as draws in W-D-L, so the screen names them. */
+  shootoutWins?: number;
+  shootoutLosses?: number;
   biggestWin: {
     round: number;
+    /** v12.91.0: '12R' · '16강' · '리그 페이즈 3R' (cup and UCL rounds are not league rounds) */
+    roundLabel: string;
     opponentName: string;
     opponentShortName: string;
     userGoals: number;

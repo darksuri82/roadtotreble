@@ -89,7 +89,7 @@ export function ManagerPhoneSheet({ target, onClose }: { target: PhoneTarget; on
               label: '메시지',
               badge:
                 unread > 0 ? (
-                  <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-4 text-white tabular-nums">
+                  <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-black leading-4 text-white tabular-nums">
                     {unread}
                   </span>
                 ) : undefined,

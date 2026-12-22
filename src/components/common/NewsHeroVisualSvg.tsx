@@ -1,18 +1,23 @@
 import { useId, useMemo } from 'react';
 import type { NewsHeroVisualKind, NewsHeroVisualMeta } from '../../types/dynasty';
 import type { ManagerAvatarConfig } from '../../types/game';
+import { standInSpritePlayer } from '../../engine/matchSpriteArt';
+import { resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
-  getManagerAvatarRects,
-  guardClubKitContrast,
-  type ManagerExpressionId,
-  type ManagerPoseId,
-} from './PixelManagerAvatar';
+  resolveNewsHeroCast,
+  type ClubKitColors,
+  type NewsHeroCastSources,
+} from '../../engine/playerArtIdentity';
+import { ManagerFigure, MatchPlayerFigure, type MatchPlayerFigureProps } from './MatchFigures';
+import { guardClubKitContrast } from './PixelManagerAvatar';
 
 interface NewsHeroVisualSvgProps {
   meta: NewsHeroVisualMeta;
   managerAvatar?: Partial<ManagerAvatarConfig> | null;
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
+  /** the save's squads: finds the player the caption names. Without them only listed players are known. */
+  castSources?: NewsHeroCastSources;
   className?: string;
 }
 
@@ -40,17 +45,6 @@ function lcg(seedStr: string): () => number {
 function shortLabel(text?: string, max = 14): string {
   if (!text) return '';
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
-function shadeHex(hex: string, factor: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const r = clampByte(((n >> 16) & 255) * factor);
-  const g = clampByte(((n >> 8) & 255) * factor);
-  const b = clampByte((n & 255) * factor);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
 interface PxRect {
@@ -83,29 +77,14 @@ function bitmapToRects(
   return out;
 }
 
-const SKIN_TONES = [
-  { main: '#f6d2b4', shade: '#d9a682' },
-  { main: '#eeb587', shade: '#cb8d62' },
-  { main: '#d89b6c', shade: '#b3754a' },
-  { main: '#b2744a', shade: '#8a5330' },
-  { main: '#824f30', shade: '#5e351d' },
-] as const;
-
-const HAIR_TONES = [
-  { main: '#161b26', hi: '#334155' },
-  { main: '#462c1c', hi: '#714a30' },
-  { main: '#7c3f14', hi: '#a85a24' },
-  { main: '#c99722', hi: '#f0c954' },
-  { main: '#242938', hi: '#475569' },
-] as const;
-
 type FootballerPose =
   | 'celebrate'
   | 'kick'
   | 'farewell'
   | 'transfer'
   | 'training'
-  | 'dejected';
+  | 'dejected'
+  | 'save';
 
 export type CanonicalNewsSceneKind =
   | 'transfer_here_we_go'
@@ -227,348 +206,35 @@ function resolveSceneKind(meta: NewsHeroVisualMeta): CanonicalNewsSceneKind {
   }
 }
 
-// =============================================================================
-// 1px-native 20x34 outlined footballer bitmaps (matches 28x34 manager sprite!)
-// Legend: O=outline, H=hair, h=hairHi, S=skin, s=skinShade, E=eye,
-//         K=kit, k=kitShade, L=kitHi, A=accent, W=shorts, w=shortsShade,
-//         C=socks, B=boots, b=bootHi
-// =============================================================================
-const FB_TRANSFER_ROWS = [
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSESSSSESO.....',
-  '.....OSSSSSSSSO.....',
-  '......OssssssO......',
-  '........OSSO........',
-  '....OOOKAAAKOOO.....',
-  '..OOKLLKKKKKKkkOO...',
-  '.OOKKLLKKAAKKkkKKO..',
-  'OSSKKLLKKAAKKkkKKSSO',
-  'OSSOOKLKKAAKKkKOESSO',
-  '.OO..OKKKKKKKkO..OO.',
-  '.....OKKKAAKKkO.....',
-  '.....OKKKKKKKkO.....',
-  '.....OKkkkkkkkO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '......OSSO.OSSO.....',
-  '......OSsO.OSsO.....',
-  '......OCCO.OCCO.....',
-  '......OAAO.OAAO.....',
-  '......OCCO.OCCO.....',
-  '......OCCO.OCCO.....',
-  '.....OBBBO.OBBBO....',
-  '....OBbbBO.OBbbBO...',
-  '....OOOOOO.OOOOOO...',
-] as const;
-
-const FB_CELEBRATE_ROWS = [
-  '.OSSO..........OSSO.',
-  '.OSSO..........OSSO.',
-  '..OOKO.OOOOOO.OKOO..',
-  '..OKKOOHHhhHHOOKKO..',
-  '...OKOHHHHHHHHOKO...',
-  '...OKOHSSSSSSHOKO...',
-  '....OOSESSSSESOO....',
-  '....OOKSSSSSSKOO....',
-  '.....OOKssssKOO.....',
-  '.....OKKAAAAKKO.....',
-  '.....OKLLKKKkkO.....',
-  '.....OKLLAAKkkO.....',
-  '.....OKKKAAKkkO.....',
-  '.....OKKKKKKkkO.....',
-  '.....OKkkkkkkkO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '.....OSSO...OSSO....',
-  '.....OSsO...OSsO....',
-  '.....OCCO...OCCO....',
-  '.....OAAO...OAAO....',
-  '.....OCCO...OCCO....',
-  '.....OCCO...OCCO....',
-  '....OBBBO...OBBBO...',
-  '...OBbbBO...OBbbBO..',
-  '...OOOOOO...OOOOOO..',
-  '....................',
-  '....................',
-] as const;
-
-const FB_FAREWELL_ROWS = [
-  '..............OSSO..',
-  '..............OSSO..',
-  '.......OOOOOO.OKKO..',
-  '......OHHhhHHOOKKO..',
-  '.....OHHHHHHHHOKO...',
-  '.....OHSSSSSSHOKO...',
-  '.....OSESSSSESOO....',
-  '.....OSSSSSSSSKO....',
-  '......OssssssKKO....',
-  '....OOOKAAAKKKO.....',
-  '...OKLLKKKKKKkO.....',
-  '..OKKLLKKAAKKkO.....',
-  '..OKOKLKKAAKKkO.....',
-  '..OSOKKKKKKKKkO.....',
-  '..OOsOKKKAAKKkO.....',
-  '...OOOKKKKKKKkO.....',
-  '.....OKkkkkkkkO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '......OSSO.OSSO.....',
-  '......OSsO.OSsO.....',
-  '......OCCO.OCCO.....',
-  '......OAAO.OAAO.....',
-  '......OCCO.OCCO.....',
-  '......OCCO.OCCO.....',
-  '.....OBBBO.OBBBO....',
-  '....OBbbBO.OBbbBO...',
-  '....OOOOOO.OOOOOO...',
-] as const;
-
-const FB_KICK_ROWS = [
-  '......OOOOOO........',
-  '.....OHHhhHHO.......',
-  '....OHHHHHHHHO......',
-  '....OHSSSSSSHO......',
-  '....OSESSSSESO......',
-  '....OSSSSSSSSO......',
-  '.....OssssssO.......',
-  '.......OSSO.........',
-  '...OOOKAAAKOOO......',
-  '.OOKLLKKKKKKkkOO....',
-  'OSSKLLKKAAKKkkKSO...',
-  '.OOKLLKKAAKKkkKSO...',
-  '...OKKKKKKKKkO.OO...',
-  '...OKKKKAAKKkO......',
-  '...OKKKKKKKKkO......',
-  '...OKkkkkkkkkO......',
-  '...OOWWWWWWWOO......',
-  '...OWWWWWWWWWwO.....',
-  '...OWWWwwWWWWWwO....',
-  '...OWWWO.OOWWWwO....',
-  '...OSSO....OSSOO....',
-  '...OSsO.....OSsOO...',
-  '...OCCO......OCCOO..',
-  '...OAAO.......OAAO..',
-  '...OCCO.......OBBBO.',
-  '...OCCO......OBbbBO.',
-  '..OBBBO......OOOOOO.',
-  '.OBbbBO.............',
-  '.OOOOOO.............',
-  '....................',
-] as const;
-
-const FB_TRAINING_ROWS = [
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSESSSSESO.....',
-  '.....OSSSSSSSSO.....',
-  '......OssssssO......',
-  '........OSSO........',
-  '....OOOKAAAKOOO.....',
-  '..OOKLLKKKKKKkkO....',
-  '.OSSKLLKKAAKKkkKO...',
-  '..OOKLLKKAAKKkkKO...',
-  '....OKKKKKKKKkOKO...',
-  '....OKKKKAAKKkOSO...',
-  '....OKKKKKKKKkOSSO..',
-  '....OKkkkkkkkkO.OO..',
-  '....OOWWWWWWWWOO....',
-  '....OWWWWWWWWWwO....',
-  '....OWWWwwWWWWwO....',
-  '....OWWWO.OWWWwO....',
-  '....OSSO...OSSO.....',
-  '....OSsO...OSsO.....',
-  '....OCCO...OCCO.....',
-  '....OAAO...OAAO.....',
-  '....OCCO...OCCO.....',
-  '....OCCO...OCCO.....',
-  '...OBBBO...OBBBO....',
-  '..OBbbBO...OBbbBO...',
-  '..OOOOOO...OOOOOO...',
-  '....................',
-] as const;
-
-const FB_DEJECTED_ROWS = [
-  '....................',
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSSSSSSSSO.....',
-  '.....OOsESSEsOO.....',
-  '....OOOKAAAKOOO.....',
-  '...OKLLKKKKKKkkO....',
-  '..OKKLLKKAAKKkkKO...',
-  '..OKOKLKKAAKKkOKO...',
-  '..OKOKKKKKKKKkOKO...',
-  '..OSOKKKKAAKKkOSO...',
-  '..OOsOKKKKKKKsOO....',
-  '...OOOKkkkkkkOO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '......OSSO.OSSO.....',
-  '......OSsO.OSsO.....',
-  '......OCCO.OCCO.....',
-  '......OAAO.OAAO.....',
-  '......OCCO.OCCO.....',
-  '......OCCO.OCCO.....',
-  '.....OBBBO.OBBBO....',
-  '....OBbbBO.OBbbBO...',
-  '....OOOOOO.OOOOOO...',
-  '....................',
-] as const;
-
-const POSE_ROWS: Record<FootballerPose, readonly string[]> = {
-  transfer: FB_TRANSFER_ROWS,
-  celebrate: FB_CELEBRATE_ROWS,
-  farewell: FB_FAREWELL_ROWS,
-  kick: FB_KICK_ROWS,
-  training: FB_TRAINING_ROWS,
-  dejected: FB_DEJECTED_ROWS,
+/** What each picture asks the player to do, as a frame of his match sprite. */
+const SCENE_POSES: Record<
+  FootballerPose,
+  Pick<MatchPlayerFigureProps, 'action' | 'frame' | 'view' | 'faceMood'>
+> = {
+  transfer: { action: 'idle', frame: 0, view: 3 },
+  celebrate: { action: 'celebrate', frame: 7 },
+  farewell: { action: 'call_for_ball', frame: 2, view: 1 },
+  kick: { action: 'power_kick', frame: 4 },
+  training: { action: 'dribble_run', frame: 2, view: 1 },
+  dejected: { action: 'idle', frame: 0, view: 3, faceMood: 'dejected' },
+  save: { action: 'gk_dive', frame: 4 },
 };
 
-interface PixelFootballerProps {
-  x: number;
-  y: number;
-  scale?: 1 | 2;
-  pose: FootballerPose;
-  jerseyColor: string;
-  accentColor?: string;
-  shortsColor?: string;
-  seed: string;
-  isVeteran?: boolean;
-  isGoalkeeper?: boolean;
-  flipX?: boolean;
-}
-
-function PixelFootballer({
-  x,
-  y,
-  scale = 1,
+function SceneFootballer({
   pose,
-  jerseyColor,
-  accentColor = '#f8fafc',
-  shortsColor = '#162033',
-  seed,
-  isVeteran = false,
-  isGoalkeeper = false,
-  flipX = false,
-}: PixelFootballerProps) {
-  const rects = useMemo(() => {
-    const h = hashSeed(seed);
-    const skin = SKIN_TONES[h % SKIN_TONES.length];
-    const hair = isVeteran
-      ? { main: '#cbd5e1', hi: '#f1f5f9' }
-      : HAIR_TONES[(h >> 3) % HAIR_TONES.length];
-    const rawKit = isGoalkeeper ? '#eab308' : jerseyColor;
-    const guarded = guardClubKitContrast(rawKit, accentColor);
-    const pal: Record<string, string> = {
-      O: guarded.outline || O,
-      H: hair.main,
-      h: hair.hi,
-      S: skin.main,
-      s: skin.shade,
-      E: '#0f172a',
-      K: guarded.primary,
-      k: guarded.shade,
-      L: guarded.highlight,
-      A: guarded.secondary,
-      W: shortsColor,
-      w: shadeHex(shortsColor, 0.7),
-      C: guarded.secondary,
-      B: '#1e293b',
-      b: '#e2e8f0',
-    };
-    return bitmapToRects(POSE_ROWS[pose], pal);
-  }, [seed, isVeteran, isGoalkeeper, jerseyColor, accentColor, shortsColor, pose]);
-
-  const tx = Math.round(x);
-  const ty = Math.round(y);
-  const transform = flipX
-    ? `translate(${tx + 20 * scale} ${ty}) scale(${-scale} ${scale})`
-    : `translate(${tx} ${ty}) scale(${scale})`;
-
-  return (
-    <g>
-      <rect
-        x={tx + 2 * scale}
-        y={ty + 29 * scale}
-        width={16 * scale}
-        height={2 * scale}
-        fill="#04070d"
-        opacity={0.55}
-      />
-      <g transform={transform}>
-        {rects.map((r, i) => (
-          <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-        ))}
-      </g>
-    </g>
-  );
-}
-
-/** Embedded custom user manager pixel sprite rendered at exact integer scale (1:1 pixel match!) */
-function EmbeddedManagerSprite({
-  x,
-  y,
-  scale = 1,
-  avatar,
-  clubPrimaryColor = '#10b981',
-  clubSecondaryColor = '#f8fafc',
-  expression = 'default',
-  pose = 'default',
-}: {
-  x: number;
-  y: number;
-  scale?: 1 | 2;
-  avatar?: Partial<ManagerAvatarConfig> | null;
-  clubPrimaryColor?: string;
-  clubSecondaryColor?: string;
-  expression?: ManagerExpressionId;
-  pose?: ManagerPoseId;
+  kit,
+  ...figure
+}: Pick<MatchPlayerFigureProps, 'x' | 'footY' | 'player' | 'flip' | 'kitShorts' | 'shadow'> & {
+  pose: FootballerPose;
+  kit: ClubKitColors;
 }) {
-  const sprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar,
-        clubPrimaryColor,
-        clubSecondaryColor,
-        expression,
-        pose,
-      }),
-    [avatar, clubPrimaryColor, clubSecondaryColor, expression, pose],
-  );
-  const tx = Math.round(x);
-  const ty = Math.round(y);
   return (
-    <g>
-      <rect
-        x={tx + 4 * scale}
-        y={ty + 33 * scale}
-        width={20 * scale}
-        height={2 * scale}
-        fill="#04070d"
-        opacity={0.55}
-      />
-      <g transform={`translate(${tx} ${ty}) scale(${scale})`}>
-        {sprite.rects.map((r, idx) => (
-          <rect key={idx} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-        ))}
-      </g>
-    </g>
+    <MatchPlayerFigure
+      {...figure}
+      {...SCENE_POSES[pose]}
+      kitPrimary={kit.primary}
+      kitSecondary={kit.secondary}
+    />
   );
 }
 
@@ -1029,6 +695,7 @@ export function NewsHeroVisualSvg({
   managerAvatar,
   clubPrimaryColor,
   clubSecondaryColor = '#f8fafc',
+  castSources,
   className = '',
 }: NewsHeroVisualSvgProps) {
   const uid = useId().replace(/:/g, '');
@@ -1036,11 +703,25 @@ export function NewsHeroVisualSvg({
   const beamId = `nh-beam-${uid}`;
 
   const kind = resolveSceneKind(meta);
-  const leftColor = meta.leftColor ?? clubPrimaryColor ?? '#38bdf8';
-  const rightColor = meta.rightColor ?? '#10b981';
+  const cast = resolveNewsHeroCast(
+    { ...meta, kind },
+    castSources ?? {
+      starters: [],
+      bench: [],
+      clubName: '',
+      clubPrimaryColor: clubPrimaryColor ?? meta.leftColor ?? '#38bdf8',
+      clubSecondaryColor,
+    },
+  );
+  const leftColor = cast.left.primary;
+  const rightColor = cast.right.primary;
   const userKitColor = clubPrimaryColor ?? leftColor;
   const playerSeed = meta.playerSeed ?? meta.playerName ?? 'player-star';
-  const isGk = meta.playerPosition === 'GK';
+  const { player } = cast;
+  const kit = cast[cast.wears];
+  // derby picture: an unnamed opponent, in the shirt he would change into if the colours clash
+  const rivalPlayer = standInSpritePlayer(`${playerSeed}-R`);
+  const awayKit = resolveMatchKitColors(cast.left.primary, cast.left.secondary, cast.right.primary, cast.right.secondary).away;
 
   const glowColor = (() => {
     switch (kind) {
@@ -1084,8 +765,8 @@ export function NewsHeroVisualSvg({
     }
   })();
 
-  const captionPrimary = meta.playerName
-    ? `${shortLabel(meta.playerName, 16)}${meta.playerOvr ? ` · OVR ${meta.playerOvr}` : ''}`
+  const captionPrimary = cast.playerName
+    ? `${shortLabel(cast.playerName, 16)}${cast.playerOvr ? ` · OVR ${cast.playerOvr}` : ''}`
     : shortLabel(meta.leftLabel ?? '오늘의 뉴스', 18);
   const captionSub =
     meta.leftLabel && meta.rightLabel && (kind === 'transfer_here_we_go' || kind === 'rival_betrayal')
@@ -1125,10 +806,10 @@ export function NewsHeroVisualSvg({
             </g>
 
             {/* Origin Crest (Left) */}
-            <PixelShield x={38} y={54} primary={leftColor} accent="#e2e8f0" rim="#94a3b8" />
+            <PixelShield x={38} y={32} primary={leftColor} accent="#e2e8f0" rim="#94a3b8" />
 
             {/* Fine Pixel Transfer Arrow */}
-            <g transform="translate(74 62)">
+            <g transform="translate(74 34)">
               <rect x={0} y={5} width={206} height={6} fill="#f59e0b" opacity={0.18} />
               {[0, 12, 24, 38, 54].map((ax, i) => (
                 <rect key={ax} x={ax} y={7} width={8 + i} height={2} fill="#fbbf24" opacity={0.45 + i * 0.1} />
@@ -1146,18 +827,16 @@ export function NewsHeroVisualSvg({
             <rect x={136} y={114} width={88} height={14} fill="#111827" />
             <rect x={136} y={114} width={88} height={2} fill="#f59e0b" />
             <rect x={142} y={118} width={76} height={4} fill={rightColor} />
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="transfer"
-              jerseyColor={rightColor}
-              accentColor="#fef08a"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             {/* Destination Crest (Right) */}
-            <PixelShield x={302} y={54} primary={rightColor} accent="#fef08a" rim="#fbbf24" />
+            <PixelShield x={302} y={32} primary={rightColor} accent="#fef08a" rim="#fbbf24" />
           </g>
         )}
 
@@ -1188,9 +867,9 @@ export function NewsHeroVisualSvg({
 
             {/* Left: Former Home Club + Manager Watching */}
             <PixelShield x={42} y={42} primary={leftColor} accent="#cbd5e1" rim="#64748b" />
-            <EmbeddedManagerSprite
-              x={84}
-              y={88}
+            <ManagerFigure
+              x={98}
+              footY={122}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1200,14 +879,12 @@ export function NewsHeroVisualSvg({
 
             {/* Right: Rival Club + Former Star in Rival Kit */}
             <PixelShield x={298} y={42} primary={rightColor} accent="#fde047" rim="#f59e0b" />
-            <PixelFootballer
-              x={216}
-              y={88}
+            <SceneFootballer
+              x={226}
+              footY={118}
               pose="transfer"
-              jerseyColor={rightColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
           </g>
         )}
@@ -1230,14 +907,12 @@ export function NewsHeroVisualSvg({
             <rect x={132} y={114} width={96} height={18} fill="#1e293b" />
             <rect x={132} y={114} width={96} height={2} fill="#f59e0b" />
             <rect x={140} y={118} width={80} height={5} fill="#0f172a" />
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="transfer"
-              jerseyColor="#f59e0b"
-              accentColor="#fef08a"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             {/* Pixel Gold Coins & Bid Paddles */}
@@ -1292,14 +967,12 @@ export function NewsHeroVisualSvg({
             <rect x={152} y={97} width={26} height={3} fill="#6ee7b7" />
 
             {/* Expiring Player */}
-            <PixelFootballer
-              x={244}
-              y={86}
+            <SceneFootballer
+              x={254}
+              footY={116}
               pose="dejected"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
           </g>
         )}
@@ -1326,9 +999,9 @@ export function NewsHeroVisualSvg({
             ))}
 
             {/* Custom Manager Observing on Left */}
-            <EmbeddedManagerSprite
-              x={64}
-              y={86}
+            <ManagerFigure
+              x={78}
+              footY={120}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1359,14 +1032,12 @@ export function NewsHeroVisualSvg({
               />
             </g>
 
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="training"
-              jerseyColor={leftColor}
-              accentColor={meta.ovrBefore ? '#fde047' : '#c4b5fd'}
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelFootball x={202} y={108} />
           </g>
@@ -1411,19 +1082,17 @@ export function NewsHeroVisualSvg({
             <rect x={66} y={102} width={2} height={14} fill="#475569" />
 
             {/* Celebrating Hero + Ball + Manager */}
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fef08a"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelFootball x={202} y={110} />
-            <EmbeddedManagerSprite
-              x={272}
-              y={86}
+            <ManagerFigure
+              x={286}
+              footY={120}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1468,19 +1137,17 @@ export function NewsHeroVisualSvg({
             <rect x={84} y={123} width={192} height={2} fill={clubSecondaryColor} opacity={0.8} />
 
             {/* Captain + Trophy + Manager */}
-            <PixelFootballer
-              x={106}
-              y={84}
+            <SceneFootballer
+              x={116}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelTrophyCup x={170} y={88} />
-            <EmbeddedManagerSprite
-              x={224}
-              y={80}
+            <ManagerFigure
+              x={238}
+              footY={114}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1530,14 +1197,12 @@ export function NewsHeroVisualSvg({
             <rect x={100} y={88} width={8} height={4} fill="#b45309" />
 
             {/* Winner Footballer + Trophy */}
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelTrophyCup x={246} y={92} />
           </g>
@@ -1566,20 +1231,18 @@ export function NewsHeroVisualSvg({
             <rect x={221} y={29} width={2} height={2} fill="#ffffff" />
 
             {/* Dejected Star on Left */}
-            <PixelFootballer
-              x={84}
-              y={86}
+            <SceneFootballer
+              x={94}
+              footY={116}
               pose="dejected"
-              jerseyColor={leftColor}
-              accentColor="#94a3b8"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             {/* Despair Manager Behind Press Microphones */}
-            <EmbeddedManagerSprite
-              x={216}
-              y={80}
+            <ManagerFigure
+              x={230}
+              footY={114}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1619,15 +1282,12 @@ export function NewsHeroVisualSvg({
             </g>
 
             <PixelShield x={58} y={56} primary={leftColor} accent="#fde047" rim="#f59e0b" />
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="farewell"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isVeteran
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelTrophyCup x={278} y={88} />
 
@@ -1667,14 +1327,12 @@ export function NewsHeroVisualSvg({
               />
             ))}
 
-            <PixelFootballer
-              x={116}
-              y={86}
+            <SceneFootballer
+              x={126}
+              footY={116}
               pose="kick"
-              jerseyColor={leftColor}
-              accentColor="#fef08a"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             {/* Blazing Shot Trail & Ball */}
@@ -1709,14 +1367,12 @@ export function NewsHeroVisualSvg({
             <rect x={135} y={96} width={8} height={4} fill="none" stroke="#fde047" strokeWidth={1} />
             <rect x={133} y={105} width={12} height={5} fill="#14b8a6" />
 
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="transfer"
-              jerseyColor={rightColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             <PixelShield x={286} y={54} primary={rightColor} accent="#fef08a" rim="#14b8a6" />
@@ -1770,14 +1426,12 @@ export function NewsHeroVisualSvg({
             {/* Corner Flag + Celebrating Hero */}
             <rect x={108} y={76} width={2} height={40} fill="#f8fafc" />
             <rect x={110} y={76} width={10} height={6} fill="#facc15" />
-            <PixelFootballer
-              x={152}
-              y={84}
+            <SceneFootballer
+              x={162}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
           </g>
         )}
@@ -1814,9 +1468,9 @@ export function NewsHeroVisualSvg({
             ))}
 
             {/* Custom Manager Standing Proudly Beside Executive Desk */}
-            <EmbeddedManagerSprite
-              x={236}
-              y={78}
+            <ManagerFigure
+              x={250}
+              footY={112}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1890,18 +1544,16 @@ export function NewsHeroVisualSvg({
 
             {/* Club Shield & Celebrating Star */}
             <PixelShield x={64} y={56} primary={leftColor} accent="#fde047" rim="#10b981" />
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
-            <EmbeddedManagerSprite
-              x={262}
-              y={84}
+            <ManagerFigure
+              x={276}
+              footY={118}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -1948,24 +1600,22 @@ export function NewsHeroVisualSvg({
             <rect x={176} y={42} width={8} height={8} fill="#ffffff" />
 
             {/* Twin Footballers Facing Off Over Matchball in Center Circle */}
-            <PixelFootballer
-              x={130}
-              y={86}
+            <SceneFootballer
+              x={140}
+              footY={116}
               pose="kick"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={`${playerSeed}-L`}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelFootball x={176} y={108} />
-            <PixelFootballer
-              x={210}
-              y={86}
+            <SceneFootballer
+              x={220}
+              footY={116}
               pose="kick"
-              jerseyColor={rightColor}
-              accentColor="#f8fafc"
-              seed={`${playerSeed}-R`}
-              flipX
+              player={rivalPlayer}
+              kit={awayKit}
+              kitShorts={awayKit.shorts}
+              flip
             />
           </g>
         )}
@@ -1998,14 +1648,12 @@ export function NewsHeroVisualSvg({
             <PixelFootball x={74} y={106} />
 
             {/* Striker Unleashing Blazing Volley */}
-            <PixelFootballer
-              x={124}
-              y={84}
+            <SceneFootballer
+              x={134}
+              footY={114}
               pose="kick"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             {/* Multi-layered Fireball Wake into Right Goal */}
             <rect x={158} y={96} width={96} height={6} fill="#ef4444" opacity={0.55} />
@@ -2047,34 +1695,9 @@ export function NewsHeroVisualSvg({
             {/* Clean-Sheet Golden Shield Badge (Left) */}
             <PixelShield x={20} y={62} primary="#0d9488" accent="#fef08a" rim="#5eead4" />
 
-            {/* Dedicated Full-Stretch Horizontal Diving Pixel Goalkeeper */}
-            <g transform="translate(128 66)">
-              {/* Ground dive shadow */}
-              <rect x={8} y={38} width={88} height={3} fill="#03120c" opacity={0.65} />
-              {/* Boots & Legs (left) */}
-              <rect x={0} y={14} width={10} height={8} fill={O} />
-              <rect x={1} y={15} width={8} height={6} fill="#1e293b" />
-              <rect x={10} y={13} width={22} height={10} fill={O} />
-              <rect x={11} y={14} width={20} height={8} fill="#14b8a6" />
-              {/* Shorts */}
-              <rect x={32} y={11} width={14} height={13} fill={O} />
-              <rect x={33} y={12} width={12} height={11} fill="#0f172a" />
-              {/* Diving Torso (neon keeper jersey) */}
-              <rect x={46} y={8} width={24} height={15} fill={O} />
-              <rect x={47} y={9} width={22} height={13} fill="#eab308" />
-              <rect x={47} y={9} width={22} height={3} fill="#fef08a" />
-              <rect x={47} y={19} width={22} height={3} fill="#b45309" />
-              {/* Head */}
-              <rect x={68} y={5} width={10} height={10} fill={O} />
-              <rect x={69} y={6} width={8} height={3} fill="#1e293b" />
-              <rect x={69} y={9} width={8} height={5} fill="#f6d2b4" />
-              {/* Outstretched Arms + Luminous White Goalkeeper Gloves */}
-              <rect x={76} y={7} width={22} height={7} fill={O} />
-              <rect x={77} y={8} width={14} height={5} fill="#eab308" />
-              <rect x={91} y={6} width={9} height={9} fill={O} />
-              <rect x={92} y={7} width={7} height={7} fill="#ffffff" />
-              <rect x={93} y={8} width={5} height={2} fill="#5eead4" />
-            </g>
+            {/* The keeper at full stretch: the dive frame of the match */}
+            <rect x={166} y={112} width={64} height={3} fill="#03120c" opacity={0.65} />
+            <SceneFootballer x={204} footY={93} pose="save" player={player} kit={kit} shadow={false} />
 
             {/* Deflected Curling Shot + Crisp Impact Spark Burst */}
             <rect x={236} y={64} width={2} height={22} fill="#5eead4" />
@@ -2109,14 +1732,12 @@ export function NewsHeroVisualSvg({
             {/* Underdog Club Crest + Silver Cup + Celebrating Hero on Left */}
             <PixelShield x={32} y={52} primary={leftColor} accent="#fde047" rim="#f8fafc" />
             <PixelTrophyCup x={166} y={88} />
-            <PixelFootballer
-              x={108}
-              y={84}
+            <SceneFootballer
+              x={118}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
 
             {/* Cup Upset Night Fireworks */}
@@ -2166,23 +1787,21 @@ export function NewsHeroVisualSvg({
 
             {/* Club Shield + Manager Pumping Fist + Star Player */}
             <PixelShield x={42} y={62} primary={leftColor} accent="#fde047" rim="#f59e0b" />
-            <EmbeddedManagerSprite
-              x={166}
-              y={80}
+            <ManagerFigure
+              x={180}
+              footY={114}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
               expression="cheer_grin"
               pose="fist_pump"
             />
-            <PixelFootballer
-              x={236}
-              y={84}
+            <SceneFootballer
+              x={246}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#fde047"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
           </g>
         )}
@@ -2214,18 +1833,16 @@ export function NewsHeroVisualSvg({
             <rect x={106} y={22} width={148} height={2} fill="#34d399" />
 
             {/* Rising Star Prospect Stepping Out + Academy Coach/Manager Behind */}
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="training"
-              jerseyColor={leftColor}
-              accentColor="#6ee7b7"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
-            <EmbeddedManagerSprite
-              x={116}
-              y={86}
+            <ManagerFigure
+              x={130}
+              footY={120}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -2271,19 +1888,17 @@ export function NewsHeroVisualSvg({
             <rect x={48} y={90} width={22} height={6} fill="#f8fafc" />
             <rect x={102} y={90} width={18} height={6} fill="#38bdf8" />
             {/* Dejected Injured Player Sitting Beside Bed */}
-            <PixelFootballer
-              x={172}
-              y={86}
+            <SceneFootballer
+              x={182}
+              footY={116}
               pose="dejected"
-              jerseyColor={leftColor}
-              accentColor="#fda4af"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             {/* Worried Manager Checking Medical Chart */}
-            <EmbeddedManagerSprite
-              x={244}
-              y={82}
+            <ManagerFigure
+              x={258}
+              footY={116}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -2343,9 +1958,9 @@ export function NewsHeroVisualSvg({
             <rect x={112} y={100} width={24} height={2} fill="#f43f5e" />
 
             {/* Pressured Manager Analyzing Board */}
-            <EmbeddedManagerSprite
-              x={256}
-              y={80}
+            <ManagerFigure
+              x={270}
+              footY={114}
               avatar={managerAvatar}
               clubPrimaryColor={userKitColor}
               clubSecondaryColor={clubSecondaryColor}
@@ -2413,14 +2028,12 @@ export function NewsHeroVisualSvg({
             {/* Club vs Rival Shields + Star Under European Spotlight */}
             <PixelShield x={42} y={56} primary={leftColor} accent="#f8fafc" rim="#38bdf8" />
             <PixelShield x={298} y={56} primary={rightColor} accent="#f8fafc" rim="#38bdf8" />
-            <PixelFootballer
-              x={170}
-              y={84}
+            <SceneFootballer
+              x={180}
+              footY={114}
               pose="celebrate"
-              jerseyColor={leftColor}
-              accentColor="#bae6fd"
-              seed={playerSeed}
-              isGoalkeeper={isGk}
+              player={player}
+              kit={kit}
             />
             <PixelFootball x={202} y={110} />
           </g>
@@ -2441,7 +2054,7 @@ export function NewsHeroVisualSvg({
             style={{ backgroundColor: glowColor }}
             aria-hidden="true"
           />
-          <span className="text-[11px] sm:text-xs font-extrabold text-slate-100 truncate">
+          <span className="min-w-0 break-keep text-[11px] sm:text-xs font-extrabold leading-tight text-slate-100">
             {captionPrimary}
           </span>
         </div>

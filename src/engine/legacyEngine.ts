@@ -45,6 +45,7 @@ import {
   LEAGUES,
   PLAYER_BY_ID_MAP,
 } from './dataLoader';
+import { cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
 import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
@@ -52,8 +53,6 @@ import { didUserWinUcl, getUserUclResultLabel } from './uclEngine';
 
 export const LEGACY_STORAGE_KEY = 'pitch_manager_legacy_v1';
 export const HOF_RULE_ERA_V9 = 'v9.0';
-export const HOF_RESET_NOTICE_TEXT =
-  'v9.0 밸런스 개편(예산·FFP·전술 파훼·각성) 기준에 맞춰 v9.0 이전 구버전 기록은 초기화되었습니다.';
 
 /**
  * v9.3.1 League-Difficulty-Adjusted Championship/Rank Score Calibration
@@ -526,6 +525,8 @@ export const AWARD_SCORE_WEIGHTS = {
 } as const;
 
 export interface SeasonScoreInput {
+  /** Story mode calls the global awards '시즌 최우수 선수' and '시즌 베스트 11' everywhere, so the score lines do too. */
+  isStoryMode?: boolean;
   leaguePoints: number;
   leaguePlayed: number;
   leagueGoalDifference: number;
@@ -592,6 +593,17 @@ export function computeUserSeasonManagerRating(params: {
 }
 
 /**
+ * Seasons saved before v12.91 keep their score lines in the old wording: an '실효' number worked out
+ * differently from every other screen, and award names the rest of the screen no longer uses.
+ */
+export function shownScoreDetail(detail: string, isStoryMode = false): string {
+  return detail
+    .replace(/^선발 전력 OVR .* (\+\d+)$/, '선발 전력 $1')
+    .replace(/^월드베스트 XI/, isStoryMode ? '시즌 베스트 11' : '월드 베스트 11')
+    .replace(/^발롱도르 수상/, isStoryMode ? '시즌 최우수 선수' : '발롱도르 수상');
+}
+
+/**
  * Computes a fair cross-league Season Score normalizing 34-round (Bundesliga / Ligue 1)
  * and 38-round (EPL / La Liga / Serie A) leagues via PPG * 38, plus league-difficulty-calibrated
  * championship/rank bonuses, capped historic milestone bonuses, squad craft bonuses, and awards.
@@ -601,6 +613,7 @@ export function computeSeasonScore(
   input: SeasonScoreInput,
 ): SeasonScoreBreakdown {
   const {
+    isStoryMode = false,
     leaguePoints,
     leaguePlayed,
     leagueGoalDifference,
@@ -778,7 +791,7 @@ export function computeSeasonScore(
   if (ovrPts > 0) {
     squadCraftBonus += ovrPts;
     squadCraftDetails.push(
-      `선발 전력 OVR ${teamAvgOvr.toFixed(1)} → 실효 ${effectiveStarterOvr.toFixed(1)} +${ovrPts}`,
+      `선발 전력 +${ovrPts}`,
     );
   }
   const benchPts = Math.max(
@@ -839,7 +852,7 @@ export function computeSeasonScore(
   if (globalAwards?.ballonDorWinner?.stats.teamId === userClubId) {
     awardsBonus += AWARD_SCORE_WEIGHTS.ballonDor;
     awardsBonusDetails.push(
-      `발롱도르 수상 (${globalAwards.ballonDorWinner.stats.playerName}) +${AWARD_SCORE_WEIGHTS.ballonDor}`,
+      `${isStoryMode ? '시즌 최우수 선수' : '발롱도르 수상'} (${globalAwards.ballonDorWinner.stats.playerName}) +${AWARD_SCORE_WEIGHTS.ballonDor}`,
     );
   }
   if (globalAwards?.worldBestXi) {
@@ -849,7 +862,7 @@ export function computeSeasonScore(
     if (worldXiUserCount > 0) {
       const pts = worldXiUserCount * AWARD_SCORE_WEIGHTS.worldBestXiPerPlayer;
       awardsBonus += pts;
-      awardsBonusDetails.push(`월드베스트 XI ${worldXiUserCount}명 +${pts}`);
+      awardsBonusDetails.push(`${isStoryMode ? '시즌 베스트 11' : '월드 베스트 11'} ${worldXiUserCount}명 +${pts}`);
     }
   }
   if (awards?.poty?.teamId === userClubId) {
@@ -1172,14 +1185,15 @@ export function buildCompactMatchHistory(params: {
     let note: string | undefined;
     if (m.extraTime?.penalties) {
       const penWon = m.extraTime.penalties.winnerTeamId === userClubId;
-      outcome = penWon ? 'W' : 'L';
+      // A tie settled on penalties is a draw in the record (W-D-L); the note tells who went through
+      outcome = 'D';
       const uPen = isHome
         ? m.extraTime.penalties.homePenGoals
         : m.extraTime.penalties.awayPenGoals;
       const oPen = isHome
         ? m.extraTime.penalties.awayPenGoals
         : m.extraTime.penalties.homePenGoals;
-      note = `PK ${uPen}-${oPen}`;
+      note = `승부차기 ${penWon ? '승' : '패'} ${uPen}-${oPen}`;
     } else if (m.extraTime) {
       note = '연장';
     }
@@ -1190,7 +1204,12 @@ export function buildCompactMatchHistory(params: {
 
     return {
       competition: comp,
-      label: m.competitionLabel ?? (comp === 'league' ? `리그 ${m.round}R` : comp === 'cup' ? '자국 컵' : 'UCL'),
+      // One name per competition: some league records carry the league's name, simulated ones carry nothing
+      label:
+        comp === 'league'
+          ? `리그 ${m.round}R`
+          : (m.competitionLabel ??
+            (comp === 'cup' ? `자국 컵 ${cupStageNameAt(m.round)}` : `UCL ${uclStageNameAt(m.round)}`)),
       opponentName: params.clubNameById[oppId] ?? oppId,
       isHome,
       userGoals,

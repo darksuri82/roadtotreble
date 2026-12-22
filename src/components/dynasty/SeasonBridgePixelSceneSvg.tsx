@@ -1,10 +1,7 @@
 import { useMemo } from 'react';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
-import {
-  getManagerAvatarRects,
-  guardClubKitContrast,
-  type ManagerPoseId,
-} from '../common/PixelManagerAvatar';
+import { ManagerFigure } from '../common/MatchFigures';
+import { guardClubKitContrast, type ManagerPoseId } from '../common/PixelManagerAvatar';
 import { getPixelTrophyRects } from '../common/PixelTrophySvg';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
@@ -53,6 +50,156 @@ function DitherBand({ y, upper, lower }: { y: number; upper: string; lower: stri
   );
 }
 
+/** window glass of the tactics room: rain is drawn inside this box only */
+const PANE = { x: 18, y: 22, w: 92, h: 56 };
+const FAR_BLOCKS = [
+  { x: 18, w: 14, top: 58 },
+  { x: 32, w: 10, top: 50 },
+  { x: 42, w: 16, top: 62 },
+  { x: 58, w: 11, top: 46 },
+  { x: 69, w: 17, top: 56 },
+  { x: 86, w: 10, top: 51 },
+  { x: 96, w: 14, top: 60 },
+];
+const LIT_WINDOWS = [[35, 54], [37, 60], [61, 50], [64, 56], [61, 63], [74, 60], [80, 65], [89, 55], [22, 63], [101, 66]];
+const PAPERS = [[238, 107], [252, 108], [268, 106]];
+const BALLED_PAPER = [[214, 133], [146, 124], [206, 144]];
+
+/** The office after hours: lamp on, rain outside the glass, wooden floor, next year's changes ringed on the board. */
+function TacticsRoomAtNight({ primary, shade }: { primary: string; shade: string }) {
+  return (
+    <>
+      {/* wall, ceiling, skirting */}
+      <rect x={0} y={0} width={W} height={100} fill="#121c2e" />
+      <rect x={0} y={0} width={W} height={7} fill="#090e18" />
+      <rect x={0} y={7} width={W} height={1} fill="#24324a" />
+      {/* lamp light on the wall, stepped so it stays on the pixel grid */}
+      {Array.from({ length: 34 }, (_, i) => (
+        <rect key={`lw-${i}`} x={168 - i} y={28 + i * 2} width={22 + i * 2} height={2} fill="#17243a" />
+      ))}
+      <rect x={0} y={96} width={W} height={4} fill="#0c1423" />
+      <rect x={0} y={96} width={W} height={1} fill="#2c3b55" />
+      {/* wooden floor */}
+      <rect x={0} y={100} width={W} height={52} fill="#2e231b" />
+      {[[146, 100, 66], [134, 103, 90], [126, 107, 106], [120, 112, 118], [116, 118, 126], [120, 132, 118], [126, 138, 106], [134, 143, 90], [146, 147, 66]].map(([lx, ly, lw], i) => (
+        <rect key={`lf-${ly}`} x={lx} y={ly} width={lw} height={[3, 4, 5, 6, 14, 6, 5, 4, 3][i]} fill="#392b20" />
+      ))}
+      {[107, 116, 127, 139].map((fy) => (
+        <rect key={`fb-${fy}`} x={0} y={fy} width={W} height={1} fill="#1e1610" />
+      ))}
+      {[[40, 100, 7], [118, 100, 7], [201, 100, 7], [292, 100, 7], [76, 108, 8], [160, 108, 8], [334, 108, 8], [24, 117, 10], [112, 117, 10], [220, 117, 10], [66, 128, 11], [186, 128, 11], [344, 128, 11], [30, 140, 12], [134, 140, 12], [250, 140, 12]].map(([fx, fy, fh]) => (
+        <rect key={`fj-${fx}-${fy}`} x={fx} y={fy} width={1} height={fh} fill="#1e1610" />
+      ))}
+      {/* window: night city and rain behind the glass */}
+      <rect x={14} y={18} width={100} height={64} fill="#060a12" />
+      <rect x={15} y={19} width={98} height={62} fill="#3b4b66" />
+      <rect x={PANE.x} y={PANE.y} width={PANE.w} height={PANE.h} fill="#0b1629" />
+      {FAR_BLOCKS.map((bl) => (
+        <rect key={`cb-${bl.x}`} x={bl.x} y={bl.top} width={bl.w} height={PANE.y + PANE.h - bl.top} fill="#14233d" />
+      ))}
+      {LIT_WINDOWS.map(([lx, ly]) => (
+        <rect key={`cl-${lx}-${ly}`} x={lx} y={ly} width={2} height={2} fill="#d6a548" />
+      ))}
+      <g data-rain="window">
+        {Array.from({ length: 26 }, (_, i) => {
+          const rx = PANE.x + 2 + ((i * 37) % (PANE.w - 3));
+          const ry = PANE.y + ((i * 17) % (PANE.h - 7));
+          return (
+            <g key={`rn-${i}`}>
+              <rect x={rx} y={ry} width={1} height={4} fill="#6d8fbd" />
+              <rect x={rx - 1} y={ry + 4} width={1} height={3} fill="#48658f" />
+            </g>
+          );
+        })}
+      </g>
+      <rect x={63} y={PANE.y} width={2} height={PANE.h} fill="#3b4b66" />
+      <rect x={12} y={81} width={104} height={3} fill="#52647f" />
+      <rect x={12} y={84} width={104} height={1} fill="#060a12" />
+      {/* low shelf under the window */}
+      <rect x={20} y={88} width={88} height={24} fill="#0a0d14" />
+      <rect x={21} y={89} width={86} height={2} fill="#6b4e37" />
+      <rect x={21} y={91} width={86} height={19} fill="#4a3526" />
+      <rect x={24} y={93} width={80} height={14} fill="#1a1310" />
+      {Array.from({ length: 15 }, (_, i) => {
+        const tall = 8 + ((i * 5) % 5);
+        return (
+          <rect key={`bk-${i}`} x={26 + i * 5} y={107 - tall} width={4} height={tall} fill={i % 4 === 0 ? primary : i % 4 === 2 ? '#8ea3bf' : '#3f5373'} />
+        );
+      })}
+      {/* chalkboard: more places ringed than kept */}
+      <rect x={242} y={20} width={104} height={64} fill="#060a12" />
+      <rect x={243} y={21} width={102} height={62} fill="#6b4e37" />
+      <rect x={246} y={24} width={96} height={56} fill="#17382b" />
+      <rect x={250} y={28} width={88} height={48} fill="#a8c4b2" />
+      <rect x={251} y={29} width={86} height={46} fill="#17382b" />
+      <rect x={293} y={28} width={1} height={48} fill="#a8c4b2" />
+      <rect x={250} y={41} width={12} height={1} fill="#a8c4b2" />
+      <rect x={250} y={62} width={12} height={1} fill="#a8c4b2" />
+      <rect x={262} y={41} width={1} height={22} fill="#a8c4b2" />
+      <rect x={326} y={41} width={12} height={1} fill="#a8c4b2" />
+      <rect x={326} y={62} width={12} height={1} fill="#a8c4b2" />
+      <rect x={325} y={41} width={1} height={22} fill="#a8c4b2" />
+      {[[255, 50], [272, 35], [272, 65], [302, 50]].map(([mx, my]) => (
+        <rect key={`mg-${mx}-${my}`} x={mx} y={my} width={4} height={4} fill="#e8eef5" />
+      ))}
+      {[[270, 49], [285, 38], [285, 60], [304, 35], [304, 65]].map(([mx, my]) => (
+        <g key={`mr-${mx}-${my}`}>
+          <rect x={mx - 1} y={my - 3} width={6} height={1} fill="#e4705f" />
+          <rect x={mx - 1} y={my + 6} width={6} height={1} fill="#e4705f" />
+          <rect x={mx - 3} y={my - 1} width={1} height={6} fill="#e4705f" />
+          <rect x={mx + 6} y={my - 1} width={1} height={6} fill="#e4705f" />
+          <rect x={mx} y={my} width={4} height={4} fill={primary} />
+        </g>
+      ))}
+      <rect x={258} y={82} width={26} height={2} fill="#8a6748" />
+      <rect x={262} y={81} width={5} height={1} fill="#e8eef5" />
+      {/* hanging lamp */}
+      <rect x={178} y={7} width={2} height={11} fill="#3b4b66" />
+      <rect x={174} y={17} width={10} height={1} fill="#060a12" />
+      {[[174, 10], [172, 14], [170, 18], [168, 22]].map(([lx, lw], i) => (
+        <g key={`lp-${lx}`}>
+          <rect x={lx - 1} y={18 + i * 2} width={lw + 2} height={2} fill="#060a12" />
+          <rect x={lx} y={18 + i * 2} width={lw} height={2} fill={primary} />
+          <rect x={lx + lw - 5} y={18 + i * 2} width={5} height={2} fill={shade} />
+        </g>
+      ))}
+      <rect x={173} y={26} width={12} height={2} fill="#f7e3a1" />
+      {/* desk with the squad papers */}
+      <rect x={224} y={109} width={112} height={33} fill="#0a0d14" />
+      <rect x={222} y={106} width={116} height={6} fill="#0a0d14" />
+      <rect x={223} y={107} width={114} height={4} fill="#7a5a3e" />
+      <rect x={223} y={107} width={114} height={1} fill="#9c7650" />
+      <rect x={225} y={112} width={110} height={29} fill="#4a3526" />
+      <rect x={229} y={116} width={32} height={21} fill="#3a291d" />
+      <rect x={299} y={116} width={32} height={21} fill="#3a291d" />
+      <rect x={242} y={125} width={6} height={2} fill="#c79a5b" />
+      <rect x={312} y={125} width={6} height={2} fill="#c79a5b" />
+      {PAPERS.map(([px, py], i) => (
+        <g key={`pp-${px}`}>
+          <rect x={px} y={py - 3} width={12} height={4} fill="#dfe5ec" />
+          <rect x={px + 2} y={py - 2} width={7} height={1} fill={i === 1 ? '#e4705f' : '#8ea3bf'} />
+        </g>
+      ))}
+      <rect x={296} y={97} width={22} height={10} fill="#0a0d14" />
+      <rect x={297} y={98} width={20} height={8} fill="#24405f" />
+      <rect x={299} y={100} width={9} height={1} fill="#9ec3e6" />
+      <rect x={299} y={103} width={13} height={1} fill="#9ec3e6" />
+      <rect x={324} y={101} width={7} height={6} fill="#0a0d14" />
+      <rect x={325} y={102} width={5} height={5} fill="#dfe5ec" />
+      <rect x={325} y={102} width={5} height={1} fill="#5b3b26" />
+      {/* balled-up drafts on the floor */}
+      {BALLED_PAPER.map(([bx, by]) => (
+        <g key={`bp-${bx}`}>
+          <rect x={bx - 1} y={by + 3} width={7} height={2} fill="#17110c" />
+          <rect x={bx + 1} y={by - 1} width={3} height={1} fill="#dfe5ec" />
+          <rect x={bx} y={by} width={5} height={3} fill="#dfe5ec" />
+          <rect x={bx + 2} y={by + 1} width={3} height={2} fill="#93a3b8" />
+        </g>
+      ))}
+    </>
+  );
+}
+
 export function SeasonBridgePixelSceneSvg({
   mood,
   userClub,
@@ -74,23 +221,15 @@ export function SeasonBridgePixelSceneSvg({
           ? 'hands_on_head_despair'
           : 'arms_crossed_smug';
 
-  const avatarGeom = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor: rawPrimary,
-        clubSecondaryColor: rawSecondary,
-        pose: avatarPose,
-      }),
-    [managerAvatar, rawPrimary, rawSecondary, avatarPose],
-  );
+  // a season without a trophy: no smile under the raised or folded arms
+  const isLostSeason = mood === 'rebuild' || (mood === 'near_miss' && heartbreak);
 
   const uclTrophy = useMemo(() => getPixelTrophyRects('ucl'), []);
   const leagueTrophy = useMemo(() => getPixelTrophyRects('league'), []);
 
-  // Native integer placement inside 360x152 stage (no fractional scaling!)
-  const mgrX = mood === 'rebuild' ? 164 : 166;
-  const mgrY = mood === 'treble_ucl' || mood === 'league_double' ? 88 : 96;
+  // Where the manager stands: the middle of him and the ground line, inside the 360x152 stage
+  const mgrX = mood === 'rebuild' ? 178 : 180;
+  const mgrFootY = mood === 'treble_ucl' || mood === 'league_double' ? 122 : 130;
 
   return (
     <div className="sheen-sweep overflow-hidden border-b border-line-strong bg-canvas">
@@ -349,55 +488,32 @@ export function SeasonBridgePixelSceneSvg({
             {[38, 44, 50, 56, 62, 68].map((nx) => (
               <rect key={`gn-${nx}`} x={nx} y={82} width={1} height={19} fill="#cbd5e1" opacity={0.2} />
             ))}
+            {/* Balls left where training stopped, long evening shadows on the grass */}
+            {[[88, 108], [104, 121], [262, 114], [291, 131]].map(([bx, by]) => (
+              <g key={`bl-${bx}`}>
+                <rect x={bx} y={by + 5} width={13} height={1} fill="#07210f" />
+                <rect x={bx + 1} y={by} width={4} height={6} fill="#e8edf3" />
+                <rect x={bx} y={by + 1} width={6} height={4} fill="#e8edf3" />
+                <rect x={bx + 2} y={by + 2} width={2} height={2} fill="#1b2638" />
+                <rect x={bx + 1} y={by + 5} width={4} height={1} fill="#94a3b8" />
+              </g>
+            ))}
           </>
         )}
 
         {/* ═══ MOOD 5: REBUILD / RAINY NIGHT TACTICS ROOM ═══ */}
-        {mood === 'rebuild' && (
-          <>
-            <rect x={0} y={0} width={W} height={42} fill="#070e19" />
-            <rect x={0} y={42} width={W} height={48} fill="#0e1a2b" />
-            <DitherBand y={42} upper="#070e19" lower="#0e1a2b" />
-            {/* Rain-streaked Tactics Room Window */}
-            <rect x={16} y={20} width={96} height={60} fill="#090d13" />
-            <rect x={18} y={22} width={92} height={56} fill="#162133" />
-            <rect x={18} y={22} width={92} height={2} fill={kit.primary} />
-            <rect x={26} y={32} width={34} height={24} fill="#fbbf24" opacity={0.3} />
-            <rect x={68} y={32} width={34} height={24} fill="#38bdf8" opacity={0.24} />
-            <rect x={62} y={24} width={2} height={52} fill="#0b111c" />
-            {/* Illuminated Magnet Tactics Board on right */}
-            <rect x={246} y={28} width={96} height={54} fill="#090d13" />
-            <rect x={248} y={30} width={92} height={50} fill="#1e293b" />
-            <rect x={252} y={34} width={84} height={42} fill="#0d4225" />
-            <rect x={293} y={34} width={1} height={42} fill="#cbd5e1" opacity={0.35} />
-            <rect x={262} y={44} width={4} height={4} fill="#facc15" />
-            <rect x={282} y={56} width={4} height={4} fill="#38bdf8" />
-            <rect x={306} y={42} width={4} height={4} fill="#f43f5e" />
-            <rect x={318} y={60} width={4} height={4} fill="#f43f5e" />
-            {/* Wet Pitch / Floor */}
-            <rect x={0} y={90} width={W} height={62} fill="#09281e" />
-            <rect x={0} y={95} width={W} height={1} fill="#94a3b8" opacity={0.35} />
-            {/* Driving Diagonal Pixel Rain */}
-            {Array.from({ length: 30 }, (_, i) => {
-              const rx = 10 + ((i * 13) % (W - 16));
-              const ry = 8 + ((i * 23) % 108);
-              return (
-                <g key={`rn-${i}`} opacity={0.44}>
-                  <rect x={rx} y={ry} width={1} height={4} fill="#93c5fd" />
-                  <rect x={rx - 1} y={ry + 4} width={1} height={4} fill="#60a5fa" />
-                </g>
-              );
-            })}
-          </>
-        )}
+        {mood === 'rebuild' && <TacticsRoomAtNight primary={kit.primary} shade={kit.shade} />}
 
-        {/* Native 1:1 Embedded Custom Pixel Manager Avatar (zero fractional scaling!) */}
-        <rect x={mgrX + 3} y={mgrY + 33} width={22} height={2} fill="#04080f" opacity={0.7} />
-        <g transform={`translate(${mgrX} ${mgrY})`}>
-          {avatarGeom.rects.map((r, idx) => (
-            <rect key={`mgr-${idx}`} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-          ))}
-        </g>
+        {/* The manager, the same head coach as on every other screen */}
+        <ManagerFigure
+          x={mgrX}
+          footY={mgrFootY}
+          avatar={managerAvatar}
+          clubPrimaryColor={rawPrimary}
+          clubSecondaryColor={rawSecondary}
+          expression={isLostSeason ? 'grim' : undefined}
+          pose={avatarPose}
+        />
 
         {/* Crisp Frame Edge Trim */}
         <rect x={0} y={0} width={W} height={1} fill="#02040a" opacity={0.65} />

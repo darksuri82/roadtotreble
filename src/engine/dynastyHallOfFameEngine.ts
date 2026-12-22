@@ -2571,11 +2571,12 @@ function collectPlayerTop3AwardProfile(
     honors.push({
       key: 'clutch_flame',
       iconKind: 'clutch_flame',
-      label: topClutchHighlight.includes('결승')
-        ? '결승의 사나이'
+      // the stage, not the goal: "컵 4강 극장 결승골" is not a final
+      label: /(?:UCL|컵) 결승 /.test(topClutchHighlight)
+        ? '결승전 활약'
         : topClutchHighlight.includes('역전')
-          ? '역전 클러치'
-          : '빅매치 해결사',
+          ? '역전골'
+          : '큰 경기 활약',
       count: 1,
       tone: 'crimson',
     });

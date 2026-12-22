@@ -1,15 +1,32 @@
-import { useMemo } from 'react';
+import type { ManagerAvatarConfig } from '../../types/game';
 import type {
+  StoryIntroSlide,
   StoryPixelBackdropId,
   StoryPixelCharacterSpec,
 } from '../../types/storyMode';
-import { guardClubKitContrast } from '../common/PixelManagerAvatar';
+import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
+import { resolveGkPrimaryColor } from '../../engine/pitchPixelSprites';
+import { ManagerFigure, MatchPlayerFigure } from '../common/MatchFigures';
+import { getHexColorLuminance } from '../common/PixelManagerAvatar';
+import { getPixelTrophyRects } from '../common/PixelTrophySvg';
 
 interface StoryPixelSceneSvgProps {
   backdrop: StoryPixelBackdropId;
+  /** Whose ground a chapter without a stadium of its own is drawn at; 'neutral' for a final elsewhere. */
+  homeGround?: StoryPixelBackdropId | 'neutral';
   characters: StoryPixelCharacterSpec[];
-  accentColor?: string;
+  clubPrimary?: string;
+  clubSecondary?: string;
+  /** the scenario's own manager, the same face as on its card and setup screen */
+  managerAvatar?: ManagerAvatarConfig;
+  trophy?: StoryIntroSlide['trophy'];
 }
+
+/** chapters about a way of playing or a prize: they take the club's own stadium */
+const GROUNDLESS: ReadonlySet<StoryPixelBackdropId> = new Set(['counter_sprint', 'underdog_crown', 'three_lungs_engine']);
+
+/** line the players' boots and the plinth stand on */
+const GROUND_Y = 121;
 
 export const STORY_PIXEL_BACKDROP_IDS: readonly StoryPixelBackdropId[] = [
   'king_power_night',
@@ -46,17 +63,6 @@ function lcg(seedStr: string): () => number {
   };
 }
 
-function shadeHex(hex: string, factor: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const r = clampByte(((n >> 16) & 255) * factor);
-  const g = clampByte(((n >> 8) & 255) * factor);
-  const b = clampByte((n & 255) * factor);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
-}
-
 function tintHex(hex: string, mixWhite: number): string {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return hex;
@@ -67,144 +73,6 @@ function tintHex(hex: string, mixWhite: number): string {
   const b = clampByte((n & 255) * (1 - mixWhite) + 255 * mixWhite);
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
-
-interface PxRect {
-  x: number;
-  y: number;
-  w: number;
-  fill: string;
-}
-
-function bitmapToRects(rows: readonly string[], pal: Record<string, string>): PxRect[] {
-  const out: PxRect[] = [];
-  rows.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const ch = row[x];
-      const fill = pal[ch];
-      if (ch === '.' || !fill) {
-        x += 1;
-        continue;
-      }
-      let w = 1;
-      while (x + w < row.length && row[x + w] === ch) w += 1;
-      out.push({ x, y, w, fill });
-      x += w;
-    }
-  });
-  return out;
-}
-
-const SKIN_HEX: Record<StoryPixelCharacterSpec['skinTone'], { main: string; shade: string }> = {
-  light: { main: '#f6d6be', shade: '#d9ae90' },
-  peach: { main: '#f0c5a5', shade: '#cf9b77' },
-  warm: { main: '#d9a074', shade: '#b57b50' },
-  tan: { main: '#b87d52', shade: '#8e5b36' },
-  deep: { main: '#7a4b32', shade: '#56301c' },
-};
-
-const HAIR_HEX: Record<StoryPixelCharacterSpec['hairColor'], { main: string; hi: string }> = {
-  brown: { main: '#5c3a21', hi: '#855836' },
-  black: { main: '#1a1f2b', hi: '#3a4459' },
-  silver: { main: '#cbd5e1', hi: '#f1f5f9' },
-  blonde: { main: '#dbb342', hi: '#fae084' },
-};
-
-const PLAYER_SOLID_ROWS = [
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSESSSSESO.....',
-  '.....OSSSSSSSSO.....',
-  '......OssssssO......',
-  '........OSSO........',
-  '....OOOKAAAKOOO.....',
-  '...OKLLKKKKKKkkO....',
-  '..OKKLLKKAAKKkkKO...',
-  '..OKOKLKKKKKKkOKO...',
-  '..OSOKKKKKKKKkOSO...',
-  '..OOsOKKKKKKKsOO....',
-  '...OOOKKKKKKKkO.....',
-  '.....OKkkkkkkkO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '......OSSO.OSSO.....',
-  '......OSsO.OSsO.....',
-  '......OCCO.OCCO.....',
-  '......OAAO.OAAO.....',
-  '......OCCO.OCCO.....',
-  '......OCCO.OCCO.....',
-  '.....OBBBO.OBBBO....',
-  '....OBbbBO.OBbbBO...',
-  '....OOOOOO.OOOOOO...',
-] as const;
-
-const PLAYER_STRIPED_ROWS = [
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSESSSSESO.....',
-  '.....OSSSSSSSSO.....',
-  '......OssssssO......',
-  '........OSSO........',
-  '....OOOKAAAKOOO.....',
-  '...OKALKKAAKKakO....',
-  '..OKKALKKAAKKakKO...',
-  '..OKOKAKKAAKKaOKO...',
-  '..OSOKAKKAAKKaOSO...',
-  '..OOsOKAKAAKAkOO....',
-  '...OOOKAKAAKAkO.....',
-  '.....OKakAAkakO.....',
-  '.....OOWWWWWWWOO....',
-  '.....OWWWWWWWWwO....',
-  '.....OWWWwwWWWwO....',
-  '.....OWWWOOWWWwO....',
-  '......OSSO.OSSO.....',
-  '......OSsO.OSsO.....',
-  '......OCCO.OCCO.....',
-  '......OAAO.OAAO.....',
-  '......OCCO.OCCO.....',
-  '......OCCO.OCCO.....',
-  '.....OBBBO.OBBBO....',
-  '....OBbbBO.OBbbBO...',
-  '....OOOOOO.OOOOOO...',
-] as const;
-
-const MANAGER_SUIT_ROWS = [
-  '.......OOOOOO.......',
-  '......OHHhhHHO......',
-  '.....OHHHHHHHHO.....',
-  '.....OHSSSSSSHO.....',
-  '.....OSESSSSESO.....',
-  '.....OSSSSSSSSO.....',
-  '......OssssssO......',
-  '........OSSO........',
-  '...OOOCWWTTWWCOOO...',
-  '..OCCCLWWTTWWCccCO..',
-  '..OCCCLCWTTWCCccCO..',
-  '..OCOCCWWTTWWCCOCO..',
-  '..OCOCCCPTTPPCCOCO..',
-  '..OSOCCCPTTPPCCOSO..',
-  '..OOsOCCCAACCCsOO...',
-  '...OOOCCCPPPCCOO....',
-  '....OCCCCPCCCCO.....',
-  '....OCCccPccCCO.....',
-  '....OCCCCOCCCCO.....',
-  '....OCccCOCccCO.....',
-  '....OCCCCOCCCCO.....',
-  '....OCccCOCccCO.....',
-  '....OCCCCOCCCCO.....',
-  '....OCccCOCccCO.....',
-  '....OCCCCOCCCCO.....',
-  '....OCCCCOCCCCO.....',
-  '...OBBBBBOOBBBBBO...',
-  '..OBbbbBBOOBbbbBBO..',
-  '..OOOOOOOOOOOOOOO...',
-] as const;
 
 function DitherSeam({ y, upper, lower }: { y: number; upper: string; lower: string }) {
   const cols: number[] = [];
@@ -223,22 +91,22 @@ function DitherSeam({ y, upper, lower }: { y: number; upper: string; lower: stri
   );
 }
 
-function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
+function renderBackdrop(
+  backdrop: StoryPixelBackdropId,
+  ground: StoryPixelBackdropId | 'neutral',
+  clubColor: string,
+  clubSecondary: string,
+) {
   const isMoscowRain = backdrop === 'moscow_rain_final';
   const isCounter = backdrop === 'counter_sprint';
   const isLungs = backdrop === 'three_lungs_engine';
-  const isSanSiro = backdrop === 'san_siro_treble';
-  const isHighbury = backdrop === 'highbury_unbeaten';
-  const isOldTrafford = backdrop === 'old_trafford_night' || backdrop === 'three_lungs_engine';
-  const isKingPower = backdrop === 'king_power_night' || backdrop === 'counter_sprint' || backdrop === 'underdog_crown';
-  const isWhiteHartLane = backdrop === 'white_hart_lane';
-  const isCalderon = backdrop === 'calderon_fortress';
-  const isBayArena = backdrop === 'bayarena_unbeaten';
-  const isCrown =
-    backdrop === 'underdog_crown' ||
-    backdrop === 'highbury_unbeaten' ||
-    backdrop === 'bayarena_unbeaten' ||
-    backdrop === 'san_siro_treble';
+  const isSanSiro = ground === 'san_siro_treble';
+  const isHighbury = ground === 'highbury_unbeaten';
+  const isOldTrafford = ground === 'old_trafford_night';
+  const isKingPower = ground === 'king_power_night';
+  const isWhiteHartLane = ground === 'white_hart_lane';
+  const isCalderon = ground === 'calderon_fortress';
+  const isBayArena = ground === 'bayarena_unbeaten';
 
   const warmNight =
     backdrop === 'old_trafford_night' ||
@@ -281,7 +149,7 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
     c: i % 3 === 0 ? '#fde68a' : '#cbd5e1',
   }));
   const crowdDots: { x: number; y: number; c: string }[] = [];
-  const crowdPal = [accentColor, '#e2e8f0', '#94a3b8', '#475569', '#fde68a'];
+  const crowdPal = [clubColor, clubSecondary, '#94a3b8', '#475569', clubColor];
   for (let yy = 52; yy < 80; yy += 2) {
     const off = ((yy - 52) / 2) % 2 === 0 ? 0 : 1;
     for (let xx = 8 + off; xx < W - 8; xx += 3) {
@@ -441,7 +309,8 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
           ))}
         </g>
       )}
-      {/* Upper & lower stands */}
+      {/* Upper & lower stands (dark concourse behind their edges) */}
+      <rect x={0} y={49} width={W} height={33} fill="#090e19" />
       <rect x={8} y={49} width={W - 16} height={15} fill="#0c1322" />
       <rect x={8} y={64} width={W - 16} height={1} fill="#293852" />
       <rect x={8} y={65} width={W - 16} height={17} fill="#111b2e" />
@@ -469,7 +338,7 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {/* LED Advertising Hoarding */}
       <rect x={0} y={82} width={W} height={5} fill="#070c14" />
-      <rect x={0} y={83} width={W} height={2} fill={accentColor} opacity={0.65} />
+      <rect x={0} y={83} width={W} height={2} fill={clubColor} opacity={0.8} />
       <rect x={0} y={86} width={W} height={1} fill="#1e293b" />
 
       {/* Mowed Pixel Turf + Dithered Edges */}
@@ -487,35 +356,30 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
       <rect x={0} y={91} width={W} height={1} fill="#e2e8f0" opacity={0.35} />
       <rect x={179} y={91} width={2} height={H - 91} fill="#e2e8f0" opacity={0.16} />
 
-      {/* Backdrop-specific iconic pixel motif */}
+      {/* one long pass along the grass, ball at the end of it */}
       {isCounter && (
-        <g opacity={0.76}>
-          <rect x={28} y={108} width={38} height={2} fill="#fbbf24" />
-          <rect x={72} y={105} width={26} height={2} fill="#fde68a" />
-          <rect x={264} y={105} width={30} height={2} fill="#fbbf24" />
-          <rect x={294} y={103} width={4} height={6} fill="#fde68a" />
-        </g>
-      )}
-
-      {isLungs && (
-        <g opacity={0.48}>
-          <rect x={128} y={56} width={104} height={1} fill="#ef4444" />
-          <rect x={146} y={52} width={68} height={1} fill="#fbbf24" />
-          <rect x={162} y={48} width={36} height={1} fill="#ef4444" />
-        </g>
-      )}
-
-      {(isCrown || isMoscowRain) && (
         <g>
-          {/* 1px dark-outlined Golden Trophy / Big Ears silhouette */}
-          <rect x={172} y={14} width={16} height={2} fill="#090d13" />
-          <rect x={173} y={15} width={14} height={2} fill="#fde68a" />
-          <rect x={172} y={17} width={16} height={9} fill="#f59e0b" />
-          <rect x={174} y={18} width={3} height={6} fill="#fef9c3" />
-          <rect x={169} y={18} width={3} height={5} fill="#fbbf24" />
-          <rect x={188} y={18} width={3} height={5} fill="#fbbf24" />
-          <rect x={177} y={26} width={6} height={4} fill="#d97706" />
-          <rect x={173} y={30} width={14} height={3} fill="#fde68a" />
+          {Array.from({ length: 17 }, (_, i) => (
+            <rect key={i} x={34 + i * 16} y={130 - Math.floor(i / 4)} width={9} height={1} fill="#fde68a" opacity={0.35 + i * 0.03} />
+          ))}
+          <rect x={308} y={128} width={7} height={1} fill="#04150d" opacity={0.65} />
+          <rect x={309} y={122} width={5} height={6} fill={O} />
+          <rect x={308} y={123} width={7} height={4} fill={O} />
+          <rect x={309} y={123} width={5} height={4} fill="#f8fafc" />
+          <rect x={311} y={124} width={2} height={2} fill="#334155" />
+        </g>
+      )}
+
+      {/* supporters' flags over the rail between the two tiers */}
+      {isLungs && (
+        <g>
+          {[70, 150, 230].map((fx) => (
+            <g key={fx}>
+              <rect x={fx - 1} y={63} width={62} height={10} fill={O} />
+              <rect x={fx} y={64} width={60} height={8} fill={clubColor} />
+              <rect x={fx} y={67} width={60} height={2} fill={clubSecondary} />
+            </g>
+          ))}
         </g>
       )}
 
@@ -540,55 +404,23 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
 function PixelStoryCharacter({
   char,
+  clubPrimary,
+  clubSecondary,
+  managerAvatar,
 }: {
   char: StoryPixelCharacterSpec;
+  clubPrimary: string;
+  clubSecondary: string;
+  managerAvatar?: ManagerAvatarConfig;
 }) {
-  const cx = Math.round((char.x / 260) * W);
-  const topY = 92; // feet land cleanly on grass around y=121
-  const isManager = char.kind === 'manager';
-
-  const rects = useMemo(() => {
-    const skin = SKIN_HEX[char.skinTone];
-    const hair = HAIR_HEX[char.hairColor];
-    const guarded = guardClubKitContrast(char.primaryColor, char.secondaryColor);
-    const isBald = char.hairStyle === 'bald';
-    const pal: Record<string, string> = {
-      O: guarded.outline || O,
-      H: isBald ? skin.main : hair.main,
-      h: isBald ? tintHex(skin.main, 0.2) : hair.hi,
-      S: skin.main,
-      s: skin.shade,
-      E: '#0f172a',
-      K: guarded.primary,
-      k: guarded.shade,
-      L: guarded.highlight,
-      A: guarded.secondary,
-      a: shadeHex(guarded.secondary, 0.78),
-      W: isManager ? '#f8fafc' : guarded.secondary,
-      w: shadeHex(guarded.secondary, 0.72),
-      C: isManager ? '#1e293b' : guarded.primary,
-      c: '#0f172a',
-      T: guarded.primary,
-      P: '#0f172a',
-      B: '#1e293b',
-      b: '#e2e8f0',
-    };
-    const rows = isManager
-      ? MANAGER_SUIT_ROWS
-      : char.pattern === 'stripes'
-        ? PLAYER_STRIPED_ROWS
-        : PLAYER_SOLID_ROWS;
-    return bitmapToRects(rows, pal);
-  }, [char]);
+  const cx = characterX(char);
+  const emblemY = GROUND_Y - 70;
 
   return (
     <g>
-      {/* Ground shadow */}
-      <rect x={cx - 8} y={topY + 28} width={16} height={2} fill="#04150d" opacity={0.65} />
-
       {/* Crisp 1px pixel emblem above head */}
       {char.emblem === 'crown' && (
-        <g transform={`translate(${cx - 6} ${topY - 12})`}>
+        <g transform={`translate(${cx - 6} ${emblemY})`}>
           <rect x={0} y={4} width={12} height={3} fill="#f59e0b" />
           <rect x={0} y={1} width={2} height={3} fill="#fde68a" />
           <rect x={5} y={0} width={2} height={4} fill="#fef9c3" />
@@ -596,7 +428,7 @@ function PixelStoryCharacter({
         </g>
       )}
       {char.emblem === 'lungs' && (
-        <g transform={`translate(${cx - 6} ${topY - 12})`}>
+        <g transform={`translate(${cx - 6} ${emblemY})`}>
           <rect x={0} y={2} width={4} height={5} fill="#ef4444" />
           <rect x={8} y={2} width={4} height={5} fill="#ef4444" />
           <rect x={4} y={1} width={4} height={2} fill="#fbbf24" />
@@ -605,29 +437,63 @@ function PixelStoryCharacter({
         </g>
       )}
       {char.emblem === 'bolt' && (
-        <g transform={`translate(${cx - 3} ${topY - 13})`}>
+        <g transform={`translate(${cx - 3} ${emblemY})`}>
           <rect x={2} y={0} width={4} height={3} fill="#fde047" />
           <rect x={0} y={3} width={5} height={2} fill="#facc15" />
           <rect x={2} y={5} width={3} height={3} fill="#fef9c3" />
         </g>
       )}
       {char.emblem === 'shield' && (
-        <g transform={`translate(${cx - 4} ${topY - 12})`}>
-          <rect x={0} y={0} width={8} height={6} fill={char.primaryColor} />
-          <rect x={1} y={1} width={6} height={4} fill={char.secondaryColor} />
-          <rect x={2} y={6} width={4} height={2} fill={char.primaryColor} />
+        <g transform={`translate(${cx - 4} ${emblemY})`}>
+          <rect x={0} y={0} width={8} height={6} fill={clubPrimary} />
+          <rect x={1} y={1} width={6} height={4} fill={clubSecondary} />
+          <rect x={2} y={6} width={4} height={2} fill={clubPrimary} />
         </g>
       )}
       {char.emblem === 'ball' && (
-        <g transform={`translate(${cx - 3} ${topY - 12})`}>
+        <g transform={`translate(${cx - 3} ${emblemY})`}>
           <rect x={1} y={0} width={4} height={6} fill="#f8fafc" />
           <rect x={0} y={1} width={6} height={4} fill="#f8fafc" />
           <rect x={2} y={2} width={2} height={2} fill="#0f172a" />
         </g>
       )}
 
-      {/* Character sprite (1:1 native fine pixel resolution!) */}
-      <g transform={`translate(${cx - 10} ${topY})`}>
+      {char.player ? (
+        <MatchPlayerFigure
+          player={toMatchSpritePlayer(char.player)}
+          kitPrimary={clubPrimary}
+          kitSecondary={clubSecondary}
+          action="idle"
+          view={3}
+          x={cx}
+          footY={GROUND_Y}
+        />
+      ) : (
+        <ManagerFigure
+          avatar={managerAvatar}
+          clubPrimaryColor={clubPrimary}
+          clubSecondaryColor={clubSecondary}
+          x={cx}
+          footY={GROUND_Y}
+        />
+      )}
+    </g>
+  );
+}
+
+/** the prize of the chapter on a cloth-covered plinth, in the gap between the last two people */
+function TrophyOnPlinth({ variant, cx, cloth }: { variant: NonNullable<StoryIntroSlide['trophy']>; cx: number; cloth: string }) {
+  const { cols, rects } = getPixelTrophyRects(variant);
+  const drawnRows = Math.max(...rects.map((r) => r.y)) + 1;
+  const top = GROUND_Y - 15;
+  return (
+    <g data-story-trophy={variant}>
+      <rect x={cx - 17} y={GROUND_Y - 1} width={34} height={2} fill="#04150d" opacity={0.65} />
+      <rect x={cx - 15} y={top} width={30} height={15} fill={O} />
+      <rect x={cx - 14} y={top + 1} width={28} height={3} fill="#cbd5e1" />
+      <rect x={cx - 13} y={top + 4} width={26} height={10} fill="#1e293b" />
+      <rect x={cx - 6} y={top + 4} width={12} height={10} fill={cloth} />
+      <g transform={`translate(${cx - cols / 2} ${top + 1 - drawnRows})`}>
         {rects.map((r, i) => (
           <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
         ))}
@@ -636,11 +502,21 @@ function PixelStoryCharacter({
   );
 }
 
+const characterX = (char: StoryPixelCharacterSpec) => Math.round((char.x / 260) * W);
+
 export function StoryPixelSceneSvg({
   backdrop,
+  homeGround = backdrop,
   characters,
-  accentColor = '#10b981',
+  clubPrimary = '#10b981',
+  clubSecondary = '#f8fafc',
+  managerAvatar,
+  trophy,
 }: StoryPixelSceneSvgProps) {
+  // a navy club would vanish into the night stand, so its fans and boards are drawn a step lighter
+  const clubColor = getHexColorLuminance(clubPrimary) < 70 ? tintHex(clubPrimary, 0.28) : clubPrimary;
+  const spots = characters.map(characterX).sort((a, b) => a - b);
+  const trophyX = spots.length > 1 ? Math.round((spots[spots.length - 1] + spots[spots.length - 2]) / 2) : 240;
   return (
     <div className="w-full overflow-hidden bg-canvas">
       <svg
@@ -651,9 +527,16 @@ export function StoryPixelSceneSvg({
         role="img"
         aria-label="스토리 장면 그림"
       >
-        {renderBackdrop(backdrop, accentColor)}
+        {renderBackdrop(backdrop, GROUNDLESS.has(backdrop) ? homeGround : backdrop, clubColor, clubSecondary)}
+        {trophy && <TrophyOnPlinth variant={trophy} cx={trophyX} cloth={clubColor} />}
         {characters.map((char, idx) => (
-          <PixelStoryCharacter key={`${char.name}-${idx}`} char={char} />
+          <PixelStoryCharacter
+            key={`${char.name}-${idx}`}
+            char={char}
+            clubPrimary={clubPrimary}
+            clubSecondary={clubSecondary}
+            managerAvatar={managerAvatar}
+          />
         ))}
         <rect x={0} y={0} width={W} height={2} fill="#02040a" opacity={0.5} />
         <rect x={0} y={H - 2} width={W} height={2} fill="#02040a" opacity={0.6} />
@@ -669,7 +552,9 @@ export function StoryPixelSceneSvg({
             >
               <span
                 className="h-2 w-2 rounded-xs shrink-0"
-                style={{ backgroundColor: char.primaryColor }}
+                style={{
+                  backgroundColor: char.player?.position === 'GK' ? resolveGkPrimaryColor(clubPrimary) : clubPrimary,
+                }}
                 aria-hidden="true"
               />
               {char.shirtNumber ? (

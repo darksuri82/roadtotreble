@@ -173,6 +173,8 @@ body {
 @layer components {
   /* ── Unified modal frame: crisp 90ms opacity fade for everyday modals; restrained entrance for ceremony modals only ── */
   .modal-backdrop {
+    /* a backdrop drawn inside a `space-y-*` screen used to inherit that gap and stop short of the bottom */
+    margin: 0 !important;
     overflow: hidden;
     overscroll-behavior: none;
     background-color: var(--modal-dim);
@@ -357,7 +359,7 @@ body {
     line-height: 1.2;
     font-weight: 600;
     letter-spacing: 0.14em;
-    color: var(--color-slate-500);
+    color: var(--color-slate-400);
     white-space: nowrap;
   }
 
@@ -399,9 +401,16 @@ body {
     color: #fff;
   }
 
-  .btn-primary:disabled,
   .btn-ghost:disabled {
-    opacity: 0.45;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* the label often says what the button is waiting for, so it stays readable while disabled */
+  .btn-primary:disabled {
+    border-color: var(--color-line-strong);
+    background-color: var(--color-raised);
+    color: var(--color-slate-300);
     cursor: not-allowed;
   }
 
@@ -1094,15 +1103,16 @@ body {
 }
 
 .text-slate-500 {
-  color: #7a8aa1;
+  color: #8393aa;
 }
 
 .text-slate-600 {
-  color: #6d7c92;
+  color: #7888a0;
 }
 
-/* invisible touch area around a compact control (no layout or look change); v12.76 touch screens only
-   and 32px: at 40px it spilled 8px onto the rows above and below and took their taps */
+/* invisible touch area around a compact control (no layout or look change); touch screens only.
+   v12.91: 36px. At 32px it was hard to press with a thumb, and at 40px (v12.75) it spilled 8px onto the
+   rows above and below and took their taps. Controls that need 40px carry their own size. */
 @layer components {
   .hit-40 {
     position: relative;
@@ -1113,10 +1123,37 @@ body {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: max(100%, 32px);
-      height: max(100%, 32px);
+      width: max(100%, 36px);
+      height: max(100%, 36px);
       transform: translate(-50%, -50%);
     }
+  }
+}
+
+/* v12.91 wide record table (SwipeTable): the name column stays while the numbers slide under it */
+.swipe-table-pin tr > :first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--color-canvas);
+}
+
+/* v12.91 touch screens: the compact text buttons (24 ~ 32px on a mouse screen) grow to a real 36px box,
+   so neighbours never share a tap area. Outside every layer on purpose: it has to beat h-7 / min-h-8. */
+@media (pointer: coarse) {
+  button:is(.min-h-6, .min-h-7, .min-h-8, .h-6, .h-7, .h-8),
+  .btn-ghost,
+  .btn-primary {
+    min-height: 2.25rem;
+  }
+  button:is(.w-6, .w-7, .w-8),
+  th > button {
+    min-width: 2.25rem;
+  }
+  /* a one-line text button (a player name, a '보기 →' link): 36px to press, the same height in the layout */
+  .tap-pad {
+    margin-block: -10px;
+    padding-block: 10px;
   }
 }
 

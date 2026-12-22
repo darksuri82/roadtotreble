@@ -15,6 +15,7 @@ import {
 } from '../utils/numberFormat';
 import { getBoardTarget, isClubTier } from './clubTierEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { resolveOpeningExpectedRank } from './oddsEngine';
 import {
   filterFirstHalfAcademyEvents,
   filterFirstHalfYouthMatchEvents,
@@ -224,12 +225,8 @@ function resolveBoardExpectation(
           : '개막 예상대로 1위',
     };
   }
-  if (actualRank <= targetRank + 1) {
-    return {
-      boardTargetLabel,
-      boardStatus: 'on_track',
-      boardStatusText: actualRank <= targetRank ? '목표 순위 안' : '목표까지 1계단',
-    };
+  if (actualRank <= targetRank) {
+    return { boardTargetLabel, boardStatus: 'on_track', boardStatusText: '목표 순위 안' };
   }
   return {
     boardTargetLabel,
@@ -243,6 +240,8 @@ function buildManagerComment(
   userRank: number,
   boardStatus: 'exceeding' | 'on_track' | 'below',
   gap1To2: number,
+  /** the board's target in a career; a one-season story has none, so it is held to the forecast */
+  goalWord: '목표' | '예상' = '목표',
 ): string {
   if (grade === 'S') {
     if (userRank === 1) {
@@ -266,12 +265,18 @@ function buildManagerComment(
       : '상위권에서 반환점을 돌았습니다. 후반기를 버티려면 바로 뛸 선수가 한 명 더 있어야 합니다.';
   }
   if (grade === 'B') {
-    return '중상위권에서 전반기를 마쳤습니다. 급매나 임대로 한두 명만 보태면 위쪽을 노려볼 만합니다.';
+    return boardStatus === 'below'
+      ? `승점은 나쁘지 않지만 ${goalWord} 순위에는 못 미쳤습니다. 급매나 임대로 한두 명을 보태 따라잡아야 합니다.`
+      : '무난하게 전반기를 마쳤습니다. 급매나 임대로 한두 명만 보태면 위쪽을 노려볼 만합니다.';
   }
   if (grade === 'C') {
-    return '승점이 넉넉하지 않은 전반기였습니다. 가장 약한 자리부터 메워야 합니다.';
+    return boardStatus === 'below'
+      ? '승점이 넉넉하지 않은 전반기였습니다. 가장 약한 자리부터 메워야 합니다.'
+      : `${goalWord} 순위는 지켰지만 승점이 넉넉하지는 않습니다. 가장 약한 자리부터 메워야 합니다.`;
   }
-  return '힘든 전반기였습니다. 임대든 유스 콜업이든 겨울에 손을 써야 합니다.';
+  return boardStatus === 'below'
+    ? '힘든 전반기였습니다. 임대든 유스 콜업이든 겨울에 손을 써야 합니다.'
+    : `${goalWord} 순위 안이지만 승점이 모자랍니다. 임대든 유스 콜업이든 겨울에 손을 써야 합니다.`;
 }
 
 function computeHomeAwayAndStreaks(matches: readonly MatchResult[]): {
@@ -681,6 +686,9 @@ export function buildMidSeasonReviewAnalytics(params: {
     .sort((a, b) => b.ovr - a.ovr || a.club.name.localeCompare(b.club.name));
   const expectedRankById = new Map<string, number>();
   expectedOrder.forEach((item, idx) => expectedRankById.set(item.club.id, idx + 1));
+  // my club was placed on opening day; the squad's current OVR must not rewrite that forecast
+  const openingRank = resolveOpeningExpectedRank(titleOddsHistory);
+  if (openingRank) expectedRankById.set(USER_CLUB_ID, openingRank);
 
   const userRank = rankById.get(USER_CLUB_ID) ?? 1;
   const expectedRank = expectedRankById.get(USER_CLUB_ID) ?? Math.ceil(leagueSize / 2);
@@ -702,9 +710,11 @@ export function buildMidSeasonReviewAnalytics(params: {
     expectedRank,
     userRank,
     leagueSize,
-    isClubTier(state.clubTier) && !state.storyMode
-      ? getBoardTarget(state.clubTier, season.leagueId)
-      : null,
+    state.storyMode
+      ? { rank: expectedRank, label: `개막 예상 ${expectedRank}위` }
+      : isClubTier(state.clubTier)
+        ? getBoardTarget(state.clubTier, season.leagueId)
+        : null,
   );
 
   const leaderRow = standings[0];
@@ -712,7 +722,13 @@ export function buildMidSeasonReviewAnalytics(params: {
   const gap1To2 =
     leaderRow && secondRow ? Math.max(0, leaderRow.points - secondRow.points) : 0;
 
-  const managerComment = buildManagerComment(grade, userRank, boardStatus, gap1To2);
+  const managerComment = buildManagerComment(
+    grade,
+    userRank,
+    boardStatus,
+    gap1To2,
+    state.storyMode ? '예상' : '목표',
+  );
   const {
     homeRecord,
     awayRecord,

@@ -453,6 +453,9 @@ export function computeTitleOddsSnapshot(
       a.rank - b.rank,
   );
 
+  const userIdx = allEntries.findIndex((e) => e.isUser);
+  if (userIdx >= 0) allEntries[userIdx] = { ...allEntries[userIdx], oddsRank: userIdx + 1 };
+
   const picked = allEntries.slice(0, Math.max(4, topCount));
   if (!picked.some((e) => e.isUser)) {
     const userEntry = allEntries.find((e) => e.isUser);
@@ -1972,6 +1975,15 @@ export function upsertOddsSnapshot<T extends { round: number }>(
     base.sort((a, b) => a.round - b.round);
   }
   return base;
+}
+
+/** My club's place in the title odds on opening day (the kickoff briefing's number). Undefined in old saves. */
+export function resolveOpeningExpectedRank(
+  history: readonly TitleOddsSnapshot[] | undefined,
+): number | undefined {
+  const opening = history?.[0];
+  if (!opening || opening.round !== 0) return undefined;
+  return opening.entries.find((e) => e.isUser)?.oddsRank;
 }
 
 /**

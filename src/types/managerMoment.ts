@@ -26,6 +26,14 @@ export interface NextFixtureContext {
   isHome: boolean;
   /** semi-final or final */
   isLateRound: boolean;
+  /** one match decides it: there is no round after this one */
+  isFinal?: boolean;
+  /** knockout ties: one match, or the first or second of two */
+  leg?: 'single' | 'first' | 'second';
+  /** goals ahead on aggregate before a second leg (negative: behind) */
+  aggregateLead?: number;
+  /** competition and round of that match, for the line under a scene that looks ahead ("UCL 16강 2차전") */
+  label?: string;
 }
 
 /** Everything the event rules know about the match just played and the one ahead. */
@@ -41,10 +49,14 @@ export interface ManagerMomentContext {
   decidedOnPenalties: boolean;
   comeback: boolean;
   wasHome: boolean;
+  /** a final: neither club played at home */
+  wasNeutral?: boolean;
   /** places in the table before this result (null before the table means something) */
   opponentRankGap: number | null;
   userRank: number;
   pointsBehindLeader: number;
+  /** points ahead of the second club, only while first (missing: not known, read as level) */
+  leadOverSecond?: number;
   /** points between the club and the last European place (negative: outside) */
   pointsAboveUclLine: number;
   /** points between the club and the relegation places (negative: inside) */
@@ -59,6 +71,8 @@ export interface ManagerMomentContext {
 
 export interface EligibleManagerEvent {
   templateId: string;
+  /** which wording of the template fits this moment; none means the default text */
+  variantId?: string;
   target?: Player;
   streak: number;
 }

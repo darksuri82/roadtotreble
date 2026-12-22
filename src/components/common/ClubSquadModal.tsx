@@ -1,7 +1,7 @@
 import { Diamond, LayoutGrid, List, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
@@ -398,11 +398,11 @@ export function ClubSquadModal({
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
                 <span className="whitespace-nowrap font-bold text-slate-300">
-                  {resolvedLineup.formation}
+                  {formatFormationShort(resolvedLineup.formation)}
                 </span>
                 <span>·</span>
                 <span className="whitespace-nowrap">
-                  {TACTICS[resolvedLineup.tactic]?.name ?? resolvedLineup.tactic}
+                  {TACTICS[resolvedLineup.tactic]?.shortName ?? resolvedLineup.tactic}
                 </span>
                 <span>·</span>
                 <span className="whitespace-nowrap text-slate-300 tabular-nums">
@@ -591,7 +591,7 @@ export function ClubSquadModal({
                           </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1.5 tabular-nums">
                             <span>
-                              {formatMainPositions(p)} · 체력 {p.stamina ?? 82}
+                              {formatMainPositions(p)} · 스태미나 {p.stamina ?? 82}
                             </span>
                           </div>
                         </div>

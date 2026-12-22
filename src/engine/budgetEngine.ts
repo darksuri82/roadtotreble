@@ -19,6 +19,9 @@ export const FFP_TIER1_MAX_OVERRUN_PCT = Math.round(
   FFP_TIER1_MAX_EXCESS_RATIO * 100,
 ); // 15
 
+/** Stored as the cap of a story-mode budget: there is no draft cap, so it must never be shown as money */
+export const UNCAPPED_BUDGET_M = 9999;
+
 /** FFP Tier 1 (Mild Overrun: +1% .. +15%) */
 export const FFP_TIER1_CHEM_PENALTY = 8; // -8 team chemistry
 export const FFP_TIER1_LOSS_MORALE_EXTRA = 1; // +1 extra morale drop on losses
@@ -472,8 +475,23 @@ export function formatFfpBadgeSummary(
     windowIndex?: number;
     isUclSpecial?: boolean;
     isEmbargo?: boolean;
+    /** Multiplayer league: three short windows instead of one winter market, no loans. */
+    multiplayer?: boolean;
   },
 ): string {
+  if (options?.multiplayer && ffpTier >= 1) {
+    const chem = ffpTier === 2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY;
+    const score = ffpTier === 2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT;
+    if (options.windowIndex !== undefined) {
+      const now = options.isEmbargo ? `${options.windowIndex}차 영입 불가 · ` : '';
+      return `FFP ${ffpTier}단계 · ${now}케미 -${chem} · 시즌 점수 -${score}%`;
+    }
+    const rule =
+      ffpTier === 2
+        ? `1·3차 영입 불가 · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
+        : `이적시장마다 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
+    return `FFP ${ffpTier}단계 · ${rule} · 케미 -${chem} · 시즌 점수 -${score}%`;
+  }
   if (ffpTier === 2) {
     if (options?.isEmbargo) {
       return `FFP 2단계 · 현금 영입 금지 (임대 ${FFP_TIER2_WINTER_MAX_LOANS}건만 · 케미 -${FFP_TIER2_CHEM_PENALTY})`;
@@ -486,11 +504,31 @@ export function formatFfpBadgeSummary(
   return '예산 준수';
 }
 
+/** What a multiplayer FFP stage takes away in the 1st, 2nd and 3rd transfer windows. */
+export function describeMpFfpTransferRule(ffpTier: 1 | 2): string {
+  return ffpTier === 2
+    ? `1·3차 이적시장 영입 불가, 2차는 협상 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
+    : `이적시장마다 협상 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
+}
+
 /**
  * Single-source-of-truth detailed `?` popover items for active FFP sanctions.
  */
-export function buildFfpPenaltyHelpItems(budget: SeasonBudgetState): string[] {
+export function buildFfpPenaltyHelpItems(
+  budget: SeasonBudgetState,
+  options?: { multiplayer?: boolean },
+): string[] {
   const spendLine = `€${budget.initialSpentM}M 지출, 한도 €${budget.capM}M (€${budget.excessM}M 초과, +${budget.excessPct}%)`;
+  if (options?.multiplayer && budget.ffpTier >= 1) {
+    const tier2 = budget.ffpTier === 2;
+    return [
+      spendLine,
+      `드래프트 이월금 없음, 시즌 내내 팀 케미 -${tier2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY}`,
+      describeMpFfpTransferRule(tier2 ? 2 : 1),
+      `지면 사기가 ${tier2 ? FFP_TIER2_LOSS_MORALE_EXTRA : FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 떨어짐`,
+      `시즌 점수 -${tier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT}%`,
+    ];
+  }
   if (budget.ffpTier === 2) {
     return [
       spendLine,

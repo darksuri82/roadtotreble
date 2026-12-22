@@ -52,6 +52,7 @@ import {
   createDefaultSeasonBudgetState,
   deductTransferCash,
   getWinterFfpPolicy,
+  UNCAPPED_BUDGET_M,
 } from '../engine/budgetEngine';
 import {
   createTierOpeningBudgetState,
@@ -101,6 +102,7 @@ import {
   findUserCupMatch,
 } from '../engine/cupEngine';
 import { didWorldRostersChange } from '../engine/globalPlayerUniqueness';
+import { buildSafeOpponentLiveRoster } from '../engine/opponentMatchdayRoster';
 import {
   resolveActiveBlockingModal,
   type ActiveBlockingModalKey,
@@ -109,7 +111,6 @@ import {
 import {
   ACTIVE_PLAYERS,
   buildAiClubSquad16,
-  getClubRealDepthPool,
   getLeagueById,
   getWeakestClub,
   isStoryEraClubId,
@@ -245,6 +246,7 @@ import {
   rebuildUserDeparturesFromLegacySave,
   syncUserDepartures,
 } from '../engine/userDepartureEngine';
+import { recordSeasonTransfers } from '../engine/seasonTransferLog';
 import {
   buildReleaseMessage,
   dedupeRosterPools,
@@ -296,11 +298,13 @@ import {
   computeUclNewsStep,
   createInitialNewsFeedState,
   generateRoundNewsFeed,
+  resolveNewsStakes,
 } from '../engine/newsEngine';
 import {
   appendSeasonOddsSnapshots,
   appendUclAndBallonDorOddsSnapshots,
   getUclOddsStepInfo,
+  resolveOpeningExpectedRank,
 } from '../engine/oddsEngine';
 import { ensureUpcomingTransferHints } from '../engine/transferHintEngine';
 import {
@@ -317,6 +321,7 @@ import {
   detectManagerMoments,
   findBenchedStar,
   findSquadCaptain,
+  formatNextMatchLabel,
   INBOX_QUESTION_GAP,
   pickInboxEvent,
   pickMomentEvent,
@@ -377,8 +382,10 @@ import {
 import {
   buildFormerUserPlayerRecord,
   computeSeasonMatchdayRevenue,
+  isContractNewsRound,
   isRivalClub,
   isWorthyRivalBetrayal,
+  settleExpiringContractIds,
 } from '../engine/offseasonEngine';
 import type {
   AiOffseasonTransferLog,
@@ -413,6 +420,7 @@ import {
   hydrateStoryScenarioBundle,
   loadStoryCodex,
   recordStoryCompletionInCodex,
+  rememberStoryEventIds,
   sanitizeStoryTacticId,
   STORY_ACTIVE_SAVE_KEY,
   writeStoryActiveSaveMeta,
@@ -658,6 +666,7 @@ function findNextOpponentInfo(
           opponentRank: idx === -1 ? null : idx + 1,
           isHome: fix.homeTeamId === USER_CLUB_ID,
           isLateRound: false,
+          label: `UCL 리그 페이즈 ${fix.round}R`,
         };
       }
     } else {
@@ -667,20 +676,31 @@ function findNextOpponentInfo(
           ko.fixture.homeTeamId === USER_CLUB_ID
             ? ko.fixture.awayTeamId
             : ko.fixture.homeTeamId;
+        const isHome = ko.fixture.homeTeamId === USER_CLUB_ID;
+        const isFinal = ko.tie.stage === 'final';
+        // the first leg decides nothing yet; before the second one the aggregate says who has to score
+        const leg = isFinal ? 'single' : ko.isDecider ? 'second' : 'first';
+        const lead = (ko.aggHomeBeforeMatch ?? 0) - (ko.aggAwayBeforeMatch ?? 0);
         return {
           kind: 'ucl_knockout',
           opponentName: clubsById[oppId]?.name ?? 'UCL 토너먼트 상대팀',
           // every side left in the knockout rounds is a strong one
           opponentRank: 3,
-          isHome: ko.fixture.homeTeamId === USER_CLUB_ID,
-          isLateRound: ko.tie.stage === 'sf' || ko.tie.stage === 'final',
+          isHome,
+          isLateRound: ko.tie.stage === 'sf' || isFinal,
+          isFinal,
+          leg,
+          ...(leg === 'second' ? { aggregateLead: isHome ? lead : -lead } : {}),
+          label: ko.competitionLabel,
         };
       }
     }
   }
 
-  if (season.cup?.pendingStage) {
-    const node = findUserCupMatch(season.cup, season.cup.pendingStage, USER_CLUB_ID);
+  // the cup stage this round opens is not marked as pending yet when the league match has only just ended
+  const cupStage = season.cup?.pendingStage ?? checkCupStageTrigger(season.cup, season.currentRound);
+  if (season.cup && cupStage) {
+    const node = findUserCupMatch(season.cup, cupStage, USER_CLUB_ID);
     if (node) {
       const oppId =
         node.homeTeamId === USER_CLUB_ID ? node.awayTeamId : node.homeTeamId;
@@ -691,7 +711,10 @@ function findNextOpponentInfo(
         opponentName: club?.name ?? '컵대회 상대팀',
         opponentRank: idx === -1 ? null : idx + 1,
         isHome: node.homeTeamId === USER_CLUB_ID,
-        isLateRound: season.cup.pendingStage === 'sf' || season.cup.pendingStage === 'final',
+        isLateRound: cupStage === 'sf' || cupStage === 'final',
+        isFinal: cupStage === 'final',
+        leg: 'single',
+        label: `${season.cup.meta.koreanName} ${CUP_STAGE_LABELS[cupStage]}`,
       };
     }
   }
@@ -714,6 +737,7 @@ function findNextOpponentInfo(
       opponentRank: idx === -1 ? null : idx + 1,
       isHome: nextFix.homeTeamId === USER_CLUB_ID,
       isLateRound: false,
+      label: `리그 ${nextR}R`,
     };
   }
 
@@ -768,9 +792,11 @@ function buildManagerMomentContext(params: {
     decidedOnPenalties: Boolean(match.extraTime?.penalties),
     comeback: outcome === 'W' && userGoals > oppGoals && Boolean(firstGoal && firstGoal.teamId !== USER_CLUB_ID),
     wasHome: isUserHome,
+    ...(competition !== 'league' && /(^|\s)결승/.test(match.competitionLabel ?? '') ? { wasNeutral: true } : {}),
     opponentRankGap,
     userRank: Math.max(1, userIdx + 1),
     pointsBehindLeader: Math.max(0, (table[0]?.points ?? points) - points),
+    ...(userIdx === 0 && table[1] ? { leadOverSecond: points - table[1].points } : {}),
     pointsAboveUclLine: uclRival ? points - uclRival.points : 99,
     pointsAboveDrop: dropRival ? points - dropRival.points : 99,
     winStreak: eventsState.recentWinStreak,
@@ -1359,7 +1385,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     competition,
     round,
     isShortRest = competition !== 'league',
-    teamName = season.clubs.find((c) => c.id === USER_CLUB_ID)?.name ?? '우리 팀',
+    teamName = season.clubs.find((c) => c.id === USER_CLUB_ID)?.name ?? '내 팀',
     managerName = DEFAULT_MANAGER_NAME,
     allowEventTrigger = true,
     isStoryMode = false,
@@ -1602,7 +1628,29 @@ function applyPostUserMatchConditionAndEvents(params: {
   });
 
   // v9.7 Record notable injuries & tactical counter crises for documentary season storytelling
+  // v12.91.0 the match just played counts as missed for a player who was out before it and never came on
+  // (the season story tells the matches he really sat out, not the diagnosis)
   let nextKeyInjuries = prevCrisisLog.keyInjuries;
+  const latestInjuryIdx = new Map<string, number>();
+  nextKeyInjuries.forEach((entry, idx) => latestInjuryIdx.set(entry.playerId, idx));
+  if (
+    nextKeyInjuries.some(
+      (entry, idx) =>
+        entry.actualMissed !== undefined &&
+        latestInjuryIdx.get(entry.playerId) === idx &&
+        workingConditions[entry.playerId]?.injury &&
+        minutesByPlayerId[entry.playerId] === 0,
+    )
+  ) {
+    nextKeyInjuries = nextKeyInjuries.map((entry, idx) =>
+      entry.actualMissed !== undefined &&
+      latestInjuryIdx.get(entry.playerId) === idx &&
+      workingConditions[entry.playerId]?.injury &&
+      minutesByPlayerId[entry.playerId] === 0
+        ? { ...entry, actualMissed: entry.actualMissed + 1 }
+        : entry,
+    );
+  }
   if (userCondUpdate.newInjuries.length > 0) {
     const appended = userCondUpdate.newInjuries
       .filter((a) => a.injury.initialMatches >= 2 || a.ovr >= 82)
@@ -1614,9 +1662,10 @@ function applyPostUserMatchConditionAndEvents(params: {
         ovr: a.ovr,
         severity: a.injury.severity,
         matchesMissed: a.injury.initialMatches,
+        actualMissed: 0,
       }));
     if (appended.length > 0) {
-      nextKeyInjuries = [...prevCrisisLog.keyInjuries, ...appended].slice(-8);
+      nextKeyInjuries = [...nextKeyInjuries, ...appended].slice(-8);
     }
   }
   let nextTacticalCrises = prevCrisisLog.tacticalCrises;
@@ -1823,6 +1872,8 @@ function applyPostUserMatchConditionAndEvents(params: {
       delete cleanedPrem[awakenedId];
       nextPremonitions = cleanedPrem;
     }
+    // v12.91 the sign shown before the awakening is out of date the moment he awakens (same as multiplayer)
+    nextPendingPremonitionAlerts = nextPendingPremonitionAlerts.filter((a) => a.playerId !== awakenedId);
     delete nextAwakeningProgress[awakenedId];
     if (nextFocusedIds.includes(awakenedId)) {
       nextFocusedIds = nextFocusedIds.filter((id) => id !== awakenedId);
@@ -1863,7 +1914,7 @@ function applyPostUserMatchConditionAndEvents(params: {
   // The choice is seeded by the match itself, so a reload never rerolls it.
   const phoneAvailable = !isActuallyStoryMode;
   let nextInbox: ManagerInboxState | undefined = phoneAvailable
-    ? tickInbox(season.managerInbox ?? createInboxState(), totalUserMatchesPlayed)
+    ? tickInbox(season.managerInbox ?? createInboxState(), totalUserMatchesPlayed, mergedConditions)
     : undefined;
   if (allowEventTrigger && !nextEventsState.activeEvent) {
     const momentContext = buildManagerMomentContext({
@@ -1902,12 +1953,20 @@ function applyPostUserMatchConditionAndEvents(params: {
       matchesSincePopup: nextEventsState.matchesSinceLastEvent,
       popupsThisSeason: nextEventsState.popupsThisSeason ?? 0,
       matchesSinceQuestion: nextInbox?.matchesSinceQuestion ?? 0,
-      isFinalRound: competition === 'league' && matchRound >= season.totalRounds,
+      // no match ahead: the competition is over for the club, and every text about what comes next is void
+      isFinalRound: (competition === 'league' && matchRound >= season.totalRounds) || momentContext.next === null,
       phoneAvailable,
     });
     const scene =
       route === 'popup'
-        ? pickMomentEvent({ moments, context: momentContext, view: squadView, usedEventIds, seed: eventSeed })
+        ? pickMomentEvent({
+            moments,
+            context: momentContext,
+            view: squadView,
+            usedEventIds,
+            seenBeforeIds: nextEventsState.seenBeforeIds,
+            seed: eventSeed,
+          })
         : null;
     if (scene) {
       nextEventsState = {
@@ -1917,6 +1976,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         popupsThisSeason: (nextEventsState.popupsThisSeason ?? 0) + 1,
         activeEvent: assembleManagerEvent({
           template: scene.template,
+          variantId: scene.variantId,
           targetPlayer: scene.target,
           streak: scene.streak,
           starters,
@@ -1925,8 +1985,9 @@ function applyPostUserMatchConditionAndEvents(params: {
           teamName,
           managerName,
           nextOpponentName: momentContext.next?.opponentName,
+          nextMatchLabel: formatNextMatchLabel(momentContext.next),
           userRank: momentContext.userRank,
-          isCupOrUclNext: momentContext.next?.kind === 'cup' || momentContext.next?.kind === 'ucl_knockout',
+          isCupOrUclNext: momentContext.next?.kind === 'ucl_knockout' || momentContext.next?.isLateRound === true,
           lastMatch: userMatchResult,
           lastMatchOpponentName: lastOppClub?.name,
           lastMatchWasUserHome: isUserHome,
@@ -1938,6 +1999,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         context: momentContext,
         view: squadView,
         usedEventIds,
+        seenBeforeIds: nextEventsState.seenBeforeIds,
         seed: eventSeed,
         commercial: {
           sentThisSeason: nextCommercialCount,
@@ -1951,6 +2013,7 @@ function applyPostUserMatchConditionAndEvents(params: {
       if (text) {
         nextInbox = addInboxQuestion(nextInbox, {
           template: text.template,
+          variantId: text.variantId,
           target: text.target,
           streak: text.streak,
           opponentName: momentContext.next?.opponentName ?? '다음 상대',
@@ -2109,15 +2172,22 @@ function applyPostUserMatchConditionAndEvents(params: {
 
   // v12.15.0: Decrement active POTM hot streaks by 1 match, then evaluate 6-round Monthly POTM/MOTM (solo career/dynasty)
   const extraNewsCues: import('../types/game').RecentMarketNewsCue[] = [];
+  // v12.91.0: the news shows the player's own position and OVR (it used to print 85 for everyone)
+  const findNamedPlayer = (playerId: string): Player | undefined =>
+    fullSquad.find((p) => p.id === playerId) ??
+    Object.values(season.aiRosters)
+      .flat()
+      .find((p) => p.id === playerId);
   if (userMatchResult.spotlightOutcomeNote) {
+    const spotlightMom = findNamedPlayer(userMatchResult.momPlayerId);
     extraNewsCues.push({
       id: `spotlight-${competition}-r${matchRound}-${lastOppId}`,
       kind: 'big_match_spotlight',
       round: matchRound,
       playerId: userMatchResult.momPlayerId,
       playerName: userMatchResult.momPlayerName,
-      position: 'FW',
-      ovr: 85,
+      position: spotlightMom?.position ?? 'MF',
+      ovr: spotlightMom?.ovr ?? 0,
       clubName: lastOppClub?.name,
       reason: userMatchResult.spotlightOutcomeNote,
     });
@@ -2152,7 +2222,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         playerId: potm.playerId,
         playerName: potm.playerName,
         position: potm.position,
-        ovr: 85,
+        ovr: findNamedPlayer(potm.playerId)?.ovr ?? 0,
         clubName: potm.teamName,
         reason: `${awardRes.award.monthLabel}: ${potm.playerName}(${potm.teamName}) ${potmStatSummary}`,
       });
@@ -2170,7 +2240,7 @@ function applyPostUserMatchConditionAndEvents(params: {
           playerId: `motm-${motm.teamId}`,
           playerName: motm.managerName,
           position: 'MF',
-          ovr: 88,
+          ovr: 0, // a manager has none
           clubName: motm.teamName,
           reason: `${awardRes.award.monthLabel}: ${motm.intervalWins}승 ${motm.intervalDraws}무 ${motm.intervalLosses}패 (승점 ${motm.intervalPoints} · 득실 ${motm.intervalGoalDiff >= 0 ? `+${motm.intervalGoalDiff}` : motm.intervalGoalDiff})`,
         });
@@ -2383,6 +2453,17 @@ function resolveSkipMatchTactic(
     staffCoachId: season.staffCoach?.hiredCoachId ?? null,
     managerTraitId,
   });
+}
+
+/**
+ * v12.91 a skipped match the assistant varied says so on its result: the default tactic it moved away from
+ * is written on the last match (an explicit next-match tactic is the player's own pick, never a variation).
+ */
+function noteCoachVariation(before: SeasonState, after: SeasonState, played: TacticId): SeasonState {
+  const last = after.lastUserMatch;
+  if (!last || last === before.lastUserMatch) return after;
+  if (before.nextMatchTactic || played === before.defaultTactic) return after;
+  return { ...after, lastUserMatch: { ...last, coachVariedFrom: before.defaultTactic } };
 }
 
 function simulateFullSingleRound(
@@ -3025,6 +3106,7 @@ function computeSeasonScoreFromState(state: GameState): SeasonState['seasonScore
       : undefined;
 
   return computeSeasonScore({
+    isStoryMode: Boolean(state.storyMode),
     leaguePoints: userRow?.points ?? 0,
     leaguePlayed: played,
     leagueGoalDifference: userRow?.goalDifference ?? 0,
@@ -3625,7 +3707,11 @@ type GameAction =
       type: 'SET_STORY_MANAGER_TRAIT';
       payload: { traitId: ManagerTraitId };
     }
-  | { type: 'START_STORY_SEASON'; payload: { bundle: StoryScenarioDataBundle } }
+  | {
+      type: 'START_STORY_SEASON';
+      /** `seenEventIds`: manager events met in earlier scenarios */
+      payload: { bundle: StoryScenarioDataBundle; seenEventIds?: readonly string[] };
+    }
   | { type: 'RESUME_STORY_SAVE'; payload: { savedState: GameState } }
   | { type: 'EXIT_STORY_TO_TITLE' }
   | { type: 'MARK_STORY_CODEX_RECORDED' }
@@ -3789,59 +3875,6 @@ function buildUserExclusionSets(
     ...(departedPlayerIds ?? []),
   ]);
   return { ownedIds, excludeIds };
-}
-
-function buildSafeOpponentLiveRoster(params: {
-  club: Club | undefined;
-  baseRoster: Player[];
-  conditionMap: PlayerConditionMap | undefined;
-  ownedIds: Set<string>;
-  excludeIds: Set<string>;
-  includeBench?: boolean;
-}): Player[] {
-  const {
-    club,
-    baseRoster,
-    conditionMap,
-    ownedIds,
-    excludeIds,
-    includeBench = false,
-  } = params;
-  if (!club) {
-    return baseRoster.filter((p) => !ownedIds.has(p.id));
-  }
-  const prep = prepareAiClubLineupForMatch({
-    club,
-    baseRoster,
-    conditionMap,
-    excludeIds,
-    ownedIds,
-  });
-  const starters = prep.effectiveStarters;
-  if (!includeBench) return starters;
-
-  const starterIds = new Set(starters.map((p) => p.id));
-  const extraBenchFromBase = baseRoster
-    .slice(11)
-    .filter(
-      (p) =>
-        !ownedIds.has(p.id) &&
-        !starterIds.has(p.id) &&
-        !isPlayerUnavailable(conditionMap?.[p.id]),
-    );
-  const benchExclude = new Set<string>([
-    ...excludeIds,
-    ...starterIds,
-    ...extraBenchFromBase.map((p) => p.id),
-  ]);
-  const needed = Math.max(0, 5 - extraBenchFromBase.length);
-  const depthBench =
-    needed > 0
-      ? getClubRealDepthPool(club.name, benchExclude)
-          .filter((p) => !isPlayerUnavailable(conditionMap?.[p.id]))
-          .slice(0, needed)
-      : [];
-  return [...starters, ...extraBenchFromBase, ...depthBench];
 }
 
 /**
@@ -8432,12 +8465,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
         return {
           ...state,
-          season: postCond
-            ? mergePostMatchUpdatesToSeason(interimSeason, postCond)
-            : {
-                ...interimSeason,
-                playerConditions: workingConditions,
-              },
+          season: noteCoachVariation(
+            state.season,
+            postCond
+              ? mergePostMatchUpdatesToSeason(interimSeason, postCond)
+              : {
+                  ...interimSeason,
+                  playerConditions: workingConditions,
+                },
+            activeTactic,
+          ),
         };
       }
 
@@ -8465,7 +8502,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return {
           ...state,
           season: {
-            ...nextSeason,
+            ...noteCoachVariation(state.season, nextSeason, activeTactic),
             nextMatchTactic: null,
             nextMatchGambit: null,
           },
@@ -8496,6 +8533,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamStyle: state.teamStyle,
         },
       );
+
+      nextSeason = noteCoachVariation(state.season, nextSeason, activeTactic);
 
       nextSeason = syncCupAfterRound({
         season: nextSeason,
@@ -8662,6 +8701,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         playerTactics: state.playerTactics,
         teamStyle: state.teamStyle,
       });
+
+      nextSeason = noteCoachVariation(state.season, nextSeason, skipTactic);
 
       const trigger = checkTransferWindowTrigger(
         nextSeason.currentRound,
@@ -9883,7 +9924,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 probability: 0,
                 marketValueM: 0,
                 message:
-                  '우리 팀에 최소 1명의 골키퍼(GK)를 남겨야 하므로 이 제안을 수락할 수 없습니다.',
+                  '골키퍼가 한 명은 남아야 해서 이 제안은 받을 수 없습니다.',
               },
             },
           },
@@ -10013,7 +10054,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `[NFS] ${targetPlayer.name} 영입 불가. ${nfsReason}`,
+              lastActionMessage: `[판매 불가] ${targetPlayer.name}. ${nfsReason}`,
             },
           },
         };
@@ -10453,7 +10494,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             transferMarket: {
               ...tm,
               winterMegaOffer: { ...mega, status: 'rejected' },
-              lastActionMessage: `${mega.buyingClub.name}의 ${mega.player.name} 오퍼(€${mega.offerCashM}M)를 거절했습니다.`,
+              lastActionMessage: `${mega.buyingClub.name}의 ${mega.player.name} 영입 제안(€${mega.offerCashM}M)을 거절했습니다.`,
             },
           },
         };
@@ -10472,7 +10513,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '오퍼를 받지 못했습니다. 명단 인원을 확인해 주세요.',
+              lastActionMessage: res.error ?? '제안을 받아들이지 못했습니다. 명단 인원을 확인해 주세요.',
             },
           },
         };
@@ -10505,7 +10546,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...res.state.season.transferMarket,
             winterMegaOffer: { ...mega, status: 'accepted' },
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
-            lastActionMessage: `오퍼 수락: ${sold.name} → ${mega.buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
+            lastActionMessage: `제안 수락: ${sold.name} → ${mega.buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
           },
         },
       };
@@ -10982,6 +11023,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             hiredCoachId: action.payload.coachId,
             pendingSelection: false,
             completed: true,
+            hiredRound: Math.max(1, state.season.currentRound),
           },
         },
       };
@@ -12746,7 +12788,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const s = state.season;
       const isUcl =
         (state.phase === 'ucl' || (state.phase === 'season_end' && Boolean(s.ucl?.completed))) &&
-        Boolean(s.ucl);
+        Boolean(s.ucl) &&
+        // v12.91.0: a Champions League without us is not our round (it was reported as one)
+        s.ucl?.userParticipated !== false;
       const roundNum = isUcl ? computeUclNewsStep(s.ucl) : s.currentRound;
       if (roundNum <= 0) return state;
       const comp: 'league' | 'cup' | 'ucl' = isUcl ? 'ucl' : 'league';
@@ -12768,6 +12812,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         : s.lastUserMatch?.competition === 'cup'
           ? s.userMatchHistory[s.userMatchHistory.length - 1] ?? null
           : s.lastUserMatch;
+      // v12.91.0: the tactic and formation the match was played with, not the ones picked for the next one
+      const ourSide = contextMatch
+        ? contextMatch.homeTeamId === USER_CLUB_ID
+          ? { tactic: contextMatch.homeTactic, formation: contextMatch.homeFormation }
+          : { tactic: contextMatch.awayTactic, formation: contextMatch.awayFormation }
+        : null;
+      const stakes = resolveNewsStakes({ season: s, seasonSnapshots: state.dynasty?.seasonSnapshots });
       const liveMatchday = computeSeasonMatchdayRevenue({
         leagueMatches: s.userMatchHistory ?? [],
         cupMatches: s.userCupMatchHistory ?? [],
@@ -12792,8 +12843,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         leagueId: s.leagueId,
         userClubName: state.userClub.name,
         userClubPrimaryColor: state.userClub.primaryColor,
-        formation: state.formation,
-        activeTactic: s.nextMatchTactic ?? s.defaultTactic,
+        formation: ourSide?.formation ?? state.formation,
+        activeTactic: ourSide?.tactic ?? s.nextMatchTactic ?? s.defaultTactic,
         starters: state.starters,
         bench: state.bench,
         clubs: isUcl && s.ucl ? s.ucl.clubs : s.clubs,
@@ -12826,6 +12877,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         academyGrowthEvents: s.academyGrowthEvents ?? [],
         recentMarketNewsCues: s.recentMarketNewsCues ?? [],
         faDramaShockHints: s.faDramaShockHints ?? [],
+        expiringContractIds: s.expiringContractIds,
+        injuredInLastMatch: contextMatch
+          ? Object.entries(s.playerConditions ?? {})
+              .filter(
+                ([, c]) =>
+                  c.injury?.occurredRound === contextMatch.round &&
+                  (c.injury.occurredCompetition ?? 'league') === (contextMatch.competition ?? 'league'),
+              )
+              .map(([id]) => id)
+          : [],
+        ...stakes,
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
@@ -12941,12 +13003,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       // Story Mode uses era cash budget with zero FFP penalties
       const storyBudgetState = {
         ...createDefaultSeasonBudgetState(),
-        capM: 9999,
+        capM: UNCAPPED_BUDGET_M,
         initialSpentM: 0,
         excessM: 0,
         excessPct: 0,
         ffpTier: 0 as const,
         transferCashM: meta.cashBudgetM,
+        openingCashM: meta.cashBudgetM,
         chemPenalty: 0,
         window1MaxAttempts: 3,
         window2MaxAttempts: 3,
@@ -13068,7 +13131,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         faDramaShockHints: [],
         youthMatchGrowthEvents: [],
         playerConditions: {},
-        managerEvents: createDefaultManagerEventsState(),
+        managerEvents: {
+          ...createDefaultManagerEventsState(),
+          ...(action.payload.seenEventIds?.length ? { seenBeforeIds: [...action.payload.seenEventIds] } : {}),
+        },
         pendingInjuryAlerts: [],
         budgetState: storyBudgetState,
         pendingFfpOpeningNotice: false,
@@ -13358,6 +13424,16 @@ function attachPostMatchModalNotices(
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
+  const cashAfterActionM = next.season?.budgetState?.transferCashM;
+  // Pre-season signings are ordinary squad players once the league kicks off
+  if (
+    next.season &&
+    next.season.currentRound > 0 &&
+    state.season?.currentRound === 0 &&
+    next.season.acquiredInCurrentWindowIds?.length
+  ) {
+    next = { ...next, season: { ...next.season, acquiredInCurrentWindowIds: [] } };
+  }
   // Phase 2 & 3 Sync: Round-advance hooks for odds history, pre-seeded transfer hints, midseason academy growth, and 5~6R Always-On FA rotation
   if (
     next.season &&
@@ -13400,10 +13476,24 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         bench: next.bench,
         storyMode: next.storyMode,
       });
+      // v12.91.0: whose contracts run out this summer is settled once, before the papers write about it
+      const nextExpiringIds =
+        next.season.expiringContractIds ??
+        (!next.storyMode &&
+        (next.season.seasonNumber ?? 1) < 3 &&
+        isContractNewsRound(next.season.currentRound, next.season.totalRounds)
+          ? settleExpiringContractIds({
+              season: next.season,
+              starters: next.starters,
+              bench: next.bench,
+              youthGraduateIds: next.dynasty?.youthGraduateIds,
+            })
+          : undefined);
       next = {
         ...next,
         season: {
           ...next.season,
+          ...(nextExpiringIds ? { expiringContractIds: nextExpiringIds } : {}),
           pendingKickoffBriefing: false,
           titleOddsHistory: nextOdds.titleOddsHistory,
           mvpOddsHistory: nextOdds.mvpOddsHistory,
@@ -13544,6 +13634,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // v12.89: whoever left the squad in this action stays out of the user's free-agent market
     next = settleQuarantinedFreeAgents(dedupeRosterPools(syncUserDepartures(state, next)));
   }
+  next = recordSeasonTransfers(state, next, action, cashAfterActionM);
   if (next.season?.awakenedPlayers) {
     const syncedStarters = applyAwakenedPlayersToSlots(
       next.starters,
@@ -13886,6 +13977,35 @@ function hydratePlayerFromCatalog(
     return { ...player, attrs: getPlayerAttributes(player) };
   }
   return player;
+}
+
+/**
+ * v12.91.0: what only the user's own copy of a player knows: how and when he joined, whose loan he is on and his
+ * role training. The catalog copy has none of it, so a page refresh used to turn a loan into a free permanent
+ * signing and to forget where every signing came from.
+ */
+function keepSquadOnlyFields(saved: Player, hydrated: Player): Player {
+  const unlocked = (saved.roleDev?.unlockedPlaystyles ?? []).filter(
+    (ps) => !hydrated.playstyles.includes(ps),
+  );
+  const kept: Partial<Player> = {
+    ...(saved.acquiredVia !== undefined ? { acquiredVia: saved.acquiredVia } : {}),
+    ...(saved.acquiredSeasonNumber !== undefined
+      ? { acquiredSeasonNumber: saved.acquiredSeasonNumber }
+      : {}),
+    ...(saved.isLoanedIn
+      ? {
+          isLoanedIn: true,
+          loanOriginClubId: saved.loanOriginClubId,
+          loanOriginClubName: saved.loanOriginClubName,
+          loanOriginLeagueId: saved.loanOriginLeagueId,
+          loanFeeM: saved.loanFeeM,
+        }
+      : {}),
+    ...(saved.roleDev ? { roleDev: saved.roleDev } : {}),
+    ...(unlocked.length > 0 ? { playstyles: [...hydrated.playstyles, ...unlocked] } : {}),
+  };
+  return Object.keys(kept).length > 0 ? { ...hydrated, ...kept } : hydrated;
 }
 
 function compactRosterMapForStorage(
@@ -15151,8 +15271,14 @@ export function loadSavedGameState(): GameState {
         if (!slot) return null;
         const p = dropForeignAwakeningFromUserPlayer(slot);
         if (p !== slot) foreignAwakeningIds.add(slot.id);
-        const hydrated = hydratePlayerFromCatalog(p, preserveDynastyDeltas);
-        if (!hydrated || seenSquadIds.has(hydrated.id)) return null;
+        // v12.91.0: what role training added this season is on his own copy only, in season 1 as well
+        const keepOwnStats =
+          preserveDynastyDeltas ||
+          (p.roleDev?.careerStatGains ?? 0) > 0 ||
+          (p.roleDev?.seasonOvrGain ?? 0) > 0;
+        const fromCatalog = hydratePlayerFromCatalog(p, keepOwnStats);
+        if (!fromCatalog || seenSquadIds.has(fromCatalog.id)) return null;
+        const hydrated = keepSquadOnlyFields(p, fromCatalog);
         seenSquadIds.add(hydrated.id);
         const mapRec =
           p.awakeningSpent || isForeignAwakeningRecord(rawAwakenedMap[hydrated.id])
@@ -15165,7 +15291,7 @@ export function loadSavedGameState(): GameState {
           ? CANONICAL_PLAYERS_BY_ID.get(hydrated.id)
           : undefined;
         const awakeningBaseline =
-          preserveDynastyDeltas && p.awakening && typeof rawRec?.originalOvr === 'number'
+          keepOwnStats && p.awakening && typeof rawRec?.originalOvr === 'number'
             ? { ovr: rawRec.originalOvr, isLegend: hydrated.isLegend }
             : (canonicalBase ?? hydrated);
         if (!rawRec || !isValidAwakeningRecord(awakeningBaseline, rawRec)) {
@@ -15186,7 +15312,7 @@ export function loadSavedGameState(): GameState {
         const applyOrPreserveAwakening = (target: Player): Player => {
           // If dynasty evolution was preserved on a player that already had awakening baked in,
           // keep the evolved stats (e.g. post-awakening offseason growth) and only stamp `awakening`.
-          if (preserveDynastyDeltas && target.awakening) {
+          if (keepOwnStats && target.awakening) {
             return stampAwakeningGrowthLog({ ...target, awakening: rec }, loadSeasonNumber);
           }
           return stampAwakeningGrowthLog(applyAwakeningToPlayer(target, rec), loadSeasonNumber);
@@ -15643,6 +15769,7 @@ export function loadSavedGameState(): GameState {
 export interface CareerSaveSummary {
   phase: GamePhase;
   clubName: string;
+  /** the season being played; in the offseason the one being prepared */
   seasonNumber: number;
   round: number | null;
   totalRounds: number | null;
@@ -15661,7 +15788,10 @@ export function readCareerSaveSummary(): CareerSaveSummary | null {
     }
     const season = parsed.season ?? null;
     const seasonNumber = Number(
-      parsed.dynasty?.currentSeasonNumber ?? season?.seasonNumber ?? 1,
+      (parsed.phase === 'offseason' ? parsed.dynasty?.offseason?.targetSeasonNumber : null) ??
+        parsed.dynasty?.currentSeasonNumber ??
+        season?.seasonNumber ??
+        1,
     );
     return {
       phase: parsed.phase,
@@ -16308,7 +16438,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           cutoffScore: null,
           totalCount: 0,
           prunedCount: 0,
-          error: '이미 제출 중입니다.',
+          error: '이미 올리는 중입니다.',
         };
       }
       inFlightGlobalSubmitRef.current.add(effectiveRunId);
@@ -16459,10 +16589,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       tradeHistory: state.season.transferMarket?.tradeHistory ?? [],
       storyCrisisLog: state.season.storyCrisisLog ?? null,
       managerSynergyCount,
-      seasonNumber: (state.season.seasonNumber ??
-        state.dynasty?.currentSeasonNumber ??
-        1) as 1 | 2 | 3,
-      isTitleDefense: Boolean(state.season.defendingChampionLeague),
+      // Story mode is a single campaign: no "첫 시즌", "세 시즌", "다음 시즌"
+      seasonNumber: state.storyMode
+        ? undefined
+        : ((state.season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as 1 | 2 | 3),
+      isTitleDefense: !state.storyMode && Boolean(state.season.defendingChampionLeague),
+      openingExpectedRank: resolveOpeningExpectedRank(state.season.titleOddsHistory),
+      coachHiredRound: state.season.staffCoach?.hiredRound,
     });
 
     const updated = archiveSeasonToHallOfFame({
@@ -16659,7 +16792,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const newsSeasonNum = state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
   const newsIsUcl =
     (state.phase === 'ucl' || (state.phase === 'season_end' && Boolean(state.season?.ucl?.completed))) &&
-    Boolean(state.season?.ucl);
+    Boolean(state.season?.ucl) &&
+    state.season?.ucl?.userParticipated !== false;
   const newsRound = newsIsUcl
     ? computeUclNewsStep(state.season?.ucl)
     : (state.season?.currentRound ?? 0);
@@ -16672,10 +16806,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // v11.3.0/v11.4.2: also cover final league round and completed UCL final on season_end screen
     const isLeagueFinalRoundEnd =
       state.phase === 'season_end' &&
-      !state.season.ucl &&
+      !newsIsUcl &&
       newsRound >= state.season.totalRounds;
     const isUclFinalEnd =
-      state.phase === 'season_end' && Boolean(state.season.ucl?.completed);
+      state.phase === 'season_end' && newsIsUcl;
     if (
       state.phase !== 'season' &&
       state.phase !== 'ucl' &&
@@ -16708,6 +16842,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       bench: state.bench,
     });
   }, [state.storyMode, state.season, state.starters, state.bench]);
+
+  // Scenarios share one memory of manager events, also when a run is left half way
+  const storyEventIds = state.storyMode ? state.season?.managerEvents?.usedEventIds : undefined;
+  useEffect(() => {
+    if (storyEventIds && storyEventIds.length > 0) rememberStoryEventIds(storyEventIds);
+  }, [storyEventIds]);
 
   // Report anonymous Story Mode start count once per unique runId (completely isolated from global_hof_rankings)
   const storyStartScenarioId = state.storyMode?.scenarioId ?? null;
@@ -16793,7 +16933,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const bundle = activeStoryBundleRef.current;
     if (!bundle) return;
     setStoryLastNewBest(false);
-    dispatch({ type: 'START_STORY_SEASON', payload: { bundle } });
+    dispatch({ type: 'START_STORY_SEASON', payload: { bundle, seenEventIds: loadStoryCodex().seenEventIds } });
   }, []);
 
   const resumeStorySave = useCallback((): boolean => {

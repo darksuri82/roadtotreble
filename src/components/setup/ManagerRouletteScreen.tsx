@@ -13,6 +13,7 @@ import {
   MANAGER_TRAITS,
   type ManagerTraitCategory,
 } from '../../data/managerTraits';
+import { formatFormationShort } from '../../data/formations';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
@@ -153,7 +154,7 @@ export function ManagerRouletteScreen() {
             구단과 포메이션
           </button>
           <span className="hud-chip px-2 py-1 text-[11px]">
-            {state.formation} · {TACTICS[state.defaultTactic].shortName}
+            {formatFormationShort(state.formation)} · {TACTICS[state.defaultTactic].shortName}
           </span>
         </div>
 
@@ -226,6 +227,7 @@ export function ManagerRouletteScreen() {
                 `전술형 ${builderCount}종은 맞는 선발이 목표 인원에 가까울수록 팀이 강해집니다. 목표는 ${getPhilosophyTargetSummary('builder')}입니다. ★추천 전술을 쓰면 더 오릅니다.`,
                 `스페셜리스트 ${specialistCount}종은 하프타임, 교체, 빅매치, 세트피스처럼 정해진 상황에서 강해집니다.`,
                 '★ 감독 궁합이 맞는 선수는 OVR이 1 오릅니다. 인접 시너지와 합치면 최대 4입니다.',
+                'ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.',
               ]}
             />
           </div>

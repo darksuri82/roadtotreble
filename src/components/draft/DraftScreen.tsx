@@ -322,7 +322,7 @@ export function DraftScreen() {
                     key={ps}
                     className="hud-chip border-amber-400/35 bg-amber-500/12 text-amber-200"
                   >
-                    {PLAYSTYLES[ps]?.name ?? ps}
+                    {PLAYSTYLES[ps]?.shortName ?? ps}
                   </span>
                 ))}
                 {activeTrait.id === 'galactico_manager' && (

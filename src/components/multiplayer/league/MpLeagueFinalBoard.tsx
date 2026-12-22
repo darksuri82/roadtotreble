@@ -237,12 +237,12 @@ function FriendRankCard({
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-extrabold text-white">
+              <span className="min-w-0 break-keep text-sm font-extrabold leading-tight text-white">
                 {human?.nickname ?? '감독'}
               </span>
               {isMe && (
-                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black leading-none text-emerald-300">
-                  MY
+                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black leading-none text-emerald-300 whitespace-nowrap">
+                  내 팀
                 </span>
               )}
               <span className="shrink-0 rounded border border-amber-400/40 bg-amber-400/15 px-1.5 py-px font-mono text-[10px] font-black text-amber-300">
@@ -268,12 +268,12 @@ function FriendRankCard({
               )}
               {wonUcl && <PixelTrophySvg variant="ucl" size={16} />}
             </div>
-            <div className="truncate text-[11px] font-semibold text-slate-400">
+            <div className="break-keep text-[11px] font-semibold leading-tight text-slate-400">
               {human?.profile.name ?? row.clubId}
             </div>
           </div>
           <div className="shrink-0 text-right tabular-nums">
-            <div className="text-[10px] font-bold text-slate-500">최종 합계</div>
+            <div className="text-[10px] font-bold text-slate-500">최종 합산</div>
             <div
               className={`font-display text-xl sm:text-2xl font-black leading-none ${
                 first ? 'text-amber-300' : 'text-white'
@@ -318,7 +318,7 @@ function FriendRankCard({
                   p.highlight && p.value > 0 ? 'border-amber-400/40 bg-amber-500/10' : 'border-line bg-canvas'
                 }`}
               >
-                <div className="text-[10px] text-slate-400 truncate">{p.label}</div>
+                <div className="break-keep text-[10px] leading-tight text-slate-400">{p.label}</div>
                 <div
                   className={`mt-0.5 font-mono text-xs font-black ${
                     p.highlight && p.value > 0 ? 'text-amber-300' : p.value > 0 ? 'text-emerald-300' : 'text-slate-500'
@@ -586,7 +586,7 @@ export function MpLeagueFinalBoard({
                 label={winnerHuman.profile.shortName}
                 size={52}
               />
-              <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-raised">
+              <div className="hidden h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-raised sm:flex">
                 <PixelManagerAvatar
                   avatar={winnerHuman.avatar}
                   clubPrimaryColor={winnerHuman.profile.primaryColor}
@@ -598,10 +598,10 @@ export function MpLeagueFinalBoard({
                 <div className="font-display text-2xl font-bold text-amber-300">
                   {winnerRow.total.toLocaleString()}
                 </div>
-                <div className="truncate text-xs font-bold text-white">
+                <div className="break-keep text-xs font-bold leading-tight text-white">
                   {winnerHuman.profile.name}
                 </div>
-                <div className="truncate text-[11px] text-slate-400">
+                <div className="mt-0.5 break-keep text-[11px] leading-tight text-slate-400">
                   {winnerHuman.nickname} · 등급 {winnerRow.seasonScore.grade}
                 </div>
               </div>
@@ -785,7 +785,7 @@ export function MpLeagueFinalBoard({
                               {cand.rank}
                             </span>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <PlayerNameButton
                                   onClick={() => openPlayerByStats(cand.stats)}
                                   className="font-bold text-white"
@@ -803,7 +803,7 @@ export function MpLeagueFinalBoard({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-slate-400 truncate">
+                              <div className="mt-0.5 break-keep text-[11px] leading-snug text-slate-400">
                                 {cand.reason}
                               </div>
                             </div>
@@ -826,9 +826,9 @@ export function MpLeagueFinalBoard({
               <div className="lg:col-span-6">
                 <div className="mx-auto max-w-[460px]">
                   <MpBestXiPitchCard
-                    title="FIFA 월드베스트 XI (4-3-3)"
+                    title="FIFA 월드 베스트 11 (4-3-3)"
                     entries={globalAwards.worldBestXi}
-                    accentLabel={`우리 팀 ${globalAwards.worldBestXi.filter((x) => myClubId && x.stats.teamId === myClubId).length}명`}
+                    accentLabel={`내 팀 ${globalAwards.worldBestXi.filter((x) => myClubId && x.stats.teamId === myClubId).length}명`}
                     own={own}
                     onSelectPlayer={openPlayerByStats}
                   />
@@ -866,7 +866,7 @@ export function MpLeagueFinalBoard({
                       <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-slate-500">
                         {item.rank}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-300">
+                      <span className="min-w-0 flex-1 break-keep text-xs font-bold leading-tight text-slate-300">
                         {item.name}
                       </span>
                       <span className="shrink-0 font-mono text-xs font-bold text-slate-300 tabular-nums">
@@ -899,12 +899,12 @@ export function MpLeagueFinalBoard({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-extrabold text-white">
+                        <span className="min-w-0 break-keep text-xs font-extrabold leading-tight text-white">
                           {human?.nickname ?? '감독'} ({human?.profile.name ?? ''})
                         </span>
                         {isMe && (
-                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black text-emerald-300">
-                            MY
+                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -1156,8 +1156,8 @@ export function MpLeagueFinalBoard({
                   />
                   {h.nickname}
                   {h.clubId === myClubId && (
-                    <span className="rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black text-emerald-300">
-                      MY
+                    <span className="rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                      내 팀
                     </span>
                   )}
                 </button>
@@ -1201,8 +1201,8 @@ export function MpLeagueFinalBoard({
                 milestoneLabel="모든 대회가 끝난 뒤의 스쿼드"
                 staffCoachId={hMeta?.staffCoach?.hiredCoachId ?? null}
                 budgetState={hMeta?.budget ?? null}
-                cupResultLabel={wonCp ? '우승' : cup ? '참가' : null}
-                uclResultLabel={wonUc ? '우승' : ucl ? '참가' : null}
+                cupResultLabel={cup ? (fRow?.cupLabel ?? null) : null}
+                uclResultLabel={ucl ? (fRow?.uclLabel ?? null) : null}
                 seasonScore={
                   fRow
                     ? {

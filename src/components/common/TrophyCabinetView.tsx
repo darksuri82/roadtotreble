@@ -162,8 +162,9 @@ export function TrophyCabinetView({
 
   return (
     <div className="space-y-3 break-keep">
-      {/* High-Visibility Top Summary Banner + Season Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-amber-400/35 bg-panel px-3.5 py-2.5">
+      {/* Count + season filter: an empty cabinet says so once, below the shelves */}
+      {items.length > 0 && (
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
             <div className="hud-title hud-title--gold text-xs sm:text-sm text-amber-100 truncate">
@@ -173,13 +174,14 @@ export function TrophyCabinetView({
               </span>
             </div>
             {filteredItems.length > 0 && (
-              <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
+              <div className="mt-0.5 text-[11px] text-slate-400 break-keep">
                 트로피를 누르면 수상 기록이 나옵니다
               </div>
             )}
           </div>
         </div>
 
+        {availableSeasons.length > 1 && (
         <div className="inline-flex items-center gap-0.5 rounded-lg border border-amber-500/30 bg-canvas p-0.5 text-[10.5px]">
           <button
             type="button"
@@ -205,15 +207,17 @@ export function TrophyCabinetView({
                     : 'text-slate-400 hover:text-amber-100'
                 }`}
               >
-                시즌 {sn} ({cnt})
+                시즌 {sn}{cnt > 0 ? ` (${cnt})` : ''}
               </button>
             );
           })}
         </div>
+        )}
       </div>
+      )}
 
       {/* ═══ HIGH-CONTRAST GOLDEN-FRAMED PIXEL-ART CLUB DISPLAY CABINET ═══ */}
-      <div className="relative overflow-hidden rounded-lg border border-amber-400/45 bg-gradient-to-b from-[#16110e] via-panel to-canvas shadow-[inset_0_1px_0_rgba(253,224,71,0.28),0_16px_40px_rgba(0,0,0,0.68)]">
+      <div className="relative overflow-hidden rounded-lg border border-line bg-gradient-to-b from-[#16110e] via-panel to-canvas">
         {/* Top Native 1px Mahogany & Brass Cornice + Sculpted Ceiling Pixel Spotlights */}
         <div className="relative h-8 w-full border-b border-amber-500/45 bg-[#1b120c]">
           <svg
@@ -282,16 +286,16 @@ export function TrophyCabinetView({
           {/* ─── UPPER SHELF: MAJOR CLUB TROPHIES (League · Cup · UCL) ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-amber-300">
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
                 우승 트로피
               </span>
-              <span className="text-[10px] font-bold text-amber-200/75 tabular-nums">
-                {clubCount}개
-              </span>
+              {clubCount > 0 && (
+                <span className="text-[11px] font-bold text-amber-200/75 tabular-nums">{clubCount}개</span>
+              )}
             </div>
 
-            <div className="relative rounded-lg border border-amber-500/30 bg-gradient-to-b from-[#0d131d] via-[#101621] to-[#17120d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
+            <div className="relative rounded-lg bg-gradient-to-b from-[#0d131d] via-[#101621] to-[#17120d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
               {/* Restrained Volumetric Golden & UCL Spotlight Cones */}
               <div
                 className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.22),transparent_60%)]"
@@ -393,13 +397,11 @@ export function TrophyCabinetView({
                         >
                           {slot.label}
                         </div>
-                        <div
-                          className={`text-[10px] font-bold truncate ${
-                            hasEarned ? 'text-amber-300/90' : 'text-slate-600'
-                          }`}
-                        >
-                          {latest ? `시즌 ${latest.seasonNumber}` : '없음'}
-                        </div>
+                        {latest && (
+                          <div className="truncate text-[11px] font-bold text-amber-300/90">
+                            시즌 {latest.seasonNumber}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -437,16 +439,16 @@ export function TrophyCabinetView({
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-sky-300">
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-300">
                 <Award className="w-3.5 h-3.5 text-sky-400" />
-                우리 팀 개인상
+                개인상
               </span>
-              <span className="text-[10px] font-bold text-sky-200/75 tabular-nums">
-                {indCount}개
-              </span>
+              {indCount > 0 && (
+                <span className="text-[11px] font-bold text-sky-200/75 tabular-nums">{indCount}개</span>
+              )}
             </div>
 
-            <div className="relative rounded-lg border border-amber-500/25 bg-gradient-to-b from-[#0b111b] via-[#0e141d] to-[#16110c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
+            <div className="relative rounded-lg bg-gradient-to-b from-[#0b111b] via-[#0e141d] to-[#16110c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
               <div
                 className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_25%_0%,rgba(253,224,71,0.14),transparent_65%),radial-gradient(ellipse_at_75%_0%,rgba(56,189,248,0.15),transparent_65%)]"
                 aria-hidden="true"
@@ -526,13 +528,11 @@ export function TrophyCabinetView({
                         >
                           {slot.label}
                         </div>
-                        <div
-                          className={`text-[10px] font-bold truncate ${
-                            hasEarned ? 'text-sky-200/90' : 'text-slate-600'
-                          }`}
-                        >
-                          {primary ? primary.recipientName : '없음'}
-                        </div>
+                        {primary && (
+                          <div className="truncate text-[11px] font-bold text-sky-200/90">
+                            {primary.recipientName}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -567,7 +567,7 @@ export function TrophyCabinetView({
           {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
             <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/55 bg-gradient-to-r from-[#3a2712] via-[#5c3e18] to-[#3a2712] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
-              <span>{clubName} · 트로피 룸</span>
+              <span>{clubName} · 트로피함</span>
             </div>
           </div>
         </div>
@@ -641,12 +641,12 @@ export function TrophyCabinetModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="구단 트로피 보관함"
+        aria-label="트로피함"
         className="modal-panel modal-panel--gold flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header shrink-0">
-          <h2 className="modal-title modal-title--gold min-w-0 truncate">구단 트로피 보관함</h2>
+          <h2 className="modal-title modal-title--gold min-w-0 truncate">트로피함</h2>
           <button
             type="button"
             onClick={onClose}

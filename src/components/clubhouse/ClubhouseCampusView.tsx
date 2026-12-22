@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
   CHAR_RENDER_RES,
@@ -39,6 +39,7 @@ import {
 import {
   CAMPUS_LOGICAL_HEIGHT,
   CAMPUS_LOGICAL_WIDTH,
+  CLUBHOUSE_ZONE_DOORS,
   RPG_DEFAULT_CAMERA_MODE,
   applyPortalTransition,
   buildCampusNpcsFromGameState,
@@ -53,6 +54,7 @@ import {
   findNearestInteractable,
   getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
+  getPortalLabelWorldY,
   normalizeClubhouseState,
   screenToWorld,
   spawnEncouragementHearts,
@@ -104,6 +106,8 @@ import {
   getRoleFamiliarityKey,
 } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
+import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
+import { playerFamilyName } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
@@ -1016,6 +1020,7 @@ export function ClubhouseCampusView({
           (n) => n.sceneId === world.activeScene,
         );
         const nextOverlayNpcs: HtmlOverlayNpcTag[] = [];
+        const isDesktopView = followViewRef.current.isDesktop;
         for (const npc of activeNpcs) {
           const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
           const distToHover = hoverWorldRef.current
@@ -1047,7 +1052,7 @@ export function ClubhouseCampusView({
           );
           nextOverlayNpcs.push({
             id: npc.id,
-            name: npc.player.name,
+            name: isDesktopView ? npc.player.name : playerFamilyName(npc.player.name),
             pos: npc.player.mainPositions[0] ?? npc.player.position,
             leftPct: quantizeOverlayPct(feetProj.leftPct),
             topPct: quantizeOverlayPct(feetProj.topPct),
@@ -1058,6 +1063,40 @@ export function ClubhouseCampusView({
             isMedicalRest: isRest,
           });
         }
+        // Name tags hang under the boots; one that would cover another tag or a face takes the next free row
+        const pxPerPctX = canvas.clientWidth / 100;
+        const pxPerPctY = canvas.clientHeight / 100;
+        const headPx = (18 / vp.viewH) * canvas.clientHeight;
+        const faces = nextOverlayNpcs.map((tag) => ({
+          left: tag.leftPct * pxPerPctX - headPx * 0.4,
+          right: tag.leftPct * pxPerPctX + headPx * 0.4,
+          // the "!" chip over a head must stay readable too
+          top: tag.badgeTopPct * pxPerPctY - (tag.badge ? NAME_TAG_HEIGHT : 0),
+          bottom: tag.badgeTopPct * pxPerPctY + headPx,
+        }));
+        const tagMoves = placeNameTags(
+          nextOverlayNpcs.flatMap((tag, i) =>
+            tag.showName
+              ? [
+                  {
+                    id: tag.id,
+                    cx: tag.leftPct * pxPerPctX,
+                    top: tag.topPct * pxPerPctY,
+                    width: nameTagWidth(`${tag.pos} ${tag.name}`),
+                    offsets: [0, 1, -1, 2, 3].map((row) => row * (NAME_TAG_HEIGHT + 1)),
+                    ownFace: faces[i],
+                  },
+                ]
+              : [],
+          ),
+          [],
+          faces,
+        );
+        for (const tag of nextOverlayNpcs) {
+          const move = tagMoves.get(tag.id);
+          if (move === null) tag.showName = false;
+          else if (move) tag.topPct = quantizeOverlayPct(tag.topPct + move / pxPerPctY);
+        }
         if (!lastOverlayNpcs || !sameOverlayNpcTags(lastOverlayNpcs, nextOverlayNpcs)) {
           lastOverlayNpcs = nextOverlayNpcs;
           setOverlayNpcs(nextOverlayNpcs);
@@ -1067,9 +1106,7 @@ export function ClubhouseCampusView({
         const nextOverlayPortals: HtmlOverlayPortalTag[] = [];
         for (const portal of world.map.portals) {
           const pWorldX = portal.centerTx * CLUBHOUSE_TILE_SIZE;
-          const pWorldY =
-            (portal.centerTy + (portal.arrow === 'down' ? -0.9 : 1.1)) *
-            CLUBHOUSE_TILE_SIZE;
+          const pWorldY = getPortalLabelWorldY(portal);
           const pProj = worldToViewportPct(pWorldX, pWorldY, vp);
           if (!pProj.visible) continue;
           nextOverlayPortals.push({
@@ -1643,7 +1680,7 @@ export function ClubhouseCampusView({
                   ? '지도 전체 보기'
                   : '감독을 따라가며 보기'
               }
-              className={`inline-flex h-7 pointer-coarse:h-8 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+              className={`inline-flex h-7 pointer-coarse:h-9 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 cameraMode === 'follow_zoom'
                   ? 'border-sky-400/65 bg-sky-500/16 text-sky-100'
                   : 'border-line bg-canvas text-slate-200 hover:border-line-strong hover:text-white'
@@ -1656,7 +1693,7 @@ export function ClubhouseCampusView({
               onClick={() => setShowDpad((v) => !v)}
               title="방향 패드 켜기·끄기"
               aria-label="방향 패드 켜기·끄기"
-              className={`inline-flex h-7 pointer-coarse:h-8 pointer-coarse:w-8 items-center justify-center gap-1 rounded border px-1.5 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+              className={`inline-flex h-7 pointer-coarse:h-9 pointer-coarse:w-9 items-center justify-center gap-1 rounded border px-1.5 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 showDpad
                   ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-100'
                   : 'border-line bg-canvas text-slate-300 hover:text-white'
@@ -1669,7 +1706,7 @@ export function ClubhouseCampusView({
               onClick={handleToggleMute}
               title={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
               aria-label={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
-              className="inline-flex h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
+              className="inline-flex h-7 w-7 pointer-coarse:h-9 pointer-coarse:w-9 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
             >
               {sfxMuted ? (
                 <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -1689,7 +1726,7 @@ export function ClubhouseCampusView({
                 key={btn.id}
                 type="button"
                 onClick={() => handleWarpZone(btn.id)}
-                className={`inline-flex h-7 pointer-coarse:h-8 items-center justify-center rounded border px-1 sm:px-2.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 truncate ${
+                className={`inline-flex h-7 pointer-coarse:h-9 items-center justify-center rounded border px-1 sm:px-2.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 truncate ${
                   active
                     ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
                     : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
@@ -1760,7 +1797,7 @@ export function ClubhouseCampusView({
                   left: `${leftPct}%`,
                   top: `${topPct}%`,
                 }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                className="hit-40 pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <DoorOpen className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-emerald-300" />
                 <span>
@@ -1779,7 +1816,7 @@ export function ClubhouseCampusView({
                       left: `${tag.leftPct}%`,
                       top: `${tag.badgeTopPct}%`,
                     }}
-                    className={`absolute -translate-x-1/2 -translate-y-full px-1 py-px rounded text-[9.5px] sm:text-[10px] font-black leading-none ${
+                    className={`absolute -translate-x-1/2 -translate-y-full px-1 py-px rounded text-[11px] font-black leading-none ${
                       tag.badge === 'talk'
                         ? 'border border-amber-300/80 bg-amber-400 text-slate-950'
                         : tag.badge === 'focus'
@@ -1806,9 +1843,9 @@ export function ClubhouseCampusView({
                       top: `${tag.topPct}%`,
                       borderLeftColor: tag.accentHex,
                     }}
-                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-canvas/92 px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
+                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-canvas/92 px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
                   >
-                    <span className="text-slate-400 font-mono text-[9.5px] sm:text-[10px] mr-1">
+                    <span className="mr-1 text-slate-400">
                       {tag.pos}
                     </span>
                     <span>{tag.name}</span>
@@ -1832,7 +1869,7 @@ export function ClubhouseCampusView({
                   left: `${overlayTrigger.leftPct}%`,
                   top: `${overlayTrigger.topPct}%`,
                 }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
+                className="hit-40 pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
               >
                 <span className="rounded bg-emerald-400 px-1 text-[10px] font-black text-slate-950">
                   E
@@ -1916,7 +1953,7 @@ export function ClubhouseCampusView({
               type="button"
               disabled={!nearbyHint}
               onClick={handleTriggerNearest}
-              className="btn-primary h-10 px-4 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+              className="btn-primary h-10 px-4 text-xs font-extrabold whitespace-nowrap"
             >
               확인 / 대화
             </button>
@@ -1931,7 +1968,7 @@ export function ClubhouseCampusView({
             <button
               type="button"
               onClick={handleTriggerNearest}
-              className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
+              className="hit-40 inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
             >
               <span className="truncate max-w-[180px] sm:max-w-[280px]">
                 {nearbyHint.label}
@@ -1947,13 +1984,11 @@ export function ClubhouseCampusView({
 
         <button
           type="button"
-          onClick={() =>
-            handleWarpZone(activeScene === 'indoor' ? 'pitch' : 'office')
-          }
-          className="btn-ghost h-7 pointer-coarse:h-8 px-2.5 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+          onClick={() => handleWarpZone(CLUBHOUSE_ZONE_DOORS[currentZone].to)}
+          className="btn-ghost h-7 pointer-coarse:h-9 px-2.5 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
         >
           <DoorOpen className="h-3.5 w-3.5 text-emerald-300" />
-          {activeScene === 'indoor' ? '야외 훈련장으로' : '본관으로'}
+          {CLUBHOUSE_ZONE_DOORS[currentZone].label}
         </button>
       </div>
 
@@ -2224,15 +2259,15 @@ export function ClubhouseCampusView({
                     )}
                   </div>
 
-                  <div className="modal-footer flex-wrap justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="modal-footer flex-wrap justify-between gap-2 max-sm:grid max-sm:grid-cols-2">
+                    <div className="flex flex-wrap items-center gap-1.5 max-sm:contents">
                       {!activeModal.justEncouraged && (
                         <button
                           type="button"
                           disabled={!encourageAvailable}
                           data-sfx="none"
                           onClick={handleEncourageActiveNpc}
-                          className="btn-primary inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+                          className="btn-primary inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold whitespace-nowrap"
                         >
                           <Heart className="h-3.5 w-3.5 shrink-0" />
                           {encourageAvailable
@@ -2269,7 +2304,11 @@ export function ClubhouseCampusView({
                     <button
                       type="button"
                       onClick={() => setActiveModal(null)}
-                      className="btn-ghost min-h-9 px-3 py-1 text-xs font-bold whitespace-nowrap"
+                      className={`btn-ghost min-h-9 px-3 py-1 text-xs font-bold whitespace-nowrap ${
+                        Boolean(activeModal.justEncouraged) !== (activeNpc.isAcademyYouth || !onInspectPlayer)
+                          ? 'max-sm:col-span-2'
+                          : ''
+                      }`}
                     >
                       닫기
                       {(selectedChoice || activeModal.justEncouraged) && (
@@ -2323,13 +2362,13 @@ export function ClubhouseCampusView({
                         <div className="rounded-md border border-line bg-canvas p-2">
                           <div className="text-[10px] text-slate-400">포메이션</div>
                           <div className="font-display text-sm font-black text-emerald-300">
-                            {state.formation}
+                            {formatFormationShort(state.formation)}
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2">
                           <div className="text-[10px] text-slate-400">팀 전술</div>
                           <div className="text-sm font-extrabold text-sky-300">
-                            {TACTICS[activeTactic].name}
+                            {TACTICS[activeTactic].shortName}
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2">

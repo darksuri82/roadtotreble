@@ -287,7 +287,7 @@ export function MpLeagueLobbyRoom({
                         <span className="truncate">{player.nickname}</span>
                         {isMe && (
                           <span className="hud-chip shrink-0 border-emerald-500/40 bg-emerald-500/12 text-emerald-300">
-                            나
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -349,7 +349,7 @@ export function MpLeagueLobbyRoom({
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-slate-400">드래프트 풀</div>
+          <div className="text-[11px] font-bold text-slate-400">선수를 뽑을 리그</div>
           <div className="flex flex-wrap gap-1.5">
             {LEAGUES.map((l) => (
               <button

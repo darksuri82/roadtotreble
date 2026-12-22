@@ -238,6 +238,7 @@ export type ManagerExpressionId =
   | 'cool_shades'
   | 'crying_wail'
   | 'dizzy_shock'
+  | 'grim'
   | 'fierce_glare';
 
 export type ManagerPoseId =
@@ -439,10 +440,9 @@ export interface PixelManagerAvatarRects {
 }
 
 /**
- * Pure pixel-grid builder for the legacy 28x34 chibi pixel manager. It stays for the full-scene SVG
- * banners (title hero, dynasty / news / academy scenes, title minigame) whose layouts are built on
- * the 28x34 grid; the `PixelManagerAvatar` component itself draws the v12.39 64x64 SD head coach
- * (`getManagerAvatarHiResRects`).
+ * Pure pixel-grid builder for the legacy 28x34 chibi pixel manager. No screen draws it any more: its
+ * face differs from the 64x64 head coach every screen shows (`getManagerAvatarHiResRects`,
+ * `PixelManagerAvatar`, `ManagerFigure`).
  */
 export function getManagerAvatarRects({
   avatar,
@@ -1970,6 +1970,7 @@ const RIG_EXPRESSION: Readonly<
   cool_shades: { expr: 'default', accent: 'shades' },
   crying_wail: { expr: 'dejected', accent: 'tears' },
   dizzy_shock: { expr: 'shocked', accent: 'none' },
+  grim: { expr: 'dejected', accent: 'none' },
   fierce_glare: { expr: 'default', accent: 'glare' },
 };
 
@@ -2003,13 +2004,14 @@ export function getManagerAvatarHiResRects({
   expression = 'default',
   pose = 'default',
   crop = 'full',
+  facing = 'front',
 }: Pick<
   PixelManagerAvatarProps,
   'avatar' | 'clubPrimaryColor' | 'clubSecondaryColor' | 'expression' | 'pose'
-> & { crop?: ManagerAvatarCrop }): PixelManagerAvatarRects {
+> & { crop?: ManagerAvatarCrop; facing?: 'front' | 'back' }): PixelManagerAvatarRects {
   const src = resolveManagerRigSourceFromAvatar(avatar, clubPrimaryColor, clubSecondaryColor);
   const face = RIG_EXPRESSION[expression] ?? RIG_EXPRESSION.default;
-  const grid = bakeManagerFrameGrid(src, 'front', 0, face.expr, {
+  const grid = bakeManagerFrameGrid(src, facing, 0, face.expr, {
     armPose: RIG_POSE[pose] ?? 'walk',
     accent: face.accent,
   });
@@ -2042,7 +2044,8 @@ interface ManagerAvatarArt {
 const AVATAR_ART_CACHE = new Map<string, ManagerAvatarArt>();
 const AVATAR_ART_CACHE_MAX = 48;
 
-function getManagerAvatarArt(
+/** The same head coach as `getManagerAvatarHiResRects`, cached: scene banners and the avatar share it. */
+export function getManagerAvatarArt(
   params: Parameters<typeof getManagerAvatarHiResRects>[0],
 ): ManagerAvatarArt {
   const cfg = normalizeAvatarForGender(params.avatar);
@@ -2057,6 +2060,7 @@ function getManagerAvatarArt(
     params.expression ?? 'default',
     params.pose ?? 'default',
     params.crop ?? 'full',
+    params.facing ?? 'front',
   ].join('|');
   const hit = AVATAR_ART_CACHE.get(key);
   if (hit) {

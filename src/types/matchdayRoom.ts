@@ -44,6 +44,8 @@ export interface MatchdayNpcEntity {
   coachProfile?: AiManagerProfile | null;
   clubPrimary: string;
   clubSecondary: string;
+  /** shorts of the kit worn today (a change kit brings its own) */
+  clubShorts?: string;
   zone: MatchdayZoneId;
   x: number;
   y: number;

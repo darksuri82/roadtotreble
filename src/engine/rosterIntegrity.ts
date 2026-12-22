@@ -1,4 +1,5 @@
 import type {
+  FormationId,
   GameState,
   LoanedPlayerRecord,
   OtherLeagueSeasonState,
@@ -6,6 +7,7 @@ import type {
 } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
+import { FORMATIONS } from '../data/formations';
 import { stripAwakeningForOtherClub } from './awakeningEngine';
 import { clampMorale, createDefaultCondition } from './conditionEngine';
 import {
@@ -22,7 +24,7 @@ import {
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { USER_CLUB_ID } from './matchEngine';
 import { josa } from '../utils/josa';
-import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
+import { countSquadGoalkeepers, countSquadPlayers, insertPlayerIntoEmptySlot } from './offseasonEngine';
 import { computePlayerMarketValueM, computeSaleNetProceeds } from './transferEngine';
 import {
   getQuarantinedUserDepartedIds,
@@ -174,7 +176,7 @@ export function canReleaseOrSellFromUserSquad(
       allowed: false,
       blockedByCurrentWindowResale: true,
       reason:
-        '이번 시장에서 영입한 선수는 현금 재매각이 안 됩니다. (€0 방출은 가능)',
+        '이번 시장이나 시즌 중 FA로 데려온 선수는 현금 재매각이 안 됩니다. (€0 방출은 가능)',
     };
   }
   if (all.length <= minSquadSize) {
@@ -188,13 +190,16 @@ export function canReleaseOrSellFromUserSquad(
 
 /**
  * Inserts a player into the user's fluid squad (up to `maxSize`, default 18).
- * Fills empty starter/bench slots first, then expands bench up to 7 slots (11+7=18).
+ * v12.91.0 a starter slot is only taken by a man of that line (exact position, then the same line);
+ * otherwise the empty bench seat goes first, so a promoted goalkeeper never starts up front.
+ * With no empty seat left the bench grows up to 7 slots (11+7=18).
  */
 export function insertPlayerIntoFluidSquad(
   starters: readonly (Player | null)[],
   bench: readonly (Player | null)[],
   player: Player,
   maxSize = FLUID_MAX_SQUAD_SIZE,
+  formation?: FormationId,
 ): { starters: (Player | null)[]; bench: (Player | null)[]; inserted: boolean } {
   const currentCount = countSquadPlayers(starters, bench);
   if (currentCount >= maxSize) {
@@ -208,15 +213,14 @@ export function insertPlayerIntoFluidSquad(
   if (existing) {
     return { starters: nextStarters, bench: nextBench, inserted: false };
   }
-  const emptyStarterIdx = nextStarters.findIndex((p) => p === null);
-  if (emptyStarterIdx !== -1) {
-    nextStarters[emptyStarterIdx] = player;
-    return { starters: nextStarters, bench: nextBench, inserted: true };
-  }
-  const emptyBenchIdx = nextBench.findIndex((p) => p === null);
-  if (emptyBenchIdx !== -1) {
-    nextBench[emptyBenchIdx] = player;
-    return { starters: nextStarters, bench: nextBench, inserted: true };
+  const isKeeper = player.position === 'GK';
+  const slots = (formation ? FORMATIONS[formation] : undefined)?.slots;
+  const onlyKeeperMismatchOpen =
+    !nextBench.some((p) => p === null) &&
+    nextStarters.every((p, i) => p !== null || ((slots ? slots[i]?.position === 'GK' : i === 0) !== isKeeper));
+  if (!onlyKeeperMismatchOpen) {
+    const placed = insertPlayerIntoEmptySlot(nextStarters, nextBench, player, formation);
+    if (placed.inserted) return placed;
   }
   nextBench.push(player);
   return { starters: nextStarters, bench: nextBench, inserted: true };
@@ -1364,6 +1368,7 @@ export function executeUserAcquireFromAiClub(
     state.bench,
     acquiredPlayer,
     FLUID_MAX_SQUAD_SIZE,
+    state.formation,
   );
   if (!inserted.inserted) {
     return {
@@ -1591,6 +1596,7 @@ export function executeUserSignFromFreeAgentPool(
     state.bench,
     signedPlayer,
     FLUID_MAX_SQUAD_SIZE,
+    state.formation,
   );
   if (!inserted.inserted) {
     return { state, signedPlayer: null, error: '스쿼드에 넣지 못했습니다. 빈자리가 있는지 봐 주세요.' };

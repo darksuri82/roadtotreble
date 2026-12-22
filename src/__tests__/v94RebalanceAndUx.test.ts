@@ -208,7 +208,7 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
   });
 
   it('4) displays Base Total OVR and Effective OVR (with delta) in TeamSeasonArchiveTab', () => {
-    expect(teamArchiveSrc).toContain('총 OVR');
+    expect(teamArchiveSrc).toContain('선발 OVR');
     expect(teamArchiveSrc).toContain('실효');
     expect(teamArchiveSrc).toContain('starterBaseAvg');
     expect(teamArchiveSrc).toContain('effectiveTotalOvr');
@@ -314,7 +314,7 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
 
     // Guidebook & tutorial stay synchronized with v9.4 changes
     expect(systemGuideSrc).toContain('드래프트의 포텐↑ 표시');
-    expect(systemGuideSrc).toContain('14경기째에 1.35배');
+    expect(systemGuideSrc).toContain('14경기 연속이면 1.35배');
     // v11.0.2 tutorial rewrite: formation & awakening are covered in condensed wording
     // (3-2-4-1 itself is verified in test 2 above)
     expect(tutorialSrc).toContain('포메이션');

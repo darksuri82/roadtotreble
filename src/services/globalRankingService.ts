@@ -2090,7 +2090,7 @@ export function applyWeeklyDynastyTop30Logic(
         totalCount: weekExisting.length,
         prunedCount: 0,
         weekStartKey: activeWeekStartKey,
-        error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+        error: RANKING_DYNASTY_ALL_LEAGUES,
       },
     };
   }
@@ -2539,7 +2539,7 @@ export function applyAllTimeDynastyTop30Logic(
         allTimeRank: null,
         allTimeCutoffScore: existingCutoff,
         allTimeTotalCount: orderedExisting.length,
-        error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+        error: RANKING_DYNASTY_ALL_LEAGUES,
       },
     };
   }

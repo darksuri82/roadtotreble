@@ -5,7 +5,7 @@ import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import type { PixelGrid } from '../../engine/pixelGrid';
 import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
 import type { PlayerAppearance } from '../../types/appearance';
-import type { Position } from '../../types/player';
+import type { Position, SubPosition } from '../../types/player';
 
 /**
  * v12.70 the player's own 64x64 pitch sprite (the same appearance as on the pitch, the youth portrait and
@@ -18,6 +18,9 @@ export interface PixelPlayerSpriteSvgProps {
   playerId: string;
   nationalityCode: string;
   position: Position;
+  /** his main position and age: a generated player's height, hair and beard depend on them */
+  mainPosition?: SubPosition;
+  age?: number;
   kitPrimary: string;
   kitSecondary: string;
   action?: PitchSpriteAction;
@@ -119,6 +122,8 @@ export function PixelPlayerSpriteSvg({
   playerId,
   nationalityCode,
   position,
+  mainPosition,
+  age,
   kitPrimary,
   kitSecondary,
   action = 'idle',
@@ -137,7 +142,13 @@ export function PixelPlayerSpriteSvg({
   const frames = useMemo(() => {
     const actionSpec = PITCH_SPRITE_ACTION_SPECS[action];
     const spec = resolveSdCharacterSpec({
-      appearance: appearanceOverride ?? resolvePlayerAppearance({ id: playerId, nationalityCode, position }),
+      appearance: appearanceOverride ?? resolvePlayerAppearance({
+        id: playerId,
+        nationalityCode,
+        position,
+        mainPositions: mainPosition ? [mainPosition] : undefined,
+        age,
+      }),
       kitPrimary,
       kitSecondary,
       isGk: position === 'GK',
@@ -166,7 +177,7 @@ export function PixelPlayerSpriteSvg({
       maxY = SD_SPRITE_CELL - 1;
     }
     return { list: out, box: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } };
-  }, [action, view, look, playerId, nationalityCode, position, kitPrimary, kitSecondary, appearanceOverride]);
+  }, [action, view, look, playerId, nationalityCode, position, mainPosition, age, kitPrimary, kitSecondary, appearanceOverride]);
 
   useEffect(() => {
     if (reduced || frames.list.length <= 1) return undefined;

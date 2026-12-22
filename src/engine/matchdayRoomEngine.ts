@@ -32,6 +32,7 @@ import {
 } from './clubhouseMapEngine';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
 import { getMoraleTier } from './conditionEngine';
+import { resolveMatchKitColors } from './pitchPixelSprites';
 import { josa } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 
@@ -651,6 +652,18 @@ export function createMatchdayRoomWorld(params: {
 
   const npcs: MatchdayNpcEntity[] = [];
 
+  // The kits both sides walk out in: the visitors change when the colours clash, as on the pitch
+  const hosts = isHome ? state.userClub : opponentClub;
+  const visitors = isHome ? opponentClub : state.userClub;
+  const matchKits = resolveMatchKitColors(
+    hosts.primaryColor,
+    hosts.secondaryColor,
+    visitors.primaryColor,
+    visitors.secondaryColor,
+  );
+  const userKit = isHome ? matchKits.home : matchKits.away;
+  const opponentKit = isHome ? matchKits.away : matchKits.home;
+
   // 1) Left Locker Room: 6~8 real user starters in matchday kit (outside main ty=9..11 walkway)
   const userStarters = state.starters
     .filter((p): p is Player => Boolean(p))
@@ -680,8 +693,9 @@ export function createMatchdayRoomWorld(params: {
       name: p.name,
       positionLabel: p.position,
       player: p,
-      clubPrimary: state.userClub.primaryColor,
-      clubSecondary: state.userClub.secondaryColor,
+      clubPrimary: userKit.primary,
+      clubSecondary: userKit.secondary,
+      clubShorts: userKit.shorts,
       zone: 'locker_room',
       x: center.x,
       y: center.y,
@@ -770,8 +784,9 @@ export function createMatchdayRoomWorld(params: {
       name: p.name,
       positionLabel: `${opponentClub.shortName} ${p.position}`,
       player: p,
-      clubPrimary: opponentClub.primaryColor,
-      clubSecondary: opponentClub.secondaryColor,
+      clubPrimary: opponentKit.primary,
+      clubSecondary: opponentKit.secondary,
+      clubShorts: opponentKit.shorts,
       zone: 'stadium_tunnel',
       x: center.x,
       y: center.y,

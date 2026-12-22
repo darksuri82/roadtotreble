@@ -1,4 +1,4 @@
-import { standingBackHandsOnHips } from './figures';
+import { standingBackHandsOnHips, SUBJECT_INKS } from './figures';
 import { oval, PixelCanvas, poly } from './pixelCanvas';
 import { scatter } from './sceneTypes';
 import type { SceneArt, SceneLayer } from './sceneTypes';
@@ -147,9 +147,9 @@ function paint(): SceneLayer[] {
   cone(c, 42, 97, true);
   cone(c, 14, 105, true);
   // the one who stayed: shadow falls away from the left tower
-  const player = standingBackHandsOnHips({ shirt: ['p', 'P', '+'], shorts: ['3', '5', '6'], socks: ['p', 'P', '+'], boot: '0' });
+  const player = standingBackHandsOnHips({ shirt: ['p', 'P', '+'], shorts: ['3', '5', '6'], socks: ['p', 'P', '+'], boot: '5', sole: '6' });
   c.fill(poly([[112, 109], [134, 109], [170, 117], [150, 119], [128, 113]]), '7').fill(oval(122, 110.5, 13, 2), '0');
-  c.blit(player, 101, 47);
+  c.blit(player, 101, 47, { inks: SUBJECT_INKS });
   c.rect(112, 64, 18, 1, 'S').rect(116, 68, 10, 2, 'S');
   ball(c, 137, 107);
   for (let i = 0; i < 26; i++) {
@@ -184,8 +184,9 @@ export const TRAINING_RAIN: SceneArt = {
     n: '#8a5440', o: '#cf9770', q: '#8f3d1c', Q: '#e0742e', y: '#f5cd78',
     // aliases: no extra colours
     O: '#cf9770', H: '#060a14', h: '#14243d',
+    u: '#8a5440', v: '#cf9770', w: '#cf9770', x: '#060a14', z: '#14243d',
   },
-  moods: { dawn: { 0: '#101428', 1: '#1d2140', 2: '#3a3357', 3: '#5a4a72', H: '#101428', h: '#3a3357' } },
+  moods: { dawn: { 0: '#101428', 1: '#1d2140', 2: '#3a3357', 3: '#5a4a72', H: '#101428', h: '#3a3357', x: '#101428', z: '#3a3357' } },
   paint,
 };
 

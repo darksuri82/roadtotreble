@@ -167,6 +167,7 @@ export function DynastyEpilogueModal({
               trophyCount={chapter.scene.trophyCount}
               rivalColor={chapter.scene.rivalColor}
               seasonTrophyCounts={chapter.scene.seasonTrophyCounts}
+              cast={chapter.scene.cast}
             />
           </div>
           <div key={chapter.id} className="stagger-in p-4 space-y-3">

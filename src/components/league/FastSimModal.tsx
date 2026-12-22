@@ -21,7 +21,7 @@ import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { useGame } from '../../store/GameContext';
-import { InfoHelpButton } from '../common/InfoHelpButton';
+import { CoachVariationToggle } from './CoachVariationToggle';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { BigMatchSpotlightInfo } from '../../types/game';
 import type { Club } from '../../types/league';
@@ -101,13 +101,11 @@ function FastSimModalInner({
     simulateOneFastRound,
     simulateToNextTransfer,
     skipToSeasonEnd,
-    setSkipAutoVariation,
   } = useGame();
   const suppressedByModal = activeBlockingModal !== null;
   useBodyScrollLock(!suppressedByModal);
 
   const season = state.season;
-  const autoVariationOn = season?.skipAutoVariation !== false;
 
   const [paused, setPaused] = useState(false);
   // v12.68.0: the whole-season loop runs in one go, so paint a "processing" label first.
@@ -367,6 +365,20 @@ function FastSimModalInner({
     simulateOneFastRound,
   ]);
 
+  // v12.88 Escape stops the skip (same as 중단); once finished it acts like the finish button.
+  // v12.91 this hook has to stay above the early return: a popup hides this window mid-run.
+  useEffect(() => {
+    if (suppressedByModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || instantBusy) return;
+      e.preventDefault();
+      if (isTargetReached && reachedTransferOpen && onPausedForTransfer) onPausedForTransfer();
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [suppressedByModal, instantBusy, isTargetReached, reachedTransferOpen, onPausedForTransfer, onClose]);
+
   if (!season || suppressedByModal) return null;
 
   const { startRound, startRank, targetRound, hasUpcomingTransfer } = sessionSnap;
@@ -459,18 +471,6 @@ function FastSimModalInner({
     onClose();
   };
 
-  // v12.88 Escape stops the skip (same as 중단); once finished it acts like the finish button
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || instantBusy) return;
-      e.preventDefault();
-      if (isTargetReached && reachedTransferOpen && onPausedForTransfer) onPausedForTransfer();
-      else onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [instantBusy, isTargetReached, reachedTransferOpen, onPausedForTransfer, onClose]);
-
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
@@ -533,31 +533,7 @@ function FastSimModalInner({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoVariationOn}
-                    onClick={() => setSkipAutoVariation(!autoVariationOn)}
-                    className={`min-h-9 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 ${
-                      autoVariationOn
-                        ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
-                        : 'border-line bg-canvas text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    코치 변주 {autoVariationOn ? '켬' : '끔'}
-                  </button>
-                  <InfoHelpButton
-                    title="코치 자동 변주"
-                    size="xs"
-                    guideTab="tactics"
-                    items={[
-                      '스킵한 경기에서 기본 전술이 주의 구간까지 읽히면, 수석코치가 그 경기만 가장 덜 읽힌 전술로 내보냅니다.',
-                      '직접 전술을 고른 경기와 직접 보는 경기는 건드리지 않습니다.',
-                      '끄면 기본 전술만 계속 쓰므로 상대가 우리 전술에 익숙해집니다.',
-                    ]}
-                  />
-                </div>
+                <CoachVariationToggle />
 
                 <button
                   type="button"
@@ -765,7 +741,7 @@ function FastSimModalInner({
                       resTag === 'W'
                         ? 'bg-emerald-500 text-slate-950'
                         : resTag === 'L'
-                          ? 'bg-rose-500 text-white'
+                          ? 'bg-rose-600 text-white'
                           : 'bg-slate-600 text-white';
 
                     return (

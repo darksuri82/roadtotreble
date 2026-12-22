@@ -1,3 +1,4 @@
+import { formatFormationText } from '../data/formations';
 import { getSeasonTitleWinners } from './awardsEngine';
 import { getLeagueById } from './dataLoader';
 import { didUserWinCup } from './cupEngine';
@@ -536,7 +537,7 @@ export function generateDynastyChronicleStory(params: {
     );
   } else if (s1 && s3 && s1.formation && s3.formation && s1.formation !== s3.formation) {
     introSentences.push(
-      `시즌 1은 ${josa(s1.formation, '으로/로')}, 시즌 3은 ${josa(s3.formation, '으로/로')} 뛰었다. 선수가 바뀌면 전술도 바꿨다.`,
+      `시즌 1은 ${josa(formatFormationText(s1.formation), '으로/로')}, 시즌 3은 ${josa(formatFormationText(s3.formation), '으로/로')} 뛰었다. 선수가 바뀌면 전술도 바꿨다.`,
     );
   } else if (franchiseStarName) {
     introSentences.push(

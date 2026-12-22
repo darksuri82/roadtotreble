@@ -309,6 +309,23 @@ export interface TransferHistoryEntry {
   successChance?: number;
 }
 
+export type SeasonTransferLogKind = 'buy' | 'loan' | 'free' | 'swap' | 'sell' | 'release';
+
+/** One player joining or leaving the user's club (v12.91; older saves have no log) */
+export interface SeasonTransferLogEntry {
+  seasonNumber: number;
+  /** League round of the deal: 0 = before the opener, -1 = unknown (rebuilt from an old save) */
+  round: number;
+  direction: 'in' | 'out';
+  kind: SeasonTransferLogKind;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  clubName?: string;
+  feeM?: number;
+}
+
 export type TransferFormTrend = 'up' | 'flat' | 'down';
 
 export interface TransferValuationBreakdown {
@@ -660,6 +677,8 @@ export interface SeasonBudgetState {
   transferCashM: number; // Remaining cash (€M) available for transfer negotiations
   /** Phase 1: Base opening grant (€20M for Season 1) */
   openingGrantM?: number;
+  /** v12.91 Transfer cash (€M) on opening day of seasons without an opening grant (season 2+, story) */
+  openingCashM?: number;
   /** Draft money (€M) carried into Season 1 (all of it before v12.89, a tier-set share since) */
   draftBudgetCarryover?: number;
   /** Phase 1: Accumulated in-season matchday / win / cup cash revenue (€M) */
@@ -722,6 +741,8 @@ export interface StaffCoachState {
   offeredCoachIds: StaffCoachId[];
   pendingSelection: boolean;
   completed: boolean;
+  /** v12.91.0: league round the coach was hired after; 0 = hired in the summer. Missing in older saves. */
+  hiredRound?: number;
 }
 
 export interface AwakeningAlertItem {
@@ -730,6 +751,8 @@ export interface AwakeningAlertItem {
   playerName: string;
   position: Position;
   mainPosition: SubPosition;
+  /** his age that day: with the main position it decides a generated player's look (older saves have none) */
+  age?: number;
   nationality: string;
   nationalityCode: string;
   originalOvr: number;
@@ -908,6 +931,8 @@ export interface SeasonState {
   /** v12.6.0: Stage-by-stage Ballon d'Or Predictive Odds history across UCL stages */
   ballonDorOddsHistory?: MvpOddsSnapshot[];
   /** v12.4.0: Pre-seeded upcoming transfer market bargain & big-club mega offer hints (100% synced with market listings) */
+  /** v12.91.0: contracts that run out this summer, settled late in the season so the news and the offseason name the same players */
+  expiringContractIds?: string[];
   upcomingTransferHints?: UpcomingTransferHintState | null;
   /** v12.4.0: Season opening 3-tab briefing modal pending flag (auto-shown once at 0R) */
   pendingKickoffBriefing?: boolean;
@@ -917,6 +942,8 @@ export interface SeasonState {
   midSeasonReviewShown?: boolean;
   /** v12.4.0: Recent market/academy action cues (youth call-up, 6-month loan, big cash sale) for news & community */
   recentMarketNewsCues?: RecentMarketNewsCue[];
+  /** v12.91.0: Every player who joined or left the user's club, in order (see seasonTransferLog.ts) */
+  transferLog?: SeasonTransferLogEntry[];
   /** v12.5.0: Player IDs newly acquired in the current transfer window/half (blocked from immediate cash flip; €0 release allowed) */
   acquiredInCurrentWindowIds?: string[];
   /** v12.5.0: Pre-seeded big-club locker-room fallout FA shock schedule (1~2 per season, 100% synced with news & FA pool) */
@@ -1113,6 +1140,8 @@ export interface TitleOddsEntry {
   primaryColor: string;
   isUser: boolean;
   rank: number;
+  /** v12.91 user entry only: place in the title odds among all clubs (the list keeps the top few) */
+  oddsRank?: number;
   points: number;
   /** v12.6.0: Exact snapshot record at this round (optional for legacy save compatibility) */
   played?: number;
@@ -1247,7 +1276,10 @@ export interface SeasonStoryInjuryLogEntry {
   playerName: string;
   ovr: number;
   severity: 'minor' | 'moderate' | 'severe';
+  /** The diagnosis at the time of the injury (how long he was expected to be out). */
   matchesMissed: number;
+  /** v12.91.0: matches he really sat out with it. Missing in older saves. */
+  actualMissed?: number;
 }
 
 export interface SeasonStoryTacticalCrisisEntry {

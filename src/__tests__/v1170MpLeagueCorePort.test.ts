@@ -541,7 +541,7 @@ describe('v11.7.0 Multiplayer League core system port (Phase 3)', () => {
     expect(mpLeagueSquadEditorSrc).toContain('playerAdaptationMatches');
     expect(trainingGroundTabSrc).toContain('isMultiplayer?: boolean');
     expect(mpLeagueTransferModalSrc).toContain('isCoreAceNfs');
-    expect(mpLeagueTransferModalSrc).toContain('판매불가');
+    expect(mpLeagueTransferModalSrc).toContain('판매 불가');
     expect(mpLeagueDashboardSrc).toContain('AwakeningPremonitionModal');
     expect(mpLeagueDashboardSrc).toContain("activeOverlayModal === 'premonition'");
     expect(mpLeagueH2HViewSrc).toContain('playerAdaptationMatches');

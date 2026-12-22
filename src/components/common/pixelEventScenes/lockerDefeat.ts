@@ -1,4 +1,4 @@
-import { leaningOnWall, seatedElbowsOnKnees, shirtNumber } from './figures';
+import { leaningOnWall, seatedElbowsOnKnees, shirtNumber, SUBJECT_INKS } from './figures';
 import type { KitInks } from './figures';
 import { oval, PixelCanvas, poly } from './pixelCanvas';
 import { scatter } from './sceneTypes';
@@ -87,13 +87,14 @@ function paint(): SceneLayer[] {
   }
   c.tint(oval(282, 88, 80, 12), { a: '9' });
 
-  const kit: KitInks = { shirt: ['p', 'P', '+'], shorts: ['4', '5', '6'], socks: ['p', 'P', '+'], boot: '0' };
-  const dim: KitInks = { shirt: ['p', 'P', 'P'], shorts: ['3', '4', '5'], socks: ['p', 'P', 'P'], boot: '0' };
+  const kit: KitInks = { shirt: ['p', 'P', '+'], shorts: ['4', '5', '6'], socks: ['p', 'P', '+'], boot: '5', sole: '7' };
+  const dim: KitInks = { shirt: ['p', 'P', 'P'], shorts: ['3', '4', '5'], socks: ['p', 'P', 'P'], boot: '5', sole: '6' };
   const towel = ['5', '6', '7'] as const;
   for (const [x, y, rx] of [[24, 111, 15], [77, 115, 21], [265, 115, 21], [323, 115, 21]]) c.fill(oval(x, y, rx, 3), '0');
   c.blit(leaningOnWall(kit), 5, 47);
   shirtNumber(c, 23, 67, '6', 'S');
-  c.blit(seatedElbowsOnKnees(kit, 'bowed', towel), 57, 57);
+  // the one under the lamp is the player the talk is about
+  c.blit(seatedElbowsOnKnees(kit, 'bowed', towel), 57, 57, { inks: SUBJECT_INKS });
   c.blit(seatedElbowsOnKnees(dim, 'towel', towel), 245, 57);
   c.blit(seatedElbowsOnKnees(dim, 'hands', towel), 303, 57);
 
@@ -122,6 +123,7 @@ export const LOCKER_DEFEAT: SceneArt = {
     0: '#070a12', 1: '#0f1522', 2: '#182234', 3: '#24324a', 4: '#374a66', 5: '#5a7090', 6: '#a6b8c9', 7: '#e6eeee',
     8: '#33262a', 9: '#5b4238', a: '#8c6a52',
     n: '#6f4a44', o: '#b18269', O: '#d6ab8c', H: '#1b1822', h: '#33262a',
+    u: '#6f4a44', v: '#b18269', w: '#d6ab8c', x: '#1b1822', z: '#33262a',
   },
   paint,
 };

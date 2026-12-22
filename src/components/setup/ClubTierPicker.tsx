@@ -34,9 +34,9 @@ export function ClubTierPicker({
           guideTab="budget"
           guideSection="guide-budget-tier"
           items={[
-            '체급은 내 구단의 살림만 바꿉니다. 상대 구단의 전력은 어느 체급이나 같습니다.',
+            '체급은 내 팀 살림만 바꿉니다. 상대 구단의 전력은 어느 체급이나 같습니다.',
             '드래프트에서 남긴 예산은 절반만 이적 자금으로 넘어갑니다.',
-            '이사회 목표보다 순위가 낮으면 다음 시즌 지원금과 스폰서 규모가 줄어듭니다.',
+            '이사회 목표보다 순위가 낮으면 시즌이 끝나고 받는 이사회 지원금과 스폰서가 줄어듭니다.',
             '커리어를 시작하면 체급은 바꾸지 못합니다.',
           ]}
         />
@@ -48,7 +48,8 @@ export function ClubTierPicker({
           const selected = value === id;
           const rows: [string, string][] = [
             ['드래프트 예산', `€${p.draftCapM}M`],
-            ['기본 스폰서', `€${p.baseSponsorM}M`],
+            ['개막 지원금', `€${p.openingGrantM}M`],
+            ['시즌 뒤 기본 스폰서', `€${p.baseSponsorM}M`],
             ['재정 여유', SLACK_LABEL[id]],
             ['이사회 목표', p.boardTargetSummary],
           ];
@@ -90,7 +91,7 @@ export function ClubTierPicker({
               {p.rankingEligible && (
                 <span className="mt-auto inline-flex w-fit items-center gap-1 rounded border border-amber-400/50 bg-amber-500/12 px-2 py-0.5 text-[11px] font-extrabold text-amber-200 whitespace-nowrap">
                   <Globe2 className="h-3 w-3" />
-                  글로벌 랭킹 공식 등재
+                  글로벌 랭킹 등록 가능
                 </span>
               )}
             </button>

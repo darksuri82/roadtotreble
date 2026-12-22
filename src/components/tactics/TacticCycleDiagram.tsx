@@ -30,7 +30,7 @@ const NODE_R = 30;
 /** the tactic each one beats (none for balanced) */
 export function beatsOf(id: TacticId): TacticId | null {
   const me = TACTICS[id];
-  return TACTIC_LIST.find((t) => t.id !== id && t.name === me.strongAgainst)?.id ?? null;
+  return TACTIC_LIST.find((t) => t.id !== id && t.shortName === me.strongAgainst)?.id ?? null;
 }
 
 /** the tactic that beats it */
@@ -157,7 +157,7 @@ export function TacticCycleDiagram({ mine, selected, onSelect, opponent = null, 
             key={id}
             type="button"
             aria-pressed={isSel}
-            aria-label={`${TACTICS[id].name}${isMine ? ' (내 전술)' : ''}${isOpp ? ' (상대 전술)' : ''}`}
+            aria-label={`${TACTICS[id].shortName}${isMine ? ' (내 전술)' : ''}${isOpp ? ' (상대 전술)' : ''}`}
             onClick={() => onSelect(id)}
             className={`absolute flex h-[22%] min-h-11 aspect-square -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border text-[11px] font-black leading-none cursor-pointer ${
               isMine
@@ -170,7 +170,7 @@ export function TacticCycleDiagram({ mine, selected, onSelect, opponent = null, 
           >
             <span>{TACTICS[id].shortName}</span>
             {(isMine || isOpp) && (
-              <span className={`mt-0.5 text-[9.5px] font-bold ${isMine ? 'text-emerald-300' : 'text-amber-300'}`}>
+              <span className={`mt-0.5 text-[11px] tracking-tighter font-bold ${isMine ? 'text-emerald-300' : 'text-amber-300'}`}>
                 {isMine ? '내 전술' : '상대'}
               </span>
             )}

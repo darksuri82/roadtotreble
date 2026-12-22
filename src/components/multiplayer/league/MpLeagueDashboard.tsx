@@ -22,6 +22,7 @@ import {
   evaluateManagerFitDetail,
   MANAGER_TRAITS,
 } from '../../../data/managerTraits';
+import { formatFormationShort } from '../../../data/formations';
 import { MAX_FOCUSED_DEVELOPMENT_PLAYERS } from '../../../engine/awakeningEngine';
 import { resolveMpActiveOverlayModal } from '../../../engine/blockingModalGate';
 import {
@@ -118,6 +119,7 @@ import { buildUclViewForViewer, reachedUclMilestone } from './mpUclView';
 import type { MpUclMilestone } from './mpUclView';
 import { areLiveTieOverlaysEqual } from '../../../utils/liveTieOverlayEquality';
 import { formatManagerTitle } from '../../../utils/managerTitle';
+import { describeMatchStage } from '../../../utils/matchStage';
 import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
 
 const LEAGUE_LABEL = LEAGUE_SHORT_LABELS;
@@ -359,9 +361,9 @@ const SideStandings = memo(function SideStandings({
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
-        <span className="text-center text-emerald-400/80">승</span>
+        <span className="text-center text-emerald-400">승</span>
         <span className="text-center">무</span>
-        <span className="text-center text-rose-400/80">패</span>
+        <span className="text-center text-rose-400">패</span>
         <span className="text-center">득실</span>
         <span className="text-center text-slate-300">승점</span>
       </div>
@@ -416,15 +418,15 @@ const SideStandings = memo(function SideStandings({
                 {r.teamName}
               </span>
               {isMine && (
-                <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300">
-                  MY
+                <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300 whitespace-nowrap">
+                  내 팀
                 </span>
               )}
             </span>
             <span className="text-center text-slate-500">{r.played}</span>
             <span className="text-center font-semibold text-emerald-300/90">{r.won}</span>
             <span className="text-center text-slate-400">{r.drawn}</span>
-            <span className="text-center text-rose-300/80">{r.lost}</span>
+            <span className="text-center text-rose-300">{r.lost}</span>
             <span className="text-center text-slate-400">
               {r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}
             </span>
@@ -538,6 +540,11 @@ export function MpLeagueDashboard({
   }, [isUclStage, tabChoice]);
 
   const leagueMeta = getLeagueById(live.leagueId);
+  const matchStageContext = {
+    leagueName: leagueMeta.koreanName,
+    cup: live.cup,
+    uclCompleted: Boolean(live.ucl?.championTeamId),
+  };
   const myHuman = live.humans.find((h) => h.playerId === playerId) ?? null;
   const myClubId = myHuman?.clubId ?? null;
   const humanIds = useMemo(() => new Set(live.humans.map((h) => h.clubId)), [live.humans]);
@@ -700,6 +707,13 @@ export function MpLeagueDashboard({
     }
     return map;
   }, [live.humans, live.byClub, live.summary?.squads, players]);
+
+  const previewRosters = live.ucl?.knockoutPreviewRosters;
+  const castSquads = useMemo(() => {
+    const map: Record<string, readonly Player[]> = { ...previewRosters };
+    for (const [clubId, squad] of Object.entries(publicSquads)) map[clubId] = squad.starters;
+    return map;
+  }, [previewRosters, publicSquads]);
 
   const h2hByClub = useMemo(() => {
     const map: Record<string, MpH2HRecord> = {};
@@ -1491,7 +1505,7 @@ export function MpLeagueDashboard({
                     }`}
                   >
                     {mine.budget.ffpTier >= 1
-                      ? formatFfpBadgeSummary(mine.budget.ffpTier)
+                      ? formatFfpBadgeSummary(mine.budget.ffpTier, { multiplayer: true })
                       : `자금 €${mine.budget.transferCashM}M`}
                   </span>
                   {mine.budget.ffpTier >= 1 && (
@@ -1505,7 +1519,7 @@ export function MpLeagueDashboard({
                       size="xs"
                       guideTab="budget"
                       guideSection="guide-budget-ffp"
-                      items={buildFfpPenaltyHelpItems(mine.budget)}
+                      items={buildFfpPenaltyHelpItems(mine.budget, { multiplayer: true })}
                     />
                   )}
                 </span>
@@ -2051,8 +2065,8 @@ export function MpLeagueDashboard({
                             <div className="flex items-center gap-1 truncate font-extrabold text-white">
                               <span className="truncate">{h.nickname}</span>
                               {isMe && (
-                                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[10px] font-black text-emerald-300">
-                                  MY
+                                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                                  내 팀
                                 </span>
                               )}
                             </div>
@@ -2142,6 +2156,7 @@ export function MpLeagueDashboard({
           clubsById={clubsById}
           humans={live.humans}
           myClubId={myClubId}
+          squads={castSquads}
           bracketTies={
             bracketUcl
               ? Object.values(bracketUcl.ties).flat()
@@ -2181,6 +2196,7 @@ export function MpLeagueDashboard({
                     durationMs={Math.max(3600, Math.min(8200, live.autoMs - 900))}
                     onDone={handleTickerDone}
                     useUclPkVisual
+                    squads={castSquads}
                   />
                 </div>
               </div>
@@ -2210,6 +2226,7 @@ export function MpLeagueDashboard({
                   durationMs={Math.max(3600, Math.min(8200, live.autoMs - 900))}
                   onDone={handleTickerDone}
                   useUclPkVisual
+                  squads={castSquads}
                 />
               )}
             </div>
@@ -2359,8 +2376,8 @@ export function MpLeagueDashboard({
                       <div className="flex items-center gap-1 truncate text-[11px] font-extrabold text-white">
                         <span className="truncate">{h.nickname}</span>
                         {isMe && (
-                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black text-emerald-300">
-                            MY
+                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -2419,7 +2436,7 @@ export function MpLeagueDashboard({
                         </span>
                         {sq?.formation && (
                           <span className="whitespace-nowrap shrink-0 font-mono font-bold text-slate-400">
-                            {sq.formation}
+                            {formatFormationShort(sq.formation)}
                           </span>
                         )}
                       </div>
@@ -2878,6 +2895,7 @@ export function MpLeagueDashboard({
         <AwakeningCelebrationModal
           key={visibleAwakeningEntry.seenKey}
           alert={visibleAwakeningEntry.alert}
+          stageLabel={describeMatchStage(visibleAwakeningEntry.alert, matchStageContext)}
           onDismiss={handleDismissAwakening}
           club={myHuman?.profile}
         />
@@ -2887,6 +2905,7 @@ export function MpLeagueDashboard({
         <AwakeningPremonitionModal
           key={visiblePremonitionEntry.seenKey}
           alert={visiblePremonitionEntry.alert}
+          stageLabel={describeMatchStage(visiblePremonitionEntry.alert, matchStageContext)}
           onDismiss={handleDismissPremonition}
         />
       )}

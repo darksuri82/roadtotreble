@@ -367,7 +367,6 @@ export function PlayerDetailModal({
                 {player.nationality}
               </span>
               <span className="min-w-0 font-semibold text-slate-200 break-keep">
-                <span className="font-normal text-slate-600">·{'\u00a0'}</span>
                 {displayClub}
               </span>
             </div>
@@ -859,7 +858,7 @@ export function PlayerDetailModal({
               </div>
             </div>
             <div className="rounded-lg border border-line bg-canvas py-2.5">
-              <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">체력</div>
+              <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">스태미나</div>
               <div
                 className={`font-display text-xl font-bold ${
                   (player.stamina ?? 82) >= 92
@@ -920,7 +919,7 @@ export function PlayerDetailModal({
                               </span>
                               {stint.isUserTeam && (
                                 <span className="rounded bg-emerald-500/10 border border-emerald-500/35 px-1 py-px text-[10px] font-black text-emerald-300 whitespace-nowrap shrink-0">
-                                  우리 팀
+                                  내 팀
                                 </span>
                               )}
                             </div>

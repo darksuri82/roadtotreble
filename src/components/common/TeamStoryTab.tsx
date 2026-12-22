@@ -11,6 +11,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { readFormationText } from '../../data/formations';
 import type { TeamSeasonStory, TeamStoryHighlightKind } from '../../types/legacy';
 
 interface TeamIntroBannerProps {
@@ -36,7 +37,7 @@ export function TeamIntroBanner({
       } text-slate-200 leading-relaxed break-keep ${className}`}
     >
       <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
-      <p className="min-w-0 flex-1">{intro}</p>
+      <p className="min-w-0 flex-1">{readFormationText(intro)}</p>
     </div>
   );
 }
@@ -176,15 +177,15 @@ export function TeamStoryTab({
                   </div>
                   {item.metric && (
                     <span className="hud-chip font-mono">
-                      {item.metric}
+                      {readFormationText(item.metric)}
                     </span>
                   )}
                 </div>
                 <div className="mt-1.5 text-xs sm:text-sm font-extrabold text-white">
-                  {item.title}
+                  {readFormationText(item.title)}
                 </div>
                 <p className="mt-1 text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-                  {item.detail}
+                  {readFormationText(item.detail)}
                 </p>
               </div>
             );

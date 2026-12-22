@@ -1,3 +1,4 @@
+import { formatFormationShort, formatFormationText } from '../data/formations';
 import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
@@ -7,6 +8,7 @@ import type {
   FormationId,
   ManagerTraitId,
   SeasonStoryCrisisLog,
+  SeasonStoryInjuryLogEntry,
   StaffCoachId,
   TacticalAdaptationState,
   TradeHistoryRecord,
@@ -37,6 +39,7 @@ import { TACTICS } from './tacticEngine';
 import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
+import { cupLeagueRoundOf, cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
 
 // =============================================================================
 // Korean Josa (조사) & Deterministic Prose Helpers
@@ -338,7 +341,7 @@ const TRAIT_PROSE: Record<
   },
   gegenpress_guru: {
     style: '상대 진영부터 달려드는 압박',
-    noun: '게겐프레싱',
+    noun: '전방 압박',
     vibe: '공을 뺏기면 그 자리에서 되찾으러 뛴',
   },
   catenaccio: {
@@ -413,7 +416,7 @@ const TACTIC_PROSE: Record<TacticId, { phrase: string; flavor: string }> = {
     flavor: '높은 곳에서 공을 뺏어 몰아치는 공격',
   },
   counter: {
-    phrase: '선수비 후역습',
+    phrase: '역습 축구',
     flavor: '내려앉았다가 단번에 나가는 역습',
   },
   wingplay: {
@@ -469,6 +472,8 @@ export interface CompactTeamIntroInput {
   goalsFor?: number;
   goalsAgainst?: number;
   losses?: number;
+  /** Clubs in the league (18 or 20). Tells the bottom of the table from the middle. */
+  leagueSize?: number;
   cupWon?: boolean;
   cupName?: string;
   uclWon?: boolean;
@@ -486,8 +491,12 @@ export interface CompactTeamIntroInput {
   defenseLineNames?: string[];
   trioNames?: string[];
   rotationBenchContributors?: number;
+  /** True only when few players started most of the matches (the line-up really kept changing). */
+  lineupRotated?: boolean;
   managerSynergyCount?: number;
   hasCrisisRebound?: boolean;
+  /** False when the head coach was already here on opening day (hired in the summer). */
+  coachJoinedMidSeason?: boolean;
   // v11.3 Dynasty-aware voice (all optional — omit for legacy single-season output)
   /** Dynasty season number (1..3). Switches the column's lead line, finale tone and vocabulary. */
   seasonNumber?: StorySeasonNumber;
@@ -515,7 +524,8 @@ type IntroFocusArchetype =
   | 'bench_depth_engine'
   | 'chemistry_machine'
   | 'trophy_dynasty'
-  | 'balanced_ace';
+  | 'balanced_ace'
+  | 'hard_season';
 
 function buildFinaleSentence(
   input: CompactTeamIntroInput,
@@ -661,14 +671,16 @@ function buildFinaleSentence(
       `${seed}:fin:top4`,
     );
   }
-  if (input.ffpTier === 0 && input.chemistry >= 86) {
+  if (typeof input.finalRank === 'number' && input.finalRank > 4) {
     return pickVariant(
       [
-        `돈을 무리하게 쓰지 않고도 제 축구를 지킨 시즌이었다.`,
-        `큰돈을 쓰지 않고 있는 선수들로 시즌을 치렀다.`,
-        `주전도 교체도 제 몫을 했다. 승점을 조금씩 쌓으며 한 시즌을 마쳤다.`,
+        `${league} ${input.finalRank}위로 시즌을 마쳤다.`,
+        `최종 순위는 ${league} ${input.finalRank}위였다.`,
+        ...(typeof input.leaguePoints === 'number'
+          ? [`승점 ${input.leaguePoints}점, ${league} ${input.finalRank}위로 시즌이 끝났다.`]
+          : []),
       ],
-      `${seed}:fin:clean`,
+      `${seed}:fin:rank`,
     );
   }
   return '';
@@ -676,7 +688,7 @@ function buildFinaleSentence(
 
 /**
  * Generates a natural, non-repetitive 1~2 sentence football-column team description.
- * Diversifies narrative focus across 13 distinct archetypes grounded in actual season metrics:
+ * Diversifies narrative focus across 14 distinct archetypes grounded in actual season metrics:
  * - Underdog rebellion / Awakening corps / FFP defiance / Classic+Modern harmony
  * - Iron defense / Explosive firepower / Trophy dynasty / Comeback grit
  * - Pure Team & Manager/Coach identity / Bench depth engine / Chemistry machine
@@ -703,12 +715,13 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       ? `|S${input.seasonNumber}${input.isTitleDefense ? 'D' : ''}`
       : '');
 
+  const formationText = formatFormationText(input.formation);
   const traitInfo = input.managerTraitId ? TRAIT_PROSE[input.managerTraitId] : null;
   const traitName = input.managerTraitId
     ? MANAGER_TRAITS[input.managerTraitId]?.name ?? null
     : null;
   const tacticInfo = TACTIC_PROSE[input.tactic] ?? {
-    phrase: TACTICS[input.tactic]?.name ?? input.tactic,
+    phrase: TACTICS[input.tactic]?.shortName ?? input.tactic,
     flavor: '무리하지 않는 운영',
   };
   const coach = input.staffCoachId ? STAFF_COACHES[input.staffCoachId] : null;
@@ -744,7 +757,18 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     (input.ffpTier ?? 0) >= 1 &&
     ((input.finalRank ?? 99) <= 4 || Boolean(input.cupWon) || Boolean(input.uclWon));
   const hasStrongRotation = (input.rotationBenchContributors ?? 0) >= 3;
-  const isChemistryMachine = input.chemistry >= 89 || effLift >= 2.3;
+  const isChemistryMachine = input.chemistry >= 89 || (effLift >= 2.3 && input.chemistry >= 75);
+  // The foot of the table: whatever the squad was built for, the praise frames would not be true
+  const leagueSize = input.leagueSize ?? (played <= 34 ? 18 : 20);
+  const isHardSeason =
+    !input.cupWon &&
+    !input.uclWon &&
+    typeof input.finalRank === 'number' &&
+    (input.finalRank >= leagueSize - 4 ||
+      (input.finalRank > leagueSize / 2 &&
+        played >= 20 &&
+        typeof input.leaguePoints === 'number' &&
+        input.leaguePoints / played < 1.1));
   const hasHighTacticalIdentity =
     input.chemistry >= 84 ||
     effLift >= 1.8 ||
@@ -824,7 +848,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
 
   // Strong signature seasons keep priority when clearly defining
   let chosen: IntroFocusArchetype;
-  if (isUnderdogRebellion) {
+  if (isHardSeason) {
+    chosen = 'hard_season';
+  } else if (isUnderdogRebellion) {
     chosen = 'underdog_rebellion';
   } else if (isIronDefense && (gaPerGame !== null && gaPerGame <= 0.72 || input.managerTraitId === 'defensive_architect')) {
     chosen = 'iron_defense';
@@ -835,10 +861,14 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
   }
 
   const coachName = coach && input.staffCoachId ? `${coach.name} 수석코치` : null;
-  /** One sentence on the head coach. `lead` changes with the focus so seasons do not share a line. */
+  const coachWasThereFromStart = input.coachJoinedMidSeason === false;
+  /**
+   * One sentence on the head coach. `lead` changes with the focus so seasons do not share a line, and it is
+   * dropped for a coach who was hired in the summer (he did not arrive halfway).
+   */
   const coachLine = (lead: string): string =>
     coachName && input.staffCoachId
-      ? `${lead} ${josa(coachName, '은/는')} ${COACH_PROSE[input.staffCoachId]}.`
+      ? `${coachWasThereFromStart ? '' : `${lead} `}${josa(coachName, '은/는')} ${COACH_PROSE[input.staffCoachId]}.`
       : '';
   const joinSentences = (...parts: string[]): string => parts.filter(Boolean).join(' ');
   const mgrLead =
@@ -854,7 +884,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
 
   // comeback_grit already tells the rebound, so its closing line reports the result instead
   const finale = buildFinaleSentence(
-    chosen === 'comeback_grit' ? { ...input, hasCrisisRebound: false } : input,
+    chosen === 'comeback_grit' || chosen === 'hard_season'
+      ? { ...input, hasCrisisRebound: false }
+      : input,
     isUnbeatenChamp,
     seed,
   );
@@ -864,6 +896,55 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
   let s2 = '';
 
   switch (chosen) {
+    case 'hard_season': {
+      const league = input.leagueName ?? '리그';
+      const { goalsFor: gf, goalsAgainst: ga, losses } = input;
+      const wins =
+        typeof losses === 'number' && typeof input.leaguePoints === 'number'
+          ? Math.round((input.leaguePoints - played + losses) / 2)
+          : null;
+      const leakyBack = typeof ga === 'number' && ga / played >= 1.4;
+      const bluntFront = typeof gf === 'number' && gf / played <= 1.05;
+      const weakNote =
+        leakyBack && (!bluntFront || ga! / played - 1.4 >= 1.05 - gf! / played)
+          ? `${ga}골을 내준 뒷문이 끝까지 숙제였다.`
+          : bluntFront
+            ? `리그에서 넣은 골이 ${gf}골뿐이었다.`
+            : typeof losses === 'number'
+              ? `${losses}번을 졌다.`
+              : '승점이 좀처럼 쌓이지 않았다.';
+      s1 = pickVariant(
+        [
+          `준비한 축구는 있었지만 결과가 따라오지 않았다. ${weakNote}`,
+          `${formationText} ${josa(tacticInfo.phrase, '으로/로')} 맞섰지만 승점이 모자랐다. ${weakNote}`,
+          `순위표 아래쪽에서 버틴 시즌이었다. ${weakNote}`,
+          ...(wins !== null && typeof losses === 'number' && losses > wins
+            ? [`이긴 날보다 진 날이 많았다. ${weakNote}`]
+            : []),
+        ],
+        `${seed}:s1:hard`,
+      );
+      const aceLine =
+        aceName && (input.aceGoals ?? 0) >= 8
+          ? `그래도 ${aceName}의 ${input.aceGoals}골은 남았다.`
+          : '';
+      const forecastLine =
+        typeof input.expectedRank === 'number' && rankDelta <= -4
+          ? `개막 전 예상은 ${input.expectedRank}위였다.`
+          : '';
+      const rankLine = input.isTitleDefense
+        ? finale
+        : pickVariant(
+            [
+              `${league} ${input.finalRank}위로 시즌을 마쳤다.`,
+              `최종 순위는 ${league} ${input.finalRank}위였다.`,
+            ],
+            `${seed}:s2:hard`,
+          );
+      s2 = joinSentences(aceLine, forecastLine, rankLine);
+      break;
+    }
+
     case 'underdog_rebellion': {
       const leaguePrefix = input.leagueName ? `${input.leagueName} ` : '리그 ';
       const rankPhrase =
@@ -872,12 +953,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           : `${leaguePrefix}${input.finalRank}위까지 올라간 반란이었다`;
       s1 = pickVariant(
         [
-          `개막 전 예상은 ${input.expectedRank}위였다. ${input.formation} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
-          `선수 이름값은 밀렸다. 그래도 ${input.formation} 대형으로 버티고 파고들어 ${rankPhrase}.`,
-          `누구도 우승 후보로 꼽지 않던 팀이 ${input.formation} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
-          `예상 순위는 ${input.expectedRank}위, 주목받는 팀은 따로 있었다. ${input.formation} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
-          `낮은 예상은 신경 쓰지 않았다. ${input.formation} 대형으로 매 경기 부딪쳐 ${rankPhrase}.`,
-          `몸값이 순위를 정하지는 않았다. 예상 ${input.expectedRank}위에서 출발해 ${input.formation} 전술로 ${rankPhrase}.`,
+          `개막 전 예상은 ${input.expectedRank}위였다. ${formationText} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
+          `선수 이름값은 밀렸다. 그래도 ${formationText} 대형으로 버티고 파고들어 ${rankPhrase}.`,
+          `누구도 우승 후보로 꼽지 않던 팀이 ${formationText} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
+          `예상 순위는 ${input.expectedRank}위, 주목받는 팀은 따로 있었다. ${formationText} ${josa(tacticInfo.phrase, '으로/로')} ${rankPhrase}.`,
+          `낮은 예상은 신경 쓰지 않았다. ${formationText} 대형으로 매 경기 부딪쳐 ${rankPhrase}.`,
+          `몸값이 순위를 정하지는 않았다. 예상 ${input.expectedRank}위에서 출발해 ${formationText} 전술로 ${rankPhrase}.`,
         ],
         `${seed}:s1:underdog`,
       );
@@ -918,12 +999,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           : '상대에게 쉬운 기회를 잘 주지 않았다';
       s1 = pickVariant(
         [
-          `${josa(defUnit, '이/가')} 팀의 바탕이었다. ${input.formation} 대형으로 ${gaNote}.`,
-          `${input.formation} 대형에서 ${josa(defUnit, '은/는')} 잘 흔들리지 않았다. ${gaNote}.`,
+          `${josa(defUnit, '이/가')} 팀의 바탕이었다. ${formationText} 대형으로 ${gaNote}.`,
+          `${formationText} 대형에서 ${josa(defUnit, '은/는')} 잘 흔들리지 않았다. ${gaNote}.`,
           `이 팀에서 먼저 떠오르는 건 ${defUnit}. ${gaNote}.`,
           `한 골이면 되는 경기가 많았다. ${josa(defUnit, '이/가')} 버텼고, ${gaNote}.`,
           `골문 앞에는 늘 ${josa(defUnit, '이/가')} 있었다. ${gaNote}.`,
-          `승리는 뒤에서 시작됐다. ${input.formation} 대형의 맨 뒤에 ${josa(defUnit, '이/가')} 있었고, ${gaNote}.`,
+          `승리는 뒤에서 시작됐다. ${formationText} 대형의 맨 뒤에 ${josa(defUnit, '이/가')} 있었고, ${gaNote}.`,
           `상대 공격수들이 가장 싫어한 건 ${defUnit}였다. ${gaNote}.`,
           `화려하지는 않았다. 대신 ${josa(defUnit, '이/가')} 90분 내내 자리를 지켰고, ${gaNote}.`,
         ],
@@ -942,10 +1023,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
             : `선수 ${awkCount}명`;
       s1 = pickVariant(
         [
-          `${josa(awkSubject, '이/가')} 시즌 도중 각성했다. ${input.formation} ${josa(tacticInfo.phrase, '은/는')} 그때부터 더 잘 돌아갔다.`,
-          `${awkSubject}의 각성으로 이 팀을 보는 눈이 달라졌다. ${input.formation} 대형에도 힘이 붙었다.`,
+          `${josa(awkSubject, '이/가')} 시즌 도중 각성했다. ${formationText} ${josa(tacticInfo.phrase, '을/를')} 뛰는 선수들의 수준이 한 단계 올라갔다.`,
+          `${awkSubject}의 각성으로 이 팀을 보는 눈이 달라졌다. ${formationText} 대형에도 힘이 붙었다.`,
           `키워서 쓴 시즌이었다. ${josa(awkSubject, '이/가')} 각성해 팀을 끌어올렸다.`,
-          `${josa(awkSubject, '이/가')} 각성한 뒤로는 이 팀을 만만히 보는 상대가 없었다.`,
+          ...((input.finalRank ?? 1) <= 8
+            ? [`${josa(awkSubject, '이/가')} 각성한 뒤로는 이 팀을 만만히 보는 상대가 없었다.`]
+            : []),
           `훈련장에서 먼저 보이던 변화가 경기에서도 나왔다. ${josa(awkSubject, '이/가')} 각성한 시즌이다.`,
           `감독은 이름값보다 가능성을 믿었고, ${josa(awkSubject, '이/가')} 각성으로 답했다.`,
         ],
@@ -959,12 +1042,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       const ffpLabel = input.ffpTier === 2 ? 'FFP 2단계 영입 동결' : 'FFP 제재';
       s1 = pickVariant(
         [
-          `${josa(ffpLabel, '으로/로')} 손발이 묶인 시즌, 있는 선수들로 ${input.formation} ${josa(tacticInfo.phrase, '을/를')} 밀고 나갔다.`,
+          `${josa(ffpLabel, '으로/로')} 손발이 묶인 시즌, 있는 선수들로 ${formationText} ${josa(tacticInfo.phrase, '을/를')} 밀고 나갔다.`,
           `이적시장에서 할 수 있는 게 많지 않았다. 있는 선수들로 버텼고, ${josa(mgrLead, '이/가')} 그 중심에 있었다.`,
-          `${ffpLabel} 속에서도 ${input.formation} 대형은 흐트러지지 않았다.`,
+          `${ffpLabel} 속에서도 ${formationText} 대형은 흐트러지지 않았다.`,
           `보강할 길이 좁아지자 남은 선수들이 더 뭉쳤다. 믿은 건 ${tacticInfo.flavor}.`,
           `큰 보강 없이 손발을 맞춘 선수들로 ${ffpLabel} 시즌을 넘겼다.`,
-          `새 선수를 마음껏 데려올 수 없었다. 대신 ${input.formation} 전술을 더 다듬으며 승점을 쌓았다.`,
+          `새 선수를 마음껏 데려올 수 없었다. 대신 ${formationText} 전술을 더 다듬으며 승점을 쌓았다.`,
         ],
         `${seed}:s1:ffp`,
       );
@@ -988,12 +1071,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
         : `${clsLead}의 노련함과 현역들의 활동량`;
       s1 = pickVariant(
         [
-          `${josa(bridgePhrase, '이/가')} ${input.formation} ${tacticInfo.phrase} 안에서 잘 맞아 들어갔다.`,
+          `${josa(bridgePhrase, '이/가')} ${formationText} ${tacticInfo.phrase} 안에서 잘 맞아 들어갔다.`,
           `큰 경기에서는 ${josa(clsLead, '이/가')} 중심을 잡았고, 현역 선수들이 그 앞뒤로 뛰었다.`,
-          `세대가 다른 선수들이 한 팀에서 뛰었다. ${josa(bridgePhrase, '이/가')} ${input.formation} 대형에 활기를 줬다.`,
-          `${josa(clsLead, '이/가')} 공을 잡으면 어린 선수들이 먼저 뛰기 시작했다. ${input.formation} 대형은 그렇게 움직였다.`,
+          `세대가 다른 선수들이 한 팀에서 뛰었다. ${josa(bridgePhrase, '이/가')} ${formationText} 대형에 활기를 줬다.`,
+          `${josa(clsLead, '이/가')} 공을 잡으면 어린 선수들이 먼저 뛰기 시작했다. ${formationText} 대형은 그렇게 움직였다.`,
           `${clsLead}의 발끝과 요즘 축구의 속도를 한 팀에서 볼 수 있었다.`,
-          `${josa(clsLead, '이/가')} 현역들과 같은 유니폼을 입고 ${input.formation} 대형에 섰다. 그것만으로도 볼 이유가 있는 팀이었다.`,
+          `${josa(clsLead, '이/가')} 현역들과 같은 유니폼을 입고 ${formationText} 대형에 섰다. 그것만으로도 볼 이유가 있는 팀이었다.`,
         ],
         `${seed}:s1:classic`,
       );
@@ -1009,17 +1092,17 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           ? joinPair(attackDuo[0], attackDuo[1])
           : trio.length >= 3
             ? `${trio[0]}·${trio[1]}·${trio[2]}`
-            : `${input.formation} 대형의 공격진`;
+            : `${formationText} 대형의 공격진`;
       s1 = pickVariant(
         [
           `${gfNote}. ${josa(fireLead, '을/를')} 앞세워 골로 말한 팀이다.`,
-          `${input.formation} ${josa(tacticInfo.phrase, '으로/로')} 몰아붙인 결과가 ${gfNote}이었다.`,
+          `${formationText} ${josa(tacticInfo.phrase, '으로/로')} 몰아붙인 결과가 ${gfNote}이었다.`,
           `막는 것보다 더 넣는 쪽을 택했다. 그 앞에 ${josa(fireLead, '이/가')} 있었고, 남은 숫자는 ${gfNote}이었다.`,
-          `경기당 2골을 넘게 넣었다. ${input.formation} 대형에서 ${josa(tacticInfo.flavor, '이/가')} 골로 이어졌다.`,
+          `경기당 2골을 넘게 넣었다. ${formationText} 대형에서 ${josa(tacticInfo.flavor, '이/가')} 골로 이어졌다.`,
           `상대 박스 안에 늘 선수가 많았다. ${josa(fireLead, '이/가')} 그 중심에 있었다.`,
           `이 팀은 골을 넣으러 나갔다. ${josa(fireLead, '은/는')} 상대 골문을 쉼 없이 두드렸다.`,
           `한 골을 내주면 두 골을 넣으러 나갔다. ${fireLead}, 그리고 ${gfNote}.`,
-          `앞서고 있어도 물러서지 않았다. ${input.formation} 전술은 늘 앞을 향했고, ${josa(gfNote, '이/가')} 남았다.`,
+          `앞서고 있어도 물러서지 않았다. ${formationText} 전술은 늘 앞을 향했고, ${josa(gfNote, '이/가')} 남았다.`,
         ],
         `${seed}:s1:firepower`,
       );
@@ -1030,11 +1113,11 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     case 'comeback_grit': {
       s1 = pickVariant(
         [
-          `안 풀리던 시기가 있었다. 그래도 ${input.formation} 대형으로 다시 이기는 법을 찾았다.`,
+          `안 풀리던 시기가 있었다. 그래도 ${formationText} 대형으로 다시 이기는 법을 찾았다.`,
           `결과가 안 나올 때도 라커룸은 갈라지지 않았다. ${josa(mgrLead, '으로/로')} 다시 이기기 시작했다.`,
           `힘든 시기를 넘긴 뒤 ${josa(tacticInfo.flavor, '이/가')} 살아났다. 승점도 그때부터 쌓였다.`,
           `지고 있을 때도 끝까지 뛰는 팀이었다. 고비도 그렇게 넘겼다.`,
-          `흔들릴 때마다 ${input.formation} 대형부터 다시 맞췄다. 답은 거기서 나왔다.`,
+          `흔들릴 때마다 ${formationText} 대형부터 다시 맞췄다. 답은 거기서 나왔다.`,
         ],
         `${seed}:s1:comeback_grit`,
       );
@@ -1047,10 +1130,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       s1 = pickVariant(
         [
           `주전만으로 버틴 팀이 아니었다. 교체로 꾸준히 뛴 선수만 ${benchCnt}명이다.`,
-          `후반에 들어온 선수가 경기를 바꾸는 날이 많았다. ${input.formation} ${josa(tacticInfo.phrase, '은/는')} 90분 내내 느려지지 않았다.`,
-          `주전과 교체의 차이가 크지 않았다. 덕분에 시즌 막판에도 다리가 무겁지 않았다.`,
-          `누가 나와도 ${input.formation} ${josa(tacticInfo.phrase, '은/는')} 그대로였다. 벤치에 앉은 선수도 제 역할을 알고 들어갔다.`,
-          `선발 명단은 자주 바뀌었다. 그래도 경기 속도는 떨어지지 않았다.`,
+          `벤치가 바쁜 시즌이었다. ${benchCnt}명이 교체로 꾸준히 그라운드를 밟으며 ${formationText} ${josa(tacticInfo.phrase, '을/를')} 받쳤다.`,
+          `후반에 꺼낼 카드가 있는 팀이었다. 교체로 자주 나온 선수가 ${benchCnt}명이었다.`,
+          `열한 명만으로 치른 시즌이 아니었다. ${formationText} 대형에 번갈아 들어간 선수가 ${benchCnt}명 더 있었다.`,
+          ...(input.lineupRotated
+            ? [`선발 명단은 자주 바뀌었다. 번갈아 뛴 선수들이 긴 시즌을 나눠 졌다.`]
+            : []),
         ],
         `${seed}:s1:bench_depth`,
       );
@@ -1063,13 +1148,17 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     case 'chemistry_machine': {
       s1 = pickVariant(
         [
-          `케미 ${input.chemistry}. 선수 이름값보다 손발이 더 잘 맞는 팀이었다.`,
-          `보지 않고도 패스가 나갔다. ${input.formation} ${josa(tacticInfo.phrase, '이/가')} 잘 돌아간 시즌이었다.`,
+          ...(input.chemistry >= 85
+            ? [
+                `케미 ${input.chemistry}. 선수 이름값보다 손발이 더 잘 맞는 팀이었다.`,
+                `패스 타이밍까지 맞춰 둔 팀이었다. 케미 ${josa(input.chemistry, '이/가')} 괜히 나온 숫자가 아니었다.`,
+              ]
+            : []),
+          `보지 않고도 패스가 나갔다. ${formationText} ${josa(tacticInfo.phrase, '이/가')} 잘 돌아간 시즌이었다.`,
           `한 명이 잘하는 팀이 아니었다. 열한 명이 함께 움직이며 경기를 끌고 갔다.`,
           `선수 하나하나를 따지면 더 강한 팀도 있었다. 손발은 이 팀이 더 잘 맞았다.`,
-          `측면과 중원의 호흡이 좋았다. ${input.formation} 대형에서 공이 쉽게 끊기지 않았다.`,
-          `패스 타이밍까지 맞춰 둔 팀이었다. 케미 ${josa(input.chemistry, '이/가')} 괜히 나온 숫자가 아니었다.`,
-          `한 명이 빠져나가면 다른 한 명이 메웠다. ${input.formation} 대형에 빈 곳이 잘 보이지 않았다.`,
+          `측면과 중원의 호흡이 좋았다. ${formationText} 대형에서 공이 쉽게 끊기지 않았다.`,
+          `한 명이 빠져나가면 다른 한 명이 메웠다. ${formationText} 대형에 빈 곳이 잘 보이지 않았다.`,
           `혼자 하는 축구가 아니었다. ${josa(tacticInfo.flavor, '이/가')} 시즌 내내 이어졌다.`,
         ],
         `${seed}:s1:chem_machine`,
@@ -1085,12 +1174,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     case 'trophy_dynasty': {
       s1 = pickVariant(
         [
-          `시즌이 끝날 때까지 ${input.formation} ${josa(tacticInfo.phrase, '을/를')} 풀어낸 상대는 많지 않았다.`,
+          `시즌이 끝날 때까지 ${formationText} ${josa(tacticInfo.phrase, '을/를')} 풀어낸 상대는 많지 않았다.`,
           `공격도 수비도 약한 곳이 잘 보이지 않았다. ${josa(mgrLead, '이/가')} 그 중심에 있었다.`,
           `큰 경기일수록 침착했다. ${josa(tacticInfo.flavor, '이/가')} 중요한 날에도 그대로 나왔다.`,
-          `급하게 구는 법이 없었다. ${input.formation} 대형으로 제 축구를 했다.`,
+          `급하게 구는 법이 없었다. ${formationText} 대형으로 제 축구를 했다.`,
           `이겨야 할 경기를 놓치지 않았다. 그게 트로피로 돌아왔다.`,
-          `이기는 법을 아는 팀이었다. ${input.formation} 대형이 몸에 붙어 있었다.`,
+          `이기는 법을 아는 팀이었다. ${formationText} 대형이 몸에 붙어 있었다.`,
           `강팀을 만나도 준비한 대로 했다. ${josa(tacticInfo.phrase, '이/가')} 통했다.`,
           `밀리는 날도 승점은 챙겨 돌아왔다. 우승팀은 그런 경기에서 갈렸다.`,
         ],
@@ -1107,29 +1196,44 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
         : input.chemistry >= 88
           ? '잘 맞는 손발'
           : '흐트러지지 않는 간격';
-      s1 = pickVariant(
-        [
-          `스타 한 명에게 기대지 않았다. ${josa(mgrLead, '와/과')} ${input.formation} ${josa(tacticInfo.phrase, '으로/로')} 시즌을 치렀다.`,
-          `${josa(rotationNote, '이/가')} 이 팀의 힘이었다. ${input.formation} 대형에서 ${josa(tacticInfo.flavor, '이/가')} 꾸준히 나왔다.`,
-          `개인기보다 약속된 움직임이 먼저 보였다. ${josa(mgrLead, '이/가')} ${input.formation} 대형에 그대로 드러났다.`,
-          `${josa(rotationNote, '이/가')} 시즌 내내 팀을 지탱했다. ${input.formation} ${tacticInfo.phrase}도 흔들리지 않았다.`,
-          coachName
-            ? `${mgrLead}에 ${josa(coachName, '이/가')} 힘을 보탰다. ${input.formation} ${josa(tacticInfo.phrase, '이/가')} 더 날카로워졌다.`
-            : `${traitInfo ? traitInfo.vibe : '제 색깔이 분명한'} 팀이었다. ${josa(rotationNote, '이/가')} ${input.formation} ${josa(tacticInfo.phrase, '을/를')} 받쳐 줬다.`,
-          `공을 잡은 선수보다 나머지 열 명의 움직임이 좋았다. ${josa(tacticInfo.flavor, '이/가')} 거기서 나왔다.`,
-          `전술판에 그린 대로 움직인 팀이었다. ${josa(rotationNote, '이/가')} 그 바탕이었다.`,
-          `상대에 맞춰 준비했고, ${input.formation} 대형의 간격을 지켰다. 준비한 만큼 뛰는 팀이었다.`,
-          `선수마다 잘하는 것이 달랐다. ${josa(mgrLead, '이/가')} 그걸 한 팀으로 묶었다.`,
-        ],
-        `${seed}:s1:tactical`,
-      );
+      // A side that finished in the lower half is told by its numbers, not by how well the plan worked
+      const isPlainSeason = (input.finalRank ?? 1) > leagueSize * 0.4 && !input.cupWon && !input.uclWon;
+      const goalsNote =
+        typeof input.goalsFor === 'number' && typeof input.goalsAgainst === 'number'
+          ? ` ${input.goalsFor}골을 넣고 ${input.goalsAgainst}골을 내줬다.`
+          : '';
+      s1 = isPlainSeason
+        ? pickVariant(
+            [
+              `${formationText} ${josa(tacticInfo.phrase, '으로/로')} 한 시즌을 치렀다.${goalsNote}`,
+              `${josa(mgrLead, '을/를')} 들고 나온 시즌이었다.${goalsNote}`,
+              `${formationText} 대형으로 시즌을 마쳤다.${goalsNote}`,
+            ],
+            `${seed}:s1:plain`,
+          )
+        : pickVariant(
+            [
+              `스타 한 명에게 기대지 않았다. ${josa(mgrLead, '와/과')} ${formationText} ${josa(tacticInfo.phrase, '으로/로')} 시즌을 치렀다.`,
+              `${josa(rotationNote, '이/가')} 이 팀의 힘이었다. ${formationText} 대형에서 ${josa(tacticInfo.flavor, '이/가')} 꾸준히 나왔다.`,
+              `개인기보다 약속된 움직임이 먼저 보였다. ${josa(mgrLead, '이/가')} ${formationText} 대형에 그대로 드러났다.`,
+              `${josa(rotationNote, '이/가')} 시즌 내내 팀을 지탱했다. ${formationText} ${tacticInfo.phrase}도 흔들리지 않았다.`,
+              coachName
+                ? `${mgrLead}에 ${josa(coachName, '이/가')} 힘을 보탰다. ${formationText} ${josa(tacticInfo.phrase, '이/가')} 더 날카로워졌다.`
+                : `${traitInfo ? traitInfo.vibe : '제 색깔이 분명한'} 팀이었다. ${josa(rotationNote, '이/가')} ${formationText} ${josa(tacticInfo.phrase, '을/를')} 받쳐 줬다.`,
+              `공을 잡은 선수보다 나머지 열 명의 움직임이 좋았다. ${josa(tacticInfo.flavor, '이/가')} 거기서 나왔다.`,
+              `전술판에 그린 대로 움직인 팀이었다. ${josa(rotationNote, '이/가')} 그 바탕이었다.`,
+              `상대에 맞춰 준비했고, ${formationText} 대형의 간격을 지켰다. 준비한 만큼 뛰는 팀이었다.`,
+              `선수마다 잘하는 것이 달랐다. ${josa(mgrLead, '이/가')} 그걸 한 팀으로 묶었다.`,
+            ],
+            `${seed}:s1:tactical`,
+          );
       if (coachName && !s1.includes(coach!.name)) {
         s2 = joinSentences(coachLine('시즌 도중 온'), finale);
       } else {
         s2 =
           finale ||
           (hasStrongRotation
-            ? '교체로 들어온 선수도 주전만큼 뛰었다. 긴 시즌에서 그 차이가 컸다.'
+            ? `교체로 꾸준히 뛴 선수도 ${input.rotationBenchContributors}명이었다.`
             : '');
       }
       break;
@@ -1140,7 +1244,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       if (attackDuo.length >= 2) {
         const duo = joinPair(attackDuo[0], attackDuo[1]);
         subPool.push(
-          `공격은 ${josa(duo, '이/가')} 책임졌다. ${input.formation} ${josa(tacticInfo.phrase, '은/는')} 거기서 골이 됐다.`,
+          `공격은 ${josa(duo, '이/가')} 책임졌다. 골과 도움을 더하면 앞선에서 이 둘이 가장 많았다.`,
           `${duo}. 한 명이 끌고 나가면 다른 한 명이 넣었다.`,
           `${josa(duo, '은/는')} 한 명만 막아서는 안 되는 조합이었다.`,
           `${josa(duo, '은/는')} 서로 빈자리를 열어 줬다. 상대 수비는 누구를 따라갈지 자주 헷갈렸다.`,
@@ -1149,16 +1253,16 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       if (midfieldAxis.length >= 2) {
         const mids = joinPair(midfieldAxis[0], midfieldAxis[1]);
         subPool.push(
-          `${josa(mids, '이/가')} 중원에서 경기 속도를 정했다. ${input.formation} ${josa(tacticInfo.phrase, '은/는')} 그 위에서 돌아갔다.`,
+          `${josa(mids, '이/가')} 중원에서 경기 속도를 정했다. ${formationText} ${josa(tacticInfo.phrase, '은/는')} 그 위에서 돌아갔다.`,
           `허리에는 ${josa(mids, '이/가')} 있었다. 둘이 버텨 주니 ${josa(mgrLead, '이/가')} 살아났다.`,
           `뺏은 공은 대개 ${josa(mids, '을/를')} 거쳤다. 공격의 방향은 거기서 정해졌다.`,
           `중원 싸움에서 ${josa(mids, '은/는')} 좀처럼 밀리지 않았다.`,
         );
       }
-      if (defenseLine.length >= 2) {
+      if (defenseLine.length >= 2 && (gaPerGame === null || gaPerGame <= 1.3)) {
         const backs = joinPair(defenseLine[0], defenseLine[1]);
         subPool.push(
-          `${josa(backs, '이/가')} 뒤를 지켜 준 덕에 ${input.formation} ${josa(tacticInfo.phrase, '을/를')} 마음 놓고 밀어붙였다.`,
+          `${josa(backs, '이/가')} 뒤를 지켜 준 덕에 ${formationText} ${josa(tacticInfo.phrase, '을/를')} 마음 놓고 밀어붙였다.`,
           `뒷문은 ${backs} 몫이었다. 앞에 선 선수들은 걱정 없이 올라갔다.`,
           `위험한 공은 ${josa(backs, '이/가')} 먼저 처리했다. 승점은 거기서 나왔다.`,
         );
@@ -1166,14 +1270,14 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       if (trio.length >= 3) {
         subPool.push(
           `${trio[0]}·${trio[1]}·${josa(trio[2], '이/가')} 팀의 뼈대였다. 나머지는 그 셋에 맞춰 움직였다.`,
-          `명단을 쓸 때 ${trio[0]}, ${trio[1]}, ${trio[2]}부터 적었다. 셋이 빠진 ${input.formation} 대형은 떠올리기 어려웠다.`,
+          `명단을 쓸 때 ${trio[0]}, ${trio[1]}, ${trio[2]}부터 적었다. 셋이 빠진 ${formationText} 대형은 떠올리기 어려웠다.`,
           `${trio[0]}·${trio[1]}·${trio[2]}. 경기가 어려워질수록 이 셋이 먼저 보였다.`,
         );
       }
       s1 = pickVariant(
         subPool.length > 0
           ? subPool
-          : [`${josa(mgrLead, '을/를')} 앞세워 ${input.formation} ${josa(tacticInfo.phrase, '으로/로')} 한 시즌을 치렀다.`],
+          : [`${josa(mgrLead, '을/를')} 앞세워 ${formationText} ${josa(tacticInfo.phrase, '으로/로')} 한 시즌을 치렀다.`],
         `${seed}:s1:spine`,
       );
       if (awkCount > 0 && awakenedNames[0]) {
@@ -1189,12 +1293,12 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       const leadAce = aceName ?? '에이스';
       s1 = pickVariant(
         [
-          `${input.formation} ${josa(tacticInfo.phrase, '은/는')} ${josa(leadAce, '을/를')} 중심으로 돌아갔다. 상대도 알았지만 막지는 못했다.`,
-          `${josa(mgrLead, '을/를')} 그라운드에서 가장 잘 보여 준 선수는 ${endWas(leadAce)}.`,
+          `${formationText} ${josa(tacticInfo.phrase, '은/는')} ${josa(leadAce, '을/를')} 중심으로 돌아갔다. 상대도 알았지만 막지는 못했다.`,
+          `${formationText} 대형에서 한 시즌 내내 가장 꾸준했던 선수는 ${endWas(leadAce)}.`,
           `경기가 막히면 다들 ${josa(leadAce, '을/를')} 봤다. 늘 답이 나온 건 아니지만 자주 나왔다.`,
           `경기가 안 풀리면 ${josa(leadAce, '이/가')} 먼저 움직였다. 나머지 열 명이 그 뒤를 따랐다.`,
           `${leadAce}의 꾸준함에 ${josa(tacticInfo.phrase, '이/가')} 더해졌다. 그 힘으로 한 시즌을 버텼다.`,
-          `중요한 날일수록 ${leadAce}의 이름이 많이 불렸다. ${input.formation} 대형의 핵심이었다.`,
+          `중요한 날일수록 ${leadAce}의 이름이 많이 불렸다. ${formationText} 대형의 핵심이었다.`,
           `공격이든 수비든 ${josa(leadAce, '이/가')} 있으면 안심이 됐다.`,
         ],
         `${seed}:s1:ace`,
@@ -1459,19 +1563,17 @@ function buildCrisisFollowUpClause(
   }
 
   // Detect real catalysts right around the crisis window
-  const nearbyTrade = ctx.tradeHistory.find(
-    (tr) => tr.round >= crisisEndRound - 2 && tr.round <= crisisEndRound + 6,
-  );
+  // Only something that happened as the crisis ended may be named next to the turn-around
+  const isAroundCrisisEnd = (round: number) =>
+    round >= crisisEndRound - 1 && round <= crisisEndRound + 2;
+  const nearbyTrade = ctx.tradeHistory.find((tr) => isAroundCrisisEnd(tr.round));
   const nearbyAwakening = ctx.awakenedPlayers.find(
     (p) =>
       p.awakening &&
       p.awakening.competition === 'league' &&
-      p.awakening.round >= crisisEndRound &&
-      p.awakening.round <= crisisEndRound + 7,
+      isAroundCrisisEnd(p.awakening.round),
   );
-  const nearbyCoach =
-    ctx.hiredCoachName &&
-    Math.abs(ctx.halfRound - crisisEndRound) <= 6;
+  const nearbyCoach = ctx.hiredCoachName && isAroundCrisisEnd(ctx.halfRound);
 
   // Detect tactical/formation variation right after crisis
   let variedTacticsAfter = false;
@@ -1483,7 +1585,7 @@ function buildCrisisFollowUpClause(
       (h) =>
         h.competition === 'league' &&
         h.round > crisisEndRound &&
-        h.round <= crisisEndRound + 4 &&
+        h.round <= crisisEndRound + 2 &&
         atCrisis &&
         (h.formation !== atCrisis.formation || h.tactic !== atCrisis.tactic),
     );
@@ -1509,14 +1611,22 @@ function buildCrisisFollowUpClause(
     (afterMatches.length >= 2 && wins >= 2 && losses === 0);
 
   if (isRebound) {
-    const catalystPhrase =
-      catalysts.length > 0 ? `${josa(catalysts[0], '을/를')} 계기로 ` : '';
+    const catalystNote = catalysts.length > 0 ? ` ${catalysts[0]}도 그 무렵이었다.` : '';
+    // Two wins in six without a defeat is a team that stopped losing, not one that turned the season round
+    const mostlyDraws = wins < Math.ceil(afterMatches.length * 0.6);
+    const unbeaten = `${wins}승 ${afterMatches.length - wins}무`;
     const clause = pickUnusedVariant(
-      [
-        `그러나 ${catalystPhrase}다음 ${afterMatches.length}경기에서 ${wins}승을 거두며 흐름을 되돌렸다.`,
-        `그래도 팀은 버텼다. ${catalystPhrase}이후 ${afterMatches.length}경기에서 ${wins}번 이겼다.`,
-        `${catalystPhrase}팀은 다시 섰고, 다음 ${afterMatches.length}경기 중 ${wins}경기를 잡았다.`,
-      ],
+      mostlyDraws
+        ? [
+            `그래도 다음 ${afterMatches.length}경기에서는 지지 않았다(${unbeaten}).${catalystNote}`,
+            `이후 ${afterMatches.length}경기는 ${unbeaten}, 더 지지는 않았다.${catalystNote}`,
+            `다음 ${afterMatches.length}경기를 ${josa(unbeaten, '으로/로')} 버텼다.${catalystNote}`,
+          ]
+        : [
+            `그러나 다음 ${afterMatches.length}경기에서 ${wins}승을 거두며 흐름을 되돌렸다.${catalystNote}`,
+            `그래도 팀은 버텼다. 이후 ${afterMatches.length}경기에서 ${wins}번 이겼다.${catalystNote}`,
+            `팀은 다시 섰고, 다음 ${afterMatches.length}경기 중 ${wins}경기를 잡았다.${catalystNote}`,
+          ],
       `${seed}:rebound`,
       ctx.usedClauses,
       'rebound',
@@ -1527,8 +1637,12 @@ function buildCrisisFollowUpClause(
   if (afterMatches.length >= 3 && wins <= 1) {
     const clause = pickUnusedVariant(
       [
-        `이후 ${afterMatches.length}경기에서도 ${wins}승에 그쳤다. 한동안 답이 나오지 않았다.`,
-        `다음 ${afterMatches.length}경기 성적도 ${wins}승이 전부였다. 회복에는 시간이 더 필요했다.`,
+        wins === 0
+          ? `다음 ${afterMatches.length}경기에서도 이기지 못했다.`
+          : `이후 ${afterMatches.length}경기에서 ${wins}승에 그쳤다.`,
+        wins === 0
+          ? `이후 ${afterMatches.length}경기도 승리 없이 지나갔다.`
+          : `다음 ${afterMatches.length}경기에서 이긴 경기는 ${wins}번뿐이었다.`,
       ],
       `${seed}:wall`,
       ctx.usedClauses,
@@ -1537,15 +1651,25 @@ function buildCrisisFollowUpClause(
     return { hasRebound: false, clause };
   }
 
-  if (catalysts.length > 0) {
+  // Without a turn-around only something that had already happened may be named: a man who awakened two
+  // rounds later is not part of this chapter
+  const alreadyHappened =
+    nearbyAwakening?.awakening && nearbyAwakening.awakening.round <= crisisEndRound
+      ? `${formatPlayerRecordName(nearbyAwakening)}의 각성`
+      : nearbyTrade && nearbyTrade.receivedPlayers.length > 0 && nearbyTrade.round <= crisisEndRound
+        ? `${nearbyTrade.receivedPlayers[0].name} 영입`
+        : nearbyCoach && ctx.hiredCoachName && ctx.halfRound <= crisisEndRound
+          ? `${ctx.hiredCoachName} 수석코치 합류`
+          : null;
+  if (alreadyHappened) {
     return {
-      hasRebound: ctx.finalRank <= 4,
-      clause: `${josa(catalysts[0], '이/가')} 있었지만 분위기가 하루아침에 바뀌지는 않았다.`,
+      hasRebound: false,
+      clause: `${josa(alreadyHappened, '이/가')} 있었지만 분위기가 하루아침에 바뀌지는 않았다.`,
     };
   }
 
   return {
-    hasRebound: ctx.finalRank <= 3,
+    hasRebound: false,
     clause:
       ctx.finalRank <= 3
         ? `그래도 시즌이 끝났을 때 순위표에서는 ${ctx.finalRank}위였다.`
@@ -1553,9 +1677,8 @@ function buildCrisisFollowUpClause(
           ? '만회할 경기는 남아 있지 않았다.'
           : pickUnusedVariant(
               [
-                '답을 찾는 데는 시간이 더 걸렸다.',
-                '팀은 한동안 들쭉날쭉했다.',
-                '훈련이 길어지는 날이 많아졌다.',
+                `이후 ${afterMatches.length}경기에서는 ${wins}승 ${afterMatches.length - wins - losses}무 ${losses}패였다.`,
+                `다음 ${afterMatches.length}경기도 ${wins}승 ${afterMatches.length - wins - losses}무 ${losses}패로 들쭉날쭉했다.`,
               ],
               `${seed}:after`,
               ctx.usedClauses,
@@ -1605,6 +1728,10 @@ export interface SoloSeasonStoryInput {
   seasonNumber?: StorySeasonNumber;
   /** True when the club started this season as the defending league champion (`season.defendingChampionLeague`). */
   isTitleDefense?: boolean;
+  /** Place forecast on opening day (the kickoff briefing's number). Missing in old saves: estimated from OVR. */
+  openingExpectedRank?: number;
+  /** League round the head coach was hired after; 0 = in the summer, before opening day. */
+  coachHiredRound?: number;
   /**
    * Player IDs who joined before this season (offseason / summer window signings). Combined with
    * `tradeHistory` received players to narrate newcomer impact or adaptation struggles.
@@ -1680,9 +1807,10 @@ export function generateSoloSeasonTeamStory(
     .filter((c) => c.id !== userClubId)
     .map((c) => (c.att + c.mid + c.def) / 3);
   const expectedRank =
-    aiOvrs.length > 0
+    input.openingExpectedRank ??
+    (aiOvrs.length > 0
       ? aiOvrs.filter((v) => v > input.baseAvgOvr + 0.1).length + 1
-      : undefined;
+      : undefined);
 
   const clubOnlyStatsMap = projectStatsMapForClub(
     input.combinedStatsMap,
@@ -1691,6 +1819,13 @@ export function generateSoloSeasonTeamStory(
   const userStats = Object.values(clubOnlyStatsMap).filter(
     (s) => s.appearances >= 3,
   );
+  const seasonMatchCount =
+    input.userMatchHistory.length +
+    input.userCupMatchHistory.length +
+    input.userUclMatchHistory.length;
+  /** Players who were there for at least half of the season: only they may be told as a backbone. */
+  const regularRows = userStats.filter((s) => s.appearances >= seasonMatchCount * 0.5);
+  const backboneStats = regularRows.length >= 3 ? regularRows : userStats;
   const sortedByGA = [...userStats].sort(
     (a, b) =>
       b.goals + b.assists - (a.goals + a.assists) || b.avgRating - a.avgRating,
@@ -1701,12 +1836,12 @@ export function generateSoloSeasonTeamStory(
     .filter((s) => s.goals + s.assists >= 8)
     .slice(0, 2)
     .map((s) => s.playerName);
-  const midfieldAxisNames = [...userStats]
+  const midfieldAxisNames = [...backboneStats]
     .filter((s) => s.position === 'MF')
     .sort((a, b) => b.avgRating - a.avgRating || b.appearances - a.appearances)
     .slice(0, 2)
     .map((s) => s.playerName);
-  const defSorted = [...userStats]
+  const defSorted = [...backboneStats]
     .filter((s) => s.position === 'DF' || s.position === 'GK')
     .sort((a, b) => b.avgRating - a.avgRating || b.cleanSheets - a.cleanSheets);
   const defAnchorStat = defSorted[0];
@@ -1714,13 +1849,20 @@ export function generateSoloSeasonTeamStory(
     .filter((p) => p.position === 'DF' || p.position === 'GK')
     .sort((a, b) => b.ovr - a.ovr)[0];
   const defenseLineNames = defSorted.slice(0, 2).map((s) => s.playerName);
-  const trioNames = [...userStats]
+  const trioNames = [...backboneStats]
     .sort((a, b) => b.avgRating - a.avgRating || b.goals + b.assists - (a.goals + a.assists))
     .slice(0, 3)
     .map((s) => s.playerName);
+  const regularSubCount = Math.max(4, Math.round(seasonMatchCount * 0.2));
   const rotationBenchContributors = userStats.filter(
-    (s) => s.subAppearances >= 4 || (s.appearances >= 10 && s.starts < s.appearances * 0.6),
+    (s) =>
+      s.subAppearances >= regularSubCount ||
+      (s.appearances >= Math.max(10, regularSubCount) && s.starts < s.appearances * 0.6),
   ).length;
+  // The line-up kept changing only when hardly anyone started nearly every match
+  const lineupRotated =
+    userStats.length > 0 &&
+    userStats.filter((s) => s.starts >= seasonMatchCount * 0.85).length <= 5;
   const computedManagerSynergyCount =
     input.managerSynergyCount ??
     (input.managerTraitId
@@ -1741,10 +1883,40 @@ export function generateSoloSeasonTeamStory(
   const usedMatchIds = new Set<string>();
   const usedClauses = new Set<string>();
   const halfRound = Math.max(10, Math.round(input.totalRounds / 2));
+  const cupRounds = input.cup?.triggerRounds;
+  type SeasonMoment = { competition?: 'league' | 'cup' | 'ucl'; round: number };
+  /** Where a moment sits on the season calendar: cup ties after their league round, the UCL after the league. */
+  const calendarOrder = (m: SeasonMoment): number =>
+    m.competition === 'ucl'
+      ? input.totalRounds + 1 + Math.min(16, m.round) * 0.5
+      : m.competition === 'cup'
+        ? cupLeagueRoundOf(m.round, cupRounds) + 0.6
+        : m.round;
+  /** '12R' · '코파 이탈리아 8강' · 'UCL 16강' (`cupName` may carry the round already for matches). */
+  const momentLabel = (m: SeasonMoment): string => {
+    if (m.competition === 'cup') {
+      return `${input.cup?.meta.koreanName ?? '컵대회'} ${cupStageNameAt(m.round, cupRounds)}`;
+    }
+    // Round 16 is both the second semi-final leg and the final, so it is told as the last stretch
+    if (m.competition === 'ucl') return m.round >= 16 ? 'UCL 토너먼트' : `UCL ${uclStageNameAt(m.round)}`;
+    return `${m.round}R`;
+  };
+  /** A league match is always told by its round alone, however it was played (some records carry the league name). */
+  const matchLabel = (m: MatchResult): string =>
+    (m.competition ?? 'league') === 'league' ? `${m.round}R` : (m.competitionLabel ?? momentLabel(m));
   const sortedLeagueMatches = [...input.userMatchHistory].sort(
     (a, b) => a.round - b.round,
   );
-  const hiredCoach = input.staffCoachId ? STAFF_COACHES[input.staffCoachId] : null;
+  const seasonCoach = input.staffCoachId ? STAFF_COACHES[input.staffCoachId] : null;
+  /**
+   * Did the coach arrive during this season? The first season has no summer hiring; later ones say so in the
+   * record, and a save without the record is not told as a mid-season arrival.
+   */
+  const coachJoinedMidSeason =
+    input.coachHiredRound !== undefined
+      ? input.coachHiredRound > 0
+      : !seasonNumber || seasonNumber === 1;
+  const hiredCoach = coachJoinedMidSeason ? seasonCoach : null;
   const tacticalHistory = input.tacticalAdaptation?.history ?? [];
   const tradeHistory = input.tradeHistory ?? [];
 
@@ -1837,7 +2009,7 @@ export function generateSoloSeasonTeamStory(
         seasonPool(
           [
             `개막 ${openInfo.oppName}전은 ${openScore} ${openWord}${scorerSuffix}. ${earlyCount}경기를 마쳤을 때 성적은 ${earlyRecord}패였다.`,
-            `${input.formation} 전술은 개막 주간부터 잘 돌아갔다. 초반 ${earlyCount}경기에서 ${earlyRecord}패를 거뒀다.`,
+            `${formatFormationText(input.formation)} 전술은 개막 주간부터 잘 돌아갔다. 초반 ${earlyCount}경기에서 ${earlyRecord}패를 거뒀다.`,
             `${openInfo.oppName}전 ${josa(`${openScore}${scorerSuffix}`, '을/를')} 시작으로 ${earlyCount}경기에서 ${ew}번 이겼다. 승점이 빠르게 쌓였다.`,
             `시작이 좋았다. ${openInfo.oppName}전 ${josa(openScore, '으로/로')} 시즌을 열고, 초반 ${earlyCount}경기에서 ${ew}승을 챙겼다.`,
           ],
@@ -1850,8 +2022,8 @@ export function generateSoloSeasonTeamStory(
       hadMajorCrisis = true;
       openingSentence = pickVariant(
         [
-          `출발이 매끄럽지 않았다. 초반 ${earlyCount}경기 ${earlyRecord}패, ${input.formation} 대형의 호흡이 아직 맞지 않았다.`,
-          `개막 ${earlyCount}경기에서 벌써 ${el}번 졌다. 감독은 명단부터 다시 들여다봤다.`,
+          `출발이 매끄럽지 않았다. 초반 ${earlyCount}경기 성적은 ${earlyRecord}패였다.`,
+          `개막 ${earlyCount}경기에서 벌써 ${el}번 졌다. 따라갈 승점이 일찍 쌓였다.`,
           `초반 ${earlyCount}경기 ${earlyRecord}패. 기대했던 출발은 아니었다.`,
           ...rockySeasonExtras,
         ],
@@ -1978,19 +2150,20 @@ export function generateSoloSeasonTeamStory(
       const sR = useLoss ? bestLossStart : bestWinlessStart;
       const eR = useLoss ? bestLossEnd : bestWinlessEnd;
       const follow = buildCrisisFollowUpClause(eR, aftermathCtx, `${storySeed}:slump:${sR}`);
-      if (follow.hasRebound) hadCrisisRebound = true;
+      // Two defeats in a row are a stumble; the season is told as a comeback only after a real slump
+      if (follow.hasRebound && (maxLoss >= 3 || maxWinless >= 4)) hadCrisisRebound = true;
 
       const leadText = useLoss
         ? pickVariant(
             seasonPool(
               [
                 `${sR}라운드부터 ${eR}라운드까지 ${maxLoss}연패. 한 번 꼬인 경기가 좀처럼 풀리지 않았다.`,
-                `${sR}R~${eR}R ${maxLoss}경기를 내리 내줬다. 훈련장에서도 말수가 줄었다.`,
+                `${sR}R~${eR}R ${maxLoss}경기를 내리 내줬다. 승점 ${maxLoss * 3}점이 그대로 날아갔다.`,
                 sR > 6
                   ? `${sR}라운드부터 ${maxLoss}연패. 쌓아 둔 승점의 여유가 금세 줄었다.`
                   : `시즌 초반에 벌써 ${maxLoss}연패가 나왔다. ${sR}라운드부터였다.`,
                 `${sR}라운드에서 진 뒤 ${eR}라운드까지 이기지도 비기지도 못했다. ${maxLoss}연패였다.`,
-                `${sR}R~${eR}R ${maxLoss}연패. 경기장을 떠나는 팬들의 발걸음이 무거웠다.`,
+                `${sR}R~${eR}R ${maxLoss}연패. 시즌에서 가장 길게 진 구간이었다.`,
               ],
               seasonNumber,
               {
@@ -2006,7 +2179,7 @@ export function generateSoloSeasonTeamStory(
         : pickVariant(
             [
               `${sR}라운드부터 ${eR}라운드까지 ${maxWinless}경기 동안 이기지 못했다(${bestWinlessDraws}무 ${bestWinlessLosses}패).`,
-              `라커룸에 승리 노래가 들리지 않던 때였다. ${sR}R~${eR}R ${maxWinless}경기 무승이었다.`,
+              `승점 3을 챙기지 못하던 때였다. ${sR}R~${eR}R ${maxWinless}경기 무승이었다.`,
               `${sR}R~${eR}R 성적은 ${bestWinlessDraws}무 ${bestWinlessLosses}패. 승점이 더디게 쌓였다.`,
               `이기는 법을 잠깐 잊은 것 같았다. ${sR}라운드부터 ${maxWinless}경기, ${bestWinlessDraws}무 ${bestWinlessLosses}패였다.`,
               `이길 듯 이기지 못했다. ${sR}R~${eR}R ${maxWinless}경기에서 승리가 없었다.`,
@@ -2089,19 +2262,8 @@ export function generateSoloSeasonTeamStory(
   if (worstSetback) {
     hadMajorCrisis = true;
     usedMatchIds.add(worstSetback.match.fixtureId);
-    const compTag =
-      worstSetback.match.competitionLabel ??
-      (worstSetback.match.competition === 'ucl'
-        ? 'UCL'
-        : worstSetback.match.competition === 'cup'
-          ? input.cup?.meta.koreanName ?? '컵대회'
-          : `${worstSetback.match.round}R`);
-    const sbOrder =
-      worstSetback.match.competition === 'ucl'
-        ? input.totalRounds + 2.2
-        : worstSetback.match.competition === 'cup'
-          ? Math.max(12, input.totalRounds - 5.5)
-          : worstSetback.match.round + 0.18;
+    const compTag = matchLabel(worstSetback.match);
+    const sbOrder = calendarOrder(worstSetback.match) + 0.18;
     const follow =
       (worstSetback.match.competition ?? 'league') === 'league'
         ? buildCrisisFollowUpClause(
@@ -2111,9 +2273,8 @@ export function generateSoloSeasonTeamStory(
           )
         : {
             hasRebound: false,
-            clause: '선수들은 한동안 그 경기 이야기를 꺼내지 않았다.',
+            clause: '',
           };
-    if (follow.hasRebound) hadCrisisRebound = true;
 
     const detailLead =
       worstSetback.kind === 'blown_lead'
@@ -2127,10 +2288,10 @@ export function generateSoloSeasonTeamStory(
           )
         : pickVariant(
             [
-              `${josa(worstSetback.oppName, '을/를')} 만나 ${josa(`${worstSetback.ug}-${worstSetback.og}`, '으로/로')} 졌다. 수비 간격이 벌어질 때마다 상대가 그 틈을 찾아냈다.`,
+              `${josa(worstSetback.oppName, '을/를')} 만나 ${josa(`${worstSetback.ug}-${worstSetback.og}`, '으로/로')} 졌다. ${worstSetback.ug === 0 ? '한 골도 넣지 못한 채 끝난 경기였다.' : `${worstSetback.og}골을 내주는 동안 넣은 골은 ${worstSetback.ug}골이었다.`}`,
               `${compTag} ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og}. 이 시즌에 가장 아픈 경기로 남았다.`,
               `변명할 게 없는 패배였다. ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og}, 스코어가 그대로 말해 줬다.`,
-              `${josa(worstSetback.oppName, '와/과')} 만난 ${compTag} 경기는 ${josa(`${worstSetback.ug}-${worstSetback.og}`, '으로/로')} 끝났다. 분석실에서는 실점 장면을 몇 번이고 다시 돌려 봤다.`,
+              `${josa(worstSetback.oppName, '와/과')} 만난 ${compTag} 경기는 ${josa(`${worstSetback.ug}-${worstSetback.og}`, '으로/로')} 끝났다. ${worstSetback.og - worstSetback.ug}골 차 패배였다.`,
             ],
             `${storySeed}:sb:heavy`,
           );
@@ -2146,7 +2307,7 @@ export function generateSoloSeasonTeamStory(
           worstSetback.kind === 'blown_lead'
             ? `${compTag} ${worstSetback.oppName}전, 전반 ${worstSetback.htU}-${worstSetback.htO} 앞서다 ${worstSetback.ug}-${worstSetback.og} 패배`
             : `${compTag} ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og} 패배`,
-        detail: `${detailLead} ${follow.clause}`,
+        detail: follow.clause ? `${detailLead} ${follow.clause}` : detailLead,
         metric: `${worstSetback.ug}-${worstSetback.og}`,
       },
     });
@@ -2156,50 +2317,63 @@ export function generateSoloSeasonTeamStory(
   // 4) Key Player Injury Crisis (from storyCrisisLog) (Task 3)
   // ---------------------------------------------------------------------------
   const loggedInjuries = input.storyCrisisLog?.keyInjuries ?? [];
+  // v12.91: matches he really sat out. Records from older saves only hold the diagnosis (`matchesMissed`).
+  const injuryAbsence = (inj: SeasonStoryInjuryLogEntry) => inj.actualMissed ?? inj.matchesMissed;
   const worstInjury = [...loggedInjuries]
-    .filter((inj) => inj.matchesMissed >= 2 || inj.ovr >= 82)
-    .sort((a, b) => b.matchesMissed * 10 + b.ovr - (a.matchesMissed * 10 + a.ovr))[0];
+    .filter((inj) => injuryAbsence(inj) >= 2)
+    .sort((a, b) => injuryAbsence(b) * 10 + b.ovr - (injuryAbsence(a) * 10 + a.ovr))[0];
   if (worstInjury) {
     hadMajorCrisis = true;
-    const follow = buildCrisisFollowUpClause(
-      worstInjury.round,
-      aftermathCtx,
-      `${storySeed}:inj:${worstInjury.round}`,
-    );
-    if (follow.hasRebound) hadCrisisRebound = true;
+    const isRecorded = worstInjury.actualMissed !== undefined;
+    const missed = injuryAbsence(worstInjury);
+    const missedText = isRecorded ? `${missed}경기 결장` : `${missed}경기 결장 진단`;
     const sevLabel = worstInjury.severity === 'severe' ? '장기 부상' : '부상';
-    const injPeriod =
-      worstInjury.competition === 'ucl'
-        ? 'UCL'
-        : worstInjury.competition === 'cup'
-          ? '컵대회'
-          : `${worstInjury.round}R`;
     const injWhen =
+      worstInjury.competition === 'league'
+        ? `${worstInjury.round}라운드 무렵`
+        : `${momentLabel(worstInjury)} 무렵`;
+    const injStat = Object.values(clubOnlyStatsMap).find(
+      (s) => s.playerId === worstInjury.playerId,
+    );
+    const wasRegular = !injStat || injStat.appearances === 0 || injStat.starts >= injStat.appearances * 0.5;
+    // How the league went on without him: just the results, no story of a comeback
+    const afterInjury =
       worstInjury.competition === 'ucl'
-        ? '챔피언스리그를 치르던 중'
-        : worstInjury.competition === 'cup'
-          ? '컵대회를 치르던 중'
-          : `${worstInjury.round}라운드 무렵`;
+        ? []
+        : sortedLeagueMatches.filter((m) => m.round > worstInjury.round).slice(0, Math.max(3, missed));
+    const afterCount = { W: 0, D: 0, L: 0 };
+    for (const m of afterInjury) {
+      afterCount[
+        getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName).outcome
+      ] += 1;
+    }
+    const afterClause =
+      afterInjury.length >= 2
+        ? ` 이후 리그 ${afterInjury.length}경기 성적은 ${afterCount.W}승 ${afterCount.D}무 ${afterCount.L}패였다.`
+        : '';
     const injDetail = pickVariant(
-      [
-        `${injWhen} ${josa(worstInjury.playerName, '이/가')} ${josa(`${sevLabel}(${worstInjury.matchesMissed}경기 결장)`, '으로/로')} 빠졌다. 감독은 그 자리를 누구로 채울지부터 고민했다. ${follow.clause}`,
-        `${worstInjury.playerName}의 ${sevLabel}, ${worstInjury.matchesMissed}경기 결장. 벤치에 있던 선수들에게 기회가 돌아갔다. ${follow.clause}`,
-      ],
+      // An older save only knows the diagnosis: he may have played on, so nobody is said to have replaced him
+      !isRecorded
+        ? [
+            `${injWhen} ${josa(worstInjury.playerName, '이/가')} ${josa(sevLabel, '으로/로')} ${missed}경기 결장 진단을 받았다.${afterClause}`,
+            `${worstInjury.playerName}의 ${sevLabel}. 진단은 ${missed}경기 결장이었다.${afterClause}`,
+          ]
+        : [
+            `${injWhen} ${josa(worstInjury.playerName, '이/가')} ${josa(`${sevLabel}(${missedText})`, '으로/로')} 빠졌다. 감독은 그 자리를 채울 선수부터 찾아야 했다.${afterClause}`,
+            `${worstInjury.playerName}의 ${sevLabel}, ${missedText}. 벤치에 있던 선수들에게 기회가 돌아갔다.${afterClause}`,
+          ],
       `${storySeed}:inj:prose`,
     );
     beats.push({
-      order:
-        worstInjury.competition === 'ucl'
-          ? input.totalRounds + 1.8
-          : worstInjury.round + 0.22,
+      order: calendarOrder(worstInjury) + 0.22,
       priority: 84,
       highlight: {
         kind: 'slump',
-        period: injPeriod,
-        tag: '주전 부상',
-        title: `${worstInjury.playerName} ${sevLabel}, ${worstInjury.matchesMissed}경기 결장`,
+        period: momentLabel(worstInjury),
+        tag: wasRegular ? '주전 부상' : '부상',
+        title: `${worstInjury.playerName} ${sevLabel}, ${missedText}`,
         detail: injDetail,
-        metric: `${worstInjury.matchesMissed}경기 이탈`,
+        metric: isRecorded ? `${missed}경기 결장` : `예상 ${missed}경기`,
       },
     });
   }
@@ -2207,62 +2381,58 @@ export function generateSoloSeasonTeamStory(
   // ---------------------------------------------------------------------------
   // 5) Tactical Exposure / Counter Crisis + Variation Rebound (Task 3)
   // ---------------------------------------------------------------------------
-  let detectedTacCrisis = (input.storyCrisisLog?.tacticalCrises ?? [])[0] ?? null;
-  if (!detectedTacCrisis && tacticalHistory.length >= 8) {
-    // Derive from tacticalAdaptation history when consecutive identical pattern >= 8
-    let runLen = 1;
-    for (let i = 1; i < tacticalHistory.length; i += 1) {
-      const prev = tacticalHistory[i - 1];
-      const cur = tacticalHistory[i];
-      if (cur.formation === prev.formation && cur.tactic === prev.tactic) {
-        runLen += 1;
-        if (runLen === 8) {
-          detectedTacCrisis = {
-            round: cur.round,
-            competition: cur.competition,
-            formation: cur.formation,
-            tactic: cur.tactic,
-            exposureScore: 76,
-          };
-          break;
-        }
-      } else {
-        runLen = 1;
-      }
-    }
-  }
+  // Only the logged warnings count: repeating a plan that opponents never read is not a crisis
+  const detectedTacCrisis = (input.storyCrisisLog?.tacticalCrises ?? [])[0] ?? null;
   if (detectedTacCrisis) {
     hadMajorCrisis = true;
-    const afterChange = tacticalHistory.find(
-      (h) =>
-        h.round > detectedTacCrisis!.round &&
-        h.round <= detectedTacCrisis!.round + 5 &&
-        (h.formation !== detectedTacCrisis!.formation ||
-          h.tactic !== detectedTacCrisis!.tactic),
-    );
+    const afterChange =
+      detectedTacCrisis.competition === 'ucl'
+        ? undefined
+        : tacticalHistory.find(
+            (h) =>
+              h.competition === 'league' &&
+              h.round > detectedTacCrisis.round &&
+              h.round <= detectedTacCrisis.round + 5 &&
+              (h.formation !== detectedTacCrisis.formation ||
+                h.tactic !== detectedTacCrisis.tactic),
+          );
+    const afterTac =
+      detectedTacCrisis.competition === 'ucl'
+        ? []
+        : sortedLeagueMatches.filter((m) => m.round > detectedTacCrisis.round).slice(0, 5);
+    const afterTacCount = { W: 0, D: 0, L: 0 };
+    for (const m of afterTac) {
+      afterTacCount[
+        getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName).outcome
+      ] += 1;
+    }
+    const afterTacRecord =
+      afterTac.length >= 2
+        ? ` 다음 ${afterTac.length}경기는 ${afterTacCount.W}승 ${afterTacCount.D}무 ${afterTacCount.L}패였다.`
+        : '';
+    const crisisFormationText = formatFormationText(detectedTacCrisis.formation);
     const tacName =
-      TACTICS[detectedTacCrisis.tactic]?.name ?? detectedTacCrisis.tactic;
+      TACTICS[detectedTacCrisis.tactic]?.shortName ?? detectedTacCrisis.tactic;
     const afterTacName = afterChange
-      ? TACTICS[afterChange.tactic]?.name ?? afterChange.tactic
+      ? TACTICS[afterChange.tactic]?.shortName ?? afterChange.tactic
       : '';
     const tacResolution = afterChange
-      ? `감독은 ${afterChange.formation} ${afterTacName} 카드로 바꿔 상대의 준비를 비껴갔다.`
-      : `감독은 바꾸지 않았고, 상대들도 같은 방법으로 막아섰다.`;
-    if (afterChange) hadCrisisRebound = true;
+      ? `감독은 ${afterChange.round}라운드에 ${formatFormationText(afterChange.formation)} ${josa(afterTacName, '으로/로')} 바꿨다.`
+      : `감독은 전술을 바꾸지 않았다.`;
 
     beats.push({
-      order: detectedTacCrisis.round + 0.28,
+      order: calendarOrder(detectedTacCrisis) + 0.28,
       priority: 85,
       highlight: {
         kind: 'slump',
-        period: `${detectedTacCrisis.round}R`,
+        period: momentLabel(detectedTacCrisis),
         tag: afterChange ? '전술 변경' : '전술 노출',
         title: afterChange
-          ? `읽힌 ${detectedTacCrisis.formation}, 전술을 바꾸다`
-          : `${detectedTacCrisis.formation} ${tacName}, 상대에게 읽히다`,
-        detail: `${detectedTacCrisis.round}라운드 무렵, 상대들이 ${detectedTacCrisis.formation} ${josa(tacName, '을/를')} 읽고 나왔다. 앞으로 나가는 길이 번번이 막혔다. ${tacResolution}`,
+          ? `읽힌 ${crisisFormationText}, 전술을 바꾸다`
+          : `${crisisFormationText} ${tacName}, 상대에게 읽히다`,
+        detail: `${detectedTacCrisis.competition === 'league' ? `${detectedTacCrisis.round}라운드` : momentLabel(detectedTacCrisis)} 무렵, 같은 전술을 이어 가자 상대들이 ${crisisFormationText} ${josa(tacName, '을/를')} 읽고 나왔다. ${tacResolution}${afterTacRecord}`,
         metric: afterChange
-          ? `→ ${afterChange.formation !== detectedTacCrisis.formation ? afterChange.formation : afterTacName}`
+          ? `→ ${afterChange.formation !== detectedTacCrisis.formation ? formatFormationShort(afterChange.formation) : afterTacName}`
           : '같은 전술 반복',
       },
     });
@@ -2359,7 +2529,7 @@ export function generateSoloSeasonTeamStory(
     const gkScorers = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
     const gkDetail = pickVariant(
       [
-        `${bestGiantKill.match.round}라운드, 강호 ${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서 ' : ''}${josa(gkScore, '으로/로')} 이겼다${gkScorers}. 라커룸에 노래가 울렸다.`,
+        `${bestGiantKill.match.round}라운드, 강호 ${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서 ' : ''}${josa(gkScore, '으로/로')} 이겼다${gkScorers}. 강팀을 잡고 얻은 승점 3이었다.`,
         `${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서' : '홈에서'} ${josa(gkScore, '으로/로')} 꺾었다${gkScorers}. 시즌 중 손에 꼽을 승리였다.`,
         `${bestGiantKill.match.round}R ${bestGiantKill.oppName}전 ${gkScore} 승리. 강팀 앞에서도 물러설 이유가 없다는 걸 알게 됐다.`,
         `강팀 ${bestGiantKill.oppName}도 이 팀을 막지 못했다. ${isAway ? '상대 홈 팬들' : '홈 팬들'} 앞에서 ${gkScore}${gkScorers}, 승점 3을 챙겼다.`,
@@ -2411,24 +2581,9 @@ export function generateSoloSeasonTeamStory(
     const isMegaJackpot = awk.ovrGain >= 9;
     const heroName = formatPlayerRecordName(hero);
     const st = statOf(hero);
-    const awkOrder =
-      awk.competition === 'ucl'
-        ? input.totalRounds + 2.5
-        : awk.competition === 'cup'
-          ? Math.max(10, Math.min(input.totalRounds - 4, awk.round))
-          : awk.round + 0.15;
-    const periodLabel =
-      awk.competition === 'ucl'
-        ? 'UCL'
-        : awk.competition === 'cup'
-          ? '컵대회'
-          : `${awk.round}R`;
-    const awkWhen =
-      awk.competition === 'ucl'
-        ? '챔피언스리그'
-        : awk.competition === 'cup'
-          ? '컵대회'
-          : `${awk.round}라운드`;
+    const awkOrder = calendarOrder(awk) + 0.15;
+    const periodLabel = momentLabel(awk);
+    const awkWhen = awk.competition === 'league' ? `${awk.round}라운드` : periodLabel;
     const statClause = !st
       ? ''
       : st.appearances >= 5
@@ -2438,16 +2593,16 @@ export function generateSoloSeasonTeamStory(
       ? pickVariant(
           [
             `${awkWhen}에서 ${josa(heroName, '이/가')} 각성했다. OVR ${awk.originalOvr}에서 ${afterOvr}까지, 한 번에 +${awk.ovrGain}.${statClause}`,
-            `${awkWhen}에서 ${heroName}의 OVR이 +${awk.ovrGain} 뛰었다(${awk.originalOvr}→${afterOvr}). 매일 훈련을 지켜본 코치들도 놀랐다.${statClause}`,
+            `${awkWhen}에서 ${heroName}의 OVR이 +${awk.ovrGain} 뛰었다(${awk.originalOvr}→${afterOvr}). 한 경기 만에 다른 선수가 됐다.${statClause}`,
           ],
           `${storySeed}:awk:mega:${hero.id}`,
         )
       : pickUnusedVariant(
           [
-            `조용히 기회를 기다리던 ${josa(heroName, '이/가')} ${awkWhen}에서 각성했다(OVR +${awk.ovrGain}).${statClause}`,
-            `믿고 쓴 보람이 있었다. ${awkWhen}에서 ${josa(heroName, '이/가')} 각성해 OVR이 ${awk.originalOvr}에서 ${josa(afterOvr, '으로/로')} 올랐다.${statClause}`,
+            `${awkWhen}에서 ${josa(heroName, '이/가')} 각성했다(OVR +${awk.ovrGain}).${statClause}`,
+            `${st && st.appearances >= seasonMatchCount * 0.5 ? '믿고 쓴 보람이 있었다. ' : ''}${awkWhen}에서 ${josa(heroName, '이/가')} 각성해 OVR이 ${awk.originalOvr}에서 ${josa(afterOvr, '으로/로')} 올랐다.${statClause}`,
             `${awkWhen} 뒤로 ${heroName}의 움직임이 달라졌다. OVR +${awk.ovrGain}, 시즌 도중에 나온 각성이었다.${statClause}`,
-            `잘 맞는 동료들 사이에서 ${josa(heroName, '이/가')} 각성했다(${awk.originalOvr}→${afterOvr}). ${awkWhen}에서였다.${statClause}`,
+            `${input.chemistry >= 60 ? '잘 맞는 동료들 사이에서 ' : ''}${josa(heroName, '이/가')} 각성했다(${awk.originalOvr}→${afterOvr}). ${awkWhen}에서였다.${statClause}`,
             `훈련에서 보이던 모습이 경기에서도 나왔다. ${josa(heroName, '은/는')} ${awkWhen}에서 각성했다(OVR +${awk.ovrGain}).${statClause}`,
           ],
           `${storySeed}:awk:${hero.id}`,
@@ -2573,10 +2728,10 @@ export function generateSoloSeasonTeamStory(
       : '';
     if (hiredCoach && halfStanding) {
       midTitle = `반환점 ${halfStanding.rank}위, ${hiredCoach.name} 수석코치 합류`;
-      midDetail = `${halfRound}라운드 반환점 순위는 ${halfStanding.rank}위(${halfStanding.points}점). 그 무렵 ${hiredCoach.name} 수석코치가 왔고, 훈련 방식이 하나둘 바뀌었다.${tradeClause}`;
+      midDetail = `${halfRound}라운드 반환점 순위는 ${halfStanding.rank}위(${halfStanding.points}점). 그 무렵 ${hiredCoach.name} 수석코치가 새로 왔다.${tradeClause}`;
     } else if (hiredCoach) {
       midTitle = `${hiredCoach.name} 수석코치 합류`;
-      midDetail = `시즌 중반 ${hiredCoach.name} 수석코치가 왔다. 훈련 방식이 하나둘 바뀌기 시작했다.${tradeClause}`;
+      midDetail = `시즌 중반에 ${hiredCoach.name} 수석코치가 새로 왔다.${tradeClause}`;
     } else if (headlineTrade) {
       midTitle = `${headlineTrade.round}R ${headlineTrade.receivedPlayers[0].name} 영입`;
       midDetail = `${headlineTrade.round}라운드 이적시장에서 ${josa(headlineTrade.partnerClubName, '와/과')} 트레이드해 ${josa(headlineTrade.receivedPlayers[0].name, '을/를')} 데려왔다. 필요한 자리를 채우려는 선택이었다.`;
@@ -2692,7 +2847,7 @@ export function generateSoloSeasonTeamStory(
           `${josa(starName, '은/는')} 이번 시즌에도 팀의 기둥이었다. ${statPhrase}, 기대한 만큼 해 줬다.`,
           `${awkWhen}에 껍질을 깬 ${josa(starName, '은/는')} 올해 더 많은 책임을 맡았다. 기록은 ${statPhrase}.`,
           `상대가 명단에서 가장 먼저 찾는 이름은 ${starName}. 올해는 ${josa(statPhrase, '을/를')} 남겼다.`,
-          `라커룸이 조용해지면 다들 ${starName} 쪽을 봤다. ${statPhrase}, 말보다 경기로 답한 시즌이었다.`,
+          `${starName}의 올해 기록은 ${statPhrase}. 말보다 경기로 답한 시즌이었다.`,
         ],
         seasonNumber,
         {
@@ -2755,21 +2910,21 @@ export function generateSoloSeasonTeamStory(
       priority: 73,
       highlight: {
         kind: 'turning_point',
-        period: joinRound > 0 ? `${joinRound}R 합류` : '시즌 초반',
+        period: joinRound > 0 ? `${joinRound}R 합류` : '개막 전 합류',
         tag: '이적생 활약',
-        title: `${nm}, 오자마자 제 몫`,
+        title: `${nm}, 새 팀에서 제 몫`,
         detail: pickVariant(
           seasonPool(
             [
-              `${josa(nm, '은/는')} 적응할 시간이 따로 필요 없었다. 새 팀에서 남긴 기록은 ${statPhrase}.`,
-              `${josa(nm, '이/가')} 온 뒤로 주전 경쟁이 달라졌다. ${statPhrase}, 자리를 내줄 이유가 없었다.`,
+              `새로 온 ${nm}의 이번 시즌 기록은 ${statPhrase}. 데려온 보람이 있었다.`,
+              `${josa(nm, '이/가')} 와서 그 자리 걱정을 덜었다. 새 팀에서 남긴 기록은 ${statPhrase}.`,
               `영입 명단을 다시 봐도 ${nm} 이름에서 눈이 멈춘다. ${statPhrase}.`,
-              `새 유니폼이 금세 몸에 맞았다. ${josa(nm, '은/는')} ${josa(statPhrase, '을/를')} 남겼다.`,
+              `새 유니폼이 잘 맞았다. ${josa(nm, '은/는')} ${josa(statPhrase, '을/를')} 남겼다.`,
             ],
             seasonNumber,
             {
               2: [
-                `두 번째 시즌에 데려온 ${josa(nm, '이/가')} 바로 답했다. ${statPhrase}.`,
+                `두 번째 시즌에 데려온 ${josa(nm, '이/가')} 제 몫을 했다. ${statPhrase}.`,
               ],
               3: [
                 `마지막 시즌에 합류한 ${josa(nm, '은/는')} 빈자리를 제대로 채웠다. ${statPhrase}.`,
@@ -2824,16 +2979,16 @@ export function generateSoloSeasonTeamStory(
       youthRows.length >= 2
         ? pickVariant(
             [
-              `${joinPair(nm, formatPlayerRecordName(youthRows[1].p))} 등 유스 출신 ${youthRows.length}명이 1군에서 뛰었다. 유스 경기장에서 보던 얼굴들이었다.`,
+              `${joinPair(nm, formatPlayerRecordName(youthRows[1].p))} 등 유스 출신 ${youthRows.length}명이 1군에서 뛰었다. 가장 많이 나온 선수는 ${st.appearances}경기를 뛴 ${endWas(nm)}.`,
               `아카데미 문이 1군으로 이어진 시즌이었다. ${josa(nm, '을/를')} 포함해 유스 출신 ${youthRows.length}명이 경기에 나섰다.`,
             ],
             `${storySeed}:youth:multi`,
           )
         : pickVariant(
             [
-              `유스 아카데미 출신 ${josa(nm, '이/가')} ${firstRound ? `${firstRound}라운드부터 ` : ''}1군 경기에 나섰다. 시즌이 끝났을 때 출전 기록은 ${st.appearances}경기였다.`,
-              `1군 명단에 아카데미 출신 ${nm}의 이름이 올랐다. ${st.appearances}경기${hasGa ? `, ${st.goals}골 ${st.assists}도움` : ''}. 유스 코치들이 가장 반긴 기록이었다.`,
-              `직접 키운 ${josa(nm, '이/가')} 1군에서 ${st.appearances}경기를 뛰었다${hasGa ? `(${st.goals}골 ${st.assists}도움)` : ''}. 그 이름이 불릴 때 팬들은 유난히 크게 박수를 쳤다.`,
+              `유스 아카데미 출신 ${josa(nm, '이/가')} 1군 경기에 나섰다.${firstRound ? ` 이번 시즌 첫 출전은 ${firstRound}라운드.` : ''} 시즌이 끝났을 때 출전 기록은 ${st.appearances}경기였다.`,
+              `1군 명단에 아카데미 출신 ${nm}의 이름이 올랐다. ${st.appearances}경기${hasGa ? `, ${st.goals}골 ${st.assists}도움` : ''}. 직접 키운 선수의 기록이다.`,
+              `직접 키운 ${josa(nm, '이/가')} 1군에서 ${st.appearances}경기를 뛰었다${hasGa ? `(${st.goals}골 ${st.assists}도움)` : ''}.`,
             ],
             `${storySeed}:youth:solo:${p.id}`,
           );
@@ -2926,19 +3081,8 @@ export function generateSoloSeasonTeamStory(
     usedMatchIds.add(bestComeback.match.fixtureId);
     const scorers = groupScorerEntries(formatGoalScorerList(bestComeback.match, userClubId), 3);
     const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
-    const compTag =
-      bestComeback.match.competitionLabel ??
-      (bestComeback.match.competition === 'ucl'
-        ? 'UCL'
-        : bestComeback.match.competition === 'cup'
-          ? input.cup?.meta.koreanName ?? '컵대회'
-          : `${bestComeback.match.round}R`);
-    const cbOrder =
-      bestComeback.match.competition === 'ucl'
-        ? input.totalRounds + 3
-        : bestComeback.match.competition === 'cup'
-          ? input.totalRounds - 4
-          : bestComeback.match.round + 0.4;
+    const compTag = matchLabel(bestComeback.match);
+    const cbOrder = calendarOrder(bestComeback.match) + 0.4;
     const cbHt = `${bestComeback.htU}-${bestComeback.htO}`;
     const cbScore = `${bestComeback.ug}-${bestComeback.og}`;
     const cbDetail =
@@ -2947,7 +3091,7 @@ export function generateSoloSeasonTeamStory(
             [
               `전반을 ${josa(cbHt, '으로/로')} 끌려간 채 마쳤다. 하프타임이 지나자 다른 팀이 됐고, 경기는 ${josa(`${cbScore}${scorerParen}`, '으로/로')} 뒤집혔다.`,
               `전반이 끝났을 때 전광판은 ${endWas(cbHt)}. 경기가 끝났을 때는 ${cbScore}${scorerParen}, 이긴 쪽이 바뀌어 있었다.`,
-              `하프타임에 감독이 무슨 말을 했는지 물으면 선수들은 웃기만 했다. 끌려가던 ${bestComeback.oppName}전은 ${josa(`${cbScore}${scorerParen}`, '으로/로')} 뒤집혔다.`,
+              `전반 ${cbHt}, 후반에는 다른 경기가 됐다. 끌려가던 ${bestComeback.oppName}전은 ${josa(`${cbScore}${scorerParen}`, '으로/로')} 뒤집혔다.`,
               `${bestComeback.deficit}골 차로 지고 있었다. 하프타임 뒤에 ${bestComeback.ug - bestComeback.htU}골을 몰아넣어 ${josa(bestComeback.oppName, '을/를')} ${josa(cbScore, '으로/로')} 이겼다${scorerParen}.`,
             ],
             `${storySeed}:cb:big:${bestComeback.match.round}`,
@@ -2957,7 +3101,7 @@ export function generateSoloSeasonTeamStory(
               `${josa(cbHt, '으로/로')} 뒤진 채 전반을 마쳤지만 결과는 ${cbScore} 역전승이었다${scorerParen}.`,
               `먼저 끌려간 경기였다. 서두르지 않고 따라붙어 ${bestComeback.oppName}전을 ${josa(`${cbScore}${scorerParen}`, '으로/로')} 이겼다.`,
               `뒷심으로 잡은 경기였다. ${bestComeback.oppName}전 전반 ${cbHt}, 최종 ${cbScore}${scorerParen}.`,
-              `하프타임에 고친 것이 통했다. ${bestComeback.oppName}전 ${cbHt} 열세를 ${josa(cbScore, '으로/로')} 뒤집었다${scorerParen}.`,
+              `후반에 승부를 뒤집었다. ${bestComeback.oppName}전 ${cbHt} 열세를 ${josa(cbScore, '으로/로')} 뒤집었다${scorerParen}.`,
             ],
             `${storySeed}:cb:std:${bestComeback.match.round}`,
           );
@@ -2983,19 +3127,8 @@ export function generateSoloSeasonTeamStory(
     usedMatchIds.add(biggestWin.match.fixtureId);
     const scorers = groupScorerEntries(formatGoalScorerList(biggestWin.match, userClubId), 3);
     const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
-    const compTag =
-      biggestWin.match.competitionLabel ??
-      (biggestWin.match.competition === 'ucl'
-        ? 'UCL'
-        : biggestWin.match.competition === 'cup'
-          ? input.cup?.meta.koreanName ?? '컵대회'
-          : `${biggestWin.match.round}R`);
-    const bwOrder =
-      biggestWin.match.competition === 'ucl'
-        ? input.totalRounds + 2
-        : biggestWin.match.competition === 'cup'
-          ? input.totalRounds - 5
-          : biggestWin.match.round + 0.45;
+    const compTag = matchLabel(biggestWin.match);
+    const bwOrder = calendarOrder(biggestWin.match) + 0.35;
     const bwScore = `${biggestWin.ug}-${biggestWin.og}`;
     const bwDetail = pickVariant(
       [
@@ -3109,19 +3242,8 @@ export function generateSoloSeasonTeamStory(
   }
   if (lateWinner) {
     usedMatchIds.add(lateWinner.match.fixtureId);
-    const compTag =
-      lateWinner.match.competitionLabel ??
-      (lateWinner.match.competition === 'ucl'
-        ? 'UCL'
-        : lateWinner.match.competition === 'cup'
-          ? input.cup?.meta.koreanName ?? '컵대회'
-          : `${lateWinner.match.round}R`);
-    const lwOrder =
-      lateWinner.match.competition === 'ucl'
-        ? input.totalRounds + 2.7
-        : lateWinner.match.competition === 'cup'
-          ? input.totalRounds - 4.5
-          : lateWinner.match.round + 0.42;
+    const compTag = matchLabel(lateWinner.match);
+    const lwOrder = calendarOrder(lateWinner.match) + 0.38;
     const lwDetail = pickVariant(
       [
         `${lateWinner.minute}분, ${josa(lateWinner.scorerName, '이/가')} 결승골을 넣었다. ${lateWinner.oppName}전 ${lateWinner.ug}-${lateWinner.og} 승리였다.`,
@@ -3169,7 +3291,7 @@ export function generateSoloSeasonTeamStory(
       const cupScorers = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
       const cupLossScore = hasPk ? `${cupScore} 뒤 승부차기에서` : josa(cupScore, '으로/로');
       beats.push({
-        order: input.totalRounds - 2.2,
+        order: calendarOrder({ competition: 'cup', round: 4 }) + 0.39,
         priority: 88,
         highlight: {
           kind: cupWon ? 'cup_final' : 'setback',
@@ -3225,7 +3347,7 @@ export function generateSoloSeasonTeamStory(
       if (info.outcome === 'L') {
         const stageLabel = lastCupMatch.competitionLabel ?? `${input.cup.meta.koreanName} 토너먼트`;
         beats.push({
-          order: Math.max(12, Math.min(input.totalRounds - 3, lastCupMatch.round || halfRound + 4)),
+          order: calendarOrder({ competition: 'cup', round: lastCupMatch.round || 1 }) + 0.39,
           priority: 77,
           highlight: {
             kind: 'setback',
@@ -3431,7 +3553,7 @@ export function generateSoloSeasonTeamStory(
       const oppAgg =
         sfTie.teamAId === userClubId ? sfTie.aggTeamB : sfTie.aggTeamA;
       beats.push({
-        order: input.totalRounds + 3.5,
+        order: calendarOrder({ competition: 'ucl', round: 16 }) + 0.1,
         priority: 85,
         highlight: {
           kind: 'turning_point',
@@ -3475,7 +3597,7 @@ export function generateSoloSeasonTeamStory(
       const scorers = groupScorerEntries(formatGoalScorerList(uclFinalMatch, userClubId), 3);
 
       beats.push({
-        order: input.totalRounds + 5,
+        order: calendarOrder({ competition: 'ucl', round: 16 }) + 0.7,
         priority: 97,
         highlight: {
           kind: uclWon ? 'ucl_final' : 'setback',
@@ -3497,6 +3619,7 @@ export function generateSoloSeasonTeamStory(
       const checkTieElim = (
         ties: UclTournamentState['ties']['sf'],
         stageName: string,
+        secondLegRound: number,
       ) => {
         const tie = ties.find(
           (t) =>
@@ -3510,7 +3633,7 @@ export function generateSoloSeasonTeamStory(
         const userAgg = tie.teamAId === userClubId ? tie.aggTeamA : tie.aggTeamB;
         const oppAgg = tie.teamAId === userClubId ? tie.aggTeamB : tie.aggTeamA;
         beats.push({
-          order: input.totalRounds + 4.2,
+          order: calendarOrder({ competition: 'ucl', round: secondLegRound }) + 0.45,
           priority: 87,
           highlight: {
             kind: 'setback',
@@ -3528,17 +3651,17 @@ export function generateSoloSeasonTeamStory(
       };
 
       const capturedKo =
-        checkTieElim(input.ucl.ties.sf, '4강') ||
-        checkTieElim(input.ucl.ties.qf, '8강') ||
-        checkTieElim(input.ucl.ties.r16, '16강') ||
-        checkTieElim(input.ucl.ties.playoff, '플레이오프');
+        checkTieElim(input.ucl.ties.sf, '4강', 16) ||
+        checkTieElim(input.ucl.ties.qf, '8강', 14) ||
+        checkTieElim(input.ucl.ties.r16, '16강', 12) ||
+        checkTieElim(input.ucl.ties.playoff, '플레이오프', 10);
 
       if (!capturedKo && input.userUclMatchHistory.length > 0) {
         const lpRank =
           input.ucl.standings.findIndex((r) => r.teamId === userClubId) + 1;
         if (lpRank > 24) {
           beats.push({
-            order: input.totalRounds + 3.2,
+            order: calendarOrder({ competition: 'ucl', round: 8 }) + 0.45,
             priority: 84,
             highlight: {
               kind: 'setback',
@@ -3561,6 +3684,8 @@ export function generateSoloSeasonTeamStory(
   let epilogueDetail = '';
   let epilogueMetric: string | undefined;
   const epiHash = stableHash(`${storySeed}:epi`);
+  /** He appeared in nearly every match of the season, so "he was always there" is simply true. */
+  const aceWasEverPresent = Boolean(aceStat && aceStat.appearances >= seasonMatchCount * 0.85);
   const gaPerMatch =
     userRow && userRow.played > 0 ? userRow.goalsAgainst / userRow.played : 99;
 
@@ -3577,7 +3702,7 @@ export function generateSoloSeasonTeamStory(
       ? pickVariant(
           [
             `쉬운 시즌은 아니었다. 그래도 끝나고 보니 ${input.leagueName}, ${input.cup?.meta.koreanName ?? '자국 컵'}, 챔피언스리그 트로피가 모두 여기 있었다.`,
-            `힘든 고비를 넘기고 리그, 컵, 챔피언스리그를 모두 우승했다. 다시 하라고 하면 고개를 저을 시즌이다.`,
+            `힘든 고비를 넘기고 리그, 컵, 챔피언스리그에서 모두 우승했다. 다시 하라고 하면 고개를 저을 시즌이다.`,
           ],
           `${storySeed}:epi:treble_crisis`,
         )
@@ -3589,7 +3714,7 @@ export function generateSoloSeasonTeamStory(
             ],
             `${storySeed}:epi:treble_ace`,
           )
-        : `리그와 자국 컵, 챔피언스리그를 모두 우승하고 시즌을 마쳤다.`;
+        : `리그와 자국 컵, 챔피언스리그에서 모두 우승하고 시즌을 마쳤다.`;
     epilogueMetric = '트레블';
   } else if (hadCrisisRebound && (finalRank === 1 || uclWon || cupWon)) {
     epilogueTitle = pickVariant(
@@ -3616,7 +3741,7 @@ export function generateSoloSeasonTeamStory(
       [
         `안 풀리던 때도 있었지만 끝에는 트로피가 있었다.`,
         `가장 힘들던 때를 넘긴 뒤 팀이 하나가 됐다. 그래서 더 반가운 우승컵이었다.`,
-        `고비가 없던 시즌은 아니다. 우승컵을 들고 나서야 선수들도 그때 이야기를 꺼냈다.`,
+        `고비가 없던 시즌은 아니다. 그래서 우승컵이 더 무겁게 느껴졌다.`,
         `한때는 우승 이야기를 꺼내기 어려웠다. 그랬던 팀이 시상대에 올랐다.`,
       ],
       `${storySeed}:epi:rebound_win`,
@@ -3662,11 +3787,15 @@ export function generateSoloSeasonTeamStory(
     epilogueTitle = `시즌의 얼굴, ${aceStat.playerName}`;
     epilogueDetail = pickVariant(
       [
-        `${aceStat.playerName}의 시즌 기록은 ${aceStat.appearances}경기 ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}. 좋은 날에도 나쁜 날에도 그는 뛰고 있었다.`,
-        `잘 풀린 날도 안 풀린 날도 ${josa(aceStat.playerName, '은/는')} 그라운드에 있었다. ${aceStat.goals}골 ${aceStat.assists}도움, 평점 ${aceStat.avgRating.toFixed(2)}.`,
-        `올해 이 팀은 ${aceStat.playerName}의 팀이었다. ${aceStat.appearances}경기 평균 평점이 ${aceStat.avgRating.toFixed(2)}.`,
+        `${aceStat.playerName}의 시즌 기록은 ${aceStat.appearances}경기 ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}.${aceWasEverPresent ? ' 좋은 날에도 나쁜 날에도 그는 뛰고 있었다.' : ' 팀에서 가장 눈에 띈 기록이었다.'}`,
+        ...(aceWasEverPresent
+          ? [
+              `잘 풀린 날도 안 풀린 날도 ${josa(aceStat.playerName, '은/는')} 그라운드에 있었다. ${aceStat.goals}골 ${aceStat.assists}도움, 평점 ${aceStat.avgRating.toFixed(2)}.`,
+            ]
+          : []),
+        `올해 이 팀은 ${aceStat.playerName}의 팀이었다. ${aceStat.appearances}경기 평균 평점은 ${aceStat.avgRating.toFixed(2)}.`,
         `이 시즌을 이야기하면서 ${josa(aceStat.playerName, '을/를')} 빼놓을 수는 없다. ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}.`,
-        `시즌 영상을 한 편 만든다면 첫 장면은 ${aceStat.playerName}의 몫이다. 팀에서 가장 꾸준한 선수였다.`,
+        `시즌 영상을 한 편 만든다면 첫 장면은 ${aceStat.playerName}의 몫이다. ${aceStat.appearances}경기에서 ${aceStat.goals}골 ${aceStat.assists}도움을 남겼다.`,
       ],
       `${storySeed}:epi:ace`,
     );
@@ -3675,9 +3804,13 @@ export function generateSoloSeasonTeamStory(
     epilogueTitle = `${input.userClubName}의 시즌을 돌아보며`;
     epilogueDetail = pickVariant(
       [
-        `이긴 날도 진 날도 있었다. ${input.formation} 대형으로 버틴 한 시즌이 끝났다.`,
-        `매 라운드 부딪치며 배운 것이 많았다. ${input.userClubName}의 한 시즌이 끝났다.`,
-        `기록만 봐서는 모를 시즌이었다. 어느 경기가 가장 아팠고 가장 기뻤는지, ${input.userClubName} 팬들은 기억한다.`,
+        ...(userRow
+          ? [
+              `${userRow.won}승 ${userRow.drawn}무 ${userRow.lost}패. ${input.userClubName}의 한 시즌이 끝났다.`,
+              `리그 ${userRow.played}경기에서 ${userRow.goalsFor}골을 넣고 ${userRow.goalsAgainst}골을 내줬다. ${input.userClubName}의 시즌 기록이다.`,
+            ]
+          : []),
+        `${formatFormationText(input.formation)} 대형으로 치른 ${input.userClubName}의 한 시즌이 끝났다.`,
       ],
       `${storySeed}:epi:fallback`,
     );
@@ -3753,8 +3886,11 @@ export function generateSoloSeasonTeamStory(
     defenseLineNames,
     trioNames,
     rotationBenchContributors,
+    lineupRotated,
+    leagueSize: input.standings.length >= 10 ? input.standings.length : undefined,
     managerSynergyCount: computedManagerSynergyCount,
     hasCrisisRebound: hadCrisisRebound,
+    coachJoinedMidSeason,
     seasonNumber,
     isTitleDefense,
     franchiseAwakenedNames: franchiseStarNames,
@@ -3937,7 +4073,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       period: '시즌 종료',
       tag: '트레블',
       title: `${entry.leagueKoreanName}, ${entry.cupName}, 챔피언스리그 모두 우승`,
-      detail: `${entry.leagueRecord}(${entry.leaguePoints}점)로 리그를 우승하고, 자국 컵과 챔피언스리그 트로피까지 들었다.`,
+      detail: `${entry.leagueRecord}(${entry.leaguePoints}점)로 리그에서 우승하고, 자국 컵과 챔피언스리그 트로피까지 들었다.`,
       metric: `${entry.seasonScore.totalScore.toLocaleString()}점`,
     });
   } else if (entry.isLeagueChampion) {
@@ -4270,7 +4406,7 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
     highlights.push({
       kind: losses > wins ? 'setback' : 'best_match',
       period: '친구 맞대결',
-      tag: losses > wins ? '맞대결 열세' : wins > losses ? '맞대결 우세' : '맞대결 동률',
+      tag: losses > wins ? '맞대결 열위' : wins > losses ? '맞대결 우위' : '맞대결 동률',
       title: `친구와의 맞대결 ${wins}승 ${draws}무 ${losses}패`,
       detail:
         wins > losses

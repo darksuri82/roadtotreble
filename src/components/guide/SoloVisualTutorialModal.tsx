@@ -10,6 +10,7 @@ import {
   Eye,
   Flame,
   HelpCircle,
+  House,
   Play,
   ShieldCheck,
   SkipForward,
@@ -24,16 +25,20 @@ import {
 } from '../../engine/budgetEngine';
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
-import { INBOX_ANSWER_WINDOW } from '../../engine/managerPhoneEngine';
-import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
+import { MANAGER_TRAITS, PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
+import { DEFAULT_ROULETTE_LEGEND_RATE } from '../../engine/draftEngine';
 import {
   ADAPTATION_HISTORY_WINDOW,
   EXPOSURE_DANGER_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
 import type { ClubTier } from '../../types/clubBusiness';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { josa } from '../../utils/josa';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { openSystemGuide } from './guideNavigation';
+
+const TRAIT_COUNT = Object.keys(MANAGER_TRAITS).length;
+const BUILDER_TRAIT_COUNT = Object.values(MANAGER_TRAITS).filter((t) => t.category === 'builder').length;
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
@@ -117,18 +122,18 @@ function Step2Visual() {
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center justify-between gap-1">
               <span className="hud-chip border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
-                감독 특성 14종
+                감독 특성 {TRAIT_COUNT}종
               </span>
               <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
                 ★ 추천 전술
               </span>
             </div>
             <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[11px] flex items-center justify-between gap-2">
-              <span className="font-bold text-white">빌드업·전술형 (8종)</span>
+              <span className="font-bold text-white">전술형 ({BUILDER_TRAIT_COUNT}종)</span>
               <span className="font-mono text-[10px] font-bold text-sky-300 whitespace-nowrap">목표 {PHILOSOPHY_TARGET_MIN}~{PHILOSOPHY_TARGET_MAX}명</span>
             </div>
             <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[11px] flex items-center justify-between gap-2">
-              <span className="font-bold text-white">스페셜리스트 (6종)</span>
+              <span className="font-bold text-white">스페셜리스트 ({TRAIT_COUNT - BUILDER_TRAIT_COUNT}종)</span>
               <span className="font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap">정해진 상황</span>
             </div>
           </div>
@@ -195,7 +200,7 @@ function ClubTierVisual() {
             <Smartphone className="h-3.5 w-3.5 text-slate-300" />
             감독 핸드폰
           </span>
-          <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-4 text-white">1</span>
+          <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-black leading-4 text-white">1</span>
         </div>
         <div className="mt-2 grid grid-cols-3 border-b border-line text-center text-[11px]">
           <span className="border-b-2 border-emerald-500 pb-1 font-extrabold text-white">메시지</span>
@@ -206,7 +211,7 @@ function ClubTierVisual() {
           <div className="space-y-1.5 text-[11px]">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-bold text-slate-200">주장</span>
-              <span className="text-slate-500 tabular-nums">{INBOX_ANSWER_WINDOW}경기 안에 답장</span>
+              <span className="text-slate-500">다음 경기 전까지 답장</span>
             </div>
             <p className="rounded-lg rounded-tl-sm bg-raised px-2.5 py-1.5 text-slate-200 break-keep">
               4연승 하더니 훈련 시작이 3분씩 늦어집니다. 인사하고 장난치느라요. 사실 저도 그랬습니다.
@@ -243,6 +248,8 @@ function Step3Visual() {
   const sampleProjectedM = sampleBaseM + LEGEND_FLAT_DRAFT_COST_M;
   const sampleLeftTier1M = Math.max(0, DRAFT_BUDGET_CAP_M - sampleProjectedM);
   const sampleLeftTier2M = Math.max(0, tier2CapM - sampleProjectedM);
+  // same track scale as the real draft bar, so the marks line up with the numbers
+  const trackPct = (m: number) => `${((m / (DRAFT_BUDGET_CAP_M * 1.28)) * 100).toFixed(1)}%`;
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
       {/* Real-Styled In-Game Draft Budget Slider Preview */}
@@ -267,19 +274,19 @@ function Step3Visual() {
         <div className="relative h-2.5 w-full rounded-full bg-canvas border border-line overflow-hidden">
           <div
             className="absolute inset-y-0 left-0 bg-emerald-500"
-            style={{ width: '61%' }}
+            style={{ width: trackPct(sampleBaseM) }}
           />
           <div
             className="absolute inset-y-0 bg-sky-400"
-            style={{ left: '61%', width: '11%' }}
+            style={{ left: trackPct(sampleBaseM), width: trackPct(LEGEND_FLAT_DRAFT_COST_M) }}
           />
           <div
             className="absolute inset-y-0 w-0.5 bg-amber-300"
-            style={{ left: '78%' }}
+            style={{ left: trackPct(DRAFT_BUDGET_CAP_M) }}
           />
           <div
             className="absolute inset-y-0 w-0.5 bg-rose-400"
-            style={{ left: '90%' }}
+            style={{ left: trackPct(tier2CapM) }}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] tabular-nums">
@@ -288,12 +295,12 @@ function Step3Visual() {
               예산(€{DRAFT_BUDGET_CAP_M}M)까지 €{sampleLeftTier1M}M
             </span>
             <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
-              FFP 1단계(€{tier2CapM}M)까지 €{sampleLeftTier2M}M
+              FFP 2단계(€{tier2CapM}M)까지 €{sampleLeftTier2M}M
             </span>
           </div>
           <span className="inline-flex items-center gap-1 font-bold text-amber-300 whitespace-nowrap">
             <Crown className="w-3 h-3" />
-            클래식은 누구나 €{LEGEND_FLAT_DRAFT_COST_M}M
+            클래식(시대별 스타)은 €{LEGEND_FLAT_DRAFT_COST_M}M
           </span>
         </div>
       </div>
@@ -305,7 +312,7 @@ function Step3Visual() {
             <span className="inline-flex items-center gap-1">
               3구단 룰렛
             </span>
-            <span className="text-amber-300">클래식 2.5%</span>
+            <span className="text-amber-300">클래식 {DEFAULT_ROULETTE_LEGEND_RATE * 100}%</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-md bg-raised py-1.5 px-1">
@@ -324,7 +331,7 @@ function Step3Visual() {
         </div>
         <div className="sm:col-span-7 rounded-md bg-panel p-2.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-bold">
-            <span className="text-emerald-300">시너지 선 네 가지</span>
+            <span className="text-emerald-300">시너지 선 다섯 가지</span>
             <span className="hud-chip font-mono border-emerald-400/40 bg-emerald-500/15 text-emerald-200">
               최대 +3 + 감독 ★+1 = +4
             </span>
@@ -332,19 +339,23 @@ function Step3Visual() {
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-emerald-400" />
-              같은 팀
+              구단
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="h-1.5 w-3 rounded-full bg-slate-100" />
+              성골(우리 유스)
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-sky-400" />
-              같은 국적
+              국적
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-amber-400" />
-              스타일 궁합
+              스타일
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-purple-400" />
-              엘리트 {ELITE_PAIR_MIN_OVR}+
+              {ELITE_PAIR_MIN_OVR}+
             </span>
           </div>
         </div>
@@ -365,7 +376,7 @@ function Step4Visual() {
               전술 노출도 76/100 · 파훼 경계
             </span>
             <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-              명장일수록 잘 읽습니다
+              감독 OVR이 높을수록 잘 읽습니다
             </span>
           </div>
           <span className="hud-chip font-mono border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
@@ -391,11 +402,12 @@ function Step4Visual() {
             <span className="text-emerald-300 whitespace-nowrap">중원 ▲</span>
             <span className="text-emerald-300 whitespace-nowrap">측면 ▲</span>
             <span className="text-slate-400 whitespace-nowrap">전환 ▬</span>
+            <span className="text-slate-400 whitespace-nowrap">박스 ▬</span>
             <span className="text-rose-300 whitespace-nowrap">압박 ▼</span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1.5 text-[10px]">
             <span className="font-bold text-sky-300">자동진행</span>
-            <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">MY 2 : 1 · 68&apos;</span>
+            <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">내 팀 2 : 1 · 68&apos;</span>
             <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">2D로 지휘</span>
           </div>
         </div>
@@ -550,7 +562,7 @@ function Step6Visual() {
         <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5" aria-hidden="true">
           <div className="min-w-0 leading-tight">
             <span className="block text-[10px] font-black text-white">이어하기</span>
-            <span className="block truncate text-[10px] text-slate-400">내 구단 · 시즌 2 · 12R / 38R</span>
+            <span className="block truncate text-[10px] text-slate-400">내 팀 · 시즌 2 · 12R / 38R</span>
           </div>
           <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
             ▶ 계속
@@ -558,7 +570,10 @@ function Step6Visual() {
         </div>
         <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-bold" aria-hidden="true">
           <div className="rounded bg-canvas px-1 py-1.5">
-            <span className="block text-emerald-200">[타이틀]</span>
+            <span className="flex items-center justify-center gap-1 text-emerald-200">
+              <House className="h-3 w-3" />
+              타이틀로
+            </span>
             <span className="block text-[10px] text-slate-400">커리어 그대로</span>
           </div>
           <div className="rounded bg-canvas px-1 py-1.5">
@@ -574,15 +589,15 @@ function Step6Visual() {
 
       {/* Header Guide & ? Button Reminder */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-panel px-3 py-2">
-        <div className="text-[11px] font-bold text-slate-200">궁금하면 화면 곳곳의 ? 를 누르세요</div>
+        <div className="text-[11px] font-bold text-slate-200">맨 위 버튼 줄에서 엽니다</div>
         <div className="flex items-center gap-1.5">
           <span className="hud-chip border-emerald-400/50 bg-emerald-500/15 text-emerald-200">
             <BookOpen className="w-3 h-3" />
-            가이드북
+            전술 도감
           </span>
           <span className="hud-chip border-sky-400/50 bg-sky-500/15 text-sky-200">
             <HelpCircle className="w-3 h-3" />
-            ? 도움말
+            가이드북
           </span>
         </div>
       </div>
@@ -608,7 +623,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '스몰, 중위권, 빅클럽 중 하나로 시작',
     bullets: [
       '체급마다 드래프트 예산, 스폰서, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
-      '[핸드폰]으로 주장, 수석코치, 홍보팀의 문자가 옵니다. 답하지 않아도 불이익은 없습니다.',
+      '[핸드폰]으로 홍보팀, 주장, 선수, 수석코치, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
       '핸드폰의 [구단 업무]에서 이적 자금을 더 법니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다.',
     ],
     visual: <ClubTierVisual />,
@@ -616,7 +631,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   {
     id: 'manager',
     shortLabel: '3. 감독',
-    headline: '감독 특성 14종이 팀 색깔을 정합니다',
+    headline: `감독 특성 ${TRAIT_COUNT}종이 팀 색깔을 정합니다`,
     bullets: [
       '선수를 뽑을 리그와 포메이션을 정한 뒤 감독 특성을 고릅니다. 무작위로 받아도 됩니다.',
       '감독과 맞는 선수에게는 ★이 붙습니다. 모을수록 팀 전력이 오르고 경기 모습도 달라집니다.',
@@ -638,7 +653,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '5. 전술·경기',
     headline: '전술을 바꿔 가며 직접 지휘합니다',
     bullets: [
-      `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${EXPOSURE_DANGER_THRESHOLD}을 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
+      `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${josa(String(EXPOSURE_DANGER_THRESHOLD), '을/를')} 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
       '2D 중계에서는 [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
       '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 전력이 좋은 팀은 공격을 더 자주 만듭니다.',
     ],
@@ -662,7 +677,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     bullets: [
       '시즌이 끝나면 나이, 재정, 유스, 여름 이적시장 순서로 정리하고 다음 시즌을 엽니다. 시즌 3을 마치면 세 시즌 기록을 돌아보는 화면이 열립니다.',
       '커리어는 저절로 저장됩니다. 타이틀 화면의 [이어하기]로 돌아옵니다.',
-      '헷갈리면 화면의 [?]나 맨 위 [가이드]를 누르세요.',
+      '헷갈리면 화면 곳곳의 물음표를 누르세요. 맨 위 물음표는 가이드북, 책은 전술 도감입니다.',
     ],
     visual: <Step6Visual />,
   },
@@ -809,7 +824,7 @@ export function SoloVisualTutorialModal({
                   key={st.id}
                   type="button"
                   onClick={() => setStepIndex(idx)}
-                  className={`min-w-0 border-b-2 px-1.5 py-2 text-center text-[11px] transition-colors duration-150 cursor-pointer whitespace-nowrap truncate touch-manipulation ${
+                  className={`min-h-9 min-w-0 border-b-2 px-1.5 py-2 text-center text-[11px] transition-colors duration-150 cursor-pointer whitespace-nowrap truncate touch-manipulation ${
                     active
                       ? 'border-emerald-500 font-black text-white'
                       : passed

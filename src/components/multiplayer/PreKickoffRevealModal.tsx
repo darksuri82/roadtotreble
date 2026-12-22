@@ -42,7 +42,19 @@ import type {
 } from '../../types/multiplayer';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import {
+  PITCH_CARD_CLASS,
+  PITCH_DELTA_CLASS,
+  PITCH_NODE_CLASS,
+  PITCH_OVR_CLASS,
+  PITCH_TAG_CLASS,
+  PitchCardFoot,
+  PitchCardName,
+  PitchCardScore,
+  PitchCardTags,
+} from '../common/PitchCard';
 import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -78,26 +90,6 @@ const SYNERGY_LINE_COLORS: Record<
   },
 };
 
-const SUFFIX_KEEP_FIRST = new Set([
-  '주니오르',
-  '주니어',
-  '필류',
-  '네투',
-  '시니어',
-]);
-
-function shortPlayerName(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length <= 7) return trimmed;
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    const last = parts[parts.length - 1];
-    if (SUFFIX_KEEP_FIRST.has(last)) return parts[0];
-    if (last.length >= 2 && last.length <= 8) return last;
-  }
-  return trimmed;
-}
-
 function RevealFormationPitch({
   formation,
   starters,
@@ -115,6 +107,7 @@ function RevealFormationPitch({
   const config = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
 
   return (
+    <div className="isolate @container w-full">
     <div
       onPointerLeave={() => setFocusedIdx(null)}
       onClick={(e) => {
@@ -122,7 +115,7 @@ function RevealFormationPitch({
           setFocusedIdx(null);
         }
       }}
-      className="pitch-surface relative aspect-[4/3.95] w-full overflow-hidden rounded-lg border border-line"
+      className={`pitch-surface relative aspect-[4/3.95] w-full overflow-hidden rounded-lg border border-line ${pitchMinHeightClass(0)}`}
     >
       {/* Pitch SVG Markings + 4-Color Parallel Synergy Lines */}
       <svg
@@ -177,9 +170,9 @@ function RevealFormationPitch({
         />
 
         {chemistry.links.map((link) => {
-          const fromSlot = config.slots[link.fromIndex];
-          const toSlot = config.slots[link.toIndex];
-          if (!fromSlot || !toSlot) return null;
+          if (!config.slots[link.fromIndex] || !config.slots[link.toIndex]) return null;
+          const fromSlot = pitchCardPoint(config.id, link.fromIndex);
+          const toSlot = pitchCardPoint(config.id, link.toIndex);
 
           const isLinkFocused =
             focusedIdx !== null &&
@@ -269,6 +262,7 @@ function RevealFormationPitch({
       {/* 11 Starter Pitch Nodes */}
       {config.slots.map((slot) => {
         const player = starters[slot.index] ?? null;
+        const cardPoint = pitchCardPoint(config.id, slot.index);
         const tier = player ? getCardTier(player) : null;
         const isLegend = tier === 'legend';
         const isSuperstar = tier === 'superstar';
@@ -310,11 +304,24 @@ function RevealFormationPitch({
                 onInspectPlayer(player, slot.subPosition);
               }
             }}
-            style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-            className="group absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center select-none cursor-pointer"
+            style={{ left: `${cardPoint.x}%`, top: `${cardPoint.y}%` }}
+            className={`${PITCH_NODE_CLASS} cursor-pointer`}
+            title={player ? `${player.name} · OVR ${fit?.effectiveOvr ?? player.ovr}` : undefined}
           >
+            {player && (
+              <PitchCardTags>
+                {hasPenalty && fit && (
+                  <span className={`${PITCH_TAG_CLASS} ${penaltyTagCls}`}>{fit.penalty}</span>
+                )}
+                {isLegend ? (
+                  <Crown className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
+                ) : isSuperstar ? (
+                  <Diamond className="h-3 w-3 shrink-0 text-cyan-300" aria-hidden="true" />
+                ) : null}
+              </PitchCardTags>
+            )}
             <div
-              className={`relative flex flex-col items-center justify-center rounded-lg px-1.5 py-0.5 min-w-[50px] sm:min-w-[60px] max-w-[82px] text-center shadow-md transition-colors ${
+              className={`${PITCH_CARD_CLASS} ${
                 isLegend
                   ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90'
                   : isSuperstar
@@ -324,23 +331,9 @@ function RevealFormationPitch({
                       : 'bg-panel/95 border border-line-strong hover:border-slate-500/80'
               }`}
             >
-              {isLegend ? (
-                <Crown className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 text-amber-300 drop-shadow" />
-              ) : isSuperstar ? (
-                <Diamond className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 text-cyan-300 drop-shadow" />
-              ) : null}
-
-              {hasPenalty && fit && (
+              <PitchCardScore>
                 <span
-                  className={`absolute -top-2 -left-1.5 rounded px-1 text-[7.5px] font-bold leading-tight ${penaltyTagCls}`}
-                >
-                  {fit.penalty}
-                </span>
-              )}
-
-              <div className="flex items-center justify-center gap-0.5 leading-none tabular-nums">
-                <span
-                  className={`font-display text-[10.5px] sm:text-xs font-bold ${
+                  className={`${PITCH_OVR_CLASS} ${
                     hasPenalty
                       ? fit?.fit === 'secondary'
                         ? 'text-amber-300'
@@ -366,7 +359,7 @@ function RevealFormationPitch({
                     ]
                       .filter(Boolean)
                       .join(' · ')}
-                    className="rounded bg-emerald-950/80 border border-emerald-500/25 px-0.5 py-px text-[7px] font-bold text-emerald-300/90 leading-none"
+                    className={`${PITCH_DELTA_CLASS} text-emerald-300 @sm:border-emerald-500/30 @sm:bg-emerald-950/80`}
                   >
                     +{synBonus}
                   </span>
@@ -374,7 +367,7 @@ function RevealFormationPitch({
                 {managerBonus > 0 && (
                   <span
                     title={`감독 궁합 (+${managerBonus})`}
-                    className="text-[8px] font-bold text-amber-300 leading-none"
+                    className="text-[10px] font-bold leading-[15px] text-amber-300"
                   >
                     ★
                   </span>
@@ -386,19 +379,20 @@ function RevealFormationPitch({
                     size="xs"
                   />
                 )}
-              </div>
-
-              <span className="mt-0.5 max-w-[72px] truncate text-[8.5px] sm:text-[9px] font-semibold text-slate-200 leading-tight">
-                {player ? shortPlayerName(player.name) : slot.label}
-              </span>
+              </PitchCardScore>
+              {player ? (
+                <>
+                  <PitchCardName name={player.name} />
+                  <PitchCardFoot label={slot.label} />
+                </>
+              ) : (
+                <span className="px-1 text-[11px] leading-[14px] text-slate-300">{slot.label}</span>
+              )}
             </div>
-
-            <span className="mt-0.5 rounded bg-canvas/85 px-1 py-px text-[7.5px] font-bold tracking-wider text-slate-400">
-              {slot.label}
-            </span>
           </div>
         );
       })}
+    </div>
     </div>
   );
 }
@@ -637,7 +631,7 @@ export function PreKickoffRevealModal({
 
   const cards = [
     {
-      roleLabel: 'HOME · 방장',
+      roleLabel: '홈 · 방장',
       row: hostRow,
       sub: hostSub,
       traitId: hostTraitId,
@@ -647,7 +641,7 @@ export function PreKickoffRevealModal({
       isHostCard: true,
     },
     {
-      roleLabel: 'AWAY · 도전자',
+      roleLabel: '원정 · 도전자',
       row: guestRow,
       sub: guestSub,
       traitId: guestTraitId,
@@ -671,7 +665,7 @@ export function PreKickoffRevealModal({
             <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">#{roomCode}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="hud-chip border-sky-500/40 text-sky-200">2배속 동시 중계</span>
+            <span className="hud-chip border-sky-500/40 text-sky-200">2x 동시 중계</span>
             {onLeave && (
               <TwoTapConfirmButton
                 onConfirm={onLeave}
@@ -772,9 +766,9 @@ export function PreKickoffRevealModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="shrink-0 text-[11px] font-semibold text-slate-400">지시</span>
-              <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+              <span className="shrink-0 text-[11px] font-semibold text-slate-400">시작 지시</span>
+              <div className="grid w-full min-w-0 grid-cols-5 gap-1 sm:w-auto sm:flex-1" role="group" aria-label="경기 시작 지시">
                 {LIVE_FOCUS_UI.map((opt) => {
                   const isActive = myTouchlineDirectives.focus === opt.id;
                   return (
@@ -798,7 +792,7 @@ export function PreKickoffRevealModal({
                       } ${touchlineLocked ? '' : 'cursor-pointer'}`}
                     >
                       <LiveFocusGlyph focus={opt.id} dir={isHost ? 1 : -1} />
-                      <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                      <span className="whitespace-nowrap text-[10.5px] font-bold leading-none">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -931,7 +925,7 @@ export function PreKickoffRevealModal({
                       {roleLabel}
                       {isMe && (
                         <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-                          나
+                          내 팀
                         </span>
                       )}
                     </span>
@@ -966,10 +960,10 @@ export function PreKickoffRevealModal({
                         size={30}
                       />
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-extrabold text-white">
+                        <div className="break-keep text-sm font-extrabold leading-tight text-white">
                           {row.club_profile.name}
                         </div>
-                        <div className="truncate text-[11px] text-slate-400">
+                        <div className="break-keep text-[11px] text-slate-400">
                           {row.nickname} · {MANAGER_TRAITS[traitId]?.name ?? ''}
                         </div>
                       </div>

@@ -1,4 +1,5 @@
-import { FORMATIONS } from '../data/formations';
+import { FORMATIONS, formatFormationText } from '../data/formations';
+import { formatManagerTitle } from '../utils/managerTitle';
 import { MANAGER_TRAITS } from '../data/managerTraits';
 import type {
   AiManagerProfile,
@@ -969,7 +970,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '중원',
       delta: Math.round(midDeltaRaw * 10) / 10,
       status: zoneStatus(midDeltaRaw),
-      detail: `우리 중원 장악 ${my.midfieldControl} vs 상대 ${opp.midfieldControl}`,
+      detail: `내 팀 중원 장악 ${my.midfieldControl} vs 상대 ${opp.midfieldControl}`,
     },
     {
       id: 'flanks',
@@ -985,7 +986,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '전환',
       delta: Math.round(transitionDeltaRaw * 10) / 10,
       status: zoneStatus(transitionDeltaRaw),
-      detail: `우리 역습(${my.transitionThreat})→상대 라인(${opp.highLineExposure})`,
+      detail: `내 팀 역습(${my.transitionThreat})→상대 라인(${opp.highLineExposure})`,
     },
     {
       id: 'box',
@@ -1150,9 +1151,9 @@ export function evaluateUnifiedTacticalMatchup(
 
 const TACTIC_KOREAN_NAME: Record<TacticId, string> = {
   possession: '점유율',
-  gegenpressing: '게겐프레싱',
-  counter: '선수비 후역습',
-  wingplay: '측면 공략',
+  gegenpressing: '압박',
+  counter: '역습',
+  wingplay: '측면',
   balanced: '밸런스',
 };
 
@@ -1495,16 +1496,16 @@ export function decideAiHalftimeAdjustment(params: {
   // Concise 1-line broadcast header notification (strictly minimal!)
   const parts: string[] = [];
   if (changedFormation) {
-    parts.push(`${FORMATIONS[nextFormation].name.split(' ')[0] === nextFormation ? nextFormation : FORMATIONS[nextFormation].id === '4-4-2-diamond' ? '4-4-2 다이아몬드' : FORMATIONS[nextFormation].id === '3-5-2-dm' ? '3-5-2 DM' : nextFormation} 전환`);
+    parts.push(`${formatFormationText(nextFormation)} 전환`);
   }
   if (changedTactic) {
-    parts.push(TACTIC_KOREAN_NAME[nextTactic]);
+    parts.push(`${TACTIC_KOREAN_NAME[nextTactic]} 전술`);
   }
   if (subsMade.length > 0) {
     parts.push(`교체 ${subsMade.length}명`);
   }
 
-  const headline = `⚡ ${aiManager.name} 하프타임 대응: ${parts.join(' · ')}`;
+  const headline = `⚡ ${formatManagerTitle(aiManager.name)} 하프타임 대응: ${parts.join(' · ')}`;
 
   return {
     managerName: aiManager.name,

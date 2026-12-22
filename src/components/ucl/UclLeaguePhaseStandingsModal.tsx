@@ -120,7 +120,7 @@ export function UclLeaguePhaseStandingsModal({
                 )}
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 truncate text-sm sm:text-base font-black text-white">
+                    <span className="min-w-0 break-keep text-sm sm:text-base font-black text-white">
                       {userRow.teamName}
                     </span>
                     <span
@@ -164,15 +164,15 @@ export function UclLeaguePhaseStandingsModal({
             <table className="w-full text-left text-[11px] sm:text-xs">
               <thead className="sticky top-0 z-10 border-b border-line-strong bg-panel text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                 <tr>
-                  <th className="py-2 px-2 text-center w-9">#</th>
-                  <th className="py-2 px-2">구단</th>
+                  <th className="w-8 px-1 py-2 text-center sm:w-9 sm:px-2">#</th>
+                  <th className="w-full py-2 px-2 sm:w-auto">구단</th>
                   <th className="py-2 px-2 hidden sm:table-cell">포트 / 리그</th>
-                  <th className="py-2 px-1.5 text-center">경기</th>
+                  <th className="w-8 px-0.5 py-2 text-center sm:w-auto sm:px-1.5">경기</th>
                   <th className="py-2 px-1.5 text-center hidden sm:table-cell">승</th>
                   <th className="py-2 px-1.5 text-center hidden sm:table-cell">무</th>
                   <th className="py-2 px-1.5 text-center hidden sm:table-cell">패</th>
-                  <th className="py-2 px-1.5 text-center">득실</th>
-                  <th className="py-2 px-2 text-center font-bold text-slate-300">승점</th>
+                  <th className="w-9 px-0.5 py-2 text-center sm:w-auto sm:px-1.5">득실</th>
+                  <th className="w-10 px-1 py-2 text-center font-bold text-slate-300 sm:w-auto sm:px-2">승점</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
@@ -202,7 +202,7 @@ export function UclLeaguePhaseStandingsModal({
                             : 'hover:bg-hover/50 text-slate-300'
                         }`}
                       >
-                        <td className="py-1.5 px-2 text-center font-mono font-bold">
+                        <td className="px-1 py-1.5 text-center font-mono font-bold sm:px-2">
                           <span
                             className={
                               notStarted
@@ -223,12 +223,12 @@ export function UclLeaguePhaseStandingsModal({
                               className="h-2 w-2 rounded-full shrink-0"
                               style={{ backgroundColor: row.primaryColor }}
                             />
-                            <span className="truncate max-w-[120px] sm:max-w-none">
+                            <span className="min-w-0 break-keep leading-tight">
                               {row.teamName}
                             </span>
                             {row.isUser && (
                               <span className="hud-chip shrink-0 border-emerald-500/35 text-emerald-300">
-                                내 구단
+                                내 팀
                               </span>
                             )}
                           </div>
@@ -236,7 +236,7 @@ export function UclLeaguePhaseStandingsModal({
                         <td className="py-1.5 px-2 text-[11px] text-slate-400 hidden sm:table-cell">
                           {entry?.originLabel ? `Pot ${entry.pot} · ${entry.originLabel}` : '—'}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center font-mono">
+                        <td className="px-0.5 py-1.5 text-center font-mono sm:px-1.5">
                           {row.played}
                         </td>
                         <td className="py-1.5 px-1.5 text-center font-mono hidden sm:table-cell">
@@ -248,7 +248,7 @@ export function UclLeaguePhaseStandingsModal({
                         <td className="py-1.5 px-1.5 text-center font-mono hidden sm:table-cell">
                           {row.lost}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center font-mono">
+                        <td className="px-0.5 py-1.5 text-center font-mono sm:px-1.5">
                           {row.goalDifference >= 0
                             ? `+${row.goalDifference}`
                             : row.goalDifference}

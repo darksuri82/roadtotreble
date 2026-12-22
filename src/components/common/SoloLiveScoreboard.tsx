@@ -13,6 +13,7 @@ import { formatFormationShort } from '../../data/formations';
 import { TACTICS } from '../../engine/tacticEngine';
 import type { Club, MatchResult } from '../../types/league';
 import type { MpCastMatch, MpFeedItem } from '../../types/mpLeague';
+import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
 import {
   endMinuteOfCastMatch,
   LIVE_PK_KICK_INTERVAL_MS,
@@ -50,13 +51,7 @@ export function matchResultToCastMatch(
       )
       .map((e) => ({
         minute: e.minute,
-        // v12.62 a save line is the shooter's chance: it sits on the shooting side
-        teamId:
-          e.type === 'save'
-            ? e.teamId === result.homeTeamId
-              ? result.awayTeamId
-              : result.homeTeamId
-            : e.teamId,
+        teamId: displayTeamIdForEvent(e, result.homeTeamId, result.awayTeamId),
         kind:
           e.type === 'goal'
             ? ('goal' as const)
@@ -79,8 +74,8 @@ export function matchResultToCastMatch(
               result.homeTeamId === userClubId
                 ? result.awayTeamId
                 : result.homeTeamId,
-            kind: 'chance' as const,
-            text: result.aiPreMatchCounter.headline,
+            kind: 'tactic' as const,
+            text: readMatchLine(result.aiPreMatchCounter.headline),
           },
         ]
       : []),
