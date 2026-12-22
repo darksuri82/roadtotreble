@@ -666,17 +666,17 @@ export function PreKickoffRevealModal({
         <div className="modal-header shrink-0 flex-wrap gap-x-3 gap-y-1">
           <div className="flex min-w-0 items-baseline gap-2">
             <span className="modal-title text-[13px] sm:text-[15px] tabular-nums">
-              최종 포메이션 · 전술 공개 · 매치 #{matchNumber}
+              최종 라인업 공개 · 매치 #{matchNumber}
             </span>
             <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">#{roomCode}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="hud-chip border-sky-500/40 text-sky-200">2x 동기화 중계</span>
+            <span className="hud-chip border-sky-500/40 text-sky-200">2배속 동시 중계</span>
             {onLeave && (
               <TwoTapConfirmButton
                 onConfirm={onLeave}
                 confirmLabel="한 번 더 눌러 나가기"
-                className="btn-ghost min-h-8 gap-1 px-2 text-[11px]"
+                className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px]"
                 idleClassName="text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
               >
                 <LogOut className="h-3 w-3" />
@@ -703,21 +703,21 @@ export function PreKickoffRevealModal({
                     {
                       id: 'park' as LiveTempoMode,
                       label: '잠그기',
-                      title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
+                      title: '수비 라인을 내립니다. 양 팀 모두 골이 줄어듭니다.',
                       activeCls:
                         'bg-sky-500/15 text-sky-200 border border-sky-400/50',
                     },
                     {
                       id: 'balanced' as LiveTempoMode,
                       label: '균형',
-                      title: '기본 전술 템포 유지',
+                      title: '평소 템포로 시작합니다.',
                       activeCls:
                         'bg-hover text-white border border-line-strong',
                     },
                     {
                       id: 'all_out' as LiveTempoMode,
                       label: '총공세',
-                      title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
+                      title: '앞에서 압박하고 박스로 몰려갑니다. 체력이 빨리 닳고 역습에 약해집니다.',
                       activeCls:
                         'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
                     },
@@ -737,7 +737,7 @@ export function PreKickoffRevealModal({
                           focus: myTouchlineDirectives.focus ?? null,
                         })
                       }
-                      className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                      className={`min-h-9 rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                         isActive
                           ? opt.activeCls
                           : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -760,20 +760,20 @@ export function PreKickoffRevealModal({
                   type="button"
                   disabled={touchlineLocked || markableOppCandidates.length === 0}
                   onClick={handleOpenRevealMarkPicker}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                  className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                     activeMarkTarget && activeMarkMarker
                       ? 'border-amber-400/55 bg-amber-500/12 text-amber-200'
                       : 'border-line-strong text-slate-200 hover:border-amber-400/45 hover:text-amber-200'
                   } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <Target className="w-3 h-3 shrink-0" />
-                  {activeMarkTarget && activeMarkMarker ? '마크 변경' : '1:1 에이스 마크'}
+                  {activeMarkTarget && activeMarkMarker ? '마크 변경' : '에이스 전담 마크'}
                 </button>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="shrink-0 text-[10px] font-semibold text-slate-500">지시</span>
+              <span className="shrink-0 text-[11px] font-semibold text-slate-400">지시</span>
               <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
                 {LIVE_FOCUS_UI.map((opt) => {
                   const isActive = myTouchlineDirectives.focus === opt.id;
@@ -809,13 +809,13 @@ export function PreKickoffRevealModal({
               <div className="rounded-md bg-panel p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <label className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
-                      상대 타깃
+                    <span className="text-[11px] font-bold text-rose-300 whitespace-nowrap">
+                      막을 선수
                     </span>
                     <select
                       value={selectedDraftTarget?.id ?? ''}
                       onChange={(e) => setDraftMarkTargetId(e.target.value)}
-                      className="h-8 flex-1 min-w-0 rounded-md border border-line-strong bg-canvas px-2.5 text-[11px] font-semibold text-slate-100"
+                      className="h-9 flex-1 min-w-0 rounded-md border border-line-strong bg-canvas px-2.5 text-[11px] font-semibold text-slate-100"
                     >
                       {markableOppCandidates.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -826,13 +826,13 @@ export function PreKickoffRevealModal({
                   </label>
                   {selectedDraftMarkerEntry && selectedDraftTarget && (
                     <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
-                      <span className="text-slate-400">봉쇄</span>
+                      <span className="text-slate-400">예상 효과</span>
                       <strong className="text-emerald-300">
-                        -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
+                        기회 -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
                       </strong>
                       <span className="text-slate-600">·</span>
                       <strong className="text-sky-300">
-                        xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
+                        상대 xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
                       </strong>
                     </div>
                   )}
@@ -855,7 +855,7 @@ export function PreKickoffRevealModal({
                         key={player.id}
                         type="button"
                         onClick={() => setDraftMarkMarkerId(player.id)}
-                        className={`flex min-h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-left text-[10.5px] transition-colors duration-150 cursor-pointer ${
+                        className={`flex min-h-9 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-left text-[11px] transition-colors duration-150 cursor-pointer ${
                           isSelected
                             ? 'border-amber-400/70 bg-amber-500/12 text-white'
                             : 'border-line text-slate-300 hover:bg-hover'
@@ -868,7 +868,7 @@ export function PreKickoffRevealModal({
                           </span>
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-0.5 text-[9px] font-bold shrink-0 whitespace-nowrap ${tierBadgeCls}`}
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 whitespace-nowrap ${tierBadgeCls}`}
                         >
                           {suit.tier === 'optimal'
                             ? '★ 최적'
@@ -886,7 +886,7 @@ export function PreKickoffRevealModal({
                     <button
                       type="button"
                       onClick={handleClearRevealMark}
-                      className="btn-ghost min-h-8 border-rose-500/40 px-2.5 text-[10.5px] text-rose-300 hover:text-rose-200"
+                      className="btn-ghost min-h-9 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200"
                     >
                       마크 해제
                     </button>
@@ -894,14 +894,14 @@ export function PreKickoffRevealModal({
                   <button
                     type="button"
                     onClick={() => setManMarkPickerOpen(false)}
-                    className="btn-ghost min-h-8 px-2.5 text-[10.5px] text-slate-300 hover:text-white"
+                    className="btn-ghost min-h-9 px-2.5 text-[11px] text-slate-300 hover:text-white"
                   >
                     닫기
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmRevealMark}
-                    className="btn-ghost min-h-8 bg-raised hover:bg-hover border-amber-400/50 px-3 text-[10.5px] text-amber-200"
+                    className="btn-ghost min-h-9 bg-raised hover:bg-hover border-amber-400/50 px-3 text-[11px] text-amber-200"
                   >
                     마크 적용
                   </button>
@@ -930,7 +930,7 @@ export function PreKickoffRevealModal({
                       )}
                       {roleLabel}
                       {isMe && (
-                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-[9px] text-emerald-300">
+                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
                           나
                         </span>
                       )}
@@ -1005,9 +1005,9 @@ export function PreKickoffRevealModal({
                   </div>
 
                   {/* Key Metrics Strip */}
-                  <div className="grid grid-cols-5 divide-x divide-line rounded-md border border-line text-center tabular-nums">
+                  <div className="grid grid-cols-5 divide-x divide-line rounded-md bg-panel text-center tabular-nums">
                     <div className="py-1">
-                      <div className="text-[9px] text-slate-500">ATT</div>
+                      <div className="text-[10px] text-slate-500">ATT</div>
                       <div className="font-display text-xs font-bold text-white">
                         {Math.round(
                           stats.ratings.effectiveAtt || stats.ratings.att,
@@ -1015,7 +1015,7 @@ export function PreKickoffRevealModal({
                       </div>
                     </div>
                     <div className="py-1">
-                      <div className="text-[9px] text-slate-500">MID</div>
+                      <div className="text-[10px] text-slate-500">MID</div>
                       <div className="font-display text-xs font-bold text-white">
                         {Math.round(
                           stats.ratings.effectiveMid || stats.ratings.mid,
@@ -1023,7 +1023,7 @@ export function PreKickoffRevealModal({
                       </div>
                     </div>
                     <div className="py-1">
-                      <div className="text-[9px] text-slate-500">DEF</div>
+                      <div className="text-[10px] text-slate-500">DEF</div>
                       <div className="font-display text-xs font-bold text-white">
                         {Math.round(
                           stats.ratings.effectiveDef || stats.ratings.def,
@@ -1031,13 +1031,13 @@ export function PreKickoffRevealModal({
                       </div>
                     </div>
                     <div className="py-1">
-                      <div className="text-[9px] text-slate-500">케미</div>
+                      <div className="text-[10px] text-slate-500">케미</div>
                       <div className="font-display text-xs font-bold text-sky-300">
                         {stats.chem.total}
                       </div>
                     </div>
                     <div className="py-1">
-                      <div className="text-[9px] text-slate-500">완성도</div>
+                      <div className="text-[10px] text-slate-500">완성도</div>
                       <div className="font-display text-xs font-bold text-emerald-300">
                         {stats.fit}%
                       </div>
@@ -1060,7 +1060,7 @@ export function PreKickoffRevealModal({
           {/* Real 5-Zone Tactical Matchup Strip (from MY perspective) */}
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
             <div className="hud-title text-xs">
-              최종 전술 상성 비교 (내 팀 기준)
+              전술 상성 · 내 팀 기준
             </div>
             <UnifiedTacticsStrip matchup={myMatchup} />
           </div>
@@ -1098,17 +1098,17 @@ export function PreKickoffRevealModal({
               ) : (
                 <Play className="w-4 h-4 fill-current" />
               )}
-              {bothReady ? '킥오프' : '양측 준비 완료 대기 중...'}
+              {bothReady ? '킥오프' : '둘 다 준비하면 킥오프'}
             </button>
           ) : (
             <div className="inline-flex items-center gap-2 py-2.5 text-xs font-bold text-slate-400 break-keep">
               {bothReady ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                  방장의 경기 시작 대기 중...
+                  방장의 킥오프를 기다리는 중
                 </>
               ) : (
-                '양측 모두 준비 완료를 눌러주세요'
+                '둘 다 준비 완료를 눌러야 시작합니다'
               )}
             </div>
           )}

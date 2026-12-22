@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyAwakeningToPlayer } from '../../../engine/awakeningEngine';
 import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
@@ -42,6 +41,7 @@ import { useTurnAttention } from '../../../hooks/useTurnAttention';
 import { mpH2HPreMatchKey } from '../../../engine/mpLeagueH2H';
 import { playerTacticsSignature } from '../../../engine/mpTacticsSync';
 import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
+import { ScreenSkeleton } from '../../common/Skeletons';
 
 /** v12.77 whether a locked friend-match plan is already my saved squad (no second write after a reload) */
 function isSameMpLineup(squad: MpSquadInput, sub: MpTacticSubmission): boolean {
@@ -612,7 +612,7 @@ export function MpLeagueRoot({
       if (!isDismissOnly) setPendingActionId('sending');
       const res = await enqueueLeagueAction({ roomId: room.id, playerId, kind, payload });
       if (res.error || !res.data) {
-        setErrorMsg(res.error ?? '요청 전송 실패');
+        setErrorMsg(res.error ?? '요청을 보내지 못했습니다. 다시 눌러 주세요.');
         if (!isDismissOnly) setPendingActionId(null);
         if (kind === 'event_choice') setAnsweredEventKey(null);
       } else {
@@ -716,25 +716,16 @@ export function MpLeagueRoot({
 
   if (!live) {
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
-        <div className="text-sm font-bold text-slate-300">멀티 리그 동기화 중</div>
-        <div className="w-44 space-y-1.5" aria-hidden="true">
-          <div className="skeleton-line" />
-          <div className="skeleton-line mx-auto w-2/3" />
+      <div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 pt-4 sm:px-5">
+          <span className={`text-xs font-bold break-keep ${errorMsg ? 'text-rose-200' : 'text-slate-400'}`}>
+            {errorMsg ?? '리그를 불러오는 중'}
+          </span>
+          <button type="button" onClick={onLeaveRoom} className="btn-ghost min-h-9 px-3 text-xs">
+            로비로 돌아가기
+          </button>
         </div>
-        {errorMsg && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
-            {errorMsg}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onLeaveRoom}
-          className="btn-ghost px-4 py-2 text-xs"
-        >
-          로비로 돌아가기
-        </button>
+        <ScreenSkeleton shape="dashboard" />
       </div>
     );
   }
@@ -845,6 +836,9 @@ export function MpLeagueRoot({
         byClub={live.byClub}
         myClubId={myClubId}
         ackKeys={activity.ackKeys ?? []}
+        onlinePlayerIds={onlinePlayerIds}
+        hostPlayerId={room.host_player_id}
+        onLeaveRoom={onLeaveRoom}
         onSubmitBarrier={async (submission: MpTacticSubmission) => {
           const res = await submitTacticBarrier(room.id, playerId, submission);
           // v12.77 the view shows the error next to its button (and unlocks it for a retry)

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
@@ -75,6 +76,7 @@ import {
   updateRoomStatus,
 } from '../../services/multiplayerService';
 import type { OptimisticSettingsSyncController } from '../../services/multiplayerService';
+import { describeServiceError } from '../../services/serviceErrorText';
 import { createPreSeasonLive } from '../../engine/mpLeagueDraft';
 import { startMpLeagueRoom } from '../../services/mpLeagueService';
 import { useGame } from '../../store/GameContext';
@@ -119,6 +121,7 @@ import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import type { SlotRef } from '../common/PitchBoard';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
+import { ScreenSkeleton } from '../common/Skeletons';
 import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
@@ -142,7 +145,7 @@ const MP_CLOSED_GUEST_BREAK_GRACE_MS = 4_000;
 /** v12.77 the longest the host's rematch waits for the guest's report ack */
 const MP_REMATCH_ACK_WAIT_MS = 45_000;
 /** v12.77 a reloaded screen cannot tell how far behind it is: its 2nd-half orders of a league match close */
-const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 화면 · 후반 지시 마감';
+const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 · 후반 지시 마감';
 
 function buildClubFromLineup(params: {
   id: string;
@@ -441,7 +444,7 @@ export function MultiplayerArena() {
       });
       setBusy(false);
       if (res.error || !res.data) {
-        setErrorMsg(res.error ?? '방 참가에 실패했습니다.');
+        setErrorMsg(res.error ?? '방에 들어가지 못했습니다. 초대 코드를 확인하고 다시 시도해 주세요.');
         return;
       }
       setSnapshot(res.data);
@@ -917,7 +920,7 @@ export function MultiplayerArena() {
     } catch (err) {
       transitionGuardRef.current.delete(guardKey);
       setErrorMsg(
-        err instanceof Error ? err.message : '경기 시작 처리 중 오류가 발생했습니다.',
+        describeServiceError(err, '경기를 시작하지 못했습니다. 킥오프를 다시 눌러 주세요.'),
       );
     } finally {
       setBusy(false);
@@ -1614,7 +1617,7 @@ export function MultiplayerArena() {
     });
     setBusy(false);
     if (res.error || !res.data) {
-      setErrorMsg(res.error ?? '방 생성 실패');
+      setErrorMsg(res.error ?? '방을 만들지 못했습니다. 다시 눌러 주세요.');
       return;
     }
     setSnapshot(res.data);
@@ -2178,13 +2181,13 @@ export function MultiplayerArena() {
     if (!hasSubmittedCurrentLiveBarrier || !effectiveLivePhase) return null;
     const oppName = oppRow?.nickname ?? '상대';
     if (effectiveLivePhase === 'halftime') {
-      return `${formatManagerTitle(oppName)}의 후반 전술 확정 대기 중...`;
+      return `${formatManagerTitle(oppName)} 후반 전술을 기다리는 중`;
     }
     if (effectiveLivePhase === 'extra_time_break') {
-      return `${formatManagerTitle(oppName)}의 연장 전반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)} 연장 전반 전술을 기다리는 중`;
     }
     if (effectiveLivePhase === 'extra_time_ht') {
-      return `${formatManagerTitle(oppName)}의 연장 후반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)} 연장 후반 전술을 기다리는 중`;
     }
     return null;
   }, [hasSubmittedCurrentLiveBarrier, effectiveLivePhase, oppRow?.nickname]);
@@ -2624,23 +2627,32 @@ export function MultiplayerArena() {
   // 2) Mutually Private Blind Draft
   if (room.status === 'drafting') {
     return (
-      <MultiplayerBlindDraft
-        snapshot={snapshot}
-        playerId={playerId}
-        opponent={oppRow}
-        opponentOnline={opponentOnline}
-        onProgressUpdate={(progress) => {
-          void updateDraftProgress(room.id, playerId, progress);
-        }}
-        onSubmitCompletedLineup={async (payload: MpLineupPayload) => {
-          const res = await submitBlindDraftLineup(room.id, playerId, payload);
-          // v12.77 the draft screen shows the error next to its retry button
-          if (res.error) throw new Error(res.error);
-          const snap = await fetchRoomSnapshot(room.id);
-          if (snap.data) setSnapshot(snap.data);
-        }}
-        onLeaveRoom={handleLeaveRoom}
-      />
+      <>
+        {errorMsg && (
+          <div className="mx-auto max-w-6xl px-2.5 pt-3 sm:px-4">
+            <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
+              {errorMsg}
+            </div>
+          </div>
+        )}
+        <MultiplayerBlindDraft
+          snapshot={snapshot}
+          playerId={playerId}
+          opponent={oppRow}
+          opponentOnline={opponentOnline}
+          onProgressUpdate={(progress) => {
+            void updateDraftProgress(room.id, playerId, progress);
+          }}
+          onSubmitCompletedLineup={async (payload: MpLineupPayload) => {
+            const res = await submitBlindDraftLineup(room.id, playerId, payload);
+            // v12.77 the draft screen shows the error next to its retry button
+            if (res.error) throw new Error(res.error);
+            const snap = await fetchRoomSnapshot(room.id);
+            if (snap.data) setSnapshot(snap.data);
+          }}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      </>
     );
   }
 
@@ -2684,6 +2696,11 @@ export function MultiplayerArena() {
               {opponentOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
               {opponentOnline ? `${oppRow.nickname} 접속 중` : `${oppRow.nickname} 재접속 대기`}
             </span>
+            {connectionStatus === 'reconnecting' && (
+              <span className="hud-chip border-rose-500/40 bg-rose-500/[0.07] text-rose-200">
+                <WifiOff className="w-3 h-3" />내 연결 끊김 · 다시 연결 중
+              </span>
+            )}
           </div>
 
           <TwoTapConfirmButton
@@ -2758,7 +2775,7 @@ export function MultiplayerArena() {
             <div className="space-y-2 pt-1">
               {/* Blind Pre-Match Tempo Only (Man-marking unlocks after reveal so opponent lineup stays private) */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5">
-                <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+                <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                   경기 시작 템포
                 </span>
                 <div className="inline-flex items-center rounded-lg border border-line p-0.5">
@@ -2797,7 +2814,7 @@ export function MultiplayerArena() {
                             focus: prev.focus ?? null,
                           }))
                         }
-                        className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                        className={`min-h-9 rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                           active
                             ? opt.activeCls
                             : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -2811,7 +2828,7 @@ export function MultiplayerArena() {
               </div>
               {/* v12.77 the opening focus (one at a time; the same chip again clears it) */}
               <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
-                <span className="shrink-0 text-[10.5px] font-bold text-slate-400">시작 지시</span>
+                <span className="shrink-0 text-[11px] font-bold text-slate-400">시작 지시</span>
                 <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
                   {LIVE_FOCUS_UI.map((opt) => {
                     const active = myTouchlineDirectives.focus === opt.id;
@@ -2858,7 +2875,7 @@ export function MultiplayerArena() {
                       <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-slate-500" />
                     )}
                     {oppRow.nickname}:{' '}
-                    {oppLocked ? '전술 확정 (공개 대기)' : '전술·포메이션 수정 중...'}
+                    {oppLocked ? '전술 확정' : '전술 수정 중'}
                   </span>
                 </div>
 
@@ -2875,7 +2892,7 @@ export function MultiplayerArena() {
                     )}
                     <div className="inline-flex items-center gap-2 px-1 py-2.5 text-xs font-bold text-sky-200 whitespace-nowrap">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-300" />
-                      {bothLocked ? '최종 전술 공개 중...' : '상대 전술 확정 대기 중...'}
+                      {bothLocked ? '양 팀 라인업 공개 중' : '상대 전술을 기다리는 중'}
                     </div>
                   </div>
                 ) : (
@@ -2946,21 +2963,43 @@ export function MultiplayerArena() {
   // 4) Synchronized 2D Live Broadcast
   if (liveOverride) {
     return (
-      <div className="relative">
-        {!opponentOnline && oppRow && (
-          <div className="fixed top-2 left-1/2 z-[96] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
-            <WifiOff className="w-3.5 h-3.5 shrink-0" />
-            {oppRow.nickname} 연결 끊김 ·{' '}
-            {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
-            {!isHost && (
-              <TwoTapConfirmButton
-                onConfirm={() => void handleLeaveRoom()}
-                confirmLabel="한 번 더 눌러 나가기"
-                className="ml-1 min-h-8 rounded border px-2 text-[10px] font-bold cursor-pointer"
-                idleClassName="border-line text-slate-300"
-              >
-                나가기
-              </TwoTapConfirmButton>
+      <div className="relative" data-sfx-scope="off">
+        {(connectionStatus === 'reconnecting' || !opponentOnline || errorMsg) && (
+          <div className="fixed top-2 left-1/2 z-[96] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1">
+            {connectionStatus === 'reconnecting' && (
+              <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rose-500/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-rose-200 shadow-lg">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />내 연결 끊김 · 다시 연결 중
+              </div>
+            )}
+            {!opponentOnline && oppRow && (
+              <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                {oppRow.nickname} 연결 끊김 ·{' '}
+                {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
+                {!isHost && (
+                  <TwoTapConfirmButton
+                    onConfirm={() => void handleLeaveRoom()}
+                    confirmLabel="한 번 더 눌러 나가기"
+                    className="ml-1 min-h-9 rounded border px-2.5 text-[11px] font-bold cursor-pointer"
+                    idleClassName="border-line text-slate-300"
+                  >
+                    나가기
+                  </TwoTapConfirmButton>
+                )}
+              </div>
+            )}
+            {errorMsg && (
+              <div className="flex items-center gap-1.5 rounded-md border border-rose-500/50 bg-canvas py-1 pl-3.5 pr-1 text-[11px] font-bold text-rose-200 shadow-lg break-keep">
+                {errorMsg}
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-slate-400 hover:text-white cursor-pointer"
+                  aria-label="오류 안내 닫기"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -3032,7 +3071,7 @@ export function MultiplayerArena() {
                 }`}
               >
                 {outcome === 'WIN'
-                  ? '1대1 대전 승리!'
+                  ? '1대1 대전 승리'
                   : outcome === 'LOSS'
                     ? '1대1 대전 패배'
                     : '무승부'}
@@ -3051,7 +3090,7 @@ export function MultiplayerArena() {
               className="btn-ghost px-3 py-2.5 text-xs"
             >
               <MessageSquareQuote className="w-3.5 h-3.5 text-amber-300" />
-              감독 연출 다시 보기
+              감독 한마디 다시 보기
             </button>
             {isHost ? (
               <>
@@ -3069,7 +3108,7 @@ export function MultiplayerArena() {
                   className="btn-ghost border-amber-400/45 text-amber-200 hover:bg-amber-500/10 px-4 py-2.5 text-xs whitespace-nowrap disabled:opacity-50"
                 >
                   <Dices className="w-3.5 h-3.5 text-amber-300" />
-                  새 드래프트로 1대1
+                  새로 드래프트
                 </button>
                 <button
                   id="mp-rematch-same-btn"
@@ -3085,7 +3124,7 @@ export function MultiplayerArena() {
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold text-slate-400 whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                방장의 재대결 선택 대기 중
+                {opponentOnline ? '방장이 재대결을 고르는 중' : '방장 연결 끊김 · 재접속 대기'}
               </span>
             )}
             <TwoTapConfirmButton
@@ -3099,6 +3138,12 @@ export function MultiplayerArena() {
             </TwoTapConfirmButton>
           </div>
         </div>
+
+        {errorMsg && (
+          <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
+            {errorMsg}
+          </div>
+        )}
 
         {/* Full Match Report */}
         <MatchReportPanel
@@ -3143,6 +3188,7 @@ export function MultiplayerArena() {
       <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
         <LogOut className="h-6 w-6 text-amber-300" />
         <div className="text-sm font-bold text-slate-200">상대 감독이 방을 나갔습니다</div>
+        <div className="text-xs text-slate-400 break-keep">이 방에서는 이어서 할 수 없습니다.</div>
         <button
           type="button"
           onClick={() => void handleLeaveRoom()}
@@ -3156,16 +3202,21 @@ export function MultiplayerArena() {
 
   // Fallback transitional loading state
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-      <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
-      <div className="text-sm font-bold text-slate-300">방 상태 동기화 중...</div>
-      <button
-        type="button"
-        onClick={handleLeaveRoom}
-        className="btn-ghost px-4 py-2 text-xs text-slate-300 hover:text-white"
-      >
-        로비로 돌아가기
-      </button>
+    <div>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 pt-4 sm:px-5">
+        <span className={`text-xs font-bold break-keep ${errorMsg ? 'text-rose-200' : 'text-slate-400'}`}>
+          {errorMsg ?? '방을 불러오는 중'}
+        </span>
+        <button
+          type="button"
+          onClick={handleLeaveRoom}
+          className="btn-ghost min-h-9 px-3 text-xs text-slate-300 hover:text-white"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          방 나가기
+        </button>
+      </div>
+      <ScreenSkeleton shape="versus" />
     </div>
   );
 }

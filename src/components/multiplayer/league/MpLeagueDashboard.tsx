@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Dumbbell,
   FastForward,
+  HeartPulse,
   Loader2,
   LogOut,
   Pause,
@@ -276,7 +277,7 @@ const ScoreLine = memo(function ScoreLine({
       </span>
       <span className="font-mono font-black text-white tabular-nums">
         {m.homeGoals}:{m.awayGoals}
-        {m.penalties && <span className="ml-0.5 text-[9px] text-amber-300">PK</span>}
+        {m.penalties && <span className="ml-0.5 text-[10px] text-amber-300">PK</span>}
       </span>
       <span
         className={`flex-1 truncate font-bold ${
@@ -343,7 +344,7 @@ const SideStandings = memo(function SideStandings({
     <div className="rounded-lg border border-line bg-panel overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2 text-[11px]">
         <span className="hud-title whitespace-nowrap">리그 순위표</span>
-        <div className="flex items-center gap-2 text-[9px] text-slate-500">
+        <div className="flex items-center gap-2 text-[10px] text-slate-500">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
             UCL
@@ -354,7 +355,7 @@ const SideStandings = memo(function SideStandings({
           </span>
         </div>
       </div>
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[9px] font-bold text-slate-500">
+      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[10px] font-bold text-slate-500">
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
@@ -415,7 +416,7 @@ const SideStandings = memo(function SideStandings({
                 {r.teamName}
               </span>
               {isMine && (
-                <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[7px] font-black leading-tight text-emerald-300">
+                <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300">
                   MY
                 </span>
               )}
@@ -744,6 +745,10 @@ export function MpLeagueDashboard({
       sinceMs: Date.parse(p.activity?.lock?.since ?? ''),
       offline: !onlinePlayerIds.includes(p.player_id),
     }));
+  /** A friend whose connection dropped (known only once my own presence has arrived). */
+  const friendOffline = (id: string): boolean =>
+    onlinePlayerIds.includes(playerId) && !onlinePlayerIds.includes(id);
+
   const hasPlayerAck = useCallback(
     (h: MpLeagueHuman, key: string): boolean => {
       if (h.playerId === playerId && ackKeys.includes(key)) return true;
@@ -822,7 +827,7 @@ export function MpLeagueDashboard({
       }
       if (!tickerPlaying && !live.cast && ucl.championTeamId === clubId) {
         return {
-          label: '🏆 UCL 우승',
+          label: 'UCL 우승',
           tone: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
         };
       }
@@ -1367,21 +1372,24 @@ export function MpLeagueDashboard({
                   }`}
                 >
                   {connectionStatus === 'connected' ? (
-                    <Wifi className="w-3 h-3" />
+                    <Wifi className="w-3 h-3" aria-label="연결됨" />
                   ) : (
-                    <WifiOff className="w-3 h-3" />
+                    <>
+                      <WifiOff className="w-3 h-3" />
+                      {connectionStatus === 'reconnecting' ? '다시 연결 중' : '연결 중'}
+                    </>
                   )}
                 </span>
                 <InfoHelpButton
-                  title="멀티 UCL · 생존자 규칙"
+                  title="멀티 UCL 진행 규칙"
                   align="left"
                   size="xs"
                   guideTab="legacy"
                   guideSection="guide-legacy-multi"
                   items={[
-                    '리그 페이즈 8경기(1~8위 직행 · 9~24위 PO · 25~36위 탈락) 후 토너먼트 진입',
-                    '토너먼트 단계 및 1↔2차전 전환 시 현재 생존자 전원 [준비 완료] 후 즉시 진행 (탈락자는 관전)',
-                    '최종 친구 순위 = 공정 시즌 점수 + 친구 맞대결 점수(최대 1,500점)',
+                    '리그 페이즈는 8경기입니다. 1~8위는 16강에 바로 가고, 9~24위는 플레이오프를 치릅니다. 25위부터는 탈락합니다.',
+                    '라운드나 1·2차전이 넘어갈 때는 남은 감독이 모두 [준비 완료]를 눌러야 합니다. 탈락한 감독은 관전합니다.',
+                    '친구 순위는 시즌 점수에 맞대결 점수(최대 1,500점)를 더합니다.',
                   ]}
                 />
               </div>
@@ -1422,9 +1430,12 @@ export function MpLeagueDashboard({
                   }`}
                 >
                   {connectionStatus === 'connected' ? (
-                    <Wifi className="w-3 h-3" />
+                    <Wifi className="w-3 h-3" aria-label="연결됨" />
                   ) : (
-                    <WifiOff className="w-3 h-3" />
+                    <>
+                      <WifiOff className="w-3 h-3" />
+                      {connectionStatus === 'reconnecting' ? '다시 연결 중' : '연결 중'}
+                    </>
                   )}
                 </span>
                 <InfoHelpButton
@@ -1434,9 +1445,9 @@ export function MpLeagueDashboard({
                   guideTab="legacy"
                   guideSection="guide-legacy-multi"
                   items={[
-                    '누군가 스쿼드·전술 수정, 인터뷰, 부상 대응 중이면 방 전체가 안전하게 일시정지됩니다',
-                    '친구 맞대결은 2D 중계(4인 리그 맞대결은 2차전 2D · 1차전 라이브 중계), 비당사자는 읽기 전용 관전',
-                    '최종 친구 순위 = 공정 시즌 점수 + 맞대결 점수(최대 1,500점)',
+                    '누군가 전술을 고치거나 인터뷰에 답하거나 부상 선수를 바꾸는 동안에는 모두 기다립니다.',
+                    '친구 맞대결은 2D로 함께 봅니다. 네 명이 하는 리그에서는 2차전만 2D이고 1차전은 스코어로 봅니다.',
+                    '친구 순위는 시즌 점수에 맞대결 점수(최대 1,500점)를 더합니다.',
                   ]}
                 />
               </div>
@@ -1471,7 +1482,7 @@ export function MpLeagueDashboard({
               {mine?.budget && (
                 <span className="inline-flex items-center gap-1">
                   <span
-                    className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
+                    className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] font-bold break-keep tabular-nums ${
                       mine.budget.ffpTier === 2
                         ? 'border-rose-500/45 bg-rose-500/18 text-rose-200'
                         : mine.budget.ffpTier === 1
@@ -1487,8 +1498,8 @@ export function MpLeagueDashboard({
                     <InfoHelpButton
                       title={
                         mine.budget.ffpTier === 2
-                          ? `FFP 2단계 징계 적용 중 (+${mine.budget.excessPct}%)`
-                          : `FFP 1단계 주의 적용 중 (+${mine.budget.excessPct}%)`
+                          ? `FFP 2단계 징계 (한도 +${mine.budget.excessPct}%)`
+                          : `FFP 1단계 주의 (한도 +${mine.budget.excessPct}%)`
                       }
                       align="right"
                       size="xs"
@@ -1524,14 +1535,17 @@ export function MpLeagueDashboard({
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {isHost && (
-              <div className="flex items-center gap-0.5 sm:gap-1 rounded-lg border border-line bg-canvas px-1 sm:px-1.5 py-0.5 sm:py-1">
+              <div
+                title="라운드 사이 간격"
+                className="flex items-center gap-0.5 sm:gap-1 rounded-lg border border-line bg-canvas px-1 sm:px-1.5"
+              >
                 <FastForward className="w-3 h-3 text-slate-500" />
                 {MP_LEAGUE_AUTO_MS_OPTIONS.map((ms) => (
                   <button
                     key={ms}
                     type="button"
                     onClick={() => onSetAutoMs(ms)}
-                    className={`min-h-8 rounded px-1.5 sm:px-2 py-1 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-h-9 rounded px-1.5 sm:px-2 py-1 text-[11px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       live.autoMs === ms
                         ? isUclStage
                           ? 'bg-sky-500/20 text-sky-200'
@@ -1539,7 +1553,7 @@ export function MpLeagueDashboard({
                         : 'text-slate-500 hover:text-slate-300'
                     }`}
                   >
-                    {ms / 1000}s
+                    {ms / 1000}초
                   </button>
                 ))}
               </div>
@@ -1548,7 +1562,7 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => setSummaryReviewOpen(true)}
-                className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
+                className="min-h-9 btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
               >
                 <ClipboardList className="w-3 h-3 text-slate-400" />
                 시즌 정산
@@ -1561,7 +1575,7 @@ export function MpLeagueDashboard({
                   type="button"
                   disabled={!mySquad}
                   onClick={() => openSquadEditor('pitch')}
-                  className={`min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] ${isUclStage ? 'border-sky-400/40 text-sky-200 hover:bg-sky-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`}
+                  className={`min-h-9 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] ${isUclStage ? 'border-sky-400/40 text-sky-200 hover:bg-sky-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`}
                 >
                   <Shield className="w-3 h-3" />
                   스쿼드 · 전술
@@ -1572,7 +1586,7 @@ export function MpLeagueDashboard({
                   disabled={!mySquad}
                   title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
                   onClick={() => openSquadEditor('training')}
-                  className={`min-h-8 inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap tabular-nums ${
+                  className={`min-h-9 inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap tabular-nums ${
                     premonitionCount > 0
                       ? 'border-violet-400/55 bg-violet-500/18 text-cyan-200 hover:bg-violet-500/25'
                       : 'border-teal-500/40 text-teal-200 hover:bg-teal-500/12'
@@ -1583,7 +1597,7 @@ export function MpLeagueDashboard({
                     {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
                   </span>
                   {premonitionCount > 0 && (
-                    <span className="rounded bg-violet-500/30 border border-violet-400/55 px-1 py-px text-[9px] font-black text-cyan-200">
+                    <span className="rounded bg-violet-500/30 border border-violet-400/55 px-1 py-px text-[10px] font-black text-cyan-200">
                       ⚡꿈틀
                     </span>
                   )}
@@ -1598,7 +1612,7 @@ export function MpLeagueDashboard({
                   한 번 더 눌러 나가기
                 </>
               }
-              className="min-h-8 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              className="min-h-9 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap"
               idleClassName="border-line-strong text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
             >
               <LogOut className="w-3 h-3" aria-hidden />
@@ -1653,7 +1667,7 @@ export function MpLeagueDashboard({
                 <div
                   key={winRound}
                   style={{ left: `${leftPct}%` }}
-                  title={`제 ${i + 1}차 이적시장 (${winRound}R 종료 후)`}
+                  title={`${i + 1}차 이적시장 (${winRound}R 뒤)`}
                   className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full border border-slate-950 ${
                     doneWin ? 'bg-emerald-400' : 'bg-amber-400'
                   }`}
@@ -1667,14 +1681,14 @@ export function MpLeagueDashboard({
       {hostMissing ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2">
           <span className="min-w-0 text-xs font-bold text-rose-200 break-keep">
-            이 기기에서 시즌 데이터를 찾을 수 없습니다 · 시즌을 시작한 기기에서 열어 주세요
+            이 기기에는 시즌 기록이 없습니다. 시즌을 시작한 기기로 들어와 주세요.
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
             {onRetryHostLoad && (
               <button
                 type="button"
                 onClick={onRetryHostLoad}
-                className="btn-ghost min-h-8 px-2.5 text-[11px] border-rose-400/40 text-rose-200 hover:bg-rose-500/10"
+                className="btn-ghost min-h-9 px-2.5 text-[11px] border-rose-400/40 text-rose-200 hover:bg-rose-500/10"
               >
                 다시 시도
               </button>
@@ -1682,7 +1696,7 @@ export function MpLeagueDashboard({
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="btn-ghost min-h-8 px-2.5 text-[11px]"
+              className="btn-ghost min-h-9 px-2.5 text-[11px]"
             >
               나가기
             </button>
@@ -1700,7 +1714,7 @@ export function MpLeagueDashboard({
         !onlinePlayerIds.includes(hostPlayerId) && (
         <div className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 py-1.5 text-xs font-bold text-slate-300">
           <Pause className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-          방장 연결 대기 · 방장이 돌아오면 이어서 진행됩니다
+          방장 연결 대기 · 방장이 돌아오면 이어집니다
         </div>
       )}
 
@@ -1714,7 +1728,7 @@ export function MpLeagueDashboard({
             <button
               type="button"
               onClick={() => setMinimizedTransferKey(null)}
-              className="min-h-8 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+              className="min-h-9 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
             >
               이적시장 열기
             </button>
@@ -1723,9 +1737,9 @@ export function MpLeagueDashboard({
             <button
               type="button"
               onClick={onForceResume}
-              className="min-h-8 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+              className="min-h-9 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
             >
-              강제 재개
+              기다리지 않고 진행
             </button>
           )}
         </div>
@@ -1734,7 +1748,7 @@ export function MpLeagueDashboard({
       {tacticSavedNotice && (
         <div className="flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/10 px-3.5 py-1.5 text-xs font-bold text-sky-200 break-keep">
           <Check className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-          <span>전술 수정 완료 · 변경된 전술은 다음 경기부터 적용됩니다</span>
+          <span>전술을 저장했습니다. 다음 경기부터 씁니다.</span>
         </div>
       )}
 
@@ -1750,7 +1764,7 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => openSquadEditor('pitch')}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/10 px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/10 px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
               >
                 <Swords className="w-3.5 h-3.5" />
                 빅매치 · {clubsById[myLive?.nextOpponentId ?? '']?.shortName ?? '다음 상대'} · 전술
@@ -1760,7 +1774,7 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => openSquadEditor('pitch')}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5" />
                 3연패 · 전술 점검
@@ -1773,16 +1787,17 @@ export function MpLeagueDashboard({
                   onInjuryAck();
                   openSquadEditor('pitch');
                 }}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
               >
-                🩹 부상 {softInjuryCount}명 · 확인
+                <HeartPulse className="w-3.5 h-3.5" />
+                부상 {softInjuryCount}명 · 확인
               </button>
             )}
             {softAdaptationKey && (
               <button
                 type="button"
                 onClick={() => setOpenAdaptationKey(softAdaptationKey)}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/[0.07] px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/12 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/[0.07] px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/12 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
                 전술 노출도
@@ -1792,7 +1807,7 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => setOpenPremonitionKey(softPremonitionKey)}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-violet-400/40 bg-violet-500/[0.07] px-2.5 text-[11px] font-bold text-violet-200 transition-colors duration-150 hover:bg-violet-500/12 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-violet-400/40 bg-violet-500/[0.07] px-2.5 text-[11px] font-bold text-violet-200 transition-colors duration-150 hover:bg-violet-500/12 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 각성 조짐
@@ -1828,7 +1843,7 @@ export function MpLeagueDashboard({
               {uclKoPrepMode === 'friend_tie' && (
                 <span className="hud-chip border-amber-400/45 bg-amber-500/10 text-amber-200">
                   <Swords className="w-3 h-3" />
-                  친구 맞대결 · 맞대결 전술실에서 준비
+                  친구 맞대결 · 전술은 맞대결 화면에서
                 </span>
               )}
               {(uclKoPrepMode === 'spectate' || uclKoAcked) && (
@@ -1839,7 +1854,7 @@ export function MpLeagueDashboard({
                         ? flow.requiredClubIds
                         : [];
                     const waiting = pendingAckNames(flow.key, req);
-                    return waiting.length > 0 ? `${waiting.join(', ')} 준비 대기` : '곧 시작';
+                    return waiting.length > 0 ? `${waiting.join(', ')} 준비를 기다리는 중` : '곧 시작';
                   })()}
                 </span>
               )}
@@ -1897,8 +1912,8 @@ export function MpLeagueDashboard({
                 </span>
               ) : (
                 <>
-                  <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200">
-                    UCL 준비 {readyCount}/{survivorHumans.length}
+                  <span className="text-[11px] font-bold text-sky-200 tabular-nums">
+                    준비 {readyCount}/{survivorHumans.length}
                   </span>
                   {survivorHumans.map((h) => {
                     const ok = hasPlayerAck(h, flow.key);
@@ -1915,8 +1930,9 @@ export function MpLeagueDashboard({
                           <Check className="w-3 h-3" />
                         ) : (
                           <Loader2 className="w-3 h-3 animate-spin" />
-                        )}
-                        {h.nickname}
+                          )}
+                          {h.nickname}
+                          {!ok && friendOffline(h.playerId) && ' · 연결 끊김'}
                       </span>
                     );
                   })}
@@ -1934,24 +1950,24 @@ export function MpLeagueDashboard({
                   className="btn-primary gap-1.5 px-4 py-2 text-xs"
                 >
                   <FastForward className="w-3.5 h-3.5" />
-                  {iAcked ? '진행 중...' : '남은 토너먼트 진행'}
+                  {iAcked ? '진행 중' : '남은 토너먼트 진행'}
                 </button>
               ) : (
                 <span className="text-[11px] font-bold text-slate-400">
-                  방장 진행 대기 중
+                  방장이 진행하면 이어집니다
                 </span>
               )
             ) : !iAmRequired ? (
               <span className="rounded-md border border-line px-2.5 py-1 text-[11px] font-bold text-slate-400 break-keep">
-                관전 중 · {waitingSurvivors.length > 0 ? `${waitingSurvivors.join(', ')} 준비 대기` : '곧 시작'}
+                관전 중 · {waitingSurvivors.length > 0 ? `${waitingSurvivors.join(', ')} 준비를 기다리는 중` : '곧 시작'}
               </span>
             ) : iAcked ? (
               <span className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300">
                 <Check className="w-3.5 h-3.5" />
-                준비 완료됨
+                준비 완료
                 {waitingSurvivors.length > 0 && (
                   <span className="text-slate-400 font-semibold">
-                    · {waitingSurvivors.join(', ')} 대기 중
+                    · {waitingSurvivors.join(', ')} 기다리는 중
                   </span>
                 )}
               </span>
@@ -2035,7 +2051,7 @@ export function MpLeagueDashboard({
                             <div className="flex items-center gap-1 truncate font-extrabold text-white">
                               <span className="truncate">{h.nickname}</span>
                               {isMe && (
-                                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[8px] font-black text-emerald-300">
+                                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[10px] font-black text-emerald-300">
                                   MY
                                 </span>
                               )}
@@ -2058,7 +2074,7 @@ export function MpLeagueDashboard({
                           ) : (
                             <>
                               <Loader2 className="h-3 w-3 animate-spin" />
-                              대기 중
+                              {friendOffline(h.playerId) ? '연결 끊김' : '준비 중'}
                             </>
                           )}
                         </span>
@@ -2073,10 +2089,10 @@ export function MpLeagueDashboard({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-200">
                       <Check className="h-3.5 w-3.5" />
-                      준비 완료됨
+                      준비 완료
                       {waitingList.length > 0 && (
                         <span className="text-slate-400 font-semibold">
-                          · {waitingList.join(', ')} 대기 중
+                          · {waitingList.join(', ')} 기다리는 중
                         </span>
                       )}
                     </div>
@@ -2087,7 +2103,7 @@ export function MpLeagueDashboard({
                       className="btn-ghost w-full gap-1.5 px-3 py-2 text-xs"
                     >
                       <Shield className="w-3.5 h-3.5 text-slate-400" />
-                      대기 중 전술 수정
+                      전술 수정
                     </button>
                   </div>
                 ) : (
@@ -2152,7 +2168,7 @@ export function MpLeagueDashboard({
                     </h2>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
-                    <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
                     LIVE
                   </span>
                 </div>
@@ -2175,14 +2191,14 @@ export function MpLeagueDashboard({
                 <button
                   type="button"
                   onClick={() => setShowPastUclRound((prev) => !prev)}
-                  className="min-h-8 btn-ghost min-w-0 gap-1.5 px-2.5 py-1.5 text-[11px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
+                  className="min-h-9 btn-ghost min-w-0 gap-1.5 px-2.5 py-1.5 text-[11px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
                 >
                   {showPastUclRound ? (
                     <ChevronUp className="h-3.5 w-3.5" />
                   ) : (
                     <ChevronDown className="h-3.5 w-3.5" />
                   )}
-                  지난 라운드 기록 보기 ({live.ticker.title})
+                  지난 라운드 결과 · {live.ticker.title}
                 </button>
               </div>
               {showPastUclRound && (
@@ -2295,12 +2311,11 @@ export function MpLeagueDashboard({
                       tactic: sq.tactic,
                     })
                   : null;
-              const traitCompactStat =
+              const traitFitCount =
                 fitDetail && fitDetail.scalingMode === 'progressive'
                   ? `${fitDetail.matchedCount}/${fitDetail.totalSlots}`
-                  : traitDef
-                    ? traitDef.effectSummary.split(',')[0]?.slice(0, 12)
-                    : null;
+                  : null;
+              const traitTrigger = fitDetail?.situationalRule?.shortTrigger ?? null;
 
               return (
                 <div
@@ -2314,11 +2329,11 @@ export function MpLeagueDashboard({
                       setInspectedHumanClubId(h.clubId);
                     }
                   }}
-                  title={`${h.nickname} (${h.profile.name}) 스쿼드 · 포메이션 보기`}
+                  title={`${h.nickname} (${h.profile.name}) 스쿼드 보기`}
                   className={`min-w-0 rounded-lg border p-2.5 space-y-1.5 cursor-pointer transition-colors duration-150 select-none touch-manipulation ${
                     isMe
                       ? isUclStage
-                        ? 'border-sky-400/50 bg-[#0d192f] hover:bg-hover'
+                        ? 'border-sky-400/50 bg-ucl hover:bg-hover'
                         : 'border-emerald-500/45 bg-raised hover:bg-hover'
                       : isUclStage
                         ? 'border-sky-500/20 bg-ucl hover:bg-hover'
@@ -2336,14 +2351,15 @@ export function MpLeagueDashboard({
                       <span
                         className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ${
                           online ? 'bg-emerald-400' : 'bg-slate-600'
-                        }`}
-                      />
+                          }`}
+                          title={online ? '접속 중' : '연결 끊김'}
+                          />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1 truncate text-[11px] font-extrabold text-white">
                         <span className="truncate">{h.nickname}</span>
                         {isMe && (
-                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[7px] font-black text-emerald-300">
+                          <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black text-emerald-300">
                             MY
                           </span>
                         )}
@@ -2387,32 +2403,34 @@ export function MpLeagueDashboard({
                     </div>
                   </div>
                   {traitDef && (
-                    <div className="flex items-center justify-between gap-1 text-[9.5px] min-w-0">
-                      <span
-                        title={`${traitDef.name} · ${traitDef.effectSummary}`}
-                        className="inline-flex items-center gap-1 min-w-0 rounded border border-line bg-canvas px-1.5 py-0.5 font-bold text-slate-200"
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: traitDef.badgeColor }}
-                        />
-                        <span className="truncate">{traitDef.name}</span>
-                        {traitCompactStat && (
-                          <span className="whitespace-nowrap shrink-0 font-mono text-[9px] text-amber-300 tabular-nums">
-                            {traitCompactStat}
+                    <div title={`${traitDef.name} · ${traitDef.effectSummary}`} className="space-y-0.5 text-[10px]">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <span className="inline-flex items-center gap-1 min-w-0 font-bold text-slate-200">
+                          <span
+                            className="h-1.5 w-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: traitDef.badgeColor }}
+                          />
+                          <span className="truncate">{traitDef.name}</span>
+                          {traitFitCount && (
+                            <span className="whitespace-nowrap shrink-0 font-mono text-amber-300 tabular-nums">
+                              {traitFitCount}
+                            </span>
+                          )}
+                        </span>
+                        {sq?.formation && (
+                          <span className="whitespace-nowrap shrink-0 font-mono font-bold text-slate-400">
+                            {sq.formation}
                           </span>
                         )}
-                      </span>
-                      {sq?.formation && (
-                        <span className="whitespace-nowrap shrink-0 font-mono text-[9px] font-bold text-slate-400">
-                          {sq.formation}
-                        </span>
+                      </div>
+                      {traitTrigger && (
+                        <div className="truncate font-bold text-amber-300/90 tabular-nums">{traitTrigger}</div>
                       )}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
                     <span
-                      title="친구 감독과의 맞대결 전적"
+                      title="친구와 치른 맞대결 전적"
                       className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-line bg-canvas px-1.5 py-0.5 text-amber-200 tabular-nums"
                     >
                       <Swords className="w-2.5 h-2.5 text-amber-300" />
@@ -2443,7 +2461,7 @@ export function MpLeagueDashboard({
                   {isUclStage && inUcl && live.ucl?.stage === 'league_phase' && uclRankIdx >= 0 && (uclRow?.played ?? 0) > 0 && (
                     <div className="flex items-center justify-between text-[10px]">
                       <span
-                        className={`rounded border px-1.5 py-px text-[9px] font-bold ${
+                        className={`rounded border px-1.5 py-px text-[10px] font-bold ${
                           uclZoneOf(uclRankIdx + 1).badgeCls
                         }`}
                       >
@@ -2537,7 +2555,7 @@ export function MpLeagueDashboard({
               )}
               {isUclStage && view.uclLastScores.length === 0 && (
                 <div className="empty-state">
-                  경기 진행 중... 라운드 종료 시 결과가 반영됩니다.
+                  라운드가 끝나면 결과가 나옵니다.
                 </div>
               )}
             </div>
@@ -2573,7 +2591,7 @@ export function MpLeagueDashboard({
               uclSpots={8}
               midZoneSpots={24}
               relegationSpots={12}
-              title="UCL 리그 페이즈 최종 순위 (8/8R)"
+              title="UCL 리그 페이즈 최종 순위"
               topZoneLabel="1~8위 16강 직행"
               midZoneLabel="9~24위 플레이오프"
               bottomZoneLabel="25~36위 탈락"

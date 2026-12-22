@@ -39,7 +39,7 @@ export function MpOpeningOrdersRow({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5">
-        <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">경기 시작 템포</span>
+        <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">경기 시작 템포</span>
         <div className="inline-flex items-center rounded-lg border border-line p-0.5" role="group" aria-label="경기 시작 템포">
           {TEMPO_OPTIONS.map((opt) => {
             const active = directives.tempo === opt.id;
@@ -50,7 +50,7 @@ export function MpOpeningOrdersRow({
                 disabled={locked}
                 aria-pressed={active}
                 onClick={() => onChange({ tempo: opt.id, manMark: null, focus: directives.focus ?? null })}
-                className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                className={`min-h-9 rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                   active ? opt.activeCls : 'border border-transparent text-slate-400 hover:text-slate-200'
                 } ${locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
               >
@@ -61,7 +61,7 @@ export function MpOpeningOrdersRow({
         </div>
       </div>
       <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
-        <span className="shrink-0 text-[10.5px] font-bold text-slate-400">시작 지시</span>
+        <span className="shrink-0 text-[11px] font-bold text-slate-400">시작 지시</span>
         <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
           {LIVE_FOCUS_UI.map((opt) => {
             const active = directives.focus === opt.id;

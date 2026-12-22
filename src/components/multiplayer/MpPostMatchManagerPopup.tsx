@@ -115,7 +115,7 @@ export function buildPostMatchDialoguePool(params: {
     return [
       `오늘 밤 주인공은 우리 ${myClubName}입니다!`,
       `${oppManager}, 전술판은 저한테 두고 가세요. 공부 좀 하겠습니다.`,
-      `저기 잔디 치고 계신 ${oppManager}께 박수 한 번 부탁드립니다!`,
+      `저기 ${oppManager}께도 박수 한 번 보내 주시죠!`,
       `선수들이 경기 전에 약속한 그대로 해줬습니다. 저는 박수만 쳤네요.`,
       ...when(
         margin >= 3,
@@ -143,9 +143,9 @@ export function buildPostMatchDialoguePool(params: {
     return [
       `승부차기에서 떨리는 게 여기까지 보였습니다! 키커 순서는 직접 정하신 거죠?`,
       `끝까지 버틴 건 인정합니다. 마지막 키커는 우리 ${oppClubName} 쪽이 더 강심장이었네요!`,
-      `땅 친다고 실축이 골로 바뀌진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
+      `땅 친다고 실축이 골로 바뀌진 않습니다! 억울하면 한 판 더 하시죠!`,
       `${myManager}, 잔디 구멍 나겠습니다! 승부차기 연습은 하고 오신 거죠?`,
-      ...when(goals === 0, `골도 없이 두 시간을 버티셨네요. 승부차기만 아니었으면 말이죠!`),
+      ...when(goals === 0, `골도 없이 두 시간을 버티셨네요. 승부차기만 아니었으면 비길 뻔했습니다!`),
     ];
   }
 
@@ -153,7 +153,7 @@ export function buildPostMatchDialoguePool(params: {
     return [
       `${myManager}, 잔디 구멍 나겠습니다! 전술판 거꾸로 들고 계신 건 아니죠?`,
       `드래프트 운 탓하기 없기입니다. 다음 판에 다시 얘기하시죠!`,
-      `땅 친다고 들어간 골이 취소되진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
+      `땅 친다고 들어간 골이 취소되진 않습니다! 억울하면 재대결 버튼 누르시죠!`,
       `${myManager}, 냉수 한 잔 마시고 전술 다시 짜오세요!`,
       ...when(
         margin >= 3,
@@ -163,8 +163,8 @@ export function buildPostMatchDialoguePool(params: {
       ),
       ...when(
         margin === 2,
-        `두 골이면 꽤 큰 차이입니다. 바로 재대결 버튼 누를 용기는 있으신가요?`,
-        `두 번째 골 장면은 저도 다시 보고 싶네요. ${myManager}은 안 보셔도 됩니다!`,
+        `두 골이면 꽤 큰 차이입니다. 포메이션부터 다시 보고 오시죠!`,
+        `두 번째 골 장면은 저도 다시 보고 싶네요. ${myManager}께는 안 보여 드릴게요!`,
       ),
       ...when(
         margin === 1,
@@ -181,7 +181,7 @@ export function buildPostMatchDialoguePool(params: {
     `${myClubName} vs ${oppClubName}, 비긴 채로 자려니 잠이 안 오겠는데요.`,
     ...when(goals === 0, `골이 없었네요. 골키퍼 둘만 신난 밤입니다.`, `0:0도 수비는 만점입니다. 바로 한 판 더 하시죠!`),
     ...when(goals >= 4, `${goals}골이나 나왔는데 비겼습니다. 수비 얘기는 서로 하지 맙시다!`, `이렇게 넣고도 못 이기다니, 감독 둘 다 반성문 써야겠습니다.`),
-    ...when(goals > 0 && goals < 4, `넣을 만큼 넣고 막을 만큼 막았습니다. 바로 재대결로 끝장을 봅시다!`),
+    ...when(goals > 0 && goals < 4, `넣을 만큼 넣고 막을 만큼 막았습니다. 한 판 더 해서 끝냅시다!`),
   ];
 }
 
@@ -513,7 +513,7 @@ function PixelDefeatedManagerMotionSvg({
       viewBox={`0 0 ${W} ${H}`}
       shapeRendering="crispEdges"
       className="pixel-crisp select-none"
-      aria-label="패장 좌절 도트 모션"
+      aria-label="진 감독"
     >
       {rects.map((r, idx) => (
         <rect
