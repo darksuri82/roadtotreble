@@ -460,6 +460,12 @@ body {
     animation: rttSkeletonShimmer 1.4s ease-in-out infinite;
   }
 
+  /* v12.91 a placeholder shows only if the wait lasts: it fades in a beat late, so a screen that is ready
+     at once never flashes it (the content itself is never held back) */
+  .skeleton-in {
+    animation: rttDimIn 140ms ease-out 90ms backwards;
+  }
+
   /* Restrained ceremony motion: fade-up, staggered children, single light sweep */
   .fade-up {
     animation: rttFadeUp 240ms var(--ease-out-quint) both;
@@ -1042,6 +1048,20 @@ body {
     animation: none;
   }
 
+  .skeleton-in,
+  .card-legend-glow,
+  .card-superstar-glow,
+  .card-awakened-ember,
+  .card-awakened-hero,
+  .card-premonition-aura {
+    animation: none;
+  }
+
+  /* the live dot of the UCL board carries its animation inline */
+  [style*='mplCastLiveDot'] {
+    animation: none !important;
+  }
+
   .sheen-sweep::after {
     display: none;
   }
@@ -1059,7 +1079,8 @@ body {
 
   .animate-pulse,
   .animate-ping,
-  .animate-bounce {
+  .animate-bounce,
+  .animate-spin {
     animation: none;
   }
 }
@@ -1353,7 +1374,25 @@ body {
   }
 }
 
+@keyframes rttVeilOut {
+  from {
+    opacity: 1;
+  }
+}
+
 @layer components {
+  /* v12.91 the veil that lifts off a new screen: over the page, under the header (z-40) and every window,
+     never in the way of a tap */
+  .screen-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    pointer-events: none;
+    background-color: var(--bg-canvas);
+    opacity: 0;
+    animation: rttVeilOut 160ms ease-out;
+  }
+
   /* segmented control: equal-width segments with one sliding indicator (no measuring) */
   .seg-track {
     position: relative;
@@ -1443,6 +1482,26 @@ body {
       border-right-width: 0;
       border-bottom-width: 0;
       animation: rttDrawerIn 240ms var(--rtt-ease-spring);
+    }
+  }
+
+  /* the manager's phone keeps one height on every tab */
+  @media (max-width: 639px) {
+    .sheet-panel--full {
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border-width: 0;
+    }
+
+    .sheet-panel--full .sheet-handle {
+      display: none;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .sheet-panel--full {
+      height: min(44rem, 88dvh);
     }
   }
 
@@ -1568,5 +1627,9 @@ body {
   .stamp-in,
   .stage-in {
     animation: none;
+  }
+
+  .screen-veil {
+    display: none;
   }
 }

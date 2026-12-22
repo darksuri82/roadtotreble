@@ -43,6 +43,31 @@ import type {
   SeasonScoreBreakdown,
 } from '../types/legacy';
 import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
+import { describeServiceError } from './serviceErrorText';
+
+const RANKING_SERVER_OFF = '랭킹 서버에 연결할 수 없습니다.';
+const RANKING_OLD_RECORD = '예전 버전에서 저장한 기록은 랭킹에 올릴 수 없습니다.';
+const RANKING_ALL_LEAGUES = '드래프트에서 5대 리그를 모두 고른 시즌만 랭킹에 올릴 수 있습니다.';
+const RANKING_DYNASTY_ALL_LEAGUES = '시즌 1 드래프트에서 5대 리그를 모두 고른 왕조만 올릴 수 있습니다.';
+const RANKING_BAD_SQUAD = '이 명단은 랭킹 기준에 맞지 않아 올릴 수 없습니다.';
+
+/** A ranking list that did not arrive, as one Korean line. */
+function describeFetchError(err: unknown): string {
+  return describeServiceError(err, '랭킹 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+}
+
+/** A refused or failed submission. The database refuses in English: its reasons are put in the game's words. */
+function describeSubmitError(err: unknown): string {
+  const msg = String((err as { message?: unknown } | null | undefined)?.message ?? '');
+  if (/small-club/i.test(msg)) return TIER_RANKING_NOTICE;
+  if (/only today \(kst\)/i.test(msg)) return '오늘 마친 시즌만 일일 랭킹에 올릴 수 있습니다.';
+  if (/from season 1 for dynasty/i.test(msg)) return RANKING_DYNASTY_ALL_LEAGUES;
+  if (/5 major leagues/i.test(msg)) return RANKING_ALL_LEAGUES;
+  if (/pre-v9|rule_era/i.test(msg)) return RANKING_OLD_RECORD;
+  if (/3 completed seasons/i.test(msg)) return '3시즌을 모두 마친 왕조만 올릴 수 있습니다.';
+  if (/^(invalid|duplicate|missing) /i.test(msg)) return RANKING_BAD_SQUAD;
+  return describeServiceError(err, '랭킹에 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+}
 
 export const GLOBAL_DAILY_TOP_LIMIT = 20;
 export const GLOBAL_WEEKLY_TOP_LIMIT = 10;
@@ -627,7 +652,7 @@ export function rebuildPlayerFromSnapshot(
             : Math.max(40, ovr - 28),
     stamina: typeof snap.stamina === 'number' ? snap.stamina : 84,
     playstyles,
-    scoutNote: '글로벌 랭킹 스쿼드 복원 선수',
+    scoutNote: '랭킹에 오른 팀의 선수',
     isLegend: Boolean(snap.isLegend),
     ...(snap.isGenerated ? { isGenerated: true } : {}),
     ...(typeof snap.age === 'number' ? { age: snap.age } : {}),
@@ -1347,7 +1372,7 @@ export async function fetchWeeklyDailyRankings(
       entries: [],
       cutoffScore: null,
       weekly: emptyBoard,
-      error: 'Supabase 미연결 환경',
+      error: RANKING_SERVER_OFF,
     };
   }
   const client = getSupabaseClient();
@@ -1358,7 +1383,7 @@ export async function fetchWeeklyDailyRankings(
       entries: [],
       cutoffScore: null,
       weekly: emptyBoard,
-      error: 'Supabase 클라이언트 초기화 불가',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -1402,7 +1427,7 @@ export async function fetchWeeklyDailyRankings(
           entries: [],
           cutoffScore: null,
           weekly: emptyBoard,
-          error: fallback.error.message,
+          error: describeFetchError(fallback.error),
         };
       }
       rows = (fallback.data ?? []) as RawGlobalRankingRow[];
@@ -1430,7 +1455,7 @@ export async function fetchWeeklyDailyRankings(
       entries: [],
       cutoffScore: null,
       weekly: emptyBoard,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeFetchError(err),
     };
   }
 }
@@ -1611,7 +1636,7 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
       configured: false,
       entries: [],
       cutoffScore: null,
-      error: 'Supabase 미연결 환경',
+      error: RANKING_SERVER_OFF,
     };
   }
   const client = getSupabaseClient();
@@ -1621,7 +1646,7 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
       configured: false,
       entries: [],
       cutoffScore: null,
-      error: 'Supabase 클라이언트 초기화 불가',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -1660,7 +1685,7 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
         configured: true,
         entries: [],
         cutoffScore: null,
-        error: primary.error.message || weekly.error.message,
+        error: describeFetchError(primary.error),
       };
     }
 
@@ -1697,7 +1722,7 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
       configured: true,
       entries: [],
       cutoffScore: null,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeFetchError(err),
     };
   }
 }
@@ -1717,27 +1742,27 @@ export function validateGlobalHofEntryIntegrity(entry: HallOfFameEntry): {
   if (!isV9EraHofEntry(entry)) {
     return {
       valid: false,
-      reason: 'v9.0 이전 구버전 기록은 일일 랭킹에 등록할 수 없습니다.',
+      reason: RANKING_OLD_RECORD,
     };
   }
   if (!isHofEntryFullFiveLeagueEligible(entry)) {
     return {
       valid: false,
-      reason: '5대 리그 드래프트 풀을 모두 선택한 시즌만 일일 랭킹에 제출할 수 있습니다.',
+      reason: RANKING_ALL_LEAGUES,
     };
   }
   const payload = buildGlobalSubmissionPayload(entry);
   const starters = payload.squad_snapshot.starters;
   const bench = payload.squad_snapshot.bench;
   if (starters.length < 11) {
-    return { valid: false, reason: '선발 11명 스쿼드 정보가 부족합니다.' };
+    return { valid: false, reason: '선발 11명이 다 채워지지 않은 기록은 올릴 수 없습니다.' };
   }
   const seenIds = new Set<string>();
   let starterLegends = 0;
   let totalLegends = 0;
   for (const p of starters) {
     if (!p.id || seenIds.has(p.id)) {
-      return { valid: false, reason: '중복된 선수가 포함된 스쿼드는 등록할 수 없습니다.' };
+      return { valid: false, reason: '같은 선수가 두 번 들어간 명단은 올릴 수 없습니다.' };
     }
     seenIds.add(p.id);
     if (p.isLegend) {
@@ -1747,7 +1772,7 @@ export function validateGlobalHofEntryIntegrity(entry: HallOfFameEntry): {
   }
   for (const p of bench) {
     if (!p.id || seenIds.has(p.id)) {
-      return { valid: false, reason: '중복된 선수가 포함된 스쿼드는 등록할 수 없습니다.' };
+      return { valid: false, reason: '같은 선수가 두 번 들어간 명단은 올릴 수 없습니다.' };
     }
     seenIds.add(p.id);
     if (p.isLegend) totalLegends += 1;
@@ -1758,13 +1783,13 @@ export function validateGlobalHofEntryIntegrity(entry: HallOfFameEntry): {
   ) {
     return {
       valid: false,
-      reason: '비정상적인 클래식 편성 스쿼드는 일일 랭킹에 등록할 수 없습니다.',
+      reason: RANKING_BAD_SQUAD,
     };
   }
   if (payload.team_avg_ovr > MAX_GLOBAL_HOF_TEAM_AVG_OVR) {
     return {
       valid: false,
-      reason: '비정상적인 팀 능력치 스쿼드는 일일 랭킹에 등록할 수 없습니다.',
+      reason: RANKING_BAD_SQUAD,
     };
   }
   return { valid: true };
@@ -1799,7 +1824,7 @@ export function validateDailyRankingEligibility(
     return {
       eligible: false,
       code: 'story_mode',
-      reason: '스토리 모드 기록은 일일 글로벌 랭킹에 제출되지 않습니다.',
+      reason: '스토리 모드 기록은 글로벌 랭킹에 오르지 않습니다.',
     };
   }
   if (!isTierRankingEligible(entry.clubTier)) {
@@ -1809,7 +1834,7 @@ export function validateDailyRankingEligibility(
     return {
       eligible: false,
       code: 'missing_date',
-      reason: '기록 날짜 정보가 없는 과거 기록은 일일 랭킹에 제출할 수 없습니다.',
+      reason: '날짜가 남지 않은 예전 기록은 일일 랭킹에 올릴 수 없습니다.',
     };
   }
   const todayKstKey = getKstDateKey(referenceDate);
@@ -1824,7 +1849,7 @@ export function validateDailyRankingEligibility(
     return {
       eligible: false,
       code: 'partial_pool',
-      reason: '5대 리그 드래프트 풀을 모두 선택한 시즌만 일일 랭킹에 제출할 수 있습니다.',
+      reason: RANKING_ALL_LEAGUES,
     };
   }
   const integrity = validateGlobalHofEntryIntegrity(entry);
@@ -1832,7 +1857,7 @@ export function validateDailyRankingEligibility(
     return {
       eligible: false,
       code: 'integrity',
-      reason: integrity.reason ?? '스쿼드 무결성 검증에 실패했습니다.',
+      reason: integrity.reason ?? RANKING_BAD_SQUAD,
     };
   }
   return { eligible: true };
@@ -1850,7 +1875,7 @@ export async function submitGlobalHofRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: 'Supabase 미연결 환경',
+      error: RANKING_SERVER_OFF,
     };
   }
   const client = getSupabaseClient();
@@ -1863,7 +1888,7 @@ export async function submitGlobalHofRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: 'Supabase 클라이언트 초기화 불가',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -1878,7 +1903,7 @@ export async function submitGlobalHofRanking(
         cutoffScore: null,
         totalCount: 0,
         prunedCount: 0,
-        error: eligibility.reason ?? '일일 랭킹 제출 조건을 충족하지 않습니다.',
+        error: eligibility.reason ?? '랭킹에 올릴 수 없는 기록입니다. 오늘 마친 스몰클럽 시즌 1만 올릴 수 있습니다.',
       };
     }
 
@@ -1897,7 +1922,7 @@ export async function submitGlobalHofRanking(
         cutoffScore: null,
         totalCount: 0,
         prunedCount: 0,
-        error: error.message,
+        error: describeSubmitError(error),
       };
     }
 
@@ -1951,7 +1976,7 @@ export async function submitGlobalHofRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeSubmitError(err),
     };
   }
 }
@@ -2589,7 +2614,7 @@ export async function fetchGlobalDynastyRankings(): Promise<{
       weekStartKey,
       weekEndKey,
       cutoffScore: null,
-      error: '오프라인 환경(Supabase 미연결)입니다.',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -2602,7 +2627,7 @@ export async function fetchGlobalDynastyRankings(): Promise<{
         weekStartKey,
         weekEndKey,
         cutoffScore: null,
-        error: 'Supabase 클라이언트 초기화 실패',
+        error: RANKING_SERVER_OFF,
       };
     }
 
@@ -2631,7 +2656,7 @@ export async function fetchGlobalDynastyRankings(): Promise<{
         weekStartKey,
         weekEndKey,
         cutoffScore: null,
-        error: error.message,
+        error: describeFetchError(error),
       };
     }
 
@@ -2659,7 +2684,7 @@ export async function fetchGlobalDynastyRankings(): Promise<{
       weekStartKey,
       weekEndKey,
       cutoffScore: null,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeFetchError(err),
     };
   }
 }
@@ -2676,7 +2701,7 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
       ok: false,
       entries: [],
       cutoffScore: null,
-      error: '오프라인 환경(Supabase 미연결)입니다.',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -2687,7 +2712,7 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
         ok: false,
         entries: [],
         cutoffScore: null,
-        error: 'Supabase 클라이언트 초기화 실패',
+        error: RANKING_SERVER_OFF,
       };
     }
 
@@ -2724,7 +2749,7 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
         ok: false,
         entries: [],
         cutoffScore: null,
-        error: primary.error.message || weekly.error.message,
+        error: describeFetchError(primary.error),
       };
     }
 
@@ -2754,7 +2779,7 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
       ok: false,
       entries: [],
       cutoffScore: null,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeFetchError(err),
     };
   }
 }
@@ -2771,7 +2796,7 @@ export async function submitGlobalDynastyRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: '3시즌 완주 기록만 글로벌 왕조 랭킹에 등록할 수 있습니다.',
+      error: '3시즌을 모두 마친 왕조만 올릴 수 있습니다.',
     };
   }
   if (!isTierRankingEligible(entry.clubTier)) {
@@ -2795,7 +2820,7 @@ export async function submitGlobalDynastyRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+      error: RANKING_DYNASTY_ALL_LEAGUES,
     };
   }
   if (!isSupabaseConfigured) {
@@ -2807,7 +2832,7 @@ export async function submitGlobalDynastyRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: '오프라인 환경(Supabase 미연결)',
+      error: RANKING_SERVER_OFF,
     };
   }
 
@@ -2822,7 +2847,7 @@ export async function submitGlobalDynastyRanking(
         cutoffScore: null,
         totalCount: 0,
         prunedCount: 0,
-        error: 'Supabase 클라이언트 초기화 실패',
+        error: RANKING_SERVER_OFF,
       };
     }
 
@@ -2840,7 +2865,7 @@ export async function submitGlobalDynastyRanking(
         cutoffScore: null,
         totalCount: 0,
         prunedCount: 0,
-        error: error.message,
+        error: describeSubmitError(error),
       };
     }
 
@@ -2893,7 +2918,7 @@ export async function submitGlobalDynastyRanking(
       cutoffScore: null,
       totalCount: 0,
       prunedCount: 0,
-      error: err instanceof Error ? err.message : '네트워크 오류',
+      error: describeSubmitError(err),
     };
   }
 }

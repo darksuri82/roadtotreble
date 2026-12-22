@@ -14,6 +14,7 @@ import type {
   MpRoomStatus,
   MpTacticSubmission,
 } from '../types/multiplayer';
+import { describeServiceError } from './serviceErrorText';
 
 export const MP_HOST_TEAM_ID = 'mp-host';
 export const MP_GUEST_TEAM_ID = 'mp-guest';
@@ -184,20 +185,17 @@ export function clearLocalMpDraft(roomCode: string, playerId: string): void {
   }
 }
 
+const MP_SERVER_OFF = '멀티플레이 서버에 연결할 수 없습니다.';
+const MP_NOT_READY = '지금은 멀티플레이를 할 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
+const MP_LEAGUE_NOT_READY = '지금은 멀티 리그를 열 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
+const MP_JOIN_FAILED = '방에 들어가지 못했습니다. 초대 코드를 확인하고 다시 시도해 주세요.';
+const MP_CREATE_FAILED = '방을 만들지 못했습니다. 다시 눌러 주세요.';
+
 function normalizeError(err: unknown, fallback: string): string {
-  if (!err) return fallback;
-  if (typeof err === 'string') return err;
-  if (typeof err === 'object' && 'message' in err) {
-    const msg = String((err as { message?: unknown }).message ?? '');
-    if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-      return '네트워크 연결을 확인해 주세요.';
-    }
-    if (msg.includes('relation') && msg.includes('does not exist')) {
-      return 'Supabase 테이블(mp_rooms)이 아직 생성되지 않았습니다.';
-    }
-    if (msg) return msg;
-  }
-  return fallback;
+  return describeServiceError(err, fallback, {
+    notReady: MP_NOT_READY,
+    gone: '방이 없어졌습니다. 초대 코드를 확인해 주세요.',
+  });
 }
 
 export async function fetchRoomSnapshot(
@@ -205,7 +203,7 @@ export async function fetchRoomSnapshot(
 ): Promise<MpServiceResult<MpRoomSnapshot>> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured) {
-    return { data: null, error: 'Supabase 환경변수가 설정되지 않았습니다.' };
+    return { data: null, error: MP_SERVER_OFF };
   }
   try {
     const [roomRes, playersRes] = await Promise.all([
@@ -226,7 +224,7 @@ export async function fetchRoomSnapshot(
     if (playersRes.error) {
       return {
         data: null,
-        error: normalizeError(playersRes.error, '참가자 정보를 불러오지 못했습니다.'),
+        error: normalizeError(playersRes.error, '참가자 명단을 받지 못했습니다. 다시 시도해 주세요.'),
       };
     }
     return {
@@ -237,7 +235,7 @@ export async function fetchRoomSnapshot(
       error: null,
     };
   } catch (err) {
-    return { data: null, error: normalizeError(err, '방 조회 중 오류가 발생했습니다.') };
+    return { data: null, error: normalizeError(err, MP_JOIN_FAILED) };
   }
 }
 
@@ -246,7 +244,7 @@ export async function fetchRoomSnapshotByCode(
 ): Promise<MpServiceResult<MpRoomSnapshot>> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured) {
-    return { data: null, error: 'Supabase 환경변수가 설정되지 않았습니다.' };
+    return { data: null, error: MP_SERVER_OFF };
   }
   const clean = sanitizeRoomCode(code);
   if (clean.length !== 6) {
@@ -260,10 +258,10 @@ export async function fetchRoomSnapshotByCode(
       .maybeSingle();
 
     if (roomErr) {
-      return { data: null, error: normalizeError(roomErr, '방 조회 실패') };
+      return { data: null, error: normalizeError(roomErr, MP_JOIN_FAILED) };
     }
     if (!roomData) {
-      return { data: null, error: '존재하지 않는 초대 코드입니다.' };
+      return { data: null, error: '이 코드로 만든 방이 없습니다. 초대 코드를 확인해 주세요.' };
     }
     const { data: playersData, error: playersErr } = await client
       .from('mp_room_players')
@@ -274,7 +272,7 @@ export async function fetchRoomSnapshotByCode(
     if (playersErr) {
       return {
         data: null,
-        error: normalizeError(playersErr, '참가자 조회 실패'),
+        error: normalizeError(playersErr, MP_JOIN_FAILED),
       };
     }
     return {
@@ -285,7 +283,7 @@ export async function fetchRoomSnapshotByCode(
       error: null,
     };
   } catch (err) {
-    return { data: null, error: normalizeError(err, '방 조회 중 오류가 발생했습니다.') };
+    return { data: null, error: normalizeError(err, MP_JOIN_FAILED) };
   }
 }
 
@@ -299,7 +297,7 @@ export async function createRoom(params: {
 }): Promise<MpServiceResult<MpRoomSnapshot>> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured) {
-    return { data: null, error: 'Supabase 환경변수가 설정되지 않았습니다.' };
+    return { data: null, error: MP_SERVER_OFF };
   }
 
   const settings: MpRoomSettings = {
@@ -338,13 +336,13 @@ export async function createRoom(params: {
       if (roomErr) {
         if (roomErr.code === '23505') continue; // duplicate code collision
         if (roomErr.code === '23514' && params.mode === 'multi_league') {
+          console.warn('[RoadToTreble] run the v8.0 section of supabase/schema.sql to open multi leagues', roomErr);
           return {
             data: null,
-            error:
-              '멀티 리그용 Supabase SQL(v8.0)이 아직 적용되지 않았습니다. supabase/schema.sql의 v8.0 구간을 실행해 주세요.',
+            error: MP_LEAGUE_NOT_READY,
           };
         }
-        return { data: null, error: normalizeError(roomErr, '방 생성에 실패했습니다.') };
+        return { data: null, error: normalizeError(roomErr, MP_CREATE_FAILED) };
       }
 
       const basePlayerPayload = {
@@ -377,7 +375,7 @@ export async function createRoom(params: {
       if (playerRes.error || !playerRes.data) {
         return {
           data: null,
-          error: normalizeError(playerRes.error, '방장 등록에 실패했습니다.'),
+          error: normalizeError(playerRes.error, MP_CREATE_FAILED),
         };
       }
 
@@ -390,11 +388,11 @@ export async function createRoom(params: {
         error: null,
       };
     } catch (err) {
-      return { data: null, error: normalizeError(err, '방 생성 중 오류가 발생했습니다.') };
+      return { data: null, error: normalizeError(err, MP_CREATE_FAILED) };
     }
   }
 
-  return { data: null, error: '초대 코드 생성에 실패했습니다. 다시 시도해 주세요.' };
+  return { data: null, error: '초대 코드를 만들지 못했습니다. 다시 눌러 주세요.' };
 }
 
 export async function joinRoomByCode(params: {
@@ -406,7 +404,7 @@ export async function joinRoomByCode(params: {
 }): Promise<MpServiceResult<MpRoomSnapshot>> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured) {
-    return { data: null, error: 'Supabase 환경변수가 설정되지 않았습니다.' };
+    return { data: null, error: MP_SERVER_OFF };
   }
 
   const snapRes = await fetchRoomSnapshotByCode(params.code);
@@ -432,7 +430,7 @@ export async function joinRoomByCode(params: {
   }
 
   if (room.status !== 'lobby') {
-    return { data: null, error: '이미 경기가 진행 중인 방입니다.' };
+    return { data: null, error: '이미 경기를 시작한 방입니다.' };
   }
 
   const maxPlayers =
@@ -440,7 +438,7 @@ export async function joinRoomByCode(params: {
       ? Math.max(2, Math.min(4, room.settings?.league?.maxPlayers ?? 4))
       : 2;
   if (players.length >= maxPlayers) {
-    return { data: null, error: '방 인원이 가득 찼습니다.' };
+    return { data: null, error: '방이 가득 찼습니다.' };
   }
 
   const usedSeats = new Set(players.map((p) => p.seat));
@@ -475,13 +473,13 @@ export async function joinRoomByCode(params: {
     }
 
     if (insertErr) {
-      return { data: null, error: normalizeError(insertErr, '방 참가에 실패했습니다.') };
+      return { data: null, error: normalizeError(insertErr, MP_JOIN_FAILED) };
     }
 
     saveActiveRoomCode(room.code);
     return fetchRoomSnapshot(room.id);
   } catch (err) {
-    return { data: null, error: normalizeError(err, '방 참가 중 오류가 발생했습니다.') };
+    return { data: null, error: normalizeError(err, MP_JOIN_FAILED) };
   }
 }
 
@@ -610,12 +608,12 @@ export async function updateRoomSettings(
   settings: MpRoomSettings,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
   const { error } = await client
     .from('mp_rooms')
     .update({ settings })
     .eq('id', roomId);
-  if (error) return { data: null, error: normalizeError(error, '방 설정 저장 실패') };
+  if (error) return { data: null, error: normalizeError(error, '방 설정을 저장하지 못해 이전 설정으로 되돌렸습니다.') };
   return { data: true, error: null };
 }
 
@@ -625,13 +623,13 @@ export async function updatePlayerReady(
   isReady: boolean,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
   const { error } = await client
     .from('mp_room_players')
     .update({ is_ready: isReady })
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: normalizeError(error, '준비 상태 변경 실패') };
+  if (error) return { data: null, error: normalizeError(error, '준비 상태가 전달되지 않았습니다. 다시 눌러 주세요.') };
   return { data: true, error: null };
 }
 
@@ -646,7 +644,7 @@ export async function updatePlayerReadyWithSubmission(
   submission?: MpTacticSubmission | null,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
   const patch: Record<string, unknown> = { is_ready: isReady };
   if (submission !== undefined) {
     patch.tactic_submission = submission;
@@ -656,7 +654,7 @@ export async function updatePlayerReadyWithSubmission(
     .update(patch)
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: normalizeError(error, '준비 상태 저장 실패') };
+  if (error) return { data: null, error: normalizeError(error, '준비 상태가 전달되지 않았습니다. 다시 눌러 주세요.') };
   return { data: true, error: null };
 }
 
@@ -668,7 +666,7 @@ export async function updatePlayerProfile(params: {
   clubProfile: UserClubProfile;
 }): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
   const { error } = await client
     .from('mp_room_players')
     .update({
@@ -681,7 +679,7 @@ export async function updatePlayerProfile(params: {
   if (error) {
     return {
       data: null,
-      error: normalizeError(error, '감독·구단 프로필 동기화 실패'),
+      error: normalizeError(error, '감독 · 구단 정보를 저장하지 못했습니다. 다시 눌러 주세요.'),
     };
   }
   return { data: true, error: null };
@@ -694,7 +692,7 @@ export async function startBlindDraft(
   prevSeriesWins?: { host: number; guest: number; draws: number },
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const nextSettings: MpRoomSettings = {
     ...currentSettings,
@@ -713,7 +711,7 @@ export async function startBlindDraft(
     .eq('room_id', roomId);
 
   if (resetPlayers.error) {
-    return { data: null, error: normalizeError(resetPlayers.error, '드래프트 초기화 실패') };
+    return { data: null, error: normalizeError(resetPlayers.error, '드래프트를 시작하지 못했습니다. 다시 눌러 주세요.') };
   }
 
   const updateRoom = await client
@@ -728,7 +726,7 @@ export async function startBlindDraft(
     .eq('id', roomId);
 
   if (updateRoom.error) {
-    return { data: null, error: normalizeError(updateRoom.error, '드래프트 시작 실패') };
+    return { data: null, error: normalizeError(updateRoom.error, '드래프트를 시작하지 못했습니다. 다시 눌러 주세요.') };
   }
   return { data: true, error: null };
 }
@@ -739,7 +737,7 @@ export async function updateDraftProgress(
   progress: number,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const safePayload = buildDraftProgressPayload(progress, false);
   const { error } = await client
@@ -747,7 +745,7 @@ export async function updateDraftProgress(
     .update(safePayload)
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: normalizeError(error, '진행률 업데이트 실패') };
+  if (error) return { data: null, error: normalizeError(error, '드래프트 진행 상황을 보내지 못했습니다.') };
   return { data: true, error: null };
 }
 
@@ -757,7 +755,7 @@ export async function submitBlindDraftLineup(
   lineup: MpLineupPayload,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const { error } = await client
     .from('mp_room_players')
@@ -770,7 +768,7 @@ export async function submitBlindDraftLineup(
     .eq('room_id', roomId)
     .eq('player_id', playerId);
 
-  if (error) return { data: null, error: normalizeError(error, '스쿼드 제출 실패') };
+  if (error) return { data: null, error: normalizeError(error, '스쿼드를 보내지 못했습니다. 다시 제출해 주세요.') };
   return { data: true, error: null };
 }
 
@@ -810,7 +808,7 @@ export async function updateRoomStatus(
   status: MpRoomStatus,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const candidates = getStatusCandidates(status);
   let lastErr: unknown = null;
@@ -823,7 +821,7 @@ export async function updateRoomStatus(
     lastErr = error;
     if (error.code !== '23514') break;
   }
-  return { data: null, error: normalizeError(lastErr, '방 상태 변경 실패') };
+  return { data: null, error: normalizeError(lastErr, '다음 단계로 넘어가지 못했습니다. 연결을 확인해 주세요.') };
 }
 
 export async function submitTacticBarrier(
@@ -832,14 +830,14 @@ export async function submitTacticBarrier(
   submission: MpTacticSubmission,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const { error } = await client
     .from('mp_room_players')
     .update({ tactic_submission: submission })
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: normalizeError(error, '전술 확정 전송 실패') };
+  if (error) return { data: null, error: normalizeError(error, '전술이 전달되지 않았습니다. 다시 눌러 주세요.') };
   return { data: true, error: null };
 }
 
@@ -848,14 +846,14 @@ export async function clearMyTacticBarrier(
   playerId: string,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const { error } = await client
     .from('mp_room_players')
     .update({ tactic_submission: null })
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: normalizeError(error, '전술 확정 해제 실패') };
+  if (error) return { data: null, error: normalizeError(error, '전술 확정을 풀지 못했습니다. 다시 눌러 주세요.') };
   return { data: true, error: null };
 }
 
@@ -865,7 +863,7 @@ export async function publishMatchState(
   matchState: MpMatchState,
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const candidates = getStatusCandidates(status);
   let lastErr: unknown = null;
@@ -898,7 +896,7 @@ export async function publishMatchState(
     lastErr = stateOnlyErr;
   }
 
-  return { data: null, error: normalizeError(lastErr, '경기 상태 동기화 실패') };
+  return { data: null, error: normalizeError(lastErr, '경기 정보를 보내지 못했습니다. 연결을 확인해 주세요.') };
 }
 
 export async function resetRoomForSameTeamRematch(
@@ -907,7 +905,7 @@ export async function resetRoomForSameTeamRematch(
   prevSeriesWins?: { host: number; guest: number; draws: number },
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: MP_SERVER_OFF };
 
   const nextSettings: MpRoomSettings = {
     ...currentSettings,
@@ -939,7 +937,7 @@ export async function resetRoomForSameTeamRematch(
     if (error.code !== '23514') break;
   }
 
-  return { data: null, error: normalizeError(lastErr, '재대결 준비 실패') };
+  return { data: null, error: normalizeError(lastErr, '재대결을 시작하지 못했습니다. 다시 눌러 주세요.') };
 }
 
 export async function leaveRoom(

@@ -12,37 +12,29 @@ import type {
   MpLeagueSquadPayload,
 } from '../types/mpLeague';
 import type { MpRoomSettings } from '../types/multiplayer';
+import { describeServiceError } from './serviceErrorText';
 
 export interface MpLeagueResult<T> {
   data: T | null;
   error: string | null;
 }
 
-const SQL_HINT =
-  '멀티 리그용 Supabase SQL(v8.0)이 아직 적용되지 않았습니다. supabase/schema.sql의 v8.0 구간을 실행해 주세요.';
+const LEAGUE_SERVER_OFF = '멀티플레이 서버에 연결할 수 없습니다.';
+const LEAGUE_NOT_READY = '지금은 멀티 리그를 열 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
+const LEAGUE_LOAD_FAILED = '리그를 불러오지 못했습니다. 다시 들어와 주세요.';
+const LEAGUE_START_FAILED = '멀티 리그를 시작하지 못했습니다. 다시 눌러 주세요.';
 
 function describeError(err: unknown, fallback: string): string {
-  if (!err) return fallback;
-  if (typeof err === 'object') {
-    const code = String((err as { code?: unknown }).code ?? '');
-    const msg = String((err as { message?: unknown }).message ?? '');
-    if (
-      code === '42P01' ||
-      code === '42703' ||
-      code === 'PGRST204' ||
-      code === 'PGRST205' ||
-      (msg.includes('does not exist') && msg.includes('mp_league')) ||
-      msg.includes('league_payload') ||
-      msg.includes('activity')
-    ) {
-      return SQL_HINT;
-    }
-    if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-      return '네트워크 연결을 확인해 주세요.';
-    }
-    if (msg) return msg;
+  const msg = String((err as { message?: unknown } | null | undefined)?.message ?? '');
+  // a league column the server does not have yet: supabase/schema.sql (v8.0 section) has not been run
+  if (msg.includes('league_payload') || msg.includes('activity')) {
+    console.warn('[RoadToTreble] run the v8.0 section of supabase/schema.sql', err);
+    return LEAGUE_NOT_READY;
   }
-  return fallback;
+  return describeServiceError(err, fallback, {
+    notReady: LEAGUE_NOT_READY,
+    gone: '방이 없어졌습니다. 로비에서 새 방을 만들어 주세요.',
+  });
 }
 
 export interface MpLeagueBundle {
@@ -55,7 +47,7 @@ export async function fetchLeagueBundle(
   draftGeneration: number,
 ): Promise<MpLeagueResult<MpLeagueBundle>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   try {
     const [liveRes, picksRes] = await Promise.all([
       client.from('mp_league_state').select('live').eq('room_id', roomId).maybeSingle(),
@@ -67,10 +59,10 @@ export async function fetchLeagueBundle(
         .order('pick_no', { ascending: true }),
     ]);
     if (liveRes.error) {
-      return { data: null, error: describeError(liveRes.error, '리그 상태 조회 실패') };
+      return { data: null, error: describeError(liveRes.error, LEAGUE_LOAD_FAILED) };
     }
     if (picksRes.error) {
-      return { data: null, error: describeError(picksRes.error, '드래프트 조회 실패') };
+      return { data: null, error: describeError(picksRes.error, LEAGUE_LOAD_FAILED) };
     }
     return {
       data: {
@@ -80,7 +72,7 @@ export async function fetchLeagueBundle(
       error: null,
     };
   } catch (err) {
-    return { data: null, error: describeError(err, '리그 상태 조회 중 오류') };
+    return { data: null, error: describeError(err, LEAGUE_LOAD_FAILED) };
   }
 }
 
@@ -89,7 +81,7 @@ export async function fetchLeagueLiveOnly(
   roomId: string,
 ): Promise<MpLeagueResult<MpLeagueLive | null>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   try {
     const { data, error } = await client
       .from('mp_league_state')
@@ -97,14 +89,14 @@ export async function fetchLeagueLiveOnly(
       .eq('room_id', roomId)
       .maybeSingle();
     if (error) {
-      return { data: null, error: describeError(error, '리그 상태 조회 실패') };
+      return { data: null, error: describeError(error, LEAGUE_LOAD_FAILED) };
     }
     return {
       data: (data?.live as MpLeagueLive | null) ?? null,
       error: null,
     };
   } catch (err) {
-    return { data: null, error: describeError(err, '리그 상태 조회 중 오류') };
+    return { data: null, error: describeError(err, LEAGUE_LOAD_FAILED) };
   }
 }
 
@@ -148,11 +140,11 @@ export async function publishLeagueLive(
   live: MpLeagueLive,
 ): Promise<MpLeagueResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { error } = await client
     .from('mp_league_state')
     .upsert({ room_id: roomId, live }, { onConflict: 'room_id' });
-  if (error) return { data: null, error: describeError(error, '리그 상태 발행 실패') };
+  if (error) return { data: null, error: describeError(error, '진행 상황을 저장하지 못했습니다. 연결을 확인해 주세요.') };
   return { data: true, error: null };
 }
 
@@ -167,7 +159,7 @@ export async function startMpLeagueRoom(params: {
   draftGeneration: number;
 }): Promise<MpLeagueResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { roomId, settings, live, draftGeneration } = params;
 
   const reset = await client
@@ -183,12 +175,12 @@ export async function startMpLeagueRoom(params: {
     })
     .eq('room_id', roomId);
   if (reset.error) {
-    return { data: null, error: describeError(reset.error, '참가자 초기화 실패') };
+    return { data: null, error: describeError(reset.error, LEAGUE_START_FAILED) };
   }
 
   const wipe = await client.from('mp_league_picks').delete().eq('room_id', roomId);
   if (wipe.error) {
-    return { data: null, error: describeError(wipe.error, '드래프트 초기화 실패') };
+    return { data: null, error: describeError(wipe.error, LEAGUE_START_FAILED) };
   }
   await client.from('mp_league_actions').delete().eq('room_id', roomId);
 
@@ -204,7 +196,7 @@ export async function startMpLeagueRoom(params: {
     })
     .eq('id', roomId);
   if (roomRes.error) {
-    return { data: null, error: describeError(roomRes.error, '멀티 리그 시작 실패') };
+    return { data: null, error: describeError(roomRes.error, LEAGUE_START_FAILED) };
   }
   return { data: true, error: null };
 }
@@ -220,7 +212,7 @@ export async function insertLeaguePick(params: {
   pick: MpLeaguePickJson;
 }): Promise<{ outcome: InsertPickOutcome; error: string | null }> {
   const client = getSupabaseClient();
-  if (!client) return { outcome: 'error', error: 'Supabase 미연결' };
+  if (!client) return { outcome: 'error', error: LEAGUE_SERVER_OFF };
   const { error } = await client.from('mp_league_picks').insert({
     room_id: params.roomId,
     draft_generation: params.draftGeneration,
@@ -231,7 +223,7 @@ export async function insertLeaguePick(params: {
   });
   if (!error) return { outcome: 'ok', error: null };
   if (error.code === '23505') return { outcome: 'conflict', error: null };
-  return { outcome: 'error', error: describeError(error, '픽 저장 실패') };
+  return { outcome: 'error', error: describeError(error, '지명을 저장하지 못했습니다. 다시 골라 주세요.') };
 }
 
 export async function updateLeaguePayload(
@@ -240,13 +232,13 @@ export async function updateLeaguePayload(
   payload: MpLeagueSquadPayload,
 ): Promise<MpLeagueResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { error } = await client
     .from('mp_room_players')
     .update({ league_payload: payload })
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: describeError(error, '스쿼드 저장 실패') };
+  if (error) return { data: null, error: describeError(error, '선수단을 저장하지 못했습니다. 다시 저장해 주세요.') };
   return { data: true, error: null };
 }
 
@@ -256,13 +248,13 @@ export async function updateLeagueActivity(
   activity: MpLeagueActivity,
 ): Promise<MpLeagueResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { error } = await client
     .from('mp_room_players')
     .update({ activity })
     .eq('room_id', roomId)
     .eq('player_id', playerId);
-  if (error) return { data: null, error: describeError(error, '상태 전송 실패') };
+  if (error) return { data: null, error: describeError(error, '상태를 보내지 못했습니다. 연결을 확인해 주세요.') };
   return { data: true, error: null };
 }
 
@@ -271,9 +263,9 @@ export async function updateRoomLeagueSettings(
   settings: MpRoomSettings,
 ): Promise<MpLeagueResult<boolean>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { error } = await client.from('mp_rooms').update({ settings }).eq('id', roomId);
-  if (error) return { data: null, error: describeError(error, '설정 저장 실패') };
+  if (error) return { data: null, error: describeError(error, '설정을 저장하지 못했습니다. 다시 눌러 주세요.') };
   return { data: true, error: null };
 }
 
@@ -294,7 +286,7 @@ export async function enqueueLeagueAction(params: {
   payload: Record<string, unknown>;
 }): Promise<MpLeagueResult<string>> {
   const client = getSupabaseClient();
-  if (!client) return { data: null, error: 'Supabase 미연결' };
+  if (!client) return { data: null, error: LEAGUE_SERVER_OFF };
   const { data, error } = await client
     .from('mp_league_actions')
     .insert({
@@ -307,7 +299,7 @@ export async function enqueueLeagueAction(params: {
     .select('id')
     .single();
   if (error || !data) {
-    return { data: null, error: describeError(error, '요청 전송 실패') };
+    return { data: null, error: describeError(error, '요청을 보내지 못했습니다. 다시 눌러 주세요.') };
   }
   return { data: String(data.id), error: null };
 }
