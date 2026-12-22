@@ -72,10 +72,10 @@ interface TrainingGroundTabProps {
 }
 
 const PACE_STYLE = {
-  emerald: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
-  sky: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
-  amber: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
-  slate: 'border-line text-slate-400',
+  emerald: 'text-emerald-300',
+  sky: 'text-sky-300',
+  amber: 'text-amber-300',
+  slate: 'text-slate-400',
 } as const;
 
 /** Compute perceived luminance (0..255) of a hex color for 1px contrast-outline guards */
@@ -204,7 +204,7 @@ function PixelTrainingGroundBanner({
   const hairTones = ['#151d2e', '#4c2612'];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-[#060c16]">
+    <div className="overflow-hidden rounded-lg border border-line bg-canvas">
       <svg
         viewBox="0 0 360 132"
         preserveAspectRatio="xMidYMid slice"
@@ -682,15 +682,15 @@ function PixelTrainingGroundBanner({
           <span className="hidden sm:inline text-slate-600">·</span>
           <span className="hidden sm:inline truncate text-[10px] font-semibold text-slate-400">
             {trainees.length === 0
-              ? '선수를 투입하면 훈련 시작'
+              ? '아직 훈련 중인 선수가 없습니다'
               : hasPremonition
-                ? '잠재력 꿈틀 · 실전 활약 시 각성'
-                : '포지션·시너지가 효율에 반영'}
+                ? '꿈틀이 온 선수가 큰 활약을 하면 각성합니다'
+                : '제자리에서 뛰고 시너지가 맞을수록 빨리 큽니다'}
           </span>
         </div>
         {trainees.length > 0 && (
           <span
-            className={`inline-flex items-center gap-1 rounded border bg-raised px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1 rounded border bg-raised px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 ${
               hasPremonition
                 ? 'border-cyan-400/45 text-cyan-200'
                 : 'border-line text-slate-200'
@@ -902,10 +902,10 @@ export function TrainingGroundTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="hud-title hud-title--mono whitespace-nowrap">
-              집중 훈련 슬롯
+              집중 훈련
             </span>
-            <span className="hud-chip border-teal-400/35 bg-teal-500/15 text-teal-200 whitespace-nowrap">
-              {activeTrainees.length} / {MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+            <span className="hud-chip border-teal-400/35 bg-teal-500/15 text-teal-200 tabular-nums whitespace-nowrap">
+              {activeTrainees.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}명
             </span>
             {staffCoachId === 'sys_potential_dev' && (
               <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-px text-[10px] font-extrabold text-orange-200 tabular-nums whitespace-nowrap">
@@ -916,13 +916,13 @@ export function TrainingGroundTab({
               <button
                 type="button"
                 onClick={onOpenAcademyTab}
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-extrabold tabular-nums whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 text-[11px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors duration-150 ${
                   hasAcademyBreakthrough
                     ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
                     : 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
                 }`}
               >
-                {hasAcademyBreakthrough ? '★ 아카데미 급부상' : '유스 아카데미'} ({academyYouthCount}/3)
+                유스 아카데미 {academyYouthCount}/3{hasAcademyBreakthrough ? ' · 급성장 유스 있음' : ''}
               </button>
             )}
           </div>
@@ -930,10 +930,11 @@ export function TrainingGroundTab({
           <button
             type="button"
             onClick={() => setGuideOpen((v) => !v)}
-            className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md px-2.5 py-1 text-[10.5px] hover:border-sky-400/50 hover:text-sky-200"
+            aria-expanded={guideOpen}
+            className="btn-ghost whitespace-nowrap min-h-9 gap-1 rounded-md px-2.5 py-1 text-[11px] hover:border-sky-400/50 hover:text-sky-200"
           >
             <Info className="w-3 h-3 text-sky-300" />
-            <span>육성·각성 시스템 안내</span>
+            <span>육성·각성 안내</span>
             {guideOpen ? (
               <ChevronUp className="w-3 h-3 text-slate-400" />
             ) : (
@@ -943,21 +944,21 @@ export function TrainingGroundTab({
         </div>
 
         {/* Ultra-clean 1-line 3-step arc always scannable without clutter */}
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-2 text-[10px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-2 text-[11px] text-slate-400">
           <span className="font-bold text-teal-300 whitespace-nowrap">
-            ① 훈련 투입(≤{FOCUSED_DEVELOPMENT_MAX_OVR})
+            ① 훈련 투입 (OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하)
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
           <span className="font-bold text-violet-300 whitespace-nowrap">
-            ② ⚡잠재력 꿈틀
+            ② 잠재력 꿈틀
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
           <span className="font-bold text-rose-300 whitespace-nowrap">
-            ③ 🔥영구 각성
+            ③ 영구 각성
           </span>
           <span className="text-slate-600 hidden sm:inline">·</span>
           <span className="text-slate-300">
-            핵심: <strong className="text-white">주포지션 · 감독궁합 · 시너지 연결 {AWAKENING_FULL_SYNERGY_MIN_LINES}+</strong>
+            빨리 크는 조건: <strong className="text-white">제자리, 감독 궁합, 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선</strong>
           </span>
         </div>
       </div>
@@ -966,91 +967,96 @@ export function TrainingGroundTab({
       {guideOpen && (
         <div className="rounded-lg bg-canvas p-3 space-y-3">
           {/* 3-Stage Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10.5px]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
             <div className="rounded-md border border-teal-500/25 bg-teal-500/6 p-2.5 space-y-1">
               <div className="font-extrabold text-teal-300">
-                1. 훈련 투입 · 숙련도 축적
+                1. 훈련 투입
               </div>
               <p className="text-slate-300 leading-relaxed">
-                OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 최대 2명을 투입해 출전시키면 숙련도(0→100%)가 쌓입니다.
+                OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역을 2명까지 투입합니다. 경기에 내보내면 숙련도가 쌓입니다.
               </p>
             </div>
             <div className="rounded-md border border-violet-400/35 bg-violet-500/8 p-2.5 space-y-1">
               <div className="font-extrabold text-violet-200">
-                2. ⚡ 잠재력 꿈틀 (전조)
+                2. 잠재력 꿈틀
               </div>
               <p className="text-slate-300 leading-relaxed">
-                숙련도 100% + 조건 충족 시 전조가 개방됩니다. 조건이 부족하면 <strong className="text-white">95%에서 대기</strong>합니다.
+                숙련도 100%에 조건까지 맞으면 ⚡꿈틀이 뜹니다. 조건이 모자라면 <strong className="text-white">95%에서 멈춥니다</strong>.
               </p>
             </div>
             <div className="rounded-md border border-rose-500/30 bg-rose-500/8 p-2.5 space-y-1">
               <div className="font-extrabold text-rose-300">
-                3. 🔥 결정적 활약 → 영구 각성
+                3. 큰 활약으로 영구 각성
               </div>
               <p className="text-slate-300 leading-relaxed">
-                강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점) 시 기본 OVR과 세부 스탯이 <strong className="text-white">영구 상승</strong>합니다.
+                강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)가 나오면 OVR과 세부 능력치가 <strong className="text-white">영구히 오릅니다</strong>.
               </p>
             </div>
           </div>
 
           {/* Balanced 3-Condition Awakening Callout */}
-          <div className="rounded-md border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
-            <span className="font-extrabold text-sky-300">각성 3박자 계단식 속도 기준 (시너지 4선+ · OVR 84↓ · 감독 궁합):</span>{' '}
-            주포지션 선발 기준으로 <strong className="text-white">3박자 풀충족 시 일반 약 30~38경기 · 성골 유스 약 24~31경기</strong>,{' '}
-            <strong className="text-sky-200">2박자 충족 시 일반 약 66~89경기 · 성골 유스 약 47~65경기</strong>(3박자 대비 2배+ 느림) 소요됩니다.{' '}
-            <span className="text-slate-400">1박자 이하는 120~150경기+ 극미량 축적(95% 대기)으로 사실상 각성이 불가합니다.</span>
+          <div className="rounded-md border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[11px] text-slate-200 leading-relaxed tabular-nums">
+            <div className="font-extrabold text-sky-300">꿈틀까지 걸리는 경기 수 (제자리 선발)</div>
+            <div className="text-slate-300">조건 세 가지: 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합</div>
+            <div className="mt-1">
+              셋 다 맞으면 <strong className="text-white">30~38경기</strong> (성골 유스 24~31)
+            </div>
+            <div>
+              둘이 맞으면 <strong className="text-sky-200">66~89경기</strong> (성골 유스 47~65)
+            </div>
+            <div className="text-slate-400">하나 이하면 120경기를 넘겨도 95%에서 멈춥니다</div>
           </div>
 
           {/* Compact OVR Tier Reference Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] tabular-nums">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] tabular-nums">
             <div className="rounded-md border border-emerald-500/25 bg-panel px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-emerald-300">OVR ~79 원석</div>
+              <div className="font-black text-emerald-300">OVR 79 이하</div>
               <div className="font-bold text-emerald-300">+5~+8 <span className="text-amber-300">(드물게 +10)</span></div>
-              <div className="text-slate-400">4선+ 시 가장 높은 확률</div>
+              <div className="text-slate-400">각성 확률이 가장 높음</div>
             </div>
             <div className="rounded-md border border-sky-500/25 bg-panel px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-sky-300">OVR 80~84 유망</div>
-              <div className="font-bold text-emerald-300">+3~+9 <span className="text-sky-300">(80~81 최대+9)</span></div>
-              <div className="text-slate-400">82~83 최대+7 · 표준 추천</div>
+              <div className="font-black text-sky-300">OVR 80~84</div>
+              <div className="font-bold text-emerald-300">+3~+9</div>
+              <div className="text-slate-400">80~81 최대 +9, 82~83 최대 +7</div>
             </div>
             <div className="rounded-md border border-amber-500/25 bg-panel px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-amber-300">OVR 85~87 주전</div>
+              <div className="font-black text-amber-300">OVR 85~87</div>
               <div className="font-bold text-emerald-300">+2~+4</div>
-              <div className="text-slate-400">고난도 · 느린 축적</div>
+              <div className="text-slate-400">성장 느림</div>
             </div>
             <div className="rounded-md border border-rose-500/25 bg-panel px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-rose-300">OVR 88~89 스타</div>
-              <div className="font-bold text-emerald-300">+2 고정 <span className="text-slate-400">(상한 94)</span></div>
-              <div className="text-slate-400">초고난도 · 극희박</div>
+              <div className="font-black text-rose-300">OVR 88~89</div>
+              <div className="font-bold text-emerald-300">+2 <span className="text-slate-400">(최대 94)</span></div>
+              <div className="text-slate-400">성장 매우 느림 · 각성 드묾</div>
             </div>
           </div>
 
           {/* Concise Rule Notes */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+          <div className="flex flex-col gap-1 text-[11px] leading-relaxed text-slate-400">
             {isStoryMode ? (
               <>
-                <span>• 시즌 평균 0~3명 각성 (평생 1회 · 슬롯 교체 시 숙련도 보존)</span>
+                <span>한 시즌에 0~3명쯤 각성합니다. 선수마다 한 번뿐입니다. 훈련 선수를 바꿔도 숙련도는 남습니다.</span>
                 <span className="text-amber-200/90">
-                  • 📖 스토리 공명 선수는 주포지션·시너지 2선+만 맞춰도 OVR 85~89 포함 정상 속도로 ⚡꿈틀·각성
+                  📖 스토리 공명 선수는 제자리와 시너지 2선만 맞추면 됩니다. OVR 85~89도 보통 속도로 자랍니다.
                 </span>
-                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
+                <span>훈련에 넣지 않은 선수도 리그 MVP급으로 활약하면 각성할 때가 있습니다.</span>
               </>
             ) : isMultiplayer ? (
               <>
-                <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 선수당 1회)</span>
-                <span>• 슬롯 교체 시 숙련도(%) 보존 · 훈련 지정은 즉시 호스트에 반영</span>
-                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
+                <span>한 시즌에 0~3명쯤 각성합니다. 선수마다 한 번뿐이고, 시대별 클래식은 각성하지 않습니다.</span>
+                <span>훈련 선수를 바꿔도 숙련도는 남습니다. 훈련 지정은 방장 화면에 바로 반영됩니다.</span>
+                <span>훈련에 넣지 않은 선수도 리그 MVP급으로 활약하면 각성할 때가 있습니다.</span>
               </>
             ) : (
               <>
-                <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
-                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
-                <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장(새 시즌 나이 30세+는 확률 · 늦게 핀 꽃 · 노화 방어)</span>
-                <span>• 성골 유스 콜업 선수는 훈련 숙련도 +30% 가속 및 유지비·재계약 우대(OVR 84↓ 무료 · 85+ 50% 할인)</span>
+                <span>한 시즌에 0~3명쯤 각성합니다. 선수마다 한 번뿐이고, 시대별 클래식은 각성하지 않습니다.</span>
+                <span>훈련에 넣지 않은 선수도 리그 MVP급으로 활약하면 각성할 때가 있습니다.</span>
+                <span>훈련 선수를 바꿔도 숙련도는 남습니다. 꿈틀까지 갔는데 각성하지 못하면 왕조 오프시즌에 OVR +2~+3을 받습니다. 새 시즌에 30세 이상이면 확률입니다.</span>
+                <span>콜업한 성골 유스는 훈련이 30% 빠릅니다. 유지비와 재계약은 OVR 84까지 무료, 85부터 절반입니다.</span>
                 <span className="text-rose-200/90">
-                  • 🔥 각성 상승분은 잠재력 한계치에서 제외(한계 돌파) — 각성 후에도 본래 잠재력만큼 실전·오프시즌 추가 성장
+                  각성으로 오른 만큼은 잠재력 한계에 넣지 않습니다. 각성 뒤에도 원래 잠재력까지 더 자랍니다.
                 </span>
-                <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
+                <span>각성으로 오른 OVR은 오프시즌 유지비가 절반입니다.</span>
               </>
             )}
           </div>
@@ -1067,15 +1073,7 @@ export function TrainingGroundTab({
                 key={`empty-slot-${slotIdx}`}
                 className="empty-state px-3 py-5"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-line-strong text-slate-500">
-                  <Plus className="w-3.5 h-3.5" />
-                </div>
-                <div className="text-[11.5px] font-bold text-slate-300">
-                  훈련 슬롯 {slotIdx + 1} 비어 있음
-                </div>
-                <p className="text-[10px] text-slate-500">
-                  아래에서 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 선수를 투입하세요 (≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장)
-                </p>
+                {editLocked ? '훈련 자리가 비었습니다' : '훈련 자리가 비었습니다. 아래에서 선수를 투입하세요'}
               </div>
             );
           }
@@ -1119,30 +1117,22 @@ export function TrainingGroundTab({
                       {formatPlayerRecordName(player)}
                     </span>
                     {isMissionKey && (
-                      <span className="hud-chip whitespace-nowrap text-[8.5px] border-amber-400/50 bg-amber-500/15 text-amber-200">
+                      <span className="hud-chip whitespace-nowrap border-amber-400/50 bg-amber-500/15 text-amber-200">
                         ★ 미션
                       </span>
                     )}
                     {isStoryFocus && !isPrem && (
-                      <span className="hud-chip whitespace-nowrap text-[8.5px] border-sky-400/40 bg-sky-500/15 text-sky-200">
+                      <span className="hud-chip whitespace-nowrap border-sky-400/40 bg-sky-500/15 text-sky-200">
                         📖 공명
                       </span>
                     )}
                     {(player.isHomegrownYouth || player.isYouthAcademy) && (
-                      <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap">
+                      <span className="hud-chip border-emerald-400/45 bg-emerald-500/15 text-emerald-200 whitespace-nowrap">
                         성골 +30%
                       </span>
                     )}
-                    {cond.isHighOvrHardMode && !isPrem && (
-                      <span
-                        title={`OVR 85~${FOCUSED_DEVELOPMENT_MAX_OVR}: 성장 속도가 매우 느립니다`}
-                        className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap"
-                      >
-                        느린 성장
-                      </span>
-                    )}
                     {isPrem && (
-                      <span className="inline-flex items-center gap-0.5 rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
+                      <span className="inline-flex items-center gap-0.5 rounded-md border border-violet-400/60 bg-violet-500/25 px-1.5 py-0.5 text-[10px] font-black text-violet-100 whitespace-nowrap">
                         <Zap className="w-2.5 h-2.5" />
                         꿈틀
                       </span>
@@ -1162,7 +1152,7 @@ export function TrainingGroundTab({
                     )}
                     {stats && stats.appearances > 0 && (
                       <span className="text-slate-400">
-                        · {stats.appearances}G {stats.avgRating.toFixed(1)}
+                        · {stats.appearances}경기 평점 {stats.avgRating.toFixed(1)}
                       </span>
                     )}
                   </div>
@@ -1172,7 +1162,7 @@ export function TrainingGroundTab({
                   <button
                     type="button"
                     onClick={() => onToggleFocusedPlayer(player.id)}
-                    className="btn-ghost whitespace-nowrap min-h-7 shrink-0 gap-1 rounded-md px-2 py-1 text-[10px] text-slate-300 hover:border-rose-400/50 hover:text-rose-200"
+                    className="btn-ghost whitespace-nowrap min-h-9 shrink-0 gap-1 rounded-md px-2.5 py-1 text-[11px] text-slate-300 hover:border-rose-400/50 hover:text-rose-200"
                   >
                     <UserMinus className="w-3 h-3" />
                     해제
@@ -1182,7 +1172,7 @@ export function TrainingGroundTab({
 
               {/* Progress Bar */}
               <div className="mt-2.5 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[10px]">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span
                     className={`font-bold ${
                       isPrem
@@ -1193,11 +1183,15 @@ export function TrainingGroundTab({
                     }`}
                   >
                     {isPrem
-                      ? '⚡ 전조 활성 · 결정적 활약 대기'
+                      ? '큰 활약을 하면 각성합니다'
                       : waitingSupport
                         ? isStoryFocus
-                          ? '95% 대기 · 주포지션·시너지 2선+/궁합 필요'
-                          : `95% 대기 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+/궁합 필요`
+                          ? '95%에서 멈춤 · 제자리, 시너지 2선이나 감독 궁합 필요'
+                          : !cond.isNaturalPos
+                            ? '95%에서 멈춤 · 제자리 선발 필요'
+                            : cond.isHighOvrHardMode
+                              ? `95%에서 멈춤 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선과 감독 궁합 필요`
+                              : `95%에서 멈춤 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선이나 감독 궁합 필요`
                         : '훈련 숙련도'}
                   </span>
                   <span className="font-display font-black text-white tabular-nums">
@@ -1208,7 +1202,7 @@ export function TrainingGroundTab({
                   <div
                     className={`h-full rounded-full transition-[width] duration-300 ${
                       isPrem
-                        ? 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400'
+                        ? 'bg-violet-400'
                         : waitingSupport || cond.isHighOvrHardMode
                           ? 'bg-amber-400'
                           : 'bg-emerald-400'
@@ -1219,7 +1213,7 @@ export function TrainingGroundTab({
               </div>
 
               {/* Live Condition Checklist */}
-              <div className="mt-2 flex flex-wrap items-center gap-1 text-[9.5px] font-bold">
+              <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-bold">
                 <span
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
                     cond.isNaturalPos
@@ -1227,7 +1221,7 @@ export function TrainingGroundTab({
                       : 'border-line text-slate-500'
                   }`}
                 >
-                  {cond.isNaturalPos ? '✓주포지션' : cond.isStarter ? '✕비주포' : '·벤치'}
+                  {cond.isNaturalPos ? '✓ 제자리' : cond.isStarter ? '제자리 아님' : '벤치'}
                 </span>
                 {managerTraitId && (
                   <span
@@ -1237,7 +1231,7 @@ export function TrainingGroundTab({
                         : 'border-line text-slate-500'
                     }`}
                   >
-                    {cond.hasManagerFit ? '✓감독궁합' : '·궁합 없음'}
+                    {cond.hasManagerFit ? '✓ 감독 궁합' : '감독 궁합 없음'}
                   </span>
                 )}
                 <span
@@ -1251,28 +1245,28 @@ export function TrainingGroundTab({
                   title={
                     synergyMet
                       ? isStoryFocus && !cond.hasStrongSynergy
-                        ? '스토리 공명 시너지 2선+ 충족'
-                        : '시너지 4선 이상 충족 (완전 공명)'
+                        ? '스토리 공명 선수라 시너지 2선이면 충분합니다'
+                        : '시너지 4선 이상 · 최고 속도'
                       : isStoryFocus
-                        ? '스토리 공명 선수는 시너지 2선 이상 연결을 권장합니다'
-                        : '시너지 4선 이상 시 완전 공명 (2~3선은 감독 궁합과 함께 맞추면 정상 육성 가능)'
+                        ? '스토리 공명 선수는 시너지 2선부터 빨라집니다'
+                        : '시너지 4선 이상이면 가장 빠릅니다. 2~3선이면 감독 궁합까지 맞춰야 보통 속도입니다.'
                   }
                 >
                   {synergyMet
-                    ? `✓시너지 연결 ${cond.lineCount}(+${cond.neighborBonus})`
+                    ? `✓ 시너지 ${cond.lineCount}선`
                     : isStoryFocus
-                      ? `시너지 연결 ${cond.lineCount}/2`
-                      : `시너지 연결 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}`}
+                      ? `시너지 ${cond.lineCount}/2선`
+                      : `시너지 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}선`}
                 </span>
                 <span
-                  className={`ml-auto rounded border px-1.5 py-0.5 whitespace-nowrap ${PACE_STYLE[cond.paceTone]}`}
+                  className={`ml-auto whitespace-nowrap ${PACE_STYLE[cond.paceTone]}`}
                 >
                   {cond.paceLabel}
                 </span>
               </div>
 
               {isPrem && (
-                <div className="mt-2 rounded-md border border-cyan-400/25 bg-[#091220]/80 px-2 py-1 text-[10px] font-semibold text-cyan-100">
+                <div className="mt-2 rounded-md bg-canvas px-2 py-1.5 text-[11px] font-semibold leading-relaxed text-cyan-100">
                   {premonition?.hintText ?? buildPremonitionTriggerHint(player.position)}
                 </div>
               )}
@@ -1286,23 +1280,23 @@ export function TrainingGroundTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="hud-title hud-title--mono text-xs tabular-nums whitespace-nowrap">
-              훈련장 투입 가능 선수 ({eligibleCandidates.length}명)
+              투입할 수 있는 선수 ({eligibleCandidates.length}명)
             </span>
             <span className="text-[10px] text-slate-500 tabular-nums">
-              ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR} 느린 성장
-              {isStoryMode ? ' (📖 공명 예외)' : ''}
+              OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR}은 성장 느림
+              {isStoryMode ? ' (📖 공명 선수는 예외)' : ''}
             </span>
           </div>
           {isSlotsFull && (
             <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
-              슬롯 만석 · 기존 선수 해제 후 교체
+              두 자리가 찼습니다. 바꾸려면 먼저 해제하세요
             </span>
           )}
         </div>
 
         {eligibleCandidates.length === 0 ? (
           <div className="empty-state text-[11px]">
-            추가 투입 가능한 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 선수가 없습니다.
+            투입할 수 있는 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 선수가 없습니다.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1333,33 +1327,24 @@ export function TrainingGroundTab({
                     className="min-w-0 flex-1 text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-1 min-w-0">
-                      <span
-                        className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap ${
-                          isStarter
-                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-                            : 'border-line text-slate-500'
-                        }`}
-                      >
-                        {isStarter ? '선발' : '벤치'}
-                      </span>
-                      <span className="hud-chip whitespace-nowrap px-1 text-[9px]">
+                      <span className="hud-chip whitespace-nowrap px-1">
                         {player.mainPositions[0] ?? player.position}
                       </span>
                       <span className="text-[11.5px] font-extrabold text-white underline-offset-2 group-hover:underline truncate">
                         {formatPlayerRecordName(player)}
                       </span>
                       {isMissionKey && (
-                        <span className="hud-chip whitespace-nowrap text-[8.5px] border-amber-400/50 bg-amber-500/15 text-amber-200">
+                        <span className="hud-chip whitespace-nowrap border-amber-400/50 bg-amber-500/15 text-amber-200">
                           ★ 미션
                         </span>
                       )}
                       {isStoryFocus && (
-                        <span className="hud-chip whitespace-nowrap text-[8.5px] border-sky-400/40 bg-sky-500/15 text-sky-200">
+                        <span className="hud-chip whitespace-nowrap border-sky-400/40 bg-sky-500/15 text-sky-200">
                           📖 공명
                         </span>
                       )}
                       {(player.isHomegrownYouth || player.isYouthAcademy) && (
-                        <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap">
+                        <span className="hud-chip border-emerald-400/45 bg-emerald-500/15 text-emerald-200 whitespace-nowrap">
                           성골 +30%
                         </span>
                       )}
@@ -1367,27 +1352,19 @@ export function TrainingGroundTab({
                         {player.ovr}
                       </span>
                       {gainText && (
-                        <span className="text-[9.5px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+                        <span className="text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                           ({gainText})
-                        </span>
-                      )}
-                      {cond.isHighOvrHardMode && (
-                        <span
-                          title={`OVR 85~${FOCUSED_DEVELOPMENT_MAX_OVR}: 성장 속도가 매우 느립니다`}
-                          className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-px text-[8.5px] font-bold text-amber-300 whitespace-nowrap"
-                        >
-                          느린 성장
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[9px] font-bold">
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold">
                       <span
                         className={
                           cond.isNaturalPos ? 'text-emerald-300' : 'text-slate-500'
                         }
                       >
-                        {cond.isNaturalPos ? '✓주포' : '·비주포'}
+                        {isStarter ? (cond.isNaturalPos ? '선발 ✓ 제자리' : '선발 · 제자리 아님') : '벤치'}
                       </span>
                       {managerTraitId && (
                         <>
@@ -1397,7 +1374,7 @@ export function TrainingGroundTab({
                               cond.hasManagerFit ? 'text-emerald-300' : 'text-slate-500'
                             }
                           >
-                            {cond.hasManagerFit ? '✓궁합' : '·궁합 없음'}
+                            {cond.hasManagerFit ? '✓ 궁합' : '궁합 없음'}
                           </span>
                         </>
                       )}
@@ -1412,16 +1389,16 @@ export function TrainingGroundTab({
                         }
                       >
                         {candSynergyMet
-                          ? `✓연결 ${cond.lineCount}`
+                          ? `✓ 시너지 ${cond.lineCount}선`
                           : isStoryFocus
-                            ? `연결 ${cond.lineCount}/2`
-                            : `연결 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}`}
+                            ? `시너지 ${cond.lineCount}/2선`
+                            : `시너지 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}선`}
                       </span>
                       {progress > 0 && (
                         <>
                           <span className="text-slate-700">|</span>
                           <span className="text-teal-300 tabular-nums">
-                            {progress}%
+                            숙련도 {Math.floor(progress)}%
                           </span>
                         </>
                       )}
@@ -1433,7 +1410,7 @@ export function TrainingGroundTab({
                       type="button"
                       disabled={isSlotsFull}
                       onClick={() => onToggleFocusedPlayer(player.id)}
-                      className={`btn-ghost whitespace-nowrap min-h-8 shrink-0 gap-1 rounded-md px-2.5 py-1 text-[10px] ${
+                      className={`btn-ghost whitespace-nowrap min-h-9 shrink-0 gap-1 rounded-md px-2.5 py-1 text-[11px] ${
                         isSlotsFull
                           ? 'border-line text-slate-500'
                           : cond.isHighOvrHardMode
@@ -1456,7 +1433,7 @@ export function TrainingGroundTab({
       {awakenedList.length > 0 && (
         <div className="rounded-lg bg-canvas p-3 space-y-2">
           <div className="hud-title hud-title--crimson text-[11.5px] tabular-nums">
-            이번 시즌 포텐 각성 완료 ({awakenedList.length}명)
+            이번 시즌 각성 ({awakenedList.length}명)
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {awakenedList.map(({ player, awakeningRec }) => {
@@ -1477,8 +1454,8 @@ export function TrainingGroundTab({
                         {formatPlayerRecordName(player)}
                       </span>
                     </div>
-                    <div className="text-[9.5px] text-rose-200/80">
-                      {player.mainPositions[0] ?? player.position} · 이번 시즌 영구 각성
+                    <div className="text-[10px] text-rose-200/80">
+                      {player.mainPositions[0] ?? player.position}
                     </div>
                   </div>
                   {awakeningRec && (
@@ -1487,11 +1464,11 @@ export function TrainingGroundTab({
                         {awakeningRec.originalOvr} →{' '}
                         <span className="text-rose-200">{afterOvr}</span>
                       </div>
-                      <div className="text-[9.5px] font-black text-orange-300">
+                      <div className="text-[10px] font-black text-orange-300">
                         +{awakeningRec.ovrGain}
                         {player.ovr !== afterOvr && (
                           <span className="ml-1 font-bold text-slate-400">
-                            (현재 {player.ovr})
+                            (지금 {player.ovr})
                           </span>
                         )}
                       </div>
@@ -1509,10 +1486,10 @@ export function TrainingGroundTab({
         <div className="rounded-lg bg-canvas p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="hud-title hud-title--mono text-[11px] tabular-nums whitespace-nowrap">
-              이전 시즌 각성 보유 ({priorAwakenedList.length}명)
+              지난 시즌에 각성한 선수 ({priorAwakenedList.length}명)
             </div>
-            <span className="text-[9.5px] text-slate-500 whitespace-nowrap">
-              평생 1회 각성 완료 · 유지비 50% 감면
+            <span className="text-[10px] text-slate-500 whitespace-nowrap">
+              각성으로 오른 OVR은 유지비 절반
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1530,15 +1507,15 @@ export function TrainingGroundTab({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">
-                      <span className="rounded border border-rose-400/30 bg-rose-500/15 px-1 py-px text-[8.5px] font-black text-rose-200 tabular-nums whitespace-nowrap">
-                        {seasonNum ? `S${seasonNum} 각성` : '이전 각성'}
+                      <span className="rounded border border-rose-400/30 bg-rose-500/15 px-1 py-px text-[10px] font-black text-rose-200 tabular-nums whitespace-nowrap">
+                        {seasonNum ? `시즌 ${seasonNum} 각성` : '이전 각성'}
                       </span>
                       <span className="text-[11px] font-bold text-slate-100 truncate">
                         {formatPlayerRecordName(player)}
                       </span>
                     </div>
-                    <div className="text-[9.5px] text-slate-400 tabular-nums">
-                      현재 OVR <strong className="text-slate-200">{player.ovr}</strong>
+                    <div className="text-[10px] text-slate-400 tabular-nums">
+                      지금 OVR <strong className="text-slate-200">{player.ovr}</strong>
                       {awakeningRec && (
                         <span>
                           {' '}· 각성 당시 {awakeningRec.originalOvr}→{afterOvr} (+{awakeningRec.ovrGain})

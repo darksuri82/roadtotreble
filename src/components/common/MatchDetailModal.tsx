@@ -1,5 +1,6 @@
 import { Award, Clock, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -153,7 +154,7 @@ export function MatchDetailModal({
         {/* Header */}
         <div className="modal-header shrink-0 sm:px-5">
           <h2 className="modal-title min-w-0 truncate">
-            {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 상세 리포트
+            {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 기록
           </h2>
           <button
             type="button"
@@ -176,14 +177,14 @@ export function MatchDetailModal({
               </span>
               {tie.decidedBy === 'away_goals' && (
                 <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
-                  원정 다득점
+                  원정골로 진출
                 </span>
               )}
               {tie.decidedBy === 'penalties' &&
                 tie.penaltyScoreA !== undefined &&
                 tie.penaltyScoreB !== undefined && (
                   <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 whitespace-nowrap">
-                    PK {tie.penaltyScoreA}-{tie.penaltyScoreB}
+                    승부차기 {tie.penaltyScoreA}-{tie.penaltyScoreB}
                   </span>
                 )}
             </div>
@@ -194,7 +195,7 @@ export function MatchDetailModal({
                     key={leg}
                     type="button"
                     onClick={() => setSelectedLeg(leg)}
-                    className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+                    className={`min-h-9 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                       selectedLeg === leg
                         ? 'bg-sky-500/10 text-sky-200 border-sky-400/50'
                         : 'border-transparent text-slate-400 hover:text-white'
@@ -212,7 +213,7 @@ export function MatchDetailModal({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {activeMatch.aiPreMatchCounter && (
             <div className="rounded-md border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
-              ⚡ {activeMatch.aiPreMatchCounter.headline}
+              {activeMatch.aiPreMatchCounter.headline}
             </div>
           )}
           {/* Scoreboard */}
@@ -235,7 +236,7 @@ export function MatchDetailModal({
                 {homeName}
               </span>
               <span className="text-[10px] text-slate-500 break-keep">
-                {activeMatch.homeFormation} ·{' '}
+                {formatFormationShort(activeMatch.homeFormation)} ·{' '}
                 {TACTICS[activeMatch.homeTactic]?.shortName ?? activeMatch.homeTactic}
               </span>
             </div>
@@ -248,15 +249,14 @@ export function MatchDetailModal({
               {activeMatch.halftimeHomeGoals !== undefined &&
                 activeMatch.halftimeAwayGoals !== undefined && (
                   <div className="text-[10px] text-slate-400 tabular-nums">
-                    전반 ({activeMatch.halftimeHomeGoals} :{' '}
-                    {activeMatch.halftimeAwayGoals})
+                    전반 {activeMatch.halftimeHomeGoals}:{activeMatch.halftimeAwayGoals}
                   </div>
                 )}
               {activeMatch.extraTime && (
                 <div className="mt-1 rounded bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 break-keep">
                   {activeMatch.extraTime.penalties
-                    ? `승부차기 PK ${activeMatch.extraTime.penalties.homePenGoals} - ${activeMatch.extraTime.penalties.awayPenGoals}`
-                    : '연장전 종료 (AET)'}
+                    ? `승부차기 ${activeMatch.extraTime.penalties.homePenGoals}:${activeMatch.extraTime.penalties.awayPenGoals}`
+                    : '연장전 종료'}
                 </div>
               )}
               <div className="mt-1.5 inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300">
@@ -294,7 +294,7 @@ export function MatchDetailModal({
                 {awayName}
               </span>
               <span className="text-[10px] text-slate-500 break-keep">
-                {activeMatch.awayFormation} ·{' '}
+                {formatFormationShort(activeMatch.awayFormation)} ·{' '}
                 {TACTICS[activeMatch.awayTactic]?.shortName ?? activeMatch.awayTactic}
               </span>
             </div>
@@ -304,7 +304,7 @@ export function MatchDetailModal({
           {activeMatch.spotlightOutcomeNote && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
               {activeMatch.spotlightBadge && (
-                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   {activeMatch.spotlightBadge}
                 </span>
               )}
@@ -428,15 +428,11 @@ export function MatchDetailModal({
           {activeMatch.extraTime?.penalties && (
             <div className="rounded-lg border border-purple-500/35 bg-purple-950/20 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold tabular-nums text-purple-200">
-                <span>
-                  승부차기 결과 ({homeShort}{' '}
-                  {activeMatch.extraTime.penalties.homePenGoals} -{' '}
-                  {activeMatch.extraTime.penalties.awayPenGoals} {awayShort})
-                </span>
+                <span>승부차기</span>
                 <span className="text-[11px] text-amber-300">
-                  승자:{' '}
                   {clubsById[activeMatch.extraTime.penalties.winnerTeamId]?.name ??
-                    activeMatch.extraTime.penalties.winnerTeamId}
+                    activeMatch.extraTime.penalties.winnerTeamId}{' '}
+                  승리
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -450,10 +446,10 @@ export function MatchDetailModal({
                     }`}
                   >
                     <span className="truncate">
-                      {k.round}R [{k.teamShortName}] {k.kickerName}
+                      {k.round}. {k.teamShortName} {k.kickerName}
                     </span>
                     <span className="font-bold shrink-0 whitespace-nowrap">
-                      {k.scored ? '⚽ 성공' : '✕ 실축'}
+                      {k.scored ? '성공' : '실축'}
                     </span>
                   </div>
                 ))}
@@ -473,7 +469,7 @@ export function MatchDetailModal({
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
-              주요 경기 이벤트 ({allEvents.length})
+              주요 장면 ({allEvents.length})
             </button>
             <button
               type="button"
@@ -485,7 +481,7 @@ export function MatchDetailModal({
               }`}
             >
               <Award className="h-3.5 w-3.5" />
-              양 팀 선수 평점
+              선수 평점
             </button>
           </div>
 
@@ -531,7 +527,7 @@ export function MatchDetailModal({
                   onClick={() =>
                     setLogOpenFor(logOpenFor === activeMatch.fixtureId ? null : activeMatch.fixtureId)
                   }
-                  className="mt-1 inline-flex min-h-8 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
+                  className="mt-1 inline-flex min-h-9 w-full items-center justify-center rounded-md bg-raised text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
                 >
                   {logOpenFor === activeMatch.fixtureId ? '접기' : `더 보기 (+${allEvents.length - LOG_PREVIEW_COUNT})`}
                 </button>

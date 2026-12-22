@@ -280,13 +280,13 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-sky-500/30 bg-[#090d13] ${
+      className={`overflow-hidden rounded-lg border border-sky-500/30 bg-canvas ${
         isBroadcast ? 'p-3.5 sm:p-4 space-y-3' : 'mt-2 p-2.5 space-y-2'
       }`}
     >
       <style>{PK_ANIM_CSS}</style>
 
-      {/* Top Broadcast Strip (includes non-overlapping kick outcome pill) */}
+      {/* Top strip: title, whose turn is next, the score (each kick's outcome is in the strip below) */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
@@ -298,39 +298,22 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             {title}
           </span>
           {isSuddenDeath && (
-            <span className="rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap">
+            <span className="rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-px text-[10px] font-black text-rose-200 whitespace-nowrap">
               서든데스
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {latestKick && choreo ? (
-            <span
-              key={`pill-${animKey}`}
-              style={{ animation: 'uclPkBannerFade 0.25s ease-out forwards' }}
-              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${
-                latestKick.scored
-                  ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
-                  : 'border-rose-400/50 bg-rose-950/80 text-rose-200'
-              }`}
-            >
-              {latestKick.scored
-                ? '성공'
-                : choreo.missType === 'post'
-                  ? '골대'
-                  : '선방'}
+          {nextKick && (
+            <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+              다음 {nextKick.teamShortName}
             </span>
-          ) : nextKick ? (
-            <span className="rounded border border-sky-400/40 bg-canvas px-1.5 py-px text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
-              다음 · {nextKick.teamShortName}
-            </span>
-          ) : null}
+          )}
           <div
             className={`flex items-center gap-1.5 font-mono font-black tabular-nums ${
               isBroadcast ? 'text-base text-white' : 'text-xs text-sky-100'
             }`}
           >
-            <span className="text-[10px] font-bold tracking-widest text-sky-400/80">PK</span>
             <span>{liveHomePen}</span>
             <span className="text-slate-600">:</span>
             <span>{liveAwayPen}</span>
@@ -340,7 +323,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
       {/* Native 1px Pixel UCL Night Goalpost & Penalty Spot Stage */}
       <div
-        className={`relative overflow-hidden rounded-lg border border-line bg-[#060b14] ${
+        className={`relative overflow-hidden rounded-lg border border-line bg-canvas ${
           isBroadcast ? 'mx-auto max-w-xl' : ''
         }`}
       >
@@ -351,7 +334,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             isBroadcast ? 'max-h-[210px]' : 'max-h-[124px]'
           }`}
           role="img"
-          aria-label={`${title} 픽셀 연출`}
+          aria-label={`${title} 장면`}
         >
           {/* Bayer-dithered UCL Midnight Sky */}
           <rect x={0} y={0} width={360} height={14} fill="#050914" />
@@ -472,7 +455,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           <rect x={spotX - 4} y={spotY} width={8} height={2} fill="#e2e8f0" opacity={0.85} />
           <rect x={spotX - 3} y={spotY - 1} width={6} height={1} fill="#ffffff" opacity={0.5} />
           {!latestKick && inProgress && (
-            <g className="animate-pulse">
+            <g>
               <rect x={spotX - 9} y={spotY - 5} width={4} height={1} fill="#38bdf8" />
               <rect x={spotX + 5} y={spotY - 5} width={4} height={1} fill="#38bdf8" />
               <rect x={spotX - 9} y={spotY + 4} width={4} height={1} fill="#38bdf8" />
@@ -640,18 +623,18 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           {
             teamId: homeTeamId,
             label: isBroadcast
-              ? (homeClub?.name ?? 'HOME')
-              : (homeClub?.shortName ?? 'HOME'),
-            shortLabel: homeClub?.shortName ?? 'HOME',
+              ? (homeClub?.name ?? '홈')
+              : (homeClub?.shortName ?? '홈'),
+            shortLabel: homeClub?.shortName ?? '홈',
             color: homeClub?.primaryColor ?? '#38bdf8',
             kicks: homeKicks,
           },
           {
             teamId: awayTeamId,
             label: isBroadcast
-              ? (awayClub?.name ?? 'AWAY')
-              : (awayClub?.shortName ?? 'AWAY'),
-            shortLabel: awayClub?.shortName ?? 'AWAY',
+              ? (awayClub?.name ?? '원정')
+              : (awayClub?.shortName ?? '원정'),
+            shortLabel: awayClub?.shortName ?? '원정',
             color: awayClub?.primaryColor ?? '#94a3b8',
             kicks: awayKicks,
           },
@@ -659,7 +642,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           <div
             key={row.teamId}
             className={`flex items-center justify-between gap-2 ${
-              isBroadcast ? 'rounded-lg border border-line bg-[#0b1322] px-3 py-2' : 'text-[10px]'
+              isBroadcast ? 'rounded-lg bg-panel px-3 py-2' : 'text-[10px]'
             }`}
           >
             <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-14 sm:w-40' : 'w-12'} shrink-0`}>
@@ -696,7 +679,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                   return (
                     <span
                       key={idx}
-                      title={`${kick.round}번 키커 ${kick.kickerName} (${kick.scored ? '성공' : '실축'})`}
+                      title={`${kick.round}번째 키커 ${kick.kickerName} (${kick.scored ? '성공' : '실축'})`}
                       className={`inline-flex ${dotSize} items-center justify-center rounded-full font-black ${
                         kick.scored
                           ? 'border border-emerald-300/60 bg-emerald-400/90 text-slate-950'
@@ -735,20 +718,20 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           }`}
         >
           <span className="truncate text-slate-200">
-            <span className="mr-1.5 font-mono text-sky-400/80">R{latestKick.round}</span>
+            <span className="mr-1.5 tabular-nums text-sky-400/80">{latestKick.round}번째</span>
             <span className="mr-1 text-slate-400">{latestKick.teamShortName}</span>
             {latestKick.kickerName}
           </span>
           <span
             className={`shrink-0 rounded border px-1.5 py-px font-black ${
-              isBroadcast ? 'text-[11px]' : 'text-[9px]'
+              isBroadcast ? 'text-[11px]' : 'text-[10px]'
             } ${
               latestKick.scored
                 ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-200'
                 : 'border-rose-400/45 bg-rose-500/18 text-rose-200'
             }`}
           >
-            {latestKick.scored ? '성공' : choreo?.missType === 'post' ? '골대 실축' : '선방 · 실축'}
+            {latestKick.scored ? '성공' : choreo?.missType === 'post' ? '골대' : '선방'}
           </span>
         </div>
       )}

@@ -81,14 +81,14 @@ function RefRow({ entry, dir, active }: { entry: TouchlineRefEntry; dir: 1 | -1;
         active ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-line bg-raised'
       }`}
     >
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-canvas">
         {entryIcon(entry, dir)}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="text-[12.5px] font-extrabold text-white">{entry.name}</span>
+          <span className="text-xs font-extrabold text-white">{entry.name}</span>
           {active && (
-            <span className="rounded border border-emerald-400/40 px-1 py-px text-[9.5px] font-bold text-emerald-200">
+            <span className="rounded border border-emerald-400/40 px-1 py-px text-[10px] font-bold text-emerald-200">
               사용 중
             </span>
           )}

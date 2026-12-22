@@ -257,11 +257,8 @@ export function OpponentPitchView({
           <span className="min-w-0 truncate font-bold text-white">
             {opponent.name}
           </span>
-          <span className="hud-chip whitespace-nowrap font-display shrink-0">
-            {shortFormationLabel(opponent.formation)}
-          </span>
           <span className="hud-chip whitespace-nowrap shrink-0">
-            {TACTICS[opponent.defaultTactic].shortName}
+            {shortFormationLabel(opponent.formation)} · {TACTICS[opponent.defaultTactic].shortName}
           </span>
           <span className="hud-chip border-emerald-500/25 bg-emerald-500/10 text-emerald-300 whitespace-nowrap shrink-0">
             케미 {oppChemistry.total} (
@@ -278,7 +275,7 @@ export function OpponentPitchView({
           {!oppIsHuman && <span className="font-bold text-amber-300">{oppManager.ovr}</span>}
           {oppTraitCfg && (
             <span
-              className="rounded px-1 py-px text-[9px] font-extrabold text-slate-950"
+              className="rounded px-1 py-px text-[10px] font-extrabold text-slate-950"
               style={{ backgroundColor: oppTraitCfg.badgeColor }}
             >
               {oppTraitCfg.name}
@@ -496,7 +493,7 @@ export function OpponentPitchView({
           const synTooltip =
             player && syn
               ? [
-                  `${player.name} (기본 ${player.ovr}${hasPenalty && fit ? ` · 포지션 ${fit.penalty}` : ''}${totalBonus > 0 ? ` · 시너지 +${totalBonus}` : ''} → 실효 ${effectiveOvr})`,
+                  `${player.name} OVR ${effectiveOvr} (기본 ${player.ovr}${hasPenalty && fit ? `, 포지션 ${fit.penalty}` : ''}${totalBonus > 0 ? `, 시너지 +${totalBonus}` : ''})`,
                   ...(primaryStyle ? [primaryStyle] : []),
                   ...syn.reasons,
                 ].join(' · ')
@@ -532,9 +529,9 @@ export function OpponentPitchView({
                 title={synTooltip}
                 className={`relative flex flex-col items-center rounded-lg px-1.5 py-0.5 min-w-[54px] sm:min-w-[66px] max-w-[84px] sm:max-w-[94px] text-center shadow-md transition-colors ${
                   isLegendCard
-                    ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_10px_rgba(251,191,36,0.34)]'
+                    ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90'
                     : isSuper
-                      ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_10px_rgba(34,211,238,0.28)]'
+                      ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85'
                       : isWorld
                         ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65'
                         : 'border border-line-strong bg-panel/95 hover:border-slate-500/80'
@@ -544,8 +541,8 @@ export function OpponentPitchView({
                   <span
                     className={`absolute -top-2 -left-1.5 rounded px-1 text-[8px] font-bold leading-tight ${
                       fit.fit === 'secondary'
-                        ? 'border border-amber-400/45 bg-[#231a0d]/95 text-amber-200'
-                        : 'border border-rose-400/50 bg-[#271318]/95 text-rose-200'
+                        ? 'border border-amber-400/45 bg-canvas/95 text-amber-200'
+                        : 'border border-rose-400/50 bg-canvas/95 text-rose-200'
                     }`}
                   >
                     {fit.penalty}
@@ -585,9 +582,9 @@ export function OpponentPitchView({
                   {totalBonus > 0 && (
                     <span
                       title={[
-                        `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`,
+                        `OVR ${baseFitOvr} + 시너지 ${totalBonus} = ${effectiveOvr}`,
                         neighborBonus > 0
-                          ? `연결 ${syn?.lineCount ?? 0}선 (+${neighborBonus})`
+                          ? `시너지 ${syn?.lineCount ?? 0}선 (+${neighborBonus})`
                           : null,
                         managerBonus > 0 ? `감독 궁합 (+${managerBonus})` : null,
                       ]
@@ -601,7 +598,7 @@ export function OpponentPitchView({
                   {managerBonus > 0 && (
                     <span
                       title={`감독 궁합 (+${managerBonus})`}
-                      className="text-[8.5px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                      className="text-[8.5px] font-bold text-amber-300 leading-none"
                     >
                       ★
                     </span>
@@ -620,13 +617,13 @@ export function OpponentPitchView({
                     {onClickPlayerName ? (
                       <PlayerNameButton
                         onClick={() => onClickPlayerName(player.id, inspectContext)}
-                        title={synTooltip ?? `${player.name} 세부 스탯`}
-                        className="max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[9.5px] font-semibold text-slate-200 text-center leading-tight"
+                        title={synTooltip ?? `${player.name} 기록 보기`}
+                        className="max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[10px] font-semibold text-slate-200 text-center leading-tight"
                       >
                         {shortLastName(player.name)}
                       </PlayerNameButton>
                     ) : (
-                      <span className="max-w-[70px] sm:max-w-[84px] truncate text-[8.5px] sm:text-[9.5px] font-semibold text-slate-200 leading-tight">
+                      <span className="max-w-[70px] sm:max-w-[84px] truncate text-[8.5px] sm:text-[10px] font-semibold text-slate-200 leading-tight">
                         {shortLastName(player.name)}
                       </span>
                     )}
@@ -663,7 +660,7 @@ export function OpponentPitchView({
                     })()}
                   </div>
                 ) : (
-                  <span className="mt-0.5 text-[8.5px] text-slate-500">미정</span>
+                  <span className="mt-0.5 text-[10px] text-slate-500">미정</span>
                 )}
               </div>
               <span className="mt-0.5 rounded bg-canvas/80 px-1 text-[8px] font-medium text-slate-400">
@@ -677,7 +674,7 @@ export function OpponentPitchView({
       {/* Compact Key Threats Strip */}
       {keyThreats.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-1 text-[10px]">
-          <span className="font-semibold text-slate-400 shrink-0 whitespace-nowrap">핵심 경계</span>
+          <span className="font-semibold text-slate-400 shrink-0 whitespace-nowrap">조심할 선수</span>
           {keyThreats.map(
             ({
               player: p,
@@ -691,8 +688,8 @@ export function OpponentPitchView({
                 key={`threat-${p.id}`}
                 title={
                   totalBonus > 0
-                    ? `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`
-                    : `기본 OVR ${baseFitOvr}`
+                    ? `OVR ${baseFitOvr} + 시너지 ${totalBonus} = ${effectiveOvr}`
+                    : `OVR ${baseFitOvr}`
                 }
                 className="inline-flex items-center gap-1 rounded border border-line bg-slate-400/7 px-1.5 py-0.5 text-slate-200 whitespace-nowrap"
               >
@@ -723,7 +720,7 @@ export function OpponentPitchView({
                   {baseFitOvr}
                 </span>
                 {totalBonus > 0 && (
-                  <span className="text-[9px] font-bold text-emerald-300/85 tabular-nums">
+                  <span className="text-[10px] font-bold text-emerald-300/85 tabular-nums">
                     +{totalBonus}
                   </span>
                 )}
@@ -738,7 +735,7 @@ export function OpponentPitchView({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 bg-rose-950/20 px-2.5 py-1.5 text-[10px]">
           <span className="inline-flex items-center gap-1 font-bold text-rose-300 shrink-0 whitespace-nowrap">
             <PixelStatusIcon variant="injury" size={11} />
-            상대 부상자:
+            상대 부상
           </span>
           {injuredPlayers.slice(0, 4).map(({ player: p, injury }) => (
             <span

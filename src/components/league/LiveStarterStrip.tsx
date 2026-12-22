@@ -135,7 +135,7 @@ export function LiveStarterStripCards({
                       : 'border-transparent bg-raised'
             } ${interactive && !isSelected ? 'hover:border-line-strong' : ''}`}
           >
-            <span className="flex items-center justify-between gap-0.5 whitespace-nowrap text-[9px] sm:text-[10px]">
+            <span className="flex items-center justify-between gap-0.5 whitespace-nowrap text-[10px]">
               <span className="font-bold text-slate-400">{row.slotLabel}</span>
               <span className="inline-flex items-center gap-0.5">
                 <LiveMoraleIcon value={morale[p.id] ?? 0} />
@@ -146,21 +146,22 @@ export function LiveStarterStripCards({
                 )}
               </span>
             </span>
-            <span className="flex min-w-0 items-center gap-0.5 whitespace-nowrap text-[9px] sm:text-[10px] font-bold text-slate-100">
+            <span className="flex min-w-0 items-center gap-0.5 whitespace-nowrap text-[10px] font-bold text-slate-100">
               <span className="min-w-0 truncate sm:hidden">{stripCardName(p.name)}</span>
               <span className="hidden min-w-0 truncate sm:inline">{p.name}</span>
               {bookedIds.has(p.id) && <BookingCard />}
-              {isMarker && <span className="shrink-0 text-[8px] font-black text-amber-300">마크</span>}
-              {row.isFreshSub && <span className="shrink-0 text-[8px] font-black text-sky-300">IN</span>}
             </span>
+            {/* the tags share the bar's line, so the name keeps the card's full width */}
             <span className="mt-0.5 flex items-center gap-1">
+              {isMarker && <span className="shrink-0 text-[10px] font-black leading-none text-amber-300">마크</span>}
+              {row.isFreshSub && <span className="shrink-0 text-[10px] font-black leading-none text-sky-300">IN</span>}
               <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-canvas">
                 <span
                   className={`block h-full w-full origin-left rounded-full transition-transform duration-200 ${getStaminaBarColor(row.staminaPct)}`}
                   style={{ transform: `scaleX(${Math.max(0, Math.min(100, row.staminaPct)) / 100})` }}
                 />
               </span>
-              <span className={`shrink-0 text-[8.5px] font-bold tabular-nums ${getStaminaTextColor(row.staminaPct)}`}>
+              <span className={`shrink-0 text-[10px] leading-none font-bold tabular-nums ${getStaminaTextColor(row.staminaPct)}`}>
                 {row.staminaPct}
               </span>
             </span>
@@ -176,7 +177,7 @@ export interface QuickBenchOption {
   staminaPct: number;
 }
 
-const FIT_LABEL = { main: '주', secondary: '부', out_of_pos: '이탈', severe: '이탈' } as const;
+const FIT_LABEL = { main: '제자리', secondary: '부포지션', out_of_pos: '자리 밖', severe: '자리 밖' } as const;
 
 /** The tapped player: individual encouragement and the instant substitution (one more tap). */
 export function LiveQuickPlayerPanel({
@@ -228,11 +229,11 @@ export function LiveQuickPlayerPanel({
             disabled={!encourage.ready}
             onClick={onEncourage}
             title={encourage.title}
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-emerald-400/45 px-2 text-[11px] font-bold whitespace-nowrap text-emerald-200 transition-colors duration-150 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:border-line disabled:text-slate-500 cursor-pointer"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-emerald-400/45 px-2 text-[11px] font-bold whitespace-nowrap text-emerald-200 transition-colors duration-150 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:border-line disabled:text-slate-500 cursor-pointer"
           >
             <HeartHandshake className="h-3.5 w-3.5" />
             격려
-            <span className="text-[9.5px] tabular-nums text-slate-400">
+            <span className="text-[10px] tabular-nums text-slate-400">
               {encourage.cooldown > 0 ? `${encourage.cooldown}'` : encourage.left}
             </span>
           </button>
@@ -241,7 +242,7 @@ export function LiveQuickPlayerPanel({
           type="button"
           onClick={onClose}
           aria-label="닫기"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/70"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/70"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -253,7 +254,7 @@ export function LiveQuickPlayerPanel({
             <span className="tabular-nums">남은 교체 {subsLeft}</span>
           </div>
           {benchOptions.length === 0 ? (
-            <div className="text-[10.5px] text-slate-500">벤치에 투입 가능한 선수가 없습니다</div>
+            <div className="text-[11px] text-slate-500">벤치에 넣을 선수가 없습니다</div>
           ) : (
             <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
               {benchOptions.slice(0, 4).map((b) => {
@@ -266,7 +267,7 @@ export function LiveQuickPlayerPanel({
                     className="flex min-h-9 min-w-0 items-center gap-1.5 rounded-md border border-line bg-canvas px-2 text-left text-[11px] transition-[transform,border-color] duration-150 hover:border-sky-400/50 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/70"
                   >
                     <span
-                      className={`shrink-0 rounded px-1 text-[9.5px] font-bold ${
+                      className={`shrink-0 rounded px-1 text-[10px] font-bold ${
                         fit.fit === 'main'
                           ? 'bg-emerald-500/15 text-emerald-200'
                           : fit.fit === 'secondary'
@@ -319,16 +320,16 @@ export function LiveAssistantBar({
         id="live-assistant-apply-btn"
         type="button"
         onClick={onApply}
-        className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-sky-400/50 px-2 text-[11px] font-bold whitespace-nowrap text-sky-100 transition-colors duration-150 hover:bg-sky-500/15 cursor-pointer"
+        className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-sky-400/50 px-2 text-[11px] font-bold whitespace-nowrap text-sky-100 transition-colors duration-150 hover:bg-sky-500/15 cursor-pointer"
       >
-        교체 적용
+        교체하기
       </button>
       <button
         type="button"
         onClick={onDismiss}
-        className="inline-flex min-h-8 shrink-0 items-center rounded-md px-1.5 text-[11px] font-bold whitespace-nowrap text-slate-400 transition-colors duration-150 hover:text-slate-200 cursor-pointer"
+        className="inline-flex min-h-9 shrink-0 items-center rounded-md px-2 text-[11px] font-bold whitespace-nowrap text-slate-400 transition-colors duration-150 hover:text-slate-200 cursor-pointer"
       >
-        무시
+        넘기기
       </button>
     </div>
   );

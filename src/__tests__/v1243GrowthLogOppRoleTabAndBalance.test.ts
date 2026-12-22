@@ -522,7 +522,7 @@ describe('v12.43.0 match preview: opposing player roles', () => {
       createElement(OpponentRoleScoutPanel, { report, locked: false, onCounterSetup: () => undefined }),
     );
     expect(html).toContain('상대 감독 숙련도');
-    expect(html).toContain('미대응 주의');
+    expect(html).toContain('대응 필요');
     expect(html).toContain('상대 10번');
     expect(html).toContain('추천: '); // v12.88 "추천: <player> · <role>" (was 추천 카운터: …)
     expect(html).toContain('카운터 설정');

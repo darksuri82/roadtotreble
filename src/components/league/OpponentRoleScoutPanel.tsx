@@ -67,26 +67,24 @@ export function OpponentRoleScoutPanel({
   return (
     <div className="space-y-1.5">
       <div
-        className={`flex flex-wrap items-center gap-1.5 rounded-md border bg-panel px-2.5 py-1.5 text-[10.5px] font-bold break-keep ${toneCls}`}
+        className={`flex flex-wrap items-center gap-1.5 rounded-md border bg-panel px-2.5 py-1.5 text-[11px] font-bold break-keep ${toneCls}`}
       >
-        <span className="min-w-0 flex-1 truncate">상대 전술 × 역할: {report.tacticFitLine}</span>
+        <span className="w-full min-w-0 sm:w-auto sm:flex-1">{report.tacticFitLine}</span>
         <span className="hud-chip shrink-0">상대 감독 숙련도 {report.proficiencyPct}%</span>
         <span className="hud-chip shrink-0 border-emerald-500/40 bg-emerald-500/12 text-emerald-200">
-          카운터 우세 {report.counteredCount}
+          대응함 {report.counteredCount}
         </span>
         <span
           className={`hud-chip shrink-0 ${
             report.exposedCount > 0 ? 'border-amber-500/45 bg-amber-500/12 text-amber-200' : ''
           }`}
         >
-          미대응 주의 {report.exposedCount}
+          대응 필요 {report.exposedCount}
         </span>
       </div>
 
       {report.items.length === 0 && (
-        <div className="rounded-md border border-dashed border-line bg-panel px-3 py-4 text-center text-[10.5px] text-slate-500">
-          상대가 지정한 선수 역할이 없습니다
-        </div>
+        <div className="empty-state">상대가 지정한 선수 역할이 없습니다</div>
       )}
 
       {report.items.map((item) => {
@@ -97,7 +95,7 @@ export function OpponentRoleScoutPanel({
         return (
           <div
             key={`opp-scout-${item.kind}-${item.playerId}`}
-            className={`rounded-md border px-2.5 py-2 text-[10.5px] space-y-1 ${STATUS_ROW[item.status]}`}
+            className={`rounded-md border px-2.5 py-2 text-[11px] space-y-1 ${STATUS_ROW[item.status]}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -110,11 +108,11 @@ export function OpponentRoleScoutPanel({
                   {itemLabel(item)}
                 </span>
                 <span className="font-bold text-slate-200">{item.playerName}</span>
-                <span className="text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
+                <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
                   {item.subPosition} · OVR {item.ovr}
                 </span>
                 {statLine && (
-                  <span className="font-mono text-[9.5px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
+                  <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
                     ({statLine})
                   </span>
                 )}
@@ -128,7 +126,7 @@ export function OpponentRoleScoutPanel({
                 <button
                   type="button"
                   onClick={() => onCounterSetup(item.recommendedPlayerId)}
-                  className="shrink-0 rounded border border-sky-400/35 bg-sky-500/10 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
+                  className="min-h-9 shrink-0 rounded-md border border-sky-400/35 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
                 >
                   카운터 설정
                 </button>
@@ -137,22 +135,22 @@ export function OpponentRoleScoutPanel({
             <div className="leading-snug">
               {item.status === 'countered' ? (
                 <span className="font-bold text-emerald-200">
-                  ✓ 카운터 대응 중 — 우리 {roleShort(item.myRoleId)} {item.myPlayerName}
+                  ✓ 우리 {roleShort(item.myRoleId)} {item.myPlayerName}, 유리한 맞대결
                   {item.reason ? ` · ${item.reason}` : ''}
                 </span>
               ) : item.status === 'reverse' ? (
                 <span className="font-bold text-rose-200">
-                  ⚠ 역상성 — 우리 {roleShort(item.myRoleId)} {item.myPlayerName} 열세
+                  우리 {roleShort(item.myRoleId)} {item.myPlayerName}, 불리한 맞대결
                   {item.reason ? ` · ${item.reason}` : ''}
                   {recommendationText(item) ? ` · ${recommendationText(item)}` : ''}
                 </span>
               ) : item.status === 'unanswered' ? (
                 <span className="font-bold text-amber-200">
-                  ⚠ 주의 — {item.threat}
+                  {item.threat}
                   {recommendationText(item) ? ` · ${recommendationText(item)}` : ''}
                 </span>
               ) : (
-                <span className="text-slate-400">{item.threat} · 직접 상성 카운터 없음</span>
+                <span className="text-slate-400">{item.threat} · 맞대응할 역할 없음</span>
               )}
             </div>
           </div>

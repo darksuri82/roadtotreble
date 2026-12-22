@@ -1,5 +1,6 @@
 import { Star } from 'lucide-react';
 import { useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { TACTICS } from '../../engine/tacticEngine';
@@ -88,11 +89,11 @@ export function MatchReportPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="hud-title whitespace-nowrap text-sm tabular-nums">
-            {headerLabel ?? `직전 경기 · ${match.competitionLabel ?? `ROUND ${match.round}`}`}
+            {headerLabel ?? `직전 경기 · ${match.competitionLabel ?? `${match.round}라운드`}`}
           </span>
           {match.halftimeAdjusted && (
             <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-300">
-              HT 수정
+              하프타임 수정
             </span>
           )}
         </div>
@@ -101,7 +102,7 @@ export function MatchReportPanel({
             <button
               type="button"
               onClick={() => onOpenDetail(match)}
-              className="btn-ghost min-h-8 border-sky-400/40 px-2.5 text-[11px] text-sky-200 hover:bg-sky-500/10"
+              className="btn-ghost min-h-9 border-sky-400/40 px-2.5 text-[11px] text-sky-200 hover:bg-sky-500/10"
             >
               상세 보기
             </button>
@@ -138,7 +139,7 @@ export function MatchReportPanel({
             {home.name}
           </span>
           <span className="text-[10px] text-slate-500">
-            {match.homeFormation} · {TACTICS[match.homeTactic].shortName}
+            {formatFormationShort(match.homeFormation)} · {TACTICS[match.homeTactic].shortName}
           </span>
         </div>
 
@@ -150,7 +151,7 @@ export function MatchReportPanel({
           {/* v12.88 a tie settled on penalties shows its shoot-out under the score */}
           {match.extraTime?.penalties && (
             <div className="mt-0.5 text-[11px] font-bold tabular-nums text-slate-300">
-              PK {match.extraTime.penalties.homePenGoals} - {match.extraTime.penalties.awayPenGoals}
+              승부차기 {match.extraTime.penalties.homePenGoals}:{match.extraTime.penalties.awayPenGoals}
             </div>
           )}
           <div
@@ -163,7 +164,7 @@ export function MatchReportPanel({
               <PlayerNameButton
                 onClick={() => onSelectPlayer(match.momPlayerId)}
                 className="font-bold text-amber-200"
-                title={`${match.momPlayerName} 세부 스탯 보기`}
+                title={`${match.momPlayerName} 기록 보기`}
               >
                 {momShortName}
               </PlayerNameButton>
@@ -190,7 +191,7 @@ export function MatchReportPanel({
             {away.name}
           </span>
           <span className="text-[10px] text-slate-500">
-            {match.awayFormation} · {TACTICS[match.awayTactic].shortName}
+            {formatFormationShort(match.awayFormation)} · {TACTICS[match.awayTactic].shortName}
           </span>
         </div>
       </div>
@@ -205,7 +206,7 @@ export function MatchReportPanel({
             >
               <span>{ev.headline}</span>
               <span className="rounded border border-emerald-400/45 bg-emerald-500/20 px-1.5 py-px text-[10px] text-emerald-200 whitespace-nowrap shrink-0">
-                OVR {ev.oldOvr} → {ev.newOvr} (+{ev.ovrDelta})
+                OVR +{ev.ovrDelta}
               </span>
             </div>
           ))}
@@ -216,7 +217,7 @@ export function MatchReportPanel({
       {match.spotlightOutcomeNote && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
           {match.spotlightBadge && (
-            <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+            <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
               {match.spotlightBadge}
             </span>
           )}
@@ -338,7 +339,7 @@ export function MatchReportPanel({
         <button
           type="button"
           onClick={() => setSubTab('timeline')}
-          className={`inline-flex min-h-8 items-center justify-center gap-1 rounded py-1.5 font-bold transition-colors duration-150 cursor-pointer ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1 rounded py-1.5 font-bold transition-colors duration-150 cursor-pointer ${
             subTab === 'timeline'
               ? 'bg-hover text-white shadow-[inset_0_-2px_0_var(--color-emerald-500)]'
               : 'text-slate-400 hover:text-slate-200'
@@ -349,7 +350,7 @@ export function MatchReportPanel({
         <button
           type="button"
           onClick={() => setSubTab('ratings')}
-          className={`inline-flex min-h-8 items-center justify-center gap-1 rounded py-1.5 font-bold transition-colors duration-150 cursor-pointer ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1 rounded py-1.5 font-bold transition-colors duration-150 cursor-pointer ${
             subTab === 'ratings'
               ? 'bg-hover text-white shadow-[inset_0_-2px_0_var(--color-emerald-500)]'
               : 'text-slate-400 hover:text-slate-200'
@@ -398,7 +399,7 @@ export function MatchReportPanel({
             <button
               type="button"
               onClick={() => setLogOpenFor(logOpen ? null : match.fixtureId)}
-              className="mt-1 inline-flex min-h-8 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
+              className="mt-1 inline-flex min-h-9 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
             >
               {logOpen ? '접기' : `더 보기 (+${timelineEvents.length - LOG_PREVIEW_COUNT})`}
             </button>
@@ -469,7 +470,7 @@ export function MatchReportPanel({
                 shortName={oppClub.shortName}
                 primaryColor={oppClub.primaryColor}
               />
-              상대 팀 TOP 6
+              상대 팀 평점 상위 6명
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               {oppRatings.map((r) => (

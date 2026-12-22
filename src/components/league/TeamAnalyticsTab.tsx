@@ -81,7 +81,7 @@ export function TeamAnalyticsTab({
           {t.competitionScope === 'combined' ? (
             <>
               <div className="text-[11px] text-slate-400">
-                전체 대회 전적 · 승률
+                모든 대회 승률
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display text-2xl font-bold text-amber-300">
@@ -98,13 +98,13 @@ export function TeamAnalyticsTab({
                 )}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
-                총 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
+                {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
               </div>
             </>
           ) : t.competitionScope === 'cup' || t.competitionScope === 'ucl' ? (
             <>
               <div className="text-[11px] text-slate-400">
-                대회 최종 성적 · 승률
+                대회 성적
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display text-2xl font-bold text-amber-300">
@@ -126,7 +126,7 @@ export function TeamAnalyticsTab({
           ) : (
             <>
               <div className="text-[11px] text-slate-400">
-                정규 리그 순위 · 리그 승점
+                리그 순위 · 승점
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display text-2xl font-bold text-amber-300">
@@ -169,7 +169,7 @@ export function TeamAnalyticsTab({
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4">
           <div className="text-[11px] text-slate-400">
-            누적 xG vs 실제 득점
+            xG와 실제 득점
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
             <span className="font-display text-2xl font-bold text-emerald-300">
@@ -191,7 +191,7 @@ export function TeamAnalyticsTab({
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4">
           <div className="text-[11px] text-slate-400">
-            누적 xGA vs 실제 실점
+            xGA와 실제 실점
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
             <span className="font-display text-2xl font-bold text-sky-300">
@@ -215,7 +215,7 @@ export function TeamAnalyticsTab({
       {/* Home/Away Splits + Averages + Streaks & Biggest Win */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 tabular-nums">
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
-          <div className="hud-title hud-title--mono text-xs">홈 vs 원정 성적</div>
+          <div className="hud-title hud-title--mono text-xs">홈 · 원정</div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2 text-xs whitespace-nowrap">
             <span className="font-semibold text-emerald-300">홈 ({t.homeRecord.played}경기)</span>
             <span className="font-bold text-white">
@@ -238,17 +238,17 @@ export function TeamAnalyticsTab({
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
           <div className="hud-title text-xs">
-            경기당 평균 지표
+            경기당 평균
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-md bg-canvas px-1 py-2.5">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">평균 점유율</div>
+              <div className="text-[10px] text-slate-500 whitespace-nowrap">점유율</div>
               <div className="font-display text-lg font-bold text-white">
                 {t.avgPossession.toFixed(1)}%
               </div>
             </div>
             <div className="rounded-md bg-canvas px-1 py-2.5">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">경기당 슈팅</div>
+              <div className="text-[10px] text-slate-500 whitespace-nowrap">슈팅</div>
               <div className="font-display text-lg font-bold text-white">
                 {t.avgShots.toFixed(1)}
               </div>
@@ -264,7 +264,7 @@ export function TeamAnalyticsTab({
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
           <div className="hud-title hud-title--gold text-xs">
-            연속 기록 &amp; 최다 점수차 승리
+            연속 기록
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
             <div className="rounded-md bg-canvas p-2">
@@ -281,7 +281,7 @@ export function TeamAnalyticsTab({
             </div>
           </div>
           <div className="rounded-md bg-canvas px-3 py-1.5 text-[11px] text-slate-300 flex items-center justify-between gap-2">
-            <span className="shrink-0 text-slate-500">최다 승차</span>
+            <span className="shrink-0 text-slate-500">가장 크게 이긴 경기</span>
             {t.biggestWin ? (
               <span className="min-w-0 truncate font-bold text-white">
                 {t.biggestWin.round}R {t.biggestWin.isHome ? 'vs' : '@'}{' '}
@@ -289,7 +289,7 @@ export function TeamAnalyticsTab({
                 {t.biggestWin.oppGoals})
               </span>
             ) : (
-              <span className="text-slate-500">승리 기록 없음</span>
+              <span className="text-slate-500">아직 없음</span>
             )}
           </div>
         </div>
@@ -300,7 +300,7 @@ export function TeamAnalyticsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="hud-title text-sm">
-              {clubName} 선수단 16명 시즌 세부 기록
+              {clubName} 선수 기록
             </h3>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
@@ -314,50 +314,50 @@ export function TeamAnalyticsTab({
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold text-slate-500">
                 <th className="py-2.5 px-3">선수</th>
-                <th className="py-2.5 px-2 text-center">주 출전 포지션</th>
+                <th className="py-2.5 px-2 text-center">뛴 자리</th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('apps')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'apps' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('apps')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'apps' ? 'text-white' : ''}`}>
                     출전(선발/교체)
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('mins')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mins' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('mins')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mins' ? 'text-white' : ''}`}>
                     출전시간
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('goals')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'goals' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('goals')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'goals' ? 'text-white' : ''}`}>
                     골
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('assists')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'assists' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('assists')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'assists' ? 'text-white' : ''}`}>
                     도움
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('ga')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'ga' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('ga')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'ga' ? 'text-white' : ''}`}>
                     G+A
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('xg')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'xg' ? 'text-white' : ''}`}>
-                    누적 xG
+                  <button type="button" onClick={() => setSortKey('xg')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'xg' ? 'text-white' : ''}`}>
+                    xG
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('cs')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'cs' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('cs')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'cs' ? 'text-white' : ''}`}>
                     CS
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('mom')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mom' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('mom')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'mom' ? 'text-white' : ''}`}>
                     MOM
                   </button>
                 </th>
                 <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
-                    평균 평점
+                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
+                    평점
                   </button>
                 </th>
               </tr>
@@ -388,7 +388,7 @@ export function TeamAnalyticsTab({
                           : null;
                         return eraMeta ? (
                           <span
-                            className={`rounded px-1 py-px text-[9px] font-black shrink-0 ${eraMeta.badgeClass}`}
+                            className={`rounded px-1 py-px text-[10px] font-black shrink-0 ${eraMeta.badgeClass}`}
                             title={eraMeta.fullLabel}
                           >
                             {eraMeta.shortLabel}
