@@ -7,7 +7,7 @@ export function MomNameRating({ name, rating }: { name: string; rating: number }
     <>
       <span className="font-bold">{base}</span>
       {tag && (
-        <span className="ml-1 inline-block rounded border border-current/30 px-1 align-[1px] text-[9.5px] font-black leading-[1.4] opacity-80">
+        <span className="ml-1 inline-block rounded border border-current/30 px-1 align-[1px] text-[10px] font-black leading-[1.4] opacity-80">
           {tag}
         </span>
       )}

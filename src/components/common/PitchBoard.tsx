@@ -2,7 +2,12 @@ import { Diamond, Flame, Info } from 'lucide-react';
 import { memo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
-import { ELITE_PAIR_MIN_OVR, getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
+import {
+  ELITE_PAIR_MIN_OVR,
+  getChemistryLinkDisplayLines,
+  TEAM_CHEMISTRY_NEUTRAL_SCORE,
+  TEAM_CHEMISTRY_ORG_BONUS_CAP,
+} from '../../engine/chemistryEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -148,6 +153,9 @@ const LINE_COLORS: Record<PitchChemistryLineType, string> = {
   style: '#f59e0b', // Vivid Gold: Complementary Playstyle Synergy
   elite: '#c084fc', // Vivid Violet: Elite Pair (86+ ↔ 86+)
 };
+
+const HOMEGROWN_BOND_TITLE =
+  '성골 유대(백금선): 성골 유스와 아카데미 동기, 베테랑 멘토(29세 이상 · OVR 86+), 감독 궁합이 함께 맞는 선수 사이에 이어집니다.';
 
 const NAME_SUFFIX_KEEP_FIRST = new Set([
   '주니오르',
@@ -458,7 +466,7 @@ export const PitchBoard = memo(function PitchBoard({
                   <div className="text-emerald-400">구단</div>
                   <div className="font-bold text-white">{chemistry.breakdown.club}선</div>
                 </div>
-                <div className="rounded bg-panel/90 py-1 px-1 border border-slate-200/20">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-slate-100">성골</div>
                   <div className="font-bold text-white">
                     {chemistry.breakdown.homegrown ?? 0}선
@@ -480,17 +488,21 @@ export const PitchBoard = memo(function PitchBoard({
               <ul className="space-y-1 text-[10.5px] text-slate-300 leading-relaxed">
                 <li>
                   • 총 <strong className="text-emerald-300">{totalChemLines}선</strong> → 팀 케미{' '}
-                  <strong className="text-white">{chemistry.total}</strong> (기본 보정{' '}
+                  <strong className="text-white">{chemistry.total}</strong> (
                   <strong className="text-emerald-300">
                     {formatSignedDelta1(chemistry.chemistryOvrBonus, '0.0')}
                   </strong>
-                  , 개별 시너지와 중복 차단 후 팀 조직력 최대 +0.8 추가)
+                  )
                 </li>
                 <li>
-                  • <strong className="text-slate-100">성골 유대(백금선)</strong>: 구단선급 핵심 케미 · 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 발동
+                  • 개인 시너지와 겹치는 몫을 빼고 팀 전력에 최대 +{TEAM_CHEMISTRY_ORG_BONUS_CAP}. 케미가{' '}
+                  {TEAM_CHEMISTRY_NEUTRAL_SCORE}점 아래면 그만큼 깎입니다.
                 </li>
                 <li>
-                  • 개인 보너스: 인접 <strong className="text-emerald-300">2/4/8선 → +1/+2/+3</strong> + 감독 궁합{' '}
+                  • <strong className="text-slate-100">성골 유대(백금선)</strong>: 성골 유스 옆에 아카데미 동기나 베테랑 멘토(29세 이상 · OVR 86+)가 서거나, 둘 다 감독 궁합이 맞으면 이어집니다.
+                </li>
+                <li>
+                  • 개인 보너스: 연결 <strong className="text-emerald-300">2/4/8선 → +1/+2/+3</strong> + 감독 궁합{' '}
                   <strong className="text-amber-300">★+1</strong> (개인 최대 +4)
                 </li>
               </ul>
@@ -534,9 +546,9 @@ export const PitchBoard = memo(function PitchBoard({
         <div className="sm:hidden h-[46px]" aria-hidden="true" />
       )}
       {selectedPlayer && selectedOvrBr && (
-        <div className="sm:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
+        <div className="sm:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
+            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[10px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
               선택
             </span>
             <span className="truncate font-bold text-slate-100">
@@ -569,7 +581,7 @@ export const PitchBoard = memo(function PitchBoard({
                 {selectedSlotSynergy && (
                   <div className="flex justify-between">
                     <span className="text-slate-400">
-                      인접 시너지 ({selectedSlotSynergy.lineCount ?? 0}선)
+                      연결 시너지 ({selectedSlotSynergy.lineCount ?? 0}선)
                     </span>
                     <span className="font-bold text-emerald-300">
                       +{selectedSlotSynergy.neighborBonus}
@@ -584,7 +596,7 @@ export const PitchBoard = memo(function PitchBoard({
                 )}
                 {selectedOvrBr.moraleBonus !== 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">사기 보정</span>
+                    <span className="text-slate-400">사기</span>
                     <span
                       className={`font-bold ${selectedOvrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-sky-300'}`}
                     >
@@ -596,7 +608,7 @@ export const PitchBoard = memo(function PitchBoard({
                 )}
                 {selectedOvrBr.injuryPenalty < 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">부상 / 회복기</span>
+                    <span className="text-slate-400">부상 · 회복</span>
                     <span className="font-bold text-rose-300">
                       {selectedOvrBr.isUnavailableInjured
                         ? '출전 불가'
@@ -604,8 +616,14 @@ export const PitchBoard = memo(function PitchBoard({
                     </span>
                   </div>
                 )}
+                {selectedOvrBr.fatiguePenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">피로</span>
+                    <span className="font-bold text-orange-300">{selectedOvrBr.fatiguePenalty}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-line pt-1 font-extrabold">
-                  <span className="text-slate-200">최종 실효 OVR</span>
+                  <span className="text-slate-200">실효 OVR</span>
                   <span className="text-white">{selectedOvrBr.finalEffectiveOvr}</span>
                 </div>
               </div>
@@ -614,7 +632,7 @@ export const PitchBoard = memo(function PitchBoard({
               <button
                 type="button"
                 onClick={() => onInspectPlayer(selectedPlayer, selectedSubPos)}
-                className="btn-ghost min-h-[32px] px-2 py-1 text-[10px] shrink-0 touch-manipulation"
+                className="btn-ghost min-h-9 px-2 py-1 text-[11px] shrink-0 touch-manipulation"
               >
                 <Info className="w-3 h-3" />
                 상세
@@ -1082,7 +1100,7 @@ export const PitchBoard = memo(function PitchBoard({
 
           const synTooltipText =
             slotSyn && slotSyn.reasons.length > 0
-              ? ` · 시너지 사유: ${slotSyn.reasons.join(', ')}`
+              ? ` · 시너지: ${slotSyn.reasons.join(', ')}`
               : '';
           const starterCond = player ? conditionByPlayerId?.[player.id] : undefined;
           const starterOvrBr = player
@@ -1140,8 +1158,8 @@ export const PitchBoard = memo(function PitchBoard({
               style={{ left: `${slotPos.x}%`, top: `${slotPos.y}%` }}
               title={
                 player && starterOvrBr
-                  ? `${formatPlayerRecordName(player)} (${formatMainPositions(player)}) · ${player.club}\n[${starterOvrBr.summaryLine}]${synTooltipText}${staminaPct !== null ? ` · 체력 ${staminaPct}%` : ''} (우클릭/ⓘ 상세)`
-                  : `${slot.label} 빈 슬롯`
+                  ? `${formatPlayerRecordName(player)} (${formatMainPositions(player)}) · ${player.club}\n[${starterOvrBr.summaryLine}]${synTooltipText}${staminaPct !== null ? ` · 체력 ${staminaPct}%` : ''}${onInspectPlayer ? '\n상세 정보: ⓘ 또는 우클릭' : ''}`
+                  : `${slot.label} 빈자리`
               }
               className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center select-none touch-manipulation ${
                 onSlotClick ? 'cursor-pointer' : 'cursor-default'
@@ -1158,7 +1176,7 @@ export const PitchBoard = memo(function PitchBoard({
                   isHighlightedInjury && player
                     ? 'bg-[#261117]/95 border-2 border-rose-500 ring-2 ring-rose-400/60'
                     : isPreview && player
-                      ? 'bg-[#0e221b]/95 border border-emerald-400 ring-2 ring-emerald-400/55'
+                      ? 'bg-emerald-950/95 border border-emerald-400 ring-2 ring-emerald-400/55'
                       : player
                         ? player.awakening
                           ? 'card-awakened-ember'
@@ -1166,11 +1184,11 @@ export const PitchBoard = memo(function PitchBoard({
                             ? 'card-premonition-aura'
                             : isLegend
                               ? (eraMeta?.cardClass ??
-                                'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.38)]')
+                                'bg-amber-950/95 border border-amber-400/90')
                               : isSuperstar
-                                ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
+                                ? 'bg-cyan-950/95 border border-cyan-400/85'
                                 : isWorldclass
-                                  ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
+                                  ? 'bg-sky-950/90 border border-sky-400/65'
                                   : staminaPct !== null && staminaPct < 40
                                     ? 'bg-[#221218]/95 border border-rose-500/70'
                                     : staminaPct !== null && staminaPct < 55
@@ -1219,21 +1237,21 @@ export const PitchBoard = memo(function PitchBoard({
                   <Flame className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 text-orange-400 drop-shadow" />
                 ) : player && premonitionIdSet.has(player.id) ? (
                   <span
-                    title="잠재력 꿈틀 — 결정적 활약 시 각성 발동"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7.5px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]"
+                    title="잠재력이 꿈틀댑니다. 큰 활약이 나오면 각성합니다."
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-violet-600 px-1 py-px text-[7.5px] font-black text-white shadow"
                   >
                     ⚡꿈틀
                   </span>
                 ) : player && focusedIdSet.has(player.id) ? (
                   <span
-                    title="감독 집중 육성 지정 선수"
+                    title="집중 육성 중"
                     className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
                   >
                     육성
                   </span>
                 ) : player && (adaptationMap[player.id] ?? 0) > 0 ? (
                   <span
-                    title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
+                    title={`팀 적응 중 (${adaptationMap[player.id]}경기 남음)`}
                     className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-sky-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
                   >
                     적응 {adaptationMap[player.id]}
@@ -1256,7 +1274,7 @@ export const PitchBoard = memo(function PitchBoard({
                     focusedIdSet.has(player.id) ||
                     Boolean(player.awakening)) && (
                     <span
-                      title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
+                      title={`팀 적응 중 (${adaptationMap[player.id]}경기 남음)`}
                       className="absolute -bottom-2 -left-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/50 px-1 py-px text-[8px] font-bold text-sky-200 shadow"
                     >
                       적응{adaptationMap[player.id]}
@@ -1265,7 +1283,7 @@ export const PitchBoard = memo(function PitchBoard({
 
                 {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
                   <span
-                    title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                    title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
                     className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[8px] font-black text-slate-950 shadow"
                   >
                     POTM
@@ -1274,7 +1292,7 @@ export const PitchBoard = memo(function PitchBoard({
 
                 {player?.isLoanedIn && !potmHotStreakById.has(player.id) && (
                   <span
-                    title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
+                    title={`6개월 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 팔 수 없음 · 시즌이 끝나면 복귀`}
                     className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[8px] font-black text-sky-200 shadow"
                   >
                     임대
@@ -1325,14 +1343,14 @@ export const PitchBoard = memo(function PitchBoard({
                                 <PixelStatusIcon
                                   variant="morale_high"
                                   size={11}
-                                  title={`사기 ${getMoraleLabel(cond!.morale)} (+2 OVR)`}
+                                  title={`사기 ${getMoraleLabel(cond!.morale)} (OVR +2)`}
                                 />
                               )}
                               {mTier === 'frozen' && (
                                 <PixelStatusIcon
                                   variant="morale_low"
                                   size={11}
-                                  title={`사기 ${getMoraleLabel(cond!.morale)} (-2 OVR)`}
+                                  title={`사기 ${getMoraleLabel(cond!.morale)} (OVR -2)`}
                                 />
                               )}
                             </div>
@@ -1387,7 +1405,7 @@ export const PitchBoard = memo(function PitchBoard({
                             {slotSyn && slotSyn.managerBonus > 0 && (
                               <span
                                 title={slotSyn.managerReason ?? '감독 궁합 (+1)'}
-                                className={`font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)] ${
+                                className={`font-bold text-amber-300 leading-none ${
                                   fitToView
                                     ? 'text-[8px]'
                                     : 'text-[8.5px] sm:text-[9px]'
@@ -1398,7 +1416,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {starterOvrBr.moraleBonus !== 0 && (
                               <span
-                                title={`사기 ${cond ? getMoraleLabel(cond.morale) : ''} (${starterOvrBr.moraleBonus > 0 ? `+${starterOvrBr.moraleBonus}` : starterOvrBr.moraleBonus} OVR)`}
+                                title={`사기 ${cond ? getMoraleLabel(cond.morale) : ''} (OVR ${starterOvrBr.moraleBonus > 0 ? `+${starterOvrBr.moraleBonus}` : starterOvrBr.moraleBonus})`}
                                 className={`rounded px-0.5 py-px font-bold leading-none ${
                                   fitToView
                                     ? 'text-[7px]'
@@ -1419,7 +1437,7 @@ export const PitchBoard = memo(function PitchBoard({
                                 title={
                                   cond?.injury
                                     ? getInjuryTooltip(cond.injury)
-                                    : `부상 페널티 ${starterOvrBr.injuryPenalty} OVR`
+                                    : `부상 (OVR ${starterOvrBr.injuryPenalty})`
                                 }
                                 className={`rounded bg-rose-950/85 border border-rose-400/40 px-0.5 py-px font-bold text-rose-200 leading-none ${
                                   fitToView
@@ -1475,7 +1493,7 @@ export const PitchBoard = memo(function PitchBoard({
                       {slot.label}
                     </span>
                     <span className="text-[8.5px] text-slate-400">
-                      {isActive ? '선택 중' : '빈 슬롯'}
+                      {isActive ? '선택 중' : '빈자리'}
                     </span>
                   </>
                 )}
@@ -1504,7 +1522,7 @@ export const PitchBoard = memo(function PitchBoard({
                     </span>
                     {roleDef && player && (
                       <span
-                        title={`개별 역할: ${roleDef.name}${onStarterRoleChipClick ? ' (클릭하여 변경)' : ''}`}
+                        title={`역할: ${roleDef.name}${onStarterRoleChipClick ? ' (누르면 바꾸기)' : ''}`}
                         onClick={
                           onStarterRoleChipClick
                             ? (e) => {
@@ -1526,7 +1544,7 @@ export const PitchBoard = memo(function PitchBoard({
                     )}
                     {isFocal && (
                       <span
-                        title={focalIsDefensive ? '수비 중심축 지정 선수' : '공격 중심축 지정 선수'}
+                        title={focalIsDefensive ? '수비 중심축' : '공격 중심축'}
                         className={`rounded border px-1 py-px text-[7px] sm:text-[7.5px] font-black whitespace-nowrap shadow-sm ${
                           focalIsDefensive
                             ? 'border-sky-400/65 bg-sky-950/95 text-sky-200'
@@ -1556,7 +1574,7 @@ export const PitchBoard = memo(function PitchBoard({
               구단
             </span>
             <span
-              title="성골 유대 (백금선): 성골 유스 + 아카데미 동기 / 감독 궁합 동조 / 베테랑 멘토(29세+ & OVR 86+)"
+              title={HOMEGROWN_BOND_TITLE}
               className="inline-flex items-center gap-1 text-slate-100 font-semibold whitespace-nowrap"
             >
               <span
@@ -1602,7 +1620,7 @@ export const PitchBoard = memo(function PitchBoard({
               const lc = focusedSyn.lineCount ?? 0;
               return (
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="text-[9.5px] font-semibold text-slate-200 tabular-nums">
+                  <span className="text-[10px] font-semibold text-slate-200 tabular-nums">
                     {formatPitchDisplayName(focusedP.name, true)} · {lc}선(
                     <span className="text-emerald-300">+{focusedSyn.neighborBonus}</span>)
                     {focusedSyn.managerBonus > 0 && (
@@ -1640,7 +1658,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             <div className="flex justify-between">
                               <span className="text-slate-400">
-                                인접 시너지 ({lc}선)
+                                연결 시너지 ({lc}선)
                               </span>
                               <span className="font-bold text-emerald-300">
                                 +{focusedSyn.neighborBonus}
@@ -1654,7 +1672,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {selectedOvrBr.moraleBonus !== 0 && (
                               <div className="flex justify-between">
-                                <span className="text-slate-400">사기 보정</span>
+                                <span className="text-slate-400">사기</span>
                                 <span
                                   className={`font-bold ${selectedOvrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-sky-300'}`}
                                 >
@@ -1666,7 +1684,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {selectedOvrBr.injuryPenalty < 0 && (
                               <div className="flex justify-between">
-                                <span className="text-slate-400">부상 / 회복기</span>
+                                <span className="text-slate-400">부상 · 회복</span>
                                 <span className="font-bold text-rose-300">
                                   {selectedOvrBr.isUnavailableInjured
                                     ? '출전 불가'
@@ -1674,8 +1692,16 @@ export const PitchBoard = memo(function PitchBoard({
                                 </span>
                               </div>
                             )}
+                            {selectedOvrBr.fatiguePenalty < 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">피로</span>
+                                <span className="font-bold text-orange-300">
+                                  {selectedOvrBr.fatiguePenalty}
+                                </span>
+                              </div>
+                            )}
                             <div className="flex justify-between border-t border-line pt-1 font-extrabold">
-                              <span className="text-sky-300">최종 실효 OVR</span>
+                              <span className="text-slate-200">실효 OVR</span>
                               <span className="text-white">
                                 {selectedOvrBr.finalEffectiveOvr}
                               </span>
@@ -1688,8 +1714,8 @@ export const PitchBoard = memo(function PitchBoard({
               );
             }
             return (
-              <span className="text-[9.5px] text-slate-500 tabular-nums">
-                2·4·8선 → +1·2·3{onInspectPlayer ? ' · ⓘ상세' : ''}
+              <span className="text-[10px] text-slate-500 tabular-nums">
+                2·4·8선 → +1·2·3{onInspectPlayer ? ' · ⓘ 상세' : ''}
               </span>
             );
           })()}
@@ -1698,7 +1724,7 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* 5-Pillar Active Line Count Strip (1 line = 1 pt) */}
       {showChemBreakdown && (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[9.5px]">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[10px]">
           <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-emerald-400/90">구단</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
@@ -1706,8 +1732,8 @@ export const PitchBoard = memo(function PitchBoard({
             </div>
           </div>
           <div
-            title="성골 유대 (백금선): 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ & OVR 86+)"
-            className="rounded-lg bg-canvas/60 border border-slate-200/15 py-1 px-1"
+            title={HOMEGROWN_BOND_TITLE}
+            className="rounded-lg bg-canvas/60 py-1 px-1"
           >
             <div className="text-slate-100">성골</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
@@ -1732,7 +1758,7 @@ export const PitchBoard = memo(function PitchBoard({
               {chemistry.breakdown.roleBalance}선
             </div>
           </div>
-          <div className="rounded-lg bg-emerald-950/40 border border-emerald-500/20 py-1 px-1">
+          <div className="rounded-lg bg-emerald-500/10 py-1 px-1">
             <div className="text-emerald-300">총 연결</div>
             <div className="font-display text-[11px] font-bold text-emerald-200 tabular-nums">
               {chemistry.breakdown.totalLines ??
@@ -1751,7 +1777,7 @@ export const PitchBoard = memo(function PitchBoard({
       {showBench && (
         <div className="rounded-lg border border-line bg-raised p-2">
           <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
-            <span className="font-bold text-slate-300">벤치 스쿼드</span>
+            <span className="font-bold text-slate-300">벤치</span>
             <span className="text-slate-500 tabular-nums">
               {/* v12.88 players already subbed off no longer count as available */}
               {bench.filter((p) => p && !disabledBenchIds?.has(p.id)).length} / {Math.max(5, bench.length)}
@@ -1835,7 +1861,7 @@ export const PitchBoard = memo(function PitchBoard({
                     isDisabledBench
                       ? 'bg-canvas/70 border border-line opacity-45 cursor-not-allowed'
                       : isPreview && player
-                        ? 'bg-emerald-950/90 border-2 border-emerald-300 ring-2 ring-emerald-400/75 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
+                        ? 'bg-emerald-950/90 border-2 border-emerald-300 ring-2 ring-emerald-400/75'
                         : player
                           ? player.awakening
                             ? 'card-awakened-ember'
@@ -1888,7 +1914,7 @@ export const PitchBoard = memo(function PitchBoard({
                       ★ 미션
                     </span>
                   ) : player && premonitionIdSet.has(player.id) ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]">
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-violet-600 px-1 py-px text-[7px] font-black text-white shadow">
                       ⚡꿈틀
                     </span>
                   ) : player && focusedIdSet.has(player.id) ? (
@@ -1923,7 +1949,7 @@ export const PitchBoard = memo(function PitchBoard({
 
                   {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
                     <span
-                      title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                      title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
                       className="absolute -bottom-1.5 -right-1 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[7px] font-black text-slate-950 shadow"
                     >
                       POTM
@@ -1974,8 +2000,8 @@ export const PitchBoard = memo(function PitchBoard({
                             </span>
                             {benchMgrSyn.bonus > 0 && (
                               <span
-                                title={benchMgrSyn.reason ?? '내 감독 궁합 (+1)'}
-                                className="text-[9px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                                title={benchMgrSyn.reason ?? '감독 궁합 (+1)'}
+                                className="text-[9px] font-bold text-amber-300 leading-none"
                               >
                                 ★
                               </span>
@@ -2060,7 +2086,7 @@ export const PitchBoard = memo(function PitchBoard({
                     })()
                   ) : (
                     <span className="mt-1 text-[10px] text-slate-500">
-                      {isActive ? '선택 중' : '대기'}
+                      {isActive ? '선택 중' : '빈자리'}
                     </span>
                   )}
                 </div>

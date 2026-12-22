@@ -16,7 +16,7 @@ export function ClubTag({
   isUserTeam = false,
   size = 'xs',
 }: ClubTagProps) {
-  const pad = size === 'sm' ? 'px-1.5 py-0.5 text-[10px]' : 'px-1.5 py-0.5 text-[9px]';
+  const pad = size === 'sm' ? 'px-1.5 py-0.5 text-[10px]' : 'px-1.5 py-0.5 text-[10px]';
   return (
     <span className="inline-flex items-center gap-1 shrink-0">
       <span
@@ -33,7 +33,7 @@ export function ClubTag({
         {shortName}
       </span>
       {isUserTeam && (
-        <span className="rounded bg-emerald-400 px-1 py-0.5 text-[8px] font-black leading-none text-slate-950">
+        <span className="rounded bg-emerald-400 px-1 py-0.5 text-[9px] font-black leading-none text-slate-950">
           MY
         </span>
       )}

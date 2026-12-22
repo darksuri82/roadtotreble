@@ -76,7 +76,7 @@ export function PlayerComparePanel({
   const [pickedId, setPickedId] = useState<string | null>(null);
   const other = ordered.find((p) => p.id === pickedId) ?? ordered[0] ?? null;
   if (!other) {
-    return <div className="rounded-lg border border-line bg-canvas p-3 text-[11px] text-slate-500">비교할 선수가 없습니다</div>;
+    return <div className="empty-state">비교할 선수가 없습니다.</div>;
   }
   const axes = player.position === 'GK' && other.position === 'GK' ? GK_AXES : OUTFIELD_AXES;
   const mine = axes.map((a) => a.read(player));
@@ -86,12 +86,12 @@ export function PlayerComparePanel({
   return (
     <div id="player-compare-panel" className="space-y-2.5">
       <label className="flex min-w-0 items-center gap-2 text-[11px]">
-        <span className="shrink-0 font-bold text-slate-400">비교 대상</span>
+        <span className="shrink-0 font-bold text-slate-400">비교할 선수</span>
         <select
           id="player-compare-select"
           value={other.id}
           onChange={(e) => setPickedId(e.target.value)}
-          className="min-w-0 flex-1 rounded-md border border-line-strong bg-panel px-2 py-1.5 text-[11px] font-semibold text-slate-100"
+          className="min-h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-panel px-2 py-1.5 text-[11px] font-semibold text-slate-100"
         >
           {ordered.map((p) => (
             <option key={p.id} value={p.id}>
@@ -102,7 +102,7 @@ export function PlayerComparePanel({
       </label>
 
       <div className="rounded-lg border border-line bg-canvas p-2.5">
-        <div className="mb-1 text-[10px] font-semibold text-slate-500">기본 OVR · 기본 능력치</div>
+        <div className="mb-1 text-[10px] font-semibold text-slate-500">기본 OVR · 능력치</div>
         <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] font-bold">
           <span className="inline-flex min-w-0 items-center gap-1 text-sky-200">
             <span className="h-2 w-2 shrink-0 rounded-sm bg-sky-400" />
@@ -182,7 +182,7 @@ export function PlayerComparePanel({
           className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md border border-sky-400/45 text-[12px] font-bold whitespace-nowrap text-sky-100 transition-[transform,background-color] duration-150 hover:bg-sky-500/10 active:scale-[0.99] cursor-pointer"
         >
           <ArrowLeftRight className="h-3.5 w-3.5" />
-          두 선수 위치 맞교환
+          두 선수 자리 바꾸기
         </button>
       )}
     </div>

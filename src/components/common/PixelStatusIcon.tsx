@@ -58,7 +58,7 @@ export function PixelStatusIcon({
         viewBox="0 0 16 16"
         shapeRendering="crispEdges"
         role="img"
-        aria-label={title ?? '사기 최상'}
+        aria-label={title ?? '사기 최고조'}
         className={`pixel-crisp inline-block shrink-0 align-middle ${className}`}
       >
         {title ? <title>{title}</title> : null}
@@ -97,7 +97,7 @@ export function PixelStatusIcon({
       viewBox="0 0 16 16"
       shapeRendering="crispEdges"
       role="img"
-      aria-label={title ?? '사기 저조'}
+      aria-label={title ?? '사기 바닥'}
       className={`pixel-crisp inline-block shrink-0 align-middle ${className}`}
     >
       {title ? <title>{title}</title> : null}

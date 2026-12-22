@@ -271,7 +271,7 @@ export function ProfileCustomizerModal({
         avatar,
       }),
     );
-    showTransientNotice('프리셋으로 저장되었습니다.');
+    showTransientNotice('프리셋에 저장했습니다.');
   };
 
   const handleDeletePreset = (id: string) => {
@@ -337,10 +337,10 @@ export function ProfileCustomizerModal({
               <button
                 type="button"
                 onClick={handleSaveAsPreset}
-                className="btn-ghost min-h-8 border-emerald-500/40 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
+                className="btn-ghost min-h-9 border-emerald-500/40 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
               >
                 <Save className="h-3 w-3 shrink-0" />
-                현재 설정 프리셋 저장
+                지금 모습 저장
               </button>
             </div>
 
@@ -368,6 +368,8 @@ export function ProfileCustomizerModal({
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
+                        // Enter on the delete button inside must delete, not load the preset
+                        if (e.target !== e.currentTarget) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           handleApplyPreset(preset);
@@ -412,8 +414,9 @@ export function ProfileCustomizerModal({
                           e.stopPropagation();
                           handleDeletePreset(preset.id);
                         }}
-                        className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer shrink-0"
+                        className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer shrink-0"
                         title="프리셋 삭제"
+                        aria-label={`${preset.name} 프리셋 삭제`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -423,7 +426,7 @@ export function ProfileCustomizerModal({
               </div>
             ) : (
               <div className="empty-state py-4">
-                저장된 프리셋이 없습니다. 커스텀 후 프리셋으로 보관할 수 있습니다.
+                저장된 프리셋이 없습니다. 꾸민 뒤 [지금 모습 저장]을 누르세요.
               </div>
             )}
           </div>
@@ -433,11 +436,11 @@ export function ProfileCustomizerModal({
             {/* Left: Manager Avatar & Name */}
             <div className="rounded-lg border border-line bg-canvas p-4 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="hud-title text-xs">감독 외형 &amp; 이름</div>
+                <div className="hud-title text-xs">감독 외형 · 이름</div>
                 <button
                   type="button"
                   onClick={handleRandomizeAvatar}
-                  className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
+                  className="btn-ghost min-h-9 px-2 py-1 text-[11px]"
                 >
                   <Shuffle className="h-3 w-3 text-emerald-400 shrink-0" />
                   랜덤 외형
@@ -482,7 +485,7 @@ export function ProfileCustomizerModal({
                       key={opt.id}
                       type="button"
                       onClick={() => handleGenderChange(opt.id)}
-                      className={`min-h-8 rounded-md border px-2.5 py-1.5 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-9 rounded-md border px-2.5 py-1.5 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         activeGender === opt.id
                           ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
                           : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -528,10 +531,10 @@ export function ProfileCustomizerModal({
                     헤어스타일 ({genderHairOptions.length}종)
                   </span>
                   {isBald && (
-                    <span className="font-bold text-amber-300">✨ 명장 광택</span>
+                    <span className="font-bold text-amber-300">명장 광택</span>
                   )}
                   {avatar.hairStyle === 'cap' && (
-                    <span className="font-bold text-sky-300">팀 컬러 연동</span>
+                    <span className="font-bold text-sky-300">팀 색을 따라갑니다</span>
                   )}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -623,12 +626,12 @@ export function ProfileCustomizerModal({
             {/* Right: Club Name & Jersey Customizer */}
             <div className="rounded-lg border border-line bg-canvas p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="hud-title hud-title--sky text-xs">구단명 &amp; 유니폼 디자인</div>
+                <div className="hud-title hud-title--sky text-xs">구단명 · 유니폼</div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleSwapJerseyColors}
-                    className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
+                    className="btn-ghost min-h-9 px-2 py-1 text-[11px]"
                   >
                     <ArrowLeftRight className="h-3 w-3 text-sky-400 shrink-0" />
                     색상 반전
@@ -636,7 +639,7 @@ export function ProfileCustomizerModal({
                   <button
                     type="button"
                     onClick={handleRandomizeJersey}
-                    className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
+                    className="btn-ghost min-h-9 px-2 py-1 text-[11px]"
                   >
                     <Shuffle className="h-3 w-3 text-sky-400 shrink-0" />
                     랜덤 유니폼
@@ -682,7 +685,7 @@ export function ProfileCustomizerModal({
                       htmlFor="profile-custom-club-short"
                       className="block text-[10px] font-bold text-slate-400 mb-0.5"
                     >
-                      구단 약칭 (2~4자)
+                      구단 약칭 (최대 4자)
                     </label>
                     <input
                       id="profile-custom-club-short"
@@ -731,12 +734,12 @@ export function ProfileCustomizerModal({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold text-slate-400">
-                    메인 컬러
+                    메인 색
                   </span>
                   <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
-                      aria-label="메인 컬러 직접 선택"
+                      aria-label="메인 색 직접 고르기"
                       value={
                         /^#[0-9a-fA-F]{6}$/.test(clubProfile.primaryColor)
                           ? clubProfile.primaryColor
@@ -758,7 +761,7 @@ export function ProfileCustomizerModal({
                     <button
                       key={hex}
                       type="button"
-                      aria-label={`메인 컬러 ${colorName(hex)}`}
+                      aria-label={`메인 색 ${colorName(hex)}`}
                       title={colorName(hex)}
                       onClick={() =>
                         setClubProfile((prev) => ({ ...prev, primaryColor: hex }))
@@ -779,12 +782,12 @@ export function ProfileCustomizerModal({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold text-slate-400">
-                    보조 컬러
+                    보조 색
                   </span>
                   <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
-                      aria-label="보조 컬러 직접 선택"
+                      aria-label="보조 색 직접 고르기"
                       value={
                         /^#[0-9a-fA-F]{6}$/.test(clubProfile.secondaryColor)
                           ? clubProfile.secondaryColor
@@ -806,7 +809,7 @@ export function ProfileCustomizerModal({
                     <button
                       key={hex}
                       type="button"
-                      aria-label={`보조 컬러 ${colorName(hex)}`}
+                      aria-label={`보조 색 ${colorName(hex)}`}
                       title={colorName(hex)}
                       onClick={() =>
                         setClubProfile((prev) => ({

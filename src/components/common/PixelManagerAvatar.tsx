@@ -38,7 +38,7 @@ export const SKIN_TONE_OPTIONS: {
   { id: 'light', label: '밝은 톤', base: '#fde4d2', shadow: '#e4b79c', highlight: '#fff4ec', blush: '#f6a5ab' },
   { id: 'peach', label: '내추럴', base: '#f8d0b0', shadow: '#d9a079', highlight: '#ffe5d0', blush: '#f09494' },
   { id: 'warm', label: '웜 톤', base: '#eab48a', shadow: '#c28559', highlight: '#f8cca7', blush: '#e0837e' },
-  { id: 'tan', label: '탠', base: '#c98a5e', shadow: '#9c6038', highlight: '#dda379', blush: '#c76e66' },
+  { id: 'tan', label: '구릿빛', base: '#c98a5e', shadow: '#9c6038', highlight: '#dda379', blush: '#c76e66' },
   { id: 'deep', label: '딥 톤', base: '#8d5636', shadow: '#63371e', highlight: '#a96f4b', blush: '#9e504a' },
 ];
 
@@ -105,25 +105,25 @@ export interface OutfitOption {
 
 export const MALE_OUTFIT_OPTIONS: OutfitOption[] = [
   { id: 'classic_suit', label: '클래식 블랙 수트', previewColor: '#1e2430', gender: 'male' },
-  { id: 'navy_coat', label: '네이비 코트 & 터틀넥', previewColor: '#1e3a5f', gender: 'male' },
+  { id: 'navy_coat', label: '네이비 코트 · 터틀넥', previewColor: '#1e3a5f', gender: 'male' },
   { id: 'team_tracksuit', label: '팀 컬러 트레이닝복', previewColor: '#10b981', gender: 'male', usesTeamColor: true },
   { id: 'casual_shirt', label: '캐주얼 셔츠', previewColor: '#e2e8f0', gender: 'male' },
   { id: 'puffer_jacket', label: '터치라인 패딩', previewColor: '#334155', gender: 'male' },
   { id: 'tuxedo', label: '갈라 턱시도', previewColor: '#151922', gender: 'male' },
-  { id: 'sweater_vest', label: '니트 베스트 & 셔츠', previewColor: '#5b2333', gender: 'male' },
+  { id: 'sweater_vest', label: '니트 베스트 · 셔츠', previewColor: '#5b2333', gender: 'male' },
   { id: 'leather_jacket', label: '블랙 레더 재킷', previewColor: '#1b1f28', gender: 'male' },
   { id: 'team_polo', label: '팀 컬러 폴로셔츠', previewColor: '#10b981', gender: 'male', usesTeamColor: true },
 ];
 
 export const FEMALE_OUTFIT_OPTIONS: OutfitOption[] = [
   { id: 'female_blazer', label: '테일러드 블레이저', previewColor: '#232938', gender: 'female' },
-  { id: 'female_trench', label: '트렌치코트 & 원피스', previewColor: '#c49a6c', gender: 'female' },
-  { id: 'female_tracksuit', label: '핏한 팀 트레이닝 셋업', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
-  { id: 'female_knit_skirt', label: '니트 & 스커트 코디', previewColor: '#f3e8d8', gender: 'female' },
-  { id: 'female_coat_scarf', label: '울 코트 & 머플러', previewColor: '#334155', gender: 'female' },
+  { id: 'female_trench', label: '트렌치코트 · 원피스', previewColor: '#c49a6c', gender: 'female' },
+  { id: 'female_tracksuit', label: '팀 컬러 트레이닝복', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
+  { id: 'female_knit_skirt', label: '니트 · 스커트', previewColor: '#f3e8d8', gender: 'female' },
+  { id: 'female_coat_scarf', label: '울 코트 · 머플러', previewColor: '#334155', gender: 'female' },
   { id: 'female_puffer', label: '터치라인 패딩', previewColor: '#475569', gender: 'female' },
-  { id: 'female_cardigan', label: '가디건 & 슬랙스', previewColor: '#9f5f7a', gender: 'female' },
-  { id: 'female_team_polo', label: '팀 컬러 폴로 & 스커트', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
+  { id: 'female_cardigan', label: '가디건 · 슬랙스', previewColor: '#9f5f7a', gender: 'female' },
+  { id: 'female_team_polo', label: '팀 컬러 폴로 · 스커트', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
 ];
 
 export const OUTFIT_OPTIONS: OutfitOption[] = [

@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import {
   evaluateManagerFitDetail,
   MANAGER_TRAITS,
@@ -99,14 +98,14 @@ export function ManagerTraitBadgeCard({
                     </span>
                   )}
                   {detail.totalOvrDelta > 0 && (
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/12 px-1 py-px text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/12 px-1 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
                       팀 OVR +{detail.totalOvrDelta.toFixed(1)}
                     </span>
                   )}
                 </>
               ) : (
                 <span className="font-semibold text-sky-300/95 truncate">
-                  팀 효과 인원 무관 · {detail.situationalRule?.shortTrigger}
+                  {detail.situationalRule?.shortTrigger}
                 </span>
               )}
             </div>
@@ -120,13 +119,7 @@ export function ManagerTraitBadgeCard({
                 : 'border-line-strong bg-panel text-slate-400'
             }`}
           >
-            <Sparkles className="w-2.5 h-2.5" />
-            {TACTICS[trait.synergyTactic].shortName}
-            {detail.effect.isTacticSynergyActive ? (
-              <span className="text-amber-300">★</span>
-            ) : (
-              ''
-            )}
+            궁합 전술 {TACTICS[trait.synergyTactic].shortName}
           </span>
         )}
       </div>
@@ -147,7 +140,7 @@ export function ManagerTraitBadgeCard({
                 {detail.matchedCount}/{detail.totalSlots}
               </span>
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel border border-line">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-canvas">
               <div
                 className="h-full rounded-full transition-[width]"
                 style={{
@@ -157,8 +150,8 @@ export function ManagerTraitBadgeCard({
               />
             </div>
             {isMax && (
-              <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1 py-px text-[8.5px] font-black text-emerald-300 whitespace-nowrap">
-                MAX
+              <span className="rounded bg-emerald-500/20 px-1 py-px text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                최대
               </span>
             )}
           </div>
@@ -192,7 +185,7 @@ export function ManagerTraitBadgeCard({
         <div className="flex flex-wrap items-center gap-1 text-[10px]">
           <span className="text-slate-400 font-semibold mr-0.5 whitespace-nowrap">
             <span className="text-amber-300 mr-0.5">★</span>
-            {isProgressive ? '궁합 조건:' : '개인 +1 조건:'}
+            {isProgressive ? '궁합 조건' : '+1 조건'}
           </span>
           {detail.criteriaLabels.map((label) => (
             <span

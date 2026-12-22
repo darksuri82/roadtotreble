@@ -85,15 +85,13 @@ const TIER_STYLES: Record<
   },
   superstar: {
     wrapper: 'card-superstar-glow',
-    badge:
-      'bg-gradient-to-r from-cyan-400 via-sky-200 to-cyan-400 text-slate-950 font-extrabold',
+    badge: 'bg-cyan-300 text-slate-950 font-extrabold',
     ovrText: 'text-cyan-200',
     posBadge: 'bg-cyan-500/20 text-cyan-200 border border-cyan-300/40',
   },
   legend: {
     wrapper: 'card-legend-glow',
-    badge:
-      'bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-500 text-slate-950 font-extrabold',
+    badge: 'bg-amber-400 text-slate-950 font-extrabold',
     ovrText: 'text-amber-300',
     posBadge: 'bg-amber-500/20 text-amber-200 border border-amber-400/40',
   },
@@ -190,7 +188,7 @@ export function PlayerCard({
                 </span>
                 {player.isLoanedIn && (
                   <span
-                    title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
+                    title={`6개월 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 팔 수 없음 · 시즌이 끝나면 복귀`}
                     className="rounded border border-sky-400/50 bg-sky-500/20 px-1 py-px text-[9px] font-black text-sky-200 leading-none shrink-0 whitespace-nowrap"
                   >
                     임대
@@ -218,14 +216,14 @@ export function PlayerCard({
                   <PixelStatusIcon
                     variant="morale_high"
                     size={13}
-                    title={`사기 ${getMoraleLabel(condition!.morale)} (+2 OVR)`}
+                    title={`사기 ${getMoraleLabel(condition!.morale)} (OVR +2)`}
                   />
                 )}
                 {moraleTier === 'frozen' && (
                   <PixelStatusIcon
                     variant="morale_low"
                     size={13}
-                    title={`사기 ${getMoraleLabel(condition!.morale)} (-2 OVR)`}
+                    title={`사기 ${getMoraleLabel(condition!.morale)} (OVR -2)`}
                   />
                 )}
                 {ovrBr.moraleBonus !== 0 && (
@@ -275,7 +273,7 @@ export function PlayerCard({
                 className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 border border-amber-400/45 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-200"
               >
                 <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
-                감독 시너지
+                감독 궁합
               </span>
             )}
             {hasPenalty && fit && (
@@ -401,7 +399,7 @@ export function PlayerCard({
             )}
             {mgrSynergy.isMatch && (
               <span
-                title={`감독 궁합 일치 (${mgrSynergy.reason}) · 개인 ★+1 OVR`}
+                title={mgrSynergy.reason}
                 className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-400/18 px-1 py-px text-[8.5px] font-extrabold text-amber-200 leading-none whitespace-nowrap"
               >
                 <Star className="w-2 h-2 fill-amber-300 text-amber-300 shrink-0" />
@@ -410,7 +408,7 @@ export function PlayerCard({
             )}
             {typeof expectedLinkCount === 'number' && expectedLinkCount > 0 && (
               <span
-                title={`현재 슬롯 배치 시 인접 연결 ${expectedLinkCount}선 (${expectedLinkCount >= 4 ? '시너지 +2' : expectedLinkCount >= 2 ? '시너지 +1' : '연결 1선'})`}
+                title={`이 자리에 놓으면 연결 ${expectedLinkCount}선${expectedLinkCount >= 8 ? ' (시너지 +3)' : expectedLinkCount >= 4 ? ' (시너지 +2)' : expectedLinkCount >= 2 ? ' (시너지 +1)' : ''}`}
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8.5px] font-extrabold leading-none tabular-nums ${
                   expectedLinkCount >= 2
                     ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
@@ -427,7 +425,7 @@ export function PlayerCard({
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8px] font-extrabold leading-none whitespace-nowrap ${
                   awakeningHint.level === 'high'
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
-                    : 'border-slate-600/70 bg-panel/85 text-rose-300/85'
+                    : 'border-line-strong bg-panel/85 text-rose-300/85'
                 }`}
               >
                 <Flame className="w-2 h-2 text-rose-300 shrink-0" />
@@ -485,13 +483,13 @@ export function PlayerCard({
                   e.stopPropagation();
                   onConfirmAction();
                 }}
-                className={`rounded px-2 py-0.5 text-[10px] font-extrabold transition-colors cursor-pointer shrink-0 ${
+                className={`-my-1.5 min-h-8 rounded px-2.5 text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
                   isLegend
                     ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 hover:bg-amber-300')
                     : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                 }`}
               >
-                확정 ✓
+                확정
               </button>
             )
           ) : (
@@ -631,14 +629,14 @@ export function PlayerCard({
             <PixelStatusIcon
               variant="morale_high"
               size={14}
-              title={`사기 ${getMoraleLabel(condition!.morale)} (+2 OVR)`}
+              title={`사기 ${getMoraleLabel(condition!.morale)} (OVR +2)`}
             />
           )}
           {moraleTier === 'frozen' && (
             <PixelStatusIcon
               variant="morale_low"
               size={14}
-              title={`사기 ${getMoraleLabel(condition!.morale)} (-2 OVR)`}
+              title={`사기 ${getMoraleLabel(condition!.morale)} (OVR -2)`}
             />
           )}
         </div>
@@ -669,7 +667,7 @@ export function PlayerCard({
             className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200"
           >
             <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
-            감독 시너지 +1
+            감독 궁합 +1
           </span>
         )}
         {awakeningHint && !isLegend && !isAwakened && (
@@ -678,7 +676,7 @@ export function PlayerCard({
             className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-extrabold ${
               awakeningHint.level === 'high'
                 ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
-                : 'border-slate-600/75 bg-panel/85 text-rose-300/85'
+                : 'border-line-strong bg-panel/85 text-rose-300/85'
             }`}
           >
             <Flame className="w-2.5 h-2.5 text-rose-300" />
@@ -747,12 +745,12 @@ export function PlayerCard({
                   : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
               }`}
             >
-              {actionLabel ?? '영입하기'} 확정 ✓
+              {actionLabel ?? '영입'} 확정
             </button>
           )
         ) : (
           <div className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/75 py-2 text-center text-xs font-semibold text-slate-400 group-hover:border-emerald-500/50 group-hover:text-emerald-200">
-            눌러서 피치에 임시 배치 · 프리뷰
+            누르면 피치에 미리 놓아 봅니다
           </div>
         )
       ) : (

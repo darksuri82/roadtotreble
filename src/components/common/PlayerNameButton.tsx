@@ -16,7 +16,7 @@ export function PlayerNameButton({
   onClick,
   children,
   className = '',
-  title = '선수 세부 스탯 보기',
+  title = '선수 기록 보기',
 }: PlayerNameButtonProps) {
   return (
     <button

@@ -230,7 +230,7 @@ export function DynastyHeroBannerSvg({
     <svg
       viewBox="0 0 280 116"
       role="img"
-      aria-label="3시즌 왕조(Dynasty) 쓰리핏 도전 도트 일러스트 — S1, S2, S3 계단식 황금 대좌와 3개의 빅이어, 황금 왕관, 구단 깃발 앞 감독"
+      aria-label="3시즌 왕조 도전 그림"
       shapeRendering="crispEdges"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >

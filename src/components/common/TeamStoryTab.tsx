@@ -145,7 +145,7 @@ export function TeamStoryTab({
 
       {story.highlights.length === 0 ? (
         <div className="empty-state">
-          {clubName ? `${clubName}의 ` : ''}주요 시즌 기록이 아직 집계되지 않았습니다.
+          {clubName ? `${clubName}의 ` : ''}시즌 장면이 아직 없습니다.
         </div>
       ) : (
         <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-line-strong">

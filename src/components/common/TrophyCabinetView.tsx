@@ -167,18 +167,16 @@ export function TrophyCabinetView({
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
             <div className="hud-title hud-title--gold text-xs sm:text-sm text-amber-100 truncate">
-              총 획득 트로피{' '}
+              트로피{' '}
               <span className="text-amber-300 tabular-nums">
                 {filteredItems.length}개
-              </span>{' '}
-              <span className="text-[11px] font-bold text-slate-300">
-                (메이저 <strong className="text-amber-200">{clubCount}</strong> · 개인상{' '}
-                <strong className="text-sky-300">{indCount}</strong>)
               </span>
             </div>
-            <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
-              {clubName} 명예의 전당 · 트로피를 누르면 수상 기록
-            </div>
+            {filteredItems.length > 0 && (
+              <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
+                트로피를 누르면 수상 기록이 나옵니다
+              </div>
+            )}
           </div>
         </div>
 
@@ -186,7 +184,7 @@ export function TrophyCabinetView({
           <button
             type="button"
             onClick={() => setSeasonFilter('all')}
-            className={`min-h-[28px] rounded-md px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
+            className={`min-h-9 rounded-md px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
               seasonFilter === 'all'
                 ? 'bg-amber-500/15 text-amber-200'
                 : 'text-slate-400 hover:text-amber-100'
@@ -201,13 +199,13 @@ export function TrophyCabinetView({
                 key={sn}
                 type="button"
                 onClick={() => setSeasonFilter(sn)}
-                className={`min-h-[28px] rounded-md px-2 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`min-h-9 rounded-md px-2 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
                   seasonFilter === sn
                     ? 'bg-amber-500/15 text-amber-200'
                     : 'text-slate-400 hover:text-amber-100'
                 }`}
               >
-                S{sn} ({cnt})
+                시즌 {sn} ({cnt})
               </button>
             );
           })}
@@ -286,10 +284,10 @@ export function TrophyCabinetView({
             <div className="flex items-center justify-between px-1">
               <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-amber-300">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                상단 선반 · 메이저 구단 트로피
+                우승 트로피
               </span>
               <span className="text-[10px] font-bold text-amber-200/75 tabular-nums">
-                메이저 {clubCount}개 진열
+                {clubCount}개
               </span>
             </div>
 
@@ -344,7 +342,7 @@ export function TrophyCabinetView({
                                   onClick={() => setSelectedItemId(item.id)}
                                   className={`group relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
                                     active
-                                      ? 'bg-amber-400/20 ring-2 ring-amber-300/85 shadow-lg shadow-amber-500/20'
+                                      ? 'bg-amber-400/20 ring-2 ring-amber-300/85'
                                       : 'hover:bg-amber-400/10'
                                   }`}
                                   title={`시즌 ${item.seasonNumber} · ${item.title}`}
@@ -356,7 +354,7 @@ export function TrophyCabinetView({
                                       animate={idx === earned.length - 1}
                                     />
                                   </div>
-                                  <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[9px] font-black text-amber-200 tabular-nums leading-tight">
+                                  <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[10px] font-black text-amber-200 tabular-nums leading-tight">
                                     S{item.seasonNumber}
                                   </span>
                                 </button>
@@ -364,8 +362,8 @@ export function TrophyCabinetView({
                             })}
                           </div>
                           {earned.length > 1 && (
-                            <span className="mt-0.5 rounded-md bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 tabular-nums shadow">
-                              ×{earned.length}
+                            <span className="mt-0.5 rounded-md bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums">
+                              {earned.length}회
                             </span>
                           )}
                         </div>
@@ -382,7 +380,7 @@ export function TrophyCabinetView({
                       <div
                         className={`mt-1.5 w-full rounded-md border px-1.5 py-1 text-center transition ${
                           isSelected
-                            ? 'border-amber-300 bg-gradient-to-b from-amber-500/30 to-amber-950/60 shadow-sm shadow-amber-500/25'
+                            ? 'border-amber-300 bg-amber-500/25'
                             : hasEarned
                               ? 'border-amber-500/55 bg-gradient-to-b from-[#2f2213] to-[#19120a]'
                               : 'border-line bg-canvas'
@@ -396,11 +394,11 @@ export function TrophyCabinetView({
                           {slot.label}
                         </div>
                         <div
-                          className={`text-[9px] font-bold truncate ${
+                          className={`text-[10px] font-bold truncate ${
                             hasEarned ? 'text-amber-300/90' : 'text-slate-600'
                           }`}
                         >
-                          {latest ? `시즌 ${latest.seasonNumber} 획득` : '미획득'}
+                          {latest ? `시즌 ${latest.seasonNumber}` : '없음'}
                         </div>
                       </div>
                     </div>
@@ -441,10 +439,10 @@ export function TrophyCabinetView({
             <div className="flex items-center justify-between px-1">
               <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-sky-300">
                 <Award className="w-3.5 h-3.5 text-sky-400" />
-                하단 선반 · 개인상 트로피 (우리 팀 배출)
+                우리 팀 개인상
               </span>
               <span className="text-[10px] font-bold text-sky-200/75 tabular-nums">
-                개인상 {indCount}개 진열
+                {indCount}개
               </span>
             </div>
 
@@ -489,7 +487,7 @@ export function TrophyCabinetView({
                               ? 'bg-amber-400/20 ring-2 ring-amber-300/80'
                               : 'hover:bg-amber-400/10'
                           }`}
-                          title={`${primary.title} — ${primary.recipientName}`}
+                          title={`${primary.title} · ${primary.recipientName}`}
                         >
                           <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.3)]">
                             <PixelTrophySvg
@@ -498,8 +496,8 @@ export function TrophyCabinetView({
                             />
                           </div>
                           {earned.length > 1 && (
-                            <span className="absolute -top-0.5 -right-0.5 rounded-md bg-amber-400 px-1 text-[8.5px] font-black text-slate-950 tabular-nums shadow">
-                              ×{earned.length}
+                            <span className="absolute -top-0.5 -right-0.5 rounded-md bg-amber-400 px-1 text-[10px] font-black text-slate-950 tabular-nums">
+                              {earned.length}회
                             </span>
                           )}
                         </button>
@@ -522,18 +520,18 @@ export function TrophyCabinetView({
                         }`}
                       >
                         <div
-                          className={`text-[9.5px] font-black truncate ${
+                          className={`text-[10px] font-black truncate ${
                             hasEarned ? 'text-amber-100' : 'text-slate-600'
                           }`}
                         >
                           {slot.label}
                         </div>
                         <div
-                          className={`text-[8.5px] font-bold truncate ${
+                          className={`text-[10px] font-bold truncate ${
                             hasEarned ? 'text-sky-200/90' : 'text-slate-600'
                           }`}
                         >
-                          {primary ? primary.recipientName : '미획득'}
+                          {primary ? primary.recipientName : '없음'}
                         </div>
                       </div>
                     </div>
@@ -603,7 +601,9 @@ export function TrophyCabinetView({
         </div>
       ) : (
         <div className="empty-state">
-          아직 진열된 트로피가 없습니다. 시즌 1·2·3을 진행하며 우승과 개인상으로 보관함을 채워 보세요!
+          {seasonFilter === 'all'
+            ? '아직 트로피가 없습니다. 우승하거나 개인상을 받으면 이곳에 놓입니다.'
+            : `시즌 ${seasonFilter}에는 트로피가 없습니다.`}
         </div>
       )}
     </div>
@@ -646,14 +646,7 @@ export function TrophyCabinetModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">
-              구단 트로피 보관함
-            </h2>
-            <span className="hud-chip shrink-0 border-amber-400/40 bg-amber-500/15 text-amber-200">
-              {items.length}개 보유
-            </span>
-          </div>
+          <h2 className="modal-title modal-title--gold min-w-0 truncate">구단 트로피 보관함</h2>
           <button
             type="button"
             onClick={onClose}
