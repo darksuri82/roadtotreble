@@ -84,7 +84,7 @@ export function UclLeaguePhaseStandingsModal({
         {/* Header */}
         <div className="modal-header shrink-0 border-b-sky-500/30 bg-ucl sm:px-5">
           <div className="min-w-0">
-            <h2 className="modal-title modal-title--sky truncate">
+            <h2 className="modal-title modal-title--sky">
               챔피언스리그 리그 페이즈 순위
             </h2>
             <p className="mt-0.5 pl-2.5 text-[11px] text-sky-300/80 tabular-nums whitespace-nowrap">
@@ -138,7 +138,7 @@ export function UclLeaguePhaseStandingsModal({
                     <strong className="text-sky-300">{userRank}위 / 36팀</strong> ·{' '}
                     {userRow.played}전 {userRow.won}승 {userRow.drawn}무{' '}
                     {userRow.lost}패 · 승점{' '}
-                    <strong className="text-white">{userRow.points}점</strong> (득실{' '}
+                    <strong className="text-white">{userRow.points}점</strong> (득실{'\u00A0'}
                     {userRow.goalDifference >= 0
                       ? `+${userRow.goalDifference}`
                       : userRow.goalDifference}
@@ -220,7 +220,7 @@ export function UclLeaguePhaseStandingsModal({
                         <td className="py-1.5 px-2">
                           <div className="flex min-w-0 items-center gap-2">
                             <span
-                              className="h-2 w-2 rounded-full shrink-0"
+                              className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                               style={{ backgroundColor: row.primaryColor }}
                             />
                             <span className="min-w-0 break-keep leading-tight">

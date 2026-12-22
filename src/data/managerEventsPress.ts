@@ -2313,7 +2313,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "quote": "\"여기서 골키퍼가 한 발만 나와 주면 됩니다. 내일 그거 하나 연습합니다.\"",
         "successEffect": {
           "targetMoraleDelta": 1,
-          "reactionText": "골키퍼가 휴대폰으로 그 화면을 찍어 옵니다. \"여기까지 나가면 됩니까?\""
+          "reactionText": "골키퍼가 그 장면을 종이에 그려 옵니다. \"여기까지 나가면 됩니까?\""
         }
       }
     ]

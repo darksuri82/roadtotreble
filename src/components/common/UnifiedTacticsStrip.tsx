@@ -44,6 +44,20 @@ export function UnifiedTacticsStrip({
           >
             완성도 {p.tacticalFit}%
           </span>
+          <button
+            type="button"
+            onClick={() => setHelpOpen((prev) => !prev)}
+            aria-label="전술 지표 안내 열기"
+            aria-expanded={helpOpen}
+            title="완성도와 구역 우열 안내"
+            className={`hit-40 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
+              helpOpen
+                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -66,20 +80,6 @@ export function UnifiedTacticsStrip({
               </span>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setHelpOpen((prev) => !prev)}
-            aria-label="전술 지표 안내 열기"
-            aria-expanded={helpOpen}
-            title="완성도와 구역 우열 안내"
-            className={`hit-40 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
-              helpOpen
-                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export function UnifiedTacticsStrip({
               지금 포메이션과 선발로 이 전술을 얼마나 잘 해내는지 보여 줍니다. 비중은 포메이션 35%,
               선발 45%, 감독 궁합 20%입니다. 전술 버튼 아래 숫자는 그 전술을 골랐을 때의 완성도입니다.
             </div>
-            <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
+            <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
               {matchup.zones.map((z) => {
                 const arrow =
                   z.status === 'up' ? '▲' : z.status === 'down' ? '▼' : '▬';
@@ -124,9 +124,9 @@ export function UnifiedTacticsStrip({
                 return (
                   <div
                     key={`help-${z.id}`}
-                    className="flex items-center justify-between gap-1.5 text-[10px]"
+                    className="text-[11px]"
                   >
-                    <span className="truncate">
+                    <span className="block">
                       <span className={`font-extrabold ${statusColor}`}>
                         {z.shortLabel} {arrow}
                       </span>{' '}
@@ -134,8 +134,12 @@ export function UnifiedTacticsStrip({
                         {ZONE_ROLE_DESC[z.id]}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">
-                      {z.detail}
+                    <span className="flex flex-wrap gap-x-2.5 text-slate-400 tabular-nums">
+                      {z.detail.split(' · ').map((part) => (
+                        <span key={part} className="whitespace-nowrap">
+                          {part}
+                        </span>
+                      ))}
                     </span>
                   </div>
                 );

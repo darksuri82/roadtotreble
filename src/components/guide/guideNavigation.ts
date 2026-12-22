@@ -24,7 +24,7 @@ export const GUIDE_TAB_SECTIONS: Record<GuideTabId, { id: string; label: string 
     { id: 'guide-budget-tier', label: '구단 체급' },
     { id: 'guide-budget-business', label: '핸드폰·구단 업무' },
     { id: 'guide-budget-draft', label: '룰렛 드래프트' },
-    { id: 'guide-budget-cost', label: '선수 몸값·클래식' },
+    { id: 'guide-budget-cost', label: '드래프트 몸값·시장가' },
     { id: 'guide-budget-ffp', label: 'FFP 1·2단계' },
     { id: 'guide-budget-cash', label: '이적 자금' },
   ],

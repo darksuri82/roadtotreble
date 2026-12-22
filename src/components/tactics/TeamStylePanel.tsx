@@ -536,7 +536,7 @@ export function TeamStylePanel({
                               disabled={locked}
                               title={`${meta.name} · ${label}${isPreset ? ' (기본)' : ''}`}
                               onClick={() => onSetAxis(axis, lv)}
-                              className={`relative flex h-9 min-w-0 items-center justify-center rounded-md border px-1 text-[11px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                              className={`relative flex h-9 min-w-0 items-center justify-center rounded-md border px-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
                                 selected
                                   ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
                                   : 'border-line bg-canvas text-slate-500 hover:border-line-strong hover:text-slate-300'

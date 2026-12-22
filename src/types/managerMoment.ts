@@ -67,6 +67,8 @@ export interface ManagerMomentContext {
   unbeatenStreak: number;
   next: NextFixtureContext | null;
   isStoryMode: boolean;
+  /** the last season of the career: no summer, no offseason settlement and no next season follow it */
+  isLastSeason?: boolean;
 }
 
 export interface EligibleManagerEvent {

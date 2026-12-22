@@ -12,7 +12,8 @@ export function SaveStatusToast({ open, onDismiss }: SaveStatusToastProps) {
   const [exported, setExported] = useState(false);
   if (!open) return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 left-1/2 z-[76] w-full max-w-md -translate-x-1/2 px-3">
+    // phones: above the fixed 경기 진행 · 스킵 bar (it stays until dismissed)
+    <div className="pointer-events-none fixed bottom-4 left-1/2 z-[76] w-full max-w-md -translate-x-1/2 px-3 max-sm:bottom-20">
       <div
         role="alert"
         className="pointer-events-auto flex items-center gap-2.5 rounded-lg border border-amber-400/50 bg-raised px-3.5 py-2.5 shadow-xl"

@@ -254,7 +254,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               <span className={`font-mono font-bold ${rankCls}`}>{idx + 1}</span>
               <span className="flex items-center gap-1 min-w-0">
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/30"
                   style={{ backgroundColor: r.primaryColor }}
                 />
                 <span

@@ -531,7 +531,7 @@ describe('modes-25: a club does not hesitate over its own offer', () => {
         ...tie, aggHomeBefore: 2, aggAwayBefore: 2,
         penalties: { homePenGoals: 4, awayPenGoals: 3, winnerTeamId: 'b', kicks: [] },
       }),
-    ).toBe('연장전 종료 (BVB 1 - 1 FUD, 합산 3-3)! 승부차기(4-3)까지 갑니다!');
+    ).toBe('연장전 종료 (BVB 1 - 1 FUD, 합산 3-3). 승부차기 4-3으로 BVB 진출');
   });
 
   it('the result chip of a second leg follows the tie', () => {

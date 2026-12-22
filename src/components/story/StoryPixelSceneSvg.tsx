@@ -551,7 +551,7 @@ export function StoryPixelSceneSvg({
               className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10.5px] font-bold text-slate-100 whitespace-nowrap"
             >
               <span
-                className="h-2 w-2 rounded-xs shrink-0"
+                className="h-2 w-2 rounded-xs shrink-0 ring-1 ring-white/30"
                 style={{
                   backgroundColor: char.player?.position === 'GK' ? resolveGkPrimaryColor(clubPrimary) : clubPrimary,
                 }}

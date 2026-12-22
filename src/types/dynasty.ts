@@ -412,6 +412,8 @@ export interface OffseasonWizardState {
   buyoutTargets?: RelegationBuyoutTarget[];
   /** v12.91.0: the players the late-season news said would be sold cheaply this summer, at the discount it named */
   summerBargains?: SummerBargainListing[];
+  /** v12.91.0: winter loans that ended this summer, told once in step 1 */
+  loanReturns?: Array<{ playerId: string; playerName: string; clubName: string }>;
   summerAttemptedPlayerIds: string[];
   summerSignedPlayerIds: string[];
   summerLastMessage: string | null;
@@ -853,6 +855,10 @@ export interface SeasonNewsFeedState {
   usedTemplateIds?: string[];
   /** v11.5.0: Transfer / rival-move news keys already published this season (never re-published) */
   publishedTransferNewsKeys?: string[];
+  /** v12.91.0: every other once-a-season story and post already told (hashed topic keys, capped) */
+  toldStoryKeys?: string[];
+  /** v12.91.0: fixed article lines by last use, oldest first (`slot.index`, capped) */
+  recentLineKeys?: string[];
 }
 
 export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';

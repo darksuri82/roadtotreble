@@ -32,6 +32,7 @@ import type { Club } from '../../types/league';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
 import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
+import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import {
   PITCH_CARD_CLASS,
@@ -212,6 +213,7 @@ export function OpponentPitchView({
       .sort((a, b) => b.effectiveOvr - a.effectiveOvr || b.player.ovr - a.player.ovr)
       .slice(0, 3);
   }, [lineup, config.slots, oppChemistry.slotSynergies, oppManager.traitId]);
+  const cardName = squadCardNames(lineup.map((p) => p?.name));
 
   return (
     <div className="space-y-1.5">
@@ -589,10 +591,10 @@ export function OpponentPitchView({
                       title={synTooltip ?? `${player.name} 기록 보기`}
                       className="w-full text-center! pointer-coarse:-my-[11px]! pointer-coarse:py-[11px]!"
                     >
-                      <PitchCardName name={player.name} />
+                      <PitchCardName name={player.name} label={cardName(player.name)} />
                     </PlayerNameButton>
                   ) : (
-                    <PitchCardName name={player.name} />
+                    <PitchCardName name={player.name} label={cardName(player.name)} />
                   )
                 ) : (
                   <span className="text-[11px] leading-[14px] text-slate-500">미정</span>

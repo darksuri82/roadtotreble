@@ -507,7 +507,7 @@ export function buildMatchdayRoomMap(
 
   const stadiumBannerTitle =
     venueTheme === 'neutral_final'
-      ? `${opts.competitionLabel ?? '결승전'} · 중립 구장`
+      ? `${[opts.competitionLabel, '결승'].filter(Boolean).join(' ')} · 중립 구장`
       : venueTheme === 'away'
         ? `${opts.opponentClub.name} 원정 터널`
         : `${opts.userClub.name} 홈 터널`;

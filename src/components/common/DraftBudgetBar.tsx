@@ -21,6 +21,7 @@ import {
 import type { ClubTier } from '../../types/clubBusiness';
 import type { Player } from '../../types/player';
 import { InfoHelpButton } from './InfoHelpButton';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 interface DraftBudgetBarProps {
   /** Currently drafted squad players (starters + bench, nulls ignored) */
@@ -150,7 +151,7 @@ export function DraftBudgetBar({
                   : 'border-sky-400/45 bg-sky-500/12 text-sky-200'
               }`}
             >
-              {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
+              {previewPlayer.name} {formatSignedEuroM(previewCost)} → €{projected.spentM}M
               {projected.ffpTier >= 1 ? ' (초과)' : ''}
             </span>
           )}

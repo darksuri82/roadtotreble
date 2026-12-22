@@ -76,7 +76,7 @@ import {
 import { roleTradeoffLine } from './playerRoleGuideData';
 import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
 import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import { RolePickerModal } from './RolePickerModal';
 
 export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'subs' | 'matchup';
@@ -99,6 +99,8 @@ export interface PlayerTacticsPanelProps {
   starters: readonly (Player | null)[];
   /** Optional bench list (used at halftime so subbed-out role/focal holders remain visible and clearable) */
   bench?: readonly (Player | null)[];
+  /** Bench on the pitch beside this panel, so a shared family name reads the same in both places */
+  pitchBench?: readonly (Player | null)[];
   formation: FormationId;
   activeTactic: TacticId;
   managerTraitId: ManagerTraitId | null;
@@ -164,6 +166,7 @@ export function PlayerTacticsPanel({
   playerTactics: rawConfig,
   starters,
   bench = [],
+  pitchBench = bench,
   formation,
   activeTactic,
   managerTraitId,
@@ -228,6 +231,9 @@ export function PlayerTacticsPanel({
     }
     return map;
   }, [outfieldList]);
+
+  const squadNames = [...starters, ...pitchBench].map((p) => p?.name);
+  const cardName = squadCardNames(squadNames);
 
   // v12.41.0: individual roles also cover the starting GK (GK roles only), listed first.
   const roleEligibleList = useMemo<OutfieldSlotInfo[]>(() => {
@@ -771,7 +777,7 @@ export function PlayerTacticsPanel({
                         {item.slotLabel}
                       </span>
                       <span title={item.player.name}>
-                        {playerFamilyName(item.player.name)}
+                        {cardName(item.player.name)}
                       </span>
                       {roleDef && (
                         <span className="text-[11px] font-black opacity-95">
@@ -1211,7 +1217,7 @@ export function PlayerTacticsPanel({
                             {item.slotLabel}
                           </span>
                           <span className="truncate font-bold" title={item.player.name}>
-                            {playerFamilyName(item.player.name)}
+                            {cardName(item.player.name)}
                           </span>
                         </div>
                         <span
@@ -1343,7 +1349,7 @@ export function PlayerTacticsPanel({
                                 #{rankIdx + 1}
                               </span>
                               <span className="truncate text-[11px] font-bold">
-                                <ResponsivePlayerName name={cand.player.name} />
+                                <ResponsivePlayerName name={cand.player.name} squad={squadNames} />
                               </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0 tabular-nums">
@@ -1385,7 +1391,7 @@ export function PlayerTacticsPanel({
                               }`}
                             >
                               <span className="truncate font-semibold" title={cand.player.name}>
-                                {playerFamilyName(cand.player.name)}
+                                {cardName(cand.player.name)}
                               </span>
                               <span
                                 title={SET_PIECE_SCORE_BASIS[meta.kind]}
@@ -1544,7 +1550,7 @@ export function PlayerTacticsPanel({
                         {item.slotLabel}
                       </span>
                       <span className="min-w-0 break-keep text-[11px] font-bold leading-tight" title={item.player.name}>
-                        {playerFamilyName(item.player.name)}
+                        {cardName(item.player.name)}
                       </span>
                       {isFocused && (
                         <span className="shrink-0 rounded bg-teal-500/20 px-1 text-[11px] font-bold text-teal-200">
@@ -1595,7 +1601,7 @@ export function PlayerTacticsPanel({
                   </span>
                 </div>
                 <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
-                  {oppManager.name} (OVR {oppManager.ovr})
+                  {oppManager.name} (감독 OVR {oppManager.ovr})
                 </span>
               </div>
 

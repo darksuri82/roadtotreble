@@ -93,7 +93,7 @@ export function ManagerTraitBadgeCard({
               {isProgressive ? (
                 <>
                   {detail.effect.compactSummary && (
-                    <span className="font-semibold text-emerald-300/95 truncate">
+                    <span className="break-keep font-semibold text-emerald-300/95">
                       {detail.effect.compactSummary}
                     </span>
                   )}

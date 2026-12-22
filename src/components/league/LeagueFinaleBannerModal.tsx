@@ -144,10 +144,10 @@ export function LeagueFinaleBannerModal({
         <div className="space-y-1">
           <div className="flex min-w-0 items-center justify-center gap-2 text-xs font-bold text-slate-300">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/30"
               style={{ backgroundColor: userClub.primaryColor }}
             />
-            <span className="min-w-0 truncate">{userClub.name}</span>
+            <span className="min-w-0 break-keep">{userClub.name}</span>
           </div>
 
           <h2
@@ -185,7 +185,7 @@ export function LeagueFinaleBannerModal({
         </div>
 
         {/* 4-Column Pure Regular League Summary Strip (Rank / Record / Points / GD) */}
-        <div className="stagger-in mt-5 grid grid-cols-4 divide-x divide-line rounded-lg border border-line bg-canvas py-3 text-center tabular-nums">
+        <div className="stagger-in mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)_minmax(0,1.15fr)] divide-x divide-line rounded-lg border border-line bg-canvas py-3 text-center tabular-nums sm:grid-cols-[minmax(0,1fr)_minmax(max-content,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">최종 순위</div>
             <div
@@ -204,7 +204,8 @@ export function LeagueFinaleBannerModal({
             <div className="text-[10px] text-slate-500">{totalTeams}팀 중</div>
           </div>
 
-          <div>
+          {/* two-digit wins, draws and losses are common over 38 rounds: this column is as wide as its text */}
+          <div className="px-1.5">
             <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">전적</div>
             <div className="mt-0.5 whitespace-nowrap font-display text-[13px] sm:text-lg font-extrabold leading-7 text-white">
               {userStanding.won}승 {userStanding.drawn}무 {userStanding.lost}패

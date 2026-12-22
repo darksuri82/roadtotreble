@@ -885,6 +885,12 @@ export interface UnifiedTacticalMatchup {
   oppRoleMatchup?: PlayerRoleMatchupReport | null;
 }
 
+/** The two tactics' own edge in a zone, when there is one (it counts in the verdict beside the ratings). */
+function clashText(edge: number): string {
+  const rounded = Math.round(edge * 10) / 10;
+  return rounded === 0 ? '' : ` · 전술 상성 ${rounded > 0 ? '+' : ''}${rounded}`;
+}
+
 function zoneStatus(delta: number): 'up' | 'even' | 'down' {
   if (delta >= 4.5) return 'up';
   if (delta <= -4.5) return 'down';
@@ -970,7 +976,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '중원',
       delta: Math.round(midDeltaRaw * 10) / 10,
       status: zoneStatus(midDeltaRaw),
-      detail: `내 팀 중원 장악 ${my.midfieldControl} vs 상대 ${opp.midfieldControl}`,
+      detail: `내 팀 중원 장악 ${my.midfieldControl} : 상대 ${opp.midfieldControl}`,
     },
     {
       id: 'flanks',
@@ -978,7 +984,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '측면',
       delta: Math.round(flankDeltaRaw * 10) / 10,
       status: zoneStatus(flankDeltaRaw),
-      detail: `측면 공략(${my.flankAttack}) vs 상대 커버(${opp.flankDefense})`,
+      detail: `내 팀 공략 ${my.flankAttack} : 상대 커버 ${opp.flankDefense} · 상대 공략 ${opp.flankAttack} : 내 팀 커버 ${my.flankDefense}${clashText(clashFlanks)}`,
     },
     {
       id: 'transition',
@@ -986,7 +992,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '전환',
       delta: Math.round(transitionDeltaRaw * 10) / 10,
       status: zoneStatus(transitionDeltaRaw),
-      detail: `내 팀 역습(${my.transitionThreat})→상대 라인(${opp.highLineExposure})`,
+      detail: `내 팀 역습 ${my.transitionThreat} → 상대 라인 ${opp.highLineExposure} · 상대 역습 ${opp.transitionThreat} → 내 팀 라인 ${my.highLineExposure}${clashText(clashTransition)}`,
     },
     {
       id: 'box',
@@ -994,7 +1000,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '박스',
       delta: Math.round(boxDeltaRaw * 10) / 10,
       status: zoneStatus(boxDeltaRaw),
-      detail: `박스 화력(${my.boxPresence}) vs 상대 밀집(${opp.boxCompactness})`,
+      detail: `내 팀 화력 ${my.boxPresence} : 상대 밀집 ${opp.boxCompactness} · 상대 화력 ${opp.boxPresence} : 내 팀 밀집 ${my.boxCompactness}`,
     },
     {
       id: 'pressing',
@@ -1002,7 +1008,7 @@ export function evaluateUnifiedTacticalMatchup(
       shortLabel: '압박',
       delta: Math.round(pressDeltaRaw * 10) / 10,
       status: zoneStatus(pressDeltaRaw),
-      detail: `전방 압박(${my.pressIntensity}) vs 상대 탈압박(${opp.pressResistance})`,
+      detail: `내 팀 압박 ${my.pressIntensity} : 상대 탈압박 ${opp.pressResistance} · 상대 압박 ${opp.pressIntensity} : 내 팀 탈압박 ${my.pressResistance}${clashText(clash.press)}`,
     },
   ];
 

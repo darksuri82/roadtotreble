@@ -119,7 +119,7 @@ export function AwakeningPremonitionModal({
                   {stageLabel}
                 </span>
               </div>
-              <h3 className="modal-title modal-title--mono mt-1.5 truncate text-base sm:text-lg">
+              <h3 className="modal-title modal-title--mono mt-1.5 text-base sm:text-lg">
                 {alert.playerName}
               </h3>
             </div>

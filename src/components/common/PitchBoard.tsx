@@ -66,7 +66,7 @@ import {
 } from './PitchCard';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import { StaffCoachBadge } from './StaffCoachBadge';
 
 export interface SlotRef {
@@ -223,6 +223,7 @@ export const PitchBoard = memo(function PitchBoard({
   headerRight,
 }: PitchBoardProps) {
   const { state: gameState } = useGame();
+  const cardName = squadCardNames([...starters, ...bench].map((p) => p?.name));
   const conditionByPlayerId = isolateFromGameContext
     ? conditionProp
     : (conditionProp ?? gameState.season?.playerConditions);
@@ -433,9 +434,9 @@ export const PitchBoard = memo(function PitchBoard({
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
       {!hideTopHeader && (
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
           {headerLabel && (
-            <span className="truncate font-bold text-slate-200">
+            <span className="break-keep font-bold text-slate-200">
               {headerLabel}
             </span>
           )}
@@ -510,7 +511,7 @@ export const PitchBoard = memo(function PitchBoard({
         (showStaffCoachBadge && effectiveStaffCoachId)) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {managerTraitId && showManagerFitStrip && (
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 grow basis-60">
               <ManagerFitBadge
                 traitId={managerTraitId}
                 starters={starters}
@@ -1041,6 +1042,8 @@ export const PitchBoard = memo(function PitchBoard({
                 handleSlotActivate('starter', slot.index);
               }}
               onKeyDown={(e) => {
+                // keys pressed on a button inside the card (ⓘ, role chip) belong to that button
+                if (e.target !== e.currentTarget) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   handleSlotActivate('starter', slot.index);
@@ -1280,26 +1283,34 @@ export const PitchBoard = memo(function PitchBoard({
                         size="xs"
                       />
                     </PitchCardScore>
-                    <PitchCardName name={player.name} />
+                    <PitchCardName name={player.name} label={cardName(player.name)} />
                     <PitchCardFoot label={slot.label}>
-                      {roleDef && (
-                        <span
-                          title={`역할: ${roleDef.name}${onStarterRoleChipClick ? ' (누르면 바꾸기)' : ''}`}
-                          onClick={
-                            onStarterRoleChipClick
-                              ? (e) => {
-                                  e.stopPropagation();
-                                  onStarterRoleChipClick(player, slot.index, slot.subPosition);
-                                }
-                              : undefined
-                          }
-                          className={`h-[13px] rounded border px-0.5 text-[10px] font-extrabold leading-[11px] ${
-                            ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
-                          } ${onStarterRoleChipClick ? 'cursor-pointer hover:brightness-110' : ''}`}
-                        >
-                          {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
-                        </span>
-                      )}
+                      {roleDef &&
+                        (onStarterRoleChipClick ? (
+                          <button
+                            type="button"
+                            title={`역할: ${roleDef.name} (누르면 바꾸기)`}
+                            aria-label={`${formatPlayerRecordName(player)} 역할 ${roleDef.name} 바꾸기`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onStarterRoleChipClick(player, slot.index, slot.subPosition);
+                            }}
+                            className={`h-[13px] rounded border px-0.5 text-[10px] font-extrabold leading-[11px] ${
+                              ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
+                            } cursor-pointer hover:brightness-110 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white`}
+                          >
+                            {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
+                          </button>
+                        ) : (
+                          <span
+                            title={`역할: ${roleDef.name}`}
+                            className={`h-[13px] rounded border px-0.5 text-[10px] font-extrabold leading-[11px] ${
+                              ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
+                            }`}
+                          >
+                            {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
+                          </span>
+                        ))}
                       {isPlayerActivelyInjured(starterCond) && starterCond?.injury && (
                         <PixelStatusIcon
                           variant="injury"
@@ -1422,12 +1433,10 @@ export const PitchBoard = memo(function PitchBoard({
                 )}
                 {selectedOvrBr.injuryPenalty < 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">부상 · 회복</span>
-                    <span className="font-bold text-rose-300">
-                      {selectedOvrBr.isUnavailableInjured
-                        ? '출전 불가'
-                        : selectedOvrBr.injuryPenalty}
+                    <span className="text-slate-400">
+                      {selectedOvrBr.isUnavailableInjured ? '부상 · 출전 불가' : '부상 · 회복'}
                     </span>
+                    <span className="font-bold text-rose-300">{selectedOvrBr.injuryPenalty}</span>
                   </div>
                 )}
                 {selectedOvrBr.fatiguePenalty < 0 && (
@@ -1525,7 +1534,7 @@ export const PitchBoard = memo(function PitchBoard({
               return (
                 <div className="inline-flex items-center gap-1.5">
                   <span className="font-semibold text-slate-200 tabular-nums">
-                    {playerFamilyName(focusedP.name)} · {lc}선(
+                    {cardName(focusedP.name)} · {lc}선(
                     <span className="text-emerald-300">+{focusedSyn.neighborBonus}</span>)
                     {focusedSyn.managerBonus > 0 && (
                       <span className="text-amber-300"> · ★감독 +1</span>
@@ -1588,12 +1597,10 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {selectedOvrBr.injuryPenalty < 0 && (
                               <div className="flex justify-between">
-                                <span className="text-slate-400">부상 · 회복</span>
-                                <span className="font-bold text-rose-300">
-                                  {selectedOvrBr.isUnavailableInjured
-                                    ? '출전 불가'
-                                    : selectedOvrBr.injuryPenalty}
+                                <span className="text-slate-400">
+                                  {selectedOvrBr.isUnavailableInjured ? '부상 · 출전 불가' : '부상 · 회복'}
                                 </span>
+                                <span className="font-bold text-rose-300">{selectedOvrBr.injuryPenalty}</span>
                               </div>
                             )}
                             {selectedOvrBr.fatiguePenalty < 0 && (
@@ -1759,7 +1766,7 @@ export const PitchBoard = memo(function PitchBoard({
                     handleSlotActivate('bench', benchIdx);
                   }}
                   onKeyDown={(e) => {
-                    if (isDisabledBench) return;
+                    if (isDisabledBench || e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       handleSlotActivate('bench', benchIdx);
@@ -1958,7 +1965,7 @@ export const PitchBoard = memo(function PitchBoard({
                               />
                             )}
                           </div>
-                          <PitchCardName name={player.name} />
+                          <PitchCardName name={player.name} label={cardName(player.name)} />
                           {slotExtraMeta && (
                             <PitchCardExtraLine>{slotExtraMeta('bench', benchIdx, player)}</PitchCardExtraLine>
                           )}

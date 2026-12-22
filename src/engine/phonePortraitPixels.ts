@@ -2,13 +2,14 @@ import {
   makePlayerAppearance,
   PLAYER_HAIR_COLOR_PALETTES,
   PLAYER_SKIN_PALETTES,
+  type HairColorPalette,
   type PlayerAppearance,
   type PlayerBeardStyleId,
   type PlayerHairColorId,
   type PlayerSkinTone,
   type SkinPalette,
 } from '../types/appearance';
-import type { ManagerGenderId, ManagerHairStyleId, ManagerOutfitId } from '../types/game';
+import type { ManagerGenderId, ManagerHairStyleId, ManagerOutfitId, ManagerSkinToneId } from '../types/game';
 import type { PhoneChannelId, PhoneMood } from '../types/managerPhone';
 import {
   bakeManagerPortraitGrid,
@@ -73,6 +74,8 @@ export interface PhonePortraitInput {
   readonly accentColor?: string;
   /** captain / player only: what the match pitch draws that player with. Without it the seed picks a look. */
   readonly player?: PhonePortraitPlayer;
+  /** staff only: the coach the club has hired, as the manager rig draws him or her on every other screen */
+  readonly coach?: ManagerRigSource;
 }
 
 export interface PhonePortraitPlayer {
@@ -282,6 +285,10 @@ interface Look {
   readonly channel: PhoneChannelId;
   readonly cast: Cast;
   readonly castKey: string;
+  readonly skin: SkinPalette;
+  readonly hair: HairColorPalette;
+  /** a hired coach comes with his own colours and clothes */
+  readonly source?: ManagerRigSource;
   readonly accent: string;
   readonly trim: string;
   readonly style: ChannelStyle;
@@ -290,11 +297,16 @@ interface Look {
 function resolveLook(input: PhonePortraitInput): Look {
   const channel = resolvePhonePortraitChannel(input.channel);
   const style = STYLES[channel];
-  const cast = style.casts[hashSeed(input.seed) % style.casts.length];
   const accent = normalizeHex(input.accentColor, style.accent);
+  const trim = luminance(accent) > 165 ? '#273349' : '#f1f5f9';
+  const coach = channel === 'staff' ? input.coach : undefined;
+  if (coach) return { channel, ...coachLook(coach), accent, trim, style };
+  const cast = style.casts[hashSeed(input.seed) % style.casts.length];
   return {
     channel,
     cast,
+    skin: portraitSkin(cast.skin),
+    hair: PLAYER_HAIR_COLOR_PALETTES[cast.hairColor],
     castKey: [
       cast.gender,
       cast.skin,
@@ -304,15 +316,33 @@ function resolveLook(input: PhonePortraitInput): Look {
       cast.beard ?? 'none',
     ].join(','),
     accent,
-    trim: luminance(accent) > 165 ? '#273349' : '#f1f5f9',
+    trim,
     style,
   };
 }
 
+const COACH_SKIN: Readonly<Record<ManagerSkinToneId, PlayerSkinTone>> = { light: 1, peach: 2, warm: 3, tan: 4, deep: 5 };
+
+function coachLook(source: ManagerRigSource): Pick<Look, 'cast' | 'castKey' | 'skin' | 'hair' | 'source'> {
+  const { gender, skinTone, hairStyle, hairColor, outfit } = source.avatarConfig;
+  return {
+    // only the skin step, the hair cut and the gender are read from here: the colours are his own
+    cast: { gender: gender ?? 'male', skin: COACH_SKIN[skinTone], hairStyle, hairColor: 'dark_brown', outfit },
+    castKey: ['coach', gender, skinTone, hairStyle, hairColor, outfit, source.topMain].join(','),
+    skin: {
+      base: source.skinBase,
+      shadow: source.skinShadow,
+      highlight: source.skinHighlight,
+      blush: source.skinBlush,
+    },
+    hair: { base: source.hairBase, shadow: source.hairShadow, highlight: source.hairHighlight },
+    source,
+  };
+}
+
 function rigSource(look: Look): ManagerRigSource {
-  const { cast, style, accent, trim } = look;
-  const skin = portraitSkin(cast.skin);
-  const hair = PLAYER_HAIR_COLOR_PALETTES[cast.hairColor];
+  if (look.source) return look.source;
+  const { cast, style, accent, trim, skin, hair } = look;
   const teamWear = TEAM_WEAR.has(cast.outfit);
   const cloth = teamWear ? accent : style.cloth;
   // near-black kits lift their shade so folds stay visible, bright kits lose their highlight instead
@@ -362,10 +392,8 @@ interface FaceInk {
 }
 
 /** The first ten colours repeat the rig's own face formulas: they locate its default face for the wipe. */
-function faceInk(cast: Cast): FaceInk {
+function faceInk({ cast, skin, hair }: Pick<Look, 'cast' | 'skin' | 'hair'>): FaceInk {
   const female = cast.gender === 'female';
-  const skin = portraitSkin(cast.skin);
-  const hair = PLAYER_HAIR_COLOR_PALETTES[cast.hairColor];
   const deep = mixManagerHex(skin.shadow, '#4a1a2c', 0.38);
   const darkHair = luminance(hair.base) < 90;
   const brow = darkHair
@@ -647,8 +675,7 @@ const JAW: Readonly<Record<number, readonly [number, number]>> = {
 };
 
 function drawFace(b: Bust, look: Look, mood: PhoneMood, ink: FaceInk, head: HeadAnchor): void {
-  const { cast } = look;
-  const hair = PLAYER_HAIR_COLOR_PALETTES[cast.hairColor];
+  const { cast, hair } = look;
   const isFace = new Uint8Array(N * N);
   const at = (lx: number, ly: number) => (head.y + ly) * N + head.x + lx;
   for (let ly = FACE_TOP; ly <= 18; ly += 1) {
@@ -843,9 +870,11 @@ function drawProp(b: Bust, look: Look, ink: FaceInk, head: HeadAnchor): void {
     }
     case 'whistle': {
       // the peak reaches past the temples, so the cap still reads as a cap in outline
-      const peak = { K: INK, H: acc.hi, D: acc.sh };
-      b.stamp(head.x - 3, head.y + 4, ['KHH', 'KDD', '.KK'], peak);
-      b.stamp(head.x + 20, head.y + 4, ['HDK', 'DDK', 'KK.'], peak);
+      if (look.cast.hairStyle === 'cap') {
+        const peak = { K: INK, H: acc.hi, D: acc.sh };
+        b.stamp(head.x - 3, head.y + 4, ['KHH', 'KDD', '.KK'], peak);
+        b.stamp(head.x + 20, head.y + 4, ['HDK', 'DDK', 'KK.'], peak);
+      }
       b.stamp(
         11,
         24,
@@ -998,7 +1027,7 @@ function bake(look: Look, mood: PhoneMood): PhonePortraitArt {
     }
   }
   const head: HeadAnchor = { x: 6, y: (look.cast.gender === 'female' ? 5 : 4) + (slump ? 1 : 0) };
-  const ink = faceInk(look.cast);
+  const ink = faceInk(look);
   drawFace(b, look, mood, ink, head);
   drawBehind(b, look);
   drawProp(b, look, ink, head);

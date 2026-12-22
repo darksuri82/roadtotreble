@@ -131,6 +131,8 @@ export interface SoloLiveIntermissionInfo {
   nextOpponent: Club | null;
   /** True when user is home */
   isHome?: boolean;
+  /** True when the upcoming match is a one-off final on neutral ground */
+  isNeutral?: boolean;
   /** True when upcoming match is a big/important match (rival, top-4 clash, or cup) */
   isImportantMatch?: boolean;
   /** Optional badge label for important match */
@@ -454,7 +456,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                     {intermission.nextOpponent.name}
                   </span>
                   <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
-                    {intermission.isHome ? '홈' : '원정'}
+                    {intermission.isNeutral ? '중립' : intermission.isHome ? '홈' : '원정'}
                   </span>
                   {intermission.importantBadge && (
                     <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200">

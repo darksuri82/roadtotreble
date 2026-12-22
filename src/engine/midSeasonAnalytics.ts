@@ -266,8 +266,8 @@ function buildManagerComment(
   }
   if (grade === 'B') {
     return boardStatus === 'below'
-      ? `승점은 나쁘지 않지만 ${goalWord} 순위에는 못 미쳤습니다. 급매나 임대로 한두 명을 보태 따라잡아야 합니다.`
-      : '무난하게 전반기를 마쳤습니다. 급매나 임대로 한두 명만 보태면 위쪽을 노려볼 만합니다.';
+      ? `승점은 나쁘지 않지만 ${goalWord} 순위에는 못 미쳤습니다. 할인 매물이나 임대로 한두 명을 보태 따라잡아야 합니다.`
+      : '무난하게 전반기를 마쳤습니다. 할인 매물이나 임대로 한두 명만 보태면 위쪽을 노려볼 만합니다.';
   }
   if (grade === 'C') {
     return boardStatus === 'below'
@@ -438,7 +438,7 @@ function selectSignatureMatch(
     oppGoals: og,
     outcome,
     tag,
-    headline: `${bestMatch.round}R ${isHome ? 'vs' : '@'} ${oppName} ${ug}-${og}`,
+    headline: `${bestMatch.round}R ${oppName}전 (${isHome ? '홈' : '원정'}) ${ug}-${og}`,
     scorersText,
   };
 }

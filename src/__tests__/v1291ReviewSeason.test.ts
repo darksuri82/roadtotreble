@@ -520,7 +520,7 @@ describe('v12.91 돈 (solo-4, solo-5, solo-16, critic-21, story-9, textB-2·6, n
     expect(phoneClubSrc).toContain('이사회 지원금');
     expect(phoneClubSrc).toContain('(목표 순위면 €');
     expect(tierPickerSrc).toContain("'개막 지원금'");
-    expect(tierPickerSrc).toContain("'시즌 뒤 기본 스폰서'");
+    expect(tierPickerSrc).toContain("'기본 스폰서'");
   });
 });
 

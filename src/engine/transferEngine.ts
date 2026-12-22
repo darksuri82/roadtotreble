@@ -191,9 +191,9 @@ export function createOpenTransferState(
 }
 
 /**
- * Non-linear realistic market base value (€M) by OVR & card tier.
+ * Non-linear realistic market base value (€M) by OVR & card tier (the guidebook prints this next to the draft cost).
  */
-function computeBaseMarketValueM(player: Player): number {
+export function computeBaseMarketValueM(player: Pick<Player, 'ovr' | 'isLegend'>): number {
   if (player.isLegend) {
     return Math.round(140 + Math.max(0, player.ovr - 89) * 14);
   }
@@ -666,9 +666,9 @@ export function evaluateTransferTarget(
 }
 
 const SHOCK_BARGAIN_REASONS = [
-  '보드진과 갈등 · 급매 (-35%)',
-  '전술 개편에 밀려남 · 급매 (-35%)',
-  '재계약 결렬 · 급매 (-35%)',
+  '보드진과 갈등 · 할인 매물 (-35%)',
+  '전술 개편에 밀려남 · 할인 매물 (-35%)',
+  '재계약 결렬 · 할인 매물 (-35%)',
 ];
 
 /**
@@ -761,7 +761,7 @@ export function evaluateCoreAceNfsStatus(params: {
       isCoreAce: true,
       isLockedNfs: false,
       unlockedByPrestige: false,
-      reason: '급매 · 에이스도 협상 가능',
+      reason: '할인 매물 · 에이스도 협상 가능',
     };
   }
 
@@ -2281,7 +2281,7 @@ export function generateIncomingTradeOffers(
       status: 'pending',
       isBlockbusterBargain,
       bargainHeadline: isBlockbusterBargain
-        ? '급매 · 상대가 손해를 감수한 제안'
+        ? '할인 매물 · 상대가 손해를 감수한 제안'
         : undefined,
     });
   }

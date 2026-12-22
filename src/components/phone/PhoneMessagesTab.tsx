@@ -16,9 +16,15 @@ import { ManagerChoiceCards, ManagerOutcomeChips } from '../common/ManagerChoice
 import { PixelEventSceneBanner } from '../common/PixelEventSceneBanner';
 import type { ClubDeskTab } from '../club/ClubOfficePanels';
 import { ThreadPortrait } from './ThreadPortrait';
+import { formatSignedEuroM, keepScoreTogether } from '../../utils/numberFormat';
 
-function formatWhen(m: Pick<PhoneMessage, 'seasonNumber' | 'round' | 'competition'>, currentSeason: number): string {
-  const day = m.round <= 0 ? '개막 전' : m.competition === 'ucl' ? `UCL ${m.round}R` : `${m.round}R`;
+function formatWhen(
+  m: Pick<PhoneMessage, 'seasonNumber' | 'round' | 'competition' | 'roundLabel'>,
+  currentSeason: number,
+): string {
+  // the league phase ends at 8R: a later step in an older save is a knockout leg, never "UCL 16R"
+  const uclDay = m.roundLabel ?? (m.round > 8 ? 'UCL 토너먼트' : `UCL ${m.round}R`);
+  const day = m.round <= 0 ? '개막 전' : m.competition === 'ucl' ? uclDay : `${m.round}R`;
   return m.seasonNumber === currentSeason ? day : `시즌 ${m.seasonNumber} · ${day}`;
 }
 
@@ -172,7 +178,11 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
             {toPhoneText(item.chosenQuote ?? '')}
           </div>
           {item.reactionText && <p className="text-xs leading-relaxed text-slate-300 break-keep">{item.reactionText}</p>}
-          <ManagerOutcomeChips outcomes={item.outcomes ?? []} settlementM={item.cashDeltaM ?? 0} />
+          <ManagerOutcomeChips
+            outcomes={item.outcomes ?? []}
+            settlementM={(item.cashDeltaM ?? 0) - (item.ticketDeltaM ?? 0)}
+            ticketM={item.ticketDeltaM ?? 0}
+          />
         </>
       )}
     </>
@@ -186,13 +196,13 @@ function DeskMessage({ message, onOpenDesk }: { message: PhoneMessage; onOpenDes
   return (
     <>
       <div className={BUBBLE}>
-        {message.title && <strong className="block font-extrabold text-white">{message.title}</strong>}
-        {message.body}
+        {message.title && <strong className="block font-extrabold text-white">{keepScoreTogether(message.title)}</strong>}
+        {message.body && keepScoreTogether(message.body)}
         {message.cashDeltaM !== 0 && (
           <span
             className={`mt-1 block text-xs font-bold tabular-nums ${message.cashDeltaM > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
           >
-            {message.cashDeltaM > 0 ? '+' : '-'}€{Math.abs(message.cashDeltaM)}M
+            {formatSignedEuroM(message.cashDeltaM)}
           </span>
         )}
       </div>

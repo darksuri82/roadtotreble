@@ -264,7 +264,7 @@ describe('v12.8.0 Transfer Market Realism & Balance Patch', () => {
     expect(winter.season!.transferMarket.quickSaleUsedPlayerIds).toContain(
       sellTarget.id,
     );
-    expect(winter.season!.transferMarket.lastActionMessage).toContain('할인 급매');
+    expect(winter.season!.transferMarket.lastActionMessage).toContain('급매(-30%)');
   });
 
   it('2) Club-to-club buying negotiation produces stance-driven counter-offers capped at +8%~+20% and locks failedNegotiationIds for the current window', () => {

@@ -11,9 +11,10 @@ import { guardClubKitContrast, PixelManagerAvatar } from './PixelManagerAvatar';
 import type { ManagerExpressionId, ManagerPoseId } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { formatManagerTitle } from '../../utils/managerTitle';
-import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
+import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
 import { PixelEventScene } from './pixelEventScenes/PixelEventScene';
 import { SCENE_ARTS } from './pixelEventScenes/sceneArts';
+import { SceneStaging, StudioDoorPlates } from './pixelEventScenes/SceneStaging';
 import type { SceneMood } from './pixelEventScenes/sceneTypes';
 
 export const SCENE_META: Record<ManagerEventSceneId, { label: string }> = {
@@ -120,6 +121,8 @@ function BayerDitherBand({
 
 interface PixelEventSceneBannerProps {
   sceneId: ManagerEventSceneId;
+  /** the event told in this place: whoever and whatever its text points at is drawn in */
+  eventId?: string;
   managerAvatar?: ManagerAvatarConfig;
   managerName?: string;
   userClub?: UserClubProfile;
@@ -1506,10 +1509,12 @@ function ForegroundDeskOverlay({
   sceneId,
   primary,
   secondary,
+  eventId,
 }: {
   sceneId: ManagerEventSceneId;
   primary: string;
   secondary: string;
+  eventId?: string;
 }) {
   if (
     sceneId === 'press_official' ||
@@ -1577,6 +1582,7 @@ function ForegroundDeskOverlay({
         <rect x="72" y="27" width="216" height="4" fill={primary} opacity="0.92" />
         <rect x="140" y="36" width="80" height="10" fill="#060c18" />
         <rect x="152" y="40" width="56" height="3" fill="#22d3ee" opacity="0.85" />
+        {eventId === 'pc_team_25_defensive_wall_praise' && <StudioDoorPlates />}
       </svg>
     );
   }
@@ -1636,6 +1642,7 @@ function ForegroundDeskOverlay({
 
 export function PixelEventSceneBanner({
   sceneId,
+  eventId,
   managerAvatar,
   managerName,
   userClub,
@@ -1671,10 +1678,10 @@ export function PixelEventSceneBanner({
   const spriteFit = compact ? 'h-auto w-[52px] sm:w-[68px]' : 'h-auto w-16 sm:w-[90px]';
   const look = getManagerSceneLook(sceneId, matchOutcome);
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
-  // the player named under the picture is the one drawn in it, with his match skin and hair
+  // the player named under the picture is the one drawn in it, as he looks in a match
   const subject =
     hasTargetPlayer && targetPlayer?.id && targetPlayer.position
-      ? resolvePlayerAppearance({
+      ? toMatchSpritePlayer({
           id: targetPlayer.id,
           nationalityCode: targetPlayer.nationalityCode ?? '',
           position: targetPlayer.position,
@@ -1736,10 +1743,11 @@ export function PixelEventSceneBanner({
       >
         <div className="absolute inset-0">
           {repainted ? (
-            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} />
+            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} eventId={eventId} />
           ) : (
             <SceneBackgroundSvg {...sceneProps} />
           )}
+          <SceneStaging {...sceneProps} eventId={eventId} plane="back" subject={subject} />
         </div>
 
         {/* Custom User Manager Pixel Avatar: in the middle, or beside what the scene has to show there */}
@@ -1770,10 +1778,11 @@ export function PixelEventSceneBanner({
         {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
         <div className="pointer-events-none absolute inset-0 z-[15]">
           {repainted ? (
-            <PixelEventScene {...sceneProps} plane="front" mood={mood} subject={subject} />
+            <PixelEventScene {...sceneProps} plane="front" mood={mood} subject={subject} eventId={eventId} />
           ) : (
-            <ForegroundDeskOverlay {...sceneProps} />
+            <ForegroundDeskOverlay {...sceneProps} eventId={eventId} />
           )}
+          <SceneStaging {...sceneProps} eventId={eventId} plane="front" subject={subject} />
         </div>
       </div>
 

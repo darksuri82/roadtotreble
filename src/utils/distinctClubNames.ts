@@ -10,6 +10,15 @@ function shortFromNickname(nickname: string): string {
 }
 
 /**
+ * A card that already shows the manager calls the club by its own name:
+ * "김철수 · FC 유나이티드" under "김철수" reads "FC 유나이티드".
+ */
+export function clubNameBesideManager(clubName: string, nickname: string): string {
+  if (!nickname || !clubName.startsWith(nickname)) return clubName;
+  return /^(?: \d+)? · (.+)$/.exec(clubName.slice(nickname.length))?.[1] ?? clubName;
+}
+
+/**
  * Two managers may bring the same club (the default one, usually). Their club name then starts with
  * the manager's name, and the scoreboard letters come from it, so tables and commentary tell them apart.
  */

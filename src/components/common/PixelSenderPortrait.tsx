@@ -1,4 +1,5 @@
 import { getPhonePortraitArt, type PhonePortraitPlayer } from '../../engine/phonePortraitPixels';
+import type { ManagerRigSource } from '../../engine/clubhouseManagerRig';
 import type { PhoneChannelId, PhoneMood } from '../../types/managerPhone';
 
 export interface PixelSenderPortraitProps {
@@ -13,6 +14,8 @@ export interface PixelSenderPortraitProps {
   accentColor?: string;
   /** captain / player: that player as the match pitch draws him, instead of a look picked by the seed */
   player?: PhonePortraitPlayer;
+  /** staff: the hired coach, with the face and clothes of the coach badge */
+  coach?: ManagerRigSource;
   className?: string;
 }
 
@@ -24,9 +27,10 @@ export function PixelSenderPortrait({
   size,
   accentColor,
   player,
+  coach,
   className = '',
 }: PixelSenderPortraitProps) {
-  const art = getPhonePortraitArt({ channel, seed, mood, accentColor, player });
+  const art = getPhonePortraitArt({ channel, seed, mood, accentColor, player, coach });
   return (
     <svg
       width={size}

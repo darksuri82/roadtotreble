@@ -28,7 +28,7 @@ import {
   selectDynastyFranchiseStars,
   selectDynastyTop3,
 } from '../engine/dynastyHallOfFameEngine';
-import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { calculateChemistry } from '../engine/chemistryEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import {
@@ -1553,17 +1553,8 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
       st.season!.defaultTactic,
       st.manager.traitId,
     );
-    const ratings = calculateTeamRatings(
-      st.formation,
-      validStarters,
-      chem.total,
-      st.manager.traitId,
-      chem.slotSynergies,
-      st.season!.defaultTactic,
-    );
     const hofEntry = buildDynastyHallOfFameEntryFromState({
       state: st,
-      ratings,
       chemistry: chem,
     });
     expect(hofEntry).not.toBeNull();
@@ -2965,7 +2956,7 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
 
     // 1) Pixel honor badges accurately reflect Ballon d'Or, Golden Boot 3-peat, Playmaker & UCL Final clutch
     expect(bianchi.honors.some((h) => h.iconKind === 'ballon_dor' && h.label === '발롱도르')).toBe(true);
-    expect(haaland.honors.some((h) => h.iconKind === 'golden_boot' && h.label === '득점왕 3연패')).toBe(true);
+    expect(haaland.honors.some((h) => h.iconKind === 'golden_boot' && h.label === '득점왕 3년 연속')).toBe(true);
     expect(yamal.honors.some((h) => h.iconKind === 'clutch_flame' && h.label === '결승전 활약')).toBe(true);
     expect(yamal.honors.some((h) => h.iconKind === 'playmaker_king')).toBe(true);
 

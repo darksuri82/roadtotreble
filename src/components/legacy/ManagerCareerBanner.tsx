@@ -64,7 +64,7 @@ export function ManagerCareerBanner({
               }`}
             >
               <Trophy className="w-3 h-3" />
-              {LEAGUE_SHORT[lid]} {cnt}
+              {LEAGUE_SHORT[lid]} {cnt}회
             </span>
           );
         })}
@@ -76,7 +76,7 @@ export function ManagerCareerBanner({
           }`}
         >
           <Star className="h-3 w-3 shrink-0" aria-hidden />
-          UCL {profile.totalUclTitles}
+          UCL {profile.totalUclTitles}회
         </span>
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
@@ -86,7 +86,7 @@ export function ManagerCareerBanner({
           }`}
         >
           <Trophy className="h-3 w-3 shrink-0" aria-hidden />
-          컵 {profile.totalCupTitles}
+          컵 {profile.totalCupTitles}회
         </span>
       </div>
     </div>

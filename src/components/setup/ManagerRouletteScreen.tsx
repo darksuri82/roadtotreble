@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  GALACTICO_MIN_OVR,
   getPhilosophyTargetSummary,
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
@@ -490,7 +491,7 @@ export function ManagerRouletteScreen() {
                   ))}
                   {activeTrait.id === 'galactico_manager' && (
                     <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 whitespace-nowrap">
-                      OVR 87+ · 클래식
+                      OVR {GALACTICO_MIN_OVR}+ · 클래식
                     </span>
                   )}
                   {activeTrait.id === 'total_football' && (

@@ -1,4 +1,5 @@
-import { standingBackHandsOnHips, SUBJECT_INKS } from './figures';
+import { passingSide, SHORTS, standingBackHandsOnHips, SUBJECT_INKS } from './figures';
+import type { KitInks } from './figures';
 import { oval, PixelCanvas, poly } from './pixelCanvas';
 import { scatter } from './sceneTypes';
 import type { SceneArt, SceneLayer } from './sceneTypes';
@@ -78,7 +79,7 @@ function glint(c: PixelCanvas, x: number, y: number, h: number, salt: number) {
   for (let i = 0; i < h; i++) c.rect(x - 7 + scatter(i, salt, 13), y + scatter(i, salt + 1, h), 1 + scatter(i, salt + 2, 4), 1, i % 4 === 0 ? '5' : 'a');
 }
 
-function paint(): SceneLayer[] {
+function paint(drill: boolean): SceneLayer[] {
   const c = new PixelCanvas(W, H);
   // sky: flat bands, each with a torn cloud edge
   c.rect(0, 0, W, 34, '0').rect(0, 34, W, 18, '1').rect(0, 52, W, 24, '2');
@@ -144,14 +145,26 @@ function paint(): SceneLayer[] {
   // cones leading in to the player
   cone(c, 78, 84, false);
   cone(c, 62, 90, false);
-  cone(c, 42, 97, true);
-  cone(c, 14, 105, true);
+  if (!drill) {
+    cone(c, 42, 97, true);
+    cone(c, 14, 105, true);
+  }
   // the one who stayed: shadow falls away from the left tower
-  const player = standingBackHandsOnHips({ shirt: ['p', 'P', '+'], shorts: ['3', '5', '6'], socks: ['p', 'P', '+'], boot: '5', sole: '6' });
+  const kit: KitInks = { shirt: ['p', 'P', '+'], shorts: SHORTS, socks: ['p', 'P', '+'], boot: '5', sole: '6' };
+  const player = standingBackHandsOnHips(kit);
   c.fill(poly([[112, 109], [134, 109], [170, 117], [150, 119], [128, 113]]), '7').fill(oval(122, 110.5, 13, 2), '0');
   c.blit(player, 101, 47, { inks: SUBJECT_INKS });
   c.rect(112, 64, 18, 1, 'S').rect(116, 68, 10, 2, 'S');
-  ball(c, 137, 107);
+  if (drill) {
+    // the back line keeps passing it short; the ball stops in the wet between them
+    for (const [x, y, flip] of [[24, 53, false], [206, 50, true]] as const) {
+      c.fill(oval(x + (flip ? 26 : 18), y + 63.5, 15, 2.2), '0');
+      c.blit(passingSide(kit), x, y, { flip, inks: flip ? { o: 'n', O: 'o' } : undefined });
+    }
+    ball(c, 72, 111);
+    c.rect(69, 116, 11, 1, '5').rect(66, 114, 4, 1, '5');
+    ball(c, 199, 107);
+  } else ball(c, 137, 107);
   for (let i = 0; i < 26; i++) {
     const x = scatter(i, 31, W);
     const y = 82 + scatter(i, 32, 56);
@@ -177,16 +190,19 @@ function paint(): SceneLayer[] {
   ];
 }
 
-export const TRAINING_RAIN: SceneArt = {
+const COLOURS: Pick<SceneArt, 'palette' | 'moods'> = {
   palette: {
     0: '#060a14', 1: '#0b1526', 2: '#14243d', 3: '#263f5e', 4: '#42658a', 5: '#90b2c8', 6: '#f1f4e4',
     7: '#0a231f', 8: '#113730', 9: '#1b5641', a: '#2f7552',
     n: '#8a5440', o: '#cf9770', q: '#8f3d1c', Q: '#e0742e', y: '#f5cd78',
     // aliases: no extra colours
     O: '#cf9770', H: '#060a14', h: '#14243d',
-    u: '#8a5440', v: '#cf9770', w: '#cf9770', x: '#060a14', z: '#14243d',
+    u: '#8a5440', v: '#cf9770', W: '#cf9770', x: '#060a14', z: '#14243d',
   },
   moods: { dawn: { 0: '#101428', 1: '#1d2140', 2: '#3a3357', 3: '#5a4a72', H: '#101428', h: '#3a3357', x: '#101428', z: '#3a3357' } },
-  paint,
 };
+
+export const TRAINING_RAIN: SceneArt = { ...COLOURS, paint: () => paint(false) };
+/** three of the back line at it instead of one man alone */
+export const TRAINING_RAIN_DRILL: SceneArt = { ...COLOURS, paint: () => paint(true) };
 

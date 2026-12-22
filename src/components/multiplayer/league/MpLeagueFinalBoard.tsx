@@ -46,6 +46,7 @@ import { StandingsTable } from '../../league/StandingsTable';
 import { UclBracketTree } from '../../ucl/UclBracketTree';
 import { MpBestXiPitchCard, MpFriendSquadTab } from './MpLeagueSeasonSummary';
 import { buildUclViewForViewer } from './mpUclView';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueFinalBoardProps {
@@ -269,7 +270,7 @@ function FriendRankCard({
               {wonUcl && <PixelTrophySvg variant="ucl" size={16} />}
             </div>
             <div className="break-keep text-[11px] font-semibold leading-tight text-slate-400">
-              {human?.profile.name ?? row.clubId}
+              {human ? clubNameBesideManager(human.profile.name, human.nickname) : row.clubId}
             </div>
           </div>
           <div className="shrink-0 text-right tabular-nums">
@@ -599,7 +600,7 @@ export function MpLeagueFinalBoard({
                   {winnerRow.total.toLocaleString()}
                 </div>
                 <div className="break-keep text-xs font-bold leading-tight text-white">
-                  {winnerHuman.profile.name}
+                  {clubNameBesideManager(winnerHuman.profile.name, winnerHuman.nickname)}
                 </div>
                 <div className="mt-0.5 break-keep text-[11px] leading-tight text-slate-400">
                   {winnerHuman.nickname} · 등급 {winnerRow.seasonScore.grade}
@@ -677,7 +678,7 @@ export function MpLeagueFinalBoard({
                             onClick={() =>
                               openPlayerByStats(globalAwards.ballonDorWinner!.stats)
                             }
-                            className="font-display text-3xl font-bold text-white"
+                            className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl"
                           >
                             {globalAwards.ballonDorWinner.stats.playerName}
                           </PlayerNameButton>
@@ -900,7 +901,7 @@ export function MpLeagueFinalBoard({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="min-w-0 break-keep text-xs font-extrabold leading-tight text-white">
-                          {human?.nickname ?? '감독'} ({human?.profile.name ?? ''})
+                          {human?.nickname ?? '감독'} ({human ? clubNameBesideManager(human.profile.name, human.nickname) : ''})
                         </span>
                         {isMe && (
                           <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
@@ -937,7 +938,7 @@ export function MpLeagueFinalBoard({
                         <div className="mt-1.5">
                           <PlayerNameButton
                             onClick={() => openPlayerByStats(awards.poty!)}
-                            className="font-display text-2xl font-bold text-white"
+                            className="font-display text-2xl font-bold leading-tight text-white"
                           >
                             {awards.poty.playerName}
                           </PlayerNameButton>
@@ -1002,7 +1003,7 @@ export function MpLeagueFinalBoard({
                         <tr className="border-b border-line text-[10px] text-slate-400">
                           <th className="py-2 px-2.5 w-8 text-center">#</th>
                           <th className="py-2 px-2">선수 (소속팀)</th>
-                          <th className="py-2 px-2 text-center">포지션</th>
+                          <th className="py-2 px-2 text-center whitespace-nowrap">포지션</th>
                           <th className="py-2 px-2.5 text-right text-white">기록</th>
                         </tr>
                       </thead>

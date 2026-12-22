@@ -86,7 +86,7 @@ export function ManagerOutcomeChips({
   settlementM = 0,
   ticketM = 0,
 }: {
-  outcomes: readonly (Pick<ManagerEventOutcomeItem, 'label' | 'delta'> & { note?: string })[];
+  outcomes: readonly (Pick<ManagerEventOutcomeItem, 'label' | 'delta' | 'limit'> & { note?: string })[];
   settlementM?: number;
   ticketM?: number;
 }) {
@@ -99,6 +99,7 @@ export function ManagerOutcomeChips({
         <span key={`${o.label}-${i}`} className={chip}>
           <span className="text-slate-200">{o.label} 사기</span>
           <span className={tone(o.delta)}>{o.delta === 0 ? (o.note ?? '그대로') : signed(o.delta)}</span>
+          {o.limit && <span className="text-[11px] font-semibold text-slate-400">{o.limit}</span>}
         </span>
       ))}
       {settlementM !== 0 && (

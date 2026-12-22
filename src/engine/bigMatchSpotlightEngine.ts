@@ -200,8 +200,12 @@ export function computeClubLeagueStreaks(
 }
 
 /**
- * Collects all former user-club players (sold, traded, released) and hijacked targets
- * across the current season & dynasty, excluding anyone currently in the user's squad.
+ * Players the user's club really lost (sold, traded, released) or was beaten to in a hijack, across the
+ * current season and the dynasty, excluding anyone in the squad now.
+ *
+ * `departedPlayerIds` and `userReleasedFaIds` are left out on purpose: the first holds every player in the
+ * world who lives away from his catalog club, the second also holds releases of other clubs in old saves.
+ * The first record found names the reason, so the departure records come before the career ledger.
  */
 export function collectRevengeTargetIds(params: {
   season: SeasonState;
@@ -212,22 +216,21 @@ export function collectRevengeTargetIds(params: {
   const map = new Map<string, 'sold' | 'released' | 'hijacked'>();
 
   const register = (id: string | undefined, reason: 'sold' | 'released' | 'hijacked') => {
-    if (!id || currentSquadIds.has(id)) return;
-    // Preserve stronger narrative priority: sold > hijacked > released
-    const prev = map.get(id);
-    if (!prev || (prev === 'released' && reason !== 'released')) {
-      map.set(id, reason);
-    }
+    if (!id || currentSquadIds.has(id) || map.has(id)) return;
+    map.set(id, reason);
   };
 
-  for (const id of season.departedPlayerIds ?? []) {
-    register(id, 'released');
+  for (const [id, rec] of Object.entries(dynasty?.formerUserPlayers ?? {})) {
+    const letGo = rec.departureType === 'released' || rec.departureType === 'fa_release';
+    register(id, letGo ? 'released' : 'sold');
   }
-  for (const id of season.userReleasedFaIds ?? []) {
-    register(id, 'released');
+  for (const entry of season.transferLog ?? []) {
+    if (entry.direction !== 'out') continue;
+    register(entry.playerId, entry.kind === 'release' || entry.kind === 'expire' ? 'released' : 'sold');
   }
   for (const rec of season.departedCorePlayers ?? []) {
-    register(rec.playerId, 'sold');
+    const letGo = rec.departureKind === 'released' || rec.departureKind === 'fa_release';
+    register(rec.playerId, letGo ? 'released' : 'sold');
   }
   for (const ev of season.rivalBetrayalEvents ?? []) {
     register(ev.playerId, 'sold');
@@ -240,20 +243,21 @@ export function collectRevengeTargetIds(params: {
       register(sent?.id, 'sold');
     }
   }
+  for (const cue of season.recentMarketNewsCues ?? []) {
+    if (cue.kind === 'big_cash_sale') register(cue.playerId, 'sold');
+  }
+  // the squad-comparison record knows who left but not how, so it only fills what is still missing
+  for (const id of Object.keys(season.userDepartedSeasonById ?? {})) {
+    register(id, 'sold');
+  }
   for (const id of season.hijackedOutPlayerIds ?? []) {
     register(id, 'hijacked');
   }
   for (const cue of season.recentMarketNewsCues ?? []) {
-    if (cue.kind === 'hijack_stolen') {
-      register(cue.playerId, 'hijacked');
-    } else if (cue.kind === 'big_cash_sale') {
-      register(cue.playerId, 'sold');
-    }
+    if (cue.kind === 'hijack_stolen') register(cue.playerId, 'hijacked');
   }
-  if (dynasty?.dynastyPlayerLedger) {
-    for (const pid of Object.keys(dynasty.dynastyPlayerLedger)) {
-      register(pid, 'sold');
-    }
+  for (const pid of Object.keys(dynasty?.dynastyPlayerLedger ?? {})) {
+    register(pid, 'sold');
   }
 
   return map;
@@ -685,11 +689,11 @@ export function evaluateBigMatchSpotlight(params: {
       if (oppHot || userHot) {
         const streakSummary = oppHot
           ? oppStreak.winStreak >= 6
-            ? `${oppStreak.winStreak}연승 중인 ${opponentClub.name}`
-            : `${oppStreak.unbeatenStreak}경기 무패 중인 ${opponentClub.name}`
+            ? `리그 ${oppStreak.winStreak}연승 중인 ${opponentClub.name}`
+            : `리그 ${oppStreak.unbeatenStreak}경기 무패 중인 ${opponentClub.name}`
           : userStreak.winStreak >= 7
-            ? `내 팀 ${userStreak.winStreak}연승, 다음 상대는 ${opponentClub.name}`
-            : `내 팀 ${userStreak.unbeatenStreak}경기 무패, 다음 상대는 ${opponentClub.name}`;
+            ? `내 팀 리그 ${userStreak.winStreak}연승, 다음 상대는 ${opponentClub.name}`
+            : `내 팀 리그 ${userStreak.unbeatenStreak}경기 무패, 다음 상대는 ${opponentClub.name}`;
         return {
           tag: 'unbeaten_clash',
           icon: '🏆',
@@ -702,10 +706,10 @@ export function evaluateBigMatchSpotlight(params: {
               : '무패 도전',
           headline: streakSummary,
           subtext: oppHot
-            ? '최근 이 팀을 꺾은 상대가 없습니다.'
+            ? '리그에서 최근 이 팀을 꺾은 상대가 없습니다.'
             : oppRank !== null && oppRank <= SPOTLIGHT_STRONG_OPPONENT_MAX_RANK
               ? `상대는 리그 ${oppRank}위입니다.`
-              : `상대 선발 평균 OVR은 ${oppStarterAvgOvr}입니다.`,
+              : `상대 선발 OVR은 ${oppStarterAvgOvr.toFixed(1)}입니다.`,
           opponentClubId: opponentClub.id,
           opponentClubName: opponentClub.name,
           competition,
@@ -864,28 +868,28 @@ export function buildSpotlightPostMatchSummary(params: {
       const oScore = oRating.rating + (oRating.goals + oRating.assists) * 0.4;
       if (uScore > oScore + 0.15) {
         parts.push(
-          `MVP 맞대결 판정승: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '이/가')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '을/를')} 앞섰습니다.`,
+          `${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '이/가')} ${opponentPlayer.playerName}(${fmt(oRating)})보다 나았습니다.`,
         );
       } else if (oScore > uScore + 0.15) {
         parts.push(
-          `MVP 맞대결 열위: ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
+          `${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 나았습니다.`,
         );
       } else {
         parts.push(
-          `MVP 맞대결 팽팽: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} 팽팽히 맞섰습니다.`,
+          `${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '은/는')} 비슷한 활약을 했습니다.`,
         );
       }
     } else if (uRating) {
       parts.push(
-        `MVP 맞대결: ${userPlayer.playerName} 평점 ${fmt(uRating)}. ${josa(opponentPlayer.playerName, '은/는')} 나오지 않았습니다.`,
+        `${josa(userPlayer.playerName, '은/는')} 평점 ${fmt(uRating)}, ${josa(opponentPlayer.playerName, '은/는')} 나오지 않았습니다.`,
       );
     } else if (oRating) {
       parts.push(
-        `MVP 맞대결: ${opponentPlayer.playerName} 평점 ${fmt(oRating)}. ${josa(userPlayer.playerName, '은/는')} 나오지 않았습니다.`,
+        `${josa(opponentPlayer.playerName, '은/는')} 평점 ${fmt(oRating)}, ${josa(userPlayer.playerName, '은/는')} 나오지 않았습니다.`,
       );
     } else {
       parts.push(
-        'MVP 맞대결: 두 선수 모두 평점 기록이 없습니다.',
+        `${josa(userPlayer.playerName, '과/와')} ${josa(opponentPlayer.playerName, '은/는')} 이 경기에 나오지 않았습니다.`,
       );
     }
   }

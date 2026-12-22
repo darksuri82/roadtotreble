@@ -707,7 +707,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
       ovrDelta = defendProfile ? (rng() < 0.35 ? -1 : 0) : rng() < 0.7 ? -1 : 0;
       staminaDelta = defendProfile ? -2 : -3;
       phyDelta = defendProfile ? -1 : -2;
-      reason = ovrDelta < 0 ? '30대에 들어 체력과 속도 하락' : '기량 유지 · 체력은 조금 하락';
+      reason = ovrDelta < 0 ? '30대에 들어 스태미나와 속도 하락' : '기량 유지 · 스태미나는 조금 하락';
     } else {
       // poor or benched
       ovrDelta = -(1 + (rng() < 0.5 ? 1 : 0));
@@ -781,7 +781,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
       ovrDelta = -(2 + (rng() < 0.6 ? 1 : 0));
       staminaDelta = -(5 + Math.floor(rng() * 3));
       phyDelta = -(4 + Math.floor(rng() * 3));
-      reason = '나이에 따른 체력과 기량 하락';
+      reason = '나이에 따른 스태미나와 기량 하락';
     } else {
       ovrDelta = -(3 + (rng() < 0.5 ? 1 : 0));
       staminaDelta = -(6 + Math.floor(rng() * 3));

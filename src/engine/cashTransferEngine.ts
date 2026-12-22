@@ -1,5 +1,7 @@
 import type { PendingTransferHijack } from '../types/dynasty';
+import { FORMATIONS } from '../data/formations';
 import type {
+  FormationId,
   OtherLeagueSeasonState,
   SeasonState,
   TransferTargetPlayer,
@@ -9,10 +11,11 @@ import type {
   WinterSellOffer,
 } from '../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../types/league';
-import { LEAGUE_LABELS, type Player, type Position } from '../types/player';
+import { LEAGUE_LABELS, type Player, type Position, type SubPosition } from '../types/player';
 import type { StoryModeRuntimeState } from '../types/storyMode';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { getLineForSubPosition } from './positionEngine';
 import { isSoleClubGoalkeeper } from './rosterIntegrity';
 import {
   computePlayerMarketValueM,
@@ -28,6 +31,7 @@ import {
 } from './transferEngine';
 import { getQuarantinedUserDepartedIds } from './userDepartureEngine';
 import { josa } from '../utils/josa';
+import { formatDecimal1 } from '../utils/numberFormat';
 
 export {
   computeResaleValuationM,
@@ -73,7 +77,7 @@ const POSITION_PLAYER_KO: Record<Position, string> = {
 const BARGAIN_REASONS: readonly string[] = [
   '못 뛰어서 불만 · 방출 명단에 오름',
   '전술이 안 맞음 · 이적 요청',
-  '계약 만료 직전 · 급매',
+  '계약 만료 직전 · 싸게 처분',
   '감독과 갈등 · 겨울 이적 허용',
 ];
 
@@ -211,47 +215,91 @@ export function computeClubDirectBuyPriceM(params: {
   return { marketValueM, premiumPct, askingPriceM };
 }
 
+export interface SquadNeed {
+  slot: SubPosition;
+  position: Position;
+  /** the weakest starter in that spot; null = nobody stands there */
+  starterOvr: number | null;
+}
+
 /**
- * Identifies the user squad's weakest position lines for Scout Recommendations.
+ * v12.91.0: the spots worth buying for, worked out from the eleven on the pitch. Every empty spot comes first,
+ * then the weakest ones. It used to compare whole lines (DF, FW), so an empty RB got no right-back and an 89 LW
+ * was called weak. The text averages the starters only, to one decimal, like the mid-season review.
  */
 export function detectWeakSquadPositions(
   starters: readonly (Player | null)[],
-  bench: readonly (Player | null)[],
-): { weakPositions: Position[]; summary: string } {
-  const squad = [...starters, ...bench].filter((p): p is Player => p !== null);
-  const byPos: Record<Position, Player[]> = { GK: [], DF: [], MF: [], FW: [] };
-  for (const p of squad) byPos[p.position].push(p);
-
-  const scored: Array<{ pos: Position; avg: number; count: number; score: number }> = (
-    ['GK', 'DF', 'MF', 'FW'] as Position[]
-  ).map((pos) => {
-    const list = [...byPos[pos]].sort((a, b) => b.ovr - a.ovr);
-    const coreCount = pos === 'GK' ? 1 : pos === 'DF' ? 4 : 3;
-    const core = list.slice(0, coreCount);
-    const avg =
-      core.length > 0
-        ? core.reduce((s, p) => s + p.ovr, 0) / core.length
-        : 65;
-    const minDepth = pos === 'GK' ? 1 : pos === 'DF' ? 5 : 4;
-    const depthPenalty = list.length < minDepth ? (minDepth - list.length) * 3 : 0;
-    return {
-      pos,
-      avg: Math.round(avg * 10) / 10,
-      count: list.length,
-      score: avg - depthPenalty,
-    };
+  formationId?: FormationId,
+): { needs: SquadNeed[]; summary: string } {
+  const slots = formationId ? FORMATIONS[formationId]?.slots : undefined;
+  const bySlot = new Map<SubPosition, SquadNeed>();
+  starters.forEach((p, idx) => {
+    const slot = slots ? slots[idx]?.subPosition : p?.mainPositions[0];
+    if (!slot) return;
+    const starterOvr = p?.ovr ?? null;
+    const prev = bySlot.get(slot);
+    if (prev && (prev.starterOvr === null || (starterOvr !== null && starterOvr >= prev.starterOvr))) return;
+    bySlot.set(slot, { slot, position: getLineForSubPosition(slot), starterOvr });
   });
+  const all = [...bySlot.values()].sort((a, b) => (a.starterOvr ?? 0) - (b.starterOvr ?? 0));
+  const empty = all.filter((n) => n.starterOvr === null);
+  const needs = all.slice(0, Math.max(5, empty.length));
 
-  scored.sort((a, b) => a.score - b.score);
-  const top2 = scored.slice(0, 2);
-  const weakPositions = top2.map((x) => x.pos);
-  const summary = top2
-    .map((x) => `${POSITION_KO[x.pos]}(평균 ${Math.round(x.avg)})`)
+  if (empty.length > 0) {
+    return { needs, summary: `${empty.map((n) => n.slot).join('·')} 빈자리` };
+  }
+  const lines = (['GK', 'DF', 'MF', 'FW'] as Position[])
+    .map((pos) => {
+      const list = starters.filter((p): p is Player => p !== null && p.position === pos);
+      return { pos, count: list.length, avg: list.reduce((acc, p) => acc + p.ovr, 0) / Math.max(1, list.length) };
+    })
+    .filter((line) => line.count > 0)
+    .sort((a, b) => a.avg - b.avg)
+    .slice(0, 2);
+  const summary = lines
+    .map((x) => `${POSITION_KO[x.pos]}(${x.count > 1 ? `평균 ${formatDecimal1(x.avg)}` : x.avg})`)
     .join(' · ');
-  return {
-    weakPositions,
-    summary: `${summary} 보강 필요`,
-  };
+  return { needs, summary: summary ? `${summary} 보강 필요` : '' };
+}
+
+/**
+ * Picks up to `limit` players for those spots, one spot after another so each gets its share, one per club.
+ * `ranked` is in order of preference. Only players better than the man in the spot are taken; when the squad is
+ * already too good for that, the three weakest spots are filled up with the best cover there is.
+ */
+export function pickTargetsForNeeds<T extends { player: Player; club: Club }>(
+  ranked: readonly T[],
+  needs: readonly SquadNeed[],
+  limit = 6,
+): T[] {
+  const picked: T[] = [];
+  const usedClubs = new Set<string>();
+  const first = needs.slice(0, Math.max(3, needs.filter((n) => n.starterOvr === null).length));
+  const passes: Array<{ group: readonly SquadNeed[]; betterOnly: boolean }> = [
+    { group: first, betterOnly: true },
+    { group: needs.slice(first.length), betterOnly: true },
+    { group: first, betterOnly: false },
+  ];
+  for (const { group, betterOnly } of passes) {
+    let found = true;
+    while (found && picked.length < limit) {
+      found = false;
+      for (const need of group) {
+        if (picked.length >= limit) break;
+        const row = ranked.find(
+          (r) =>
+            !usedClubs.has(r.club.id) &&
+            r.player.mainPositions[0] === need.slot &&
+            (!betterOnly || need.starterOvr === null || r.player.ovr > need.starterOvr),
+        );
+        if (!row) continue;
+        usedClubs.add(row.club.id);
+        picked.push(row);
+        found = true;
+      }
+    }
+  }
+  return picked;
 }
 
 /**
@@ -266,6 +314,7 @@ export function generateWinterMarketSpecials(params: {
   starters: readonly (Player | null)[];
   bench: readonly (Player | null)[];
   userRank: number;
+  formation?: FormationId;
   storyMode?: StoryModeRuntimeState | null;
   rng?: () => number;
 }): {
@@ -279,6 +328,7 @@ export function generateWinterMarketSpecials(params: {
     starters,
     bench,
     userRank,
+    formation,
     storyMode = null,
     rng = Math.random,
   } = params;
@@ -446,24 +496,20 @@ export function generateWinterMarketSpecials(params: {
   }
 
   // ── 3) Weak-Position Scout Recommended Targets (5~6 players) ──
-  const { weakPositions } = detectWeakSquadPositions(starters, bench);
-  const weakSet = new Set<Position>(weakPositions);
+  const { needs } = detectWeakSquadPositions(starters, formation);
+  const needSlots = new Set(needs.map((n) => n.slot));
   const scoutCandidates = shuffle(
     allCandidates.filter(
       (c) =>
         !usedSpecialPlayerIds.has(c.player.id) &&
-        weakSet.has(c.player.position) &&
+        needSlots.has(c.player.mainPositions[0]) &&
         c.player.ovr >= 78 &&
         c.player.ovr <= 88,
     ),
   );
   const winterScoutTargets: TransferTargetPlayer[] = [];
-  const usedScoutClubs = new Set<string>();
   const userLeagueSize = Math.max(1, season.clubs.length);
-  for (const cand of scoutCandidates) {
-    if (winterScoutTargets.length >= 6) break;
-    if (usedScoutClubs.has(cand.club.id)) continue;
-    usedScoutClubs.add(cand.club.id);
+  for (const cand of pickTargetsForNeeds(scoutCandidates, needs)) {
     const realStats =
       cand.leagueId === season.leagueId
         ? season.allPlayerStats?.[cand.player.id]
@@ -788,7 +834,7 @@ export function computeRealisticNoBidProbability(params: {
   if (isHotForm) prob -= 0.02;
   const clamped = Math.max(0.1, Math.min(0.18, Number(prob.toFixed(3))));
   const noBidReason = isWinter
-    ? `몸값 €${marketValueM}M을 겨울 예산으로 감당할 팀이 없습니다.`
+    ? `몸값 €${marketValueM}M을 겨울 자금으로 감당할 팀이 없습니다.`
     : '이 몸값을 감당할 팀들은 그 자리에 이미 주전이 있습니다.';
   return { probability: clamped, tier: 'star', noBidReason };
 }
@@ -1083,7 +1129,7 @@ export function generateQuickSaleDiscountOffer(params: {
     deltaPct: -QUICK_SALE_DISCOUNT_PCT,
     pitch: `시장가에서 ${QUICK_SALE_DISCOUNT_PCT}% 깎은 €${quickCashM}M이면 바로 사 가겠다고 합니다.`,
     isQuickSale: true,
-    demandTag: '할인 급매 (-30%)',
+    demandTag: `급매 (-${QUICK_SALE_DISCOUNT_PCT}%)`,
     ...(resaleVal.depreciationPct > 0
       ? {
           depreciationPct: resaleVal.depreciationPct,

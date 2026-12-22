@@ -656,7 +656,7 @@ export function UclBracketTree({
                 <div className="w-[30px]" />
                 <div className="w-[206px] xl:w-[232px]">{stageHeader('sf', '4강')}</div>
                 <div className="w-[30px]" />
-                <div className="w-[206px] xl:w-[232px]">{stageHeader('final', '결승전')}</div>
+                <div className="w-[206px] xl:w-[232px]">{stageHeader('final', '결승')}</div>
                 <div className="w-[24px]" />
                 <div className="w-[144px] text-amber-300/80">우승</div>
               </div>
@@ -746,7 +746,7 @@ export function UclBracketTree({
                   <TieCard
                     tie={finalTie}
                     clubsById={clubsById}
-                    placeholderLabel="결승전"
+                    placeholderLabel="결승"
                     myClubId={myClubId}
                     participantByClub={participantByClub}
                     overlay={finalTie ? liveTieOverlays?.[finalTie.id] : undefined}

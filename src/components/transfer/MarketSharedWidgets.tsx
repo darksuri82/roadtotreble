@@ -28,8 +28,8 @@ import type {
 } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
 import { formatPlayerRecordName, type Player } from '../../types/player';
-import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedInt } from '../../utils/numberFormat';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedEuroM, formatSignedInt } from '../../utils/numberFormat';
+import { benchNameSizeClass, squadCardNames } from '../../utils/playerShortName';
 import { useGame } from '../../store/GameContext';
 import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
@@ -259,7 +259,7 @@ export function StarterHeadToHeadCard({
                 <span className="text-[11px] font-extrabold text-slate-400 shrink-0">
                   {comparison.comparePosLabel}
                 </span>
-                <span className="font-bold text-slate-200 truncate">
+                <span className="font-bold text-slate-200 break-keep">
                   {comparison.comparePlayer.name}
                 </span>
               </div>
@@ -490,7 +490,7 @@ export function MarketSellNegotiationDesk({
             <button
               type="button"
               onClick={() => onInspectPlayer(player)}
-              className="tap-pad text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+              className="tap-pad text-sm font-black text-white break-keep leading-snug hover:underline underline-offset-2 cursor-pointer text-left"
             >
               {formatPlayerRecordName(player)}
             </button>
@@ -614,7 +614,7 @@ export function MarketSellNegotiationDesk({
                 </span>
               </div>
               <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
-                예산 €{availableCashM}M
+                자금 €{availableCashM}M
               </span>
             </div>
 
@@ -662,7 +662,7 @@ export function MarketSellNegotiationDesk({
                             <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[11px] font-black text-amber-200 whitespace-nowrap">
                               급매 · 1회
                             </span>
-                            <span className="text-xs font-black text-white truncate">
+                            <span className="text-xs font-black text-white break-keep">
                               {quickSaleOffer.buyingClub.name}
                             </span>
                             <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
@@ -681,7 +681,7 @@ export function MarketSellNegotiationDesk({
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
                         <div className="font-display text-lg font-black text-amber-300 leading-none">
-                          +€{quickProceeds.netProceedsM}M
+                          {formatSignedEuroM(quickProceeds.netProceedsM)}
                         </div>
                         <div className="mt-1 text-[11px] font-bold text-slate-400">
                           실수령
@@ -692,9 +692,9 @@ export function MarketSellNegotiationDesk({
                       <div className="text-[11px] leading-relaxed text-slate-400 tabular-nums whitespace-nowrap">
                         <div>
                           이적료 €{quickProceeds.grossFeeM}M, 수수료 15%{' '}
-                          <span className="text-rose-300">-€{quickProceeds.commissionFeeM}M</span>
+                          <span className="text-rose-300">{formatSignedEuroM(-quickProceeds.commissionFeeM)}</span>
                         </div>
-                        예산{' '}
+                        자금{' '}
                         <span className="text-slate-300">€{availableCashM}M</span>{' '}
                         <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
                         <strong className="text-amber-300">
@@ -779,7 +779,7 @@ export function MarketSellNegotiationDesk({
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs sm:text-[13px] font-black text-white truncate">
+                              <span className="text-xs sm:text-[13px] font-black text-white break-keep leading-snug">
                                 {offer.buyingClub.name}
                               </span>
                               <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
@@ -804,7 +804,7 @@ export function MarketSellNegotiationDesk({
 
                         <div className="text-right shrink-0 tabular-nums">
                           <div className="font-display text-lg font-black text-emerald-300 leading-none">
-                            +€{proceeds.netProceedsM}M
+                            {formatSignedEuroM(proceeds.netProceedsM)}
                           </div>
                           <div
                             className={`mt-1 inline-block rounded border px-1.5 py-px text-[11px] font-extrabold whitespace-nowrap ${
@@ -824,9 +824,9 @@ export function MarketSellNegotiationDesk({
                         <div className="text-[11px] leading-relaxed text-slate-400 tabular-nums whitespace-nowrap">
                           <div>
                             이적료 €{proceeds.grossFeeM}M, 수수료 15%{' '}
-                            <span className="text-rose-300">-€{proceeds.commissionFeeM}M</span>
+                            <span className="text-rose-300">{formatSignedEuroM(-proceeds.commissionFeeM)}</span>
                           </div>
-                          예산{' '}
+                          자금{' '}
                           <span className="text-slate-300">€{availableCashM}M</span>{' '}
                           <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
                           <strong className="text-emerald-300">{formatEuroM(afterCashM)}</strong>
@@ -853,7 +853,7 @@ export function MarketSellNegotiationDesk({
                           data-sfx="coin"
                           className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-3 py-1 text-[11.5px] font-extrabold text-emerald-200 hover:border-emerald-300/75 hover:bg-emerald-500/[0.22] hover:text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 tabular-nums"
                         >
-                          {talked.walked ? '협상 결렬' : `매각 수락 · +€${proceeds.netProceedsM}M`}
+                          {talked.walked ? '협상 결렬' : `매각 수락 · ${formatSignedEuroM(proceeds.netProceedsM)}`}
                         </button>
                       </div>
                       <PriceTalkPanel
@@ -974,7 +974,7 @@ export function MarketInspectorModeSwitch({
         }`}
       >
         <Users className="w-3 h-3 text-emerald-400/90 shrink-0" />
-        <span>피치에 세워 보기</span>
+        <span>교체 미리보기</span>
         {chemDelta !== 0 && (
           <span
             className={`rounded px-1 py-px text-[11px] font-black leading-none ${
@@ -1146,6 +1146,9 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
   const displayedStarters = isShowingPreview
     ? preview.previewStarters
     : originalStarters!;
+  const cardName = squadCardNames(
+    [...displayedStarters, ...realBench, preview.replacedPlayer, candidate].map((p) => p?.name),
+  );
 
   // Highlight a starter designated as OUT in rose on the pitch (never colliding with the emerald IN preview slot)
   const releaseStarterKeySet = (() => {
@@ -1286,22 +1289,22 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         {/* Active Swap Target Detail Line (shown only during starter preview) */}
         {isShowingPreview && (
           <div className="mt-1 pt-1 border-t border-line flex items-center justify-between gap-1.5 text-[11px]">
-            <div className="flex items-center gap-1 min-w-0 truncate">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0">
               <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.15] px-1 py-px text-[11px] font-black text-emerald-200 shrink-0 whitespace-nowrap">
                 IN
               </span>
               {preview.replacedPlayer ? (
                 <>
-                  <span className="text-slate-400 line-through truncate max-w-[78px]">
-                    {preview.replacedPlayer.name}
+                  <span title={preview.replacedPlayer.name} className="text-slate-400 line-through">
+                    {cardName(preview.replacedPlayer.name)}
                   </span>
                   <ArrowRight className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
-                  <span className="font-extrabold text-emerald-200 truncate">
-                    {candidate.name}
+                  <span title={candidate.name} className="font-extrabold text-emerald-200">
+                    {cardName(candidate.name)}
                   </span>
                 </>
               ) : (
-                <span className="font-extrabold text-emerald-200 truncate">
+                <span className="font-extrabold text-emerald-200 break-keep">
                   빈자리 → {candidate.name}
                 </span>
               )}
@@ -1433,7 +1436,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               >
                 <span className="text-[11px] font-bold text-slate-500">궁합</span>
                 <span
-                  className={`truncate text-[11px] font-black ${
+                  className={`break-keep text-[11px] font-black ${
                     preview.candidateManagerMatch
                       ? 'text-amber-200'
                       : 'text-slate-400'
@@ -1446,7 +1449,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas px-2 py-1.5 text-[11px] text-slate-400 tabular-nums">
-            <span className="truncate text-[11px] text-slate-300">
+            <span className="break-keep text-[11px] text-slate-300">
               피치에서 내 선수를 고르면 교체 미리보기
             </span>
             <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[11px]">
@@ -1483,7 +1486,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             <span className="font-extrabold text-slate-300 whitespace-nowrap">
               벤치 ({benchCount}/{realBench.length})
             </span>
-            <span className="text-[11px] text-slate-400 truncate">
+            <span className="text-[11px] text-slate-400 break-keep">
               {isReleaseMode
                 ? '벤치에서 고르면 방출 대상'
                 : '한 번 더 누르면 취소'}
@@ -1539,7 +1542,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                         ? `벤치 #${idx + 1} 빈자리`
                         : `벤치 #${idx + 1} 빈자리`
                   }
-                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors pointer-coarse:min-h-9 ${
+                  className={`relative min-w-0 rounded border px-0.5 py-1 text-center transition-colors pointer-coarse:min-h-9 sm:px-1 ${
                     isReleaseOut
                       ? 'border-rose-400/90 bg-rose-500/[0.20] ring-1 ring-rose-400/55 cursor-pointer'
                       : isLockedBench
@@ -1553,43 +1556,34 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                               : 'border-line bg-canvas hover:border-sky-400/45 hover:bg-raised cursor-pointer'
                   }`}
                 >
-                  {isReleaseOut && (
-                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/85 bg-rose-600 px-1 py-px text-[11px] font-black leading-none text-white shadow-sm">
-                      OUT
-                    </span>
-                  )}
                   {!isReleaseOut && isLockedBench && (
                     <Lock
                       aria-hidden="true"
                       className="absolute -top-1 -right-0.5 h-2.5 w-2.5 text-amber-300/90"
                     />
                   )}
-                  {!isReleaseMode && isBenchCompareActive && (
-                    <span className="absolute -top-1.5 -right-1 rounded border border-sky-300/80 bg-sky-500 px-1 py-px text-[11px] font-black leading-none text-slate-950 shadow-sm">
-                      벤치
-                    </span>
-                  )}
 
                   {bp ? (
                     <>
                       <div className="flex items-center justify-center gap-0.5 leading-none">
+                        {/* the OUT mark stands where the position was, so it never lies over the OVR */}
                         <span
                           className={`text-[11px] font-bold ${
                             isReleaseOut
-                              ? 'text-rose-200'
+                              ? 'rounded-sm bg-rose-600 px-1 text-white'
                               : isBenchCompareActive
                                 ? 'text-sky-200'
                                 : 'text-slate-400'
                           }`}
                         >
-                          {bp.mainPositions[0] ?? bp.position}
+                          {isReleaseOut ? 'OUT' : (bp.mainPositions[0] ?? bp.position)}
                         </span>
                         <span className="font-display text-[11px] font-black text-white">
                           {bp.ovr}
                         </span>
                       </div>
                       <div
-                        className={`mt-0.5 break-keep text-[11px] font-semibold leading-tight ${
+                        className={`mt-0.5 break-keep [overflow-wrap:anywhere] font-semibold leading-tight ${benchNameSizeClass(cardName(bp.name))} ${
                           isReleaseOut
                             ? 'text-rose-100'
                             : isBenchCompareActive
@@ -1597,7 +1591,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                               : 'text-slate-300'
                         }`}
                       >
-                        {playerFamilyName(bp.name)}
+                        {cardName(bp.name)}
                       </div>
                     </>
                   ) : (
@@ -1614,7 +1608,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           {!isReleaseMode &&
             activeBenchIndex !== null &&
             activeBenchIndex >= 0 &&
-            activeBenchIndex < 5 &&
+            activeBenchIndex < realBench.length &&
             (() => {
               const targetBench = realBench[activeBenchIndex] ?? null;
               const benchOvrDelta = targetBench
@@ -1622,18 +1616,18 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                 : null;
               return (
                 <div className="flex items-center justify-between gap-1.5 rounded-md bg-sky-500/[0.10] px-2 py-1 text-[11px] tabular-nums">
-                  <div className="flex items-center gap-1 min-w-0 truncate">
+                  <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0">
                     <span className="text-[11px] font-black text-sky-200 shrink-0 whitespace-nowrap">
                       벤치 비교
                     </span>
                     {targetBench ? (
                       <>
-                        <span className="text-slate-400 truncate max-w-[74px]">
-                          {targetBench.name} ({targetBench.ovr})
+                        <span title={targetBench.name} className="text-slate-400">
+                          {cardName(targetBench.name)} ({targetBench.ovr})
                         </span>
                         <ArrowRight className="w-2.5 h-2.5 text-sky-300 shrink-0" />
-                        <span className="font-extrabold text-sky-100 truncate">
-                          {candidate.name} ({candidate.ovr})
+                        <span title={candidate.name} className="font-extrabold text-sky-100">
+                          {cardName(candidate.name)} ({candidate.ovr})
                         </span>
                         {benchOvrDelta !== null && (
                           <span
@@ -1654,7 +1648,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                         )}
                       </>
                     ) : (
-                      <span className="font-extrabold text-sky-100 truncate">
+                      <span className="font-extrabold text-sky-100 break-keep">
                         벤치 #{activeBenchIndex + 1} 빈자리 → {candidate.name} (OVR{' '}
                         {candidate.ovr})
                       </span>

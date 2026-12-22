@@ -11,6 +11,7 @@ import {
   SUPERSTAR_MIN_OVR,
 } from '../../types/player';
 import { PlayerNameButton } from '../common/PlayerNameButton';
+import { matchVenueLabel } from '../../utils/matchVenue';
 
 interface TeamAnalyticsTabProps {
   teamAnalytics: TeamSeasonAnalytics;
@@ -108,7 +109,7 @@ export function TeamAnalyticsTab({
                   </span>
                 )}
               </div>
-              <div className="mt-1 text-[11px] text-slate-400">
+              <div className="mt-1 break-keep text-[11px] text-slate-400">
                 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
                 {shootoutText}
               </div>
@@ -131,7 +132,7 @@ export function TeamAnalyticsTab({
                   %
                 </span>
               </div>
-              <div className="mt-1 text-[11px] text-slate-400">
+              <div className="mt-1 break-keep text-[11px] text-slate-400">
                 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기)
                 {shootoutText}
               </div>
@@ -149,7 +150,7 @@ export function TeamAnalyticsTab({
                   {t.points}점
                 </span>
               </div>
-              <div className="mt-1 text-[11px] text-slate-400">
+              <div className="mt-1 break-keep text-[11px] text-slate-400">
                 {t.won}승 {t.drawn}무 {t.lost}패 ({t.played}경기 · 승률{' '}
                 {(
                   t.winRatePct ??
@@ -247,6 +248,17 @@ export function TeamAnalyticsTab({
               {t.awayRecord.gf}:{t.awayRecord.ga}
             </span>
           </div>
+          {t.neutralRecord && (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2 text-xs whitespace-nowrap">
+              <span className="font-semibold text-slate-300">중립 ({t.neutralRecord.played}경기)</span>
+              <span className="font-bold text-white">
+                {t.neutralRecord.won}승 {t.neutralRecord.drawn}무 {t.neutralRecord.lost}패
+              </span>
+              <span className="text-slate-400">
+                {t.neutralRecord.gf}:{t.neutralRecord.ga}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
@@ -296,8 +308,8 @@ export function TeamAnalyticsTab({
           <div className="rounded-md bg-canvas px-3 py-1.5 text-[11px] text-slate-300 flex items-center justify-between gap-2">
             <span className="shrink-0 text-slate-500">가장 크게 이긴 경기</span>
             {t.biggestWin ? (
-              <span className="min-w-0 truncate font-bold text-white">
-                {t.biggestWin.roundLabel} {t.biggestWin.isHome ? 'vs' : '@'}{' '}
+              <span className="min-w-0 break-keep text-right font-bold text-white">
+                {t.biggestWin.roundLabel} {matchVenueLabel(t.biggestWin.venue ?? (t.biggestWin.isHome ? 'home' : 'away'))} ·{' '}
                 {t.biggestWin.opponentName} ({t.biggestWin.userGoals}-
                 {t.biggestWin.oppGoals})
               </span>
@@ -326,9 +338,9 @@ export function TeamAnalyticsTab({
           <table className="w-full text-left text-xs tabular-nums whitespace-nowrap">
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold text-slate-500">
-                <th className="py-2.5 px-3">선수</th>
+                <th className="py-2.5 px-3 max-sm:px-2">선수</th>
                 <th className="py-2.5 px-2 text-center">뛴 자리</th>
-                <th className="py-2.5 px-3 text-center">
+                <th className="py-2.5 px-3 max-sm:px-2 text-center">
                   <button type="button" onClick={() => setSortKey('rating')} className={`min-h-8 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
                     평점
                   </button>
@@ -381,7 +393,7 @@ export function TeamAnalyticsTab({
                   key={row.playerId}
                   className="transition-colors duration-150 hover:bg-slate-400/5"
                 >
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-3 max-sm:w-36 max-sm:min-w-36 max-sm:max-w-36 max-sm:px-2 max-sm:whitespace-normal break-keep">
                     <div className="flex items-center gap-1.5">
                       {onSelectPlayer ? (
                         <PlayerNameButton
@@ -414,8 +426,12 @@ export function TeamAnalyticsTab({
                         <Diamond className="w-3 h-3 text-cyan-300 shrink-0" />
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 whitespace-nowrap">
-                      OVR {row.ovr} · STA {row.stamina} · {formatMainPositions({ mainPositions: row.mainPositions })}
+                    <div className="text-[10px] text-slate-500">
+                      <span className="whitespace-nowrap">OVR {row.ovr} ·</span>{' '}
+                      <span className="whitespace-nowrap">STA {row.stamina} ·</span>{' '}
+                      <span className="whitespace-nowrap">
+                        {formatMainPositions({ mainPositions: row.mainPositions })}
+                      </span>
                     </div>
                   </td>
                   <td className="py-2.5 px-2 text-center">
@@ -423,7 +439,7 @@ export function TeamAnalyticsTab({
                       {row.primaryDeployedPosition}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
+                  <td className="py-2.5 px-3 max-sm:px-2 text-center font-display text-sm font-bold text-emerald-300">
                     {row.appearances > 0 ? row.avgRating.toFixed(2) : '-'}
                   </td>
                   <td className="py-2.5 px-2 text-center font-bold text-white">
@@ -432,13 +448,13 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                     {row.assists}
                   </td>
-                  <td className="py-2.5 px-2 text-center text-slate-300">
+                  <td className="py-2.5 px-2 text-center text-slate-300 whitespace-nowrap">
                     <strong className="text-white">{row.appearances}</strong>{' '}
                     <span className="text-[10px] text-slate-500">
                       ({row.starts}/{row.subAppearances})
                     </span>
                   </td>
-                  <td className="py-2.5 px-2 text-center text-slate-300">
+                  <td className="py-2.5 px-2 text-center text-slate-300 whitespace-nowrap">
                     {row.minutesPlayed.toLocaleString()}분
                   </td>
                   <td className="py-2.5 px-2 text-center font-bold text-emerald-300">

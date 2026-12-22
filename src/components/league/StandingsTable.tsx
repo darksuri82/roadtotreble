@@ -131,7 +131,7 @@ export const StandingsTable = memo(function StandingsTable({
                         size={18}
                       />
                       <span
-                        className={`truncate ${
+                        className={`min-w-0 break-keep leading-tight ${
                           row.isUser
                             ? 'font-extrabold text-white'
                             : 'font-medium text-slate-200'

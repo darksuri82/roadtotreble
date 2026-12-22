@@ -80,12 +80,12 @@ function LeaderRows({
               {onSelectPlayer ? (
                 <PlayerNameButton
                   onClick={() => onSelectPlayer(entry)}
-                  className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}
+                  className={`min-w-0 break-keep text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}
                 >
                   {entry.playerName}
                 </PlayerNameButton>
               ) : (
-                <span className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}>
+                <span className={`min-w-0 break-keep text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}>
                   {entry.playerName}
                 </span>
               )}

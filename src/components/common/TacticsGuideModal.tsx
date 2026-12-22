@@ -43,6 +43,7 @@ import {
 import { AttributeRoutesGuideContent } from '../guide/AttributeRoutesGuideContent';
 import { GuideRule, GuideRules } from '../guide/GuideRules';
 import { InjuryMoraleGuideContent } from '../guide/InjuryMoraleGuideContent';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 type TacticsGuideTab = 'tactics' | 'condition' | 'attributes';
 const TACTICS_GUIDE_TABS: readonly TacticsGuideTab[] = [
@@ -219,7 +220,7 @@ function TacticsGuideModalInner({
                         <span className="min-w-0 font-extrabold text-white">{f.name}</span>
                         <span className="shrink-0 font-semibold text-emerald-300">{f.shortTag}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">{f.strengthSummary}</p>
+                      <p className="text-[11px] text-slate-400 leading-snug">{keepScoreTogether(f.strengthSummary)}</p>
                     </div>
                   ))}
                 </div>
@@ -230,7 +231,7 @@ function TacticsGuideModalInner({
                 <div className="hud-title hud-title--gold text-[13px]">3. 시너지 다섯 가지와 감독 궁합</div>
                 <p className="text-[11px] text-slate-300">
                   붙어 선 두 선수가 아래 조건에 맞으면 선이 하나씩 이어집니다. 한 선수에게 2 / 4 / 8선이 모이면 OVR이{' '}
-                  <strong className="text-emerald-300">+1 / +2 / +3</strong> 오릅니다.
+                  <strong className="whitespace-nowrap text-emerald-300">+1 / +2 / +3</strong> 오릅니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-[11px]">
                   <div className="rounded-md bg-canvas p-2.5">

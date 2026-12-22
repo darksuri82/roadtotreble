@@ -311,7 +311,7 @@ interface PersonalityProfile {
 export const SPONSOR_PERSONALITIES: Record<SponsorPersonality, PersonalityProfile> = {
   publicity: {
     label: '화제성 중시',
-    hint: '보너스는 후하지만 목표는 깎아주지 않습니다',
+    hint: '보너스는 후하지만 목표는 잘 깎아주지 않습니다',
     scale: 1,
     patience: 2,
     chance: { advance_up: 0.38, bonus_up: 0.74, penalty_down: 0.45, goal_down: 0.3 },

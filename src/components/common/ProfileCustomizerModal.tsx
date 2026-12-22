@@ -315,7 +315,7 @@ export function ProfileCustomizerModal({
       >
         {/* Top Bar */}
         <div className="modal-header shrink-0 sm:px-5">
-          <h2 className="modal-title min-w-0 truncate">{title}</h2>
+          <h2 className="modal-title min-w-0">{title}</h2>
           <button
             type="button"
             onClick={onClose}

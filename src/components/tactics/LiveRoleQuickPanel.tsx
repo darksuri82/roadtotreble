@@ -8,7 +8,7 @@ import {
   type PlayerIndividualRoleAssignment,
   type PlayerRoleId,
 } from '../../types/tactics';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import {
   getGradeBadgeClasses,
   getSortedRoleCandidatesForStarter,
@@ -63,6 +63,7 @@ function LiveRoleQuickPanelInner({
     return out;
   }, [starters, formation, individualRoles]);
 
+  const cardName = squadCardNames(entries.map((e) => e.player.name));
   const open = entries.find((e) => e.player.id === openPlayerId) ?? null;
   const candidates = useMemo(() => {
     if (!open) return [];
@@ -104,7 +105,7 @@ function LiveRoleQuickPanelInner({
             >
               <span className="text-[11px] font-bold leading-none text-slate-400">{e.slotLabel}</span>
               <span className="whitespace-nowrap text-[11px] font-bold leading-[14px] text-slate-100">
-                {playerFamilyName(e.player.name)}
+                {cardName(e.player.name)}
               </span>
               {def ? (
                 <span

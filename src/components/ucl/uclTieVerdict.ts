@@ -11,12 +11,15 @@ export function secondLegResultLabel(won: boolean, onPenalties: boolean): string
   return won ? '합산 승 · 진출' : '합산 패 · 탈락';
 }
 
-/** The milestone window's score line of the user's tie, with how it was settled when the goals alone do not say it. */
+/**
+ * The milestone window's score of the user's tie. How it was settled, when the goals alone do not say it,
+ * comes apart from the score so the window can give it a line of its own.
+ */
 export function formatTieSummary(
   tie: UclKnockoutTie,
   clubsById: Record<string, Club>,
   userShortName: string,
-): { oppName: string; scoreText: string } {
+): { oppName: string; scoreText: string; decidedText: string | null } {
   const isUserA = tie.teamAId === USER_CLUB_ID;
   const oppId = isUserA ? tie.teamBId : tie.teamAId;
   const oppClub = clubsById[oppId];
@@ -33,18 +36,21 @@ export function formatTieSummary(
       const op = isHome ? pen.awayPenGoals : pen.homePenGoals;
       return {
         oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (PK ${up}-${op})`,
+        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName}`,
+        decidedText: `승부차기 ${up}-${op}`,
       };
     }
     if (m.extraTime) {
       return {
         oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (연장 승)`,
+        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName}`,
+        decidedText: '연장 승',
       };
     }
     return {
       oppName,
       scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName}`,
+      decidedText: null,
     };
   }
 
@@ -57,13 +63,15 @@ export function formatTieSummary(
     const op = isHomeLeg2 ? deciderPen.awayPenGoals : deciderPen.homePenGoals;
     return {
       oppName,
-      scoreText: `합산 ${uAgg} : ${oAgg} (PK ${up}-${op})`,
+      scoreText: `합산 ${uAgg} : ${oAgg}`,
+      decidedText: `승부차기 ${up}-${op}`,
     };
   }
   // v12.91 a level aggregate without a shoot-out was settled by the goals scored away
-  const decidedBy = uAgg === oAgg ? ' (원정 다득점)' : tie.leg2?.extraTime ? ' (연장 승)' : '';
+  const decidedBy = uAgg === oAgg ? '원정 다득점' : tie.leg2?.extraTime ? '연장 승' : null;
   return {
     oppName,
-    scoreText: `합산 ${uAgg} : ${oAgg}${decidedBy}`,
+    scoreText: `합산 ${uAgg} : ${oAgg}`,
+    decidedText: decidedBy,
   };
 }

@@ -19,6 +19,7 @@ import {
   dedupeRosterPools,
   FLUID_MAX_SQUAD_SIZE,
   insertPlayerIntoFluidSquad,
+  isFreshFaRelease,
   isSoleClubGoalkeeper,
   preparePlayerForFreeAgent,
   recordAcquiredInCurrentWindow,
@@ -69,7 +70,10 @@ export interface AlwaysFaListing {
   player: Player;
   signingBonusM: number;
   isEmergencyFree: boolean;
+  /** let go by a club at some point: keeps the released player's price, however long ago it was */
   isRecentlyReleased: boolean;
+  /** v12.91.0: let go within the last few rounds. Only these are shown as '최근 방출'. */
+  isFreshRelease: boolean;
   isRareVeteran: boolean;
   isDramaShock?: boolean;
   dramaOriginClubName?: string;
@@ -762,6 +766,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
       signingBonusM,
       isEmergencyFree,
       isRecentlyReleased,
+      isFreshRelease: isRecentlyReleased && isFreshFaRelease(season, p.id),
       isRareVeteran,
       ...(dramaMeta
         ? {
@@ -776,7 +781,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
         : {}),
     };
     if (isDramaShock) dramaItems.push(item);
-    else if (isRecentlyReleased) releasedItems.push(item);
+    else if (item.isFreshRelease) releasedItems.push(item);
     else generalItems.push(item);
   }
 
@@ -792,11 +797,8 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     return b.player.ovr - a.player.ovr;
   });
 
-  // Sort general listings: rare veteran & higher OVR first, emergency €0 cleanly accessible
-  generalItems.sort((a, b) => {
-    if (a.isRareVeteran !== b.isRareVeteran) return a.isRareVeteran ? -1 : 1;
-    return b.player.ovr - a.player.ovr;
-  });
+  // Sort general listings by OVR: the rare veterans (80-81) land above the rest, released stars above them
+  generalItems.sort((a, b) => b.player.ovr - a.player.ovr);
 
   return [...cappedDramaItems, ...releasedItems, ...generalItems];
 }

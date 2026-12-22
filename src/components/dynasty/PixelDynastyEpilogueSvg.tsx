@@ -1,6 +1,12 @@
 import { useId, useMemo } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
-import { toMatchSpritePlayer, type MatchSpriteArtInput, type MatchSpritePlayer } from '../../engine/matchSpriteArt';
+import {
+  standInSpritePlayer,
+  toMatchSpritePlayer,
+  type MatchSpriteArtInput,
+  type MatchSpritePlayer,
+} from '../../engine/matchSpriteArt';
+import { resolvePitchKitPalette } from '../../engine/pitchPixelSprites';
 import type { AppearanceInputPlayer } from '../../engine/playerAppearanceEngine';
 import { ManagerFigure, MatchPlayerFigure, type ManagerFigureProps } from '../common/MatchFigures';
 import { guardClubKitContrast, type ManagerPoseId } from '../common/PixelManagerAvatar';
@@ -350,181 +356,66 @@ function Pitch({ y, h = 118 - y, a, b, stripe = 20, line = true }: {
   );
 }
 
-// ── Footballer sprites (9x17) ──
-const FB_STAND = [
-  '...OOO...',
-  '..OHHHO..',
-  '..OHSSO..',
-  '..OSSSO..',
-  '...OSO...',
-  '.OOKKKOO.',
-  'OSKKkKKSO',
-  'OSKKkKKSO',
-  'OSKKKKKSO',
-  '.OOKKKOO.',
-  '..OWWWO..',
-  '..OWOWO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OBOBO..',
-  '.OBBOBBO.',
-];
-const FB_ARMS_UP = [
-  'OSO...OSO',
-  'OSOOOOOSO',
-  'OKOHHHOKO',
-  'OKOHSSOKO',
-  '.OKSSSKO.',
-  '..OOSOO..',
-  '..OKKKO..',
-  '..OKkKO..',
-  '..OKkKO..',
-  '..OKKKO..',
-  '..OWWWO..',
-  '..OWOWO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OBOBO..',
-  '.OBBOBBO.',
-];
-const FB_BACK = [
-  '...OOO...',
-  '..OHHHO..',
-  '..OHHHO..',
-  '..OHHHO..',
-  '...OSO...',
-  '.OOKKKOO.',
-  'OSKkkkKSO',
-  'OSKKkKKSO',
-  'OSKKkKKSO',
-  '.OOKKKOO.',
-  '..OWWWO..',
-  '..OWOWO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OLOLO..',
-  '..OBOBO..',
-  '.OBBOBBO.',
-];
-const FB_RUN = [
-  '....OOO..',
-  '...OHHHO.',
-  '...OHSSO.',
-  '...OSSSO.',
-  '....OSO..',
-  '..OOKKKO.',
-  '.OSKKkKKO',
-  'OSOKKkKSO',
-  'OO.KKKKOS',
-  '..OOKKKOO',
-  '..OWWWWO.',
-  '.OWWOOWWO',
-  '.OLO..OLO',
-  'OLO....OL',
-  'OLO....OL',
-  'OBO....OB',
-  'OBBO...OB',
-];
-
-// one arm held out in front at chest height (12 wide: the arm sticks out of the 9-wide body)
-const FB_REACH = [
-  '...OOO......',
-  '..OHHHO.....',
-  '..OHSSO.....',
-  '..OSSSO.....',
-  '...OSO......',
-  '.OOKKKOOOO..',
-  'OSKKkKKSSSO.',
-  'OSKKkKKSSSSO',
-  'OSKKKKKOOOO.',
-  '.OOKKKOO....',
-  '..OWWWO.....',
-  '..OWOWO.....',
-  '..OLOLO.....',
-  '..OLOLO.....',
-  '..OLOLO.....',
-  '..OBOBO.....',
-  '.OBBOBBO....',
-];
-
-type FbPose = 'stand' | 'arms_up' | 'back' | 'run' | 'reach';
-const FB_BITMAPS: Record<FbPose, readonly string[]> = {
-  stand: FB_STAND,
-  arms_up: FB_ARMS_UP,
-  back: FB_BACK,
-  run: FB_RUN,
-  reach: FB_REACH,
-};
-/** The same poses as frames of the match sprite. */
-const WHO_POSES: Record<FbPose, Pick<MatchSpriteArtInput, 'action' | 'frame' | 'view'>> = {
+type FbPose = 'stand' | 'arms_up' | 'lift' | 'back' | 'run' | 'reach' | 'slide' | 'dive';
+/** Every footballer here is a frame of the match sprite, so one team is one size in one kit. */
+const FB_POSES: Record<FbPose, Pick<MatchSpriteArtInput, 'action' | 'frame' | 'view'>> = {
   stand: { action: 'idle', view: 0 },
   arms_up: { action: 'celebrate', frame: 7 },
+  // both hands up beside his head: whatever he holds is drawn at one of them, 8 units out and 18 over his feet
+  lift: { action: 'celebrate_point_sky', frame: 3, view: 3 },
   back: { action: 'idle', view: 4 },
   run: { action: 'sprint' },
   reach: { action: 'walk_scan' },
+  slide: { action: 'celebrate_knee_slide', frame: 3 },
+  dive: { action: 'gk_dive', frame: 3 },
 };
-const SKIN_TONES = ['#f1c7a0', '#d9a273', '#a8693f', '#7a4a2a', '#e8b48a'] as const;
-const HAIR_TONES = ['#2b1d14', '#1a1414', '#6b4423', '#c9a45c', '#3a2a20'] as const;
 
 function Footballer({
   x,
-  y,
+  footY,
   pose = 'stand',
   kit,
   trim,
   shorts,
-  tone = 0,
-  hair,
-  s = 1,
+  extra = 0,
+  veteran = false,
+  isGk = false,
   flip = false,
-  opacity,
   who,
 }: {
+  /** middle of the figure */
   x: number;
-  y: number;
+  footY: number;
   pose?: FbPose;
-  /** the player the caption names: drawn as himself instead of a nameless figure */
+  /** the player the caption names; without one a stand-in, `extra` picks which */
   who?: MatchSpritePlayer;
   kit: string;
   trim: string;
   shorts?: string;
-  tone?: number;
-  hair?: string;
-  s?: 0.5 | 1 | 1.5;
+  extra?: number;
+  /** grey hair for a stand-in at the end of his career */
+  veteran?: boolean;
+  isGk?: boolean;
   flip?: boolean;
-  opacity?: number;
 }) {
-  if (who) {
-    const cols = FB_BITMAPS[pose][0].length;
-    return (
-      <MatchPlayerFigure
-        x={snapHalf(x + (flip ? cols - 4.5 : 4.5) * s)}
-        footY={snapHalf(y + 17 * s)}
-        player={who}
-        kitPrimary={kit}
-        kitSecondary={trim}
-        kitShorts={shorts}
-        {...WHO_POSES[pose]}
-        flip={flip}
-        scale={0.5}
-        shadow={false}
-      />
-    );
-  }
-  const guarded = guardClubKitContrast(kit, trim);
-  const rects = bitmapToRects(FB_BITMAPS[pose], {
-    O: guarded.outline || O,
-    H: hair ?? HAIR_TONES[tone % HAIR_TONES.length],
-    S: SKIN_TONES[tone % SKIN_TONES.length],
-    K: guarded.primary,
-    k: guarded.secondary,
-    W: shorts ?? guarded.secondary,
-    L: guarded.primary,
-    B: '#1b1d24',
-  });
-  return <Px rects={rects} x={x} y={y} s={s} flip={flip} width={FB_BITMAPS[pose][0].length} opacity={opacity} />;
+  const standIn = standInSpritePlayer(`squad-${extra}`, isGk);
+  const nameless: MatchSpritePlayer = veteran
+    ? { ...standIn, id: `${standIn.id}-veteran`, appearance: { ...standIn.appearance, hairColor: 'gray' } }
+    : standIn;
+  return (
+    <MatchPlayerFigure
+      x={snapHalf(x)}
+      footY={snapHalf(footY)}
+      player={who ?? nameless}
+      kitPrimary={kit}
+      kitSecondary={trim}
+      kitShorts={shorts}
+      {...FB_POSES[pose]}
+      flip={flip}
+      scale={0.5}
+      shadow={false}
+    />
+  );
 }
 
 function Shadow({ x, y, w, opacity = 0.4 }: { x: number; y: number; w: number; opacity?: number }) {
@@ -946,7 +837,7 @@ function SceneBreakout({ uid, primary, secondary, mgr, cast }: SceneCtx) {
       <Embers seed={`brk-emb-${uid}`} n={16} x0={118} x1={162} y0={62} y1={84} />
       {/* Awakened ace */}
       <Shadow x={130} y={104} w={20} opacity={0.6} />
-      <Footballer x={133} y={80} pose="stand" kit={primary} trim={secondary} tone={1} s={1.5} who={cast[0]} />
+      <Footballer x={140} footY={105.5} pose="stand" kit={primary} trim={secondary} extra={1} who={cast[0]} />
       <rect x={136} y={82} width={1} height={1} fill="#fef08a" className="dynEpi-tw1" />
       <Ball x={154} y={102} />
       {/* Manager watching, arms crossed */}
@@ -1018,7 +909,7 @@ function SceneYouthStar({ uid, primary, secondary, cast }: SceneCtx) {
       {/* Long shadow toward camera */}
       <polygon points="134,104 146,104 158,118 122,118" fill="#020617" opacity={0.55} />
       {/* Academy graduate walking out (back view, rim-lit) */}
-      <Footballer x={133} y={78} pose="back" kit={primary} trim={secondary} tone={2} s={1.5} who={cast[0]} />
+      <Footballer x={140} footY={103.5} pose="back" kit={primary} trim={secondary} extra={2} who={cast[0]} />
       <rect x={133} y={86} width={1} height={10} fill="#fef9c3" opacity={0.55} />
       <rect x={146} y={86} width={1} height={10} fill="#fef9c3" opacity={0.55} />
       {/* Floor sheen */}
@@ -1094,8 +985,8 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
       {/* Six-pointer duel */}
       <Shadow x={146} y={104} w={16} opacity={0.5} />
       <Shadow x={166} y={104} w={16} opacity={0.5} />
-      <Footballer x={145} y={80} pose="run" kit={primary} trim={secondary} tone={0} s={1.5} flip />
-      <Footballer x={165} y={80} pose="run" kit={rival} trim="#e2e8f0" tone={3} s={1.5} />
+      <Footballer x={152} footY={105.5} pose="run" kit={primary} trim={secondary} extra={0} flip />
+      <Footballer x={172} footY={105.5} pose="run" kit={rival} trim="#e2e8f0" extra={3} />
       <Ball x={160} y={101} />
       {/* Manager on the touchline */}
       <Shadow x={38} y={110} w={16} opacity={0.5} />
@@ -1148,7 +1039,7 @@ function SceneRivalBetrayal({ uid, primary, secondary, rival, mgr, cast }: Scene
       <Shadow x={96} y={104} w={16} opacity={0.55} />
       <ManagerFigure {...mgr} x={104} footY={104} scale={0.5} shadow={false} />
       <Shadow x={168} y={104} w={16} opacity={0.55} />
-      <Footballer x={169} y={80} pose="stand" kit={rival} trim="#e2e8f0" tone={1} s={1.5} flip who={cast[0]} />
+      <Footballer x={176} footY={105.5} pose="stand" kit={rival} trim="#e2e8f0" extra={1} flip who={cast[0]} />
       <rect x={170} y={84} width={1} height={12} fill="#fca5a5" opacity={0.45} />
       <Ball x={139} y={103} />
       <Embers seed={`rb-ash-${uid}`} n={12} x0={110} x1={170} y0={60} y1={96} colors={['#ef4444', '#f97316', '#fca5a5']} />
@@ -1201,12 +1092,13 @@ function SceneCupNight({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       </g>
       <Ball x={254} y={89} />
       <rect x={196} y={102} width={3} height={1} fill="#f8fafc" opacity={0.8} />
-      {/* Captain lifting the cup amid teammates */}
-      <Shadow x={102} y={104} w={22} opacity={0.55} />
-      <Footballer x={82} y={88} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1} />
-      <Footballer x={142} y={88} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1} />
-      <Trophy variant={cupVariant} cx={113} base={82} />
-      <Footballer x={106} y={80} pose="arms_up" kit={primary} trim={secondary} tone={0} s={1.5} />
+      {/* Captain and a teammate with the cup between them */}
+      <Shadow x={88} y={104} w={14} opacity={0.55} />
+      <Shadow x={124} y={104} w={14} opacity={0.55} />
+      <Footballer x={154.5} footY={105} pose="arms_up" kit={primary} trim={secondary} extra={4} />
+      <Trophy variant={cupVariant} cx={113} base={88} />
+      <Footballer x={96.5} footY={105.5} pose="lift" kit={primary} trim={secondary} extra={0} />
+      <Footballer x={129.5} footY={105.5} pose="lift" kit={primary} trim={secondary} extra={3} />
       <rect x={105} y={59} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
       {/* Manager celebrating */}
       <Shadow x={40} y={108} w={16} opacity={0.5} />
@@ -1248,25 +1140,25 @@ function SceneRebuildWinter({ uid, primary, secondary, mgr, cast }: SceneCtx) {
         <rect key={sx} x={sx} y={sy} width={sw} height={2} fill="#f1f5f9" opacity={0.55} />
       ))}
       {/* Long sunset shadows */}
-      {[100, 112, 124, 150, 162, 174].map((gx) => (
-        <rect key={gx} x={gx - 18} y={101} width={18} height={1} fill="#020617" opacity={0.28} />
+      {[88, 102, 116, 166, 180, 194].map((gx) => (
+        <rect key={gx} x={gx - 20} y={103} width={18} height={1} fill="#020617" opacity={0.28} />
       ))}
       {/* Guard of honor */}
-      {[98, 110, 122].map((gx, i) => (
-        <Footballer key={gx} x={gx} y={84} pose="stand" kit={primary} trim={secondary} tone={i + 1} s={1} />
+      {[88, 102, 116].map((gx, i) => (
+        <Footballer key={gx} x={gx} footY={103} pose="stand" kit={primary} trim={secondary} extra={i + 1} />
       ))}
-      {[152, 164, 176].map((gx, i) => (
-        <Footballer key={gx} x={gx} y={84} pose="stand" kit={primary} trim={secondary} tone={i + 2} s={1} flip />
+      {[166, 180, 194].map((gx, i) => (
+        <Footballer key={gx} x={gx} footY={103} pose="stand" kit={primary} trim={secondary} extra={i + 4} flip />
       ))}
       {/* Departing veteran waving farewell */}
       <Shadow x={134} y={103} w={16} opacity={0.5} />
-      <Footballer x={134} y={79} pose="arms_up" kit={primary} trim={secondary} tone={0} hair="#cbd5e1" s={1.5} who={cast[0]} />
+      <Footballer x={141} footY={104.5} pose="arms_up" kit={primary} trim={secondary} extra={0} veteran who={cast[0]} />
       {/* Footprints */}
       {[0, 1, 2, 3].map((i) => (
         <rect key={i} x={142 + i * 4} y={108 + (i % 2)} width={2} height={1} fill="#cbd5e1" opacity={0.5} />
       ))}
-      <Shadow x={62} y={104} w={16} opacity={0.5} />
-      <ManagerFigure {...mgr} x={70} footY={104} scale={0.5} shadow={false} />
+      <Shadow x={54} y={104} w={16} opacity={0.5} />
+      <ManagerFigure {...mgr} x={62} footY={104} scale={0.5} shadow={false} />
       <Snow seed={`rw-snow-a-${uid}`} n={60} />
       <Snow seed={`rw-snow-b-${uid}`} n={40} cls="dynEpi-snow2" />
     </g>
@@ -1323,12 +1215,11 @@ function SceneUclSummit({ uid, primary, secondary, mgr }: SceneCtx) {
       <rect x={98} y={101} width={84} height={3} fill="#0f172a" />
       <rect x={98} y={101} width={84} height={1} fill="#38bdf8" opacity={0.6} />
       {/* Big-ear lift */}
-      <Footballer x={98} y={82} pose="arms_up" kit={primary} trim={secondary} tone={1} s={1} />
-      <Footballer x={173} y={82} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1} />
-      <Footballer x={115} y={81} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1} />
-      <Footballer x={156} y={81} pose="arms_up" kit={primary} trim={secondary} tone={2} s={1} />
-      <Trophy variant="ucl" cx={140} base={77} />
-      <Footballer x={133} y={75} pose="arms_up" kit={primary} trim={secondary} tone={0} s={1.5} />
+      <Footballer x={100.5} footY={99} pose="arms_up" kit={primary} trim={secondary} extra={1} />
+      <Footballer x={179.5} footY={99} pose="arms_up" kit={primary} trim={secondary} extra={2} />
+      <Trophy variant="ucl" cx={140} base={83} />
+      <Footballer x={124} footY={100.5} pose="lift" kit={primary} trim={secondary} extra={0} />
+      <Footballer x={156.5} footY={100.5} pose="lift" kit={primary} trim={secondary} extra={3} />
       <rect x={131} y={55} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
       <rect x={150} y={53} width={1} height={1} fill="#ffffff" className="dynEpi-tw2" />
       <ManagerFigure {...mgr} x={69} footY={107} scale={0.5} shadow={false} />
@@ -1420,10 +1311,10 @@ function SceneParade({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       <rect x={212} y={88} width={3} height={3} fill="#fef08a" />
       {/* Players & trophies on the top deck */}
       {deckTrophies.map((v, i) => (
-        <Trophy key={`${v}-${i}`} variant={v} cx={[80, 108, 136, 164, 192][i] + 4.5} base={53} s={0.5} />
+        <Trophy key={`${v}-${i}`} variant={v} cx={[80, 108, 136, 164, 192][i] + 14} base={51} s={0.5} />
       ))}
       {[80, 108, 136, 164, 192].map((px, i) => (
-        <Footballer key={px} x={px} y={52} pose="arms_up" kit={primary} trim={secondary} tone={i} s={1} />
+        <Footballer key={px} x={px + 4.5} footY={69} pose={i < deckTrophies.length ? 'lift' : 'arms_up'} kit={primary} trim={secondary} extra={i} />
       ))}
       <ManagerFigure {...mgr} x={209.5} footY={67} scale={0.5} shadow={false} />
       <Confetti seed={`pp-cf-${uid}`} n={40} x0={10} x1={270} y0={30} y1={100} colors={['#fde047', primary, '#ffffff', secondary, '#fb7185']} />
@@ -1692,7 +1583,7 @@ function SceneMonument({ uid, primary, secondary, mgr, seasonCounts }: SceneCtx)
       ))}
       {/* Visiting fans with scarves */}
       {[62, 76, 200, 214].map((fx, i) => (
-        <Footballer key={fx} x={fx} y={92} pose={i % 2 ? 'stand' : 'back'} kit="#334155" trim={primary} shorts="#1e293b" tone={i} s={1} flip={fx > 140} />
+        <Footballer key={fx} x={fx + 4.5} footY={109} pose={i % 2 ? 'stand' : 'back'} kit="#334155" trim={primary} shorts="#1e293b" extra={i} flip={fx > 140} />
       ))}
       <Confetti seed={`mn-petal-${uid}`} n={10} x0={96} x1={184} y0={40} y1={100} colors={['#fde68a', '#fca5a5']} />
     </g>
@@ -1702,34 +1593,6 @@ function SceneMonument({ uid, primary, secondary, mgr, seasonCounts }: SceneCtx)
 /** 13. 85'+ 극장골 폭발의 밤: 야간 코너 플래그·LED 시계·부푼 골망·무릎 슬라이딩 세리머니 */
 function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
-  // the scorer on both knees, arms flung out (13x13)
-  const slider = bitmapToRects(
-    [
-      '.....OOO.....',
-      'OO..OHHHO..OO',
-      'OSO.OHSSO.OSO',
-      '.OSOOSSSOOSO.',
-      '..OSKOSOKSO..',
-      '...OKKKKKO...',
-      '....OKkKO....',
-      '....OKkKO....',
-      '...OOKKKOO...',
-      '..OWWWWWWWO..',
-      '.OWWWOOOWWWO.',
-      'OBLLLO.OLLLBO',
-      'OBBOO...OOBBO',
-    ],
-    {
-      O,
-      H: HAIR_TONES[1],
-      S: '#f1c29b',
-      K: guarded.primary,
-      k: guarded.secondary,
-      W: guarded.secondary,
-      L: guarded.primary,
-      B: '#cbd5e1',
-    },
-  );
   return (
     <g>
       <Sky
@@ -1817,16 +1680,16 @@ function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
       <rect x={130} y={102} width={34} height={1} fill="#062417" opacity={0.7} />
       <rect x={134} y={104} width={30} height={1} fill="#062417" opacity={0.65} />
       <Shadow x={163} y={103} w={22} opacity={0.6} />
-      <Px rects={slider} x={164} y={85} s={1.5} />
+      <Footballer x={174} footY={104.5} pose="slide" kit={primary} trim={secondary} extra={0} />
       {/* Turf spray pixels */}
       {[156, 152, 148, 158].map((sx, i) => (
         <rect key={sx} x={sx} y={98 + (i % 2) * 2} width={1} height={1} fill="#4ade80" className="dynEpi-rise" />
       ))}
       {/* Teammates sprinting in to mob the scorer */}
       <Shadow x={112} y={100} w={14} opacity={0.5} />
-      <Footballer x={112} y={76} pose="arms_up" kit={primary} trim={secondary} tone={2} s={1.5} />
+      <Footballer x={119} footY={101.5} pose="arms_up" kit={primary} trim={secondary} extra={2} />
       <Shadow x={198} y={99} w={12} opacity={0.5} />
-      <Footballer x={198} y={83} pose="run" kit={primary} trim={secondary} tone={4} s={1} flip />
+      <Footballer x={202.5} footY={100} pose="run" kit={primary} trim={secondary} extra={4} flip />
       {/* Manager erupting on the touchline */}
       <Shadow x={218} y={108} w={16} opacity={0.55} />
       <ManagerFigure {...mgr} x={226} footY={108} scale={0.5} shadow={false} />
@@ -1836,27 +1699,13 @@ function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
 }
 
 /** 14. 무패·철벽 수비의 성벽: 성채 배틀먼트 스타디움·불꽃 화로·다이빙 선방·4백 철벽 라인 */
-function SceneIronFortress({ uid, primary, secondary, rival, mgr }: SceneCtx) {
+function SceneIronFortress({ uid, primary, secondary, rival, mgr, cast }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
-  // Diving goalkeeper sprite (16x8)
-  const divingGk = bitmapToRects(
-    [
-      'OO..............',
-      'OGGO....OOOO....',
-      '.OGGGOOOGGGGO...',
-      '..OGGGGGGGGGGO..',
-      '....OOGGGGGGSSO.',
-      '......OOBBBBO...',
-      '.......OBBOOBBO.',
-      '........OO..OO..',
-    ],
-    {
-      O,
-      G: '#facc15',
-      S: '#f1c29b',
-      B: '#0f172a',
-    },
-  );
+  // the season's own keeper and defenders; without a saved squad, stand-ins behind a flat back four
+  const keeper = cast.find((p) => p.isGk);
+  const named = cast.filter((p) => !p.isGk).slice(0, 5);
+  const wall: readonly (MatchSpritePlayer | undefined)[] =
+    named.length >= 3 ? named : [undefined, undefined, undefined, undefined];
   return (
     <g>
       <Sky
@@ -1924,7 +1773,7 @@ function SceneIronFortress({ uid, primary, secondary, rival, mgr }: SceneCtx) {
         ))}
       </g>
       {/* Diving goalkeeper tipping rival shot over the bar */}
-      <Px rects={divingGk} x={100} y={64} s={1} />
+      <Footballer x={110.5} footY={80} pose="dive" kit={primary} trim={secondary} isGk flip who={keeper} />
       <Ball x={95} y={63} />
       {/* Impact parry sparks */}
       <g className="dynEpi-tw1">
@@ -1933,14 +1782,17 @@ function SceneIronFortress({ uid, primary, secondary, rival, mgr }: SceneCtx) {
         <rect x={90} y={63} width={2} height={1} fill="#38bdf8" />
       </g>
       {/* Blocked rival striker in background */}
-      <Footballer x={208} y={82} pose="run" kit={rival} trim="#e2e8f0" tone={2} s={1} flip />
-      {/* Unbreakable flat back-four defensive wall */}
-      {[84, 118, 152, 186].map((dx, i) => (
-        <g key={dx}>
-          <Shadow x={dx - 1} y={104} w={14} opacity={0.55} />
-          <Footballer x={dx} y={80} pose="stand" kit={primary} trim={secondary} tone={i} s={1.5} />
-        </g>
-      ))}
+      <Footballer x={226} footY={97} pose="run" kit={rival} trim="#e2e8f0" extra={2} flip />
+      {/* The back line across the box */}
+      {wall.map((who, i) => {
+        const cx = 91 + Math.round((102 / (wall.length - 1)) * i);
+        return (
+          <g key={who?.id ?? i}>
+            <Shadow x={cx - 8} y={104} w={16} opacity={0.55} />
+            <Footballer x={cx} footY={105.5} pose="stand" kit={primary} trim={secondary} extra={i} who={who} />
+          </g>
+        );
+      })}
       {/* Stoic manager on left flank */}
       <Shadow x={32} y={106} w={16} opacity={0.5} />
       <ManagerFigure {...mgr} x={40} footY={106} scale={0.5} shadow={false} />
@@ -1952,8 +1804,8 @@ function SceneIronFortress({ uid, primary, secondary, rival, mgr }: SceneCtx) {
 /** 15. 성골 유스 세대교체 바통 터치: 황혼 터치라인·교체 전광판·베테랑과 유스 초신성의 완장 인계 */
 function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
-  // where the two hands are: a named player walks with his arm lower and further back than the nameless figure
-  const band = cast.length > 0 ? { x: 132.5, y: 92.5, w: 15 } : { x: 134, y: 89, w: 12 };
+  // between the two leading hands
+  const band = { x: 137, y: 92.5, w: 6 };
   return (
     <g>
       <Sky
@@ -1995,15 +1847,15 @@ function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
       <Pitch y={66} a="#11422c" b="#154d33" />
       <rect x={0} y={98} width={280} height={2} fill="#f8fafc" opacity={0.75} />
       {/* Dugout canopy on left */}
-      <rect x={12} y={76} width={66} height={18} fill="#0f172a" />
-      <rect x={10} y={74} width={70} height={3} fill="#334155" />
-      <rect x={12} y={77} width={66} height={2} fill={guarded.primary} />
-      {[20, 34, 48].map((sx, i) => (
-        <Footballer key={sx} x={sx} y={80} pose="arms_up" kit={primary} trim={secondary} tone={i + 1} s={1} />
+      <rect x={8} y={70} width={66} height={26} fill="#0f172a" />
+      <rect x={6} y={68} width={70} height={3} fill="#334155" />
+      <rect x={8} y={71} width={66} height={2} fill={guarded.primary} />
+      {[19, 38, 57].map((sx, i) => (
+        <Footballer key={sx} x={sx} footY={100} pose="arms_up" kit={primary} trim={secondary} extra={i + 1} />
       ))}
       {/* Fourth official holding up the substitution board (green up / red down pixel matrix) */}
       <Shadow x={204} y={103} w={16} opacity={0.5} />
-      <Footballer x={205} y={78} pose="arms_up" kit="#334155" trim="#94a3b8" shorts="#0f172a" tone={4} s={1.5} />
+      <Footballer x={212} footY={103.5} pose="lift" kit="#334155" trim="#94a3b8" shorts="#0f172a" extra={4} />
       <rect x={198} y={66} width={28} height={14} fill={O} />
       <rect x={199} y={67} width={26} height={12} fill="#090d16" />
       {/* Red outgoing indicator */}
@@ -2018,14 +1870,14 @@ function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
       <g data-armband transform={`translate(${band.x} ${band.y})`}>
         <rect width={band.w} height={4} fill={O} />
         <rect y={1} width={band.w} height={2} fill="#facc15" />
-        <rect x={band.w / 2 - 1} y={1} width={2} height={2} fill="#fef9c3" />
+        <rect x={band.w / 2 - 0.5} y={1} width={1} height={2} fill={O} />
       </g>
       {/* Departing silver-haired veteran */}
-      <Shadow x={118} y={104} w={16} opacity={0.55} />
-      <Footballer x={118} y={80} pose="reach" kit={primary} trim={secondary} tone={0} hair="#e2e8f0" s={1.5} who={cast[0]} />
+      <Shadow x={121} y={104} w={16} opacity={0.55} />
+      <Footballer x={129.5} footY={105.5} pose="reach" kit={primary} trim={secondary} extra={0} veteran who={cast[0]} />
       {/* Incoming youth prodigy */}
-      <Shadow x={148} y={104} w={16} opacity={0.55} />
-      <Footballer x={144} y={80} pose="reach" kit={primary} trim={secondary} tone={2} s={1.5} flip who={cast[1]} />
+      <Shadow x={143} y={104} w={16} opacity={0.55} />
+      <Footballer x={150.5} footY={105.5} pose="reach" kit={primary} trim={secondary} extra={2} flip who={cast[1]} />
       <rect x={band.x + band.w / 2 - 1} y={band.y - 3} width={2} height={1} fill="#fef9c3" className="dynEpi-tw1" />
       {/* Manager applauding near the technical area */}
       <Shadow x={76} y={106} w={16} opacity={0.5} />
@@ -2062,7 +1914,7 @@ function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx)
       S: '#e2b48d',
       K: guarded.primary,
       k: guarded.secondary,
-      W: guarded.secondary,
+      W: resolvePitchKitPalette(primary, secondary, false, 'epilogue').bottomMain,
       L: guarded.primary,
     },
   );
@@ -2221,14 +2073,13 @@ function SceneGoldenGala({ uid, primary, secondary, mgr, trophies, cast }: Scene
       {/* Laureate ace & manager standing beside the podium */}
       <Shadow x={106} y={100} w={16} opacity={0.55} />
       <Footballer
-        x={106}
-        y={76}
+        x={113}
+        footY={101.5}
         pose="arms_up"
         kit="#0f172a"
         trim={guarded.primary}
         shorts="#090d16"
-        tone={1}
-        s={1.5}
+        extra={1}
         who={cast[0] && { ...cast[0], isGk: false }}
       />
       <Shadow x={160} y={100} w={16} opacity={0.55} />
@@ -2346,7 +2197,7 @@ function SceneWallOfFame({ uid, primary, secondary, mgr, seasonCounts }: SceneCt
       {[64, 208].map((fx, i) => (
         <g key={fx}>
           <Shadow x={fx - 1} y={108} w={12} opacity={0.45} />
-          <Footballer x={fx} y={92} pose="back" kit="#243047" trim={primary} shorts="#111827" tone={i + 1} s={1} />
+          <Footballer x={fx + 4.5} footY={109} pose="back" kit="#243047" trim={primary} shorts="#111827" extra={i + 1} />
         </g>
       ))}
       <Embers seed={`wf-lantern-${uid}`} n={16} x0={24} x1={256} y0={16} y1={76} colors={['#fde047', '#fb923c', '#fef3c7']} />

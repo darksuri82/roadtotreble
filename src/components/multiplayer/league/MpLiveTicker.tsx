@@ -176,6 +176,11 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
   ) => {
     const friend = humanByClub?.[clubId] ?? null;
     const isMySide = myClubId === clubId;
+    // two managers with the same club carry letters cut from their own name: that name is then said once
+    const shownName = club?.shortName ?? club?.name ?? '-';
+    const lettersAreNickname =
+      friend !== null &&
+      friend.nickname.replace(/\s+/g, '').toUpperCase().startsWith(shownName.replace(/\s+/g, '').toUpperCase());
     return (
       <div
         className={`flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 ${
@@ -195,9 +200,9 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
               friend || isMySide ? 'text-white' : 'text-slate-300'
             }`}
           >
-            {club?.shortName ?? club?.name ?? '-'}
+            {shownName}
           </div>
-          {friend && (
+          {friend && (isMySide || !lettersAreNickname) && (
             <div className={`truncate text-[10px] font-bold ${isMySide ? 'text-emerald-300' : 'text-slate-400'}`}>
               {isMySide ? '내 팀' : friend.nickname}
             </div>
@@ -446,8 +451,8 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
 
           {!pkInProgress && pkWinnerClub && (
             <div className="text-center text-[10px] font-extrabold text-emerald-300">
-              {pkWinnerClub.shortName} 승부차기 승 ({match.penalties.home}:
-              {match.penalties.away})
+              {pkWinnerClub.shortName} 승부차기 승 ({Math.max(match.penalties.home, match.penalties.away)}:
+              {Math.min(match.penalties.home, match.penalties.away)})
             </div>
           )}
         </div>

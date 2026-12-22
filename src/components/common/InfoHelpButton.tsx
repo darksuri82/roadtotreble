@@ -12,6 +12,7 @@ import {
   guideSectionLabel,
   openSystemGuide,
 } from '../guide/guideNavigation';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 interface InfoHelpButtonProps {
   title: string;
@@ -199,7 +200,7 @@ export function InfoHelpButton({
               {items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">
                   <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400/80" />
-                  <span>{item}</span>
+                  <span>{keepScoreTogether(item)}</span>
                 </li>
               ))}
             </ul>

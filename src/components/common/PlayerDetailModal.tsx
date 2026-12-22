@@ -22,6 +22,7 @@ import {
   evaluatePositionFit,
   formatMainPositions,
 } from '../../engine/positionEngine';
+import { playerLeagueLabel } from '../../engine/playerLeagueLabel';
 import { TACTICS } from '../../engine/tacticEngine';
 import {
   getYouthScoutReport,
@@ -42,7 +43,6 @@ import {
   getClassicClubSubtitle,
   getClassicEra,
   getClassicEraMeta,
-  LEAGUE_LABELS,
   POSITION_LABELS,
 } from '../../types/player';
 import type {
@@ -330,7 +330,7 @@ export function PlayerDetailModal({
               )}
               <span className="text-[11px] text-slate-400 whitespace-nowrap">
                 {POSITION_LABELS[player.position]} ·{' '}
-                {movedFromOriginalClub ? `원소속 ${LEAGUE_LABELS[player.leagueId]}` : LEAGUE_LABELS[player.leagueId]}
+                {movedFromOriginalClub ? '원소속 ' : ''}{playerLeagueLabel(player)}
               </span>
               {mgrSynergy.isMatch && (
                 <span
@@ -344,7 +344,7 @@ export function PlayerDetailModal({
             </div>
 
             <h3
-              className={`modal-title truncate text-lg ${
+              className={`modal-title text-lg ${
                 player.awakening
                   ? 'modal-title--crimson'
                   : isLegend
@@ -585,9 +585,9 @@ export function PlayerDetailModal({
           {/* Unified OVR Calculation Breakdown Strip (기본 OVR / 시너지 / 사기 / 부상 -> 최종 실효 OVR) */}
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2 tabular-nums">
             <div className="hud-title hud-title--mono text-xs">실효 OVR 계산</div>
-            <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+            <div className="grid grid-cols-[minmax(max-content,1.2fr)_repeat(4,minmax(0,1fr))] gap-1.5 text-center text-[10px]">
               <div className="rounded bg-raised py-1.5 px-1">
-                <div className="text-slate-400">기본 OVR</div>
+                <div className="whitespace-nowrap text-slate-400">기본 OVR</div>
                 <div className="mt-0.5 font-display text-sm font-black text-white">
                   {ovrBr.baseOvr}
                 </div>
@@ -911,7 +911,7 @@ export function PlayerDetailModal({
                           <td className="py-2 pl-3 pr-2 font-bold">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
-                                className="h-2 w-2 rounded-full shrink-0"
+                                className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                                 style={{ backgroundColor: stint.teamPrimaryColor }}
                               />
                               <span className="truncate max-w-[120px]">

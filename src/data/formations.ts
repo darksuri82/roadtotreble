@@ -96,7 +96,7 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     shortTag: '중원 우위·투톱',
     description: '센터백 셋, 미드필더 다섯, 투톱. 중원 숫자로 앞서는 포메이션',
     strengthSummary: '중원 숫자 우위와 투톱 (4-4-2·3-4-2-1 중앙 공략)',
-    weaknessSummary: '4-3-3·3-4-3의 윙어와 풀백이 함께 올라오면 윙백 뒤가 빔',
+    weaknessSummary: '4-3-3의 윙어와 풀백, 3-4-3의 윙어와 윙백이 함께 올라오면 윙백 뒤가 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'CB', subPosition: 'CB', position: 'DF', x: 24, y: 75 },

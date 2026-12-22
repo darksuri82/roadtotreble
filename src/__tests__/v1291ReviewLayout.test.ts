@@ -93,7 +93,7 @@ describe('critic-9: wide record tables tell that more columns are hidden', () =>
       'league/SquadManagerModal.tsx', 'league/TeamAnalyticsTab.tsx', 'multiplayer/league/MpLeagueSeasonSummary.tsx',
       'dynasty/DynastyHallOfFameView.tsx', 'dynasty/DynastyBestXiPitch.tsx',
     ]) expect(src(path), path).toContain('<SwipeTable');
-    expect(src('common/SwipeTable.tsx')).toContain('옆으로 밀기 →');
+    expect(src('common/SwipeTable.tsx')).toContain('옆으로 더 보기 →');
     expect(css).toMatch(/\.swipe-table-pin tr > :first-child:not\(\[colspan\]\) \{\s*position: sticky;/);
   });
 
@@ -119,7 +119,7 @@ describe('critic-17 · newbie-23: 36px touch targets', () => {
     const coarse = css.slice(css.indexOf('v12.91 touch screens'));
     expect(coarse).toMatch(/button:is\(\.min-h-6, \.min-h-7, \.min-h-8, \.h-6, \.h-7, \.h-8\),\s*\.btn-ghost,\s*\.btn-primary \{\s*min-height: 2\.25rem;/);
     expect(css).toMatch(/\.hit-40::after \{[^}]*width: max\(100%, 36px\);\s*height: max\(100%, 36px\);/);
-    expect(src('common/PlayerNameButton.tsx')).toMatch(/pointer-coarse:min-h-9/);
+    expect(src('common/PlayerNameButton.tsx')).toContain('`hit-40 ');
     expect(src('common/CompactLiveStandings.tsx')).toMatch(/pointer-coarse:min-h-9/);
   });
 

@@ -1,16 +1,22 @@
 import {
   CUP_ARTICLE_TEMPLATES,
   CUP_COMMENT_POOLS,
+  CLOSE_WIN_TEMPLATE_IDS,
+  CUP_EARLY_EXIT_TEMPLATE_IDS,
   CUP_KIND_TONE,
+  CUP_NOT_FINAL_TEMPLATE_IDS,
   CUP_POST_TEMPLATES,
   LONG_LIVED_TEMPLATE_ID_PREFIXES,
   STORY_COMMENT_VOICES,
   TITLE_ARTICLE_TEMPLATES,
   TITLE_COMMENT_POOLS,
+  OPP_STAR_QUIET_TEMPLATE_IDS,
+  OPP_STAR_SHONE_TEMPLATE_IDS,
   TITLE_HOT_FORM_TEMPLATE_IDS,
   TITLE_KIND_POST_FAMILY,
   TITLE_KIND_TONE,
   TITLE_POST_TEMPLATES,
+  TITLE_RIVAL_SCORER_TEMPLATE_IDS,
   TITLE_SLUMP_ONLY_TEMPLATE_IDS,
   type CupStoryContext,
   type CupStoryKind,
@@ -273,6 +279,30 @@ function filterVoicePoolsByForm<C>(
   return out;
 }
 
+/** Leaves out lines whose premise does not hold this time (a voice never ends up empty) */
+function withoutTemplateIds<C>(
+  pools: Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]>,
+  ids: ReadonlySet<string>,
+): Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]> {
+  const out = {} as Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]>;
+  for (const voice of STORY_COMMENT_VOICES) {
+    const kept = pools[voice].filter((t) => !ids.has(t.id));
+    out[voice] = kept.length > 0 ? kept : pools[voice];
+  }
+  return out;
+}
+
+/** v12.91.0: what the opponent's star did in the match rules out the lines that say the opposite. */
+function linesAgainstOppStar(res: MatchResult, starName: string | undefined): ReadonlySet<string> {
+  const row = res.playerRatings.find((r) => r.teamId !== USER_CLUB_ID && r.playerName === starName);
+  const shone = Boolean(row && row.goals + row.assists > 0);
+  const quiet = Boolean(row && row.minutesPlayed > 0 && !shone);
+  return new Set([
+    ...(shone ? [] : OPP_STAR_SHONE_TEMPLATE_IDS),
+    ...(quiet ? [] : OPP_STAR_QUIET_TEMPLATE_IDS),
+  ]);
+}
+
 /** Keeps the game's own table order (incl. its tie-breakers) and only sorts an unsorted input. */
 function sortStandings(rows: readonly StandingRow[]): StandingRow[] {
   const alreadySorted = rows.every((r, i) => i === 0 || rows[i - 1].points >= r.points);
@@ -291,6 +321,8 @@ export interface ClubStarInfo {
   stat: string;
   ovr: number;
   position?: Player['position'];
+  /** league goals this season */
+  goals: number;
 }
 
 /** Rival key star = top league scorer of that roster (≥1 goal), else highest OVR player. */
@@ -305,12 +337,12 @@ export function findClubKeyStar(
     .sort((a, b) => b.goals - a.goals || b.p.ovr - a.p.ovr);
   if (scorers[0]) {
     const { p, goals } = scorers[0];
-    return { name: p.name, id: p.id, stat: `리그 ${goals}골`, ovr: p.ovr, position: p.position };
+    return { name: p.name, id: p.id, stat: `리그 ${goals}골`, ovr: p.ovr, position: p.position, goals };
   }
   // nobody has scored yet: the best outfield player, since the posts talk about him on the ball
   const outfield = roster.filter((p) => p.position !== 'GK');
   const top = [...(outfield.length > 0 ? outfield : roster)].sort((a, b) => b.ovr - a.ovr)[0];
-  return { name: top.name, id: top.id, stat: `OVR ${top.ovr}`, ovr: top.ovr, position: top.position };
+  return { name: top.name, id: top.id, stat: `OVR ${top.ovr}`, ovr: top.ovr, position: top.position, goals: 0 };
 }
 
 type ScoreLine = Pick<MatchResult, 'homeTeamId' | 'homeGoals' | 'awayGoals'>;
@@ -455,6 +487,7 @@ export interface BuildTitleRaceStoriesParams {
   squad: readonly Player[];
   existingItems: readonly SeasonNewsItem[];
   tracker: UsedTemplateTracker;
+  isLastSeason?: boolean;
 }
 
 export interface TitleRaceStoriesResult {
@@ -471,6 +504,9 @@ interface TitleCandidate {
   hero?: { name: string; id?: string; rating: string };
   isWin?: boolean;
   isLoss?: boolean;
+  /** The match this story is about */
+  match?: MatchResult;
+  margin?: number;
 }
 
 const TITLE_SOURCE: Record<TitleStoryKind, string> = {
@@ -512,6 +548,25 @@ function leadTagFor(lead: number): string {
   return `${lead}점 차`;
 }
 
+/**
+ * v12.91.0: where our league title stands — settled for us, settled against us, or still open.
+ * One answer for every article and post, so no text keeps chasing a title that is already decided.
+ */
+export function leagueTitleState(
+  standings: readonly StandingRow[],
+  totalRounds: number,
+): 'won' | 'open' | 'gone' | undefined {
+  const table = sortStandings(standings);
+  const ours = table.find((r) => r.teamId === USER_CLUB_ID);
+  if (!ours || table.length < 2) return undefined;
+  const left = (r: StandingRow) => Math.max(0, totalRounds - r.played) * 3;
+  if (table.every((r) => left(r) === 0)) return table[0].teamId === USER_CLUB_ID ? 'won' : 'gone';
+  const rivals = table.filter((r) => r.teamId !== USER_CLUB_ID);
+  if (rivals.every((r) => r.points + left(r) < ours.points)) return 'won';
+  if (rivals.some((r) => r.points > ours.points + left(ours))) return 'gone';
+  return 'open';
+}
+
 export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): TitleRaceStoriesResult {
   const {
     genKey,
@@ -528,6 +583,7 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
     squad,
     existingItems,
     tracker,
+    isLastSeason = false,
   } = params;
 
   const empty: TitleRaceStoriesResult = { items: [], posts: [], kinds: [] };
@@ -545,10 +601,16 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
   const clubsById = new Map(clubs.map((c) => [c.id, c]));
   const rankOf = (id: string) => table.findIndex((r) => r.teamId === id) + 1;
   const preRankOf = (id: string) => pre.findIndex((r) => r.teamId === id) + 1;
-  const titleFightGap = Math.max(3, Math.min(12, remaining * 3 + 3));
-  const inTitleFight = userRank <= 4 && leader.points - userRow.points <= titleFightGap;
+  const titleState = leagueTitleState(table, totalRounds);
+  // v12.91.0: a gap the matches left cannot close is no title fight, and neither is a title already won
+  const titleFightGap = Math.min(12, remaining * 3);
+  const inTitleFight =
+    titleState === 'open' && userRank <= 4 && leader.points - userRow.points <= titleFightGap;
   const preInTitleFight =
-    preUserRank >= 1 && preUserRank <= 4 && pre[0].points - pre[preUserIdx].points <= titleFightGap + 3;
+    titleState === 'open' &&
+    preUserRank >= 1 &&
+    preUserRank <= 4 &&
+    pre[0].points - pre[preUserIdx].points <= Math.min(15, (remaining + 1) * 3);
 
   const recentTopic = (topicKey: string, window: number) =>
     existingItems.some((it) => it.topicKey === topicKey && round - it.round < window && round - it.round >= 0);
@@ -584,7 +646,9 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
         .sort((a, b) => b.rating - a.rating)[0];
       const heroRating = mom ?? bestOurs;
       const kind: TitleStoryKind = ug > og ? 'six_win' : ug === og ? 'six_draw' : 'six_loss';
-      candidates.push({
+      // v12.91.0: points dropped here may have ended the chase; then it is a defeat, not a title story
+      const stillChasing = ug > og || leader.points - userRow.points <= titleFightGap;
+      if (stillChasing) candidates.push({
         kind,
         priority: kind === 'six_win' ? 95 : kind === 'six_loss' ? 93 : 88,
         rivalId: oppId,
@@ -594,6 +658,8 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
           : undefined,
         isWin: ug > og,
         isLoss: ug < og,
+        match: playedRes,
+        margin: ug - og,
       });
     }
   }
@@ -687,6 +753,7 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
   const kinds: TitleStoryKind[] = [];
   let postFamilyKind: TitleStoryKind | null = null;
   let postCtx: TitleRaceContext | null = null;
+  let postUntrueIds: ReadonlySet<string> = new Set();
 
   for (const cand of chosen) {
     const rivalRow = table.find((r) => r.teamId === cand.rivalId);
@@ -739,6 +806,7 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
       leadTag: leadTagFor(lead),
       prevLeader: prevLeaderName,
       clinchTag: remaining > 0 ? `${remaining}경기 남기고` : '최종 라운드에서',
+      ...(isLastSeason ? { isLastSeason } : {}),
     };
     // Situational stories pivot around the chaser; six-pointers around the opponent.
     if (cand.kind === 'final_day_heartbreak') {
@@ -751,8 +819,12 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
       tracker,
       seed,
     );
+    const titleVoices = filterVoicePoolsByForm(TITLE_COMMENT_POOLS[TITLE_KIND_TONE[cand.kind]], userRow.form);
     const comments = buildVoiceComments(
-      filterVoicePoolsByForm(TITLE_COMMENT_POOLS[TITLE_KIND_TONE[cand.kind]], userRow.form),
+      // "they have a scorer and we do not" only when their best one really has more goals than ours
+      (rivalStar?.goals ?? 0) > (ourStar?.goals ?? 0)
+        ? titleVoices
+        : withoutTemplateIds(titleVoices, TITLE_RIVAL_SCORER_TEMPLATE_IDS),
       ctx,
       tracker,
       seed,
@@ -793,6 +865,10 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
     if (!postFamilyKind && TITLE_KIND_POST_FAMILY[cand.kind]) {
       postFamilyKind = cand.kind;
       postCtx = ctx;
+      postUntrueIds = new Set([
+        ...(cand.match ? linesAgainstOppStar(cand.match, rivalStar?.name) : []),
+        ...((cand.margin ?? 1) > 1 ? CLOSE_WIN_TEMPLATE_IDS : []),
+      ]);
     }
   }
 
@@ -800,7 +876,11 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
   if (postFamilyKind && postCtx) {
     const family = TITLE_KIND_POST_FAMILY[postFamilyKind]!;
     const seed = `${genKey}-trc-post-${family}`;
-    const tpl = pickFreshTemplate(filterPoolByForm(TITLE_POST_TEMPLATES[family], userRow.form), tracker, seed);
+    const tpl = pickFreshTemplate(
+      filterPoolByForm(TITLE_POST_TEMPLATES[family], userRow.form).filter((t) => !postUntrueIds.has(t.id)),
+      tracker,
+      seed,
+    );
     posts.push(
       instantiatePost({
         template: tpl,
@@ -1027,6 +1107,8 @@ interface CupStoryDraft {
   spoiler: string;
   /** Community post tone for user-involved results */
   postTone?: 'up' | 'down';
+  /** v12.91.0: lines and posts this match does not bear out */
+  untrueIds?: ReadonlySet<string>;
 }
 
 function cupScoreLine(res: MatchResult, perspectiveId: string): { score: string; pens: string } {
@@ -1271,6 +1353,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
             ? `${cupName} ${CUP_NEXT_STEP[stage]}${isStrongCupOpp && stage !== 'final' ? ' · 강호 격파' : ''} · ${score}${pens ? ` (PK ${pens})` : ''}`
             : `${cupName} ${CUP_STAGE_KO[stage]} ${stage === 'final' ? '준우승' : '탈락'} · ${score}${pens ? ` (PK ${pens})` : ''}`,
           postTone: won ? 'up' : 'down',
+          untrueIds: linesAgainstOppStar(res, ctx.oppStar),
         });
       }
     }
@@ -1410,8 +1493,24 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
   let newPost: CommunityBoardPost | null = null;
   for (const d of chosen) {
     const seed = `s${seasonNumber}-${cup.meta.id}-${d.stage}-${d.kind}-r${round}`;
-    const template = pickFreshTemplate(CUP_ARTICLE_TEMPLATES[d.kind], tracker, seed);
-    const comments = buildVoiceComments(CUP_COMMENT_POOLS[CUP_KIND_TONE[d.kind]], d.ctx, tracker, seed);
+    const isFinal = d.stage === 'final';
+    const template = pickFreshTemplate(
+      d.stage === 'r16' || d.stage === 'qf'
+        ? CUP_ARTICLE_TEMPLATES[d.kind]
+        : CUP_ARTICLE_TEMPLATES[d.kind].filter((t) => !CUP_EARLY_EXIT_TEMPLATE_IDS.has(t.id)),
+      tracker,
+      seed,
+    );
+    const cupVoices = CUP_COMMENT_POOLS[CUP_KIND_TONE[d.kind]];
+    const comments = buildVoiceComments(
+      withoutTemplateIds(
+        cupVoices,
+        new Set([...(isFinal ? CUP_NOT_FINAL_TEMPLATE_IDS : []), ...(d.untrueIds ?? [])]),
+      ),
+      d.ctx,
+      tracker,
+      seed,
+    );
     newItems.push(
       buildArticleItem({
         id: `cup-s${seasonNumber}-${cup.meta.id}-${d.stage}-${d.kind}`,
@@ -1430,7 +1529,13 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
     );
     if (!newPost && d.postTone) {
       const postSeed = `${seed}-post`;
-      const tpl = pickFreshTemplate(CUP_POST_TEMPLATES[d.postTone], tracker, postSeed);
+      const tpl = pickFreshTemplate(
+        CUP_POST_TEMPLATES[d.postTone].filter(
+          (t) => !(isFinal && CUP_NOT_FINAL_TEMPLATE_IDS.has(t.id)) && !d.untrueIds?.has(t.id),
+        ),
+        tracker,
+        postSeed,
+      );
       newPost = instantiatePost({
         template: tpl,
         ctx: d.ctx,

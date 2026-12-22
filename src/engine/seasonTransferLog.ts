@@ -31,6 +31,9 @@ const SWAP_ACTIONS = new Set([
   'OFFSEASON_ATTEMPT_SUMMER_TRADE',
 ]);
 
+/** Turning a renewal down is not a release: his contract ran out. */
+const EXPIRY_ACTIONS = new Set(['OFFSEASON_DECIDE_CLASSIC', 'OFFSEASON_DECIDE_EXPIRING_CONTRACT']);
+
 const OTHER_ACTIONS = new Set([
   'CASH_BUY_PLAYER',
   'CASH_LOAN_PLAYER',
@@ -156,7 +159,13 @@ export function recordSeasonTransfers(
     });
   });
   left.forEach((p, idx) => {
-    const kind: SeasonTransferLogKind = isSell ? 'sell' : isSwap ? 'swap' : 'release';
+    const kind: SeasonTransferLogKind = isSell
+      ? 'sell'
+      : isSwap
+        ? 'swap'
+        : EXPIRY_ACTIONS.has(action.type)
+          ? 'expire'
+          : 'release';
     // the reducer caps an edited fee, so the stated fee counts only when it matches the cash received
     const stated = Math.round(sale.feeM ?? 0);
     const feeM =
@@ -259,7 +268,7 @@ export function getSeasonTransferLog(params: {
       ovr: d.ovr,
       round: d.round,
       direction: 'out',
-      kind: d.departureKind === 'big_club_sale' ? 'sell' : d.departureKind === 'trade' ? 'swap' : 'release',
+      kind: d.departureKind === 'big_club_sale' ? 'sell' : d.departureKind === 'trade' ? 'swap' : d.departureKind === 'fa_release' ? 'expire' : 'release',
     });
   }
   for (const p of squad) {
@@ -284,6 +293,7 @@ const KIND_LABEL: Record<SeasonTransferLogKind, string> = {
   swap: '교환',
   sell: '매각',
   release: '방출',
+  expire: '계약 만료',
 };
 
 export function transferLogKindLabel(entry: SeasonTransferLogEntry): string {

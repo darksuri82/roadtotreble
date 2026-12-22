@@ -395,7 +395,7 @@ export function buildManagerEventMatchContext(params: {
     (lastMatch.competition === 'cup'
       ? '자국 컵'
       : lastMatch.competition === 'ucl'
-        ? `UCL ${lastMatch.round}R`
+        ? lastMatch.round > 8 ? 'UCL 토너먼트' : `UCL ${lastMatch.round}R`
         : `리그 ${lastMatch.round}R`);
 
   const allEvents = getAllMatchEvents(lastMatch);
@@ -1004,6 +1004,7 @@ export function assembleManagerEvent(input: {
     choices: interpolatedChoices,
     matchContext,
     ...(input.nextMatchLabel && looksAheadToNextMatch(chosenTemplate) ? { nextMatchLabel: input.nextMatchLabel } : {}),
+    slumpedPlayers: squad.filter((p) => getPlayerCondition(conditionMap, p.id).morale <= SLUMP_MORALE).length,
   };
 }
 
@@ -1017,6 +1018,14 @@ const PRE_MATCH_TRIGGERS: ReadonlySet<ManagerEventTriggerType> = new Set([
 export function looksAheadToNextMatch(template: Pick<ManagerEventTemplate, 'trigger' | 'speakerLabel'>): boolean {
   return PRE_MATCH_TRIGGERS.has(template.trigger) || /사전 기자회견|빅매치|경기 직전/.test(template.speakerLabel);
 }
+
+/** Words said on the way out: in the tunnel, on the team bus, in the dressing room with the match about to start. */
+export function isRightBeforeKickoff(event: Pick<ActiveManagerEvent, 'speakerLabel'>): boolean {
+  return /^(경기 직전|입장 터널|구단 버스)/.test(event.speakerLabel);
+}
+
+/** Low enough for the relief bonus of an answer. */
+const SLUMP_MORALE = -3;
 
 /** The result the manager's face follows. A scene before a match has none yet. */
 export function getSceneMatchOutcome(event: ActiveManagerEvent): ManagerEventMatchContext['outcome'] | undefined {
@@ -1048,6 +1057,13 @@ function moraleNote(
   if (delta === 1) return '오름';
   if (delta === -1) return '내려감';
   return '크게 내려감';
+}
+
+/** Why the result is smaller than the card promised; nothing to say when it is the same or did not move at all. */
+function moraleLimit(delta: number, intended: number, isIndividual: boolean): { limit?: string } {
+  if (delta === 0 || Math.abs(delta) >= Math.abs(intended)) return {};
+  const reason = intended > 0 ? '이미 높음' : '이미 바닥';
+  return { limit: isIndividual ? reason : `일부는 ${reason}` };
 }
 
 function scaleChoiceDelta(
@@ -1085,7 +1101,7 @@ export interface ManagerChoiceStake {
 
 /** What a choice puts at stake, in the same steps the result applies (a capped player may move less). */
 export function previewChoiceStakes(
-  event: Pick<ActiveManagerEvent, 'category' | 'targetScope' | 'positionGroup'>,
+  event: Pick<ActiveManagerEvent, 'category' | 'targetScope' | 'positionGroup' | 'slumpedPlayers'>,
   choice: ManagerEventChoiceDef,
 ): { win: ManagerChoiceStake[]; lose: ManagerChoiceStake[] } {
   const tier = classifyChoiceRiskTier(choice);
@@ -1108,6 +1124,10 @@ export function previewChoiceStakes(
     push('선발', step(effect.starterMoraleDelta, false));
     push('벤치', step(effect.benchMoraleDelta, false));
     if (effect.secondaryGroup) push(POSITION_GROUP_LABELS[effect.secondaryGroup], step(effect.secondaryGroupDelta, false));
+    // the relief only shows when somebody is there to be relieved
+    if (effect.frozenReliefBonus && event.slumpedPlayers) {
+      rows.push({ label: `침체 선수 ${event.slumpedPlayers}명 사기`, delta: effect.frozenReliefBonus });
+    }
     if (effect.deferredCashDeltaM) rows.push({ label: '시즌 뒤 정산', cashM: effect.deferredCashDeltaM });
     if (effect.ticketRevenueDeltaM) rows.push({ label: '티켓', cashM: effect.ticketRevenueDeltaM });
     return rows;
@@ -1230,6 +1250,7 @@ export function resolveManagerEventChoice(params: {
         label: event.targetPlayerName ?? '대상 선수',
         delta: applied,
         note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
+        ...moraleLimit(applied, scaledTargetDelta, true),
       });
     } else if (event.targetScope === 'position_group' && event.positionGroup) {
       const applied = applyToGroup(
@@ -1241,6 +1262,7 @@ export function resolveManagerEventChoice(params: {
         label: POSITION_GROUP_LABELS[event.positionGroup],
         delta: applied,
         note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
+        ...moraleLimit(applied, scaledTargetDelta, false),
       });
     }
   }
@@ -1257,9 +1279,10 @@ export function resolveManagerEventChoice(params: {
         ? Math.min(liftedTeamMorale, Math.max(nextTeamMorale, tierMaxPositiveCap))
         : liftedTeamMorale;
     outcomes.push({
-      label: '팀 전체',
+      label: '팀',
       delta: applied,
       note: moraleNote(applied, riskSucceeded, wasRisky, scaledTeamDelta),
+      ...moraleLimit(applied, scaledTeamDelta, false),
     });
   }
 
@@ -1270,9 +1293,10 @@ export function resolveManagerEventChoice(params: {
       allowFireIgnition: riskTier === 'high' && riskSucceeded,
     });
     outcomes.push({
-      label: '선발 11인',
+      label: '선발',
       delta: applied,
       note: moraleNote(applied, riskSucceeded, wasRisky, scaledStarterDelta),
+      ...moraleLimit(applied, scaledStarterDelta, false),
     });
   }
 
@@ -1282,9 +1306,10 @@ export function resolveManagerEventChoice(params: {
       allowFireIgnition: riskTier === 'high' && riskSucceeded,
     });
     outcomes.push({
-      label: '벤치 멤버',
+      label: '벤치',
       delta: applied,
       note: moraleNote(applied, riskSucceeded, wasRisky, scaledBenchDelta),
+      ...moraleLimit(applied, scaledBenchDelta, false),
     });
   }
 
@@ -1300,27 +1325,19 @@ export function resolveManagerEventChoice(params: {
       label: POSITION_GROUP_LABELS[effect.secondaryGroup],
       delta: applied,
       note: moraleNote(applied, riskSucceeded, wasRisky, scaledSecDelta),
+      ...moraleLimit(applied, scaledSecDelta, false),
     });
   }
 
   // 5. Frozen morale relief bonus
   if (effect.frozenReliefBonus && effect.frozenReliefBonus > 0) {
-    let relievedCount = 0;
-    for (const p of allPlayers) {
-      const prev = getPlayerCondition(conditionMap, p.id);
-      if (prev.morale <= -3) {
-        applyDeltaToPlayer(p.id, effect.frozenReliefBonus, {
-          allowFireIgnition: false,
-          capAt: 0,
-        });
-        relievedCount += 1;
-      }
-    }
-    if (relievedCount > 0) {
+    const slumped = allPlayers.filter((p) => getPlayerCondition(conditionMap, p.id).morale <= SLUMP_MORALE);
+    if (slumped.length > 0) {
+      const applied = applyToGroup(slumped, effect.frozenReliefBonus, { allowFireIgnition: false, capAt: 0 });
       outcomes.push({
-        label: `침체 선수 ${relievedCount}명`,
-        delta: effect.frozenReliefBonus,
-        note: '침체 회복',
+        label: `침체 선수 ${slumped.length}명`,
+        delta: applied,
+        note: applied === 0 ? '이미 풀림' : '침체 회복',
       });
     }
   }
@@ -1350,6 +1367,7 @@ export function resolveManagerEventChoice(params: {
         : {}),
       ...(effect.newsTone ? { commercialNewsTone: effect.newsTone } : {}),
       target: {
+        templateId: event.templateId,
         targetScope: event.targetScope,
         ...(event.positionGroup ? { positionGroup: event.positionGroup } : {}),
         ...(event.targetScope === 'player' && event.targetPlayerName

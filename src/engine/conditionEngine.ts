@@ -346,6 +346,11 @@ export function getMoraleLabel(morale: number): string {
   return '보통';
 }
 
+/** "저조 -4": the word and the number (-5 to +5) together, so one screen can be read against another. */
+export function formatMoraleLabel(morale: number): string {
+  return `${getMoraleLabel(morale)} ${morale > 0 ? '+' : ''}${morale}`;
+}
+
 export function getPositionGroup(position: Position): PositionGroupId {
   if (position === 'FW') return 'FW';
   if (position === 'MF') return 'MF';
@@ -1088,6 +1093,56 @@ export function recommendBenchReplacements(params: {
     if (a.isGkMismatch !== b.isGkMismatch) return a.isGkMismatch ? 1 : -1;
     return b.effectiveScore - a.effectiveScore;
   });
+}
+
+/** One starter who is out of a match and the man who starts in his place (null: nobody can, he plays hurt). */
+export interface InjuryCover {
+  slotIndex: number;
+  outPlayer: Player;
+  inPlayer: Player | null;
+}
+
+/**
+ * v12.91 the eleven who really start a match. A man who is out gives his place to the bench man the injury
+ * window recommends for that slot, for this match only: the manager's own eleven is not rewritten, so he
+ * starts again by himself once he is fit. A keeper only covers for a keeper. With nobody left who can play
+ * there the hurt man plays (with his penalty), so a match is never blocked. Same arrays when nobody is out.
+ */
+export function coverUnavailableStarters(params: {
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  conditionMap: PlayerConditionMap | undefined | null;
+  formation: FormationId;
+  managerTraitId?: ManagerTraitId | null;
+}): { starters: (Player | null)[]; bench: (Player | null)[]; covers: InjuryCover[] } {
+  const { conditionMap, formation, managerTraitId = null } = params;
+  const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
+  let { starters, bench } = params;
+  const covers: InjuryCover[] = [];
+  params.starters.forEach((starter, slotIndex) => {
+    if (!starter || !isPlayerUnavailable(conditionMap?.[starter.id])) return;
+    const slot = slots[slotIndex];
+    const best = recommendBenchReplacements({
+      injuredSlotPosition: slot?.position ?? starter.position,
+      injuredSlotSubPosition: slot?.subPosition,
+      bench,
+      conditionMap,
+      managerTraitId,
+    }).find((rec) => !rec.isGkMismatch);
+    covers.push({ slotIndex, outPlayer: starter, inPlayer: best?.player ?? null });
+    if (!best) return;
+    starters = starters.map((p, i) => (i === slotIndex ? best.player : p));
+    bench = bench.map((p, i) => (i === best.benchIndex ? starter : p));
+  });
+  return { starters, bench, covers };
+}
+
+/** The bench men who can be sent on in a match (the ones who are out stay in the stands). */
+export function listMatchFitPlayers(
+  players: readonly (Player | null)[],
+  conditionMap: PlayerConditionMap | undefined | null,
+): Player[] {
+  return players.filter((p): p is Player => p !== null && !isPlayerUnavailable(conditionMap?.[p.id]));
 }
 
 /**

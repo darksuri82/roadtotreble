@@ -16,12 +16,14 @@ import {
 } from '../../engine/aiPlayerTacticsEngine';
 import {
   AWAKENING_FOURTH_PLUS_MULT,
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
   AWAKENING_MAX_GAIN,
   AWAKENING_MAX_VALID_PER_TEAM,
   AWAKENING_MIN_APPEARANCES,
   AWAKENING_MIN_GAIN,
   AWAKENING_MIN_SEASON_MATCH,
   AWAKENING_OVR_HARD_CAP,
+  AWAKENING_PACE_MATCHES,
   AWAKENING_SECOND_COUNT_MULT,
   AWAKENING_SUPERSTAR_MAX_GAIN,
   AWAKENING_SUPERSTAR_OVR_THRESHOLD,
@@ -29,6 +31,9 @@ import {
   AWAKENING_SEASON_CARRY_CAP,
   AWAKENING_SEASON_CARRY_RATIO,
   AWAKENING_THIRD_COUNT_MULT,
+  FOCUSED_DEVELOPMENT_MAX_OVR,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../../engine/awakeningEngine';
 import {
   CASH_LEGEND_CHANCE_MAX_BONUS,
@@ -80,7 +85,7 @@ import {
 } from '../../engine/cashTransferEngine';
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES, computeTierLeaguePrizeM } from '../../engine/clubTierEngine';
 import { POTM_HOT_STREAK_MATCHES, POTM_HOT_STREAK_OVR_BONUS } from '../../engine/monthlyAwardsEngine';
-import { OFFSEASON_CASH_CARRY_CAP_M } from '../../engine/offseasonEngine';
+import { getActiveRenewalRatio, getProgressiveUpkeepRate, OFFSEASON_CASH_CARRY_CAP_M } from '../../engine/offseasonEngine';
 import {
   ACADEMY_CROWN_MAX_OVR,
   ACADEMY_CROWN_MIN_OVR,
@@ -179,6 +184,7 @@ import {
 } from '../../engine/playerRoleTacticsEngine';
 import {
   ATTEMPTS_PER_WINDOW,
+  computeBaseMarketValueM,
   TRANSFER_ROULETTE_LEGEND_RATE,
 } from '../../engine/transferEngine';
 import {
@@ -381,19 +387,30 @@ export function SystemGuideContent({
             id="guide-budget-cost"
             className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
           >
-            <div className="hud-title text-[13px]">선수 몸값</div>
+            <div className="hud-title text-[13px]">드래프트 몸값과 시장가</div>
             <p className="text-[11px] text-slate-300">
-              OVR이 오를수록 몸값이 가파르게 뜁니다. 클래식은 OVR과 상관없이 €{LEGEND_FLAT_DRAFT_COST_M}M입니다.
+              드래프트에서 치르는 몸값과 이적시장의 시장가는 다릅니다. 클래식 몸값은 OVR과 상관없이 €{LEGEND_FLAT_DRAFT_COST_M}M입니다.
+              시장가는 스태미나와 뛸 수 있는 자리 수에 따라 조금 오르내립니다.
             </p>
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className="font-bold text-white">위 드래프트 몸값</span>
+              <span className="font-bold text-sky-300">아래 시장가</span>
+            </div>
             <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] tabular-nums sm:grid-cols-8">
               {(
                 [
                   ...[78, 82, 85, 88, 90, 91, 92].map(
-                    (ovr) => [`OVR ${ovr}`, computePlayerDraftCostM({ ovr, isLegend: false }), false] as const,
+                    (ovr) =>
+                      [
+                        `OVR ${ovr}`,
+                        computePlayerDraftCostM({ ovr, isLegend: false }),
+                        `€${computeBaseMarketValueM({ ovr, isLegend: false })}M`,
+                        false,
+                      ] as const,
                   ),
-                  ['클래식', LEGEND_FLAT_DRAFT_COST_M, true] as const,
+                  ['클래식', LEGEND_FLAT_DRAFT_COST_M, `€${computeBaseMarketValueM({ ovr: 89, isLegend: true })}M~`, true] as const,
                 ]
-              ).map(([label, cost, isLeg]) => (
+              ).map(([label, cost, marketValue, isLeg]) => (
                 <div
                   key={label}
                   className={`rounded-md px-1.5 py-1.5 ${isLeg ? 'bg-amber-500/10' : 'bg-canvas'}`}
@@ -402,6 +419,7 @@ export function SystemGuideContent({
                     {label}
                   </div>
                   <div className={`font-mono font-black ${isLeg ? 'text-amber-300' : 'text-white'}`}>€{cost}M</div>
+                  <div className="font-mono font-bold text-sky-300">{marketValue}</div>
                 </div>
               ))}
             </div>
@@ -496,8 +514,8 @@ export function SystemGuideContent({
                 {SEASON1_BASE_OPENING_GRANT_M}M에 잔액 전부입니다.
               </GuideRule>
               <GuideRule name="겨울과 여름">겨울 이적시장은 15~25% 비싸고, 여름은 제값입니다.</GuideRule>
-              <GuideRule name="역제안까지 계산한 예산">
-                이적시장의 [내 예산 내]를 켜면 상대가 20% 더 불러도 살 수 있는 선수만 남습니다.
+              <GuideRule name="역제안까지 계산한 자금">
+                이적시장의 [내 자금으로 가능]을 켜면 상대가 20% 더 불러도 살 수 있는 선수만 남습니다.
               </GuideRule>
               <GuideRule name="멀티 리그 트레이드">
                 남은 돈을 트레이드 점수로 바꿔 보탭니다. €{CASH_TO_TP_SOFT_CAP_M}M까지는 €1M에 {CASH_TO_TP_RATE}점, 그 위로는{' '}
@@ -730,7 +748,7 @@ export function SystemGuideContent({
               </GuideRule>
               <GuideRule name="[코치 변주]">
                 경기를 건너뛸 때 노출도가 {SKIP_AUTO_VARIATION_TRIGGER} 이상이면 수석코치가 덜 읽힌 전술로 바꾸고 결과 창에 적습니다.
-                [1경기 스킵] 아래나 [연속 스킵] 창의 [코치 변주 켬]을 누르면 꺼집니다.
+                경기 탭의 전술 줄이나 [연속 스킵] 창에서 [코치 변주 켬]을 누르면 꺼집니다.
               </GuideRule>
             </GuideRules>
           </div>
@@ -831,7 +849,7 @@ export function SystemGuideContent({
             <div className="hud-title text-[13px]">시너지와 팀 케미</div>
             <p className="text-[11px] text-slate-300 tabular-nums">
               붙어 선 두 선수가 조건에 맞으면 선이 하나씩 이어집니다. 한 선수에게 2 / 4 / 8선이 모이면 OVR이{' '}
-              <strong className="text-emerald-300">+1 / +2 / +3</strong>, 감독 궁합이면 1이 더 오릅니다.
+              <strong className="whitespace-nowrap text-emerald-300">+1 / +2 / +3</strong>, 감독 궁합이면 1이 더 오릅니다.
             </p>
             <div>
               <table className="w-full text-left text-[11px] tabular-nums">
@@ -920,7 +938,7 @@ export function SystemGuideContent({
             </p>
             <GuideRules>
               <GuideRule name="1. 훈련 투입">
-                OVR 89 이하 현역을 2명까지 훈련장에 보냅니다. 경기에 내보내면 숙련도가 쌓입니다.
+                OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역을 {MAX_FOCUSED_DEVELOPMENT_PLAYERS}명까지 훈련장에 보냅니다. 경기에 내보내면 숙련도가 쌓입니다.
               </GuideRule>
               <GuideRule name="2. 잠재력 꿈틀">
                 숙련도가 100%가 되고 조건까지 맞으면 ⚡꿈틀이 뜹니다. 조건이 모자라면 95%에서 멈춥니다.
@@ -929,7 +947,7 @@ export function SystemGuideContent({
                 꿈틀이 온 선수가 강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)를 남기면 각성합니다.
               </GuideRule>
               <GuideRule name="빨리 크는 조건">
-                시너지 4선 이상, OVR 84 이하, 감독 궁합입니다. 제자리에서 선발로 뛰어야 쌓입니다.
+                시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합입니다. 제자리 선발이어야 제 속도로 쌓입니다.
               </GuideRule>
               <GuideRule name="훈련에 안 넣은 선수">
                 리그 MVP급으로 활약하면 드물게 각성합니다. 시즌 {AWAKENING_MIN_SEASON_MATCH}경기, 개인 {AWAKENING_MIN_APPEARANCES}경기를
@@ -939,13 +957,13 @@ export function SystemGuideContent({
             <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] tabular-nums">
               <div className="rounded-md bg-emerald-500/8 px-2 py-2">
                 <div className="font-bold text-emerald-300">셋 다 맞으면</div>
-                <div className="font-mono font-black text-white">30~38경기</div>
-                <div className="text-slate-400">유스 24~31</div>
+                <div className="font-mono font-black text-white">{AWAKENING_PACE_MATCHES.full}경기</div>
+                <div className="text-slate-400">유스 {AWAKENING_PACE_MATCHES.homegrownFull}</div>
               </div>
               <div className="rounded-md bg-sky-500/8 px-2 py-2">
                 <div className="font-bold text-sky-300">둘이 맞으면</div>
-                <div className="font-mono font-black text-white">66~89경기</div>
-                <div className="text-slate-400">유스 47~65</div>
+                <div className="font-mono font-black text-white">{AWAKENING_PACE_MATCHES.pair}경기</div>
+                <div className="text-slate-400">유스 {AWAKENING_PACE_MATCHES.homegrownPair}</div>
               </div>
               <div className="rounded-md bg-canvas px-2 py-2">
                 <div className="font-bold text-slate-300">하나 이하면</div>
@@ -1028,7 +1046,7 @@ export function SystemGuideContent({
                 5대 리그 {transferClubCount}구단의 선수를 삽니다. 상대가 값을 {COUNTER_OFFER_MIN_MARKUP_PCT}~{COUNTER_OFFER_MAX_MARKUP_PCT}%
                 올려 부를 수 있고, 판매 불가 선수는 팔지 않습니다.
               </GuideRule>
-              <GuideRule name="바겐세일과 임대">
+              <GuideRule name="할인 매물과 임대">
                 팀에 불만을 품은 선수는 20~30% 쌉니다. OVR 82~86 선수는 시장가의 12~15%로 6개월 빌립니다(겨울 {WINTER_MAX_LOANS}명까지).
               </GuideRule>
               <GuideRule name="선수 팔기">
@@ -1047,7 +1065,7 @@ export function SystemGuideContent({
                 시즌 중에 온 선수는 3경기 동안 시너지가 절반이고 OVR이 1 낮습니다. 기록은 구단별로 따로 남습니다.
               </GuideRule>
               <GuideRule name="떠난 선수">
-                다음 시즌이 끝날 때까지 FA, 바겐세일, 임대 명단에 나오지 않습니다. 새 구단에 제값을 주면 데려올 수 있습니다.
+                다음 시즌이 끝날 때까지 FA, 할인 매물, 임대 명단에 나오지 않습니다. 새 구단에 제값을 주면 데려올 수 있습니다.
               </GuideRule>
               <GuideRule name="여름 이적시장">
                 임대 선수가 먼저 돌아간 뒤 열립니다. 방금 산 선수는 같은 시장에서 되팔 수 없고, €0 방출만 됩니다.
@@ -1081,7 +1099,7 @@ export function SystemGuideContent({
                   ['긴급', `${ALWAYS_FA_EMERGENCY_FREE_MIN_OVR}~${ALWAYS_FA_EMERGENCY_FREE_MAX_OVR}`, '€0', '1~2명'],
                   ['노장', `${ALWAYS_FA_VET_MIN_OVR}~${ALWAYS_FA_VET_MAX_OVR}`, '€8~11M', `${ALWAYS_FA_RARE_VET_MIN_AGE}세 이상, 2명까지`],
                   ['불화로 나온 스타', `${FA_DRAMA_MIN_OVR}~${FA_DRAMA_MAX_OVR}`, '€16~26M', '뉴스에 먼저 나오고, 사기가 두 단계 낮은 채로 옵니다'],
-                  ['최근 방출', '82 이상', '시장가의 38~44%', '최소 €14M'],
+                  ['방출된 선수', '82 이상', '시장가의 38~44%', '최소 €14M'],
                 ] as [string, string, string, string][]
               ).map(([kind, ovr, fee, note]) => ({
                 key: kind,
@@ -1409,10 +1427,11 @@ export function SystemGuideContent({
                 </GuideRule>
                 <GuideRule name="관중 수입">시즌에 €8~30M입니다. 빅매치, 컵과 챔피언스리그 홈경기, 다득점이 많을수록 늘어납니다.</GuideRule>
                 <GuideRule name="유지비">
-                  몸값의 16~30%이고 OVR이 높을수록 큽니다. 각성으로 오른 몫은 절반, 유스는 OVR 84까지 무료, 85부터 절반입니다.
+                  드래프트 몸값의 {Math.round(getProgressiveUpkeepRate(78) * 100)}~{Math.round(getProgressiveUpkeepRate(92) * 100)}%이고 OVR이
+                  높을수록 큽니다. 각성으로 오른 몫은 절반, 유스는 OVR 84까지 무료, 85부터 절반입니다.
                 </GuideRule>
                 <GuideRule name="재계약 비용">
-                  몸값의 48~90%입니다. 내 팀에서 각성한 선수는 30% 싸고, 출전에 불만이 있으면 20% 비쌉니다.
+                  시장가의 {Math.round(getActiveRenewalRatio(78) * 100)}~{Math.round(getActiveRenewalRatio(92) * 100)}%입니다. 내 팀에서 각성한 선수는 30% 싸고, 출전에 불만이 있으면 20% 비쌉니다.
                 </GuideRule>
                 <GuideRule name="선수를 팔 때">
                   수수료 15%를 뗍니다. 계약이 끝나 가는 선수는 구단마다 15~45% 깎아 부릅니다. 데려온 지 한 시즌이 안 된 선수는
@@ -1464,7 +1483,7 @@ export function SystemGuideContent({
                 받으면 팀 사기 +1입니다.
               </GuideRule>
               <GuideRule name="브리핑과 중간결산">
-                개막 전에 팀과 예산, 유스를 짚어 보고, 시즌 절반(20팀 리그 19R, 18팀 리그 17R)에 전반기를 정리합니다.
+                개막 전에 팀과 이적 자금, 유스를 짚어 보고, 시즌 절반(20팀 리그 19R, 18팀 리그 17R)에 전반기를 정리합니다.
               </GuideRule>
               <GuideRule name="[실시간 배당]">
                 리그 우승과 리그 MVP 배당을 봅니다. 발롱도르 배당은 챔피언스리그 화면에서 봅니다. 지난 라운드를 누르면 그때 순위와
@@ -1761,7 +1780,7 @@ export function SystemGuideModal({
         {/* Fixed Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-baseline gap-2.5 min-w-0">
-            <h2 className="modal-title truncate">
+            <h2 className="modal-title">
               시스템 가이드북
             </h2>
           </div>

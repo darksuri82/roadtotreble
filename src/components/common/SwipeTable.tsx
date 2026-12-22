@@ -9,7 +9,8 @@ interface SwipeTableProps {
 
 /**
  * Wide record table on a narrow screen: while columns are still hidden on the right, that edge fades and a
- * short '옆으로 밀기' line shows. Nothing is drawn when the table fits.
+ * short line says there is more. Nothing is drawn when the table fits. The fade stays thinner than a cell's
+ * padding, so the last column on the first screen keeps its digits readable.
  */
 export function SwipeTable({ children, className = '', pinFirst = true }: SwipeTableProps) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -37,7 +38,7 @@ export function SwipeTable({ children, className = '', pinFirst = true }: SwipeT
     <div className="min-w-0">
       {wide && (
         <div aria-hidden="true" className="flex justify-end pb-1 text-[11px] font-semibold text-slate-400">
-          옆으로 밀기 →
+          옆으로 더 보기 →
         </div>
       )}
       <div className="relative">
@@ -52,7 +53,7 @@ export function SwipeTable({ children, className = '', pinFirst = true }: SwipeT
         {wide && !atEnd && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-px right-px z-[2] w-8 rounded-r-md bg-linear-to-l from-canvas to-transparent"
+            className="pointer-events-none absolute inset-y-px right-px z-[2] w-2.5 rounded-r-md bg-linear-to-l from-canvas to-transparent"
           />
         )}
       </div>

@@ -95,7 +95,7 @@ export function GuideClubTierSection() {
         </p>
         <GuideRules>
           <GuideRule name="메시지">
-            홍보팀, 주장, 선수, 수석코치, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 지난 경기나 다음
+            홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 지난 경기나 다음
             경기를 두고 한 질문은 다음 경기 전까지, 나머지는 {INBOX_ANSWER_WINDOW}경기 안에 답하면 됩니다. 답하지 않아도
             불이익은 없습니다.
           </GuideRule>

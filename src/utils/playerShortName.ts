@@ -15,13 +15,18 @@ const FAMILY_NAME_PARTICLES = new Set([
   '맥', '벤', '아이트', '콜로', '스미스', '라테',
 ]);
 
+/** The name without an era or nickname in brackets behind it ("호나우두 (R9)"), one space between words. */
+function plainPlayerName(fullName: string): string {
+  return fullName.replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\s+/g, ' ');
+}
+
 /**
  * The name a small card carries: the family name with its particles. A one-syllable family name without a
  * particle ("요나탄 타", "루크 쇼") keeps the full name, because one syllable alone names nobody.
  * Every short-name helper on pitches, strips and chips goes through this one rule.
  */
 export function playerFamilyName(fullName: string): string {
-  const name = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\s+/g, ' ');
+  const name = plainPlayerName(fullName);
   if (!name) return fullName;
   let parts = name.split(' ');
   if (parts.length === 1) return name;
@@ -34,6 +39,38 @@ export function playerFamilyName(fullName: string): string {
   while (start > 1 && FAMILY_NAME_PARTICLES.has(parts[start - 1]!)) start -= 1;
   const family = parts.slice(start).join(' ');
   return family.length === 1 ? parts.join(' ') : family;
+}
+
+/** "이냐키 윌리엄스" → "이냐키", "스즈키 자이온" → "자이온", '' for a player with one name. */
+function playerFirstName(name: string, family: string): string {
+  const inFront = name.slice(0, name.lastIndexOf(family)).trim();
+  return inFront || (FAMILY_NAME_FIRST.has(family) ? name.slice(family.length).trim() : '');
+}
+
+/**
+ * Card names for one squad: the family name, or the first name for players who share a family name
+ * ("니코", "이냐키"). A label two players would still share becomes the full name.
+ */
+export function squadCardNames(squad: Iterable<string | null | undefined>): (fullName: string) => string {
+  const members = new Set<string>();
+  for (const name of squad) if (name) members.add(plainPlayerName(name));
+  const families = new Map<string, number>();
+  for (const name of members) {
+    const family = playerFamilyName(name);
+    families.set(family, (families.get(family) ?? 0) + 1);
+  }
+  const labelOf = (name: string): string => {
+    const family = playerFamilyName(name);
+    const sharing = (families.get(family) ?? 0) - (members.has(name) ? 1 : 0);
+    return sharing > 0 ? playerFirstName(name, family) || family : family;
+  };
+  const labels = new Map([...members].map((name) => [name, labelOf(name)] as const));
+  return (fullName) => {
+    const own = plainPlayerName(fullName);
+    const label = labels.get(own) ?? labelOf(own);
+    for (const [name, other] of labels) if (other === label && name !== own) return own;
+    return label;
+  };
 }
 
 /**
@@ -62,6 +99,17 @@ export function textWidthUnits(name: string): number {
   let units = 0;
   for (const ch of name) units += ch === ' ' ? 0.3 : ch >= '\u1100' ? 1 : 0.6;
   return units;
+}
+
+/**
+ * Text size of a family name in the five-across bench cells of a phone (about 52px wide). Six-syllable
+ * names step down to stay on one line; longer words break in two instead.
+ */
+export function benchNameSizeClass(name: string): string {
+  const widestWord = Math.max(...name.split(' ').map(textWidthUnits));
+  if (widestWord <= 4.6) return 'text-[11px]';
+  if (widestWord > 5.2 && widestWord <= 6) return 'text-[9px] tracking-tighter sm:text-[11px] sm:tracking-normal';
+  return 'text-[10px] sm:text-[11px]';
 }
 
 /** Text size of a family name on a pitch card: only the few names over six syllables step down. */

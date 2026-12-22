@@ -7,6 +7,7 @@ import {
 import { useMemo, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
 import {
+  coverUnavailableStarters,
   getInjuryMoralePenalty,
   getInjuryTooltip,
   getMoraleLabel,
@@ -30,6 +31,7 @@ import type {
   TeamRatings,
 } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
+import { josa } from '../../utils/josa';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PitchBoard, type SlotRef } from './PitchBoard';
@@ -151,6 +153,17 @@ export function InjuryAlertModal({
     const cond = conditionMap?.[a.playerId];
     return stillStarter && isPlayerUnavailable(cond);
   });
+
+  // v12.91 who starts in their place when the window is closed without a change
+  const covers =
+    remainingUnavailableStarters.length > 0
+      ? coverUnavailableStarters({ starters, bench, conditionMap, formation, managerTraitId }).covers
+      : [];
+  const coveredText = covers
+    .filter((c) => c.inPlayer)
+    .map((c) => `${c.outPlayer.name} 대신 ${josa(c.inPlayer!.name, '이/가')} 선발로 뜁니다`)
+    .join(' · ');
+  const uncoveredNames = covers.filter((c) => !c.inPlayer).map((c) => c.outPlayer.name);
 
   // Check how many injured starters have been subbed out to bench (eligible for auto-return)
   const subbedOutStarterAlerts = alerts.filter(
@@ -280,8 +293,10 @@ export function InjuryAlertModal({
                   : `부상 ${alerts.length}명 · 교체`}
               </h2>
             </div>
-            <p className="hidden sm:block mt-0.5 text-[11px] text-slate-400 truncate">
-              선발끼리 자리를 바꾸거나 벤치 선수를 넣으세요. 다친 선수는 나으면 원래 자리로 돌아옵니다.
+            <p className="hidden sm:block mt-0.5 text-[11px] text-slate-400 break-keep">
+              {alerts.some((a) => a.isStarter)
+                ? '선발끼리 자리를 바꾸거나 벤치 선수를 넣으세요. 다친 선수는 나으면 원래 자리로 돌아옵니다.'
+                : '벤치에 있던 선수가 다쳤습니다. 선발은 그대로입니다.'}
             </p>
           </div>
 
@@ -375,7 +390,11 @@ export function InjuryAlertModal({
                               <PixelStatusIcon variant="morale_low" size={10} />
                               사기 {moraleDrop}
                             </span>
-                            {onBenchNow ? (
+                            {onBenchNow && !alert.isStarter ? (
+                              <span className="text-[10px] font-extrabold text-slate-300 whitespace-nowrap">
+                                벤치 선수
+                              </span>
+                            ) : onBenchNow ? (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-emerald-300 whitespace-nowrap">
                                 <CheckCircle2 className="h-3 w-3" />
                                 벤치로 뺌
@@ -387,13 +406,13 @@ export function InjuryAlertModal({
                             ) : null}
                           </div>
 
-                          <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                             <CountryFlagSvg
                               code={alert.nationalityCode}
                               nationality={alert.nationality}
                               size="sm"
                             />
-                            <span className="min-w-0 text-sm sm:text-base font-extrabold text-white truncate">
+                            <span className="min-w-0 break-keep text-sm sm:text-base font-extrabold leading-snug text-white">
                               {alert.playerName}
                             </span>
                             <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
@@ -433,7 +452,9 @@ export function InjuryAlertModal({
                         </div>
                         {injury.canPlayThrough ? (
                           <p className="text-[10.5px] text-amber-200/90 leading-relaxed break-keep">
-                            벤치에서 쉬면 {injury.matchesRemaining}경기 뒤 회복해 원래 자리로 돌아옵니다. 그대로 뛰면{' '}
+                            {alert.isStarter
+                              ? `벤치에서 쉬면 ${injury.matchesRemaining}경기 뒤 회복해 원래 자리로 돌아옵니다. 그대로 뛰면`
+                              : `벤치에서 쉬면 ${injury.matchesRemaining}경기 뒤 회복합니다. 뛰면`}{' '}
                             <strong className="text-amber-300">
                               OVR이 {Math.abs(injury.playThroughPenalty)} 떨어지고
                             </strong>{' '}
@@ -441,11 +462,15 @@ export function InjuryAlertModal({
                           </p>
                         ) : injury.severity === 'severe' ? (
                           <p className="text-[10.5px] text-rose-200/90 leading-relaxed break-keep">
-                            오래 쉬어야 하는 큰 부상이라 팀 사기도 1 떨어집니다. 벤치로 빼 두면 나은 뒤 원래 자리로 돌아옵니다.
+                            {alert.isStarter
+                              ? '오래 쉬어야 하는 큰 부상이라 팀 사기도 1 떨어집니다. 벤치로 빼 두면 나은 뒤 원래 자리로 돌아옵니다.'
+                              : `오래 쉬어야 하는 큰 부상이라 팀 사기도 1 떨어집니다. ${injury.matchesRemaining}경기 뒤 회복합니다. 바꿀 선발은 없습니다.`}
                           </p>
                         ) : (
                           <p className="text-[10.5px] text-orange-200/90 leading-relaxed break-keep">
-                            나을 때까지 뛸 수 없습니다. 벤치로 빼 두면 {injury.matchesRemaining}경기 뒤 원래 자리로 돌아옵니다.
+                            {alert.isStarter
+                              ? `나을 때까지 뛸 수 없습니다. 벤치로 빼 두면 ${injury.matchesRemaining}경기 뒤 원래 자리로 돌아옵니다.`
+                              : `나을 때까지 뛸 수 없습니다. ${injury.matchesRemaining}경기 뒤 회복합니다. 바꿀 선발은 없습니다.`}
                           </p>
                         )}
                       </div>
@@ -459,7 +484,7 @@ export function InjuryAlertModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="hud-title text-xs">벤치에서 고르기</div>
                   {activeTargetSlotIndex !== null && targetSubPosition ? (
-                    <span className="min-w-0 truncate rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                    <span className="min-w-0 break-keep rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                       교체할 자리: {targetSubPosition} (
                       {starters[activeTargetSlotIndex]?.name ?? '빈자리'})
                     </span>
@@ -501,7 +526,7 @@ export function InjuryAlertModal({
                               />
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xs font-extrabold text-white truncate">
+                                  <span className="text-xs font-extrabold text-white break-keep">
                                     {rec.player.name}
                                   </span>
                                   {isTopRecommend && (
@@ -610,7 +635,7 @@ export function InjuryAlertModal({
                               />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="min-w-0 text-xs font-extrabold text-white truncate">
+                                  <span className="min-w-0 text-xs font-extrabold text-white break-keep">
                                     {bp.name}
                                   </span>
                                   <span className="shrink-0 rounded bg-hover px-1.5 py-px text-[10px] font-bold text-slate-300 whitespace-nowrap">
@@ -648,9 +673,19 @@ export function InjuryAlertModal({
         <div className="modal-footer shrink-0 flex-wrap justify-between sm:px-5">
           <div className="text-[11px] min-w-0 break-keep">
             {remainingUnavailableStarters.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-bold text-rose-300">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                못 뛰는 선수가 선발에 있습니다: {remainingUnavailableStarters.map((a) => a.playerName).join(', ')}
+              <span className="inline-flex items-start gap-1.5 font-bold text-rose-300">
+                <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0">
+                  못 뛰는 선수가 선발에 있습니다: {remainingUnavailableStarters.map((a) => a.playerName).join(', ')}
+                  {coveredText && (
+                    <span className="block font-semibold text-amber-200">그대로 닫으면 {coveredText}</span>
+                  )}
+                  {uncoveredNames.length > 0 && (
+                    <span className="block font-semibold text-amber-200">
+                      대신 뛸 벤치 선수가 없어 다친 채로 나섭니다: {uncoveredNames.join(', ')}
+                    </span>
+                  )}
+                </span>
               </span>
             ) : subbedOutStarterAlerts.length > 0 ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">

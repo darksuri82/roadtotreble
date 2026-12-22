@@ -189,9 +189,10 @@ export function MarketSquadTacticsTab({
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 text-center tabular-nums">
+          {/* the first label is the long one: its column fits it on one line, so all five numbers share a height */}
+          <div className="grid grid-cols-[minmax(max-content,1.2fr)_repeat(4,minmax(0,1fr))] gap-1.5 text-center tabular-nums">
             <div className="rounded-md bg-emerald-500/[0.10] px-1.5 py-1.5">
-              <div className="text-[11px] font-bold text-emerald-300/80">선발 OVR</div>
+              <div className="whitespace-nowrap text-[11px] font-bold text-emerald-300/80">선발 OVR</div>
               <div className="mt-0.5 text-sm font-black text-emerald-200 leading-none">
                 {formatDecimal1(starterAverageOvr(state.starters))}
               </div>
@@ -215,7 +216,7 @@ export function MarketSquadTacticsTab({
               </div>
             </div>
             <div className="rounded-md bg-sky-500/[0.10] px-1.5 py-1.5">
-              <div className="text-[11px] font-bold text-sky-300/80">팀 케미</div>
+              <div className="whitespace-nowrap text-[11px] font-bold text-sky-300/80">팀 케미</div>
               <div className="mt-0.5 text-sm font-black text-sky-200 leading-none">
                 {chemistry.total}
               </div>
@@ -326,6 +327,7 @@ export function MarketSquadTacticsTab({
             <PlayerTacticsPanel
               playerTactics={state.playerTactics}
               starters={state.starters}
+              pitchBench={state.bench}
               formation={state.formation}
               activeTactic={activeTactic}
               managerTraitId={state.manager.traitId}

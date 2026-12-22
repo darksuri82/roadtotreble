@@ -2397,9 +2397,9 @@ function isConsecutiveSeasons(seasons: number[]): boolean {
 
 function formatRepeatAwardLabel(base: string, seasons: number[]): string {
   const unique = Array.from(new Set(seasons)).sort((a, b) => a - b);
-  if (unique.length >= 3) return `${base} 3연패`;
+  if (unique.length >= 3) return `${base} 3년 연속`;
   if (unique.length === 2) {
-    return isConsecutiveSeasons(unique) ? `${base} 2연패` : `${base} ×2`;
+    return isConsecutiveSeasons(unique) ? `${base} 2년 연속` : `${base} ×2`;
   }
   return base;
 }
@@ -2668,12 +2668,12 @@ function buildTop3HeadlineReason(
     });
   }
 
-  // 4) 득점왕 연패 / 90골+ 골 폭격기
+  // 4) 득점왕 3년 연속 / 90골+ 골 폭격기
   if (bootCount >= 3) {
     candidates.push({
       archetype: 'boot_threepeat',
       text: pickVariant(seed, [
-        `득점왕 3연패, 통산 ${record.goals}골. 세 시즌 내내 막을 방법을 찾은 팀이 없었다.`,
+        `득점왕 3년 연속, 통산 ${record.goals}골. 세 시즌 내내 막을 방법을 찾은 팀이 없었다.`,
         `세 시즌 연속 득점왕. 골키퍼들은 그의 슛 방향을 ${record.goals}번 놓쳤다.`,
       ]),
     });

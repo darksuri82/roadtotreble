@@ -71,8 +71,9 @@ import {
   type TeamStyleAxisId,
   type TeamStyleTweaks,
 } from '../../types/tactics';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import { InfoHelpButton } from '../common/InfoHelpButton';
+import { InjuryCoverLine } from '../common/InjuryCoverLine';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
@@ -169,6 +170,8 @@ interface MatchDayTacticsRoomProps {
    */
   opponentTeamStyle?: TeamStyleTweaks | null;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
+  /** v12.91 a small switch that belongs to the tactic itself (the coach's variation): right end of the 전술 row */
+  tacticHeaderAction?: React.ReactNode;
 }
 
 type PitchTabMode = 'split' | 'opponent' | 'our_squad';
@@ -259,6 +262,7 @@ function MatchDayTacticsRoomView({
   teamStyleControl = null,
   opponentTeamStyle: opponentTeamStyleProp,
   children,
+  tacticHeaderAction,
 }: MatchDayTacticsRoomProps) {
   const [teamStyleOpen, setTeamStyleOpen] = useState(false);
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -736,6 +740,14 @@ function MatchDayTacticsRoomView({
           </button>
         </div>
       </div>
+
+      <InjuryCoverLine
+        formation={formation}
+        starters={starters}
+        bench={bench}
+        managerTraitId={managerTraitId}
+        conditionMap={conditionByPlayerId}
+      />
 
       {/* v12.15.0 / v12.22.0: Compact Big-Match Spotlight Banner + MVP Duel Card (Solo only, zero intrusive popups) */}
       {!isolateFromGameContext && spotlight && (() => {
@@ -1280,8 +1292,14 @@ function MatchDayTacticsRoomView({
                 </span>
               )}
             </span>
-            <span className="min-w-0 truncate text-[11px] font-bold text-slate-400 tabular-nums">
-              {TACTICS[activeTactic].shortName} · {tacticFits[activeTactic]}%
+            <span className="flex min-w-0 items-center gap-2">
+              {/* the chosen button right below says the same, so on phones the switch takes this place */}
+              <span
+                className={`min-w-0 truncate text-[11px] font-bold text-slate-400 tabular-nums ${tacticHeaderAction ? 'max-sm:hidden' : ''}`}
+              >
+                {TACTICS[activeTactic].shortName} · {tacticFits[activeTactic]}%
+              </span>
+              {tacticHeaderAction}
             </span>
           </div>
 
@@ -1309,10 +1327,10 @@ function MatchDayTacticsRoomView({
                         : 'bg-panel text-slate-300 border border-line hover:border-line-strong hover:text-white font-bold'
                   }`}
                 >
+                  {isMgrPreferred && (
+                    <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
+                  )}
                   <div className="truncate text-[11px] leading-tight">
-                    {isMgrPreferred && (
-                      <span className="text-amber-300 mr-0.5">★</span>
-                    )}
                     {t.shortName}
                   </div>
                   <div
@@ -1586,6 +1604,8 @@ function MatchDayTacticsRoomView({
           {/* v12.41.0: opposing manager's expected roles, counter risks, focal read, ace mark */}
           {!blindOpponentStatus && oppRolePlan && (() => {
             const oppById = new Map(opponentRoster.map((p) => [p.id, p] as const));
+            const myCardName = squadCardNames([...starters, ...bench].map((p) => p?.name));
+            const oppCardName = squadCardNames(opponentRoster.slice(0, 11).map((p) => p.name));
             const oppRoles = oppRolePlan.config.individualRoles;
             const oppFocal = oppRolePlan.config.focalPoint;
             const counters = (directRoleMatchup?.playerMatchups ?? []).filter(
@@ -1611,13 +1631,13 @@ function MatchDayTacticsRoomView({
                         key={`${r.playerId}-${r.roleId}`}
                         className="rounded border border-line bg-canvas px-1.5 py-px font-bold text-slate-200 whitespace-nowrap"
                       >
-                        {p ? playerFamilyName(p.name) : '?'} {ROLE_CHIP_SHORT_LABELS[r.roleId]}
+                        {p ? oppCardName(p.name) : '?'} {ROLE_CHIP_SHORT_LABELS[r.roleId]}
                       </span>
                     );
                   })}
                   {oppFocal && (
                     <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px font-bold text-amber-200 whitespace-nowrap">
-                      중심축 {playerFamilyName(oppById.get(oppFocal.playerId)?.name ?? '?')}
+                      중심축 {oppCardName(oppById.get(oppFocal.playerId)?.name ?? '?')}
                     </span>
                   )}
                   <span className="text-[11px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
@@ -1651,9 +1671,9 @@ function MatchDayTacticsRoomView({
                               : 'border-rose-500/45 bg-rose-500/12 text-rose-100'
                           }`}
                         >
-                          {hit ? '상성 우위' : '상성 주의'} {playerFamilyName(m.playerName)}{' '}
+                          {hit ? '상성 우위' : '상성 주의'} {myCardName(m.playerName)}{' '}
                           {m.roleId ? ROLE_CHIP_SHORT_LABELS[m.roleId] : ''} vs{' '}
-                          {playerFamilyName(m.counterOppPlayerName ?? '?')}{' '}
+                          {oppCardName(m.counterOppPlayerName ?? '?')}{' '}
                           {m.counterRoleId ? ROLE_CHIP_SHORT_LABELS[m.counterRoleId] : ''}
                         </span>
                       );
@@ -1670,9 +1690,9 @@ function MatchDayTacticsRoomView({
                   <div className="flex items-center gap-1 font-bold text-rose-200">
                     <Crosshair className="w-3 h-3 shrink-0" />
                     <span className="min-w-0">
-                      {playerFamilyName(oppAceMark.targetName)} 전담 마크 예상 · xG -{oppAceMark.xgPenalty.toFixed(2)}
+                      {myCardName(oppAceMark.targetName)} 전담 마크 예상 · xG -{oppAceMark.xgPenalty.toFixed(2)}
                       {oppAceMark.secondOptionName
-                        ? ` · ${playerFamilyName(oppAceMark.secondOptionName)} 득점 기회 ↑`
+                        ? ` · ${myCardName(oppAceMark.secondOptionName)} 득점 기회 ↑`
                         : ''}
                     </span>
                   </div>
@@ -1822,6 +1842,7 @@ function MatchDayTacticsRoomView({
             <PlayerTacticsPanel
               playerTactics={effectivePlayerTactics}
               starters={starters}
+              pitchBench={bench}
               formation={formation}
               activeTactic={activeTactic}
               managerTraitId={managerTraitId}

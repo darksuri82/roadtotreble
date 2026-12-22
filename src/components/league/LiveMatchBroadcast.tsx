@@ -34,6 +34,7 @@ import {
   resolveTeamStyleStaminaMultFor,
 } from '../../engine/teamStyleEngine';
 import { calculateChemistry } from '../../engine/chemistryEngine';
+import { isPlayerUnavailable } from '../../engine/conditionEngine';
 import { buildAiClubRoster } from '../../engine/dataLoader';
 import {
   evaluateManMarkSuitability,
@@ -155,7 +156,7 @@ import { ENCOURAGE_SFX } from '../../engine/pitchEncourageFx';
 import type { PitchEncourageCue } from '../../engine/pitchEncourageFx';
 import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
-import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
+import { isTwoLegTieLevel, resolveTwoLegLeader } from '../../engine/twoLegTieRules';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
 
@@ -1341,9 +1342,10 @@ export function LiveMatchBroadcast({
     'initialMetrics',
     joinedMetrics
       ? joinedMetrics
-      : liveResolveActive && liveEtBase
+      : liveEtBase
         ? {
-            // v12.87 a live extra-time half kicks off from the match's counts at 90' / 105'
+            // v12.87 an extra-time half kicks off from the match's counts at 90' / 105' (v12.91 in a friends'
+            // match too, whose halves are played off the shared record)
             homePossession: liveEtBase.homePossession,
             homeShots: liveEtBase.homeShots,
             awayShots: liveEtBase.awayShots,
@@ -1656,6 +1658,14 @@ export function LiveMatchBroadcast({
     }
   }
 
+  // v12.91 a bench man who is out injured cannot come on either (he uses up no change)
+  const benchBlockedIdSet = new Set<string>(subbedOutIdSet);
+  for (const bp of state.bench) {
+    if (bp && isPlayerUnavailable(state.season?.playerConditions?.[bp.id])) {
+      benchBlockedIdSet.add(bp.id);
+    }
+  }
+
   const currentTouchline: LiveTouchlineDirectives =
     halftime.touchlineDirectives ?? DEFAULT_TOUCHLINE_DIRECTIVES;
   const activeTouchlineTimeline = halftime.touchlineTimeline;
@@ -1814,13 +1824,30 @@ export function LiveMatchBroadcast({
   }
   const liveBookedIds = bookedPlayerIds(visibleEvents, myTeamId, minute);
   const benchOptionsAll: QuickBenchOption[] = state.bench.flatMap((bp) =>
-    bp && !subbedOutIdSet.has(bp.id) ? [{ player: bp, staminaPct: staminaByPlayerId[bp.id] ?? 100 }] : [],
+    bp && !benchBlockedIdSet.has(bp.id) ? [{ player: bp, staminaPct: staminaByPlayerId[bp.id] ?? 100 }] : [],
   );
   const myGoalsLive = halftime.isUserHome ? liveHomeGoals : liveAwayGoals;
   const oppGoalsLive = halftime.isUserHome ? liveAwayGoals : liveHomeGoals;
 
   const liveAggHomeForBrief = (halftime.aggHomeBeforeMatch ?? 0) + liveHomeGoals;
   const liveAggAwayForBrief = (halftime.aggAwayBeforeMatch ?? 0) + liveAwayGoals;
+  // v12.91 in a second leg the coach works for the tie (level on goals: the away goals, when they count)
+  const tieEdge = (() => {
+    if (halftime.aggHomeBeforeMatch === undefined || halftime.aggAwayBeforeMatch === undefined) return undefined;
+    const leader = resolveTwoLegLeader({
+      aggHomeBefore: halftime.aggHomeBeforeMatch,
+      aggAwayBefore: halftime.aggAwayBeforeMatch,
+      homeGoals: liveHomeGoals,
+      awayGoals: liveAwayGoals,
+      awayGoalsRule: halftime.awayGoalsRule,
+    });
+    if (leader === null) return 0;
+    const margin = Math.max(1, Math.abs(liveAggHomeForBrief - liveAggAwayForBrief));
+    return (leader === 'home') === halftime.isUserHome ? margin : -margin;
+  })();
+  const mySentOffIds = new Set(
+    visibleEvents.flatMap((ev) => (ev.type === 'red' && ev.teamId === myTeamId && ev.scorerId ? [ev.scorerId] : [])),
+  );
 
   const extraTimeBriefing = isEtBreakPhase
     ? buildExtraTimeCoachBriefing({
@@ -1835,20 +1862,33 @@ export function LiveMatchBroadcast({
         oppAggGoals: halftime.isUserHome
           ? liveAggAwayForBrief
           : liveAggHomeForBrief,
+        secondLeg: tieEdge === undefined ? undefined : { userGoals: myGoalsLive, oppGoals: oppGoalsLive, edge: tieEdge },
+        sentOffIds: mySentOffIds,
         staminaByPlayerId,
         eventsSoFar: visibleEvents,
-        disabledBenchIds: subbedOutIdSet,
+        disabledBenchIds: benchBlockedIdSet,
         subsRemaining,
         managerTraitId: state.manager.traitId,
       })
     : null;
 
-  const secondLegHint =
-    phase === 'halftime' && halftime.aggHomeBeforeMatch !== undefined ? readHalftimeHint(halftime) : null;
-  const halftimeHintText = secondLegHint?.hint ?? halftime.tacticalHint;
+  // v12.91 read off the board in front of him, from this screen's side (a friend's screen has its own view),
+  // with the opposing manager this screen names; an old save without its tactics keeps the stored line
+  const halftimeRead =
+    phase === 'halftime'
+      ? readHalftimeHint({
+          ...halftime,
+          tacticalHintContext: {
+            ...halftime.tacticalHintContext,
+            oppManagerName: oppManager.name,
+            oppManagerOvr: oppManager.ovr,
+          },
+        })
+      : null;
+  const halftimeHintText = halftimeRead?.hint ?? halftime.tacticalHint;
   // the pick belongs to the half-time read: extra time has its own briefing
   const recommendedTactic =
-    phase === 'halftime' ? (secondLegHint?.recommendedTactic ?? halftime.recommendedTactic) : null;
+    phase === 'halftime' ? (halftimeRead?.recommendedTactic ?? halftime.recommendedTactic) : null;
 
   const coachRecommendations = isEtBreakPhase
     ? (extraTimeBriefing?.recommendations ?? [])
@@ -1858,16 +1898,14 @@ export function LiveMatchBroadcast({
           bench: state.bench,
           formation: state.formation,
           oppTactic,
+          userGoals: halftime.isUserHome ? halftime.homeGoals : halftime.awayGoals,
+          oppGoals: halftime.isUserHome ? halftime.awayGoals : halftime.homeGoals,
           // (a second leg is read on aggregate, like the coach's line above the cards)
-          userGoals: halftime.isUserHome
-            ? (halftime.aggHomeBeforeMatch ?? 0) + halftime.homeGoals
-            : (halftime.aggAwayBeforeMatch ?? 0) + halftime.awayGoals,
-          oppGoals: halftime.isUserHome
-            ? (halftime.aggAwayBeforeMatch ?? 0) + halftime.awayGoals
-            : (halftime.aggHomeBeforeMatch ?? 0) + halftime.homeGoals,
+          tieEdge,
+          sentOffIds: mySentOffIds,
           staminaByPlayerId,
           firstHalfEvents: halftime.firstHalfEvents,
-          disabledBenchIds: subbedOutIdSet,
+          disabledBenchIds: benchBlockedIdSet,
           managerTraitId: state.manager.traitId,
           maxRecommendations: 2,
         })
@@ -1894,7 +1932,7 @@ export function LiveMatchBroadcast({
     const benchIdx = from.area === 'bench' ? from.index : to.index;
     const outPlayer = state.starters[starterIdx];
     const inPlayer = state.bench[benchIdx];
-    if (!outPlayer || !inPlayer || subbedOutIdSet.has(inPlayer.id)) return;
+    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id)) return;
 
     const slotLabel = formationSlots[starterIdx]?.label ?? `#${starterIdx + 1}`;
     setPendingHtSubConfirm({
@@ -1910,7 +1948,7 @@ export function LiveMatchBroadcast({
   const confirmPendingHalftimeSub = () => {
     if (!pendingHtSubConfirm) return;
     const { from, to, outPlayer, inPlayer } = pendingHtSubConfirm;
-    if (subsUsed >= maxSubsAllowed || subbedOutIdSet.has(inPlayer.id)) {
+    if (subsUsed >= maxSubsAllowed || benchBlockedIdSet.has(inPlayer.id)) {
       setPendingHtSubConfirm(null);
       return;
     }
@@ -1950,7 +1988,7 @@ export function LiveMatchBroadcast({
     if (isLockerLocked || subsUsed >= maxSubsAllowed) return;
     const outPlayer = state.starters[starterIndex];
     const inPlayer = state.bench[benchIndex];
-    if (!outPlayer || !inPlayer || subbedOutIdSet.has(inPlayer.id)) return;
+    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id)) return;
     const slotLabel = formationSlots[starterIndex]?.label ?? `#${starterIndex + 1}`;
     setPendingHtSubConfirm({
       from: { area: 'starter', index: starterIndex },
@@ -1976,7 +2014,7 @@ export function LiveMatchBroadcast({
     const clicked =
       area === 'starter' ? state.starters[index] : state.bench[index];
     if (!clicked) return;
-    if (area === 'bench' && subbedOutIdSet.has(clicked.id)) return;
+    if (area === 'bench' && benchBlockedIdSet.has(clicked.id)) return;
 
     if (!swapPick) {
       setSwapPick({ area, index });
@@ -2052,7 +2090,7 @@ export function LiveMatchBroadcast({
   };
 
   // Disabled bench IDs inside the 2nd-half pause preview (already subbed off earlier OR in current draft queue)
-  const draftDisabledBenchIds = new Set<string>(subbedOutIdSet);
+  const draftDisabledBenchIds = new Set<string>(benchBlockedIdSet);
   for (const s of pendingLiveSubs) {
     draftDisabledBenchIds.add(s.outPlayerId);
   }
@@ -2581,7 +2619,7 @@ export function LiveMatchBroadcast({
     if (!canQuickSub) return;
     const outP = state.starters[slotIndex];
     const benchIdx = state.bench.findIndex((p) => p?.id === inPlayer.id);
-    if (!outP || benchIdx < 0 || subbedOutIdSet.has(inPlayer.id)) return;
+    if (!outP || benchIdx < 0 || benchBlockedIdSet.has(inPlayer.id)) return;
     const atMinute = getEffectiveDirectiveMinute();
     const nextStarters = [...state.starters];
     const nextBench = [...state.bench];
@@ -3571,19 +3609,22 @@ export function LiveMatchBroadcast({
                 {away.shortName}
               </span>
             </span>
-            {/* v12.88 the slot is always kept, so the pitch under the header never jumps when it lights */}
-            <span
-              aria-hidden={!highlightActive}
-              className={`hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200 transition-opacity duration-200 ${
-                highlightActive ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
-              결정적 찬스
-            </span>
+            {/* v12.88 the slot is kept while the ball is live, so the pitch under the header never jumps when it
+                lights (v12.91 a phone has no room for it here: it sits on the scoreboard's edge below) */}
+            {isLivePlayPhase && !isSecondHalfDone && (
+              <span
+                aria-hidden={!highlightActive}
+                className={`hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200 transition-opacity duration-200 max-sm:hidden ${
+                  highlightActive ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                결정적 찬스
+              </span>
+            )}
           </div>
 
-          {/* Speed Controls + Live Sub + Instant Finish */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Speed Controls + Live Sub + Instant Finish (a phone gives them the row's full width, so [⋯] ends it) */}
+          <div className="flex flex-wrap items-center gap-1.5 max-sm:grow">
             {override?.topBarAction}
             {(phase === 'first_half' ||
               phase === 'second_half' ||
@@ -3747,7 +3788,7 @@ export function LiveMatchBroadcast({
 
             {/* v12.88 phones fold the skip actions into one menu so the header keeps to two rows */}
             {foldHeaderActions && (
-              <div ref={headerMoreRef} className="relative sm:hidden">
+              <div ref={headerMoreRef} className="relative ml-auto sm:hidden">
                 <button
                   id="live-header-more-btn"
                   type="button"
@@ -3812,7 +3853,12 @@ export function LiveMatchBroadcast({
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2"
         >
           {/* Compact Live Scoreboard & Stats Strip */}
-          <div className="rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
+          <div className="relative rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
+            {isLivePlayPhase && !isSecondHalfDone && highlightActive && (
+              <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded border border-amber-400/60 bg-canvas px-1.5 text-[11px] font-black leading-[14px] text-amber-200 sm:hidden">
+                결정적 찬스
+              </span>
+            )}
             {/* 1-Line Opposing-Manager Pre-Match / 1st-Half Tactical Counter Notification */}
             {(phase === 'first_half' || phase === 'halftime') &&
               activePreMatchCounter &&
@@ -3892,7 +3938,12 @@ export function LiveMatchBroadcast({
                   {liveHomeGoals} <span className="text-slate-400">:</span>{' '}
                   {liveAwayGoals}
                 </div>
-                <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center justify-center gap-1">
+                {/* at a break the chips stack on a phone, so the club codes beside them stay readable */}
+                <div
+                  className={`mt-0.5 sm:mt-1 flex flex-wrap items-center justify-center gap-1 ${
+                    isLivePlayPhase && !isSecondHalfDone ? '' : 'max-sm:max-w-[88px]'
+                  }`}
+                >
                   <span className="font-display whitespace-nowrap text-[11px] sm:text-xs font-bold text-emerald-400 tabular-nums">
                     {phase === 'halftime'
                       ? "45' 하프타임"
@@ -4078,13 +4129,8 @@ export function LiveMatchBroadcast({
               myClubId={home.isUser ? home.id : away.isUser ? away.id : null}
               inProgress={!isPenaltiesDone}
               variant="broadcast"
-              title={
-                halftime.competition === 'ucl' ||
-                (halftime.competitionLabel ?? '').toUpperCase().includes('UCL') ||
-                (halftime.competitionLabel ?? '').includes('챔피언스')
-                  ? 'UCL 승부차기'
-                  : '승부차기'
-              }
+              // a friendly or a dream match borrows the UCL knock-out rules, not its name
+              title={/^(UCL|챔피언스)/i.test(competitionTitle) ? 'UCL 승부차기' : '승부차기'}
             />
           )}
 
@@ -4102,7 +4148,7 @@ export function LiveMatchBroadcast({
                 type="button"
                 onClick={() => commitLiveMatch()}
                 data-sfx="confirm"
-                className="btn-ghost min-h-9 border-emerald-500/50 px-4 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                className="btn-ghost ml-auto min-h-9 border-emerald-500/50 px-4 text-xs text-emerald-300 hover:bg-emerald-500/10"
               >
                 {override?.commitButtonLabel ?? '결과 확정 →'}
               </button>
@@ -4376,7 +4422,7 @@ export function LiveMatchBroadcast({
                             {item.minute}'
                           </span>
                           <span className="shrink-0 rounded bg-emerald-500/15 px-1 text-[11px] font-bold text-emerald-200">감독</span>
-                          <span className="min-w-0 leading-snug text-[11px]">{item.text}</span>
+                          <span className="min-w-0 break-keep leading-snug text-[11px]">{item.text}</span>
                         </div>
                       );
                     }
@@ -4419,7 +4465,7 @@ export function LiveMatchBroadcast({
                                 isUserTeam={evClub.id === myTeamId}
                               />
                             )}
-                          <span className="leading-snug text-[11px]">
+                          <span className="break-keep leading-snug text-[11px]">
                             {ev.description}
                           </span>
                         </div>
@@ -4680,9 +4726,9 @@ export function LiveMatchBroadcast({
                       {extraTimeBriefing.exhaustedPlayers.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           <span className="text-[11px] font-bold text-rose-300">
-                            지친 선수
+                            지친 선수 · 체력
                           </span>
-                          {extraTimeBriefing.exhaustedPlayers.slice(0, 4).map((ep) => (
+                          {extraTimeBriefing.exhaustedPlayers.map((ep) => (
                             <span
                               key={`exh-${ep.name}`}
                               className="whitespace-nowrap rounded border border-rose-500/35 bg-rose-500/10 px-1.5 py-0.5 text-[11px] font-bold text-rose-200 tabular-nums"
@@ -4712,6 +4758,9 @@ export function LiveMatchBroadcast({
                                 </span>
                                 {k.name}{' '}
                                 <span className="text-slate-400">ATT {k.att}</span>
+                                {k.onBench && (
+                                  <span className="ml-1 rounded border border-line-strong px-1 text-slate-300">벤치</span>
+                                )}
                               </span>
                             ))}
                           </div>
@@ -4740,12 +4789,13 @@ export function LiveMatchBroadcast({
                                 <span className="hud-chip border-sky-400/30 bg-sky-500/20 text-sky-200">
                                   {rec.badge}
                                 </span>
-                                <span className="font-bold text-rose-300 line-through">
-                                  {rec.outPlayer.name} ({rec.outStaminaPct}%)
+                                <span className="font-bold text-rose-300 tabular-nums">
+                                  <span className="line-through">{rec.outPlayer.name}</span> 체력{' '}
+                                  {rec.outStaminaPct}% · OVR {rec.outPlayer.ovr}
                                 </span>
                                 <span className="text-slate-500">→</span>
-                                <span className="font-extrabold text-emerald-300">
-                                  {rec.inPlayer.name} ({rec.inPlayer.ovr})
+                                <span className="font-extrabold text-emerald-300 tabular-nums">
+                                  {rec.inPlayer.name} OVR {rec.inPlayer.ovr}
                                 </span>
                                 {inStyle && (
                                   <span className="hud-chip border-emerald-500/25 bg-emerald-500/10 text-emerald-200">
@@ -4829,7 +4879,7 @@ export function LiveMatchBroadcast({
                             if (!htLocked) setSelectedTactic(t.id);
                           }}
                           title={`${t.shortName} (라인업 완성도 ${fitPct}%${isRec ? ' · 수석코치 추천' : ''})`}
-                          className={`min-h-9 min-w-0 rounded-md border py-1.5 px-1 text-center transition-colors duration-150 ${
+                          className={`relative min-h-9 min-w-0 rounded-md border py-1.5 px-1 text-center transition-colors duration-150 ${
                             htLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                           } ${
                             active
@@ -4839,6 +4889,9 @@ export function LiveMatchBroadcast({
                                 : 'bg-raised text-slate-400 border-line hover:border-line-strong hover:text-slate-200 font-bold'
                           }`}
                         >
+                          {isRec && (
+                            <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
+                          )}
                           <div className="truncate text-[11px] leading-tight">
                             {t.shortName}
                           </div>
@@ -4853,7 +4906,6 @@ export function LiveMatchBroadcast({
                                     : 'text-rose-400'
                             }`}
                           >
-                            {isRec && <span className="mr-0.5 text-amber-300">추천</span>}
                             {fitPct}%
                           </div>
                         </button>
@@ -4995,7 +5047,7 @@ export function LiveMatchBroadcast({
                       : undefined
                   }
                   staminaByPlayerId={staminaByPlayerId}
-                  disabledBenchIds={subbedOutIdSet}
+                  disabledBenchIds={benchBlockedIdSet}
                   onSlotClick={
                     override?.waitingForOpponentLabel ? undefined : handleSlotClick
                   }
@@ -5079,7 +5131,7 @@ export function LiveMatchBroadcast({
                           isUserTeam={evClub.id === myTeamId}
                         />
                       )}
-                      <span>{ev.description}</span>
+                      <span className="min-w-0 break-keep">{ev.description}</span>
                     </div>
                   );
                 })}

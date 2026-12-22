@@ -2,6 +2,7 @@ import {
   normalizeAvatarForGender,
   resolveManagerRigSourceFromAvatar,
 } from '../components/common/PixelManagerAvatar';
+import { COACH_LOOKS } from '../data/coachLooks';
 import {
   PLAYER_HEIGHT_PIXEL_METRICS,
   type PlayerAppearance,
@@ -384,8 +385,9 @@ const OPPONENT_COACH_OUTFITS: readonly ManagerOutfitId[] = [
 
 /**
  * Deterministic 64x64 SD coach appearance for opponent managers in the stadium tunnel. The
- * opponents are the real head coaches of `aiManagers.ts` (all men), so only the hair, hair colour,
- * skin tone and touchline outfit vary by name; the gender is never invented.
+ * opponents are the real head coaches of `aiManagers.ts` (all men): what is known of a man's skin and
+ * hair comes from `COACH_LOOKS`, the rest and the touchline outfit vary by name; the gender is never
+ * invented.
  */
 export function resolveAiManagerAppearance(params: {
   name: string;
@@ -393,19 +395,20 @@ export function resolveAiManagerAppearance(params: {
   clubSecondary: string;
 }): LayeredCharAppearance {
   const h = hashString(`coach:${params.name}`);
+  // the hash is unsigned: a signed shift would turn half of the names into a negative index
+  const pick = <T,>(from: readonly T[], shift: number): T => from[(h >>> shift) % from.length];
+  const known = COACH_LOOKS[params.name];
   const tones: readonly ManagerSkinToneId[] = ['light', 'peach', 'warm'];
-  const skinTone = tones[(h >> 2) % tones.length];
-  const hairStyle = OPPONENT_COACH_HAIRS[(h >> 4) % OPPONENT_COACH_HAIRS.length];
-  const hairColor =
-    OPPONENT_COACH_HAIR_COLORS[(h >> 7) % OPPONENT_COACH_HAIR_COLORS.length];
-  const outfit = OPPONENT_COACH_OUTFITS[(h >>> 10) % OPPONENT_COACH_OUTFITS.length];
+  const hairs = known?.hairColor
+    ? OPPONENT_COACH_HAIRS.filter((style) => style !== 'bald')
+    : OPPONENT_COACH_HAIRS;
   return resolveManagerAppearance({
     avatar: {
       gender: 'male',
-      skinTone,
-      hairStyle,
-      hairColor,
-      outfit,
+      skinTone: known?.skinTone ?? pick(tones, 2),
+      hairStyle: known?.hairStyle ?? pick(hairs, 4),
+      hairColor: known?.hairColor ?? pick(OPPONENT_COACH_HAIR_COLORS, 7),
+      outfit: pick(OPPONENT_COACH_OUTFITS, 10),
     },
     clubPrimary: params.clubPrimary,
     clubSecondary: params.clubSecondary,

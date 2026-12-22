@@ -11,6 +11,7 @@ import {
   getDomesticCupTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 const UCL_KO_STAGES: UclKnockoutStage[] = ['playoff', 'r16', 'qf', 'sf', 'final'];
@@ -192,7 +193,7 @@ export const SideUclStandings = memo(function SideUclStandings({
                   />
                 ) : (
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/30"
                     style={{ backgroundColor: r.primaryColor }}
                   />
                 )}
@@ -263,7 +264,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
     ucl.stage === 'completed'
       ? 'UCL 토너먼트 완료'
       : activeStage === 'final'
-        ? 'UCL 결승전'
+        ? 'UCL 결승'
         : `${UCL_STAGE_LABELS[activeStage]} · ${ucl.knockoutLeg}차전`;
 
   return (
@@ -413,7 +414,7 @@ export function MpCupChampionPopup({
                 />
               )}
               <h3 className="min-w-0 text-lg font-black text-white break-keep">
-                {champHuman ? champHuman.profile.name : champClub?.name ?? champId}
+                {champHuman ? clubNameBesideManager(champHuman.profile.name, champHuman.nickname) : champClub?.name ?? champId}
               </h3>
             </div>
             {champHuman && (
@@ -425,7 +426,7 @@ export function MpCupChampionPopup({
 
           {finalRes && (
             <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
-              <div className="text-[10px] text-slate-500 mb-1">결승전 결과</div>
+              <div className="text-[10px] text-slate-500 mb-1">결승 결과</div>
               <div className="flex items-center justify-center gap-2">
                 <span className="min-w-0 truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
                 <span className="shrink-0 font-mono text-sm font-black text-amber-300 whitespace-nowrap">
@@ -440,7 +441,7 @@ export function MpCupChampionPopup({
               )}
               {runnerUpHuman && (
                 <div className="mt-1.5 border-t border-line pt-1.5 text-[11px] text-slate-300 break-keep">
-                  {runnerUpHuman.profile.name} 준우승 · {formatManagerTitle(runnerUpHuman.nickname)}
+                  {clubNameBesideManager(runnerUpHuman.profile.name, runnerUpHuman.nickname)} 준우승 · {formatManagerTitle(runnerUpHuman.nickname)}
                 </div>
               )}
             </div>

@@ -350,8 +350,8 @@ export function ClubSquadModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Header */}
-        <div className="modal-header shrink-0 gap-2.5 px-3.5 sm:px-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="modal-header shrink-0 gap-2.5 px-3.5 max-sm:flex-wrap sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5 max-sm:flex-1">
             {resolvedManager?.avatar ? (
               <div className="relative shrink-0">
                 <PixelManagerAvatar
@@ -372,7 +372,7 @@ export function ClubSquadModal({
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="modal-title min-w-0 truncate">
+                <h3 className="modal-title min-w-0">
                   {club.name}
                 </h3>
                 {resolvedManager && (
@@ -400,30 +400,27 @@ export function ClubSquadModal({
                 <span className="whitespace-nowrap font-bold text-slate-300">
                   {formatFormationShort(resolvedLineup.formation)}
                 </span>
-                <span>·</span>
                 <span className="whitespace-nowrap">
-                  {TACTICS[resolvedLineup.tactic]?.shortName ?? resolvedLineup.tactic}
+                  · {TACTICS[resolvedLineup.tactic]?.shortName ?? resolvedLineup.tactic}
                 </span>
-                <span>·</span>
                 <span className="whitespace-nowrap text-slate-300 tabular-nums">
+                  <span className="text-slate-400 max-sm:hidden">· </span>
                   A {formatDecimal1(ratings.effectiveAtt)} / M{' '}
                   {formatDecimal1(ratings.effectiveMid)} / D{' '}
                   {formatDecimal1(ratings.effectiveDef)}
                 </span>
                 {chemistry.total > 0 && (
-                  <>
-                    <span>·</span>
-                    <span className="whitespace-nowrap font-bold text-emerald-300">
-                      케미 {chemistry.total}
-                    </span>
-                  </>
+                  <span className="whitespace-nowrap font-bold text-emerald-300">
+                    <span className="font-normal text-slate-400 max-sm:hidden">· </span>케미 {chemistry.total}
+                  </span>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex rounded-md bg-canvas p-0.5 gap-0.5">
+          {/* phones: the close button stays beside the name, the view switch takes the next line */}
+          <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
+            <div className="inline-flex rounded-md bg-canvas p-0.5 gap-0.5 max-sm:order-last max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
               <button
                 type="button"
                 onClick={() =>
@@ -594,12 +591,24 @@ export function ClubSquadModal({
                               {formatMainPositions(p)} · 스태미나 {p.stamina ?? 82}
                             </span>
                           </div>
+                          {/* phones: the record goes under the name, so the name keeps the width */}
+                          {st && st.appearances > 0 && (
+                            <div className="text-[10px] text-slate-400 tabular-nums sm:hidden">
+                              {st.appearances}경기 ·{' '}
+                              <span className="font-bold text-emerald-300">
+                                {p.position === 'GK' || p.position === 'DF'
+                                  ? `CS ${st.cleanSheets} · ${st.goals}골`
+                                  : `${st.goals}골 ${st.assists}도움`}
+                              </span>{' '}
+                              · 평점 {st.avgRating.toFixed(2)}
+                            </div>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
                         {st && st.appearances > 0 && (
-                          <div className="text-right text-[11px] mr-1 whitespace-nowrap">
+                          <div className="text-right text-[11px] mr-1 whitespace-nowrap max-sm:hidden">
                             <div className="font-bold text-emerald-300">
                               {p.position === 'GK' || p.position === 'DF'
                                 ? `CS ${st.cleanSheets} · ${st.goals}골`

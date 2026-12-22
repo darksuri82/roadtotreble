@@ -112,6 +112,16 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
     "category": "locker_room",
     "targetScope": "team",
     "trigger": "cup_or_ucl",
+    "variants": [
+      {
+        "id": "final",
+        "prompt": "지면 빈손인데, 라커에 짐을 그대로 두는 녀석이 셋입니다. 이기고 와서 천천히 싸겠답니다.",
+        "choices": {
+          "a": { "quote": "\"그럼 나도 안 싼다. 결승에 '다음에 잘하자'는 없어. 걸어서 못 나올 만큼 뛰자.\"" },
+          "b": { "quote": "\"예쁘게 지는 건 아무도 기억 안 해. 한 골이든 연장이든 상관없다. 컵만 들고 오자.\"" }
+        }
+      }
+    ],
     "sceneIdOverride": "locker_prematch_tactics",
     "title": "짐을 안 싸는 선수들",
     "speakerLabel": "경기 직전 라커룸 · 주장",

@@ -1,4 +1,5 @@
 import { ALL_ACHIEVEMENTS } from '../data/achievements';
+import { formatManagerFitCount } from '../data/managerTraits';
 import type { DomesticCupState } from '../types/cup';
 import type {
   DynastyHallOfFameEntry,
@@ -45,7 +46,7 @@ import {
   LEAGUES,
   PLAYER_BY_ID_MAP,
 } from './dataLoader';
-import { cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
+import { cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
 import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
@@ -549,6 +550,8 @@ export interface SeasonScoreInput {
   chemistry?: number;
   avgSynergyOvrBonus?: number;
   managerSynergyCount?: number;
+  /** v12.91.0: text only — the line counts matching players against the trait's own target, like every other screen */
+  managerTraitId?: ManagerTraitId | null;
   managerRating?: number;
   tacticalFit?: number;
   awards?: SeasonAwards | null;
@@ -594,11 +597,13 @@ export function computeUserSeasonManagerRating(params: {
 
 /**
  * Seasons saved before v12.91 keep their score lines in the old wording: an '실효' number worked out
- * differently from every other screen, and award names the rest of the screen no longer uses.
+ * differently from every other screen, award names the rest of the screen no longer uses, and matching
+ * players counted against eleven instead of the number the manager's trait asks for.
  */
 export function shownScoreDetail(detail: string, isStoryMode = false): string {
   return detail
     .replace(/^선발 전력 OVR .* (\+\d+)$/, '선발 전력 $1')
+    .replace(/^감독 궁합 (\d+)\/11명/, '감독 궁합 $1명')
     .replace(/^월드베스트 XI/, isStoryMode ? '시즌 베스트 11' : '월드 베스트 11')
     .replace(/^발롱도르 수상/, isStoryMode ? '시즌 최우수 선수' : '발롱도르 수상');
 }
@@ -633,6 +638,7 @@ export function computeSeasonScore(
     chemistry,
     avgSynergyOvrBonus,
     managerSynergyCount,
+    managerTraitId,
     managerRating,
     tacticalFit,
     awards = null,
@@ -820,7 +826,7 @@ export function computeSeasonScore(
     if (mgrSynPts > 0) {
       squadCraftBonus += mgrSynPts;
       squadCraftDetails.push(
-        `감독 궁합 ${clampedMgrCount}/11명 +${mgrSynPts}`,
+        `감독 궁합 ${formatManagerFitCount(clampedMgrCount, managerTraitId)} +${mgrSynPts}`,
       );
     }
   }
@@ -1208,8 +1214,10 @@ export function buildCompactMatchHistory(params: {
       label:
         comp === 'league'
           ? `리그 ${m.round}R`
-          : (m.competitionLabel ??
-            (comp === 'cup' ? `자국 컵 ${cupStageNameAt(m.round)}` : `UCL ${uclStageNameAt(m.round)}`)),
+          : currentStageLabel(
+              m.competitionLabel ??
+                (comp === 'cup' ? `자국 컵 ${cupStageNameAt(m.round)}` : `UCL ${uclStageNameAt(m.round)}`),
+            ),
       opponentName: params.clubNameById[oppId] ?? oppId,
       isHome,
       userGoals,

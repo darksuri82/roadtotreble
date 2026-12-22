@@ -283,7 +283,8 @@ describe('v12.91 review: season bridge and epilogue', () => {
     };
     const named = epilogue('dynasty_baton_pass', [player('a'), player('b')]);
     expect(toMatchSpritePlayer(player('a')).isGk).toBe(false);
-    const figures = [...named.matchAll(/data-match-player="[^"]*"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.5)/g)];
+    // the bench behind them is made of the same sprites: the two at the band carry the names
+    const figures = [...named.matchAll(/data-match-player="[ab]"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.5)/g)];
     expect(figures).toHaveLength(2);
     const band = armband(named);
     // the leading hand of this walk frame is 48..50 sprite columns out and 36..44 rows down
@@ -292,7 +293,7 @@ describe('v12.91 review: season bridge and epilogue', () => {
     expect(band.x + band.w).toBeGreaterThan(prodigy.x - 49 * 0.5);
     expect(band.y).toBeLessThanOrEqual(veteran.y + 44 * 0.5);
     expect(band.y + 4).toBeGreaterThanOrEqual(veteran.y + 40 * 0.5);
-    expect(armband(epilogue('dynasty_baton_pass'))).toEqual({ x: 134, y: 89, w: 12 });
+    expect(armband(epilogue('dynasty_baton_pass'))).toEqual(band);
   });
 
   it('keeps the manager clear of the middle case in the trophy hall', () => {

@@ -4,9 +4,17 @@ import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
 import { GALACTICO_MIN_OVR, MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  FOCUSED_DEVELOPMENT_MAX_OVR,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+} from '../../engine/awakeningEngine';
+import {
   calculateChemistry,
   calculateTeamRatings,
+  ELITE_PAIR_MIN_OVR,
   evaluatePairLink,
+  HOMEGROWN_MENTOR_MIN_AGE,
+  HOMEGROWN_MENTOR_MIN_OVR,
 } from '../../engine/chemistryEngine';
 import { useGame } from '../../store/GameContext';
 import { POSITION_LABELS } from '../../types/player';
@@ -352,8 +360,8 @@ export function DraftScreen() {
             guideTab="squad"
             guideSection="guide-squad-awakening"
             items={[
-              '훈련장에는 현역 OVR 89 이하 선수를 두 명까지 보냅니다. OVR이 낮을수록 크게 오르고, 85부터는 느리고 조건도 까다롭습니다.',
-              '각성까지 가려면 제자리 선발이면서 인접 시너지 4선 이상이거나 감독 궁합이 맞아야 합니다. 둘 다 맞으면 가장 빠릅니다.',
+              `훈련장에는 현역 OVR ${FOCUSED_DEVELOPMENT_MAX_OVR} 이하 선수를 두 명까지 보냅니다. OVR이 낮을수록 크게 오르고, ${FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR + 1}부터는 느리고 조건도 까다롭습니다.`,
+              `각성까지 가려면 제자리 선발이면서 인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상이거나 감독 궁합이 맞아야 합니다. 둘 다 맞고 OVR ${FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하면 가장 빠릅니다.`,
               '⚡꿈틀이 뜬 선수가 강팀전 높은 평점, MOM, 연속 공격포인트 가운데 하나를 남기면 각성 기회가 옵니다. 각성하면 OVR이 영구히 오릅니다.',
               '후보를 자리에 놓아 보면 키우기 좋은 선수에 포텐↑ 표시가 붙습니다.',
             ]}
@@ -367,7 +375,8 @@ export function DraftScreen() {
             guideTab="squad"
             guideSection="guide-squad-chemistry"
             items={[
-              '옆자리 선수와 같은 팀, 같은 국적, 스타일 궁합, 둘 다 OVR 86 이상이면 선이 하나씩 이어집니다.',
+              `옆자리 선수와 같은 팀, 같은 국적, 스타일 궁합, 둘 다 OVR ${ELITE_PAIR_MIN_OVR} 이상이면 선이 하나씩 이어집니다.`,
+              `우리 유스 출신은 같은 유스 출신, ${HOMEGROWN_MENTOR_MIN_AGE}세 이상 OVR ${HOMEGROWN_MENTOR_MIN_OVR}+ 선배, 함께 감독 궁합이 맞는 동료와 성골 선이 이어집니다.`,
               '한 선수에게 2 / 4 / 8선이 모이면 OVR이 1 / 2 / 3 오릅니다.',
               '★ 감독 궁합이 맞는 선수는 OVR이 1 더 오릅니다.',
               '팀 케미(0~100)는 선이 많을수록 오릅니다. 팀 전력이 최대 0.8 오르고, 모자라면 1.5까지 내려갑니다.',

@@ -358,22 +358,53 @@ export function settleEventSubjects(params: {
   }
 }
 
-/** Shoot-out: the kicks are taken by the men who finished extra time (a man taken off earlier hands his to his replacement). */
+/**
+ * Shoot-out: the kicks are taken by the men who finished extra time (a man taken off earlier hands his to his
+ * replacement). Nobody kicks a second time before everyone in his team's turn has kicked once.
+ */
 export function settleShootoutKickers(
   kicks: readonly PenaltyKickLog[],
   told: readonly MatchEvent[],
   sides: readonly SubjectSide[],
   ratings: readonly MatchPlayerRating[] = [],
 ): PenaltyKickLog[] {
-  const states = sides.map((s) => buildSide(s, told, ratings));
-  return kicks.map((k) => {
-    const side = states.find((s) => s.teamId === k.teamId);
-    const p = side?.known.find((m) => m.name === k.kickerName || m.label === k.kickerName);
-    if (!side || !p) return k;
-    const others = new Set<string>();
-    const now = standIn(side, p, 120, others);
-    return now && now.id !== p.id ? { ...k, kickerName: now.name } : k;
-  });
+  const out = [...kicks];
+  for (const side of sides.map((s) => buildSide(s, told, ratings))) {
+    const xi = onPitch(side, 120);
+    const drawn = kicks.flatMap((k, at) => {
+      const man =
+        k.teamId === side.teamId
+          ? side.known.find((m) => m.name === k.kickerName || m.label === k.kickerName)
+          : undefined;
+      return man ? [{ at, man }] : [];
+    });
+    let named = new Set<string>(); // the drawn kickers of this turn
+    let kicked = new Set<string>(); // the men who really kicked in it
+    drawn.forEach(({ at, man }, i) => {
+      if (named.has(man.id) || xi.every((m) => kicked.has(m.id))) {
+        named = new Set();
+        kicked = new Set();
+      }
+      named.add(man.id);
+      let now = xi.find((m) => m.id === man.id && !kicked.has(m.id));
+      if (!now) {
+        // the men who still take their own kick later in this turn
+        const due = new Set(named);
+        for (const next of drawn.slice(i + 1)) {
+          if (due.has(next.man.id)) break;
+          due.add(next.man.id);
+        }
+        now =
+          standIn(side, man, 120, new Set([...kicked, ...due])) ??
+          standIn(side, man, 120, kicked) ??
+          xi.find((m) => !kicked.has(m.id));
+      }
+      if (!now) return;
+      kicked.add(now.id);
+      if (now.id !== man.id) out[at] = { ...kicks[at], kickerName: now.name };
+    });
+  }
+  return out;
 }
 
 /** The minute each man left the pitch (`teamId:playerId`), read from the subs and red cards on record. */

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GoalAssistName } from '../components/common/GoalEventNames';
+import { GoalEventLine } from '../components/common/GoalEventNames';
 import { formatPitchCardName } from '../components/dynasty/DynastyBestXiPitch';
 import { CupBracketView } from '../components/league/CupBracketView';
 import { stripCardName } from '../components/league/LiveStarterStrip';
@@ -226,19 +226,29 @@ describe('v12.91 review: bracket tags stand beside the score', () => {
 describe('v12.91 review: names in narrow places', () => {
   it('the live role strip puts the position over an uncut family name', () => {
     const text = src('tactics/LiveRoleQuickPanel.tsx');
-    expect(text.indexOf('{e.slotLabel}')).toBeLessThan(text.indexOf('{playerFamilyName(e.player.name)}'));
-    expect(text).toMatch(/whitespace-nowrap[^>]*>\s*\{playerFamilyName\(e\.player\.name\)\}/);
+    expect(text.indexOf('{e.slotLabel}')).toBeLessThan(text.indexOf('{cardName(e.player.name)}'));
+    expect(text).toMatch(/whitespace-nowrap[^>]*>\s*\{cardName\(e\.player\.name\)\}/);
   });
 
   it('set-piece takers stand one per line', () => {
     expect(src('tactics/PlayerTacticsPanel.tsx')).toContain('grid grid-cols-1 gap-1');
   });
 
-  it('the assist keeps its brackets in the same piece as the name', () => {
-    const event = { type: 'goal', assistId: 'p1', assistName: '추키' } as unknown as MatchEvent;
-    const html = renderToStaticMarkup(createElement(GoalAssistName, { event, onSelectPlayer: () => {} }));
-    expect(html).toMatch(/<button[^>]*>\(추키\)<\/button>/);
-    expect(renderToStaticMarkup(createElement(GoalAssistName, { event: { type: 'goal' } as unknown as MatchEvent }))).toBe('');
+  it('the assist says what it is right before the name', () => {
+    const line = (event: object): string =>
+      renderToStaticMarkup(
+        createElement(GoalEventLine, {
+          event: { type: 'goal', scorerId: 'p2', scorerName: '파티', ...event } as unknown as MatchEvent,
+          minute: '13',
+          side: 'home',
+          minuteClass: '',
+          scorerClass: '',
+          assistClass: '',
+          onSelectPlayer: () => {},
+        }),
+      );
+    expect(line({ assistId: 'p1', assistName: '추키' }).replace(/<[^>]*>/g, '')).toBe('13파티도움 추키');
+    expect(line({}).replace(/<[^>]*>/g, '')).toBe('13파티');
   });
 
   it('the candidate card has no text under 11px', () => {

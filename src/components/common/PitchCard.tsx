@@ -40,10 +40,13 @@ export const PITCH_DELTA_CLASS =
 
 export const PITCH_NAME_CLASS = 'block w-full truncate font-semibold leading-[14px] text-slate-200 @sm:leading-4';
 
-/** Family name on one line; the full name is in the card's tooltip. */
-export function PitchCardName({ name, className = '' }: { name: string; className?: string }) {
-  const family = playerFamilyName(name);
-  return <span className={`${PITCH_NAME_CLASS} ${pitchCardNameSizeClass(family)} ${className}`}>{family}</span>;
+/**
+ * The name on one line; the full name is in the card's tooltip. Without `label` it is the family name. A
+ * pitch passes the label of `squadCardNames`, so two players who share a family name can be told apart.
+ */
+export function PitchCardName({ name, label, className = '' }: { name: string; label?: string; className?: string }) {
+  const shown = label ?? playerFamilyName(name);
+  return <span className={`${PITCH_NAME_CLASS} ${pitchCardNameSizeClass(shown)} ${className}`}>{shown}</span>;
 }
 
 /** Position first, then role and state marks. */

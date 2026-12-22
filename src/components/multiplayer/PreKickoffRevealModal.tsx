@@ -43,6 +43,8 @@ import type {
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
 import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
+import { squadCardNames } from '../../utils/playerShortName';
+import { clubNameBesideManager } from '../../utils/distinctClubNames';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import {
   PITCH_CARD_CLASS,
@@ -105,6 +107,7 @@ function RevealFormationPitch({
 }) {
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
   const config = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
+  const cardName = squadCardNames(starters.map((p) => p?.name));
 
   return (
     <div className="isolate @container w-full">
@@ -382,7 +385,7 @@ function RevealFormationPitch({
               </PitchCardScore>
               {player ? (
                 <>
-                  <PitchCardName name={player.name} />
+                  <PitchCardName name={player.name} label={cardName(player.name)} />
                   <PitchCardFoot label={slot.label} />
                 </>
               ) : (
@@ -961,7 +964,7 @@ export function PreKickoffRevealModal({
                       />
                       <div className="min-w-0">
                         <div className="break-keep text-sm font-extrabold leading-tight text-white">
-                          {row.club_profile.name}
+                          {clubNameBesideManager(row.club_profile.name, row.nickname)}
                         </div>
                         <div className="break-keep text-[11px] text-slate-400">
                           {row.nickname} · {MANAGER_TRAITS[traitId]?.name ?? ''}

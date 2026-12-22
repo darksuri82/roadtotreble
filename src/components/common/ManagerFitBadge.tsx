@@ -210,7 +210,7 @@ function renderPopoverBody(
                     <span className="font-extrabold whitespace-nowrap">
                       {ms.count}/{detail.totalSlots}
                     </span>
-                    <span className="truncate font-semibold">{ms.summary}</span>
+                    <span className="min-w-0 break-keep text-right font-semibold">{ms.summary}</span>
                   </div>
                 );
               })}

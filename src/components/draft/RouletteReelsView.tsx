@@ -572,7 +572,7 @@ export function RouletteReelsView({
                   ) : (
                     <>
                       <span
-                        className="h-1.5 w-1.5 rounded-full"
+                        className="h-1.5 w-1.5 rounded-full ring-1 ring-white/30"
                         style={{ backgroundColor: reel.club?.primaryColor ?? '#64748b' }}
                       />
                       {reel.club?.name}

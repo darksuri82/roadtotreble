@@ -9,12 +9,13 @@ import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import type { UclKnockoutTie } from '../../types/ucl';
 import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
-import { GoalAssistName, GoalScorerName } from './GoalEventNames';
+import { GoalEventLine } from './GoalEventNames';
 import { PlayerNameButton } from './PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { getAllMatchEvents } from '../../engine/matchEventList';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { matchStageTitle } from '../../utils/matchStage';
 import { ResponsivePlayerName } from './ResponsivePlayerName';
 import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
 
@@ -138,6 +139,8 @@ export function MatchDetailModal({
   const awayRatings = activeMatch.playerRatings
     .filter((r) => r.teamId === activeMatch.awayTeamId)
     .sort((a, b) => b.rating - a.rating);
+  const homeSquad = homeRatings.map((r) => r.playerName);
+  const awaySquad = awayRatings.map((r) => r.playerName);
 
   const tieTeamA = tie ? clubsById[tie.teamAId] : null;
   const tieTeamB = tie ? clubsById[tie.teamBId] : null;
@@ -155,7 +158,7 @@ export function MatchDetailModal({
         {/* Header */}
         <div className="modal-header shrink-0 sm:px-5">
           <h2 className="modal-title min-w-0 break-keep">
-            {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 기록
+            {matchStageTitle(activeMatch, '리그')} · 경기 기록
           </h2>
           <button
             type="button"
@@ -218,7 +221,7 @@ export function MatchDetailModal({
             </div>
           )}
           {/* Scoreboard */}
-          <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-4 sm:px-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-4 sm:grid-cols-3 sm:px-4">
             <div className="flex flex-col items-center text-center">
               <JerseySvg
                 primaryColor={home?.primaryColor ?? '#64748b'}
@@ -260,20 +263,29 @@ export function MatchDetailModal({
                     : '연장전 종료'}
                 </div>
               )}
-              <div className="mt-1.5 inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-300">
-                <Star className="h-3 w-3 fill-current shrink-0" />
-                <span>MOM</span>
-                {onSelectPlayer ? (
-                  <PlayerNameButton
-                    onClick={() => onSelectPlayer(activeMatch.momPlayerId)}
-                    className="font-bold text-amber-200"
-                  >
-                    <ResponsivePlayerName name={activeMatch.momPlayerName} maxChars={6} />
-                  </PlayerNameButton>
-                ) : (
-                  <span>{activeMatch.momPlayerName}</span>
-                )}
-                <span>({activeMatch.momRating.toFixed(1)})</span>
+              {/* two lines on phones: ★ MOM, then the name with its rating */}
+              <div className="mt-1.5 inline-flex max-w-full flex-col items-center justify-center gap-x-1 rounded bg-amber-500/10 px-1.5 py-1 text-[11px] font-bold leading-4 tabular-nums text-amber-300 sm:flex-row sm:py-0.5">
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <Star className="h-3 w-3 fill-current shrink-0" />
+                  MOM
+                </span>
+                <span className="break-keep">
+                  {onSelectPlayer ? (
+                    <PlayerNameButton
+                      onClick={() => onSelectPlayer(activeMatch.momPlayerId)}
+                      className="font-bold text-amber-200"
+                    >
+                      <ResponsivePlayerName
+                        name={activeMatch.momPlayerName}
+                        maxChars={6}
+                        squad={awayRatings.some((r) => r.playerId === activeMatch.momPlayerId) ? awaySquad : homeSquad}
+                      />
+                    </PlayerNameButton>
+                  ) : (
+                    <span>{activeMatch.momPlayerName}</span>
+                  )}{' '}
+                  <span className="whitespace-nowrap">({activeMatch.momRating.toFixed(1)})</span>
+                </span>
               </div>
             </div>
 
@@ -321,34 +333,32 @@ export function MatchDetailModal({
             <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-canvas p-3 text-xs">
               <div className="space-y-1">
                 {homeGoalsList.map((ev, idx) => (
-                  <div key={idx} className="flex flex-wrap items-center gap-x-1 text-slate-200">
-                    <span className="inline-flex max-w-full items-center gap-1">
-                      <span className="tabular-nums text-[11px] font-bold text-emerald-400">
-                        {formatMatchEventMinute(ev)}
-                      </span>
-                      <span>⚽</span>
-                      <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-bold text-slate-100" />
-                    </span>
-                    <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-[11px] text-slate-300" />
-                  </div>
+                  <GoalEventLine
+                    key={idx}
+                    event={ev}
+                    minute={formatMatchEventMinute(ev)}
+                    side="home"
+                    minuteClass="min-w-5 text-[11px] font-bold text-emerald-400"
+                    scorerClass="font-bold text-slate-100"
+                    assistClass="text-[11px] text-slate-400"
+                    onSelectPlayer={onSelectPlayer}
+                    squad={homeSquad}
+                  />
                 ))}
               </div>
-              <div className="space-y-1 text-right">
+              <div className="space-y-1">
                 {awayGoalsList.map((ev, idx) => (
-                  <div
+                  <GoalEventLine
                     key={idx}
-                    // when it wraps, the assist goes under the scorer (it used to land beside the other side's goal)
-                    className="flex flex-wrap-reverse items-center justify-end gap-x-1 text-slate-200"
-                  >
-                    <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-[11px] text-slate-300" />
-                    <span className="inline-flex max-w-full items-center gap-1">
-                      <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-bold text-slate-100" />
-                      <span>⚽</span>
-                      <span className="tabular-nums text-[11px] font-bold text-sky-400">
-                        {formatMatchEventMinute(ev)}
-                      </span>
-                    </span>
-                  </div>
+                    event={ev}
+                    minute={formatMatchEventMinute(ev)}
+                    side="away"
+                    minuteClass="min-w-5 text-[11px] font-bold text-sky-400"
+                    scorerClass="font-bold text-slate-100"
+                    assistClass="text-[11px] text-slate-400"
+                    onSelectPlayer={onSelectPlayer}
+                    squad={awaySquad}
+                  />
                 ))}
               </div>
             </div>
@@ -403,7 +413,7 @@ export function MatchDetailModal({
                         : 'bg-rose-500/10 text-rose-300'
                     }`}
                   >
-                    <span className="truncate">
+                    <span className="break-keep">
                       {k.round}. {k.teamShortName} {k.kickerName}
                     </span>
                     <span className="font-bold shrink-0 whitespace-nowrap">
@@ -509,7 +519,7 @@ export function MatchDetailModal({
                         isUserTeam={side.club.id === myTeamId}
                       />
                     )}
-                    <span className="truncate">{side.title}</span>
+                    <span className="break-keep">{side.title}</span>
                   </div>
                   <div className="space-y-1 text-xs">
                     {side.list.map((r) => {
@@ -533,7 +543,7 @@ export function MatchDetailModal({
                                 {r.playerName}
                               </PlayerNameButton>
                             ) : (
-                              <span className="truncate font-semibold">{r.playerName}</span>
+                              <span className="break-keep font-semibold">{r.playerName}</span>
                             )}
                             {r.goals > 0 && (
                               <span className="shrink-0 text-[11px]">⚽{r.goals}</span>

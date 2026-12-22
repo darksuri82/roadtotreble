@@ -15,8 +15,9 @@ interface CupBracketViewProps {
   onSelectMatch?: (match: MatchResult) => void;
 }
 
-const SLOT_H = 74;
-const TOTAL_H = SLOT_H * 8; // 592px
+// room for a card whose two club names both take two lines
+const SLOT_H = 84;
+const TOTAL_H = SLOT_H * 8;
 
 function CupNodeCard({
   node,
@@ -66,7 +67,7 @@ function CupNodeCard({
             style={{ backgroundColor: home?.primaryColor ?? '#64748b' }}
           />
           <span
-            className={`truncate ${
+            className={`min-w-0 break-keep leading-tight ${
               homeIsUser
                 ? 'font-bold text-emerald-300'
                 : homeWon
@@ -107,7 +108,7 @@ function CupNodeCard({
             style={{ backgroundColor: away?.primaryColor ?? '#64748b' }}
           />
           <span
-            className={`truncate ${
+            className={`min-w-0 break-keep leading-tight ${
               awayIsUser
                 ? 'font-bold text-emerald-300'
                 : awayWon

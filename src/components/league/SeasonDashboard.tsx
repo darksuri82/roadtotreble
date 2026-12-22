@@ -28,7 +28,7 @@ import {
   formatFfpBadgeSummary,
 } from '../../engine/budgetEngine';
 import {
-  getMoraleLabel,
+  formatMoraleLabel,
   getMoraleTier,
   isPlayerActivelyInjured,
 } from '../../engine/conditionEngine';
@@ -53,7 +53,7 @@ import type {
   MatchResult,
   PlayerSeasonStats,
 } from '../../types/league';
-import { formatDecimal1, formatSignedDelta1 } from '../../utils/numberFormat';
+import { formatDecimal1, formatSignedDelta1, formatSignedEuroM } from '../../utils/numberFormat';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -137,6 +137,7 @@ import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { SeasonTransferHistoryCard } from './SeasonTransferHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { matchStageTitle } from '../../utils/matchStage';
 import { josa } from '../../utils/josa';
 import { findStoredMatchReport, isReportForMatch } from '../../utils/tacticsReportMatch';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
@@ -406,6 +407,8 @@ export function SeasonDashboard() {
   const isNextHome = isNextCupMatch && pendingCupNode
     ? pendingCupNode.homeTeamId === USER_CLUB_ID
     : Boolean(nextLeagueFixture?.homeTeamId === USER_CLUB_ID);
+  // the domestic cup final is on neutral ground
+  const isNextCupFinal = isNextCupMatch && pendingCupStage === 'final';
 
   const nextOpponentRoster = useMemo(
     () => {
@@ -1182,7 +1185,7 @@ export function SeasonDashboard() {
               return (
                 <>
                   <span
-                    title="팀 사기 · 기자회견, 라커룸 연설, 경기 결과에 따라 오르내립니다"
+                    title="-5(바닥)부터 +5(최고조)까지. 기자회견, 라커룸 연설, 경기 결과에 따라 오르내립니다"
                     className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap ${
                       mTier === 'ecstatic' || mTier === 'high'
                         ? 'text-emerald-300'
@@ -1197,7 +1200,7 @@ export function SeasonDashboard() {
                     {mTier === 'frozen' && (
                       <PixelStatusIcon variant="morale_low" size={11} />
                     )}
-                    사기 {getMoraleLabel(teamMorale)}
+                    팀 사기 {formatMoraleLabel(teamMorale)}
                   </span>
                   {injuredCount > 0 && (
                     <span
@@ -1276,7 +1279,7 @@ export function SeasonDashboard() {
                       }`}
                     >
                       정산 예정{' '}
-                      {pendingM >= 0 ? `+€${pendingM}M` : `-€${Math.abs(pendingM)}M`}
+                      {formatSignedEuroM(pendingM)}
                     </span>
                     <InfoHelpButton
                       title={`이번 시즌 구단 경영 (${logs.length}건)`}
@@ -1537,6 +1540,7 @@ export function SeasonDashboard() {
                           : `${nextRoundNumber}라운드`,
                       nextOpponent,
                       isHome: isNextHome,
+                      isNeutral: isNextCupFinal,
                       isImportantMatch: isImportantNextMatch,
                       importantBadge: importantNextMatchBadge,
                       onStartNow: handleStartIntermissionNow,
@@ -1668,6 +1672,7 @@ export function SeasonDashboard() {
                 opponent={nextOpponent}
                 opponentRoster={nextOpponentRoster}
                 isHome={isNextHome}
+                neutralVenue={isNextCupFinal}
                 locked={isAutoSimBottomLocked}
                 headerBadge={
                   isNextCupMatch && season.cup && pendingCupStage
@@ -1690,6 +1695,7 @@ export function SeasonDashboard() {
                 managerTraitId={state.manager.traitId}
                 tacticalHistory={season.tacticalAdaptation?.history}
                 staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                conditionByPlayerId={season.playerConditions}
                 missionHighlightPlayerIds={
                   state.storyMode?.missionKeyPlayerIds?.length
                     ? new Set(state.storyMode.missionKeyPlayerIds)
@@ -1734,6 +1740,9 @@ export function SeasonDashboard() {
                   setNextMatchTactic(tId);
                   handleIntermissionTacticTouch();
                 }}
+                tacticHeaderAction={
+                  isNextMatchMandatoryLive2D ? undefined : <CoachVariationToggle />
+                }
                 onChangeFormation={(f) => {
                   changeFormation(f);
                   handleIntermissionTacticTouch();
@@ -1854,12 +1863,6 @@ export function SeasonDashboard() {
                       {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '연속 스킵'}
                     </button>
                   </div>
-                  {!isNextMatchMandatoryLive2D && (
-                    <div className="flex justify-end">
-                      <CoachVariationToggle />
-                    </div>
-                  )}
-
                   {!state.storyMode && (
                     <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas/80 px-2.5 py-1.5 text-[11px]">
                       <span className="font-bold text-slate-400 whitespace-nowrap">
@@ -1929,13 +1932,16 @@ export function SeasonDashboard() {
                             <span className="shrink-0 text-[11px] text-slate-500">
                               {m.round}R
                             </span>
-                            <span className="truncate font-semibold text-slate-200">
-                              {isHome ? 'vs' : '@'} {opp?.name ?? '상대'}
+                            {/* home side first, the same order as the result card beside it */}
+                            <span className="min-w-0 break-keep font-semibold text-slate-200">
+                              {isHome ? '내 팀' : (opp?.name ?? '상대')}{' '}
+                              <span className="font-normal text-slate-500">vs</span>{' '}
+                              {isHome ? (opp?.name ?? '상대') : '내 팀'}
                             </span>
                           </div>
                           <span className="flex shrink-0 items-center gap-1">
                             <span className={`whitespace-nowrap rounded px-2 py-0.5 font-display font-bold ${badge}`}>
-                              {ug} - {og}
+                              {m.homeGoals} : {m.awayGoals}
                             </span>
                             <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                           </span>
@@ -2072,6 +2078,7 @@ export function SeasonDashboard() {
               ? {
                   opponentName: nextOpponent.name,
                   isHome: isNextHome,
+                  isNeutral: isNextCupFinal,
                   competitionLabel: isNextCupMatch
                     ? (season.cup?.meta.koreanName ?? '자국 컵')
                     : league.koreanName,
@@ -2567,7 +2574,7 @@ export function SeasonDashboard() {
               <div className="modal-header shrink-0">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <h3 className="modal-title">
-                    {m.competitionLabel ?? `${m.round}라운드`} 경기 결과
+                    {matchStageTitle(m)} 경기 결과
                   </h3>
                   <span className={`rounded border px-1.5 py-px text-[11px] font-black whitespace-nowrap ${outcomeCls}`}>
                     {outcome}
@@ -2630,6 +2637,20 @@ export function SeasonDashboard() {
                       {formatFormationShort(m.awayFormation)} · {TACTICS[m.awayTactic].shortName}
                     </span>
                   </div>
+
+                  <div className="col-span-3 mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold text-amber-200 tabular-nums">
+                    <Star className="w-3.5 h-3.5 shrink-0 text-amber-300 fill-current" />
+                    {momClub && (
+                      <ClubTag
+                        shortName={momClub.shortName}
+                        primaryColor={momClub.primaryColor}
+                        isUserTeam={momClub.id === USER_CLUB_ID}
+                      />
+                    )}
+                    <span className="break-keep">
+                      MOM <MomNameRating name={m.momPlayerName} rating={m.momRating} />
+                    </span>
+                  </div>
                 </div>
 
                 {/* v12.91 the assistant played this one with another tactic: say so where the tactic is read */}
@@ -2655,7 +2676,7 @@ export function SeasonDashboard() {
                         return (
                           <div
                             key={`${ev.minute}-${idx}`}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                            className="flex items-baseline gap-x-2 text-xs"
                           >
                             <span className="min-w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
                               {formatMatchEventMinute(ev)}
@@ -2667,14 +2688,13 @@ export function SeasonDashboard() {
                                 isUserTeam={evClub.id === USER_CLUB_ID}
                               />
                             )}
-                            <span className="font-bold text-white">
-                              ⚽ {ev.scorerName}
+                            {/* the assist wraps under the scorer, not under the minute */}
+                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 break-keep">
+                              <span className="font-bold text-white">{ev.scorerName}</span>
+                              {ev.assistName && (
+                                <span className="text-[11px] text-slate-400">도움 {ev.assistName}</span>
+                              )}
                             </span>
-                            {ev.assistName && (
-                              <span className="text-[11px] text-slate-400">
-                                (도움: {ev.assistName})
-                              </span>
-                            )}
                           </div>
                         );
                       })}
@@ -2724,25 +2744,12 @@ export function SeasonDashboard() {
                 {mReport && <PostMatchTacticsReportCard report={mReport} compact />}
               </div>
 
-              {/* MOM + Confirm CTA */}
-              <div className="modal-footer shrink-0 flex-wrap justify-between text-xs">
-                <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-200 tabular-nums">
-                  <Star className="w-3.5 h-3.5 shrink-0 text-amber-300 fill-current" />
-                  {momClub && (
-                    <ClubTag
-                      shortName={momClub.shortName}
-                      primaryColor={momClub.primaryColor}
-                      isUserTeam={momClub.id === USER_CLUB_ID}
-                    />
-                  )}
-                  <span className="truncate">
-                    MOM <MomNameRating name={m.momPlayerName} rating={m.momRating} />
-                  </span>
-                </span>
+              {/* pressed after every match: the button never shares its row with text of changing length */}
+              <div className="modal-footer shrink-0">
                 <button
                   type="button"
                   onClick={() => setQuickSkipModalOpen(false)}
-                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
+                  className="btn-primary w-full whitespace-nowrap min-h-9 px-4 py-2 text-xs sm:w-auto"
                 >
                   {season.transferMarket.isOpen
                     ? '이적시장 입장 →'
@@ -3112,7 +3119,7 @@ export function SeasonDashboard() {
           opponent={nextOpponent}
           opponentRoster={nextOpponentRoster}
           isHome={isNextHome}
-          isFinal={Boolean(isNextCupMatch && pendingCupStage === 'final')}
+          isFinal={isNextCupFinal}
           competitionLabel={
             isNextCupMatch && season.cup
               ? season.cup.meta.koreanName

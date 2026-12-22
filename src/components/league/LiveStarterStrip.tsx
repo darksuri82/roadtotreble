@@ -6,7 +6,7 @@ import type { LiveMoraleTier } from '../../engine/liveMoraleEngine';
 import { evaluatePositionFit } from '../../engine/positionEngine';
 import type { ManagerTraitId } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
-import { playerFamilyName, textWidthUnits } from '../../utils/playerShortName';
+import { playerFamilyName, squadCardNames, textWidthUnits } from '../../utils/playerShortName';
 
 export function getStaminaBarColor(pct: number): string {
   if (pct >= 70) return 'bg-emerald-400';
@@ -99,6 +99,7 @@ export function LiveStarterStripCards({
   selectedId: string | null;
   onPick: (playerId: string) => void;
 }) {
+  const cardName = squadCardNames(rows.map((r) => r.player?.name));
   return (
     <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-6 gap-1 sm:gap-1.5 tabular-nums">
       {rows.map((row) => {
@@ -143,9 +144,9 @@ export function LiveStarterStripCards({
             </span>
             <span className="flex min-w-0 items-center gap-0.5 whitespace-nowrap text-[11px] font-bold text-slate-100">
               <span
-                className={`min-w-0 truncate sm:hidden ${textWidthUnits(stripCardName(p.name)) > 5 ? 'tracking-tighter' : ''}`}
+                className={`min-w-0 truncate sm:hidden ${textWidthUnits(cardName(p.name)) > 5 ? 'tracking-tighter' : ''}`}
               >
-                {stripCardName(p.name)}
+                {cardName(p.name)}
               </span>
               <span className="hidden min-w-0 truncate sm:inline">{p.name}</span>
               {bookedIds.has(p.id) && <BookingCard />}

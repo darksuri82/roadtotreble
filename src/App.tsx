@@ -226,7 +226,7 @@ function GameRouter() {
         )}
       </main>
       <LegacyHubModal />
-      <AchievementToast />
+      <AchievementToast waiting={injuryReturnToasts.length > 0 || rolePlaystyleToasts.length > 0} />
       <SaveStatusToast open={saveFailed} onDismiss={dismissSaveFailed} />
       <InjuryReturnToast
         toasts={injuryReturnToasts}
@@ -304,6 +304,7 @@ function GameRouter() {
           managerAvatar={state.manager.avatar}
           managerName={state.manager.name}
           userClub={state.userClub}
+          hasHeadCoach={Boolean(state.season?.staffCoach?.hiredCoachId)}
           onSelectChoice={resolveManagerEvent}
           onDismissResolution={dismissManagerEventResolution}
         />

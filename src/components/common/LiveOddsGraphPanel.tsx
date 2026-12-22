@@ -9,11 +9,13 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useState } from 'react';
 import {
   formatMvpEntryRecordText,
+  formatOddsStepLabel,
   formatTitleEntryRecordText,
   normalizeLegacyDomesticSummary,
+  resolveOddsListRank,
 } from '../../engine/oddsEngine';
 import {
   buildOddsGraphLinePaths,
@@ -86,6 +88,8 @@ interface ChartSeries {
 interface ActiveCardItem {
   id: string;
   label: string;
+  /** place among every club or player; null when an old save did not keep it */
+  rank: number | null;
   isUser: boolean;
   color: string;
   recordText: string;
@@ -102,8 +106,7 @@ interface ActiveCardItem {
 function getSnapshotLabel(
   snap: { round: number; label?: string },
 ): string {
-  // Saved UCL labels read "MD3" / "우승확정"; show them the way the rest of the game writes them
-  if (snap.label) return snap.label.replace(/^MD(\d+)$/, '$1R').replace('우승확정', '우승 확정');
+  if (snap.label) return formatOddsStepLabel(snap.label);
   return snap.round === 0 ? '개막' : `${snap.round}R`;
 }
 
@@ -470,7 +473,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         prevEntries.map((e) => [e.teamId, e]),
       );
 
-      return snap.entries.map((entry) => {
+      return snap.entries.map((entry, idx) => {
         const prev = prevMap.get(entry.teamId);
         const deltaProb = prev
           ? round1(entry.probabilityPct - prev.probabilityPct)
@@ -481,6 +484,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         return {
           id: entry.teamId,
           label: entry.isUser ? userClubName || entry.teamName : entry.teamName,
+          rank: resolveOddsListRank(entry, idx),
           isUser: entry.isUser,
           color: colorById.get(entry.teamId) ?? (entry.isUser ? '#10b981' : '#38bdf8'),
           recordText: formatTitleEntryRecordText(entry, snap.round),
@@ -501,7 +505,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       prevEntries.map((e) => [e.playerId, e]),
     );
 
-    return snap.entries.map((entry) => {
+    return snap.entries.map((entry, idx) => {
       const prev = prevMap.get(entry.playerId);
       const deltaProb = prev
         ? round1(entry.probabilityPct - prev.probabilityPct)
@@ -512,6 +516,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       return {
         id: entry.playerId,
         label: entry.playerName,
+        rank: resolveOddsListRank(entry, idx),
         isUser: entry.isUserPlayer,
         color: colorById.get(entry.playerId) ?? (entry.isUserPlayer ? '#f59e0b' : '#38bdf8'),
         recordText: formatMvpEntryRecordText(entry, snap.round),
@@ -730,12 +735,14 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               if (!snap) return null;
               const x = xForSnapIndex(idx);
               const isAct = idx === activeSnapIndex;
+              // a long last label ("우승 확정") ends at the chart's edge instead of running past it
+              const endsAtEdge = idx === activeSnaps.length - 1 && getSnapshotLabel(snap).length > 3;
               return (
                 <text
                   key={`xt-${snap.round}-${idx}`}
-                  x={x}
+                  x={endsAtEdge ? SVG_W - 2 : x}
                   y={SVG_H - 8}
-                  textAnchor="middle"
+                  textAnchor={endsAtEdge ? 'end' : 'middle'}
                   fill={isAct ? '#f8fafc' : '#64748b'}
                   fontSize={axisFontSize}
                   fontWeight={isAct ? '800' : '600'}
@@ -955,14 +962,21 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-            {activeCardItems.map((item, rankIdx) => {
+            {activeCardItems.map((item, listIdx) => {
               const up = !item.isEliminated && item.deltaProb > 0.05;
               const down = !item.isEliminated && item.deltaProb < -0.05;
               const oddsDeltaVisible =
                 !item.isEliminated && Math.abs(item.deltaOdds) >= 0.05;
+              // my own row is added under the top five even when it stands far below them
+              const skipsPlaces = item.rank === null || item.rank > listIdx + 1;
               return (
+                <Fragment key={`${activeSnap.round}-${item.id}`}>
+                {skipsPlaces && (
+                  <div aria-hidden="true" className="text-center text-[11px] leading-none text-slate-500 sm:hidden">
+                    ⋯
+                  </div>
+                )}
                 <div
-                  key={`${activeSnap.round}-${item.id}`}
                   className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 min-w-0 overflow-hidden ${
                     item.isUser
                       ? isUclMode
@@ -981,7 +995,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1 min-w-0">
                         <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
-                          {rankIdx + 1}.
+                          {item.rank ?? '–'}.
                         </span>
                         <span className="min-w-0 break-keep text-[11px] font-extrabold leading-tight text-white">
                           {item.label}
@@ -1063,6 +1077,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                     )}
                   </div>
                 </div>
+                </Fragment>
               );
             })}
           </div>
@@ -1142,11 +1157,11 @@ export function LiveOddsModal({
           <div className="min-w-0">
             <h2
               id="live-odds-modal-title"
-              className={`modal-title truncate ${isUcl ? 'modal-title--sky' : ''}`}
+              className={`modal-title ${isUcl ? 'modal-title--sky' : ''}`}
             >
               {modalTitle}
             </h2>
-            <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 truncate tabular-nums">
+            <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 tabular-nums">
               {modalSubtitle}
             </p>
           </div>

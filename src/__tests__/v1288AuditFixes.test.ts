@@ -267,7 +267,7 @@ describe('v12.88 labels a player reads', () => {
     expect(s).toBe('EPL 1위 · 경기당 2.39점 · +53');
     expect(s).not.toContain('PPG');
     // a snapshot saved before the change reads in the new form
-    expect(normalizeLegacyDomesticSummary('분데스 1위 · PPG 2.65 · +76')).toBe('분데스 1위 · 경기당 2.65점 · +76');
+    expect(normalizeLegacyDomesticSummary('분데스 1위 · PPG 2.65 · +76')).toBe('분데스 1위 · 경기당 2.65점 · 득실\u00A0+76');
     expect(normalizeLegacyDomesticSummary(undefined)).toBeUndefined();
   });
 

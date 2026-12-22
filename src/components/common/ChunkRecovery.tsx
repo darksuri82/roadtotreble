@@ -75,7 +75,7 @@ export function ChunkRecoveryModal({
         className="modal-panel flex w-full max-w-sm flex-col overflow-hidden"
       >
         <div className="modal-header">
-          <h2 className="modal-title truncate">{title}</h2>
+          <h2 className="modal-title">{title}</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="modal-close">
             <X className="h-4 w-4" />
           </button>

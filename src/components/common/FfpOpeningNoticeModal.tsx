@@ -27,6 +27,7 @@ import type {
 } from '../../types/game';
 import { ManagerFigure } from './MatchFigures';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 interface FfpOpeningNoticeModalProps {
   budgetState: SeasonBudgetState;
@@ -413,7 +414,7 @@ export function FfpOpeningNoticeModal({
                   isTier2 ? 'text-rose-400' : 'text-amber-300'
                 }`}
               >
-                +€{budgetState.excessM}M (+{budgetState.excessPct}%)
+                {formatSignedEuroM(budgetState.excessM)} (+{budgetState.excessPct}%)
               </span>
             </div>
           </div>

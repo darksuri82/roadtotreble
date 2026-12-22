@@ -170,9 +170,8 @@ export function UclMilestoneModal({
 
             <div>
               <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white break-keep">
-                {isTreble
-                  ? `${userClub.name}, 트레블`
-                  : `${userClub.name}, 유럽 챔피언`}
+                {userClub.name},{' '}
+                <span className="whitespace-nowrap">{isTreble ? '트레블' : '유럽 챔피언'}</span>
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-300 break-keep">
                 {isTreble
@@ -204,39 +203,37 @@ export function UclMilestoneModal({
                 </div>
               </div>
             ) : (
-              <div className="flex items-end justify-center gap-2 sm:gap-6 pt-1">
-                <div className="flex min-w-0 flex-col items-center">
-                  <div className="rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
-                    <PixelManagerAvatar
-                      avatar={managerAvatar}
-                      clubPrimaryColor={userClub.primaryColor}
-                      clubSecondaryColor={userClub.secondaryColor}
-                      size={66}
-                    />
-                  </div>
-                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
-                    {formatManagerTitle(managerName)}
-                  </span>
+              /* names sit in a row of their own, so a two-line club name does not lift its box */
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end justify-center justify-items-center gap-x-1 gap-y-1.5 pt-1 sm:grid-cols-[104px_auto_104px] sm:gap-x-3">
+                <div className="rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
+                  <PixelManagerAvatar
+                    avatar={managerAvatar}
+                    clubPrimaryColor={userClub.primaryColor}
+                    clubSecondaryColor={userClub.secondaryColor}
+                    size={66}
+                  />
                 </div>
 
-                <div className="sheen-sweep shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/[0.06] px-1.5 py-3 sm:px-6 sm:py-4">
+                <div className="sheen-sweep rounded-lg border border-amber-400/40 bg-amber-500/[0.06] px-1.5 py-3 sm:px-6 sm:py-4">
                   <PixelTrophySvg variant="ucl" size={120} animate />
                 </div>
 
-                <div className="flex min-w-0 flex-col items-center">
-                  <div className="flex h-[94px] w-[72px] sm:w-[84px] items-center justify-center rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
-                    <JerseySvg
-                      primaryColor={userClub.primaryColor}
-                      secondaryColor={userClub.secondaryColor}
-                      pattern={userClub.pattern}
-                      label={userClub.shortName}
-                      size={58}
-                    />
-                  </div>
-                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-sky-200">
-                    {userClub.name}
-                  </span>
+                <div className="flex h-[94px] w-[72px] sm:w-[84px] items-center justify-center rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
+                  <JerseySvg
+                    primaryColor={userClub.primaryColor}
+                    secondaryColor={userClub.secondaryColor}
+                    pattern={userClub.pattern}
+                    label={userClub.shortName}
+                    size={58}
+                  />
                 </div>
+
+                <span className="max-w-full self-start break-keep wrap-break-word text-[11px] font-bold leading-snug text-slate-300">
+                  {formatManagerTitle(managerName)}
+                </span>
+                <span className="col-start-3 max-w-full self-start break-keep wrap-break-word text-[11px] font-bold leading-snug text-sky-200">
+                  {userClub.name}
+                </span>
               </div>
             )}
 
@@ -244,26 +241,31 @@ export function UclMilestoneModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
               {finalRecap && (
                 <div className="min-w-0 rounded-lg border border-line bg-canvas px-4 py-3">
-                  <div className="truncate text-[10px] font-semibold text-slate-500">
-                    결승전 · vs {finalRecap.oppName}
+                  <div className="break-keep text-[11px] font-semibold text-slate-400">
+                    결승 · vs {finalRecap.oppName}
                   </div>
-                  <div className="mt-1 font-display text-lg font-bold text-amber-300 tabular-nums break-keep">
+                  <div className="mt-1 whitespace-nowrap font-display text-lg font-bold text-amber-300 tabular-nums">
                     {finalRecap.scoreText}
                   </div>
+                  {finalRecap.decidedText && (
+                    <div className="whitespace-nowrap text-xs font-bold text-amber-200/90 tabular-nums">
+                      {finalRecap.decidedText}
+                    </div>
+                  )}
                 </div>
               )}
 
               {mvpPlayer && (
                 <div className="min-w-0 rounded-lg border border-line bg-canvas px-4 py-3">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-300">
                     <Award className="h-3.5 w-3.5" />
                     내 팀 최고 활약
                   </div>
-                  <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-extrabold text-white">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="break-keep text-sm font-extrabold text-white">
                       {mvpPlayer.playerName}
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-emerald-300 tabular-nums shrink-0">
+                    <span className="whitespace-nowrap text-[11px] font-mono font-bold text-emerald-300 tabular-nums">
                       {mvpPlayer.goals}골 {mvpPlayer.assists}도움 · ★
                       {mvpPlayer.avgRating.toFixed(2)}
                     </span>
@@ -355,16 +357,21 @@ export function UclMilestoneModal({
             </div>
           ) : prevRecap ? (
             <div className="rounded-lg border border-line bg-canvas px-4 py-2.5 space-y-0.5">
-              <div className="truncate text-[10px] font-semibold text-slate-500">
+              <div className="break-keep text-[11px] font-semibold text-slate-400">
                 vs {prevRecap.oppName}
               </div>
               <div
-                className={`font-display text-base font-bold tabular-nums ${
+                className={`whitespace-nowrap font-display text-base font-bold tabular-nums ${
                   milestone === 'final' ? 'text-amber-300' : 'text-sky-200'
                 }`}
               >
                 {prevRecap.scoreText}
               </div>
+              {prevRecap.decidedText && (
+                <div className="whitespace-nowrap text-xs font-bold text-slate-300 tabular-nums">
+                  {prevRecap.decidedText}
+                </div>
+              )}
             </div>
           ) : null}
 

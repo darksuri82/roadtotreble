@@ -107,7 +107,7 @@ import {
 } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
@@ -119,6 +119,8 @@ export interface ClubhouseCampusViewProps {
   nextMatchSummary?: {
     opponentName: string;
     isHome: boolean;
+    /** a one-off final: neither home nor away */
+    isNeutral?: boolean;
     competitionLabel: string;
     roundLabel: string;
   } | null;
@@ -1021,6 +1023,7 @@ export function ClubhouseCampusView({
         );
         const nextOverlayNpcs: HtmlOverlayNpcTag[] = [];
         const isDesktopView = followViewRef.current.isDesktop;
+        const cardName = squadCardNames(isDesktopView ? [] : world.npcs.map((n) => n.player.name));
         for (const npc of activeNpcs) {
           const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
           const distToHover = hoverWorldRef.current
@@ -1052,7 +1055,7 @@ export function ClubhouseCampusView({
           );
           nextOverlayNpcs.push({
             id: npc.id,
-            name: isDesktopView ? npc.player.name : playerFamilyName(npc.player.name),
+            name: isDesktopView ? npc.player.name : cardName(npc.player.name),
             pos: npc.player.mainPositions[0] ?? npc.player.position,
             leftPct: quantizeOverlayPct(feetProj.leftPct),
             topPct: quantizeOverlayPct(feetProj.topPct),
@@ -1063,17 +1066,33 @@ export function ClubhouseCampusView({
             isMedicalRest: isRest,
           });
         }
-        // Name tags hang under the boots; one that would cover another tag or a face takes the next free row
+        // Name tags hang under the boots; one that would cover another tag or a person goes lower or over the head
         const pxPerPctX = canvas.clientWidth / 100;
         const pxPerPctY = canvas.clientHeight / 100;
-        const headPx = (18 / vp.viewH) * canvas.clientHeight;
-        const faces = nextOverlayNpcs.map((tag) => ({
-          left: tag.leftPct * pxPerPctX - headPx * 0.4,
-          right: tag.leftPct * pxPerPctX + headPx * 0.4,
-          // the "!" chip over a head must stay readable too
-          top: tag.badgeTopPct * pxPerPctY - (tag.badge ? NAME_TAG_HEIGHT : 0),
-          bottom: tag.badgeTopPct * pxPerPctY + headPx,
-        }));
+        const worldPx = canvas.clientHeight / vp.viewH;
+        const mgrHead = worldToViewportPct(mgr.x, mgr.y - getCharacterHeadTopOffset('M'), vp);
+        const people = [
+          ...nextOverlayNpcs.map((tag) => ({
+            x: tag.leftPct * pxPerPctX,
+            halfWidth: (tag.isMedicalRest ? 15 : 8) * worldPx,
+            // the "!" chip over a head must stay readable too
+            top: tag.badgeTopPct * pxPerPctY - (tag.badge ? NAME_TAG_HEIGHT : 0),
+            chin: tag.badgeTopPct * pxPerPctY + 18 * worldPx,
+            boots: tag.topPct * pxPerPctY - 3 * worldPx,
+          })),
+          // the manager with the cursor over his head
+          {
+            x: mgrHead.leftPct * pxPerPctX,
+            halfWidth: 8 * worldPx,
+            top: mgrHead.topPct * pxPerPctY - 5 * worldPx,
+            chin: mgrHead.topPct * pxPerPctY + 14 * worldPx,
+            boots: mgrHead.topPct * pxPerPctY + getCharacterHeadTopOffset('M') * worldPx,
+          },
+        ];
+        const faces = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.chin }));
+        const bodies = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.boots }));
+        const row = NAME_TAG_HEIGHT + 1;
+        const inView = (top: number) => top >= 0 && top + NAME_TAG_HEIGHT <= canvas.clientHeight;
         const tagMoves = placeNameTags(
           nextOverlayNpcs.flatMap((tag, i) =>
             tag.showName
@@ -1083,7 +1102,10 @@ export function ClubhouseCampusView({
                     cx: tag.leftPct * pxPerPctX,
                     top: tag.topPct * pxPerPctY,
                     width: nameTagWidth(`${tag.pos} ${tag.name}`),
-                    offsets: [0, 1, -1, 2, 3].map((row) => row * (NAME_TAG_HEIGHT + 1)),
+                    // never across his own legs: one row lower, over the head, then lower still
+                    offsets: [0, row, people[i].top - row - tag.topPct * pxPerPctY, 2 * row, 3 * row].filter(
+                      (move) => move === 0 || inView(tag.topPct * pxPerPctY + move),
+                    ),
                     ownFace: faces[i],
                   },
                 ]
@@ -1091,6 +1113,7 @@ export function ClubhouseCampusView({
           ),
           [],
           faces,
+          bodies,
         );
         for (const tag of nextOverlayNpcs) {
           const move = tagMoves.get(tag.id);
@@ -1871,7 +1894,7 @@ export function ClubhouseCampusView({
                 }}
                 className="hit-40 pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
               >
-                <span className="rounded bg-emerald-400 px-1 text-[10px] font-black text-slate-950">
+                <span className="rounded bg-emerald-400 px-1 text-[10px] font-black text-slate-950 pointer-coarse:hidden">
                   E
                 </span>
                 <span>{overlayTrigger.label}</span>
@@ -1886,7 +1909,7 @@ export function ClubhouseCampusView({
           />
 
           {/* Compact Corner Hint (Desktop) */}
-          <div className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-canvas/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+          <div className="pointer-events-none hidden sm:pointer-fine:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-canvas/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
             <span>누르거나 WASD로 이동</span>
             <span className="text-slate-500">|</span>
             <span>E 확인</span>
@@ -1946,7 +1969,7 @@ export function ClubhouseCampusView({
             </button>
           </div>
           <div className="flex flex-col items-end gap-1.5 min-w-0">
-            <span className="text-[11px] text-slate-400 truncate max-w-full">
+            <span className="text-[11px] text-slate-400 break-keep max-w-full">
               {nearbyHint ? nearbyHint.label : '바닥이나 문을 누르면 이동합니다'}
             </span>
             <button
@@ -1970,13 +1993,13 @@ export function ClubhouseCampusView({
               onClick={handleTriggerNearest}
               className="hit-40 inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
             >
-              <span className="truncate max-w-[180px] sm:max-w-[280px]">
+              <span>
                 {nearbyHint.label}
               </span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400 truncate">
+            <span className="text-[11px] text-slate-400 break-keep">
               선수나 시설을 눌러 보세요 · 문을 누르면 실내와 야외를 오갑니다
             </span>
           )}
@@ -2023,7 +2046,7 @@ export function ClubhouseCampusView({
                         nationality={activeNpc.player.nationality}
                         size="sm"
                       />
-                      <span className="modal-title truncate">
+                      <span className="modal-title min-w-0">
                         {activeNpc.player.name}
                       </span>
                       <span className="rounded border border-line-strong bg-raised px-1.5 py-px font-display text-[10.5px] font-extrabold text-slate-200 whitespace-nowrap">
@@ -2336,10 +2359,10 @@ export function ClubhouseCampusView({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="modal-title truncate">
+                      <div className="modal-title">
                         {activeTrigger.label}
                       </div>
-                      <div className="text-[10.5px] text-slate-400 truncate">
+                      <div className="text-[10.5px] text-slate-400 break-keep">
                         {zoneLabelMap[activeTrigger.zone]} · {activeTrigger.subtitle}
                       </div>
                     </div>
@@ -2448,10 +2471,10 @@ export function ClubhouseCampusView({
                             >
                               <PixelTrophySvg variant={t.variant} size={32} />
                               <div className="min-w-0">
-                                <div className="text-xs font-extrabold text-amber-200 truncate">
+                                <div className="text-xs font-extrabold text-amber-200 break-keep">
                                   {t.title}
                                 </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
+                                <div className="text-[10.5px] text-slate-400 break-keep">
                                   {t.recordSummary}
                                 </div>
                               </div>
@@ -2475,7 +2498,7 @@ export function ClubhouseCampusView({
                         </div>
                         <div className="mt-1 text-sm font-extrabold text-white">
                           {nextMatchSummary
-                            ? `${nextMatchSummary.competitionLabel} ${nextMatchSummary.roundLabel} vs ${nextMatchSummary.opponentName} (${nextMatchSummary.isHome ? '홈' : '원정'})`
+                            ? `${nextMatchSummary.competitionLabel} ${nextMatchSummary.roundLabel} vs ${nextMatchSummary.opponentName} (${nextMatchSummary.isNeutral ? '중립' : nextMatchSummary.isHome ? '홈' : '원정'})`
                             : '남은 경기 없음 · 시즌 결산'}
                         </div>
                       </div>
@@ -2492,7 +2515,7 @@ export function ClubhouseCampusView({
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2.5">
-                          <div className="text-[10px] text-slate-400">이적 예산</div>
+                          <div className="text-[10px] text-slate-400">이적 자금</div>
                           <div className="text-sm font-extrabold text-emerald-300">
                             €{season?.budgetState?.transferCashM ?? 0}M
                           </div>
@@ -2638,7 +2661,7 @@ export function ClubhouseCampusView({
                                   className="rounded-md border border-line bg-canvas px-3 py-2 flex items-center justify-between gap-2"
                                 >
                                   <div className="min-w-0">
-                                    <div className="text-xs font-extrabold text-white truncate">
+                                    <div className="text-xs font-extrabold text-white break-keep">
                                       {n.player.name}{' '}
                                       <span className="text-slate-400 font-mono">
                                         OVR {n.player.ovr}
@@ -2691,7 +2714,7 @@ export function ClubhouseCampusView({
                               <NpcChibiPortrait appearance={app} size="sm" />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-extrabold text-white truncate">
+                                  <span className="text-xs font-extrabold text-white break-keep">
                                     {y.name}{' '}
                                     <span className="text-sky-300 font-mono">
                                       {y.mainPositions[0] ?? y.position} · OVR {y.ovr}
@@ -2701,7 +2724,7 @@ export function ClubhouseCampusView({
                                     {rep.starsText}
                                   </span>
                                 </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
+                                <div className="text-[10.5px] text-slate-400 break-keep">
                                   {rep.tierLabel} · {rep.comment}
                                 </div>
                               </div>

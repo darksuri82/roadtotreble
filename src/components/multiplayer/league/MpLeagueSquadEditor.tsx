@@ -40,6 +40,7 @@ import type {
   SubPosition,
 } from '../../../types/player';
 import { ManagerTraitBadgeCard } from '../../common/ManagerTraitBadgeCard';
+import { InjuryCoverLine } from '../../common/InjuryCoverLine';
 import { PitchBoard } from '../../common/PitchBoard';
 import type { SlotRef } from '../../common/PitchBoard';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
@@ -498,7 +499,7 @@ export function MpLeagueSquadEditor({
                           type="button"
                           title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                           onClick={() => setTactic(t.id)}
-                          className={`min-h-9 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                          className={`relative min-h-9 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                             tactic === t.id
                               ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                               : isMgrPreferred
@@ -507,7 +508,7 @@ export function MpLeagueSquadEditor({
                           }`}
                         >
                           {isMgrPreferred && (
-                            <span className="text-amber-300 mr-0.5">★</span>
+                            <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
                           )}
                           {t.shortName}
                         </button>
@@ -528,6 +529,14 @@ export function MpLeagueSquadEditor({
                     선발 OVR {formatDecimal1(starterAverageOvr(starters))}
                   </span>
                 </div>
+
+                <InjuryCoverLine
+                  formation={formation}
+                  starters={starters}
+                  bench={bench}
+                  managerTraitId={managerTraitId}
+                  conditionMap={conditions}
+                />
 
                 <PitchBoard
                   formation={formation}

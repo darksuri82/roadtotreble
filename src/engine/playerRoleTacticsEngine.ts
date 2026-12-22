@@ -898,8 +898,8 @@ export function evaluateRoleCombinationSynergy(
   if (overlappingWbs.length > 0 && tuckInFbs.length > 0) {
     synergies.push({
       id: 'asymmetric_back_three',
-      label: '비대칭 3백 빌드업',
-      detail: '한쪽 풀백이 센터백 옆에 남아 3백을 만들고, 윙백은 높이 올라가 폭을 넓힙니다',
+      label: '비대칭 스리백 빌드업',
+      detail: '한쪽 풀백이 센터백 옆에 남아 스리백을 만들고, 윙백은 높이 올라가 폭을 넓힙니다',
       involvedPlayerIds: [overlappingWbs[0].playerId, tuckInFbs[0].playerId],
     });
     overlapCoverMitigation = Math.max(overlapCoverMitigation, 0.45);
@@ -1594,9 +1594,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'form_3back_inverted_wb',
           scope: 'formation',
           severity: 'danger',
-          label: '3백인데 윙백이 안으로 좁힘',
+          label: '스리백인데 윙백이 안으로 좁힘',
           detail:
-            '3백은 측면을 윙백에게 맡깁니다. 그가 안으로 들어가면 공격할 때도 막을 때도 바깥이 빕니다.',
+            '스리백은 측면을 윙백에게 맡깁니다. 그가 안으로 들어가면 공격할 때도 막을 때도 바깥이 빕니다.',
           involvedPlayerIds: invertedOnWingback.map((r) => r.playerId),
         },
         {
@@ -1616,7 +1616,7 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'form_3back_structure_res',
           scope: 'formation',
-          label: '3백과 역할이 잘 맞음',
+          label: '스리백과 역할이 잘 맞음',
           detail:
             stoppers.length > 0 && bpCbs.length > 0
               ? '스토퍼가 뒤를 지키고 빌드업 CB가 공을 풀어 줍니다.'

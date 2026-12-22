@@ -18,6 +18,7 @@ import {
   PixelManagerAvatar,
   resolveManagerPalette,
 } from '../common/PixelManagerAvatar';
+import { clubNameBesideManager } from '../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 export type MpMatchOutcome = 'WIN' | 'LOSS' | 'DRAW';
@@ -305,7 +306,7 @@ function ManagerStage({ row, caption, children }: { row: MpRoomPlayerRow; captio
       <div className="flex h-28 items-center justify-center overflow-hidden rounded-md bg-panel">{children}</div>
       <figcaption className="mt-2 space-y-0.5">
         <strong className="block break-keep text-xs font-black leading-tight text-white">{formatManagerTitle(row.nickname)}</strong>
-        <span className="block break-keep text-[11px] leading-tight text-slate-400">{caption ?? row.club_profile.name}</span>
+        <span className="block break-keep text-[11px] leading-tight text-slate-400">{caption ?? clubNameBesideManager(row.club_profile.name, row.nickname)}</span>
       </figcaption>
     </figure>
   );

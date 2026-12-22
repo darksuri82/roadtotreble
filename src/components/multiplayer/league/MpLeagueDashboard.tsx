@@ -11,7 +11,6 @@ import {
   LogOut,
   Pause,
   Shield,
-  Sparkles,
   Swords,
   Wifi,
   WifiOff,
@@ -38,7 +37,7 @@ import {
   isFfpEmbargoWindow,
 } from '../../../engine/budgetEngine';
 import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
-import { getMoraleLabel } from '../../../engine/conditionEngine';
+import { formatMoraleLabel } from '../../../engine/conditionEngine';
 import { getLeagueById } from '../../../engine/dataLoader';
 import {
   buildMpAwakeningSeenKey,
@@ -118,6 +117,7 @@ import {
 import { buildUclViewForViewer, reachedUclMilestone } from './mpUclView';
 import type { MpUclMilestone } from './mpUclView';
 import { areLiveTieOverlaysEqual } from '../../../utils/liveTieOverlayEquality';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 import { describeMatchStage } from '../../../utils/matchStage';
 import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
@@ -410,11 +410,11 @@ const SideStandings = memo(function SideStandings({
                 />
               ) : (
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/30"
                   style={{ backgroundColor: r.primaryColor }}
                 />
               )}
-              <span className={`truncate font-bold ${human ? 'text-white' : 'text-slate-300'}`}>
+              <span className={`min-w-0 break-keep font-bold leading-tight ${human ? 'text-white' : 'text-slate-300'}`}>
                 {r.teamName}
               </span>
               {isMine && (
@@ -1340,7 +1340,7 @@ export function MpLeagueDashboard({
                   {effectiveUclStage === 'league_phase'
                     ? `리그 페이즈 ${displayUclLpRound}/8R`
                     : effectiveUclStage === 'final'
-                      ? '결승전'
+                      ? '결승'
                       : effectiveUclStage === 'completed'
                         ? '토너먼트 완료'
                         : `${UCL_STAGE_LABELS[effectiveUclStage]} · ${effectiveUclLeg}차전`}
@@ -1484,7 +1484,7 @@ export function MpLeagueDashboard({
               )}
               {mine && !tickerPlaying && !(live.cast && !castSettled) && (
                 <span className="font-semibold text-slate-300 whitespace-nowrap">
-                  사기 {getMoraleLabel(mine.morale)}
+                  팀 사기 {formatMoraleLabel(mine.morale)}
                 </span>
               )}
               {!isUclStage && nextTransferRound !== null && (
@@ -1823,8 +1823,7 @@ export function MpLeagueDashboard({
                 onClick={() => setOpenPremonitionKey(softPremonitionKey)}
                 className="inline-flex min-h-9 items-center gap-1 rounded-md border border-violet-400/40 bg-violet-500/[0.07] px-2.5 text-[11px] font-bold text-violet-200 transition-colors duration-150 hover:bg-violet-500/12 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                각성 조짐
+                ⚡꿈틀
               </button>
             )}
           </div>
@@ -2031,7 +2030,7 @@ export function MpLeagueDashboard({
             <div className="modal-panel flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden">
               <div className="modal-header shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="modal-title truncate">
+                  <h2 className="modal-title">
                     {flow.label}
                   </h2>
                 </div>
@@ -2070,8 +2069,8 @@ export function MpLeagueDashboard({
                                 </span>
                               )}
                             </div>
-                            <div className="truncate text-[10px] text-slate-400">
-                              {h.profile.name}
+                            <div className="break-keep text-[10px] leading-tight text-slate-400">
+                              {clubNameBesideManager(h.profile.name, h.nickname)}
                             </div>
                           </div>
                         </div>
@@ -2178,7 +2177,7 @@ export function MpLeagueDashboard({
               <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden">
                 <div className="modal-header shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="modal-title modal-title--sky truncate tabular-nums">
+                    <h2 className="modal-title modal-title--sky tabular-nums">
                       {live.ticker.title}
                     </h2>
                   </div>
@@ -2346,7 +2345,7 @@ export function MpLeagueDashboard({
                       setInspectedHumanClubId(h.clubId);
                     }
                   }}
-                  title={`${h.nickname} (${h.profile.name}) 스쿼드 보기`}
+                  title={`${h.nickname} (${clubNameBesideManager(h.profile.name, h.nickname)}) 스쿼드 보기`}
                   className={`min-w-0 rounded-lg border p-2.5 space-y-1.5 cursor-pointer transition-colors duration-150 select-none touch-manipulation ${
                     isMe
                       ? isUclStage
@@ -2381,7 +2380,9 @@ export function MpLeagueDashboard({
                           </span>
                         )}
                       </div>
-                      <div className="truncate text-[10px] text-slate-400">{h.profile.name}</div>
+                      <div className="break-keep text-[10px] leading-tight text-slate-400">
+                        {clubNameBesideManager(h.profile.name, h.nickname)}
+                      </div>
                     </div>
                     <div className="ml-auto text-right shrink-0">
                       {isUclStage && live.ucl ? (
@@ -2427,7 +2428,7 @@ export function MpLeagueDashboard({
                             className="h-1.5 w-1.5 rounded-full shrink-0"
                             style={{ backgroundColor: traitDef.badgeColor }}
                           />
-                          <span className="truncate">{traitDef.name}</span>
+                          <span className="min-w-0 break-keep leading-tight">{traitDef.name}</span>
                           {traitFitCount && (
                             <span className="whitespace-nowrap shrink-0 font-mono text-amber-300 tabular-nums">
                               {traitFitCount}
@@ -2625,7 +2626,7 @@ export function MpLeagueDashboard({
                   uclSpots={8}
                   midZoneSpots={24}
                   relegationSpots={12}
-                  title={`UCL 리그 페이즈 순위 (${displayUclLpRound}/8R)`}
+                  title={`리그 페이즈 순위 (${displayUclLpRound}/8R)`}
                   topZoneLabel="1~8위 16강 직행"
                   midZoneLabel="9~24위 플레이오프"
                   bottomZoneLabel="25~36위 탈락"
@@ -2805,6 +2806,7 @@ export function MpLeagueDashboard({
           managerAvatar={myHuman.avatar}
           managerName={myHuman.nickname}
           userClub={myHuman.profile}
+          hasHeadCoach={Boolean(hiredStaffCoachId)}
           onSelectChoice={onEventChoice}
           onDismissResolution={() => {
             if (resolutionKey) onDismissResolution(resolutionKey);

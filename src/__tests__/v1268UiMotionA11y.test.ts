@@ -199,7 +199,7 @@ describe('v12.68.0 transfer screen', () => {
 
   it('filters "within my budget" by the worst counter-offer and counts used/limit everywhere', () => {
     expect(transferModalSrc).toContain('getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget');
-    expect(transferModalSrc).toContain('예산 이내 · 역제안 포함');
+    expect(transferModalSrc).toContain('내 자금으로 가능 · 역제안 포함');
     expect(transferModalSrc).not.toContain('남은 영입');
     expect(transferModalSrc).toContain('{winterUsedAcquisitions}/{tm.maxAttempts}건');
     expect(transferModalSrc).toContain('{loansSignedCount}/{ffpPolicy.maxLoans}건');
@@ -280,6 +280,6 @@ describe('v12.68.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['역제안', 'Esc', '파훼']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('역제안까지 계산한 예산');
+    expect(systemGuideSrc).toContain('역제안까지 계산한 자금');
   });
 });

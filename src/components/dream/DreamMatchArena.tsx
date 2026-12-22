@@ -102,7 +102,6 @@ import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
 import { josa } from '../../utils/josa';
-import { formatManagerTitle } from '../../utils/managerTitle';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { starterAverageOvr } from '../../utils/teamOvr';
 
@@ -678,7 +677,7 @@ export function DreamMatchArena() {
     setBench(loadedBench);
     setLegacyFallbackNotice(usedLegacyFallback);
     setChallengerSourceLabel(
-      `내 명전 팀 · ${entry.userClub.name} (${entry.seasonScore.totalScore.toLocaleString()}점)`,
+      `내 명예의 전당 팀 · ${entry.userClub.name} (${entry.seasonScore.totalScore.toLocaleString()}점)`,
     );
     setMatchResult(null);
     setStage('tactics_room');
@@ -2092,7 +2091,7 @@ export function DreamMatchArena() {
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-500 tabular-nums break-keep">
-                            {entry.managerName} · {entry.leagueKoreanName} · {formatFormationShort(entry.formation)} · OVR {entry.teamAvgOvr.toFixed(1)}
+                            {entry.managerName} · {entry.leagueKoreanName} · {formatFormationShort(entry.formation)} · 선발 OVR {formatDecimal1(entry.teamAvgOvr)}
                           </div>
                         </div>
                       </div>
@@ -2199,8 +2198,8 @@ export function DreamMatchArena() {
                           {team.managerName} · 감독 OVR {team.managerRating} · {trait.name}
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-500 break-keep tabular-nums">
-                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].shortName} · 평균 OVR{' '}
-                          <strong className="text-white">{team.teamAvgOvr}</strong> · 케미{' '}
+                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].shortName} · 선발 OVR{' '}
+                          <strong className="text-white">{formatDecimal1(team.teamAvgOvr)}</strong> · 케미{' '}
                           <strong className="text-emerald-300">{team.chemistry}</strong>
                         </p>
                       </div>
@@ -2296,13 +2295,13 @@ export function DreamMatchArena() {
                   </h2>
                 </div>
                 <p className="text-xs text-amber-200 mt-0.5 break-keep">
-                  {formatManagerTitle(activeOpponent.managerName)} (감독 OVR {activeOpponent.managerRating} ·{' '}
-                  {MANAGER_TRAITS[activeOpponent.managerTraitId].name}) ·{' '}
+                  {activeOpponent.managerName} · 감독 OVR {activeOpponent.managerRating} ·{' '}
+                  {MANAGER_TRAITS[activeOpponent.managerTraitId].name} ·{' '}
                   {formatFormationShort(activeOpponent.formation)} · {TACTICS[activeOpponent.defaultTactic].shortName}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums break-keep">
-                  평균 OVR {activeOpponent.teamAvgOvr} · 팀 케미 {activeOpponent.chemistry} · 감독 궁합{' '}
-                  {activeOpponent.managerSynergyCount}명 (평균 OVR +{activeOpponent.avgSynergyOvrBonus.toFixed(1)})
+                  선발 OVR {formatDecimal1(activeOpponent.teamAvgOvr)} · 팀 케미 {activeOpponent.chemistry} · 감독 궁합{' '}
+                  {activeOpponent.managerSynergyCount}명 (시너지 OVR +{activeOpponent.avgSynergyOvrBonus.toFixed(1)})
                 </p>
               </div>
             </div>
@@ -2440,7 +2439,7 @@ export function DreamMatchArena() {
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-400 break-keep tabular-nums">
-                                {formatFormationShort(entry.formation)} · {TACTICS[entry.defaultTactic].shortName} · OVR {entry.teamAvgOvr} · 케미 {entry.chemistry}
+                                {formatFormationShort(entry.formation)} · {TACTICS[entry.defaultTactic].shortName} · 선발 OVR {formatDecimal1(entry.teamAvgOvr)} · 케미 {entry.chemistry}
                                 {!hasFull && ' · 예전 기록'}
                               </p>
                             </div>
@@ -2852,7 +2851,7 @@ export function DreamMatchArena() {
           <MatchDayTacticsRoom
             opponent={oppMatchBundle.club}
             opponentRoster={oppMatchBundle.fullRoster}
-            opponentSubtitle={`${formatManagerTitle(activeOpponent.managerName)} (감독 OVR ${activeOpponent.managerRating}) · ${activeOpponent.nickname}`}
+            opponentSubtitle={`${activeOpponent.managerName} · 감독 OVR ${activeOpponent.managerRating} · ${activeOpponent.nickname}`}
             opponentManagerOverride={{
               name: activeOpponent.managerName,
               ovr: activeOpponent.managerRating,

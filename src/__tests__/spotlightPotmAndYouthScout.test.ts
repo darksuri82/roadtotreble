@@ -339,7 +339,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       season: {
         ...season,
         standings: normalStandings,
-        departedPlayerIds: [worldClassTarget.id],
+        userDepartedSeasonById: { [worldClassTarget.id]: 1 },
       },
       userSquad,
       opponentClub: oppClub,
@@ -916,7 +916,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
         ...season,
         standings: midStandings,
         fixtures: [],
-        departedPlayerIds: [soldOvr84.id],
+        userDepartedSeasonById: { [soldOvr84.id]: 1 },
       },
       userSquad,
       opponentClub: oppClub,
@@ -939,7 +939,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
         ...season,
         standings: midStandings,
         fixtures: [],
-        departedPlayerIds: [soldOvr88.id],
+        userDepartedSeasonById: { [soldOvr88.id]: 1 },
       },
       userSquad,
       opponentClub: oppClub,
@@ -953,7 +953,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
 
     // Record completion once -> re-trigger for the same player in the same season is blocked even after cooldown!
     const recordedPatch = recordCompletedSpotlightMatch(
-      { ...season, standings: midStandings, fixtures: [], departedPlayerIds: [soldOvr88.id] },
+      { ...season, standings: midStandings, fixtures: [], userDepartedSeasonById: { [soldOvr88.id]: 1 } },
       res88,
     );
     expect(recordedPatch.spotlightLeagueCount).toBe(1);
@@ -967,7 +967,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
         ...recordedPatch,
         standings: midStandings,
         fixtures: [],
-        departedPlayerIds: [soldOvr88.id],
+        userDepartedSeasonById: { [soldOvr88.id]: 1 },
       },
       userSquad,
       opponentClub: oppClub,
@@ -990,7 +990,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
         ...season,
         standings: midStandings,
         fixtures: [],
-        departedPlayerIds: [soldLegend.id],
+        userDepartedSeasonById: { [soldLegend.id]: 1 },
       },
       userSquad,
       opponentClub: oppClub,
@@ -1243,7 +1243,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
         momRating: 8.6,
       },
     });
-    expect(postNote).toContain('MVP 맞대결 판정승');
+    expect(postNote).toContain('보다 나았습니다');
 
     // Recording completion deduplicates same opponent club for the rest of the season
     const patch = recordCompletedSpotlightMatch(season, duel);
@@ -1458,7 +1458,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
     const spotlightR1 = evaluateBigMatchSpotlight({
       season: {
         ...season,
-        departedPlayerIds: [wcSold.id],
+        userDepartedSeasonById: { [wcSold.id]: 1 },
       },
       userSquad: [...st.starters, ...st.bench],
       opponentClub: r1OppClub,
@@ -1477,7 +1477,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       ...st,
       season: {
         ...season,
-        departedPlayerIds: [wcSold.id],
+        userDepartedSeasonById: { [wcSold.id]: 1 },
         aiRosters: {
           ...season.aiRosters,
           [r1OppId]: [wcSold, ...r1OppRoster.slice(1)],

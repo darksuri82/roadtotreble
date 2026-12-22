@@ -8,12 +8,13 @@ import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import type { YouthMatchGrowthEvent } from '../../types/game';
 import type { Club, MatchResult } from '../../types/league';
 import { ClubTag } from '../common/ClubTag';
-import { GoalAssistName, GoalScorerName } from '../common/GoalEventNames';
+import { GoalEventLine } from '../common/GoalEventNames';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { matchStageTitle } from '../../utils/matchStage';
+import { squadCardNames } from '../../utils/playerShortName';
 import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
 import { secondLegResultLabel } from '../ucl/uclTieVerdict';
 import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
@@ -52,7 +53,12 @@ export function MatchReportPanel({
   );
 
   const isUserHome = home.id === myTeamId;
-  const momShortName = playerFamilyName(match.momPlayerName);
+  /** Names of one side, so two players with one family name can be told apart. */
+  const squadOf = (teamId: string) => match.playerRatings.filter((r) => r.teamId === teamId).map((r) => r.playerName);
+  const homeSquad = squadOf(home.id);
+  const awaySquad = squadOf(away.id);
+  const momTeamId = match.playerRatings.find((r) => r.playerId === match.momPlayerId)?.teamId;
+  const momShortName = squadCardNames(momTeamId === away.id ? awaySquad : homeSquad)(match.momPlayerName);
   const userGoals = isUserHome ? match.homeGoals : match.awayGoals;
   const oppGoals = isUserHome ? match.awayGoals : match.homeGoals;
   const outcome = match.extraTime?.penalties
@@ -100,10 +106,11 @@ export function MatchReportPanel({
   return (
     <div className="rounded-lg border border-line bg-raised p-4 space-y-3.5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="hud-title whitespace-nowrap text-sm tabular-nums">
-            {headerLabel ?? `직전 경기 · ${match.competitionLabel ?? `${match.round}라운드`}`}
+      {/* a long title wraps inside its own column: the button and the result keep the top right corner */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="hud-title break-keep text-sm tabular-nums">
+            {headerLabel ?? `직전 경기 · ${matchStageTitle(match)}`}
           </span>
           {match.halftimeAdjusted && (
             <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-300">
@@ -111,7 +118,7 @@ export function MatchReportPanel({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-h-9 shrink-0 items-center gap-1.5">
           {onOpenDetail && (
             <button
               type="button"
@@ -183,7 +190,7 @@ export function MatchReportPanel({
                 {momShortName}
               </PlayerNameButton>
             ) : (
-              <span className="truncate">{momShortName}</span>
+              <span className="break-keep">{momShortName}</span>
             )}
             <span className="shrink-0">({match.momRating.toFixed(1)})</span>
           </div>
@@ -283,28 +290,32 @@ export function MatchReportPanel({
         <div className="grid grid-cols-2 gap-3 divide-x divide-line rounded-lg bg-canvas p-2.5 text-[11px]">
           <div className="space-y-1">
             {homeGoalEvents.map((ev, i) => (
-              <div key={i} className="text-slate-200 flex flex-wrap items-center gap-x-1">
-                <span className="inline-flex max-w-full items-center gap-1">
-                  <span className="font-display tabular-nums text-emerald-400">
-                    {formatMatchEventMinute(ev)}
-                  </span>
-                  <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-semibold text-slate-100" />
-                </span>
-                <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-slate-400" />
-              </div>
+              <GoalEventLine
+                key={i}
+                event={ev}
+                minute={formatMatchEventMinute(ev)}
+                side="home"
+                minuteClass="min-w-5 font-display text-emerald-400"
+                scorerClass="font-semibold text-slate-100"
+                assistClass="text-slate-400"
+                onSelectPlayer={onSelectPlayer}
+                squad={homeSquad}
+              />
             ))}
           </div>
-          <div className="space-y-1 pl-3 text-right">
+          <div className="space-y-1 pl-3">
             {awayGoalEvents.map((ev, i) => (
-              <div key={i} className="text-slate-200 flex flex-wrap-reverse items-center justify-end gap-x-1">
-                <GoalAssistName event={ev} onSelectPlayer={onSelectPlayer} className="text-slate-400" />
-                <span className="inline-flex max-w-full items-center gap-1">
-                  <GoalScorerName event={ev} onSelectPlayer={onSelectPlayer} className="font-semibold text-slate-100" />
-                  <span className="font-display tabular-nums text-amber-400">
-                    {formatMatchEventMinute(ev)}
-                  </span>
-                </span>
-              </div>
+              <GoalEventLine
+                key={i}
+                event={ev}
+                minute={formatMatchEventMinute(ev)}
+                side="away"
+                minuteClass="min-w-5 font-display text-amber-400"
+                scorerClass="font-semibold text-slate-100"
+                assistClass="text-slate-400"
+                onSelectPlayer={onSelectPlayer}
+                squad={awaySquad}
+              />
             ))}
           </div>
         </div>
@@ -366,7 +377,7 @@ export function MatchReportPanel({
                       isUserTeam={evClub.id === myTeamId}
                     />
                   )}
-                  <span className="leading-snug">{readMatchLine(ev.description)}</span>
+                  <span className="break-keep leading-snug">{readMatchLine(ev.description)}</span>
                 </div>
               </div>
             );
@@ -410,11 +421,11 @@ export function MatchReportPanel({
                         onClick={() => onSelectPlayer(r.playerId)}
                         className="font-semibold text-slate-200"
                       >
-                        <ResponsivePlayerName name={r.playerName} />
+                        <ResponsivePlayerName name={r.playerName} squad={isUserHome ? homeSquad : awaySquad} />
                       </PlayerNameButton>
                     ) : (
-                      <span className="truncate font-semibold text-slate-200">
-                        <ResponsivePlayerName name={r.playerName} />
+                      <span className="break-keep font-semibold text-slate-200">
+                        <ResponsivePlayerName name={r.playerName} squad={isUserHome ? homeSquad : awaySquad} />
                       </span>
                     )}
                     {r.goals > 0 && (
@@ -460,11 +471,11 @@ export function MatchReportPanel({
                         onClick={() => onSelectPlayer(r.playerId)}
                         className="text-slate-300"
                       >
-                        <ResponsivePlayerName name={r.playerName} />
+                        <ResponsivePlayerName name={r.playerName} squad={isUserHome ? awaySquad : homeSquad} />
                       </PlayerNameButton>
                     ) : (
-                      <span className="truncate text-slate-300">
-                        <ResponsivePlayerName name={r.playerName} />
+                      <span className="break-keep text-slate-300">
+                        <ResponsivePlayerName name={r.playerName} squad={isUserHome ? awaySquad : homeSquad} />
                       </span>
                     )}
                     {r.goals > 0 && (

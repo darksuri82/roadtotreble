@@ -187,7 +187,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '갈락티코 매니저',
     tagline: '스타를 모아 한 팀으로 만드는 감독',
     effectSummary:
-      '선발 OVR 88+ · 클래식 1~5명 A·M·D +0.42/명 (최대 +2.1) · 개인 OVR +1',
+      'OVR 88+나 클래식 선발 1~5명 A·M·D +0.42/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
       'OVR 88 이상 스타와 시대별 클래식을 5명까지 모을수록 공격·중원·수비가 함께 오릅니다.',
     badgeColor: '#fbbf24',
@@ -427,6 +427,12 @@ export interface ManagerTeamEffectInput {
   trailingAtHalftime?: boolean;
   /** True during full-match quick/auto-sim so halftime_wizard & super_sub apply realistic 2nd-half averaged impact */
   isFullMatchQuickSim?: boolean;
+}
+
+/** '3/9명': matching players against the number the trait asks for. Traits without such a number show the count alone. */
+export function formatManagerFitCount(count: number, traitId?: ManagerTraitId | null): string {
+  const target = traitId ? (MANAGER_TRAITS[traitId]?.philosophyTarget ?? 0) : 0;
+  return target > 0 ? `${Math.min(count, target)}/${target}명` : `${count}명`;
 }
 
 export interface ManagerTeamEffectResult {

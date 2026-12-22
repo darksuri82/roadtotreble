@@ -192,7 +192,7 @@ describe('v12.91 review: the guides say what the game does', () => {
   });
 
   it('the phone is described by who really writes', () => {
-    const line = '홍보팀, 주장, 선수, 수석코치, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다.';
+    const line = '홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다.';
     const notes = PATCH_NOTES.find((n) => n.version === 'v12.91.0')!.sections.flatMap((s) => s.items);
     expect(words(createElement(GuideClubTierSection))).toContain(line);
     expect(soloTutorialSrc).toContain(line);

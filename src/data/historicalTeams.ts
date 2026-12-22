@@ -311,6 +311,7 @@ function buildHistoricalEntry(spec: RawHistoricalTeamSpec): HistoricalTeamEntry 
     chemistry: chemResult.total,
     avgSynergyOvrBonus,
     managerSynergyCount,
+    managerTraitId: spec.managerTraitId,
     managerRating: spec.managerRating,
     tacticalFit,
     awards: syntheticAwards,
@@ -390,7 +391,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '19-20 바이에른 뮌헨',
-      shortName: 'FCB',
+      shortName: 'BAY',
       primaryColor: '#dc052d',
       secondaryColor: '#ffffff',
       pattern: 'solid',
@@ -444,7 +445,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '12-13 바이에른 뮌헨',
-      shortName: 'FCB',
+      shortName: 'BAY',
       primaryColor: '#dc052d',
       secondaryColor: '#f5f5f5',
       pattern: 'solid',
@@ -494,7 +495,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '14-15 FC 바르셀로나',
-      shortName: 'FCB',
+      shortName: 'BAR',
       primaryColor: '#a50044',
       secondaryColor: '#004d98',
       pattern: 'stripes',
@@ -546,7 +547,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '08-09 FC 바르셀로나',
-      shortName: 'FCB',
+      shortName: 'BAR',
       primaryColor: '#a50044',
       secondaryColor: '#004d98',
       pattern: 'stripes',
@@ -635,7 +636,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
   {
     id: 'hist-0910-inter',
     seasonLabel: '09-10',
-    displayName: '09-10 인터 밀란',
+    displayName: '09-10 인테르 밀란',
     nickname: '이탈리아 최초 트레블 · 무리뉴 실리 축구',
     managerName: '조제 무리뉴',
     managerTraitId: 'catenaccio',
@@ -649,7 +650,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
       outfit: 'navy_coat',
     },
     userClub: {
-      name: '09-10 인터 밀란',
+      name: '09-10 인테르 밀란',
       shortName: 'INT',
       primaryColor: '#010e80',
       secondaryColor: '#0a0a0a',
@@ -751,7 +752,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '23-24 바이어 레버쿠젠',
-      shortName: 'B04',
+      shortName: 'LEV',
       primaryColor: '#e32221',
       secondaryColor: '#111111',
       pattern: 'sash',
@@ -1087,7 +1088,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-7172-ajax',
     seasonLabel: '71-72',
     displayName: '71-72 AFC 아약스',
-    nickname: '토탈 풋볼 트레블 · 유럽 2연패',
+    nickname: '토탈 풋볼 트레블 · 유럽 2년 연속 우승',
     managerName: '슈테판 코바치',
     managerTraitId: 'total_football',
     managerRating: 96,
@@ -1194,7 +1195,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-1617-realmadrid',
     seasonLabel: '16-17',
     displayName: '16-17 레알 마드리드',
-    nickname: 'UCL 개편 후 첫 2연패 · 라리가 우승',
+    nickname: 'UCL 개편 후 첫 2년 연속 우승 · 라리가 우승',
     managerName: '지네딘 지단',
     managerTraitId: 'galactico_manager',
     managerRating: 97,

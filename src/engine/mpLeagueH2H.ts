@@ -20,7 +20,12 @@ import type { MpMatchState, MpTacticSubmission } from '../types/multiplayer';
 import type { Player } from '../types/player';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from '../types/tactics';
 import { calculateChemistry, calculateTeamRatings } from './chemistryEngine';
-import { applyConditionToPlayers } from './conditionEngine';
+import {
+  applyConditionToPlayers,
+  coverUnavailableStarters,
+  isPlayerUnavailable,
+  listMatchFitPlayers,
+} from './conditionEngine';
 import type { UserMatchContext } from './matchEngine';
 import {
   simulateExtraTimeFirstHalf,
@@ -28,6 +33,7 @@ import {
   simulateFirstHalf,
   simulateSecondHalf,
 } from './matchEngine';
+import { livePeriodMetricsOf } from './liveResolveMerge';
 import { playMpLiveOrder, sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
 import { appendTouchlineSegment, sanitizeTouchlineDirectives } from './staminaEngine';
 
@@ -298,9 +304,51 @@ interface PreparedSide {
   effBench: Player[];
 }
 
+/**
+ * v12.91 the eleven a manager really kicks off with: a bench man stands in for whoever is out (this match
+ * only). Both screens read the lineups off the match state, so host and guest see the same men.
+ */
+function withFitStarters(side: MpH2HSideInput, conditions: PlayerConditionMap): MpH2HSideInput {
+  const lineup = coverUnavailableStarters({
+    starters: side.starters,
+    bench: side.bench,
+    conditionMap: conditions,
+    formation: side.formation,
+    managerTraitId: side.human.managerTraitId,
+  });
+  if (lineup.covers.every((c) => c.inPlayer === null)) return side;
+  // (a side's lists have no empty places)
+  return { ...side, starters: lineup.starters as Player[], bench: lineup.bench as Player[] };
+}
+
+/** v12.91 a break's changes without the men who are out: whoever left for one of them stays on. */
+function withoutUnfitSubs(
+  side: MpH2HSideInput,
+  onPitch: Player[],
+  conditions: PlayerConditionMap,
+): MpH2HSideInput {
+  const onPitchIds = new Set(onPitch.map((p) => p.id));
+  const starters = [...side.starters];
+  const bench = [...side.bench];
+  let changed = false;
+  starters.forEach((p, idx) => {
+    if (onPitchIds.has(p.id) || !isPlayerUnavailable(conditions[p.id])) return;
+    const stayIdx = bench.findIndex((b) => onPitchIds.has(b.id));
+    if (stayIdx === -1) return;
+    starters[idx] = bench[stayIdx];
+    bench[stayIdx] = p;
+    changed = true;
+  });
+  return changed ? { ...side, starters, bench } : side;
+}
+
 function prepareSide(side: MpH2HSideInput, conditions: PlayerConditionMap): PreparedSide {
   const eff = applyConditionToPlayers(side.starters, conditions, side.teamMorale);
-  const effBench = applyConditionToPlayers(side.bench, conditions, side.teamMorale);
+  const effBench = applyConditionToPlayers(
+    listMatchFitPlayers(side.bench, conditions),
+    conditions,
+    side.teamMorale,
+  );
   return {
     eff,
     effBench,
@@ -329,7 +377,9 @@ export function kickoffMpH2H(params: {
   conditions: PlayerConditionMap;
   rng?: () => number;
 }): MpMatchState {
-  const { spec, seasonKey, home, away, conditions } = params;
+  const { spec, seasonKey, conditions } = params;
+  const home = withFitStarters(params.home, conditions);
+  const away = withFitStarters(params.away, conditions);
   const competition = competitionOf(spec);
   const bigKnockout = isMpH2HBigKnockout(spec);
   const matchId = mpH2HMatchId(spec, seasonKey);
@@ -343,6 +393,7 @@ export function kickoffMpH2H(params: {
     round: spec.round,
     homeTeamId: home.human.clubId,
     awayTeamId: away.human.clubId,
+    ...(spec.isFinal ? { neutralVenue: true } : {}),
     played: false,
   };
 
@@ -444,7 +495,9 @@ export function secondHalfMpH2H(params: {
   allowAutoSubs?: boolean;
   rng?: () => number;
 }): MpMatchState {
-  const { spec, match, home, away, conditions } = params;
+  const { spec, match, conditions } = params;
+  const home = withoutUnfitSubs(params.home, match.hostFirstHalfStarters, conditions);
+  const away = withoutUnfitSubs(params.away, match.guestFirstHalfStarters, conditions);
   const competition = competitionOf(spec);
   const bigKnockout = isMpH2HBigKnockout(spec);
   const h = prepareSide(home, conditions);
@@ -675,7 +728,9 @@ export function extraTimeFirstHalfMpH2H(params: {
   conditions: PlayerConditionMap;
   rng?: () => number;
 }): MpMatchState {
-  const { spec, match, home, away, conditions } = params;
+  const { spec, match, conditions } = params;
+  const home = withoutUnfitSubs(params.home, match.hostStarters, conditions);
+  const away = withoutUnfitSubs(params.away, match.guestStarters, conditions);
   const base = match.liveHalftime.fullMatchResult;
   if (!base) return match;
   const h = prepareSide(home, conditions);
@@ -736,6 +791,8 @@ export function extraTimeFirstHalfMpH2H(params: {
       homeFormation: et1.homeFormation,
       awayFormation: et1.awayFormation,
       fullMatchResult: et1,
+      // v12.91 extra time counts on from the board at 90'
+      etBaseMetrics: { at90: livePeriodMetricsOf(base) },
     },
     finalResult: et1,
     updatedAt: new Date().toISOString(),
@@ -751,7 +808,9 @@ export function extraTimeSecondHalfMpH2H(params: {
   conditions: PlayerConditionMap;
   rng?: () => number;
 }): MpMatchState {
-  const { spec, match, home, away, conditions } = params;
+  const { spec, match, conditions } = params;
+  const home = withoutUnfitSubs(params.home, match.hostStarters, conditions);
+  const away = withoutUnfitSubs(params.away, match.guestStarters, conditions);
   const et1 = match.liveHalftime.fullMatchResult;
   if (!et1) return match;
   const h = prepareSide(home, conditions);
@@ -816,6 +875,7 @@ export function extraTimeSecondHalfMpH2H(params: {
       homeFormation: et2.homeFormation,
       awayFormation: et2.awayFormation,
       fullMatchResult: et2,
+      etBaseMetrics: { ...match.liveHalftime.etBaseMetrics, at105: livePeriodMetricsOf(et1) },
     },
     finalResult: et2,
     updatedAt: new Date().toISOString(),
@@ -968,7 +1028,10 @@ export function resolveMpH2HFullInstant(params: {
   existingMatch?: MpMatchState | null;
   rng?: () => number;
 }): MpMatchState {
-  const { spec, seasonKey, home, away, conditions, rng } = params;
+  const { spec, seasonKey, conditions, rng } = params;
+  // (from the preview the whole match is played by the men who kick off, so the second half reads no change)
+  const home = params.existingMatch ? params.home : withFitStarters(params.home, conditions);
+  const away = params.existingMatch ? params.away : withFitStarters(params.away, conditions);
   let m: MpMatchState =
     params.existingMatch ??
     kickoffMpH2H({

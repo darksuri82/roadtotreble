@@ -38,6 +38,7 @@ import { didUserWinCup } from '../../engine/cupEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import {
   ensureUclOddsHistories,
+  formatUclOddsSubtitle,
   getUclOddsStepInfo,
 } from '../../engine/oddsEngine';
 import { formatMainPositions } from '../../engine/positionEngine';
@@ -67,7 +68,7 @@ import type {
   UclKnockoutTie,
   UclPhaseStage,
 } from '../../types/ucl';
-import { formatDecimal1, formatOddsMultiplier } from '../../utils/numberFormat';
+import { formatDecimal1, formatOddsMultiplier, formatSignedEuroM } from '../../utils/numberFormat';
 import { starterAverageOvr } from '../../utils/teamOvr';
 import {
   buildPlayerCompetitionBreakdown,
@@ -154,6 +155,7 @@ import {
 } from './UclMulticastPopupBoard';
 import { areLiveTieOverlaysEqual } from '../../utils/liveTieOverlayEquality';
 import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
+import { currentStageLabel } from '../../utils/matchStage';
 import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
 
 type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse';
@@ -1284,7 +1286,7 @@ export function UclDashboard() {
                           }`}
                         >
                           정산 예정{' '}
-                          {pendingM >= 0 ? `+€${pendingM}M` : `-€${Math.abs(pendingM)}M`}
+                          {formatSignedEuroM(pendingM)}
                         </span>
                         <InfoHelpButton
                           title={`이번 시즌 구단 경영 (${logs.length}건)`}
@@ -1366,7 +1368,7 @@ export function UclDashboard() {
               ? [
                   { id: 'match', label: '경기' },
                   { id: 'bracket', label: '대진표' },
-                  { id: 'stats', label: '개인기록' },
+                  { id: 'stats', label: '개인 기록' },
                   { id: 'squad', label: '스쿼드' },
                   ...(showClubhouseTab
                     ? [{ id: 'clubhouse' as const, label: '클럽하우스' }]
@@ -1376,7 +1378,7 @@ export function UclDashboard() {
                   { id: 'match', label: '경기' },
                   { id: 'standings', label: '리그 순위' },
                   { id: 'bracket', label: '대진표' },
-                  { id: 'stats', label: '개인기록' },
+                  { id: 'stats', label: '개인 기록' },
                   { id: 'squad', label: '스쿼드' },
                   ...(showClubhouseTab
                     ? [{ id: 'clubhouse' as const, label: '클럽하우스' }]
@@ -1643,7 +1645,7 @@ export function UclDashboard() {
                   </div>
                   {uRow && !lpPopupNotStarted && (
                     <span className="font-mono text-[11px] font-semibold text-sky-200">
-                      {uRow.points}점 ({uRow.won}승 {uRow.drawn}무 {uRow.lost}패 · 득실{' '}
+                      {uRow.points}점 ({uRow.won}승 {uRow.drawn}무 {uRow.lost}패 · 득실{'\u00A0'}
                       {uRow.goalDifference >= 0 ? `+${uRow.goalDifference}` : uRow.goalDifference})
                     </span>
                   )}
@@ -1710,7 +1712,7 @@ export function UclDashboard() {
                               {nextLpRoundNo}R
                             </span>
                             <span className="truncate">
-                              {nextLpIsHome ? 'vs' : '@'} {nextLpOpp.name}
+                              {nextLpOpp.name}
                             </span>
                             <span className="hud-chip text-[10px]">
                               {nextLpIsHome ? '홈' : '원정'}
@@ -1852,7 +1854,7 @@ export function UclDashboard() {
             const nextStepLabel = ucl.completed
               ? '결승 종료'
               : ucl.stage === 'final'
-                ? '결승전'
+                ? '결승'
                 : isUclKoStage(ucl.stage)
                   ? `${UCL_STAGE_LABELS[ucl.stage]} ${ucl.knockoutLeg}차전`
                   : UCL_STAGE_LABELS[ucl.stage];
@@ -2219,7 +2221,7 @@ export function UclDashboard() {
                 <div className="modal-header shrink-0 border-b-sky-500/30 bg-ucl">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <h3 className="modal-title modal-title--sky">
-                      {lastMatch.competitionLabel ?? `UCL ${lastMatch.round}R`}
+                      {currentStageLabel(lastMatch.competitionLabel ?? `UCL ${lastMatch.round}R`)}
                     </h3>
                     <span
                       className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${outcome.badgeCls}`}
@@ -2506,7 +2508,7 @@ export function UclDashboard() {
                     </div>
                     <p className="mt-1 text-sm font-bold text-white tabular-nums break-keep">
                       <span className="text-sky-300">{finalRank}위 / 36팀</span>
-                      {uRow ? ` · ${uRow.won}승 ${uRow.drawn}무 ${uRow.lost}패 (${uRow.points}점, 득실 ${uRow.goalDifference >= 0 ? `+${uRow.goalDifference}` : uRow.goalDifference})` : ''}
+                      {uRow ? ` · ${uRow.won}승 ${uRow.drawn}무 ${uRow.lost}패 (${uRow.points}점, 득실\u00A0${uRow.goalDifference >= 0 ? `+${uRow.goalDifference}` : uRow.goalDifference})` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -2650,6 +2652,7 @@ export function UclDashboard() {
                         : undefined
                     }
                     isHome={isUserHomeUcl}
+                    neutralVenue={ucl.stage === 'final'}
                     locked={isUclAutoSimLocked}
                     headerBadge={
                       nextKnockoutInfo
@@ -2667,6 +2670,7 @@ export function UclDashboard() {
                     managerTraitId={state.manager.traitId}
                     tacticalHistory={season.tacticalAdaptation?.history}
                     staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                    conditionByPlayerId={season.playerConditions}
                     missionHighlightPlayerIds={
                       state.storyMode?.missionKeyPlayerIds?.length
                         ? new Set(state.storyMode.missionKeyPlayerIds)
@@ -2687,6 +2691,9 @@ export function UclDashboard() {
                     }}
                     spotlight={currentUclSpotlight}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
+                    tacticHeaderAction={
+                      isCurrentUclMandatory2D ? undefined : <CoachVariationToggle />
+                    }
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
                     onAutoOptimize={autoOptimizeLineup}
@@ -2749,12 +2756,7 @@ export function UclDashboard() {
                           </div>
                         </div>
                       )}
-                      {!isCurrentUclMandatory2D && (
-                        <div className="flex justify-end">
-                          <CoachVariationToggle />
-                        </div>
-                      )}
-                      <div ref={setUclCtaEl} className="flex flex-wrap gap-2">
+                      <div ref={setUclCtaEl} className="flex flex-wrap gap-2 max-sm:[&>.btn-ghost]:flex-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -2991,7 +2993,7 @@ export function UclDashboard() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-slate-500">
                   <span className="font-bold text-sky-300">
-                    직전 UCL 경기 · {ucl.lastUserMatch.competitionLabel}
+                    직전 UCL 경기 · {currentStageLabel(ucl.lastUserMatch.competitionLabel ?? '')}
                   </span>
                   <span>
                     MOM{' '}
@@ -3047,7 +3049,7 @@ export function UclDashboard() {
           {!isKnockoutStage && (
             <div className="lg:col-span-4">
               <CompactLiveStandings
-                title="UCL 리그 페이즈 순위"
+                title="리그 페이즈 순위"
                 standings={ucl.standings}
                 myClubId={USER_CLUB_ID}
                 variant="ucl"
@@ -3145,7 +3147,7 @@ export function UclDashboard() {
                       <td className="py-1 sm:py-2 px-1.5 sm:px-2">
                         <div className="flex items-center gap-1.5 sm:gap-2">
                           <span
-                            className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0"
+                            className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0 ring-1 ring-white/30"
                             style={{ backgroundColor: row.primaryColor }}
                           />
                           <span className="min-w-0 break-keep leading-tight hover:text-sky-300">
@@ -3374,7 +3376,7 @@ export function UclDashboard() {
                             disabled={uclEditLocked}
                             title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                             onClick={() => setDefaultTactic(t.id as TacticId)}
-                            className={`min-h-9 truncate rounded-md border px-0.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors duration-150 ${
+                            className={`relative min-h-9 min-w-0 truncate rounded-md border px-0.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors duration-150 ${
                               season.defaultTactic === t.id
                                 ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
                                 : isMgrPreferred
@@ -3383,7 +3385,7 @@ export function UclDashboard() {
                             }`}
                           >
                             {isMgrPreferred && (
-                              <span className="text-amber-300 mr-0.5">★</span>
+                              <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
                             )}
                             {t.shortName}
                           </button>
@@ -3604,6 +3606,7 @@ export function UclDashboard() {
                     <PlayerTacticsPanel
                       playerTactics={state.playerTactics}
                       starters={state.starters}
+                      pitchBench={state.bench}
                       formation={state.formation}
                       activeTactic={activeTactic}
                       managerTraitId={state.manager.traitId}
@@ -3778,7 +3781,7 @@ export function UclDashboard() {
                                         focusedIds.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS
                                       }
                                       onClick={() => toggleFocusedDevelopmentPlayer(p.id)}
-                                      className={`min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                                      className={`relative min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 ${
                                         isFocused
                                           ? 'border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
                                           : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
@@ -3913,8 +3916,10 @@ export function UclDashboard() {
               ? {
                   opponentName: uclNextOpponent.name,
                   isHome: isUserHomeUclNext,
+                  isNeutral: ucl.stage === 'final',
+                  // the round is named once, by roundLabel
                   competitionLabel: nextKnockoutInfo
-                    ? nextKnockoutInfo.competitionLabel
+                    ? 'UCL'
                     : (ucl.seasonLabel ?? 'UEFA 챔피언스리그'),
                   roundLabel: nextKnockoutInfo
                     ? `${UCL_STAGE_LABELS[nextKnockoutInfo.tie.stage]}${
@@ -3978,7 +3983,7 @@ export function UclDashboard() {
             currentRound={uclStep.step}
             userClubName={state.userClub.name}
             leagueName={ucl.seasonLabel ?? 'UEFA 챔피언스리그'}
-            subtitle={`${ucl.seasonLabel ?? 'UEFA 챔피언스리그'} · ${uclStep.label}까지의 우승 · ${oddsAwardName} 배당`}
+            subtitle={formatUclOddsSubtitle(ucl.seasonLabel ?? '챔피언스리그', uclStep)}
             awardName={oddsAwardName}
             onClose={() => setUclOddsOpen(false)}
           />
@@ -4013,7 +4018,7 @@ export function UclDashboard() {
           isFinal={ucl.stage === 'final'}
           competitionLabel={
             nextKnockoutInfo
-              ? nextKnockoutInfo.competitionLabel
+              ? 'UCL'
               : (ucl.seasonLabel ?? 'UEFA 챔피언스리그')
           }
           roundLabel={

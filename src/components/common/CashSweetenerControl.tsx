@@ -3,6 +3,7 @@ import {
   computeCashLegendChanceBonus,
   computeCashOfferTp,
 } from '../../engine/budgetEngine';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 interface CashSweetenerControlProps {
   availableCashM: number;
@@ -60,7 +61,7 @@ export function CashSweetenerControl({
 
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-black tabular-nums text-emerald-300 whitespace-nowrap">
-            +€{safeVal}M
+            {formatSignedEuroM(safeVal)}
           </span>
           {safeVal > 0 && (
             <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-emerald-300 whitespace-nowrap">

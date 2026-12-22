@@ -2,14 +2,14 @@ import { useGame } from '../../store/GameContext';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 
 /**
- * v12.91 the one switch for the assistant's own tactic change on a skipped match. It sits beside
- * [1경기 스킵] and in the [연속 스킵] window, so it is reachable before the first skip.
+ * v12.91 the one switch for the assistant's own tactic change on a skipped match. It sits on the 전술 row of
+ * the match tab and in the [연속 스킵] window, so it is reachable before the first skip.
  */
 export function CoachVariationToggle() {
   const { state, setSkipAutoVariation } = useGame();
   const on = state.season?.skipAutoVariation !== false;
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex shrink-0 items-center gap-1.5">
       <button
         type="button"
         role="switch"

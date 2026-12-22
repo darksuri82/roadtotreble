@@ -42,7 +42,8 @@ const lowestOvr = (list: readonly Player[]): Player | null =>
 
 /**
  * Compares a transfer / FA target against our current best-matching starter.
- * Order: the starter in the same formation slot (or its wing/full-back partner slot),
+ * An empty slot the player can stand in comes before any comparison (v12.91.0: a striker for an empty ST
+ * was measured against the left winger). Then the starter in the same formation slot (or its wing/full-back partner slot),
  * then exact sub-position match, then the same line of the pitch. Picks the lowest-OVR
  * starter in that group so upgrade impact reflects the slot being improved.
  */
@@ -73,7 +74,16 @@ export function compareWithUserStarter(
       null;
   }
 
-  if (!comparePlayer) {
+  let emptySlot: SubPosition | null = null;
+  if (!comparePlayer && slots) {
+    const isEmpty = (sub: SubPosition | undefined) =>
+      Boolean(sub) && slots.some((slot, idx) => slot.subPosition === sub && !starters[idx]);
+    const first = target.mainPositions[0];
+    emptySlot =
+      [first, first ? SIDE_PARTNER[first] : undefined, ...target.mainPositions.slice(1)].find(isEmpty) ?? null;
+  }
+
+  if (!comparePlayer && !emptySlot) {
     const targetSubPos = target.mainPositions[0];
     const sameSlotStarters = startersInSlots(targetSubPos);
     const partnerSlotStarters = startersInSlots(
@@ -109,14 +119,20 @@ export function compareWithUserStarter(
   }
 
   if (!comparePlayer) {
+    // the list shows only the badge beside his first position, so an empty spot elsewhere is named in it
+    const elsewhere = emptySlot !== null && emptySlot !== target.mainPositions[0];
     return {
       comparePlayer: null,
-      comparePosLabel: targetSub,
+      comparePosLabel: emptySlot ?? targetSub,
       compareOvr: null,
       delta: 0,
       verdict: 'fill',
-      lineLabel: `내 팀에 ${targetSub} 선수가 없습니다`,
-      deltaBadge: '빈자리',
+      lineLabel: !emptySlot
+        ? `내 팀에 ${targetSub} 선수가 없습니다`
+        : elsewhere
+          ? '내 선발'
+          : `내 선발 ${emptySlot}`,
+      deltaBadge: elsewhere ? `${emptySlot} 빈자리` : '빈자리',
       attDelta: 0,
       midDelta: 0,
       defDelta: 0,
@@ -161,6 +177,13 @@ export function compareWithUserStarter(
     defDelta: target.def - comparePlayer.def,
     staDelta: target.stamina - comparePlayer.stamina,
   };
+}
+
+/** A veteran only 'starts right away' when he beats the man in his spot. */
+export function describeVeteranFa(age: number, verdict: StarterComparison['verdict']): string {
+  return verdict === 'upgrade' || verdict === 'fill'
+    ? `${age}세지만 바로 주전으로 뜁니다. 계약금은 시세의 35~45%, 체력은 아껴 써야 합니다.`
+    : `${age}세 베테랑입니다. 교체와 로테이션으로 쓰기 좋습니다. 계약금은 시세의 35~45%입니다.`;
 }
 
 export function getHeroOvrColor(ovr: number): string {

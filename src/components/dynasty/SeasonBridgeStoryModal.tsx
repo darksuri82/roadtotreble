@@ -601,7 +601,7 @@ export function SeasonBridgeStoryModal({
         ) : (
           <div className="modal-header shrink-0">
             <div className="min-w-0">
-              <h2 className="modal-title modal-title--gold truncate">
+              <h2 className="modal-title modal-title--gold">
                 시즌 {seasonNumber} 결산
               </h2>
               <div className="mt-0.5 truncate pl-2.5 text-[10.5px] font-semibold text-slate-400">
@@ -654,7 +654,7 @@ export function SeasonBridgeStoryModal({
               {/* Clean 3-Metric Season Ribbon */}
               <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-md border border-line bg-canvas text-center tabular-nums">
                 <div className="min-w-0 px-2 py-2.5">
-                  <div className="text-[10px] font-bold text-slate-500 truncate">
+                  <div className="break-keep text-[10px] font-bold text-slate-500">
                     {leagueKoreanName}
                   </div>
                   <div className="mt-0.5 font-display text-lg sm:text-xl font-black text-white leading-none">
@@ -669,10 +669,10 @@ export function SeasonBridgeStoryModal({
                   <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
                     컵 · UCL
                   </div>
-                  <div className="mt-0.5 text-xs sm:text-sm font-black text-amber-200 leading-tight truncate">
+                  <div className="mt-0.5 break-keep text-xs sm:text-sm font-black text-amber-200 leading-tight">
                     컵 {cupResultLabel}
                   </div>
-                  <div className="mt-1 text-[10.5px] font-bold text-sky-300 truncate">
+                  <div className="mt-1 break-keep text-[10.5px] font-bold text-sky-300">
                     UCL {uclResultLabel}
                   </div>
                 </div>
@@ -724,10 +724,10 @@ export function SeasonBridgeStoryModal({
                       >
                         <PixelTrophySvg variant={t.variant} size={28} />
                         <div className="min-w-0">
-                          <div className="text-[11px] font-black text-white truncate">
+                          <div className="break-keep text-[11px] font-black text-white">
                             {t.competitionLabel}
                           </div>
-                          <div className="text-[10px] text-amber-200/85 truncate">
+                          <div className="break-keep text-[10px] text-amber-200/85">
                             {t.recipientName}
                           </div>
                         </div>
@@ -766,7 +766,7 @@ export function SeasonBridgeStoryModal({
                           key={a.playerId}
                           className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1.5 text-xs tabular-nums"
                         >
-                          <span className="min-w-0 font-bold text-white truncate">
+                          <span className="min-w-0 break-keep font-bold text-white">
                             {a.playerName}{' '}
                             <span className="text-[10px] text-slate-400">
                               ({a.position})
@@ -792,7 +792,7 @@ export function SeasonBridgeStoryModal({
                   {topAceSummary ? (
                     <div className="rounded-md bg-raised px-3 py-2 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 text-xs font-black text-white truncate">
+                        <span className="min-w-0 break-keep text-xs font-black text-white">
                           {topAceSummary.name}{' '}
                           <span className="text-[10px] text-slate-400">
                             ({topAceSummary.position})

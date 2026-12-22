@@ -12,7 +12,7 @@ import type {
 } from '../../types/dynasty';
 import { formatDecimal2 } from '../../utils/numberFormat';
 import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { playerFamilyName, squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import {
   PITCH_CARD_CLASS,
@@ -67,7 +67,7 @@ export function getDynastyGrowthLabel(badge: DynastyGrowthBadge): string {
   return GROWTH_BADGE_LABEL[badge] ?? badge;
 }
 
-/** "득점왕 3연패" also reads as three straight losses, so the screen spells the streak out. */
+/** Records saved before v12.91 say "득점왕 3연패", which also reads as three straight losses. */
 export function formatDynastyStreakText(text: string): string {
   return text.replace(/(\d)연패/g, '$1년 연속');
 }
@@ -341,6 +341,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
       </div>
     );
   }
+  const cardName = squadCardNames(bestXI.slots.map((s) => s.record.name));
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -456,7 +457,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
             const statLine = isKeeperOrDef
               ? `${slot.record.apps}경기 ${slot.record.cleanSheets}CS`
               : `${slot.record.goals}골 ${slot.record.assists}도움`;
-            const { displayName, eraTag } = formatPitchCardName(
+            const { eraTag } = formatPitchCardName(
               slot.record.name,
               slot.record.classicEra,
             );
@@ -497,7 +498,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                       </span>
                     )}
                   </PitchCardScore>
-                  <PitchCardName name={displayName} className="font-extrabold text-white" />
+                  <PitchCardName name={slot.record.name} label={cardName(slot.record.name)} className="font-extrabold text-white" />
                   <PitchCardExtraLine>
                     <span className="font-semibold text-slate-300">{statLine}</span>
                   </PitchCardExtraLine>

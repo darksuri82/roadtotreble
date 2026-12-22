@@ -30,6 +30,35 @@ export function cupLeagueRoundOf(
   return triggerRounds[stageNumber - 1] ?? stageNumber;
 }
 
+/**
+ * v12.91.0 match records keep the stage name they were played under, and older saves hold "준결승"·"8강 토너먼트"·
+ * "결승전". Every screen calls the stages 16강·8강·4강·결승, so a stored label is read through this.
+ */
+export function currentStageLabel(label: string): string {
+  return label
+    .replace(/준결승(?:전)?/g, '4강')
+    .replace(/(16강|8강) 토너먼트/g, '$1')
+    .replace(/결승전/g, '결승');
+}
+
+/**
+ * v12.91.0 the name of one played match in a window or card title. League records are "14라운드" whether the match
+ * was watched (its record holds "프리미어리그 14R") or skipped (no label at all); cup, Champions League and one-off
+ * matches keep the name they were played under. `leaguePrefix` is for a window that also opens the other two.
+ */
+export function matchStageTitle(
+  match: { round: number; competition?: 'league' | 'cup' | 'ucl'; competitionLabel?: string },
+  leaguePrefix = '',
+): string {
+  const label = match.competitionLabel;
+  const isLeagueRound =
+    !label ||
+    match.competition === 'league' ||
+    (match.competition === undefined && /\s\d+R$/.test(label) && !/UCL|챔피언스/.test(label));
+  if (isLeagueRound) return `${leaguePrefix ? `${leaguePrefix} ` : ''}${match.round}라운드`;
+  return currentStageLabel(label);
+}
+
 /** Round 16 is both the second semi-final leg and the final; `uclCompleted` tells which one was just played. */
 export function uclStageNameAt(round: number, uclCompleted = false): string {
   if (round <= 8) return `리그 페이즈 ${Math.max(1, round)}R`;

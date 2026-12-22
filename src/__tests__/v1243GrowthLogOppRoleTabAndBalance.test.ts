@@ -28,6 +28,7 @@ import {
   FOCUSED_DEV_BALANCED_PAIR_TIER_MULT,
   FOCUSED_DEV_FULL_RESONANCE_TIER_MULT,
   HOMEGROWN_FOCUSED_DEV_ACCEL_MULT,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
 } from '../engine/awakeningEngine';
 import {
   appendPlayerGrowthLog,
@@ -830,8 +831,9 @@ describe('v12.43.0 release and UI guardrails', () => {
     expect(whatsNewSrc).not.toContain("'v12400'");
     expect(whatsNewSrc).not.toContain("'v12390'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    // homegrown youth keeps "+30%" everywhere it is shown
-    expect(tutorialSrc).toContain('+30%');
+    // homegrown youth keeps "+30%" everywhere it is shown (read off the engine's own number)
+    expect(HOMEGROWN_FOCUSED_DEV_ACCEL_PCT).toBe(30);
+    expect(tutorialSrc).toContain('+{HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}%');
     expect(tutorialSrc).not.toContain('+22%');
   });
 });

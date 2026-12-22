@@ -14,6 +14,7 @@
  * winner of a tie still level after 120' (the shoot-out) is settled from the pitch's score.
  */
 import type {
+  LiveHalftimeHintContext,
   LiveHalftimeState,
   LivePeriodMetrics,
   LivePitchTrace,
@@ -23,6 +24,7 @@ import type {
 } from '../types/league';
 import { restampExtraTimeHalftimeLine, restampScoreLines, sortRecordEvents } from './matchScoreLines';
 import { buildHalftimeTacticalHint } from './tacticEngine';
+import { resolveTwoLegLeader } from './twoLegTieRules';
 import { isLiveResolvedEventType } from './pitchLiveResolve';
 
 /**
@@ -125,8 +127,9 @@ function blendHalfMetric(live: number, engineHalf: number, outcome: LiveHalfOutc
 }
 
 /**
- * The coach's half-time read of this record. v12.91 in a second leg "ahead" and "behind" are the tie's,
- * not the night's: 1-0 up after losing the first leg 0-3 still needs goals.
+ * The coach's half-time read of this record, from the side the state is seen from (`isUserHome`).
+ * v12.91 in a second leg the advice follows the tie, not the night: 1-0 up after losing the first leg 0-3
+ * still needs goals. The zones were read for one side: the other friend's view gets them turned round.
  */
 export function readHalftimeHint(
   halftime: LiveHalftimeState,
@@ -141,18 +144,45 @@ export function readHalftimeHint(
   ) {
     return null;
   }
-  const homeGoals = (halftime.aggHomeBeforeMatch ?? 0) + halftime.homeGoals;
-  const awayGoals = (halftime.aggAwayBeforeMatch ?? 0) + halftime.awayGoals;
+  const { aggHomeBeforeMatch, aggAwayBeforeMatch } = halftime;
+  const secondLeg = aggHomeBeforeMatch !== undefined && aggAwayBeforeMatch !== undefined;
+  const leader = secondLeg
+    ? resolveTwoLegLeader({
+        aggHomeBefore: aggHomeBeforeMatch,
+        aggAwayBefore: aggAwayBeforeMatch,
+        homeGoals: halftime.homeGoals,
+        awayGoals: halftime.awayGoals,
+        awayGoalsRule: halftime.awayGoalsRule,
+      })
+    : null;
+  const read: LiveHalftimeHintContext = halftime.tacticalHintContext ?? {};
+  const { zonesFor, ...context } = read;
+  const turned = zonesFor !== undefined && zonesFor !== (home ? 'home' : 'away');
   return buildHalftimeTacticalHint({
     userTactic: halftime.userTacticAtKickoff,
     oppTactic: home ? halftime.awayTactic : halftime.homeTactic,
     userFormation: halftime.userFormationAtKickoff,
     oppFormation: home ? halftime.awayFormation : halftime.homeFormation,
-    userGoals: home ? homeGoals : awayGoals,
-    oppGoals: home ? awayGoals : homeGoals,
+    userGoals: home ? halftime.homeGoals : halftime.awayGoals,
+    oppGoals: home ? halftime.awayGoals : halftime.homeGoals,
     userXg: home ? halftime.homeXg : halftime.awayXg,
     oppXg: home ? halftime.awayXg : halftime.homeXg,
-    ...halftime.tacticalHintContext,
+    userShots: home ? halftime.homeShots : halftime.awayShots,
+    oppShots: home ? halftime.awayShots : halftime.homeShots,
+    userPossession: home ? halftime.homePossession : 100 - halftime.homePossession,
+    ...(secondLeg
+      ? {
+          firstLeg: {
+            userGoals: home ? aggHomeBeforeMatch : aggAwayBeforeMatch,
+            oppGoals: home ? aggAwayBeforeMatch : aggHomeBeforeMatch,
+            awayGoalEdge: leader === null ? 0 : (leader === 'home') === home ? 1 : -1,
+          },
+        }
+      : {}),
+    ...context,
+    ...(turned
+      ? { weakestZoneLabel: context.strongestZoneLabel, strongestZoneLabel: context.weakestZoneLabel }
+      : {}),
   });
 }
 
@@ -171,17 +201,8 @@ export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHal
   const awayShots = Math.round(blendHalfMetric(m.awayShots, halftime.awayShots, outcome));
   const homeXg = round2(blendHalfMetric(m.homeXg, halftime.homeXg, outcome));
   const awayXg = round2(blendHalfMetric(m.awayXg, halftime.awayXg, outcome));
-  // v12.84.0 the half-time read (and its pick) speaks of the half the pitch played, not the planned one
-  const hint = readHalftimeHint({ ...halftime, homeGoals: goals.home, awayGoals: goals.away, homeXg, awayXg });
-  return {
+  const played: LiveHalftimeState = {
     ...halftime,
-    ...(hint
-      ? {
-          tacticalHint: hint.hint,
-          recommendedTactic: hint.recommendedTactic,
-          recommendedFormation: hint.recommendedFormation,
-        }
-      : {}),
     firstHalfEvents: events,
     homeGoals: goals.home,
     awayGoals: goals.away,
@@ -198,6 +219,15 @@ export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHal
     homeXg,
     awayXg,
     homePossession: Math.round(m.homePossession),
+  };
+  // v12.84.0 the half-time read (and its pick) speaks of the half the pitch played, not the planned one
+  const hint = readHalftimeHint(played);
+  if (!hint) return played;
+  return {
+    ...played,
+    tacticalHint: hint.hint,
+    recommendedTactic: hint.recommendedTactic,
+    recommendedFormation: hint.recommendedFormation,
   };
 }
 

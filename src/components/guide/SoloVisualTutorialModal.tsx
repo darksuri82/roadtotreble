@@ -23,6 +23,12 @@ import {
   FFP_TIER1_MAX_EXCESS_RATIO,
   LEGEND_FLAT_DRAFT_COST_M,
 } from '../../engine/budgetEngine';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 import { MANAGER_TRAITS, PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
@@ -36,6 +42,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { josa } from '../../utils/josa';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { openSystemGuide } from './guideNavigation';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 const TRAIT_COUNT = Object.keys(MANAGER_TRAITS).length;
 const BUILDER_TRAIT_COUNT = Object.values(MANAGER_TRAITS).filter((t) => t.category === 'builder').length;
@@ -262,7 +269,7 @@ function Step3Visual() {
               €{sampleBaseM}M <span className="text-slate-400 font-bold">/ €{DRAFT_BUDGET_CAP_M}M</span>
             </span>
             <span className="rounded border border-sky-400/45 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
-              미리 본 클래식 +€{LEGEND_FLAT_DRAFT_COST_M}M → €{sampleProjectedM}M
+              미리 본 클래식 {formatSignedEuroM(LEGEND_FLAT_DRAFT_COST_M)} → €{sampleProjectedM}M
             </span>
           </div>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
@@ -469,10 +476,10 @@ function Step5Visual() {
           <div className="space-y-1.5">
             <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-extrabold tabular-nums">
               <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
-                ✓ 시너지 4선+
+                ✓ 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선+
               </span>
               <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
-                ✓ OVR ≤84
+                ✓ OVR ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR}
               </span>
               <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
                 ★ 감독 궁합
@@ -480,13 +487,13 @@ function Step5Visual() {
             </div>
             <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 tabular-nums">
               <span>
-                <strong className="text-rose-200">세 가지 다</strong> 30~38경기
+                <strong className="text-rose-200">세 가지 다</strong> {AWAKENING_PACE_MATCHES.full}경기
               </span>
               <span>
-                <strong className="text-sky-200">두 가지</strong> 66~89경기
+                <strong className="text-sky-200">두 가지</strong> {AWAKENING_PACE_MATCHES.pair}경기
               </span>
               <span>
-                <strong className="text-emerald-300">유스</strong> +30%
+                <strong className="text-emerald-300">유스</strong> +{HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}%
               </span>
             </div>
           </div>
@@ -623,7 +630,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '스몰, 중위권, 빅클럽 중 하나로 시작',
     bullets: [
       '체급마다 드래프트 예산, 스폰서, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
-      '[핸드폰]으로 홍보팀, 주장, 선수, 수석코치, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
+      '[핸드폰]으로 홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
       '핸드폰의 [구단 업무]에서 이적 자금을 더 법니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다.',
     ],
     visual: <ClubTierVisual />,
@@ -783,7 +790,7 @@ export function SoloVisualTutorialModal({
         {/* Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h2 className="modal-title truncate text-[13px] sm:text-[15px]">
+            <h2 className="modal-title text-[13px] sm:text-[15px]">
               <span className="hidden sm:inline">Road To Treble </span>입문 튜토리얼
             </h2>
             <span className="hud-chip font-mono shrink-0 border-emerald-500/40 bg-emerald-500/15 text-emerald-300">

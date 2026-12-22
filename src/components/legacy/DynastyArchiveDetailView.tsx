@@ -637,7 +637,7 @@ export function DynastyArchiveDetailView({
                 </div>
                 <div className="flex items-center justify-between text-[10.5px] text-slate-400">
                   <span>
-                    OVR {sn.teamAvgOvr.toFixed(1)} · 각성 {sn.awakenedCountThisSeason}명
+                    선발 OVR {sn.teamAvgOvr.toFixed(1)} · 각성 {sn.awakenedCountThisSeason}명
                   </span>
                   <span className="text-emerald-300 font-bold whitespace-nowrap">명단 보기 →</span>
                 </div>
@@ -803,7 +803,7 @@ export function DynastyArchiveDetailView({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
-                  <span>평균 OVR {activeSnap.teamAvgOvr.toFixed(1)}</span>
+                  <span>선발 OVR {activeSnap.teamAvgOvr.toFixed(1)}</span>
                   <span>·</span>
                   <span>케미 {activeSnap.chemistry}</span>
                   {activeSnap.awakenedCountThisSeason > 0 && (

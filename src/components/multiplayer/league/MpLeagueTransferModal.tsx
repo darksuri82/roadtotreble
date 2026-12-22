@@ -90,7 +90,7 @@ import {
   PitchCardTags,
 } from '../../common/PitchCard';
 import { pitchCardPoint, pitchMinHeightClass } from '../../../utils/pitchCardLayout';
-import { playerFamilyName } from '../../../utils/playerShortName';
+import { squadCardNames } from '../../../utils/playerShortName';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
 import { PlayerNameButton } from '../../common/PlayerNameButton';
 import { TradeSwapPreviewCard } from '../../transfer/TradeSwapPreviewCard';
@@ -817,6 +817,13 @@ export function MpLeagueTransferModal({
       : userRosterEntries.filter((e) => e.player.position === posFilter);
   }, [userRosterEntries, posFilter]);
 
+  const myCardName = squadCardNames([...myStarters, ...myBench].map((p) => p?.name));
+  /** The partner's squad, with my players on its pitch while the swap preview shows them there. */
+  const partnerCardName = squadCardNames([
+    ...(activeClubOffer?.squad ?? []).map((t) => t.player.name),
+    ...(isMirrorSwapPreviewActive ? [...swapPairByAiId.values()].map((pair) => pair.outPlayer.name) : []),
+  ]);
+
   return (
     <div
       id="mp-league-transfer-modal"
@@ -1066,7 +1073,7 @@ export function MpLeagueTransferModal({
                                 : t.shortName
                             }
                             onClick={() => saveTacticSquad({ tactic: t.id })}
-                            className={`rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-45 transition-colors ${
+                            className={`relative rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-45 transition-colors ${
                               myTactic === t.id
                                 ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                                 : isMgrPreferred
@@ -1075,7 +1082,7 @@ export function MpLeagueTransferModal({
                             }`}
                           >
                             {isMgrPreferred && (
-                              <span className="text-amber-300 mr-0.5">★</span>
+                              <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
                             )}
                             {t.shortName}
                           </button>
@@ -1287,7 +1294,7 @@ export function MpLeagueTransferModal({
                                   )}
                                   {offer.isBlockbusterBargain && (
                                     <span className="whitespace-nowrap rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
-                                      급매 -35%
+                                      할인 매물 -35%
                                     </span>
                                   )}
                                 </div>
@@ -1339,7 +1346,7 @@ export function MpLeagueTransferModal({
                                       />
                                       <PlayerNameButton
                                         onClick={() => setInspectedPlayer(p)}
-                                        className="truncate text-xs font-extrabold text-white"
+                                        className="text-xs font-extrabold text-white"
                                       >
                                         {p.name}
                                       </PlayerNameButton>
@@ -1390,7 +1397,7 @@ export function MpLeagueTransferModal({
                                       />
                                       <PlayerNameButton
                                         onClick={() => setInspectedPlayer(p)}
-                                        className="truncate text-xs font-extrabold text-white"
+                                        className="text-xs font-extrabold text-white"
                                       >
                                         {p.name}
                                       </PlayerNameButton>
@@ -1682,7 +1689,7 @@ export function MpLeagueTransferModal({
                                 />
                                 <PlayerNameButton
                                   onClick={() => setInspectedPlayer(p)}
-                                  className="truncate font-bold text-white"
+                                  className="font-bold text-white"
                                 >
                                   {p.name}
                                 </PlayerNameButton>
@@ -1696,7 +1703,7 @@ export function MpLeagueTransferModal({
                                 )}
                                 {val?.isShockBargain && (
                                   <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[10px] font-black text-rose-200 shrink-0">
-                                    급매 -35%
+                                    할인 매물 -35%
                                   </span>
                                 )}
                               </div>
@@ -1730,7 +1737,7 @@ export function MpLeagueTransferModal({
                               </span>
                               <PlayerNameButton
                                 onClick={() => setInspectedPlayer(fp)}
-                                className="truncate font-bold text-sky-100"
+                                className="font-bold text-sky-100"
                               >
                                 {fp.name}
                               </PlayerNameButton>
@@ -1800,7 +1807,7 @@ export function MpLeagueTransferModal({
                                 />
                                 <PlayerNameButton
                                   onClick={() => setInspectedPlayer(p)}
-                                  className="truncate font-bold text-white"
+                                  className="font-bold text-white"
                                 >
                                   {p.name}
                                 </PlayerNameButton>
@@ -1941,7 +1948,7 @@ export function MpLeagueTransferModal({
                                       </span>
                                     </div>
                                     <div className="pt-1 border-t border-line text-[10px] text-slate-400">
-                                      상대가 필요한 포지션(최우선 +32% / 필요 +18%), 여러 명 묶음(100/78/60%), 급매(-35%)를 계산에 넣었습니다
+                                      상대가 필요한 포지션(최우선 +32% / 필요 +18%), 여러 명 묶음(100/78/60%), 할인 매물(-35%)을 계산에 넣었습니다
                                     </div>
                                   </div>
                                 </InfoHelpButton>
@@ -2148,10 +2155,10 @@ export function MpLeagueTransferModal({
                                 </span>
                               ) : mirroredPair ? (
                                 <span className={`${PITCH_TAG_CLASS} bg-rose-500 text-white`}>
-                                  ↔{playerFamilyName(origP.name)}
+                                  ↔{partnerCardName(origP.name)}
                                 </span>
                               ) : isBargain ? (
-                                <span className={`${PITCH_TAG_CLASS} bg-rose-500 text-white`}>급매 -35%</span>
+                                <span className={`${PITCH_TAG_CLASS} bg-rose-500 text-white`}>할인 -35%</span>
                               ) : null}
                             </PitchCardTags>
                             <div className={`${PITCH_CARD_CLASS} ${
@@ -2178,7 +2185,7 @@ export function MpLeagueTransferModal({
                                   {slot.label}
                                 </span>
                               </PitchCardScore>
-                              <PitchCardName name={p.name} />
+                              <PitchCardName name={p.name} label={partnerCardName(p.name)} />
                               <span className={`h-[13px] text-[11px] tabular-nums leading-[13px] ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
                                 {isNfs ? '판매 불가' : `가치 ${Math.round(tpVal.effectiveTp)}`}
                               </span>
@@ -2268,7 +2275,7 @@ export function MpLeagueTransferModal({
                               {isNfs
                                 ? origP.position
                                 : mirroredPair
-                                  ? `↔${playerFamilyName(origP.name)}`
+                                  ? `↔${partnerCardName(origP.name)}`
                                   : origP.position}
                             </div>
                             <div className="inline-flex items-center justify-center gap-0.5 font-display text-xs font-bold text-white tabular-nums">
@@ -2280,7 +2287,7 @@ export function MpLeagueTransferModal({
                                 )}
                               {p.ovr}
                             </div>
-                            <PitchCardName name={p.name} />
+                            <PitchCardName name={p.name} label={partnerCardName(p.name)} />
                             <div className={`text-[11px] tabular-nums ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
                               {isNfs ? '판매 불가' : `가치 ${Math.round(tpVal.effectiveTp)}`}
                             </div>
@@ -2368,7 +2375,7 @@ export function MpLeagueTransferModal({
                               return (
                                 <div className="flex items-center justify-center gap-0.5 text-emerald-300/95 font-bold truncate max-w-full">
                                   <span>
-                                    ↔{playerFamilyName(swapped.outPlayer.name)}
+                                    ↔{myCardName(swapped.outPlayer.name)}
                                   </span>
                                 </div>
                               );
@@ -2531,7 +2538,7 @@ export function MpLeagueTransferModal({
                                 )}
                                 {mirroredPair && (
                                   <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/45 px-1 py-px text-[10px] font-black text-rose-200 shrink-0">
-                                    ↔ {playerFamilyName(origP.name)}
+                                    ↔ {partnerCardName(origP.name)}
                                   </span>
                                 )}
                                 {!mirroredPair &&
@@ -2542,7 +2549,7 @@ export function MpLeagueTransferModal({
                                   )}
                                 {!mirroredPair && !isNfs && isBargain && (
                                   <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[10px] font-black text-rose-200 shrink-0">
-                                    급매 -35%
+                                    할인 매물 -35%
                                   </span>
                                 )}
                               </div>
@@ -2632,7 +2639,7 @@ export function MpLeagueTransferModal({
                               </span>
                               {mirroredUserPair && (
                                 <span className="whitespace-nowrap rounded bg-emerald-500/25 border border-emerald-400/45 px-1 py-px text-[10px] font-black text-emerald-200">
-                                  ↔ {playerFamilyName(origP.name)}
+                                  ↔ {partnerCardName(origP.name)}
                                 </span>
                               )}
                               {renderMyManagerFitBadge(

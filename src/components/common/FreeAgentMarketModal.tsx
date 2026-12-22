@@ -204,7 +204,7 @@ export function FreeAgentMarketModal({
   const recentlyReleasedListings = useMemo(
     () =>
       filteredListings.filter(
-        (item) => !item.isDramaShock && item.isRecentlyReleased,
+        (item) => !item.isDramaShock && item.isFreshRelease,
       ),
     [filteredListings],
   );
@@ -212,7 +212,7 @@ export function FreeAgentMarketModal({
   const regularFaListings = useMemo(
     () =>
       filteredListings.filter(
-        (item) => !item.isDramaShock && !item.isRecentlyReleased,
+        (item) => !item.isDramaShock && !item.isFreshRelease,
       ),
     [filteredListings],
   );
@@ -514,7 +514,7 @@ export function FreeAgentMarketModal({
       player,
       signingBonusM,
       isEmergencyFree,
-      isRecentlyReleased,
+      isFreshRelease,
       isRareVeteran,
       isDramaShock,
       dramaOriginClubName,
@@ -541,7 +541,7 @@ export function FreeAgentMarketModal({
             ? 'border-emerald-400/55 bg-hover'
             : isDramaShock
               ? 'border-rose-400/45 bg-raised hover:border-amber-300/60'
-              : isRecentlyReleased
+              : isFreshRelease
                 ? 'border-amber-400/30 bg-raised hover:border-amber-300/50'
                 : 'border-line bg-raised hover:border-line-strong hover:bg-hover'
         }`}
@@ -555,7 +555,7 @@ export function FreeAgentMarketModal({
                   라커룸 불화 · 계약 해지
                 </span>
               )}
-              {!isDramaShock && isRecentlyReleased && (
+              {!isDramaShock && isFreshRelease && (
                 <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                   최근 방출
                 </span>
@@ -583,7 +583,7 @@ export function FreeAgentMarketModal({
                 nationality={player.nationality}
                 size="xs"
               />
-              <span className="text-xs sm:text-[13px] font-black text-white truncate">
+              <span className="min-w-0 break-keep text-xs sm:text-[13px] font-black text-white">
                 {player.name}
               </span>
               {managerFitBonus > 0 && (
@@ -637,7 +637,9 @@ export function FreeAgentMarketModal({
                   ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
                   : comparison.verdict === 'even'
                     ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
-                    : 'border-line bg-white/[0.02] text-slate-500'
+                    : comparison.verdict === 'fill'
+                      ? 'border-amber-400/30 bg-amber-500/[0.10] text-amber-200'
+                      : 'border-line bg-white/[0.02] text-slate-500'
               }`}
             >
               {formatComparisonChip(comparison)}
@@ -676,7 +678,7 @@ export function FreeAgentMarketModal({
       player,
       signingBonusM,
       isEmergencyFree,
-      isRecentlyReleased,
+      isFreshRelease,
       isRareVeteran,
       isDramaShock,
       dramaOriginClubName,
@@ -752,7 +754,7 @@ export function FreeAgentMarketModal({
             >
               {sq.mainPositions[0] ?? sq.position}
             </span>
-            <span className="text-[11.5px] font-bold truncate">
+            <span className="min-w-0 break-keep text-[11.5px] font-bold">
               {sq.name}
             </span>
             {sq.isHomegrownYouth && (
@@ -811,7 +813,7 @@ export function FreeAgentMarketModal({
               <button
                 type="button"
                 onClick={() => setInspectedPlayer(player)}
-                className="tap-pad text-[13px] font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+                className="tap-pad min-w-0 break-keep text-[13px] font-black text-white hover:underline underline-offset-2 cursor-pointer text-left"
               >
                 {player.name}
               </button>
@@ -825,14 +827,14 @@ export function FreeAgentMarketModal({
               )}
             </div>
 
-            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums truncate">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-400 tabular-nums">
               {isDramaShock ? (
                 <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/45 bg-rose-500/[0.15] px-1 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
                   라커룸 불화 · 계약 해지
                   {remainingDramaRounds !== null ? ` · ${remainingDramaRounds}R 남음` : ''}
                 </span>
-              ) : isRecentlyReleased ? (
+              ) : isFreshRelease ? (
                 <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   최근 방출
                 </span>
@@ -992,7 +994,7 @@ export function FreeAgentMarketModal({
               )}
             </div>
             <div className="whitespace-nowrap text-slate-400">
-              예산{' '}
+              자금{' '}
               <span
                 className={`font-extrabold ${
                   canAfford ? 'text-emerald-300' : 'text-rose-300'
@@ -1050,7 +1052,7 @@ export function FreeAgentMarketModal({
                     >
                       {selectedReleaseEntry.isStarter ? '선발' : '벤치'}
                     </span>
-                    <span className="text-[11.5px] font-extrabold text-white truncate">
+                    <span className="min-w-0 break-keep text-[11.5px] font-extrabold leading-tight text-white">
                       {selectedReleaseEntry.player.name}
                     </span>
                     <span
@@ -1226,7 +1228,7 @@ export function FreeAgentMarketModal({
         <div className="shrink-0 border-b border-line bg-panel">
           <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 id="always-fa-modal-title" className="modal-title truncate whitespace-nowrap">
+              <h2 id="always-fa-modal-title" className="modal-title">
                 자유계약(FA) 시장
               </h2>
 
@@ -1244,7 +1246,7 @@ export function FreeAgentMarketModal({
                 </div>
 
                 <div className="flex items-center gap-1.5 px-2.5 whitespace-nowrap">
-                  <span className="text-slate-500 font-semibold">예산</span>
+                  <span className="text-slate-500 font-semibold">자금</span>
                   <span className="font-extrabold text-white">€{cashM}M</span>
                   {activeListing && remainingSignings > 0 && (
                     <span
@@ -1312,7 +1314,7 @@ export function FreeAgentMarketModal({
             </div>
 
             <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
-              <span className="text-slate-500 font-semibold">예산</span>
+              <span className="text-slate-500 font-semibold">자금</span>
               <span className="font-extrabold text-white">€{cashM}M</span>
               {activeListing && remainingSignings > 0 && (
                 <span
@@ -1390,7 +1392,7 @@ export function FreeAgentMarketModal({
                     : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
                 }`}
               >
-                예산 안
+                내 자금으로 가능
               </button>
               <button
                 type="button"
@@ -1462,7 +1464,7 @@ export function FreeAgentMarketModal({
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
                       <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                      라커룸 불화 · 계약 해지 ({dramaShockListings.length})
+                      라커룸 불화 · 계약 해지{'\u00A0'}({dramaShockListings.length})
                     </h3>
                     <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
                       몇 라운드 뒤 시장을 떠납니다
@@ -1480,9 +1482,6 @@ export function FreeAgentMarketModal({
                     <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
                       최근 방출 ({recentlyReleasedListings.length})
                     </h3>
-                    <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
-                      방금 시장에 나온 선수
-                    </span>
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     {recentlyReleasedListings.map((item) =>

@@ -64,7 +64,8 @@ import {
   clampMorale,
   commitAiClubPostMatchConditions,
   createDefaultManagerEventsState,
-  isPlayerUnavailable,
+  coverUnavailableStarters,
+  listMatchFitPlayers,
   prepareAiClubLineupForMatch,
   updateSquadConditionsAfterMatch,
 } from './conditionEngine';
@@ -90,7 +91,6 @@ import {
   advanceOtherLeaguesToProgress,
   createOtherLeaguesState,
 } from './otherLeaguesEngine';
-import { evaluatePositionFit } from './positionEngine';
 import { generateDoubleRoundRobin } from './scheduleEngine';
 import {
   createInitialStaffCoachState,
@@ -181,42 +181,17 @@ function buildExcludeIds(
   return new Set<string>([...allHumanPlayerIds(squads), ...state.departedIds]);
 }
 
-/** Swaps an unavailable (injured-out) starter with the best fit bench player for this match only. */
+/**
+ * Swaps an unavailable (injured-out) starter with the best fit bench player for this match only
+ * (v12.91: the same pick as the solo season, the synced friend match and the injury window).
+ */
 export function resolveAvailableLineup(
   squad: MpSquadInput,
   conditions: PlayerConditionMap,
 ): { starters: Player[]; bench: Player[] } {
-  const starters = [...squad.starters];
-  const bench = [...squad.bench];
-  const formCfg = FORMATIONS[squad.formation] ?? FORMATIONS['4-3-3'];
-  for (let i = 0; i < starters.length; i += 1) {
-    const starter = starters[i];
-    if (!starter || !isPlayerUnavailable(conditions[starter.id])) continue;
-    const slotDef = formCfg.slots[i];
-    const targetSub = slotDef?.subPosition ?? (starter.position === 'GK' ? 'GK' : 'CM');
-    const targetIsGk = targetSub === 'GK';
-    let bestIdx = -1;
-    let bestScore = -Infinity;
-    bench.forEach((b, bIdx) => {
-      if (!b || isPlayerUnavailable(conditions[b.id])) return;
-      const candidateIsGk = b.position === 'GK';
-      if (targetIsGk !== candidateIsGk) return;
-      const fit = evaluatePositionFit(b, targetSub, squad.managerTraitId);
-      const score =
-        fit.effectiveOvr * 10 +
-        (fit.fit === 'main' ? 80 : fit.fit === 'secondary' ? 40 : fit.fit === 'out_of_pos' ? 10 : -100);
-      if (score > bestScore) {
-        bestScore = score;
-        bestIdx = bIdx;
-      }
-    });
-    if (bestIdx !== -1) {
-      const replacement = bench[bestIdx];
-      bench[bestIdx] = starter;
-      starters[i] = replacement;
-    }
-  }
-  return { starters, bench };
+  const lineup = coverUnavailableStarters({ ...squad, conditionMap: conditions });
+  // (a multiplayer squad has no empty places)
+  return { starters: lineup.starters as Player[], bench: lineup.bench as Player[] };
 }
 
 export interface MpHumanMatchSetup {
@@ -276,7 +251,11 @@ export function buildHumanMatchSetup(params: {
   const hydratedSquad = hydrateMpSquadWithAwakenings(squad, humanSeason?.awakenedPlayers);
   const lineup = resolveAvailableLineup(hydratedSquad, conditions);
   const effStarters = applyConditionToPlayers(lineup.starters, conditions, teamMorale);
-  const effBench = applyConditionToPlayers(lineup.bench, conditions, teamMorale);
+  const effBench = applyConditionToPlayers(
+    listMatchFitPlayers(lineup.bench, conditions),
+    conditions,
+    teamMorale,
+  );
   const staffCoachId = humanSeason?.staffCoach?.hiredCoachId ?? null;
   const ffpChemPenalty = humanSeason?.budget?.chemPenalty ?? 0;
   const adaptationMatches = humanSeason?.playerAdaptationMatches;
@@ -609,7 +588,10 @@ function applyPostHumanMatch(params: {
   isH2H: boolean;
   rng: () => number;
 }): MpHumanSeasonState {
-  const { state, conditions, human, setup, squad, result, competition, round, rng } = params;
+  const { state, conditions, human, setup, squad, competition, round, rng } = params;
+  // the shared match engine knows neither the competition nor its stage: name both once, so a press
+  // question after a cup semi-final does not call it "리그 3R" (3 is the cup stage number)
+  const result: MatchResult = { ...params.result, competition, competitionLabel: params.label };
   const prev = state.perHuman[human.clubId] ?? emptyHumanSeason();
   const clubId = human.clubId;
   const isHome = result.homeTeamId === clubId;
@@ -3224,6 +3206,7 @@ function tieFixture(
         round: 16,
         homeTeamId: tie.teamAId,
         awayTeamId: tie.teamBId,
+        neutralVenue: true,
         played: false,
       },
     };

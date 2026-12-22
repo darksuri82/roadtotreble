@@ -23,6 +23,7 @@ import {
   AWAKENING_FULL_SYNERGY_MIN_LINES,
   AWAKENING_MAX_GAIN,
   AWAKENING_MIN_GAIN,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
 } from '../../../engine/awakeningEngine';
 import { DEFAULT_ROULETTE_LEGEND_RATE } from '../../../engine/draftEngine';
 import {
@@ -830,7 +831,7 @@ export function MpLeagueDraftBoard({
               guideTab="squad"
               guideSection="guide-squad-awakening"
               items={[
-                `현역 선수만 각성합니다. OVR 84 이하 선수가 잘 되고, 한 번 되면 +${AWAKENING_MIN_GAIN}~+${AWAKENING_MAX_GAIN} 오른 채로 남습니다.`,
+                `현역 선수만 각성합니다. OVR ${FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 선수가 잘 되고, 한 번 되면 +${AWAKENING_MIN_GAIN}~+${AWAKENING_MAX_GAIN} 오른 채로 남습니다.`,
                 `주포지션에 세우고 인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+, 감독 궁합까지 맞으면 빨리 자랍니다. 사기와 체력도 챙기세요.`,
                 '후보를 누르면 그 자리에 세웠을 때의 연결선과 육성 배지가 보입니다.',
               ]}

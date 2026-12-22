@@ -38,6 +38,7 @@ import type { Player } from '../../types/player';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { PriceTalkPanel } from './PriceTalkPanel';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 export type ClubDeskTab = 'sponsor' | 'friendly' | 'youth' | 'ledger';
 
@@ -69,10 +70,6 @@ function getUpcomingMatches(season: SeasonState, count: number): UpcomingMatch[]
         rank: season.currentRound > 0 ? season.standings.findIndex((r) => r.teamId === oppId) + 1 : 0,
       };
     });
-}
-
-export function formatSignedM(value: number): string {
-  return `${value > 0 ? '+' : value < 0 ? '-' : ''}€${Math.abs(value)}M`;
 }
 
 function formatPace(goal: SponsorGoal, matches: number, form: ClubFormEstimate): string {
@@ -109,10 +106,10 @@ function UpcomingStrip({ matches }: { matches: UpcomingMatch[] }) {
 }
 
 function TermsGrid({ terms, base }: { terms: SponsorTerms; base?: SponsorTerms }) {
-  const cells: { label: string; now: number; was: number; cls: string; sign: string }[] = [
-    { label: '선급금', now: terms.advanceM, was: base?.advanceM ?? terms.advanceM, cls: 'text-emerald-300', sign: '+' },
-    { label: '성과 보너스', now: terms.bonusM, was: base?.bonusM ?? terms.bonusM, cls: 'text-emerald-300', sign: '+' },
-    { label: '최대 위약금', now: terms.penaltyM, was: base?.penaltyM ?? terms.penaltyM, cls: 'text-rose-300', sign: '-' },
+  const cells: { label: string; now: number; was: number; cls: string; gain: boolean }[] = [
+    { label: '선급금', now: terms.advanceM, was: base?.advanceM ?? terms.advanceM, cls: 'text-emerald-300', gain: true },
+    { label: '성과 보너스', now: terms.bonusM, was: base?.bonusM ?? terms.bonusM, cls: 'text-emerald-300', gain: true },
+    { label: '최대 위약금', now: terms.penaltyM, was: base?.penaltyM ?? terms.penaltyM, cls: 'text-rose-300', gain: false },
   ];
   return (
     <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
@@ -120,7 +117,7 @@ function TermsGrid({ terms, base }: { terms: SponsorTerms; base?: SponsorTerms }
         <div key={c.label} className="rounded-md bg-canvas px-1 py-1.5">
           <div className="text-[10px] text-slate-400 whitespace-nowrap">{c.label}</div>
           <div className={`text-sm font-black ${c.now > 0 ? c.cls : 'text-slate-500'}`}>
-            {c.now > 0 ? `${c.sign}€${c.now}M` : '없음'}
+            {c.now > 0 ? formatSignedEuroM(c.gain ? c.now : -c.now) : '없음'}
           </div>
           {c.now !== c.was && <div className="text-[10px] text-slate-500 line-through">€{c.was}M</div>}
         </div>
@@ -277,8 +274,8 @@ export function ActiveDealCard({ deal, season }: { deal: SponsorDeal; season: Se
             </div>
           )}
           <div className="flex justify-between text-[11px] tabular-nums">
-            <span className="text-emerald-300">달성 +€{deal.terms.bonusM}M</span>
-            <span className="text-rose-300">미달 최대 -€{deal.terms.penaltyM}M</span>
+            <span className="text-emerald-300">달성 {formatSignedEuroM(deal.terms.bonusM)}</span>
+            <span className="text-rose-300">미달 최대 {formatSignedEuroM(-deal.terms.penaltyM)}</span>
           </div>
         </>
       ) : (
@@ -440,9 +437,9 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
                     }`}
                   >
                     {d.status === 'met'
-                      ? `달성 +€${d.settledCashM}M`
+                      ? `달성 ${formatSignedEuroM(d.settledCashM ?? 0)}`
                       : d.status === 'missed'
-                        ? `미달 -€${Math.abs(d.settledCashM ?? 0)}M`
+                        ? `미달 ${formatSignedEuroM(d.settledCashM ?? 0)}`
                         : '기간 종료'}
                   </span>
                 </div>
@@ -478,7 +475,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
                   onClick={() => runClubBusiness({ kind: 'friendly', lineup: plan.id })}
                   className="btn-ghost min-h-10 shrink-0 border-emerald-500/50 px-3 text-xs text-emerald-300 hover:bg-emerald-500/10 tabular-nums whitespace-nowrap"
                 >
-                  +€{computeFriendlyCashM(biz, tierId, plan.id)}M 개최
+                  {formatSignedEuroM(computeFriendlyCashM(biz, tierId, plan.id))} 개최
                 </button>
               </div>
             ))}
@@ -618,7 +615,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
                 >
                   <span className="flex w-full items-center justify-between text-xs font-extrabold text-white">
                     {r.label}
-                    <span className="text-[11px] font-bold text-rose-300 tabular-nums">-€{r.tripCostM}M</span>
+                    <span className="text-[11px] font-bold text-rose-300 tabular-nums">{formatSignedEuroM(-r.tripCostM)}</span>
                   </span>
                   {academyFull && askedRegion === r.id ? (
                     <span className="text-[11px] font-bold text-amber-200 break-keep">
@@ -640,14 +637,14 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
           <div key={label} className="flex justify-between text-slate-300">
             <span>{label}</span>
             <span className={value > 0 ? 'text-emerald-300' : value < 0 ? 'text-rose-300' : 'text-slate-500'}>
-              {formatSignedM(value)}
+              {formatSignedEuroM(value)}
             </span>
           </div>
         ))}
         <div className="flex justify-between border-t border-line pt-1 font-extrabold text-white">
           <span>이번 시즌 구단 업무 수지</span>
           <span className={net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
-            {formatSignedM(net)}
+            {formatSignedEuroM(net)}
           </span>
         </div>
       </section>

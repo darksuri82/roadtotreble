@@ -208,7 +208,7 @@ export function WhatsNewModal({
         {/* Header */}
         <div className="modal-header sm:px-5">
           <div className="min-w-0">
-            <h2 id="whats-new-modal-title" className="modal-title truncate">
+            <h2 id="whats-new-modal-title" className="modal-title">
               업데이트 주요 안내
             </h2>
             <p
@@ -362,6 +362,12 @@ export function WhatsNewModal({
                   title: '바로잡은 문제',
                   body: (
                     <>
+                      <p>
+                        • 결장 중인 선수가 경기에 뛰던 문제를 고쳤습니다. 선발에 두면 그 경기만 벤치 선수가 대신 나섭니다.
+                      </p>
+                      <p>
+                        • 컵과 챔피언스리그 결승을 <strong className="text-emerald-300">중립 구장</strong>으로 계산합니다.
+                      </p>
                       <p>
                         • 연속 스킵 중 팝업이 뜨면 화면이 멈추던 문제를 고쳤습니다.
                       </p>

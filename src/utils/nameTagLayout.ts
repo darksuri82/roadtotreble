@@ -34,12 +34,13 @@ function hits(a: TagRect, b: TagRect): boolean {
 /**
  * Keeps name tags readable: earlier tags keep their place, a later one moves up or down to its next free
  * place, and only a tag with no place left is hidden (`null`). `solid` boxes (buttons) are never covered;
- * `faces` are left free as long as a place without one exists.
+ * `faces` are left free as long as a place without one exists, and so are whole `bodies` after that.
  */
 export function placeNameTags(
   tags: readonly NameTagInput[],
   solid: readonly TagRect[] = [],
   faces: readonly TagRect[] = [],
+  bodies: readonly TagRect[] = [],
 ): Map<string, number | null> {
   const placed: TagRect[] = [...solid];
   const out = new Map<string, number | null>();
@@ -51,8 +52,8 @@ export function placeNameTags(
       bottom: tag.top + offset + NAME_TAG_HEIGHT,
     });
     const free = tag.offsets.filter((o) => !placed.some((b) => hits(rectAt(o), b)));
-    const best =
-      free.find((o) => !faces.some((f) => f !== tag.ownFace && hits(rectAt(o), f))) ?? free[0] ?? null;
+    const offFaces = free.filter((o) => !faces.some((f) => f !== tag.ownFace && hits(rectAt(o), f)));
+    const best = offFaces.find((o) => !bodies.some((b) => hits(rectAt(o), b))) ?? offFaces[0] ?? free[0] ?? null;
     out.set(tag.id, best);
     if (best !== null) placed.push(rectAt(best));
   }

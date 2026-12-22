@@ -16,6 +16,14 @@ import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_MAX_GAIN,
+  AWAKENING_MIN_GAIN,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
 import {
@@ -413,11 +421,20 @@ export function AcademyPanel({
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="flex items-center gap-1 font-black text-violet-200">
                       <Flame className="w-3 h-3 text-orange-400 shrink-0" />
-                      훈련장에서는 일반 선수보다 30% 빠릅니다
+                      훈련장에서는 일반 선수보다 {HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}% 빠릅니다
                     </div>
                     <p className="mt-0.5 text-slate-300">
-                      조건 셋은 <strong className="text-white">주포지션 · 시너지 4선 이상 · ★ 감독 궁합</strong>입니다. 65분 이상 뛰면서 다 맞추면 약{' '}
-                      <strong className="text-orange-300">24~31경기</strong>, 둘이면 47~65경기 만에 각성합니다(OVR <strong className="text-orange-300">+2~+10</strong>).
+                      조건 셋은{' '}
+                      <strong className="text-white">
+                        시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상 · OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 · ★ 감독 궁합
+                      </strong>
+                      입니다. 제자리 선발로 65분 이상 뛰면서 다 맞추면 ⚡꿈틀까지 약{' '}
+                      <strong className="text-orange-300">{AWAKENING_PACE_MATCHES.homegrownFull}경기</strong>, 둘이면{' '}
+                      {AWAKENING_PACE_MATCHES.homegrownPair}경기입니다. 각성하면 OVR이{' '}
+                      <strong className="text-orange-300">
+                        +{AWAKENING_MIN_GAIN}~+{AWAKENING_MAX_GAIN}
+                      </strong>{' '}
+                      오릅니다.
                     </p>
                   </div>
 

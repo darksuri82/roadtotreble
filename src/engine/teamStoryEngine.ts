@@ -29,8 +29,8 @@ import type {
   TeamStoryHighlight,
 } from '../types/legacy';
 import { formatPlayerRecordName } from '../types/player';
-import type { Player } from '../types/player';
-import type { UclTournamentState } from '../types/ucl';
+import type { Player, SubPosition } from '../types/player';
+import type { UclKnockoutTie, UclTournamentState } from '../types/ucl';
 import { USER_CLUB_ID } from './matchEngine';
 import { getAllMatchEvents } from './matchEventList';
 import { STAFF_COACHES } from './staffCoachEngine';
@@ -39,7 +39,7 @@ import { TACTICS } from './tacticEngine';
 import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
-import { cupLeagueRoundOf, cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
+import { cupLeagueRoundOf, cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
 
 // =============================================================================
 // Korean Josa (조사) & Deterministic Prose Helpers
@@ -1207,7 +1207,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
             [
               `${formationText} ${josa(tacticInfo.phrase, '으로/로')} 한 시즌을 치렀다.${goalsNote}`,
               `${josa(mgrLead, '을/를')} 들고 나온 시즌이었다.${goalsNote}`,
-              `${formationText} 대형으로 시즌을 마쳤다.${goalsNote}`,
+              `주로 ${josa(formationText, '으로/로')} 나섰다.${goalsNote}`,
             ],
             `${seed}:s1:plain`,
           )
@@ -1353,7 +1353,8 @@ function formatGoalScorerList(match: MatchResult, teamId: string): string[] {
   const events = getAllMatchEvents(match).filter(
     (ev) => ev.type === 'goal' && ev.teamId === teamId && ev.scorerName,
   );
-  return events.map((ev) => `${ev.scorerName} ${ev.minute}'`);
+  // "르죈 (자책골) 9'" inside a scorer list reads as our own man; the list says whose mistake it was
+  return events.map((ev) => `${ev.isOwnGoal ? '상대 자책골' : ev.scorerName} ${ev.minute}'`);
 }
 
 /**
@@ -1623,9 +1624,15 @@ function buildCrisisFollowUpClause(
             `다음 ${afterMatches.length}경기를 ${josa(unbeaten, '으로/로')} 버텼다.${catalystNote}`,
           ]
         : [
-            `그러나 다음 ${afterMatches.length}경기에서 ${wins}승을 거두며 흐름을 되돌렸다.${catalystNote}`,
-            `그래도 팀은 버텼다. 이후 ${afterMatches.length}경기에서 ${wins}번 이겼다.${catalystNote}`,
-            `팀은 다시 섰고, 다음 ${afterMatches.length}경기 중 ${wins}경기를 잡았다.${catalystNote}`,
+            wins === afterMatches.length
+              ? `그러나 다음 ${wins}경기를 모두 이기며 흐름을 되돌렸다.${catalystNote}`
+              : `그러나 다음 ${afterMatches.length}경기에서 ${wins}승을 거두며 흐름을 되돌렸다.${catalystNote}`,
+            wins === afterMatches.length
+              ? `그래도 팀은 버텼다. 이후 ${wins}경기를 모두 이겼다.${catalystNote}`
+              : `그래도 팀은 버텼다. 이후 ${afterMatches.length}경기에서 ${wins}번 이겼다.${catalystNote}`,
+            wins === afterMatches.length
+              ? `팀은 다시 섰고, 다음 ${wins}경기를 모두 잡았다.${catalystNote}`
+              : `팀은 다시 섰고, 다음 ${afterMatches.length}경기 중 ${wins}경기를 잡았다.${catalystNote}`,
           ],
       `${seed}:rebound`,
       ctx.usedClauses,
@@ -1642,7 +1649,7 @@ function buildCrisisFollowUpClause(
           : `이후 ${afterMatches.length}경기에서 ${wins}승에 그쳤다.`,
         wins === 0
           ? `이후 ${afterMatches.length}경기도 승리 없이 지나갔다.`
-          : `다음 ${afterMatches.length}경기에서 이긴 경기는 ${wins}번뿐이었다.`,
+          : `다음 ${afterMatches.length}경기에서 이긴 경기는 한 번뿐이었다.`,
       ],
       `${seed}:wall`,
       ctx.usedClauses,
@@ -1757,6 +1764,33 @@ function isEarlierSeasonAwakening(p: Player, seasonNumber: StorySeasonNumber | u
   return awkSeason === undefined || awkSeason < seasonNumber;
 }
 
+/** v12.91.0: where he stood most often this season, not what his card says he is. */
+function mostPlayedPosition(s: Pick<PlayerSeasonStats, 'positionCounts'>): SubPosition | null {
+  let best: SubPosition | null = null;
+  let bestCount = 0;
+  for (const [pos, count] of Object.entries(s.positionCounts ?? {})) {
+    if ((count ?? 0) > bestCount) {
+      bestCount = count ?? 0;
+      best = pos as SubPosition;
+    }
+  }
+  return best;
+}
+
+const CENTRAL_MIDFIELD: ReadonlySet<SubPosition> = new Set(['CDM', 'CM', 'CAM']);
+const BACK_LINE: ReadonlySet<SubPosition> = new Set(['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB']);
+
+/** A midfielder by trade who spent the season on the wing did not set the pace in the middle. */
+function playedInMidfield(s: Pick<PlayerSeasonStats, 'position' | 'positionCounts'>): boolean {
+  const pos = mostPlayedPosition(s);
+  return pos ? CENTRAL_MIDFIELD.has(pos) : s.position === 'MF';
+}
+
+function playedAtTheBack(s: Pick<PlayerSeasonStats, 'position' | 'positionCounts'>): boolean {
+  const pos = mostPlayedPosition(s);
+  return pos ? BACK_LINE.has(pos) : s.position === 'DF' || s.position === 'GK';
+}
+
 interface ChronologicalBeat {
   order: number;
   priority: number; // Higher priority beats survive curation cap
@@ -1837,12 +1871,12 @@ export function generateSoloSeasonTeamStory(
     .slice(0, 2)
     .map((s) => s.playerName);
   const midfieldAxisNames = [...backboneStats]
-    .filter((s) => s.position === 'MF')
+    .filter(playedInMidfield)
     .sort((a, b) => b.avgRating - a.avgRating || b.appearances - a.appearances)
     .slice(0, 2)
     .map((s) => s.playerName);
   const defSorted = [...backboneStats]
-    .filter((s) => s.position === 'DF' || s.position === 'GK')
+    .filter(playedAtTheBack)
     .sort((a, b) => b.avgRating - a.avgRating || b.cleanSheets - a.cleanSheets);
   const defAnchorStat = defSorted[0];
   const defAnchorFallback = squad
@@ -1903,7 +1937,7 @@ export function generateSoloSeasonTeamStory(
   };
   /** A league match is always told by its round alone, however it was played (some records carry the league name). */
   const matchLabel = (m: MatchResult): string =>
-    (m.competition ?? 'league') === 'league' ? `${m.round}R` : (m.competitionLabel ?? momentLabel(m));
+    (m.competition ?? 'league') === 'league' ? `${m.round}R` : currentStageLabel(m.competitionLabel ?? momentLabel(m));
   const sortedLeagueMatches = [...input.userMatchHistory].sort(
     (a, b) => a.round - b.round,
   );
@@ -1934,8 +1968,68 @@ export function generateSoloSeasonTeamStory(
     finalRank: finalRank > 0 ? finalRank : 10,
   };
 
+  const clinch = findTitleClinchingMatch({
+    fixtures: input.fixtures,
+    standings: input.standings,
+    userClubId,
+    totalRounds: input.totalRounds,
+    clubsById,
+    userMatches: input.userMatchHistory,
+  });
+  const cupFinalMatch =
+    input.cup?.rounds.final.find(
+      (m) => m.result && (m.homeTeamId === userClubId || m.awayTeamId === userClubId),
+    )?.result ?? null;
+  const lastCupMatch: MatchResult | undefined =
+    input.userCupMatchHistory[input.userCupMatchHistory.length - 1];
+  const userUcl = input.ucl && input.ucl.userParticipated !== false ? input.ucl : null;
+  const uclFinalMatch = userUcl?.ties.final[0]?.leg1 ?? null;
+  /** A saved tie may have dropped its legs; the club's own match records still hold them. */
+  const uclLegs = (tie: UclKnockoutTie): MatchResult[] =>
+    ([1, 2] as const)
+      .map(
+        (leg) =>
+          (leg === 1 ? tie.leg1 : tie.leg2) ??
+          input.userUclMatchHistory.find((m) => m.fixtureId === `${tie.id}-leg${leg}`),
+      )
+      .filter((m): m is MatchResult => Boolean(m));
+  const lostUclTie =
+    userUcl && !uclWon
+      ? (['sf', 'qf', 'r16', 'playoff'] as const)
+          .flatMap((stage) => userUcl.ties[stage] ?? [])
+          .find(
+            (t) =>
+              (t.teamAId === userClubId || t.teamBId === userClubId) &&
+              t.winnerId &&
+              t.winnerId !== userClubId,
+          )
+      : undefined;
+  // v12.91.0 the match that decided a competition has its own card (title, final or exit), so the per-match
+  // cards (heavy defeat, comeback, big win, late winner) are written about other matches
+  for (const m of [
+    clinch?.match,
+    cupFinalMatch,
+    lastCupMatch && (cupWon || getMatchOutcomeForUser(lastCupMatch, userClubId, clubsById, input.userClubName).outcome === 'L')
+      ? lastCupMatch
+      : null,
+    uclFinalMatch,
+    ...(lostUclTie ? uclLegs(lostUclTie) : []),
+  ]) {
+    if (m) usedMatchIds.add(m.fixtureId);
+  }
+  /** What the final score does not show: a lead that was lost, a deficit that was turned round. */
+  const halftimeNote = (info: ReturnType<typeof getMatchOutcomeForUser>): string => {
+    if (typeof info.htU !== 'number' || typeof info.htO !== 'number') return '';
+    const ht = josa(`${info.htU}-${info.htO}`, '으로/로');
+    if (info.outcome === 'W' && info.htO > info.htU) return ` 전반까지는 ${ht} 지고 있었다.`;
+    if (info.outcome === 'L' && info.htU > info.htO) return ` 전반까지는 ${ht} 이기고 있었다.`;
+    return '';
+  };
+
   let hadCrisisRebound = false;
   let hadMajorCrisis = false;
+  /** The losing or winless run already told, so a heavy defeat inside it does not repeat what came after. */
+  let slumpRounds: [number, number] | null = null;
 
   // ---------------------------------------------------------------------------
   // 1) Season Opening & Early Momentum (1R ~ 5R)
@@ -2149,6 +2243,7 @@ export function generateSoloSeasonTeamStory(
       const useLoss = maxLoss >= 3 || (maxLoss >= 2 && maxWinless < 4);
       const sR = useLoss ? bestLossStart : bestWinlessStart;
       const eR = useLoss ? bestLossEnd : bestWinlessEnd;
+      slumpRounds = [sR, eR];
       const follow = buildCrisisFollowUpClause(eR, aftermathCtx, `${storySeed}:slump:${sR}`);
       // Two defeats in a row are a stumble; the season is told as a comeback only after a real slump
       if (follow.hasRebound && (maxLoss >= 3 || maxWinless >= 4)) hadCrisisRebound = true;
@@ -2264,8 +2359,10 @@ export function generateSoloSeasonTeamStory(
     usedMatchIds.add(worstSetback.match.fixtureId);
     const compTag = matchLabel(worstSetback.match);
     const sbOrder = calendarOrder(worstSetback.match) + 0.18;
+    const setbackRound = worstSetback.match.round;
     const follow =
-      (worstSetback.match.competition ?? 'league') === 'league'
+      (worstSetback.match.competition ?? 'league') === 'league' &&
+      !(slumpRounds && setbackRound >= slumpRounds[0] && setbackRound <= slumpRounds[1])
         ? buildCrisisFollowUpClause(
             worstSetback.match.round,
             aftermathCtx,
@@ -2527,7 +2624,7 @@ export function generateSoloSeasonTeamStory(
     const isAway = bestGiantKill.match.awayTeamId === userClubId;
     const gkScore = `${bestGiantKill.ug}-${bestGiantKill.og}`;
     const gkScorers = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
-    const gkDetail = pickVariant(
+    const gkDetail = `${pickVariant(
       [
         `${bestGiantKill.match.round}라운드, 강호 ${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서 ' : ''}${josa(gkScore, '으로/로')} 이겼다${gkScorers}. 강팀을 잡고 얻은 승점 3이었다.`,
         `${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서' : '홈에서'} ${josa(gkScore, '으로/로')} 꺾었다${gkScorers}. 시즌 중 손에 꼽을 승리였다.`,
@@ -2543,7 +2640,7 @@ export function generateSoloSeasonTeamStory(
               : []),
       ],
       `${storySeed}:gk:${bestGiantKill.match.round}`,
-    );
+    )}${halftimeNote(getMatchOutcomeForUser(bestGiantKill.match, userClubId, clubsById, input.userClubName))}`;
     beats.push({
       order: bestGiantKill.match.round + 0.1,
       priority: 82,
@@ -2723,6 +2820,8 @@ export function generateSoloSeasonTeamStory(
     let midTitle = '';
     let midDetail = '';
     let midPriority = 79;
+    /** A trade is dated by its own window, which is not always the halfway round. */
+    let tradeRound: number | null = null;
     const tradeClause = headlineTrade
       ? ` 이적시장에서는 ${josa(headlineTrade.receivedPlayers[0].name, '을/를')} 데려왔다.`
       : '';
@@ -2733,6 +2832,7 @@ export function generateSoloSeasonTeamStory(
       midTitle = `${hiredCoach.name} 수석코치 합류`;
       midDetail = `시즌 중반에 ${hiredCoach.name} 수석코치가 새로 왔다.${tradeClause}`;
     } else if (headlineTrade) {
+      if (headlineTrade.round !== halfRound) tradeRound = headlineTrade.round;
       midTitle = `${headlineTrade.round}R ${headlineTrade.receivedPlayers[0].name} 영입`;
       midDetail = `${headlineTrade.round}라운드 이적시장에서 ${josa(headlineTrade.partnerClubName, '와/과')} 트레이드해 ${josa(headlineTrade.receivedPlayers[0].name, '을/를')} 데려왔다. 필요한 자리를 채우려는 선택이었다.`;
     } else if (halfStanding && finalRank > 0) {
@@ -2785,15 +2885,15 @@ export function generateSoloSeasonTeamStory(
     }
     if (midTitle && midDetail) {
       beats.push({
-        order: halfRound + 0.35,
+        order: (tradeRound ?? halfRound) + 0.35,
         priority: midPriority,
         highlight: {
           kind: 'turning_point',
-          period: `반환점 (${halfRound}R)`,
+          period: tradeRound !== null ? `${tradeRound}R` : `반환점 (${halfRound}R)`,
           tag: hiredCoach ? '코치 합류' : headlineTrade ? '이적시장' : '시즌 중반',
           title: midTitle,
           detail: midDetail,
-          metric: halfStanding
+          metric: halfStanding && tradeRound === null
             ? `${halfStanding.rank}위, ${halfStanding.points}점`
             : undefined,
         },
@@ -3030,6 +3130,7 @@ export function generateSoloSeasonTeamStory(
   } | null = null;
 
   for (const m of allMatches) {
+    if (usedMatchIds.has(m.fixtureId)) continue;
     const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
     if (
       info.ug > info.og &&
@@ -3059,7 +3160,7 @@ export function generateSoloSeasonTeamStory(
         };
       }
     }
-    if (info.ug > info.og && !usedMatchIds.has(m.fixtureId)) {
+    if (info.ug > info.og) {
       const margin = info.ug - info.og;
       if (
         !biggestWin ||
@@ -3101,7 +3202,7 @@ export function generateSoloSeasonTeamStory(
               `${josa(cbHt, '으로/로')} 뒤진 채 전반을 마쳤지만 결과는 ${cbScore} 역전승이었다${scorerParen}.`,
               `먼저 끌려간 경기였다. 서두르지 않고 따라붙어 ${bestComeback.oppName}전을 ${josa(`${cbScore}${scorerParen}`, '으로/로')} 이겼다.`,
               `뒷심으로 잡은 경기였다. ${bestComeback.oppName}전 전반 ${cbHt}, 최종 ${cbScore}${scorerParen}.`,
-              `후반에 승부를 뒤집었다. ${bestComeback.oppName}전 ${cbHt} 열세를 ${josa(cbScore, '으로/로')} 뒤집었다${scorerParen}.`,
+              `후반에 승부를 뒤집었다. ${bestComeback.oppName}전은 ${josa(cbHt, '으로/로')} 끌려가다 ${josa(cbScore, '으로/로')} 이겼다${scorerParen}.`,
             ],
             `${storySeed}:cb:std:${bestComeback.match.round}`,
           );
@@ -3223,11 +3324,12 @@ export function generateSoloSeasonTeamStory(
     if (usedMatchIds.has(m.fixtureId)) continue;
     const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
     if (info.outcome !== 'W' || info.ug - info.og !== 1) continue;
+    // The last goal of a one-goal win is the winner, unless an opponent put it in for us
     const userGoalsEv = getAllMatchEvents(m).filter(
-      (e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName && !e.isOwnGoal,
+      (e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName,
     );
     const lastEv = userGoalsEv[userGoalsEv.length - 1];
-    if (lastEv && lastEv.minute >= 85) {
+    if (lastEv && lastEv.minute >= 85 && !lastEv.isOwnGoal) {
       if (!lateWinner || lastEv.minute > lateWinner.minute) {
         lateWinner = {
           match: m,
@@ -3271,12 +3373,6 @@ export function generateSoloSeasonTeamStory(
   // 12) Domestic Cup: Title, Heartbreaking Final Loss, OR Early Exit (Task 3)
   // ---------------------------------------------------------------------------
   if (input.cup && input.userCupMatchHistory.length > 0) {
-    const cupFinalNode = input.cup.rounds.final.find(
-      (m) =>
-        m.result &&
-        (m.homeTeamId === userClubId || m.awayTeamId === userClubId),
-    );
-    const cupFinalMatch = cupFinalNode?.result ?? null;
     if (cupFinalMatch) {
       const info = getMatchOutcomeForUser(
         cupFinalMatch,
@@ -3298,7 +3394,7 @@ export function generateSoloSeasonTeamStory(
           period: `${cupName} 결승`,
           tag: cupWon ? '컵대회 우승' : '컵 준우승',
           title: `${cupName} 결승 ${info.oppName}전 ${cupScore}${hasPk ? ' (승부차기)' : ''}`,
-          detail: cupWon
+          detail: `${cupWon
             ? hasPk
               ? pickVariant(
                   [
@@ -3330,14 +3426,12 @@ export function generateSoloSeasonTeamStory(
                   `시상대 옆에서 상대가 우승컵을 드는 걸 지켜봤다. ${cupName} 결승에서 ${info.oppName}에 ${cupLossScore} 졌다.`,
                 ],
                 `${storySeed}:cupfin:lose`,
-              ),
+              )}${halftimeNote(info)}`,
           metric: cupWon ? '우승' : '준우승',
         },
       });
-    } else if (!cupWon) {
+    } else if (!cupWon && lastCupMatch) {
       // Capture painful early cup elimination!
-      const lastCupMatch =
-        input.userCupMatchHistory[input.userCupMatchHistory.length - 1];
       const info = getMatchOutcomeForUser(
         lastCupMatch,
         userClubId,
@@ -3345,23 +3439,25 @@ export function generateSoloSeasonTeamStory(
         input.userClubName,
       );
       if (info.outcome === 'L') {
-        const stageLabel = lastCupMatch.competitionLabel ?? `${input.cup.meta.koreanName} 토너먼트`;
+        const stageLabel = matchLabel(lastCupMatch);
+        const exitTurn = halftimeNote(info);
         beats.push({
           order: calendarOrder({ competition: 'cup', round: lastCupMatch.round || 1 }) + 0.39,
-          priority: 77,
+          // A heavy or squandered exit is one of the season's worst nights, not a footnote
+          priority: exitTurn || info.og - info.ug >= 3 ? 86 : 77,
           highlight: {
             kind: 'setback',
             period: stageLabel,
             tag: '컵대회 탈락',
             title: `${stageLabel} ${info.oppName}전 ${info.ug}-${info.og}${info.lostOnPk ? ' (승부차기)' : ''} 탈락`,
-            detail: pickVariant(
+            detail: `${pickVariant(
               [
                 `${input.cup.meta.koreanName}에서는 ${josa(info.oppName, '을/를')} 넘지 못했다. 컵대회 일정은 여기까지였다.`,
                 `${input.cup.meta.koreanName} 도전은 ${info.oppName}전 ${info.ug}-${info.og}${info.lostOnPk ? '(승부차기)' : ''}에서 끝났다. 한 번 지면 다음이 없는 대회였다.`,
                 `${info.oppName}에 덜미를 잡혔다. ${input.cup.meta.koreanName} 대진표에서 이름이 지워졌다.`,
               ],
               `${storySeed}:cupexit`,
-            ),
+            )}${exitTurn}`,
             metric: '탈락',
           },
         });
@@ -3372,15 +3468,6 @@ export function generateSoloSeasonTeamStory(
   // ---------------------------------------------------------------------------
   // 13) League Climax: Title Clinch / Underdog Finish / Bittersweet Miss
   // ---------------------------------------------------------------------------
-  const clinch = findTitleClinchingMatch({
-    fixtures: input.fixtures,
-    standings: input.standings,
-    userClubId,
-    totalRounds: input.totalRounds,
-    clubsById,
-    userMatches: input.userMatchHistory,
-  });
-
   if (clinch && userRow) {
     const scorers = groupScorerEntries(formatGoalScorerList(clinch.match, userClubId), 3);
     const clinchScore = `${clinch.userGoals}-${clinch.oppGoals}${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}`;
@@ -3427,7 +3514,7 @@ export function generateSoloSeasonTeamStory(
             },
           ),
           `${storySeed}:clinch`,
-        )}${titleClause}`,
+        )}${halftimeNote(getMatchOutcomeForUser(clinch.match, userClubId, clubsById, input.userClubName))}${titleClause}`,
         metric: `1위, ${userRow.points}점`,
       },
     });
@@ -3436,7 +3523,8 @@ export function generateSoloSeasonTeamStory(
       typeof expectedRank === 'number' ? expectedRank - finalRank : 0;
     const leader = input.standings[0];
     const gapToFirst = leader ? leader.points - userRow.points : 0;
-    if (rankDelta >= 3) {
+    // A title is told as a title, however low the forecast was
+    if (rankDelta >= 3 && finalRank !== 1) {
       beats.push({
         order: input.totalRounds + 0.5,
         priority: 92,
@@ -3464,7 +3552,7 @@ export function generateSoloSeasonTeamStory(
           period: '리그 종료',
           tag: userRow.lost === 0 ? '무패 우승' : '리그 우승',
           title: `${input.leagueName} 우승 (${userRow.points}점, ${userRow.won}승 ${userRow.drawn}무 ${userRow.lost}패)`,
-          detail:
+          detail: `${
             userRow.lost === 0
               ? `${input.leagueName}에서 한 번도 지지 않고 우승했다.`
               : runnerUp
@@ -3486,7 +3574,8 @@ export function generateSoloSeasonTeamStory(
                     ),
                     `${storySeed}:league:champ`,
                   )
-                : `${input.leagueName} 1위로 시즌을 마쳤다.`,
+                : `${input.leagueName} 1위로 시즌을 마쳤다.`
+          }${rankDelta >= 3 ? ` 개막 전 예상은 ${expectedRank}위였다.` : ''}`,
           metric: `골 득실 ${userRow.goalDifference >= 0 ? '+' : ''}${userRow.goalDifference}`,
         },
       });
@@ -3542,6 +3631,16 @@ export function generateSoloSeasonTeamStory(
   // 14) UEFA Champions League: Deep Run, Final, OR Painful Exit (Task 3)
   // ---------------------------------------------------------------------------
   if (input.ucl && input.ucl.userParticipated !== false) {
+    /** '1차전 1-2, 2차전 0-2. ' (empty when the save no longer holds both legs) */
+    const legLine = (tie: UclKnockoutTie): string => {
+      const legs = uclLegs(tie);
+      if (legs.length < 2) return '';
+      const [l1, l2] = legs.map((m) => {
+        const i = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
+        return `${i.ug}-${i.og}`;
+      });
+      return `1차전 ${l1}, 2차전 ${l2}. `;
+    };
     const sfTie = input.ucl.ties.sf.find(
       (t) => t.teamAId === userClubId || t.teamBId === userClubId,
     );
@@ -3562,14 +3661,19 @@ export function generateSoloSeasonTeamStory(
           title: `챔피언스리그 4강, ${oppName}전 합산 ${userAgg}-${oppAgg}`,
           detail:
             userAgg === oppAgg
-              ? `준결승 1·2차전 합산 ${josa(`${userAgg}-${oppAgg}`, '으로/로')} 맞섰다. 마지막에 웃은 쪽은 ${input.userClubName}, 챔피언스리그 결승에 올랐다.`
-              : `준결승 1·2차전 합산 ${userAgg}-${oppAgg}. ${josa(oppName, '을/를')} 꺾고 챔피언스리그 결승에 올랐다.`,
+              ? `${legLine(sfTie)}합산 점수는 같았지만 ${
+                  sfTie.decidedBy === 'penalties'
+                    ? '승부차기에서 '
+                    : sfTie.decidedBy === 'away_goals'
+                      ? '원정 골에서 앞서 '
+                      : ''
+                }${josa(oppName, '을/를')} 제치고 챔피언스리그 결승에 올랐다.`
+              : `${legLine(sfTie)}${sfTie.decidedBy === 'et' ? '연장 끝에 ' : ''}${josa(oppName, '을/를')} 꺾고 챔피언스리그 결승에 올랐다.`,
           metric: `합산 ${userAgg}-${oppAgg}`,
         },
       });
     }
 
-    const uclFinalMatch = input.ucl.ties.final[0]?.leg1 ?? null;
     if (
       uclFinalMatch &&
       (uclFinalMatch.homeTeamId === userClubId ||
@@ -3610,7 +3714,7 @@ export function generateSoloSeasonTeamStory(
               : isLateDrama && lastGoal?.scorerName
                 ? `${lastGoal.minute}분 ${lastGoal.scorerName}의 골로 ${josa(info.oppName, '을/를')} 꺾고 유럽 챔피언이 됐다.`
                 : `${josa(info.oppName, '을/를')} ${josa(`${info.ug}-${info.og}`, '으로/로')} 꺾고 빅이어를 들었다.${scorers.length > 0 ? ` 골은 ${scorers.join(', ')}.` : ''}`
-            : `결승까지 올라갔지만 ${josa(info.oppName, '을/를')} 넘지 못했다. 빅이어는 바로 앞에 있었다.`,
+            : `결승까지 올라갔지만 ${josa(info.oppName, '을/를')} 넘지 못했다. 빅이어는 바로 앞에 있었다.${halftimeNote(info)}`,
           metric: uclWon ? '우승' : '준우승',
         },
       });
@@ -3642,8 +3746,14 @@ export function generateSoloSeasonTeamStory(
             title: `챔피언스리그 ${stageName}, ${oppName}에 합산 ${userAgg}-${oppAgg} 탈락`,
             detail:
               userAgg === oppAgg
-                ? `챔피언스리그 ${stageName}에서 ${josa(oppName, '을/를')} 만났다. 합산 ${josa(`${userAgg}-${oppAgg}`, '으로/로')} 맞섰지만 다음 라운드는 상대의 몫이었다.`
-                : `챔피언스리그 ${stageName}에서 ${josa(oppName, '을/를')} 만났다. 합산 ${josa(`${userAgg}-${oppAgg}`, '으로/로')} 밀려 유럽 일정이 끝났다.`,
+                ? `${legLine(tie)}합산 점수는 같았지만 ${
+                    tie.decidedBy === 'penalties'
+                      ? '승부차기에서 졌다.'
+                      : tie.decidedBy === 'away_goals'
+                        ? '원정 골에서 밀렸다.'
+                        : '다음 라운드는 상대의 몫이었다.'
+                  } 유럽 일정은 여기까지였다.`
+                : `${legLine(tie)}${tie.decidedBy === 'et' ? '연장까지 갔지만 ' : ''}${josa(oppName, '을/를')} 넘지 못했다. 유럽 일정은 여기까지였다.`,
             metric: `합산 ${userAgg}-${oppAgg}`,
           },
         });
@@ -3654,7 +3764,7 @@ export function generateSoloSeasonTeamStory(
         checkTieElim(input.ucl.ties.sf, '4강', 16) ||
         checkTieElim(input.ucl.ties.qf, '8강', 14) ||
         checkTieElim(input.ucl.ties.r16, '16강', 12) ||
-        checkTieElim(input.ucl.ties.playoff, '플레이오프', 10);
+        checkTieElim(input.ucl.ties.playoff, '16강 플레이오프', 10);
 
       if (!capturedKo && input.userUclMatchHistory.length > 0) {
         const lpRank =
@@ -4015,8 +4125,12 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
   const highlights: TeamStoryHighlight[] = [];
   const history = entry.matchHistory ?? [];
 
+  // Records from before v12.91 call the last four "준결승", which also contains "결승"
+  const uclFinal = history.find(
+    (m) => m.competition === 'ucl' && currentStageLabel(m.label).includes('결승'),
+  );
   const heavyLoss = [...history]
-    .filter((m) => m.outcome === 'L')
+    .filter((m) => m.outcome === 'L' && m !== uclFinal)
     .sort(
       (a, b) =>
         b.oppGoals - b.userGoals - (a.oppGoals - a.userGoals) ||
@@ -4025,16 +4139,16 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
   if (heavyLoss && heavyLoss.oppGoals - heavyLoss.userGoals >= 2) {
     highlights.push({
       kind: 'setback',
-      period: heavyLoss.label,
+      period: currentStageLabel(heavyLoss.label),
       tag: '아픈 패배',
-      title: `${heavyLoss.label} ${heavyLoss.opponentName}전 ${heavyLoss.userGoals}-${heavyLoss.oppGoals} 패배`,
+      title: `${currentStageLabel(heavyLoss.label)} ${heavyLoss.opponentName}전 ${heavyLoss.userGoals}-${heavyLoss.oppGoals} 패배`,
       detail: `${josa(heavyLoss.opponentName, '을/를')} 만나 ${josa(`${heavyLoss.userGoals}-${heavyLoss.oppGoals}`, '으로/로')} 졌다. 오래 남을 패배였다.`,
       metric: `${heavyLoss.userGoals}-${heavyLoss.oppGoals}`,
     });
   }
 
   const bigWin = [...history]
-    .filter((m) => m.outcome === 'W')
+    .filter((m) => m.outcome === 'W' && m !== uclFinal)
     .sort(
       (a, b) =>
         b.userGoals - b.oppGoals - (a.userGoals - a.oppGoals) ||
@@ -4043,9 +4157,9 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
   if (bigWin && bigWin.userGoals - bigWin.oppGoals >= 3) {
     highlights.push({
       kind: 'best_match',
-      period: bigWin.label,
+      period: currentStageLabel(bigWin.label),
       tag: '시원한 대승',
-      title: `${bigWin.label} ${bigWin.opponentName}전 ${bigWin.userGoals}-${bigWin.oppGoals} 승리`,
+      title: `${currentStageLabel(bigWin.label)} ${bigWin.opponentName}전 ${bigWin.userGoals}-${bigWin.oppGoals} 승리`,
       detail: `${josa(bigWin.opponentName, '을/를')} 상대로 ${bigWin.userGoals}골을 넣었다${bigWin.scorers.length > 0 ? `(${groupScorerEntries(bigWin.scorers, 3).join(', ')})` : ''}.`,
       metric: `${bigWin.userGoals - bigWin.oppGoals}골 차`,
     });
@@ -4087,9 +4201,6 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
     });
   }
 
-  const uclFinal = history.find(
-    (m) => m.competition === 'ucl' && m.label.includes('결승'),
-  );
   if (uclFinal) {
     highlights.push({
       kind: entry.uclWon ? 'ucl_final' : 'setback',
@@ -4334,12 +4445,12 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
     .slice(0, 2)
     .map((s) => s.playerName);
   const midfieldAxisNames = [...activeStats]
-    .filter((s) => s.position === 'MF')
+    .filter(playedInMidfield)
     .sort((a, b) => b.avgRating - a.avgRating)
     .slice(0, 2)
     .map((s) => s.playerName);
   const defSorted = [...activeStats]
-    .filter((s) => s.position === 'DF' || s.position === 'GK')
+    .filter(playedAtTheBack)
     .sort((a, b) => b.avgRating - a.avgRating);
   const defAnchor = defSorted[0];
   const defenseLineNames = defSorted.slice(0, 2).map((s) => s.playerName);

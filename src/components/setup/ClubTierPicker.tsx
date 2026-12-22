@@ -3,6 +3,7 @@ import {
   CLUB_TIER_ORDER,
   CLUB_TIER_PROFILES,
   TIER_RANKING_NOTICE,
+  startingSponsorM,
 } from '../../engine/clubTierEngine';
 import type { ClubTier } from '../../types/clubBusiness';
 import { InfoHelpButton } from '../common/InfoHelpButton';
@@ -49,7 +50,7 @@ export function ClubTierPicker({
           const rows: [string, string][] = [
             ['드래프트 예산', `€${p.draftCapM}M`],
             ['개막 지원금', `€${p.openingGrantM}M`],
-            ['시즌 뒤 기본 스폰서', `€${p.baseSponsorM}M`],
+            ['기본 스폰서', `약 €${startingSponsorM(id)}M`],
             ['재정 여유', SLACK_LABEL[id]],
             ['이사회 목표', p.boardTargetSummary],
           ];
@@ -98,6 +99,8 @@ export function ClubTierPicker({
           );
         })}
       </div>
+
+      <p className="text-[11px] text-slate-400 break-keep">기본 스폰서는 시즌이 끝나면 받습니다.</p>
 
       {value && !CLUB_TIER_PROFILES[value].rankingEligible && (
         <p className="text-[11px] font-semibold text-amber-200 break-keep">{TIER_RANKING_NOTICE}</p>

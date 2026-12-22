@@ -60,6 +60,7 @@ import { projectStatsMapForClub } from './standingsEngine';
 import { computePlayerMarketValueM, computeResaleValuationM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
 import { josa } from '../utils/josa';
+import { resolveMatchVenue } from '../utils/matchVenue';
 
 export const OFFSEASON_CASH_CARRY_CAP_M = 320;
 export const OFFSEASON_UPKEEP_RATE = 0.16; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 30% for OVR 91+)
@@ -393,13 +394,14 @@ export function computeSeasonMatchdayRevenue(params: {
   let bigWinOrThrillerCount = 0;
 
   for (const m of allMatches) {
-    const isHome = m.homeTeamId === USER_CLUB_ID;
-    const isAway = m.awayTeamId === USER_CLUB_ID;
-    if (!isHome && !isAway) continue;
+    const listedFirst = m.homeTeamId === USER_CLUB_ID;
+    if (!listedFirst && m.awayTeamId !== USER_CLUB_ID) continue;
+    // a one-off final is on neutral ground: it brings no home gate, whichever club is listed first
+    const isHome = resolveMatchVenue(m, USER_CLUB_ID) === 'home';
 
-    const uGoals = isHome ? m.homeGoals : m.awayGoals;
-    const oGoals = isHome ? m.awayGoals : m.homeGoals;
-    const oppId = isHome ? m.awayTeamId : m.homeTeamId;
+    const uGoals = listedFirst ? m.homeGoals : m.awayGoals;
+    const oGoals = listedFirst ? m.awayGoals : m.homeGoals;
+    const oppId = listedFirst ? m.awayTeamId : m.homeTeamId;
     const oppClub = clubsById.get(oppId);
     const oppStrength = oppClub
       ? (oppClub.att + oppClub.mid + oppClub.def) / 3
@@ -2568,7 +2570,8 @@ export function generateSummerBosmanPool(params: {
       archetypeLabel: '이름값 있는 베테랑 FA',
       signingBonusM,
       marketValueM: mv,
-      scoutPitch: `${targetAge}세지만 바로 주전으로 뜁니다. 계약금은 시세의 35~45%, 체력은 아껴 써야 합니다.`,
+      // whether he starts depends on my eleven, so the card adds that part (`describeVeteranFa`)
+      scoutPitch: `${targetAge}세 베테랑입니다. 계약금은 시세의 35~45%, 체력은 아껴 써야 합니다.`,
       status: 'available',
     });
   }

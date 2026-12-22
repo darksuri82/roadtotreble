@@ -35,7 +35,7 @@ export const ROLE_GUIDE_USE_CASE: Record<PlayerRoleId, string> = {
   false_nine: '센터백을 끌어내 인사이드 FW·섀도 ST가 침투할 중앙 통로를 열 때',
   box_to_box: '딥라잉 조율사 옆에서 양 박스를 오가며 압박·늦은 쇄도를 더할 때',
   shadow_striker: '폴스 9·타겟맨 뒤에서 2선 늦은 침투로 박스 숫자를 늘릴 때',
-  tuck_in_fb: '반대편 오버래핑 WB와 짝지어 비대칭 3백 빌드업을 만들 때',
+  tuck_in_fb: '반대편 오버래핑 WB와 짝지어 비대칭 스리백 빌드업을 만들 때',
 };
 
 /** ⑤ Recommended combo partners (each pair is a real combination synergy in the engine). */
@@ -123,7 +123,7 @@ export const ROLE_COUNTER_CHEAT_SHEET: readonly RoleCounterCheatEntry[] = [
   },
   {
     id: 'vs_tuck_in',
-    threat: '상대 턱인 풀백 · 비대칭 3백',
+    threat: '상대 턱인 풀백 · 비대칭 스리백',
     answer: ['touchline_winger'],
     why: '안으로 좁혀 선 풀백 바깥 터치라인에서 1대1을 연다',
   },

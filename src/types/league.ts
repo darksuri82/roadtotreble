@@ -234,6 +234,8 @@ export interface MatchResult {
   competitionLabel?: string;
   homeTeamId: string;
   awayTeamId: string;
+  /** v12.91 played on neutral ground (a one-off final): no home edge, and counted as neither home nor away */
+  neutralVenue?: boolean;
   homeGoals: number; // Total goals including ET if played
   awayGoals: number;
   homeGoals90?: number;
@@ -401,6 +403,8 @@ export interface LiveHalftimeHintContext {
   oppManagerOvr?: number;
   weakestZoneLabel?: string;
   strongestZoneLabel?: string;
+  /** v12.91 whose weakest / strongest zones these are (older saves omit it: the side the match was built for) */
+  zonesFor?: 'home' | 'away';
 }
 
 export interface LiveHalftimeState {
@@ -417,6 +421,8 @@ export interface LiveHalftimeState {
   awayGoalsRule?: boolean;
   homeTeamId: string;
   awayTeamId: string;
+  /** v12.91 carried from the fixture so every later stage (second half, live orders, extra time) agrees */
+  neutralVenue?: boolean;
   isUserHome: boolean;
   homeGoals: number;
   awayGoals: number;
@@ -448,6 +454,9 @@ export interface LiveHalftimeState {
   liveTrace?: LivePitchTrace | null;
   preMatchStarters?: (Player | null)[];
   preMatchBench?: (Player | null)[];
+  /** v12.91 the eleven and bench that kicked off, kept only when a bench man covered for an injured starter */
+  kickoffStarters?: (Player | null)[];
+  kickoffBench?: (Player | null)[];
   preMatchFormation?: FormationId;
   userTacticAtKickoff: TacticId;
   userFormationAtKickoff: FormationId;
@@ -493,6 +502,8 @@ export interface Fixture {
   round: number;
   homeTeamId: string;
   awayTeamId: string;
+  /** v12.91 a one-off final on neutral ground: the first club listed gets no home edge */
+  neutralVenue?: boolean;
   played: boolean;
   result?: MatchResult;
   /**
@@ -650,6 +661,8 @@ export interface TeamSeasonAnalytics {
   lost: number;
   homeRecord: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number };
   awayRecord: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number };
+  /** v12.91.0: one-off finals (domestic cup, UCL) are neither home nor away */
+  neutralRecord?: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number };
   goalsFor: number;
   goalsAgainst: number;
   goalDifference: number;
@@ -675,6 +688,7 @@ export interface TeamSeasonAnalytics {
     userGoals: number;
     oppGoals: number;
     isHome: boolean;
+    venue?: 'home' | 'away' | 'neutral';
   } | null;
 }
 

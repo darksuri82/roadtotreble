@@ -631,7 +631,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
               isBroadcast ? 'rounded-lg bg-panel px-3 py-2' : 'text-[10px]'
             }`}
           >
-            <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-14 sm:w-40' : 'w-12'} shrink-0`}>
+            <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-14 sm:w-56' : 'w-12'} shrink-0`}>
               <span
                 className="h-2.5 w-1 shrink-0 rounded-full"
                 style={{ backgroundColor: row.color }}
@@ -729,8 +729,11 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             isBroadcast ? 'text-xs' : 'text-[10px]'
           }`}
         >
+          {/* the winner's kicks come first, whichever side he was drawn on */}
           <span className="break-keep">{winnerClub.name} 승부차기 승리</span>{' '}
-          <span className="whitespace-nowrap tabular-nums">({homeScore} : {awayScore})</span>
+          <span className="whitespace-nowrap tabular-nums">
+            ({Math.max(homeScore, awayScore)} : {Math.min(homeScore, awayScore)})
+          </span>
         </div>
       )}
     </div>

@@ -145,6 +145,12 @@ export function TrophyCabinetView({
     );
   }, [selectedItemId, filteredItems, items]);
 
+  /** One cup stands for all of its seasons: every press moves on to the next one. */
+  const pressCup = (earned: readonly TrophyCabinetItem[], shown: TrophyCabinetItem) => {
+    const at = selectedItem ? earned.findIndex((e) => e.id === selectedItem.id) : -1;
+    setSelectedItemId(at >= 0 ? earned[(at + 1) % earned.length].id : shown.id);
+  };
+
   const clubCount = filteredItems.filter((i) => i.category === 'club').length;
   const indCount = filteredItems.filter((i) => i.category === 'individual').length;
 
@@ -167,7 +173,7 @@ export function TrophyCabinetView({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
-            <div className="hud-title hud-title--gold text-xs sm:text-sm text-amber-100 truncate">
+            <div className="hud-title hud-title--gold text-xs sm:text-sm text-amber-100 break-keep leading-snug">
               트로피{' '}
               <span className="text-amber-300 tabular-nums">
                 {filteredItems.length}개
@@ -222,7 +228,7 @@ export function TrophyCabinetView({
         <div className="relative h-8 w-full border-b border-amber-500/45 bg-[#1b120c]">
           <svg
             viewBox="0 0 360 28"
-            preserveAspectRatio="xMidYMid slice"
+            preserveAspectRatio="xMidYMax slice"
             shapeRendering="crispEdges"
             className="pixel-crisp block h-full w-full"
             aria-hidden="true"
@@ -307,9 +313,10 @@ export function TrophyCabinetView({
                   const earned = filteredItems.filter(slot.match);
                   const hasEarned = earned.length > 0;
                   const latest = earned[earned.length - 1] ?? null;
-                  const isSelected = Boolean(
-                    selectedItem && earned.some((e) => e.id === selectedItem.id),
-                  );
+                  const selectedHere = earned.find((e) => e.id === selectedItem?.id);
+                  const isSelected = Boolean(selectedHere);
+                  // a phone column is one cup wide
+                  const shown = selectedHere ?? latest;
 
                   return (
                     <div
@@ -323,8 +330,32 @@ export function TrophyCabinetView({
                             className="pointer-events-none absolute bottom-1 h-3 w-14 rounded-full bg-amber-400/20 blur-sm"
                             aria-hidden="true"
                           />
-                          {/* Display up to 3 trophies side-by-side when won multiple seasons! */}
-                          <div className="relative flex items-end justify-center gap-0.5 sm:gap-1 min-h-[70px]">
+                          {earned.length > 1 && shown && (
+                            <button
+                              type="button"
+                              onClick={() => pressCup(earned, shown)}
+                              className={`relative flex flex-col items-center rounded-lg p-1 transition-colors cursor-pointer sm:hidden ${
+                                isSelected ? 'bg-amber-400/20 ring-2 ring-amber-300/85' : 'hover:bg-amber-400/10'
+                              }`}
+                              title={`시즌 ${shown.seasonNumber} · ${shown.title}`}
+                            >
+                              <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.32)]">
+                                <PixelTrophySvg variant={shown.variant} size={compact ? 48 : 58} animate />
+                              </div>
+                              <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[10px] font-black text-amber-200 tabular-nums leading-tight">
+                                S{shown.seasonNumber}
+                              </span>
+                              <span className="absolute -top-0.5 -right-2 rounded-md bg-amber-400 px-1 text-[10px] font-black text-slate-950 tabular-nums">
+                                {earned.length}회
+                              </span>
+                            </button>
+                          )}
+                          {/* Wide enough for up to 3 cups side by side */}
+                          <div
+                            className={`relative items-end justify-center gap-0.5 sm:gap-1 min-h-[70px] ${
+                              earned.length > 1 ? 'hidden sm:flex' : 'flex'
+                            }`}
+                          >
                             {earned.slice(0, 3).map((item, idx) => {
                               const active = selectedItem?.id === item.id;
                               const trophySize =
@@ -366,7 +397,7 @@ export function TrophyCabinetView({
                             })}
                           </div>
                           {earned.length > 1 && (
-                            <span className="mt-0.5 rounded-md bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums">
+                            <span className="mt-0.5 hidden sm:inline rounded-md bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums">
                               {earned.length}회
                             </span>
                           )}
@@ -391,15 +422,15 @@ export function TrophyCabinetView({
                         }`}
                       >
                         <div
-                          className={`text-[10.5px] font-black truncate ${
+                          className={`text-[10.5px] font-black break-keep ${
                             hasEarned ? 'text-amber-100' : 'text-slate-600'
                           }`}
                         >
                           {slot.label}
                         </div>
                         {latest && (
-                          <div className="truncate text-[11px] font-bold text-amber-300/90">
-                            시즌 {latest.seasonNumber}
+                          <div className="break-keep text-[11px] font-bold text-amber-300/90">
+                            시즌 {earned.map((e) => e.seasonNumber).join('·')}
                           </div>
                         )}
                       </div>
@@ -412,7 +443,7 @@ export function TrophyCabinetView({
               <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
                 <svg
                   viewBox="0 0 360 12"
-                  preserveAspectRatio="xMidYMid slice"
+                  preserveAspectRatio="xMidYMin slice"
                   shapeRendering="crispEdges"
                   className="pixel-crisp block h-full w-full"
                   aria-hidden="true"
@@ -470,20 +501,7 @@ export function TrophyCabinetView({
                       {hasEarned && primary ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (earned.length > 1 && selectedItem) {
-                              const curIdx = earned.findIndex(
-                                (e) => e.id === selectedItem.id,
-                              );
-                              if (curIdx !== -1) {
-                                setSelectedItemId(
-                                  earned[(curIdx + 1) % earned.length].id,
-                                );
-                                return;
-                              }
-                            }
-                            setSelectedItemId(primary.id);
-                          }}
+                          onClick={() => pressCup(earned, primary)}
                           className={`relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
                             isSelected
                               ? 'bg-amber-400/20 ring-2 ring-amber-300/80'
@@ -522,14 +540,14 @@ export function TrophyCabinetView({
                         }`}
                       >
                         <div
-                          className={`text-[10px] font-black truncate ${
+                          className={`text-[10px] font-black break-keep ${
                             hasEarned ? 'text-amber-100' : 'text-slate-600'
                           }`}
                         >
                           {slot.label}
                         </div>
                         {primary && (
-                          <div className="truncate text-[11px] font-bold text-sky-200/90">
+                          <div className="break-keep text-[11px] font-bold text-sky-200/90">
                             {primary.recipientName}
                           </div>
                         )}
@@ -543,7 +561,7 @@ export function TrophyCabinetView({
               <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
                 <svg
                   viewBox="0 0 360 12"
-                  preserveAspectRatio="xMidYMid slice"
+                  preserveAspectRatio="xMidYMin slice"
                   shapeRendering="crispEdges"
                   className="pixel-crisp block h-full w-full"
                   aria-hidden="true"
@@ -585,7 +603,7 @@ export function TrophyCabinetView({
                 <span className="hud-chip border-amber-400/50 bg-amber-500/15 text-amber-200">
                   시즌 {selectedItem.seasonNumber}
                 </span>
-                <span className="min-w-0 text-xs sm:text-sm font-extrabold text-white truncate">
+                <span className="min-w-0 text-xs sm:text-sm font-extrabold text-white break-keep leading-snug">
                   {selectedItem.title}
                 </span>
               </div>
@@ -646,7 +664,7 @@ export function TrophyCabinetModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header shrink-0">
-          <h2 className="modal-title modal-title--gold min-w-0 truncate">트로피함</h2>
+          <h2 className="modal-title modal-title--gold min-w-0 break-keep">트로피함</h2>
           <button
             type="button"
             onClick={onClose}

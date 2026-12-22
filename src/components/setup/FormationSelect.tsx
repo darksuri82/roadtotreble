@@ -12,6 +12,7 @@ import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { ClubTierPicker } from './ClubTierPicker';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 const LEAGUE_POOL_OPTIONS: { id: LeagueId; label: string; clubsCount: number }[] =
   LEAGUES.map((l) => ({
@@ -29,6 +30,12 @@ function formatFormationTitle(id: string, compact = false): string {
   if (id === '4-4-2-diamond') return compact ? '4-4-2 다이아' : '4-4-2 다이아몬드';
   if (id === '3-5-2-dm') return '3-5-2 DM';
   return id;
+}
+
+/** The slot's letters go under its dot, or over it when the next dot (a back three's keeper) stands right below. */
+function slotLabelY(slots: readonly { x: number; y: number }[], slot: { x: number; y: number }, below: number): number {
+  const covered = slots.some((s) => Math.abs(s.x - slot.x) < 7 && s.y > slot.y && s.y - slot.y < below + 5);
+  return covered ? slot.y - 5.4 : slot.y + below;
 }
 
 export function FormationSelect() {
@@ -403,7 +410,7 @@ export function FormationSelect() {
                               />
                               <text
                                 x={s.x}
-                                y={s.y + 8.8}
+                                y={slotLabelY(fmt.slots, s, 8.8)}
                                 textAnchor="middle"
                                 fill="rgba(226,232,240,0.85)"
                                 fontSize="5.2"
@@ -476,10 +483,10 @@ export function FormationSelect() {
                   </span>
                 </div>
                 <p className="text-[11px] leading-snug text-emerald-200/90">
-                  + {selectedFormation.strengthSummary}
+                  + {keepScoreTogether(selectedFormation.strengthSummary)}
                 </p>
                 <p className="text-[11px] leading-snug text-rose-300/85">
-                  - {selectedFormation.weaknessSummary}
+                  - {keepScoreTogether(selectedFormation.weaknessSummary)}
                 </p>
               </div>
             </div>
@@ -563,7 +570,7 @@ export function FormationSelect() {
                             />
                             <text
                               x={s.x}
-                              y={s.y + 8.5}
+                              y={slotLabelY(fmt.slots, s, 8.5)}
                               textAnchor="middle"
                               fill="rgba(226,232,240,0.85)"
                               fontSize="5"
@@ -578,10 +585,10 @@ export function FormationSelect() {
 
                     <div className="mt-auto space-y-0.5">
                       <p className="text-[11px] leading-snug text-emerald-200/90 break-keep">
-                        + {fmt.strengthSummary}
+                        + {keepScoreTogether(fmt.strengthSummary)}
                       </p>
                       <p className="text-[11px] leading-snug text-rose-300/80 break-keep">
-                        - {fmt.weaknessSummary}
+                        - {keepScoreTogether(fmt.weaknessSummary)}
                       </p>
                     </div>
                   </button>

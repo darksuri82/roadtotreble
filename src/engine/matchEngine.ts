@@ -943,6 +943,8 @@ function resolveMatchStrengths(params: {
   aiOverrideFormation?: FormationId;
   aiOverrideTactic?: TacticId;
   aiHalftimeAdjusted?: boolean;
+  /** v12.91 one-off finals (cup, UCL): read off the fixture, then off the half-time state / result */
+  neutralVenue?: boolean;
 }): {
   home: EffectiveTeamStrength;
   away: EffectiveTeamStrength;
@@ -996,7 +998,7 @@ function resolveMatchStrengths(params: {
   const awayUserCtx = isAwayUser ? userContext : opponentUserContext;
   const homeIsHuman = Boolean(homeUserCtx);
   const awayIsHuman = Boolean(awayUserCtx);
-  const neutralVenue = Boolean(userContext?.neutralVenue || opponentUserContext?.neutralVenue);
+  const neutralVenue = Boolean(params.neutralVenue || userContext?.neutralVenue || opponentUserContext?.neutralVenue);
 
   const homeManager = homeIsHuman ? null : getClubManager(homeClub);
   const awayManager = awayIsHuman ? null : getClubManager(awayClub);
@@ -3744,6 +3746,7 @@ export function simulateFirstHalf(params: {
     opponentUserContext,
     isSecondHalf: false,
     evalMinute: 28,
+    neutralVenue: fixture.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -3918,7 +3921,14 @@ export function simulateFirstHalf(params: {
     oppManagerOvr: oppManager1st.ovr,
     weakestZoneLabel: weakestZone && weakestZone.delta <= -3 ? weakestZone.label : undefined,
     strongestZoneLabel: strongestZone && strongestZone.delta >= 3 ? strongestZone.label : undefined,
+    zonesFor: isHomeUser ? 'home' : 'away',
   };
+  const homePossession = computeRealisticPossession(
+    resolved.rawPossEdge +
+      computeMatchFlowPossessionJitter(
+        `${fixture.id}|h1|${fixture.round}|${homeGoals}-${awayGoals}|${homeShots}-${awayShots}`,
+      ),
+  );
   const hintData = buildHalftimeTacticalHint({
     userTactic: userContext.tactic,
     oppTactic: isHomeUser ? resolved.awayTactic : resolved.homeTactic,
@@ -3928,6 +3938,9 @@ export function simulateFirstHalf(params: {
     oppGoals: isHomeUser ? awayGoals : homeGoals,
     userXg: isHomeUser ? h1Xg : a1Xg,
     oppXg: isHomeUser ? a1Xg : h1Xg,
+    userShots: isHomeUser ? homeShots : awayShots,
+    oppShots: isHomeUser ? awayShots : homeShots,
+    userPossession: isHomeUser ? homePossession : 100 - homePossession,
     ...tacticalHintContext,
   });
 
@@ -3936,17 +3949,13 @@ export function simulateFirstHalf(params: {
     round: fixture.round,
     homeTeamId: fixture.homeTeamId,
     awayTeamId: fixture.awayTeamId,
+    ...(fixture.neutralVenue ? { neutralVenue: true } : {}),
     isUserHome: isHomeUser,
     homeGoals,
     awayGoals,
     homeXg: h1Xg,
     awayXg: a1Xg,
-    homePossession: computeRealisticPossession(
-      resolved.rawPossEdge +
-        computeMatchFlowPossessionJitter(
-          `${fixture.id}|h1|${fixture.round}|${homeGoals}-${awayGoals}|${homeShots}-${awayShots}`,
-        ),
-    ),
+    homePossession,
     homeShots,
     awayShots,
     homeShotsOnTarget,
@@ -4214,6 +4223,7 @@ export function simulateSecondHalf(params: {
     aiOverrideFormation: aiHalftimeAdjustment?.newFormation,
     aiOverrideTactic: aiHalftimeAdjustment?.newTactic,
     aiHalftimeAdjusted: Boolean(aiHalftimeAdjustment),
+    neutralVenue: halftime.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -4560,6 +4570,7 @@ export function simulateSecondHalf(params: {
     competitionLabel: halftime.competitionLabel,
     homeTeamId: halftime.homeTeamId,
     awayTeamId: halftime.awayTeamId,
+    ...(halftime.neutralVenue ? { neutralVenue: true } : {}),
     homeGoals: totalHomeGoals,
     awayGoals: totalAwayGoals,
     homeGoals90: totalHomeGoals,
@@ -4723,6 +4734,7 @@ export function resimulateRemainingSecondHalf(params: {
     opponentEnteredAtMinute: opponentUserContext
       ? Object.fromEntries((opponentUserContext.halftimeSubIds ?? []).map((id) => [id, 45]))
       : undefined,
+    neutralVenue: halftime.neutralVenue,
   });
   const opponentFreshSubEntryMap = opponentUserContext
     ? new Map<string, number>((opponentUserContext.halftimeSubIds ?? []).map((id) => [id, 45]))
@@ -5075,6 +5087,7 @@ export function resimulateRemainingFirstHalf(params: {
     isSecondHalf: false,
     scoreDiffHome: elapsedHomeGoals - elapsedAwayGoals,
     evalMinute: midRemaining,
+    neutralVenue: halftime.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -5313,6 +5326,7 @@ export function resimulateRemainingExtraTime(params: {
     isSecondHalf: true,
     scoreDiffHome: keptHomeGoals - keptAwayGoals,
     evalMinute: Math.min(118, safeFrom + Math.round(remainingMinutes / 2)),
+    neutralVenue: halftime.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -5552,6 +5566,7 @@ export function simulateMatch(
     isFullMatchQuickSim: true,
     evalMinute: 62,
     enteredAtMinute,
+    neutralVenue: fixture.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -5840,6 +5855,7 @@ export function simulateMatch(
     round: fixture.round,
     homeTeamId: fixture.homeTeamId,
     awayTeamId: fixture.awayTeamId,
+    ...(fixture.neutralVenue ? { neutralVenue: true } : {}),
     homeGoals,
     awayGoals,
     homeGoals90: homeGoals,
@@ -6298,6 +6314,7 @@ export function simulateExtraTimeAndPenalties(params: {
     isSecondHalf: true,
     evalMinute: 108,
     enteredAtMinute,
+    neutralVenue: baseResult.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -6616,6 +6633,7 @@ export function simulateExtraTimeFirstHalf(params: {
     evalMinute: 98,
     enteredAtMinute,
     opponentEnteredAtMinute,
+    neutralVenue: baseResult.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
@@ -6931,6 +6949,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     evalMinute: 114,
     enteredAtMinute,
     opponentEnteredAtMinute,
+    neutralVenue: et1Result.neutralVenue,
   });
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(

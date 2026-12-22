@@ -74,7 +74,7 @@ export function InjuryMoraleGuideContent() {
               -2 ~ +2
             </div>
             <div className="mt-0.5 text-[11px] text-amber-200/75">
-              팀 분위기 ±5면 ±0.5 더
+              팀 사기 ±5면 ±0.5 더
             </div>
           </div>
 
@@ -168,7 +168,7 @@ export function InjuryMoraleGuideContent() {
                 <span className="font-mono font-bold text-rose-400">18~28경기</span>,
                 <strong className="text-rose-300">출전 불가</strong>,
                 <span className="text-slate-300">
-                  본인 사기 -3, 팀 분위기 -1. 나은 뒤 3경기는{' '}
+                  본인 사기 -3, 팀 사기 -1. 나은 뒤 3경기는{' '}
                   <strong className="text-rose-400 whitespace-nowrap">OVR -3 → -2 → -1</strong>로 뜁니다. 100시즌에 한 번꼴입니다.
                 </span>,
               ],
@@ -179,6 +179,10 @@ export function InjuryMoraleGuideContent() {
         <p className="text-[11px] text-slate-300">
           <strong className="text-emerald-300">자동 복귀:</strong> 부상 알림 창에서 다친 주전을 벤치로 내리고 대체 선수를 넣으면,
           나은 뒤 원래 자리로 돌아옵니다.
+        </p>
+        <p className="text-[11px] text-slate-300">
+          <strong className="text-amber-300">결장 대체:</strong> 못 뛰는 선수를 선발에 두면 그 경기만 벤치 선수가 대신 나섭니다.
+          골키퍼 자리는 골키퍼만 메우고, 메울 선수가 없으면 다친 채로 뜁니다.
         </p>
       </div>
 
@@ -250,7 +254,7 @@ export function InjuryMoraleGuideContent() {
 
       {/* 4. Morale 5 Tiers & OVR Modifiers */}
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-3">
-        <div className="hud-title hud-title--gold text-[13px]">4. 선수 사기와 팀 분위기</div>
+        <div className="hud-title hud-title--gold text-[13px]">4. 선수 사기와 팀 사기</div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
           <div className="rounded-md bg-amber-500/8 p-2.5">
@@ -299,7 +303,7 @@ export function InjuryMoraleGuideContent() {
         </div>
 
         <p className="text-[11px] text-slate-300">
-          <strong className="text-slate-100">팀 분위기</strong>는 따로 움직입니다.{' '}
+          <strong className="text-slate-100">팀 사기</strong>는 따로 움직입니다.{' '}
           <strong className="text-emerald-300">+5</strong>면 출전 선수 모두{' '}
           <strong className="text-emerald-300">OVR +0.5</strong>, <strong className="text-rose-300">-5</strong>면{' '}
           <strong className="text-rose-300">-0.5</strong>입니다.

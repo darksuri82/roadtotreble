@@ -512,10 +512,15 @@ describe('story-13 — how the tie was settled', () => {
     const { USER_CLUB_ID } = await import('../engine/matchEngine');
     const tie = (a: number, b: number, extra?: Partial<MatchResult['extraTime']>) =>
       ({ stage: 'r16', teamAId: USER_CLUB_ID, teamBId: 'mil', aggTeamA: a, aggTeamB: b, leg1: leg(), leg2: { ...leg(extra), homeTeamId: USER_CLUB_ID } }) as unknown as UclKnockoutTie;
-    expect(formatTieSummary(tie(5, 5), {}, '내팀').scoreText).toBe('합산 5 : 5 (원정 다득점)');
-    expect(formatTieSummary(tie(4, 3, { homeEtGoals: 1 } as never), {}, '내팀').scoreText).toBe('합산 4 : 3 (연장 승)');
-    expect(formatTieSummary(tie(4, 3), {}, '내팀').scoreText).toBe('합산 4 : 3');
-    expect(formatTieSummary(tie(4, 4, { penalties: { homePenGoals: 4, awayPenGoals: 2 } } as never), {}, '내팀').scoreText).toBe('합산 4 : 4 (PK 4-2)');
+    // the score and how it was settled are two lines of the window, so a shoot-out score is never split
+    const read = (t: UclKnockoutTie) => {
+      const { scoreText, decidedText } = formatTieSummary(t, {}, '내팀');
+      return [scoreText, decidedText];
+    };
+    expect(read(tie(5, 5))).toEqual(['합산 5 : 5', '원정 다득점']);
+    expect(read(tie(4, 3, { homeEtGoals: 1 } as never))).toEqual(['합산 4 : 3', '연장 승']);
+    expect(read(tie(4, 3))).toEqual(['합산 4 : 3', null]);
+    expect(read(tie(4, 4, { penalties: { homePenGoals: 4, awayPenGoals: 2 } } as never))).toEqual(['합산 4 : 4', '승부차기 4-2']);
   });
 });
 
@@ -530,6 +535,11 @@ describe('solo-18 — a second leg is read on aggregate', () => {
     const tie = readHalftimeHint({ ...ht, aggHomeBeforeMatch: 0, aggAwayBeforeMatch: 3 });
     const behind = readHalftimeHint({ ...ht, homeGoals: 1, awayGoals: 3 });
     expect(night?.hint).not.toBe(tie?.hint);
-    expect(tie?.hint).toBe(behind?.hint);
+    // tonight's score and the tie's are told apart; what he asks for follows the tie
+    expect(tie?.hint).toContain('오늘은 1:0으로 앞서지만 합산 1:3으로 아직 뒤져 있습니다.');
+    expect(tie?.hint).toContain('공격 조커를 넣');
+    expect(behind?.hint).toContain('공격 조커를 넣');
+    expect(tie?.recommendedTactic).toBe(behind?.recommendedTactic);
+    expect(tie?.hint).not.toContain('수비를 두텁게');
   });
 });

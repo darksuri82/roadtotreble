@@ -12,6 +12,12 @@ import {
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
 import { formatFormationShort } from '../../data/formations';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { SEASON1_BASE_OPENING_GRANT_M } from '../../engine/budgetEngine';
 import { detectWeakSquadPositions } from '../../engine/cashTransferEngine';
 import { getBoardTarget, resolveTierProfile } from '../../engine/clubTierEngine';
@@ -31,12 +37,7 @@ import type {
   TeamRatings,
 } from '../../types/game';
 import type { Player, Position } from '../../types/player';
-import {
-  formatDecimal1,
-  formatOddsMultiplier,
-  formatOddsPct,
-  round1,
-} from '../../utils/numberFormat';
+import { formatDecimal1, formatOddsMultiplier, formatOddsPct, formatSignedEuroM, round1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -139,8 +140,8 @@ export function SeasonKickoffModal({
   }, [academyYouth]);
 
   const weakAnalysis = useMemo(
-    () => detectWeakSquadPositions(state.starters, state.bench),
-    [state.starters, state.bench],
+    () => detectWeakSquadPositions(state.starters, state.formation),
+    [state.starters, state.formation],
   );
 
   const openingTitleOdds = useMemo(() => {
@@ -327,7 +328,7 @@ export function SeasonKickoffModal({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
                       <Coins className="w-3.5 h-3.5 shrink-0" />
-                      개막 이적 예산
+                      개막 이적 자금
                     </span>
                     <span className="font-display text-2xl font-black text-white leading-none">
                       €{totalCashM}M
@@ -338,11 +339,11 @@ export function SeasonKickoffModal({
                     <div className="space-y-1 border-t border-line pt-2 text-[11px] text-slate-300">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-400">개막 지원금</span>
-                        <strong className="text-slate-100">+€{openingGrantM}M</strong>
+                        <strong className="text-slate-100">{formatSignedEuroM(openingGrantM)}</strong>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-400">드래프트에서 남긴 돈</span>
-                        <strong className="text-emerald-300">+€{carryoverM}M</strong>
+                        <strong className="text-emerald-300">{formatSignedEuroM(carryoverM)}</strong>
                       </div>
                     </div>
                   ) : (
@@ -519,7 +520,7 @@ export function SeasonKickoffModal({
                       items={[
                         '영입 선수가 겪는 3경기 적응기가 없습니다.',
                         '1군에서 경험치 6.5를 채울 때마다 OVR +1(한 시즌 최대 +4). 각성과는 따로 셉니다.',
-                        '훈련장에서 30% 빠릅니다. 조건 셋을 다 맞추면 24~31경기, 둘이면 47~65경기쯤에 각성합니다.',
+                        `훈련장에서 ${HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}% 빠릅니다. 제자리 선발로 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR ${FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합을 다 맞추면 ⚡꿈틀까지 ${AWAKENING_PACE_MATCHES.homegrownFull}경기, 둘이면 ${AWAKENING_PACE_MATCHES.homegrownPair}경기쯤입니다.`,
                         'OVR 84까지는 유지비와 재계약이 무료, 85부터는 절반입니다.',
                         '성골 선은 아카데미 동기, 같은 감독 궁합, 29세 이상 · OVR 86 이상 선배 중 하나만 맞아도 이어집니다.',
                         '잠재력은 추정치입니다. 1군에서 5경기, 12경기를 채우면 범위가 좁아집니다.',
@@ -671,7 +672,7 @@ export function SeasonKickoffModal({
                     스쿼드 전력 (선발 {starters.length} · 벤치 {bench.length})
                   </h3>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums">
-                    평균 OVR 선발 {formatDecimal1(starterAvgOvr)} · 벤치 {formatDecimal1(benchAvgOvr)}
+                    선발 OVR {formatDecimal1(starterAvgOvr)} · 벤치 OVR {formatDecimal1(benchAvgOvr)}
                   </span>
                 </div>
 

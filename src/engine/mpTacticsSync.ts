@@ -197,6 +197,26 @@ function withHandledLiveOrder(
   };
 }
 
+/**
+ * v12.91 the break a returning (reloaded) screen opens on: once either manager has handed in the plan for the
+ * break after this part, the part itself is over and must not be played from its start again.
+ */
+export function resolveMpReentryBreak(
+  matchId: string,
+  phase: MpMatchState['phase'],
+  barrierKeys: readonly (string | null | undefined)[],
+): 'halftime' | 'extra_time_break' | 'extra_time_ht' | null {
+  const nextBreak =
+    phase === 'first_half'
+      ? 'halftime'
+      : phase === 'second_half'
+        ? 'extra_time_break'
+        : phase === 'extra_time'
+          ? 'extra_time_ht'
+          : null;
+  return nextBreak && barrierKeys.includes(`${nextBreak}:${matchId}`) ? nextBreak : null;
+}
+
 /** The half a match phase is playing, or null when no half is being played. */
 export function mpLiveHalfOf(phase: MpMatchState['phase'] | string | null | undefined): 1 | 2 | null {
   if (phase === 'first_half') return 1;

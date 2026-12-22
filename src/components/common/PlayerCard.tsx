@@ -2,6 +2,7 @@ import { Crown, Diamond, Flame, Link2, Lock, Star } from 'lucide-react';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import type { DraftAwakeningPotentialHint } from '../../engine/awakeningEngine';
+import { playerLeagueLabel } from '../../engine/playerLeagueLabel';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -20,7 +21,6 @@ import {
   getClassicClubSubtitle,
   getClassicEra,
   getClassicEraMeta,
-  LEAGUE_LABELS,
   TIER_LABELS,
 } from '../../types/player';
 import type { CardTier, Player, SubPosition } from '../../types/player';
@@ -653,7 +653,7 @@ export function PlayerCard({
           </span>
           {!isLegend && (
             <span className="text-[11px] text-slate-500 shrink-0">
-              ({LEAGUE_LABELS[player.leagueId]})
+              ({playerLeagueLabel(player)})
             </span>
           )}
         </div>

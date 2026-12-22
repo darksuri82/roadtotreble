@@ -2710,7 +2710,7 @@ export function stepClubhouseWorld(
           const spanX = Math.max(1, b.maxTx - b.minTx + 1);
           const spanY = Math.max(1, b.maxTy - b.minTy + 1);
           const tx = b.minTx + (seed % spanX);
-          const ty = b.minTy + ((seed >> 4) % spanY);
+          const ty = b.minTy + ((seed >>> 4) % spanY);
           if (isTileWalkable(map, tx, ty)) {
             const p = tileToPixelCenter(tx, ty);
             npc.targetX = p.x;

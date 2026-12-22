@@ -39,6 +39,7 @@ import {
   readMpLiveOrderOutcome,
   readPendingMpLiveOrder,
   resolveMpLiveOrderMinute,
+  resolveMpReentryBreak,
   sanitizeMpPlayerTactics,
   sanitizeMpTeamStyle,
 } from '../../engine/mpTacticsSync';
@@ -47,7 +48,7 @@ import {
   appendTouchlineSegment,
   sanitizeTouchlineDirectives,
 } from '../../engine/staminaEngine';
-import { buildHalftimeTacticalHint } from '../../engine/tacticEngine';
+import { livePeriodMetricsOf, readHalftimeHint } from '../../engine/liveResolveMerge';
 import { setTeamStyleAxisLevel } from '../../engine/teamStyleEngine';
 import {
   clearLocalMpDraft,
@@ -726,6 +727,9 @@ export function MultiplayerArena() {
     }
   }, [room, myRow, isHost, matchState, isMatchLiveNow, isMatchFinishedNow, commitMyPlayerTactics]);
 
+  const myBarrierKeyNow = myRow?.tactic_submission?.barrierKey ?? null;
+  const oppBarrierKeyNow = oppRow?.tactic_submission?.barrierKey ?? null;
+
   // When Host advances authoritative matchState.phase, clear local phase override so both clients sync!
   useEffect(() => {
     if (!matchState) {
@@ -738,15 +742,19 @@ export function MultiplayerArena() {
       // v12.77 the host's "report" click marks the match finished: a screen still playing (penalties,
       // a late goal) keeps its own phase until its own report button
       // (a screen waiting in a locker for a break that will never come — the match ended — leaves it)
-      if (matchState.phase !== 'finished') setLocalPhaseOverride(null);
-      else {
+      // (a plan for the next break is already in only when this screen comes back late: it opens on that break)
+      if (matchState.phase !== 'finished') {
+        setLocalPhaseOverride(
+          resolveMpReentryBreak(matchState.matchId, matchState.phase, [myBarrierKeyNow, oppBarrierKeyNow]),
+        );
+      } else {
         setLocalPhaseOverride((prev) =>
           prev === 'halftime' || prev === 'extra_time_break' || prev === 'extra_time_ht' ? null : prev,
         );
       }
       setSubmittingBarrier(null);
     }
-  }, [matchState]);
+  }, [matchState, myBarrierKeyNow, oppBarrierKeyNow]);
 
   // =========================================================================
   // HOST AUTHORITATIVE ORCHESTRATION EFFECTS (Zero AI Override, 100% Synced)
@@ -1350,6 +1358,8 @@ export function MultiplayerArena() {
           homeFormation: et1Result.homeFormation,
           awayFormation: et1Result.awayFormation,
           fullMatchResult: et1Result,
+          // v12.91 extra time counts on from the board at 90'
+          etBaseMetrics: { at90: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult) },
         },
         finalResult: et1Result,
         updatedAt: new Date().toISOString(),
@@ -1535,6 +1545,10 @@ export function MultiplayerArena() {
           homeFormation: et2Result.homeFormation,
           awayFormation: et2Result.awayFormation,
           fullMatchResult: et2Result,
+          etBaseMetrics: {
+            ...matchState.liveHalftime.etBaseMetrics,
+            at105: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult),
+          },
         },
         finalResult: et2Result,
         updatedAt: new Date().toISOString(),
@@ -2345,17 +2359,12 @@ export function MultiplayerArena() {
     // v12.77 the guest's locker advice is read from his own side (the host's record holds the host's)
     const lh = matchState.liveHalftime;
     const guestHint = !isHost
-      ? buildHalftimeTacticalHint({
-          userTactic: lh.awayTactic,
-          oppTactic: lh.homeTactic,
-          userFormation: lh.awayFormation,
-          oppFormation: lh.homeFormation,
-          userGoals: lh.awayGoals,
-          oppGoals: lh.homeGoals,
-          userXg: lh.awayXg,
-          oppXg: lh.homeXg,
-          oppManagerName: oppRow.nickname,
-          oppManagerOvr: 86,
+      ? readHalftimeHint({
+          ...lh,
+          isUserHome: false,
+          userTacticAtKickoff: lh.awayTactic,
+          userFormationAtKickoff: lh.awayFormation,
+          tacticalHintContext: { ...lh.tacticalHintContext, oppManagerName: oppRow.nickname, oppManagerOvr: 86 },
         })
       : null;
     const adaptedLiveHalftime: LiveHalftimeState = {

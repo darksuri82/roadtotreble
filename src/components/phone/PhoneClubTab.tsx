@@ -1,4 +1,5 @@
 import { CLUB_TIER_PROFILES, computeBoardReview, isClubTier } from '../../engine/clubTierEngine';
+import { formatMoraleLabel } from '../../engine/conditionEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { useGame } from '../../store/GameContext';
 import type { PhoneMood } from '../../types/managerPhone';
@@ -75,7 +76,8 @@ export function PhoneClubTab() {
               </div>
             </div>
           </div>
-          {started && (
+          {/* the grant is paid in the offseason: the last season has none */}
+          {started && (season.seasonNumber ?? 1) < 3 && (
             <p className="text-xs text-slate-400 tabular-nums break-keep">
               이 순위로 끝나면 이사회 지원금{' '}
               <strong className="text-white">€{review.grantM}M</strong>
@@ -93,7 +95,7 @@ export function PhoneClubTab() {
         {biz && <Row label="남은 행동" value={`${biz.actionsLeft}회`} />}
         <Row
           label="팀 사기"
-          value={morale > 0 ? `+${morale}` : `${morale}`}
+          value={formatMoraleLabel(morale)}
           tone={morale > 0 ? 'text-emerald-300' : morale < 0 ? 'text-rose-300' : 'text-white'}
         />
       </dl>

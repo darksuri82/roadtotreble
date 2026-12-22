@@ -19,6 +19,8 @@ interface ManagerEventModalProps {
   managerAvatar?: ManagerAvatarConfig;
   managerName?: string;
   userClub?: UserClubProfile;
+  /** no head coach hired yet: the coaching staff speaks */
+  hasHeadCoach?: boolean;
   onSelectChoice: (choiceId: string) => void;
   onDismissResolution: () => void;
 }
@@ -65,6 +67,7 @@ export function ManagerEventModal({
   managerAvatar,
   managerName,
   userClub,
+  hasHeadCoach = true,
   onSelectChoice,
   onDismissResolution,
 }: ManagerEventModalProps) {
@@ -92,6 +95,7 @@ export function ManagerEventModal({
         <div className="shrink-0">
           <PixelEventSceneBanner
             sceneId={sceneId}
+            eventId={about?.templateId}
             managerAvatar={managerAvatar}
             // the caption row under the picture is for the player in question; without one it has nothing to add
             managerName={about?.targetScope === 'player' ? managerName : undefined}
@@ -122,7 +126,9 @@ export function ManagerEventModal({
 
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-3 p-4">
           <div className="space-y-1">
-            {activeEvent && <p className="text-[11px] font-semibold text-slate-400 break-keep">{activeEvent.speakerLabel}</p>}
+            {activeEvent && <p className="text-[11px] font-semibold text-slate-400 break-keep">
+                {hasHeadCoach ? activeEvent.speakerLabel : activeEvent.speakerLabel.replace('수석코치', '코치진')}
+              </p>}
             <h3 id="manager-event-title" className="modal-title">
               {title}
             </h3>

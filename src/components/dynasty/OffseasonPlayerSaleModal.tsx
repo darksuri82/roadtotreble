@@ -26,6 +26,7 @@ import type { Player } from '../../types/player';
 import { josa } from '../../utils/josa';
 import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { JerseySvg } from '../common/JerseySvg';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 // v12.68.0: market check is shown briefly; the offers do not depend on the wait.
 const LISTING_WAIT_MS = 450;
@@ -253,7 +254,7 @@ export function OffseasonPlayerSaleModal({
             <div className="mb-0.5 truncate pl-2.5 text-[10.5px] font-semibold text-slate-400">
               {userClub.name}
             </div>
-            <h2 className="modal-title truncate">
+            <h2 className="modal-title">
               {phase === 'table'
                 ? '선수 내놓기'
                 : phase === 'waiting'
@@ -328,7 +329,7 @@ export function OffseasonPlayerSaleModal({
                               <span className="hud-chip shrink-0">
                                 {player.mainPositions[0] ?? player.position}
                               </span>
-                              <span className="font-bold text-white truncate max-w-[130px] sm:max-w-[170px]">
+                              <span className="font-bold text-white break-keep max-w-[130px] sm:max-w-[170px]">
                                 {player.name}
                               </span>
                               {area === 'bench' && (
@@ -425,7 +426,7 @@ export function OffseasonPlayerSaleModal({
                   <span className="hud-chip shrink-0">
                     {activePlayer.mainPositions[0] ?? activePlayer.position}
                   </span>
-                  <span className="font-black text-white truncate">
+                  <span className="min-w-0 break-keep font-black text-white">
                     {activePlayer.name}
                   </span>
                   <span className="text-slate-400 tabular-nums whitespace-nowrap shrink-0">
@@ -479,7 +480,7 @@ export function OffseasonPlayerSaleModal({
                             />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="text-sm font-black text-white truncate">
+                                <span className="break-keep text-sm font-black text-white">
                                   {offer.buyingClub.name}
                                 </span>
                                 <span className="hud-chip shrink-0">
@@ -509,7 +510,7 @@ export function OffseasonPlayerSaleModal({
                           <div className="ml-auto flex items-center gap-2.5 shrink-0">
                             <div className="text-right tabular-nums whitespace-nowrap">
                               <div className="text-base font-black text-emerald-300">
-                                +€{proceeds.netProceedsM}M
+                                {formatSignedEuroM(proceeds.netProceedsM)}
                               </div>
                               <div
                                 className={`text-[10px] font-bold ${
@@ -532,8 +533,10 @@ export function OffseasonPlayerSaleModal({
                         </div>
                         <div className="rounded border border-line bg-canvas px-2.5 py-1 text-[10.5px] text-slate-300 tabular-nums break-keep">
                           이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
-                          <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
-                          <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                          <strong className="text-rose-300">{formatSignedEuroM(-proceeds.commissionFeeM)}</strong> →{' '}
+                          <span className="whitespace-nowrap">
+                            실수령 <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                          </span>
                         </div>
                         <PriceTalkPanel
                           talkId={talkId}

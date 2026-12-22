@@ -23,7 +23,6 @@ import type {
   SeasonBudgetState,
   SeasonState,
   StaffCoachId,
-  TeamRatings,
 } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
@@ -143,6 +142,7 @@ import {
   recordAcquiredInCurrentWindow,
   registerUserReleasedPlayer,
   returnAllLoanedPlayersToOriginClubs,
+  carryFreshFaReleasesToSeason,
   trimAiClubSurplusTo16,
 } from '../engine/rosterIntegrity';
 import {
@@ -159,6 +159,7 @@ import { stampTransferTiming } from '../engine/transferNewsTiming';
 import { carryTransferLogToSeason } from '../engine/seasonTransferLog';
 import {
   carryUserDeparturesToSeason,
+  getAiSquadKeepIds,
   getQuarantinedUserDepartedIds,
 } from '../engine/userDepartureEngine';
 import {
@@ -194,6 +195,7 @@ import {
 import { carryInboxToNewSeason } from '../engine/managerPhoneEngine';
 import { createInitialTrackers } from '../types/legacy';
 import { josa } from '../utils/josa';
+import { starterAverageOvr } from '../utils/teamOvr';
 import { createSeasonBusinessState } from './clubBusinessReducer';
 
 export function generateDynastyRunId(): string {
@@ -654,7 +656,7 @@ export function addPlayerToAiClubRoster(params: {
       movedPlayer.position,
       movedPlayer.id,
       AI_CLUB_SQUAD_SIZE,
-      getQuarantinedUserDepartedIds(scrubbedSeason),
+      getAiSquadKeepIds(scrubbedSeason),
     );
     evictedToFa.push(...trimmed.evicted);
     const optimized = reoptimizeAiClubRoster({
@@ -684,7 +686,7 @@ export function addPlayerToAiClubRoster(params: {
         movedPlayer.position,
         movedPlayer.id,
         AI_CLUB_SQUAD_SIZE,
-        getQuarantinedUserDepartedIds(scrubbedSeason),
+        getAiSquadKeepIds(scrubbedSeason),
       );
       evictedToFa.push(...trimmed.evicted);
       const optimized = reoptimizeAiClubRoster({
@@ -1233,6 +1235,11 @@ export function handleEnterDynastyOffseason(
     bosmanPool,
     buyoutTargets,
     summerBargains,
+    loanReturns: loanReturnRes.returnedPlayers.map((r) => ({
+      playerId: r.player.id,
+      playerName: r.player.name,
+      clubName: r.originClubName,
+    })),
     summerAttemptedPlayerIds: [],
     summerSignedPlayerIds: [],
     summerLastMessage: null,
@@ -2210,7 +2217,7 @@ export function handleOffseasonAttemptSummerTrade(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 트레이드할 수 없습니다.',
+          summerLastMessage: '하나뿐인 골키퍼는 다른 골키퍼를 받지 않고는 내줄 수 없습니다.',
         },
       },
     };
@@ -3266,7 +3273,7 @@ export function handleOffseasonDirectCashSell(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: '할인 급매는 선수당 한 번뿐입니다. 이 선수는 이미 썼습니다.',
+          summerLastMessage: '급매는 선수당 한 번뿐입니다. 이 선수는 이미 썼습니다.',
         },
       },
     };
@@ -3304,7 +3311,7 @@ export function handleOffseasonDirectCashSell(
         quickSaleUsedPlayerIds: nextQuickUsed,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== params.playerId),
         summerLastMessage: params.isQuickSale
-          ? `할인 급매(-30%): ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`
+          ? `급매(-30%): ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`
           : `매각: ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`,
       },
     },
@@ -3638,6 +3645,7 @@ export function handleStartNextDynastySeason(
         ...(state.dynasty.userReleasedFaIds ?? []),
       ]),
     ),
+    faReleasedRoundById: carryFreshFaReleasesToSeason(prevSeason),
     userDepartedSeasonById: carryUserDeparturesToSeason(
       prevSeason.userDepartedSeasonById,
       off.targetSeasonNumber,
@@ -3872,10 +3880,9 @@ export function handleStartNextDynastySeason(
  */
 export function buildDynastyHallOfFameEntryFromState(params: {
   state: GameState;
-  ratings: TeamRatings;
   chemistry: ChemistryResult;
 }): DynastyHallOfFameEntry | null {
-  const { state, ratings, chemistry } = params;
+  const { state, chemistry } = params;
   const season = state.season;
   const dynasty = state.dynasty;
   if (!season || !dynasty || (season.seasonNumber ?? dynasty.currentSeasonNumber) !== 3) {
@@ -4053,7 +4060,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     dynastyScore,
     dynastyBestXi,
     dynastyPlayerLedger: finalLedger,
-    finalTeamAvgOvr: ratings.rawOvr,
+    finalTeamAvgOvr: starterAverageOvr(state.starters),
     finalChemistry: chemistry.total,
     finalStarters,
     finalBench,

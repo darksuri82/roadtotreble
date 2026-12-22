@@ -67,7 +67,8 @@ export const MANAGER_EVENT_TRIGGER_GUARDS: Partial<Record<ManagerEventTriggerTyp
   win_streak: (c) => c.winStreak >= 3,
   unbeaten_run: (c) => c.unbeatenStreak >= 5,
   transfer_rumor: (c) => c.lossStreak < 3,
-  commercial_opportunity: (c) => c.lossStreak < 3 && c.userGoals - c.oppGoals > -3,
+  // a deal pays out in the offseason settlement, and the last season has none
+  commercial_opportunity: (c) => !c.isLastSeason && c.lossStreak < 3 && c.userGoals - c.oppGoals > -3,
 };
 
 export const MANAGER_EVENT_ID_GUARDS: Record<string, EventGuard> = {
@@ -95,6 +96,8 @@ export const MANAGER_EVENT_ID_GUARDS: Record<string, EventGuard> = {
     c.next.opponentRank > c.leagueSize * 0.7 &&
     c.userRank <= c.leagueSize / 2 &&
     c.round >= 6,
+  // "the next transfer window": in the last season the winter one is the last
+  pc_team_05_transfer_rumor: (c) => !c.isLastSeason || progress(c) <= 0.45,
   // season stage
   pc_team_17_season_fatigue_mindset: (c) => progress(c) >= 0.45 && c.round < c.totalRounds,
   pc_team_22_winter_market_budget: (c) => progress(c) >= 0.32 && progress(c) <= 0.55,
@@ -167,6 +170,8 @@ const MANAGER_EVENT_VARIANT_RULES: Record<string, VariantRule> = {
       ? 'top'
       : 'mid';
   },
+  // a final has no next round to pack for
+  lr_team_03_cup_ucl_knockout: (c) => (c.next?.isFinal ? 'final' : undefined),
   // a striker does not blame himself for a ball that got past him
   lr_plr_10_clutch_mistake_console: (_c, target) => (target?.position === 'FW' ? 'striker' : undefined),
 };

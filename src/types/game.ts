@@ -309,7 +309,8 @@ export interface TransferHistoryEntry {
   successChance?: number;
 }
 
-export type SeasonTransferLogKind = 'buy' | 'loan' | 'free' | 'swap' | 'sell' | 'release';
+/** 'expire' = left when his contract ran out */
+export type SeasonTransferLogKind = 'buy' | 'loan' | 'free' | 'swap' | 'sell' | 'release' | 'expire';
 
 /** One player joining or leaving the user's club (v12.91; older saves have no log) */
 export interface SeasonTransferLogEntry {
@@ -844,6 +845,8 @@ export interface SeasonState {
   releasedToFaIds?: string[];
   /** Phase 2: IDs of players directly released by user or other clubs to highlight with [최근 방출] badge */
   userReleasedFaIds?: string[];
+  /** v12.91.0: round in which each player reached the FA pool, so '최근 방출' wears off after a few rounds */
+  faReleasedRoundById?: Record<string, number>;
   /**
    * v12.89: season number in which each player left the user's club (release, sale, trade, expiry,
    * loan return). Kept out of the user's free-agent and discount markets through the next season.
@@ -1140,7 +1143,7 @@ export interface TitleOddsEntry {
   primaryColor: string;
   isUser: boolean;
   rank: number;
-  /** v12.91 user entry only: place in the title odds among all clubs (the list keeps the top few) */
+  /** v12.91 my club only: place in the title odds among all clubs (the list keeps the top few) */
   oddsRank?: number;
   points: number;
   /** v12.6.0: Exact snapshot record at this round (optional for legacy save compatibility) */
@@ -1200,6 +1203,8 @@ export interface MvpOddsEntry {
   decimalOdds: number;
   deltaProbPct: number;
   deltaOdds: number;
+  /** v12.91 my best player only: place among every candidate (the list keeps the top few) */
+  oddsRank?: number;
 }
 
 export interface MvpOddsSnapshot {

@@ -597,7 +597,7 @@ export function generateDynastyChronicleStory(params: {
         detail: `${bits.join(' · ')}. 시즌 2 준비는 그렇게 시작됐다.`,
         metric:
           s1 && s2
-            ? `OVR ${s1.teamAvgOvr.toFixed(1)}→${s2.teamAvgOvr.toFixed(1)}`
+            ? `선발 OVR ${s1.teamAvgOvr.toFixed(1)}→${s2.teamAvgOvr.toFixed(1)}`
             : undefined,
       });
     }
@@ -655,7 +655,7 @@ export function generateDynastyChronicleStory(params: {
         detail: `${bits.join(' · ')}. 시즌 3에 뛸 선수단이 정해졌다.`,
         metric:
           s2 && s3
-            ? `OVR ${s2.teamAvgOvr.toFixed(1)}→${s3.teamAvgOvr.toFixed(1)}`
+            ? `선발 OVR ${s2.teamAvgOvr.toFixed(1)}→${s3.teamAvgOvr.toFixed(1)}`
             : undefined,
       });
     }

@@ -109,7 +109,7 @@ export function DynastyEpilogueModal({
         {/* Header: epilogue label + chapter indicator */}
         <div className="modal-header shrink-0">
           <div className="min-w-0">
-            <div className="modal-title modal-title--gold truncate">
+            <div className="modal-title modal-title--gold">
               {clubName}의 3년
             </div>
             <div className="mt-0.5 pl-2.5 text-[10.5px] font-semibold text-amber-300/75 tabular-nums">

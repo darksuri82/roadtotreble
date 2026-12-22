@@ -147,8 +147,8 @@ describe('v12.66 no 을(를) left on screen', () => {
 
 describe('v12.66 news accuracy', () => {
   it('calls a win a late winner only when the goals from the 85th minute turned the result', () => {
-    expect(newsEngineSrc).toContain('lateUserGoalCount > 0 &&');
-    expect(newsEngineSrc).toContain('uGoals - lateUserGoalCount <= oGoals');
+    // v12.91.0: one shared helper returns the goal that put us ahead for good (own goals are told apart)
+    expect(newsEngineSrc).toContain('late[goalsAgainst - (goalsFor - late.length)]');
     expect(newsEngineSrc).toMatch(/ev\.type === 'goal' && ev\.teamId === USER_CLUB_ID && ev\.minute >= 85/);
   });
 });
@@ -183,7 +183,7 @@ describe('v12.66 community posts match the result', () => {
   it('the tactics column waits three rounds unless the warning level rises, and varies its lines', () => {
     expect(newsEngineSrc).toContain('const tacticsExpTopicKey = `tactics-exp-${exposure.tier}-${formation}-${activeTactic}`;');
     expect(newsEngineSrc).toContain('!recentNewsTopicKeys.has(tacticsExpTopicKey)');
-    expect(newsEngineSrc).toContain('pick(bodies, `${genKey}-tac-b`)');
+    expect(newsEngineSrc).toContain("pickLine('tcb', bodies, `${genKey}-tac-b`)");
   });
 });
 

@@ -437,7 +437,7 @@ export function MpUclMatchPreviewModal({
   const isFinal = stage === 'final';
   const leg: 1 | 2 = isFinal ? 1 : ucl.knockoutLeg;
   const stageTitle = isFinal
-    ? 'UCL 결승전'
+    ? 'UCL 결승'
     : `${UCL_STAGE_LABELS[stage]} · ${leg}차전`;
 
   const humansByClub = useMemo(
@@ -905,7 +905,7 @@ export function MpUclMatchPreviewModal({
             <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200">
               {stageTitle}
             </span>
-            <h2 className="modal-title modal-title--sky min-w-0 truncate">
+            <h2 className="modal-title modal-title--sky min-w-0">
               {myActiveTie
                 ? '경기 전 전술실'
                 : isPlayoffBye
@@ -1191,7 +1191,7 @@ export function MpUclMatchPreviewModal({
                                 setDraftTactic(t.id);
                                 setSavedToast(false);
                               }}
-                              className={`flex min-h-9 flex-col items-center rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 touch-manipulation ${
+                              className={`relative flex min-h-9 min-w-0 flex-col items-center rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 touch-manipulation ${
                                 draftTactic === t.id
                                   ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                                   : isPreferred
@@ -1199,10 +1199,10 @@ export function MpUclMatchPreviewModal({
                                     : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                               }`}
                             >
+                              {isPreferred && (
+                                <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
+                              )}
                               <span className="truncate max-w-full">
-                                {isPreferred && (
-                                  <span className="text-amber-300 mr-0.5">★</span>
-                                )}
                                 {t.shortName}
                               </span>
                               <span className="font-mono text-[10px] text-slate-400 tabular-nums">

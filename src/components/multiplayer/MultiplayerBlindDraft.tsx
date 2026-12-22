@@ -15,7 +15,7 @@ import {
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
-import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
+import { calculateChemistry } from '../../engine/chemistryEngine';
 import {
   DEFAULT_ROULETTE_LEGEND_RATE,
   spinClubRoulette,
@@ -43,6 +43,8 @@ import type {
   MpRoomSnapshot,
 } from '../../types/multiplayer';
 import type { Player, SubPosition } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ManagerFitBadge } from '../common/ManagerFitBadge';
 import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { PitchBoard } from '../common/PitchBoard';
@@ -264,19 +266,6 @@ export function MultiplayerBlindDraft({
     }
     return displayChemistry.total - baseChemistry.total;
   }, [previewCandidate, draft, displayChemistry.total, baseChemistry.total]);
-
-  const ratings = useMemo(
-    () =>
-      calculateTeamRatings(
-        formation,
-        previewStarters.filter((p): p is Player => p !== null),
-        displayChemistry.total,
-        managerTraitId,
-        displayChemistry.slotSynergies,
-        defaultTactic,
-      ),
-    [formation, previewStarters, displayChemistry, managerTraitId, defaultTactic],
-  );
 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -774,8 +763,8 @@ export function MultiplayerBlindDraft({
                 )}
                 <div className="flex items-center justify-center gap-2 border-t border-line pt-3 text-[11px] text-slate-500 tabular-nums">
                   <span>
-                    {MANAGER_TRAITS[managerTraitId]?.name} · {formatFormationShort(formation)} · OVR{' '}
-                    {Math.round(ratings.ovr || 0)}
+                    {MANAGER_TRAITS[managerTraitId]?.name} · {formatFormationShort(formation)} · 선발 OVR{' '}
+                    {formatDecimal1(starterAverageOvr(previewStarters))}
                   </span>
                 </div>
               </div>
@@ -844,7 +833,7 @@ export function MultiplayerBlindDraft({
               headerRight={
                 <div className="flex items-center gap-1.5">
                   <span className="hud-chip shrink-0 tabular-nums">
-                    OVR {Math.round(ratings.ovr || 0)}
+                    선발 OVR {formatDecimal1(starterAverageOvr(previewStarters))}
                   </span>
                   {!isCompleted && selectedSlot && (
                     <button

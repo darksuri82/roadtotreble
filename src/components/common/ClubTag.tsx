@@ -27,7 +27,7 @@ export function ClubTag({
         }`}
       >
         <span
-          className="h-1.5 w-1.5 rounded-full shrink-0"
+          className="h-1.5 w-1.5 rounded-full shrink-0 ring-1 ring-white/30"
           style={{ backgroundColor: primaryColor }}
         />
         {shortName}

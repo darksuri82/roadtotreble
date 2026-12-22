@@ -9,6 +9,7 @@ import type {
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
 import { cupLeagueRoundOf, cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
+import { resolveMatchVenue } from '../utils/matchVenue';
 import { USER_CLUB_ID } from './matchEngine';
 import { getPrimaryPosition } from './positionEngine';
 import { getPlayerStaminaStat } from './staminaEngine';
@@ -54,6 +55,7 @@ export function computeTeamSeasonAnalytics(params: {
 
   const homeRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
   const awayRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
+  const neutralRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
 
   let totalXg = 0;
   let totalXga = 0;
@@ -99,7 +101,8 @@ export function computeTeamSeasonAnalytics(params: {
       else shootoutLosses += 1;
     }
 
-    const split = isHome ? homeRecord : awayRecord;
+    const venue = resolveMatchVenue(m, userClubId);
+    const split = venue === 'neutral' ? neutralRecord : venue === 'home' ? homeRecord : awayRecord;
     split.played += 1;
     split.gf += ug;
     split.ga += og;
@@ -136,6 +139,7 @@ export function computeTeamSeasonAnalytics(params: {
           userGoals: ug,
           oppGoals: og,
           isHome,
+          venue,
         };
       }
     } else if (ug === og) {
@@ -153,11 +157,11 @@ export function computeTeamSeasonAnalytics(params: {
   }
 
   const played = ordered.length || userRow?.played || 0;
-  const won = userRow?.won ?? homeRecord.won + awayRecord.won;
-  const drawn = userRow?.drawn ?? homeRecord.drawn + awayRecord.drawn;
-  const lost = userRow?.lost ?? homeRecord.lost + awayRecord.lost;
-  const goalsFor = userRow?.goalsFor ?? homeRecord.gf + awayRecord.gf;
-  const goalsAgainst = userRow?.goalsAgainst ?? homeRecord.ga + awayRecord.ga;
+  const won = userRow?.won ?? homeRecord.won + awayRecord.won + neutralRecord.won;
+  const drawn = userRow?.drawn ?? homeRecord.drawn + awayRecord.drawn + neutralRecord.drawn;
+  const lost = userRow?.lost ?? homeRecord.lost + awayRecord.lost + neutralRecord.lost;
+  const goalsFor = userRow?.goalsFor ?? homeRecord.gf + awayRecord.gf + neutralRecord.gf;
+  const goalsAgainst = userRow?.goalsAgainst ?? homeRecord.ga + awayRecord.ga + neutralRecord.ga;
   const roundedXg = Math.round(totalXg * 100) / 100;
   const roundedXga = Math.round(totalXga * 100) / 100;
   const pureLeaguePoints = userRow?.points ?? 0;
@@ -176,6 +180,7 @@ export function computeTeamSeasonAnalytics(params: {
     lost,
     homeRecord,
     awayRecord,
+    ...(neutralRecord.played > 0 ? { neutralRecord } : {}),
     goalsFor,
     goalsAgainst,
     goalDifference: goalsFor - goalsAgainst,
@@ -402,12 +407,9 @@ export function computeMatchesOnlyAnalytics(params: {
     userClubId,
     cupTriggerRounds,
   });
-  const won = synthetic.homeRecord.won + synthetic.awayRecord.won;
-  const drawn = synthetic.homeRecord.drawn + synthetic.awayRecord.drawn;
-  const lost = synthetic.homeRecord.lost + synthetic.awayRecord.lost;
+  // without a table the totals are the sum of the home, away and neutral (one-off final) records
+  const { won, drawn, lost, goalsFor: gf, goalsAgainst: ga } = synthetic;
   const played = won + drawn + lost;
-  const gf = synthetic.homeRecord.gf + synthetic.awayRecord.gf;
-  const ga = synthetic.homeRecord.ga + synthetic.awayRecord.ga;
   const winRatePct =
     played > 0 ? Math.round((won / played) * 1000) / 10 : 0;
 

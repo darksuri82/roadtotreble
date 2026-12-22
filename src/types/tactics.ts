@@ -439,7 +439,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['stopper_cb', 'ball_playing_cb'],
     conflictPlaystyles: ['attacking_wingback', 'classic_winger'],
     staminaMult: 0.96,
-    ipSummary: '센터백 옆으로 좁혀 3백을 만들고 반대쪽 윙백을 올려 보낸다',
+    ipSummary: '센터백 옆으로 좁혀 스리백을 만들고 반대쪽 윙백을 올려 보낸다',
     oopTradeoff: '측면 공격에는 거의 끼지 않는다. 폭은 윙어가 벌려야 한다',
   },
 

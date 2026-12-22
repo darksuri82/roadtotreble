@@ -1,4 +1,4 @@
-import { playerBack } from './figures';
+import { playerBack, SHORTS, SUBJECT_HANDS, SUBJECT_INKS } from './figures';
 import type { KitInks } from './figures';
 import { oval, PixelCanvas, poly } from './pixelCanvas';
 import { scatter } from './sceneTypes';
@@ -36,7 +36,7 @@ function flare(c: PixelCanvas, x: number, y: number) {
   c.rect(x, y - 5, 1, 11, 'e').rect(x - 5, y, 11, 1, 'e').rect(x, y + 6, 1, 5, '4');
 }
 
-function paint(): SceneLayer[] {
+function paint(detail?: 'headphones' | 'heels'): SceneLayer[] {
   const c = new PixelCanvas(W, H);
   c.rect(0, 0, W, H, '1');
   // outside: night, smoke, stand, pitch
@@ -105,15 +105,24 @@ function paint(): SceneLayer[] {
   c.rect(IN.x0, 98, 164, 1, 'd');
 
   // the two lines, heads on one eye level
-  const home: KitInks = { shirt: ['p', 'P', '+'], shorts: ['5', 'S', 'S'], socks: ['p', 'P', '+'], boot: '5', sole: 'w' };
+  const home: KitInks = { shirt: ['p', 'P', '+'], shorts: SHORTS, socks: ['p', 'P', '+'], boot: '5', sole: 'w' };
   const away: KitInks = { shirt: ['3', '4', '5'], shorts: ['1', '2', '4'], socks: ['3', '4', '5'], boot: 'd', sole: 'w' };
   const line: Array<[number, number, number, string, string]> = [[10, 113, 57, '9', '8'], [13, 82, 55, '6', '3'], [17, 40, 52, '4', '5']];
   for (const [u, x, y, l1, r1] of line) {
-    const l = playerBack(u, home, 1, l1, 'S');
+    // the nearest of ours is the player the talk is about, when there is one
+    const front = u === 17;
+    const heelsUp = detail === 'heels' ? Math.round(u * 0.24) : 0;
+    const l = playerBack(u, home, 1, l1, 'S', { palms: front ? SUBJECT_HANDS : undefined, heelsUp });
     const r = playerBack(u, away, -1, r1, '0');
     c.fill(oval(x, y + u * 5.2, u * 1.2, u * 0.25), '0').fill(oval(W - x, y + u * 5.2, u * 1.2, u * 0.25), '0');
-    c.blit(l, Math.round(x - l.width / 2), y);
+    c.blit(l, Math.round(x - l.width / 2), y - heelsUp, front ? { inks: SUBJECT_INKS } : undefined);
     c.blit(r, Math.round(W - x - r.width / 2), y);
+  }
+
+  // just taken off: the band lies round his neck, a cup on each collarbone
+  if (detail === 'headphones') {
+    c.rect(33, 68, 14, 3, '0').rect(34, 68, 12, 1, '5');
+    for (const x of [29, 46]) c.rect(x, 66, 6, 8, '0').rect(x + 1, 67, 4, 6, '4').rect(x + 1, 67, 1, 6, '5');
   }
 
   const glows = [[FLARES[0], FLARES[3]], [FLARES[1], FLARES[2]]].map((pair) => {
@@ -128,12 +137,14 @@ function paint(): SceneLayer[] {
   ];
 }
 
-export const STADIUM_TUNNEL: SceneArt = {
-  palette: {
-    0: '#080911', 1: '#121522', 2: '#1c2133', 3: '#2f364d', 4: '#5b647e', 5: '#aab2c4',
-    a: '#3a1422', b: '#6b1f2a', c: '#b23a34', d: '#ee7a4e', e: '#ffe9b4',
-    g: '#1a5138', G: '#25694a', w: '#eef2ec',
-    n: '#6d4038', o: '#b67c60', O: '#ee7a4e', H: '#080911', h: '#b23a34',
-  },
-  paint,
-};
+const PALETTE = {
+  0: '#080911', 1: '#121522', 2: '#1c2133', 3: '#2f364d', 4: '#5b647e', 5: '#aab2c4',
+  a: '#3a1422', b: '#6b1f2a', c: '#b23a34', d: '#ee7a4e', e: '#ffe9b4',
+  g: '#1a5138', G: '#25694a', w: '#eef2ec',
+  n: '#6d4038', o: '#b67c60', O: '#ee7a4e', H: '#080911', h: '#b23a34',
+  u: '#6d4038', v: '#b67c60', W: '#ee7a4e', x: '#080911', z: '#b23a34',
+} as const;
+
+export const STADIUM_TUNNEL: SceneArt = { palette: PALETTE, paint: () => paint() };
+export const STADIUM_TUNNEL_HEADPHONES: SceneArt = { palette: PALETTE, paint: () => paint('headphones') };
+export const STADIUM_TUNNEL_HEELS_UP: SceneArt = { palette: PALETTE, paint: () => paint('heels') };

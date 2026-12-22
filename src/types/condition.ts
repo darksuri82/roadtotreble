@@ -57,6 +57,9 @@ export interface InjuryReturnNotification {
   playerId: string;
   playerName: string;
   slotLabel?: string;
+  /** v12.91 'cover': the player was out and `coverName` started for him (null: nobody could, he played hurt) */
+  kind?: 'returned' | 'cover';
+  coverName?: string | null;
 }
 
 export type ManagerEventCategory =
@@ -252,12 +255,16 @@ export interface ActiveManagerEvent {
   matchContext?: ManagerEventMatchContext | null;
   /** the match a scene looks ahead to, for scenes that take place before it ("UCL 16강 2차전 첼시전") */
   nextMatchLabel?: string;
+  /** players low enough for the relief some answers bring (missing in older saves: not counted) */
+  slumpedPlayers?: number;
 }
 
 export interface ManagerEventOutcomeItem {
   label: string;
   delta: number;
   note: string;
+  /** why it moved less than the card said: someone was already at the bottom, or too high for this answer */
+  limit?: string;
 }
 
 export interface ManagerEventResolution {
@@ -292,7 +299,10 @@ export interface ManagerEventResolution {
     | 'targetPlayerOvr'
     | 'targetPlayerPosition'
     | 'targetPlayerMainPosition'
-  >;
+  > & {
+    /** v12.91 the picture stays the same after the answer (missing in older saves) */
+    templateId?: string;
+  };
 }
 
 export interface ManagerEventsState {

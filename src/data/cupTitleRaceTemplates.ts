@@ -107,6 +107,8 @@ export interface TitleRaceContext {
   prevLeader: string;
   /** `4경기 남기고` / `최종 라운드에서` */
   clinchTag: string;
+  /** no summer window and no contracts to renew after this season */
+  isLastSeason?: boolean;
 }
 
 export interface StoryArticleTemplate<C> {
@@ -464,7 +466,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.club}의 ${c.cup} 도전, ${c.stage}에서 멈췄다`,
-      (c) => `리그 ${c.oppRank}위 ${c.opp}에 ${withRo(c.score)} 졌습니다. ${josa(c.hero, '이/가')} 분전했지만 따라잡을 시간이 모자랐습니다.`,
+      (c) => `리그 ${c.oppRank}위 ${c.opp}에 ${withRo(c.score)} 졌습니다. ${josa(c.hero, '이/가')} 분전했지만 끝내 따라잡지 못했습니다.`,
     ],
     [
       (c) => `트로피 하나 놓쳤다… ${c.club}, ${c.cup} 퇴장`,
@@ -590,16 +592,16 @@ const CUP_UP_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `우리 수비 왜 저렇게 허둥대냐…`,
   ],
   analyst: [
-    () => `후반에 템포 끌어올린 타이밍이 정확했다`,
-    (c) => `${josa(c.hero, '이/가')} 버텨주니까 나머지가 편하게 뛰더라. 상대는 끝까지 답을 못 찾음`,
-    () => `중원 압박을 한 칸 올린 게 효과 봤다. 상대가 뒤로만 돌리게 됨`,
+    () => `들어갈 때 들어가고 쉴 때 쉬더라. 완급 조절이 좋았다`,
+    (c) => `${josa(c.hero, '이/가')} 버텨주니까 나머지가 편하게 뛰더라. 이런 날은 이름값을 함`,
+    () => `선수마다 자기 할 일을 헷갈려 하지 않더라. 준비한 티가 남`,
     () => `급하게 안 가고 끝까지 자기 경기 한 게 컸음`,
     (c) => `${c.oppStar} 쪽으로 가는 패스 길을 먼저 끊은 게 컸다`,
-    () => `떨어지는 공은 거의 우리가 다 주웠음. 티 안 나는데 이게 제일 큼`,
+    () => `공 없을 때 뛰어 준 애들이 많았음. 티 안 나는데 이게 제일 큼`,
     () => `토너먼트는 결국 끝까지 버티는 팀이 올라간다`,
     () => `주전들 많이 뛰었으니까 다음 리그 경기는 좀 쉬게 해줘야 함`,
-    () => `상대가 라인 올렸을 때 뒷공간 한 번에 찌르는 게 제일 무서웠음`,
-    () => `벤치 카드를 급하게 안 쓴 게 좋았다`,
+    () => `단판은 결국 실수를 덜 한 쪽이 이김. 오늘이 딱 그랬다`,
+    () => `벤치도 같이 뛰는 것처럼 계속 소리치더라. 분위기부터 달랐음`,
   ],
   meme: [
     () => `기분 좋아서 냉장고 맥주 다 털어 마심 ㅋㅋㅋㅋ`,
@@ -641,16 +643,16 @@ const CUP_DOWN_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `우리 팀 게시판 오늘 축제다 ㅋㅋ 놀러 와라`,
   ],
   analyst: [
-    () => `끌려가기 시작하니까 플랜 B가 안 보였음. 단판에서 이게 치명적`,
-    () => `측면만 고집하다가 가운데에서 밀렸다`,
+    () => `안 풀릴 때 꺼낼 플랜 B가 안 보였음. 단판에서 이게 치명적`,
+    () => `단판은 한 번 흐름을 넘겨주면 되찾기가 어렵다`,
     (c) => `${c.oppStar} 견제가 느슨했음. 불안한 장면은 거의 거기서 나옴`,
-    () => `교체가 한 박자씩 늦었다. 다리 풀린 게 화면으로도 보였음`,
+    () => `다리 풀린 선수가 화면으로도 보였음. 며칠은 쉬게 해야 된다`,
     () => `급하니까 라인이 올라가고, 라인이 올라가니까 뒤가 비고. 늘 이 순서임`,
-    () => `뒤에서 나가는 첫 패스가 계속 끊김. 상대가 앞에서 붙을 때 답이 없었다`,
-    () => `세트피스 때 누가 누구 막는지부터 다시 정해야 됨`,
+    () => `뒤에서 나가는 첫 패스부터 급했음. 마음이 앞서면 꼭 이렇게 된다`,
+    () => `누가 누구를 막는지부터 다시 정해야 됨. 서로 미루는 것처럼 보일 때가 있었음`,
     () => `일정 하나 줄었으니 리그 체력은 좀 벌었다. 위로가 되진 않지만`,
-    () => `박스 안에서 위협적인 장면이 거의 없었다. 답답한 경기`,
-    () => `아껴둔 카드가 벤치에 남은 채로 끝난 게 제일 아쉽다`,
+    () => `이런 경기는 내용보다 결과만 남는다. 컵대회가 그래서 무섭다`,
+    () => `오늘 진 건 오늘로 끝내야 됨. 리그까지 끌고 가면 더 손해다`,
   ],
   meme: [
     () => `라면 불어 터진 줄도 몰랐다 ㅠ`,
@@ -1210,9 +1212,9 @@ const TITLE_UP_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     () => `상위권끼리 붙었을 때 승점 챙기는 팀이 결국 우승함`,
     () => `슬슬 상대가 우리 패턴 읽을 때 됐음. 포메이션 한 번 바꿔도 좋다`,
     (t) => `${t.ourStar} 다치면 답이 없다. 관리 잘해야 됨`,
-    () => `중원이 시즌 초보다 훨씬 단단해졌음`,
+    () => `선수들끼리 말 많이 하는 게 화면으로도 보임. 이런 게 쌓인다`,
     () => `상위권 팀들 지금 다 우리 경기 찾아보고 있을 듯`,
-    () => `앞에서부터 뛰어주니까 뒤가 편하다`,
+    () => `서로 한 발씩 더 뛰어주니까 이기는 거임`,
     (t) => `최근 5경기 ${t.form}. 안 꺾이는 게 제일 무섭다`,
   ],
   meme: [
@@ -1254,14 +1256,14 @@ const TITLE_DRAW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     (t) => `다음엔 ${t.club} 그냥 안 보낸다`,
   ],
   analyst: [
-    () => `둘 다 이기는 것보다 안 지는 게 먼저였음`,
+    () => `1점이 작아 보여도 맞대결에서 잃은 건 아니니까 괜찮다`,
     (t) => `${t.score}. 서로 하고 싶은 걸 절반씩만 했다고 봄`,
     () => `맞대결이 비기면 결국 다른 경기 승점이 순위를 정한다`,
-    (t) => `다들 ${t.rivalStar}만 보다가 다른 데가 비더라`,
-    () => `교체로 들어간 애들이 흐름을 못 바꾼 게 아쉽다`,
+    (t) => `다들 ${t.rivalStar} 얘기만 했는데 경기는 열한 명이 하는 거더라`,
+    () => `비기고 나면 놓친 공 하나하나가 다 아까워 보임`,
     (t) => `비겼으니 격차는 그대로. ${t.gapTag}`,
     () => `안 지는 운영으로는 나쁘지 않았음. 이기는 운영은 아니었고`,
-    () => `마지막 20분은 양쪽 다 다리가 안 움직이더라`,
+    () => `끝나고 양쪽 벤치 표정이 똑같더라`,
   ],
   meme: [
     () => `이긴 것도 진 것도 아니라서 표정을 못 정하겠음`,
@@ -1303,13 +1305,13 @@ const TITLE_DOWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   analyst: [
     (t) => `최근 5경기 ${t.form}. 지친 게 성적으로 나온다. 좀 쉬게 해줘라`,
     () => `이런 데서 승점 흘리는 게 제일 뼈아픔`,
-    () => `맨날 똑같이 나오니까 상대가 다 읽지. 포메이션 한 번 바꿔보자`,
+    () => `맞대결에서 지면 다음에 만날 때까지 계속 생각난다`,
     (t) => `공이 ${t.ourStar} 쪽으로만 간다. 거기 막히면 답이 없음`,
-    () => `후반만 되면 다리가 안 움직인다. 교체 좀 빨리 하자`,
+    () => `한 번 흐름이 넘어가면 되찾는 데 너무 오래 걸린다`,
     (t) => `상대한텐 ${t.rivalStar}(${t.rivalStarStat})${pt(t.rivalStar, '이/가')} 있고 우리한텐 없다는 게 차이`,
     (t) => ifLeft(t, `지금 ${t.gapTag}. 이제부턴 약팀 상대로 안 흘리는 싸움이다`, `결국 ${t.gapTag}. 중간에 흘린 경기들이 떠오른다`),
     () => `코너킥 줄 때마다 불안한 거 나만 그러냐`,
-    () => `가운데서 압박이 안 되니까 상대가 너무 편했다`,
+    () => `상대가 우리보다 준비를 더 해 온 느낌이었음`,
     () => `다들 몸이 굳었더라. 부담이 큰 건 알겠는데`,
   ],
   meme: [
@@ -1337,7 +1339,7 @@ const TITLE_CROWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   ],
   rival: [
     (t) => `${t.rival} 팬인데… 축하한다. 올 시즌은 너네가 더 강했다`,
-    () => `내년엔 우리가 뺏어온다 기다려라`,
+    (t) => (t.isLastSeason ? `축하는 하는데 박수는 한 손으로 친다 ㅋ` : `내년엔 우리가 뺏어온다 기다려라`),
     (t) => `인정하기 싫은데 ${t.club} 우승 자격 있다`,
     () => `우리 보드진은 이걸 보고도 가만히 있냐`,
     () => `우승 축하는 해줌. 근데 너무 시끄럽게 굴지는 마라 ㅋ`,
@@ -1423,6 +1425,33 @@ export const TITLE_HOT_FORM_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'trc-p-lead-3',
 ]);
 
+/** Says the rival has a scorer and we have none: used only when he really has more league goals than our best man. */
+export const TITLE_RIVAL_SCORER_TEMPLATE_IDS: ReadonlySet<string> = new Set(['trc-c-down-analyst-6']);
+
+/** The final is the last match of the cup won or lost: no fixture falls away, no early exit. */
+export const CUP_NOT_FINAL_TEMPLATE_IDS: ReadonlySet<string> = new Set(['cup-c-down-analyst-8', 'cup-p-down-6']);
+
+/** v12.91.0: blames a loose watch on the opponent's star: used only when he scored or set one up. */
+export const OPP_STAR_SHONE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'cup-c-down-analyst-3',
+  'cup-p-down-3',
+  'trc-p-sixdn-3',
+]);
+
+/** v12.91.0: says the opponent's star was shut out: used only when he played and did neither. */
+export const OPP_STAR_QUIET_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'cup-c-up-rival-3',
+  'cup-c-up-analyst-5',
+  'cup-p-up-3',
+  'cup-p-up-5',
+]);
+
+/** v12.91.0: nails bitten to the end belong to a one-goal win. */
+export const CLOSE_WIN_TEMPLATE_IDS: ReadonlySet<string> = new Set(['trc-p-sixup-4']);
+
+/** "Packed early" is a last-16 or quarter-final story, never a semi-final one. */
+export const CUP_EARLY_EXIT_TEMPLATE_IDS: ReadonlySet<string> = new Set(['cup-a-gkv-2']);
+
 export const TITLE_KIND_TONE: Record<TitleStoryKind, TitleToneGroup> = {
   six_preview: 'preview',
   six_win: 'up',
@@ -1462,9 +1491,9 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       boardTag: '개념글',
       title: (t) => `[분석] ${t.rival}전, 이런 경기는 어떻게 이겼나`,
       body: (t) =>
-        `가운데에서 안 밀린 게 제일 컸고 ${josa(t.hero, '이/가')} 필요할 때마다 해줬다. 최근 5경기로는 우리 ${t.form}, 저쪽 ${t.rivalForm}`,
+        `큰 경기라고 서두르지 않은 게 제일 컸고 ${josa(t.hero, '이/가')} 필요할 때 해줬다. 최근 5경기로는 우리 ${t.form}, 저쪽 ${t.rivalForm}`,
       comments: () => [
-        { text: `오늘은 진짜 가운데 싸움에서 이겼음` },
+        { text: `오늘은 진짜 집중력에서 이겼음` },
         { text: `다음 빅매치도 이렇게만 하자` },
         { text: `ㄴ 똑같이 나가면 읽힌다. 조금은 바꾸고`, isReply: true },
       ],
@@ -1531,7 +1560,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       id: 'trc-p-sixdn-2',
       boardTag: '갈드컵',
       title: (t) => `${t.rival}전 패배 감독 탓 vs 선수 탓 (${t.score})`,
-      body: () => `찬스 날린 건 선수, 안 바꾸고 버틴 건 감독. 너네는 몇 대 몇이라고 봄?`,
+      body: () => `뛴 건 선수, 명단 짠 건 감독. 너네는 몇 대 몇이라고 봄?`,
       comments: () => [
         { text: `감독 6 선수 4. 안 풀릴 때 바꾸는 게 없었음` },
         { text: `오늘은 상대가 더 잘했다 깔끔하게 인정하자` },
@@ -1696,12 +1725,16 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
     {
       id: 'trc-p-crown-4',
       boardTag: '갈드컵',
-      title: (t) => `${t.club} 이번 우승, 왕조의 시작이냐 반짝이냐`,
-      body: (t) => `${t.ourStar}만 안 팔면 왕조 간다고 본다. 반박 환영`,
+      title: (t) =>
+        t.isLastSeason ? `${t.club} 이번 우승, 10년 뒤에도 얘기할까` : `${t.club} 이번 우승, 왕조의 시작이냐 반짝이냐`,
+      body: (t) =>
+        t.isLastSeason
+          ? `나는 한다고 본다. ${t.ourStar} 뛰던 시즌이라고 하면 다 알아들을 거다. 반박 환영`
+          : `${t.ourStar}만 안 팔면 왕조 간다고 본다. 반박 환영`,
       comments: (t) => [
-        { text: `왕조 간다. 반박하면 ${t.ourStar} 팬 아님` },
-        { text: `이적시장에서 누굴 지키느냐가 관건` },
-        { text: `ㄴ 재계약부터 챙기자`, isReply: true },
+        { text: t.isLastSeason ? `당연히 한다. 반박하면 ${t.ourStar} 팬 아님` : `왕조 간다. 반박하면 ${t.ourStar} 팬 아님` },
+        { text: t.isLastSeason ? `이 시즌 유니폼은 빨지도 않을 거다` : `이적시장에서 누굴 지키느냐가 관건` },
+        { text: t.isLastSeason ? `ㄴ 그건 좀 빨아라` : `ㄴ 재계약부터 챙기자`, isReply: true },
       ],
     },
   ],
@@ -1733,7 +1766,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       id: 'trc-p-slip-3',
       boardTag: '개념글',
       title: (t) => `[정리] 선두 ${t.club}, 왜 따라잡히고 있나`,
-      body: (t) => `우리 ${t.points}점, ${t.chaser} ${t.rivalPoints}점. 주전은 지쳤고 상대는 우리 패턴을 안다. 벤치 좀 쓰고 포메이션도 바꿔보자`,
+      body: (t) => `우리 ${t.points}점, ${t.chaser} ${t.rivalPoints}점. 쫓기는 쪽이 원래 더 불편하다. 벤치도 써가면서 한 경기씩 가보자`,
       comments: () => [
         { text: `감독님 이거 보세요` },
         { text: `쉬게 하는 게 제일 급함` },

@@ -23,6 +23,7 @@ import type {
   SeasonNewsItem,
 } from '../../types/dynasty';
 import type { ManagerAvatarConfig } from '../../types/game';
+import { keepScoreTogether } from '../../utils/numberFormat';
 import { InfoHelpButton } from './InfoHelpButton';
 import { NewsHeroVisualSvg } from './NewsHeroVisualSvg';
 
@@ -95,7 +96,7 @@ function cleanFanText<T extends string | undefined>(text: T): T {
   if (!text) return text;
   let out: string = text;
   for (const [re, to] of LEGACY_FAN_SITE_NAMES) out = out.replace(re, to);
-  return out as T;
+  return keepScoreTogether(out) as T;
 }
 
 function cleanComments<T extends { author: string; text: string }>(
@@ -451,9 +452,9 @@ export function NewsFeedPanel({
               round: it.round,
               competition: it.competition,
               boardTag: '실시간' as const,
-              title: it.headline.replace(/^💬\s*/, ''),
+              title: keepScoreTogether(it.headline.replace(/^💬\s*/, '')),
               author: it.comments?.[0]?.author ?? FALLBACK_FAN_NAME,
-              body: it.body,
+              body: keepScoreTogether(it.body),
               views: 2100 + idx * 430,
               upvotes: 120 + idx * 25,
               downvotes: 12,

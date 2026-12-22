@@ -11,6 +11,7 @@ import {
 import { useMemo, useState } from 'react';
 import {
   AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_PACE_MATCHES,
   buildPremonitionTriggerHint,
   evaluateFocusedDevConditionStatus,
   FOCUSED_DEVELOPMENT_MAX_OVR,
@@ -34,7 +35,7 @@ import type {
 } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import { josa } from '../../utils/josa';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import type { PlayerSeasonStats } from '../../types/league';
 import {
   formatPlayerRecordName,
@@ -198,7 +199,7 @@ function PixelTrainingGroundBanner({
         viewBox="0 0 360 132"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp block h-[120px] sm:h-[144px] w-full select-none"
+        className="pixel-crisp block aspect-[360/84] min-h-[120px] sm:min-h-[144px] w-full select-none"
         aria-hidden="true"
       >
         {/* ── 1. BAYER-DITHERED SKY & ATMOSPHERE ── */}
@@ -559,7 +560,7 @@ function PixelTrainingGroundBanner({
         {/* ── 8. THE MANAGER ON THE TOUCHLINE ── */}
         <ManagerFigure
           x={332}
-          footY={110}
+          footY={104}
           avatar={managerAvatar}
           clubPrimaryColor={primary}
           clubSecondaryColor={secondary}
@@ -775,6 +776,7 @@ export function TrainingGroundTab({
   const clubPrimary = userClub?.primaryColor ?? '#10b981';
   const clubSecondary = userClub?.secondaryColor ?? '#0f172a';
   const clubName = userClub?.name ?? '구단';
+  const cardName = squadCardNames(squadEntries.map((e) => e.player.name));
 
   return (
     <div className="space-y-3 break-keep">
@@ -786,7 +788,7 @@ export function TrainingGroundTab({
         managerAvatar={managerAvatar}
         trainees={activeTrainees.map((t) => ({
           player: t.player,
-          shortName: playerFamilyName(t.player.name),
+          shortName: cardName(t.player.name),
           isPremonition: Boolean(t.premonition),
         }))}
       />
@@ -852,7 +854,11 @@ export function TrainingGroundTab({
           </span>
           <span className="text-slate-600 hidden sm:inline">·</span>
           <span className="text-slate-300">
-            빨리 크는 조건: <strong className="text-white">제자리, 감독 궁합, 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선</strong>
+            빨리 크는 조건:{' '}
+            <strong className="text-white">
+              시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합
+            </strong>{' '}
+            (제자리 선발)
           </span>
         </div>
       </div>
@@ -893,10 +899,10 @@ export function TrainingGroundTab({
             <div className="font-extrabold text-sky-300">꿈틀까지 걸리는 경기 수 (제자리 선발)</div>
             <div className="text-slate-300">조건 세 가지: 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합</div>
             <div className="mt-1">
-              셋 다 맞으면 <strong className="text-white">30~38경기</strong> (성골 유스 24~31)
+              셋 다 맞으면 <strong className="text-white">{AWAKENING_PACE_MATCHES.full}경기</strong> (성골 유스 {AWAKENING_PACE_MATCHES.homegrownFull})
             </div>
             <div>
-              둘이 맞으면 <strong className="text-sky-200">66~89경기</strong> (성골 유스 47~65)
+              둘이 맞으면 <strong className="text-sky-200">{AWAKENING_PACE_MATCHES.pair}경기</strong> (성골 유스 {AWAKENING_PACE_MATCHES.homegrownPair})
             </div>
             <div className="text-slate-400">하나 이하면 120경기를 넘겨도 95%에서 멈춥니다</div>
           </div>

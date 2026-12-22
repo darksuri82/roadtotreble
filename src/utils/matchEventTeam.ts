@@ -1,9 +1,16 @@
 import { readFormationText } from '../data/formations';
 import type { MatchEvent } from '../types/league';
 
-/** v12.91 records saved before this version still carry the old "[전술 파훼 발동]" head: they read like the new lines. */
+/**
+ * v12.91 records saved before this version still carry the old "[전술 파훼 발동]" head and a shoot-out told
+ * as if it were still to come: they read like the new lines.
+ */
 export function readMatchLine(text: string): string {
-  return readFormationText(text.replace('[전술 파훼 발동] ', '상대가 전술을 읽었습니다 · '));
+  return readFormationText(
+    text
+      .replace('[전술 파훼 발동] ', '상대가 전술을 읽었습니다 · ')
+      .replace(/! (?:운명의 )?승부차기\((\d+-\d+)\)(?:까지 갑니다|로 돌입합니다)!$/, '. 승부차기 $1'),
+  );
 }
 
 /**

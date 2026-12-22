@@ -133,7 +133,7 @@ describe('v12.91 the phone reads like a phone', () => {
       expect(item, t.id).toMatchObject({ channel: 'player', senderName: bench[2].name });
     }
     const line = ALL_MANAGER_EVENTS.find((e) => e.targetScope === 'position_group' && e.category === 'locker_room')!;
-    expect(sendText(line.id).items[0]).toMatchObject({ channel: 'staff', senderName: '수석코치' });
+    expect(sendText(line.id).items[0]).toMatchObject({ channel: 'staff', senderName: '코치진' });
   });
 
   it('an older save that put them under the coach opens with the right sender', () => {

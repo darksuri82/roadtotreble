@@ -159,7 +159,7 @@ export const HIDDEN_ACHIEVEMENTS: HiddenAchievementDef[] = [
     hint: '배당 5000 대 1',
     title: '레스터처럼',
     motif: '15-16 레스터 시티 · 승점 81점',
-    conditionText: '팀 최종 평균 OVR 81 이하로 5대 리그 우승',
+    conditionText: '선발 OVR 81 이하로 5대 리그 우승',
   },
   {
     id: 'fairytale_no_legends',

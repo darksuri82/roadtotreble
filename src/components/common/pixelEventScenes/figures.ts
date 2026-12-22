@@ -7,11 +7,21 @@ import type { FormOptions, Material } from './pixelCanvas';
  */
 export const SKIN: Material = ['n', 'o', 'O'];
 /**
- * The one player a scene is about keeps inks of his own (u v w skin, x z hair), so when the event names
+ * The one player a scene is about keeps inks of his own (u v W skin, x z hair), so when the event names
  * him the scene takes his match look and nobody else in the room changes. See sceneInks.
  */
-export const SUBJECT_SKIN: Material = ['u', 'v', 'w'];
-export const SUBJECT_INKS = { n: 'u', o: 'v', O: 'w', H: 'x', h: 'z' } as const;
+export const SUBJECT_SKIN: Material = ['u', 'v', 'W'];
+/** the club's shorts, in the tones the room has: worked out in sceneInks */
+export const SHORTS: Material = ['k', 'l', 'm'];
+/** A goalkeeper has a shirt, shorts and gloves of his own; on anyone else these are the club kit and bare hands. */
+export const SUBJECT_SHIRT: Material = ['A', 'B', 'C'];
+export const SUBJECT_SHORTS: Material = ['D', 'E', 'F'];
+export const SUBJECT_HANDS: Material = ['I', 'J', 'K'];
+export const SUBJECT_INKS = {
+  n: 'u', o: 'v', O: 'W', H: 'x', h: 'z',
+  p: 'A', P: 'B', '+': 'C', S: 'L',
+  k: 'D', l: 'E', m: 'F',
+} as const;
 const CUT: FormOptions = { cut: '0' };
 
 export const HEAD_FRONT = [
@@ -144,7 +154,12 @@ export function standingBackHandsOnHips(kit: KitInks): PixelCanvas {
 }
 
 /** seated on a bench, elbows on knees, hands hanging. 40x60, feet at y 57, centre x 20 */
-export function seatedElbowsOnKnees(kit: KitInks, head: 'bowed' | 'towel' | 'hands', towel: Material): PixelCanvas {
+export function seatedElbowsOnKnees(
+  kit: KitInks,
+  head: 'bowed' | 'towel' | 'hands',
+  towel: Material,
+  palms: Material = SKIN,
+): PixelCanvas {
   const f = new PixelCanvas(40, 60);
   for (const s of [-1, 1]) {
     const x = (v: number) => 20 + s * v;
@@ -161,7 +176,7 @@ export function seatedElbowsOnKnees(kit: KitInks, head: 'bowed' | 'towel' | 'han
     f.form(join(capsule(x(11), 24, 2.8, x(10), 36, 2.4), fore), SKIN, CUT);
     f.form(capsule(x(10.5), 20.5, 3.6, x(11), 27, 3.1), kit.shirt, { cut: kit.shirt[0] });
   }
-  if (!hands) f.form(oval(20, 45, 3.2, 2.4), SKIN, CUT);
+  if (!hands) f.form(oval(20, 45, 3.2, 2.4), palms, CUT);
   if (head === 'towel') {
     f.form(join(oval(20, 14, 8, 8.5), poly([[12, 14], [28, 14], [30.5, 27], [25.5, 28], [24, 20], [16, 20], [14.5, 28], [9.5, 27]])), towel, { rim: 2, core: 3, cut: '0' });
     f.fill(oval(20.5, 19.5, 4, 4), '0');
@@ -196,6 +211,26 @@ export function leaningOnWall(kit: KitInks): PixelCanvas {
   f.form(join(capsule(9, 19, 2.8, 4.5, 9, 2.5), capsule(4.5, 9, 2.4, 21, 3, 1.9)), SKIN, CUT);
   f.form(oval(22.5, 2.8, 2.6, 2.4), SKIN, CUT);
   f.form(capsule(10, 20, 3.6, 6.4, 13, 3.1), kit.shirt);
+  return f;
+}
+
+/** side view facing right, playing a short pass: far leg planted, near foot through the ball. 46x66, feet at y 63 */
+export function passingSide(kit: KitInks): PixelCanvas {
+  const f = new PixelCanvas(46, 66);
+  // arm behind for balance, then the planted leg
+  f.form(join(capsule(12, 20, 2.8, 5, 27, 2.3), capsule(5, 27, 2.3, 2.5, 34, 1.8)), SKIN);
+  f.form(capsule(16, 40, 3.8, 15.5, 48, 3), SKIN);
+  f.form(join(capsule(15.5, 49, 2.9, 15, 54, 3), capsule(15, 54, 3, 14.5, 60, 2)), kit.socks);
+  f.rect(12, 61, 7, 1, kit.boot).rect(12, 62, 8, 1, kit.boot).rect(12, 63, 8, 1, kit.sole);
+  // the striking leg, inside of the foot open to the ball
+  f.form(capsule(20, 40, 3.9, 25, 47.5, 3.1), SKIN, CUT);
+  f.form(join(capsule(25.5, 48, 2.9, 28, 52, 2.9), capsule(28, 52, 2.9, 31.5, 57, 2)), kit.socks, CUT);
+  f.rect(31, 57, 5, 1, kit.boot).rect(31, 58, 7, 2, kit.boot).rect(32, 60, 6, 1, kit.sole);
+  f.form(poly([[10, 33], [23, 33], [27, 43], [19, 46], [17, 43], [15, 46], [9, 45]]), kit.shorts, CUT);
+  f.form(poly([[9, 19], [12, 15.5], [20, 15], [23.5, 18], [24, 26], [23, 35], [10, 35], [9.5, 27]]), kit.shirt, { rim: 2, core: 3 });
+  f.art(9, 1, HEAD_SIDE);
+  f.form(join(capsule(17, 20.5, 2.8, 23, 28, 2.3), capsule(23, 28, 2.3, 29, 26, 1.8)), SKIN, CUT);
+  f.form(capsule(16.5, 20, 3.6, 20, 25, 3.1), kit.shirt, CUT);
   return f;
 }
 
@@ -251,9 +286,16 @@ export function seatedDirector(suit: SuitInks, pose: 'hands' | 'pen' | 'chin', h
 }
 
 /** player seen from behind, walking out. `u` is the height of the head in pixels */
-export function playerBack(u: number, kit: KitInks, light: -1 | 1, number: string, ink: string): PixelCanvas {
+export function playerBack(
+  u: number,
+  kit: KitInks,
+  light: -1 | 1,
+  number: string,
+  ink: string,
+  { palms = SKIN, heelsUp = 0 }: { palms?: Material; heelsUp?: number } = {},
+): PixelCanvas {
   const w = Math.ceil(u * 3.2);
-  const h = Math.ceil(u * 5.4);
+  const h = Math.ceil(u * 5.4) + heelsUp;
   const f = new PixelCanvas(w, h);
   const c = w / 2;
   const at = (v: number) => v * u;
@@ -268,12 +310,15 @@ export function playerBack(u: number, kit: KitInks, light: -1 | 1, number: strin
     const top = Math.round(at(4.95));
     const tall = Math.max(2, Math.round(u * 0.2));
     f.rect(mid - half + 1, top, half * 2 - 2, tall, kit.boot).rect(mid - half, top + 1, half * 2, tall - 1, kit.boot).rect(mid - half, top + tall, half * 2, 1, kit.sole);
+    // up on the toes: the whole sole faces us, down to the tip of the boot
+    if (heelsUp) f.rect(mid - half + 1, top + tall + 1, half * 2 - 2, heelsUp, kit.sole).rect(mid - half + 1, top + tall + heelsUp, half * 2 - 2, 1, kit.boot);
   }
   f.form(poly([[c - at(0.6), at(2.6)], [c + at(0.6), at(2.6)], [c + at(0.74), at(3.5)], [c + at(0.06), at(3.5)], [c, at(3.3)], [c - at(0.06), at(3.5)], [c - at(0.74), at(3.5)]]), kit.shorts, { ...lit, cut: '0' });
   f.form(poly([[c - at(0.86), at(1.3)], [c - at(0.4), at(1.08)], [c + at(0.4), at(1.08)], [c + at(0.86), at(1.3)], [c + at(0.7), at(2.0)], [c + at(0.62), at(2.75)], [c - at(0.62), at(2.75)], [c - at(0.7), at(2.0)]]), kit.shirt, lit);
   for (const s of [-1, 1]) {
     const x = (v: number) => c + s * v * u;
     f.form(join(capsule(x(0.78), at(1.45), u * 0.22, x(0.93), at(2.15), u * 0.18), capsule(x(0.93), at(2.15), u * 0.18, x(0.86), at(2.85), u * 0.15)), SKIN, { ...lit, core: 1, cut: '0' });
+    f.form(oval(x(0.86), at(2.9), u * 0.17, u * 0.2), palms, { ...lit, core: 1 });
     f.form(capsule(x(0.72), at(1.4), u * 0.27, x(0.88), at(1.92), u * 0.24), kit.shirt, { light, rim: s === light ? lit.rim : 0, core: s === light ? 0 : lit.core });
     // crease from the armpit down
     f.rect(Math.round(x(0.62)) - (s > 0 ? 0 : 1), Math.round(at(1.72)), 1, Math.round(at(0.85)), kit.shirt[0]);

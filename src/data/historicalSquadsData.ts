@@ -675,11 +675,11 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
   },
 
   // =========================================================================
-  // 6. 09-10 인터 밀란 (4-2-3-1 · 역습 · 조제 무리뉴)
+  // 6. 09-10 인테르 밀란 (4-2-3-1 · 역습 · 조제 무리뉴)
   // Slots: [GK, LB, CB, CB, RB, CDM, CDM, LW, CAM, RW, ST]
   // =========================================================================
   'hist-0910-inter': {
-    starters: buildSquad('hist-0910-inter', '09-10 인터 밀란', 'seriea', [
+    starters: buildSquad('hist-0910-inter', '09-10 인테르 밀란', 'seriea', [
       {
         slug: 'cesar', name: '줄리우 세자르', pos: 'GK', main: ['GK'], ovr: 88,
         nat: '브라질', code: 'BR', sta: 84, styles: ['shot_stopper'],
@@ -747,7 +747,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [95, 82, 76, 89, 86, 52, 78, 78],
       },
     ]),
-    bench: buildSquad('hist-0910-inter', '09-10 인터 밀란', 'seriea', [
+    bench: buildSquad('hist-0910-inter', '09-10 인테르 밀란', 'seriea', [
       {
         slug: 'toldo', name: '프란체스코 톨도', pos: 'GK', main: ['GK'], ovr: 79,
         nat: '이탈리아', code: 'IT', sta: 74, styles: ['shot_stopper'],
@@ -1700,7 +1700,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'stuy', name: '하인츠 스투이', pos: 'GK', main: ['GK'], ovr: 82,
         nat: '네덜란드', code: 'NL', sta: 80, styles: ['sweeper_keeper', 'shot_stopper'],
-        note: '유러피언컵 3연패 내내 골문을 지킨 골키퍼',
+        note: '유러피언컵 3년 연속 우승 내내 골문을 지킨 골키퍼',
         f: [36, 76, 60, 58, 72, 74, 76, 58], gk: [84, 83, 85, 84, 85],
       },
       {
@@ -1754,7 +1754,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'cruyff', name: '요한 크루이프', pos: 'FW', main: ['ST', 'CAM'], sec: ['LW', 'RW'], ovr: 95,
         nat: '네덜란드', code: 'NL', sta: 91, styles: ['complete_forward', 'playmaker_10'],
-        note: '인터 밀란과의 결승 멀티골, 리그 25골, 어디든 나타난 9번',
+        note: '인테르 밀란과의 결승 멀티골, 리그 25골, 어디든 나타난 9번',
         f: [94, 96, 90, 98, 78, 58, 72, 92],
       },
       {
@@ -1926,7 +1926,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'navas', name: '케일러 나바스', pos: 'GK', main: ['GK'], ovr: 86,
         nat: '코스타리카', code: 'CR', sta: 82, styles: ['shot_stopper'],
-        note: 'UCL 2연패 골문, 코앞 슈팅에도 먼저 뻗는 손',
+        note: 'UCL 2년 연속 우승 골문, 코앞 슈팅에도 먼저 뻗는 손',
         f: [36, 76, 62, 60, 74, 78, 68, 60], gk: [90, 85, 93, 80, 88],
       },
       {
@@ -2093,7 +2093,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'dembele', name: '우스만 뎀벨레', pos: 'FW', main: ['ST', 'RW'], sec: ['LW'], ovr: 91,
         nat: '프랑스', code: 'FR', sta: 89, styles: ['complete_forward', 'inverted_winger'],
-        note: '2025 발롱도르, 공식전 35골, 리그1 득점왕, UCL 최우수 선수',
+        note: '2025 발롱도르, 공식전 35골, 리그 1 득점왕, UCL 최우수 선수',
         f: [93, 90, 90, 97, 67, 56, 68, 92],
       },
       {
@@ -2131,7 +2131,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'barcola', name: '브래들리 바르콜라', pos: 'FW', main: ['LW', 'RW'], ovr: 85,
         nat: '프랑스', code: 'FR', sta: 91, styles: ['classic_winger', 'line_breaker'],
-        note: '리그1 14골 10도움, 전반기를 끌고 간 발 빠른 윙어',
+        note: '리그 1에서 14골 10도움, 전반기를 끌고 간 발 빠른 윙어',
         f: [85, 84, 86, 92, 68, 56, 70, 92],
       },
       {

@@ -212,7 +212,7 @@ function PodiumCard({
             <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
               {record.primaryPosition}
             </span>
-            <h4 className="truncate text-sm sm:text-base font-black text-white">
+            <h4 className="break-keep leading-snug text-sm sm:text-base font-black text-white">
               {record.name}
             </h4>
           </div>
@@ -374,7 +374,7 @@ function AwardCard({
             <span className="rounded bg-raised px-1 py-px text-[10px] font-black text-slate-200 whitespace-nowrap">
               {award.record.primaryPosition}
             </span>
-            <span className="truncate text-sm font-black text-white">
+            <span className="break-keep leading-snug text-sm font-black text-white">
               {award.record.name}
             </span>
             {award.record.statusAtEnd !== 'active' && (
@@ -385,7 +385,7 @@ function AwardCard({
               </span>
             )}
           </div>
-          <div className="text-[10.5px] text-slate-400 tabular-nums truncate">
+          <div className="text-[10.5px] text-slate-400 tabular-nums break-keep">
             {award.secondarySummary}
           </div>
         </div>
@@ -581,7 +581,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                     {props.rank ? `${props.rank}위 · ` : ''}
                     {props.grade}
                   </span>
-                  <h3 className="truncate text-sm sm:text-lg font-black text-white">
+                  <h3 className="break-keep leading-snug text-sm sm:text-lg font-black text-white">
                     {props.clubProfile.name} 왕조 명예의 전당
                   </h3>
                   {props.clubTier && <ClubTierBadge tier={props.clubTier} />}
@@ -820,7 +820,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                           <span className="rounded bg-raised px-1 py-px text-[10px] font-black text-emerald-200 whitespace-nowrap">
                             {record.primaryPosition}
                           </span>
-                          <span className="truncate text-xs font-extrabold text-white">
+                          <span className="break-keep text-xs font-extrabold text-white">
                             {record.name}
                           </span>
                         </div>
@@ -1113,7 +1113,7 @@ export function DynastyHallOfFameModal({
       >
         <div className="modal-header shrink-0">
           <div className="min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">
+            <h2 className="modal-title modal-title--gold">
               {viewProps.clubProfile.name} 왕조 명예의 전당
             </h2>
           </div>

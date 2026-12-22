@@ -7,6 +7,7 @@ import {
   getLeagueTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueDuelResultPopupProps {
@@ -194,8 +195,8 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iWon && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
-                {winner?.profile.name ?? '-'}
+              <div className="max-w-full break-keep text-[10px] font-bold leading-tight text-amber-300/85">
+                {winner ? clubNameBesideManager(winner.profile.name, winner.nickname) : '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
                 {winRow.total.toLocaleString()}
@@ -233,8 +234,8 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iLost && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-slate-500">
-                {loser?.profile.name ?? '-'}
+              <div className="max-w-full break-keep text-[10px] font-bold leading-tight text-slate-500">
+                {loser ? clubNameBesideManager(loser.profile.name, loser.nickname) : '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-slate-300">
                 {loseRow.total.toLocaleString()}

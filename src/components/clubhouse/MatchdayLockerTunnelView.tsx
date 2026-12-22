@@ -63,7 +63,7 @@ import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
-import { playerFamilyName } from '../../utils/playerShortName';
+import { squadCardNames } from '../../utils/playerShortName';
 import type { BigMatchSpotlightInfo, ChemistryResult, FormationId, ManagerTraitId, StaffCoachId, TacticalHistoryEntry } from '../../types/game';
 import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
@@ -792,6 +792,7 @@ export function MatchdayLockerTunnelView({
         tagSyncAccum = 0;
         lastSyncWorld = world;
         lastSyncVp = vp;
+        const cardName = squadCardNames(world.npcs.filter((n) => n.player).map((n) => n.name));
         const nextNpcTags: ProjectedNpcTag[] = world.npcs.map((n) => {
           const headOffset = getCharacterHeadTopOffset(
             n.player ? resolvePlayerAppearance(n.player).height : 'M',
@@ -799,7 +800,7 @@ export function MatchdayLockerTunnelView({
           const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
           return {
             id: n.id,
-            name: n.player ? playerFamilyName(n.name) : n.name,
+            name: n.player ? cardName(n.name) : n.name,
             role: n.role,
             leftPct: quantizeTagPct(p.leftPct),
             topPct: quantizeTagPct(p.topPct),
@@ -1247,7 +1248,7 @@ export function MatchdayLockerTunnelView({
   }, [canvasWidth]);
 
   const venueBadgeLabel = isFinal
-    ? '결승 · 중립 구장'
+    ? '중립 구장'
     : isHome
       ? '홈 대기실'
       : '원정 대기실';
@@ -1798,6 +1799,7 @@ export function MatchdayLockerTunnelView({
               managerTraitId={managerTraitId}
               tacticalHistory={tacticalHistory}
               staffCoachId={staffCoachId}
+              conditionByPlayerId={worldPlayerConditions}
               missionHighlightPlayerIds={missionHighlightPlayerIds}
               playerTactics={playerTactics}
               roleFamiliarity={roleFamiliarity}

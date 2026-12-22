@@ -1,6 +1,6 @@
-import type { PlayerAppearance } from '../../../types/appearance';
+import type { MatchSpritePlayer } from '../../../engine/matchSpriteArt';
 import type { ManagerEventSceneId } from '../../../types/condition';
-import { bakedLayers, SCENE_ARTS, sceneInks } from './sceneArts';
+import { bakedLayers, resolveSceneArt, sceneInks } from './sceneArts';
 import type { SceneMood, ScenePlane } from './sceneTypes';
 
 interface PixelEventSceneProps {
@@ -9,15 +9,17 @@ interface PixelEventSceneProps {
   primary: string;
   secondary: string;
   mood?: SceneMood;
-  /** look of the player the event is about: he is the patient, the one left on the pitch, the one under the lamp */
-  subject?: PlayerAppearance;
+  /** the player the event is about: he is the patient, the one left on the pitch, the one under the lamp */
+  subject?: MatchSpritePlayer;
+  /** some events need more in the room than the room itself */
+  eventId?: string;
 }
 
 /** One plane of a repainted scene. Both planes share the 360x144 grid, so desk and wall keep one pixel size. */
-export function PixelEventScene({ sceneId, plane, primary, secondary, mood, subject }: PixelEventSceneProps) {
-  const art = SCENE_ARTS[sceneId];
+export function PixelEventScene({ sceneId, plane, primary, secondary, mood, subject, eventId }: PixelEventSceneProps) {
+  const art = resolveSceneArt(sceneId, eventId);
   if (!art) return null;
-  const layers = bakedLayers(sceneId, art).filter((l) => l.plane === plane);
+  const layers = bakedLayers(art).filter((l) => l.plane === plane);
   if (layers.length === 0) return null;
   const inks = sceneInks(art, primary, secondary, mood, subject);
   return (

@@ -421,7 +421,7 @@ export function SquadManagerModal({
                     disabled={editLocked}
                     title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`min-h-9 min-w-0 truncate rounded-md border px-1 py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors duration-150 ${
+                    className={`relative min-h-9 min-w-0 truncate rounded-md border px-1 py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors duration-150 ${
                       state.defaultTactic === t.id
                         ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
                         : isMgrPreferred
@@ -430,7 +430,7 @@ export function SquadManagerModal({
                     }`}
                   >
                     {isMgrPreferred && (
-                      <span className="text-amber-300 mr-0.5">★</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
                     )}
                     {t.shortName}
                   </button>
@@ -699,6 +699,7 @@ export function SquadManagerModal({
           <PlayerTacticsPanel
             playerTactics={state.playerTactics}
             starters={state.starters}
+            pitchBench={state.bench}
             formation={state.formation}
             activeTactic={activeTactic}
             managerTraitId={state.manager.traitId}
@@ -930,7 +931,7 @@ export function SquadManagerModal({
                               focusedIds.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS
                             }
                             onClick={() => toggleFocusedDevelopmentPlayer(r.player.id)}
-                            className={`min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                            className={`relative min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 ${
                               isFocused
                                 ? 'border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
                                 : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS

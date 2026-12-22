@@ -115,6 +115,17 @@ export const FOCUSED_DEV_FULL_RESONANCE_TIER_MULT = 0.98;
 export const FOCUSED_DEV_BALANCED_PAIR_TIER_MULT = 0.45;
 /** 성골 유스 집중 육성 가속 `×1.30` (화면 표기 "훈련 +30%") — v12.43.0 전체 감속 후에도 일반 대비 비율 유지 */
 export const HOMEGROWN_FOCUSED_DEV_ACCEL_MULT = 1.3;
+export const HOMEGROWN_FOCUSED_DEV_ACCEL_PCT = Math.round((HOMEGROWN_FOCUSED_DEV_ACCEL_MULT - 1) * 100);
+/**
+ * v12.91.0: 화면에 적는 '꿈틀까지 걸리는 경기 수' (제자리 선발 65분 이상). 훈련장·가이드북·튜토리얼·유스 가이드가 모두 이 값을 쓴다.
+ * 위 배율 × `AWAKENING_PACE_MULT` 에서 나온 범위라, 배율을 바꾸면 함께 고친다(v1291Round2Words 가 대조한다).
+ */
+export const AWAKENING_PACE_MATCHES = {
+  full: '30~38',
+  pair: '66~89',
+  homegrownFull: '24~31',
+  homegrownPair: '47~65',
+} as const;
 
 /**
  * Returns connected synergy line count for a slot. Falls back to `neighborBonus`

@@ -518,6 +518,7 @@ function MpLeagueH2HInner({
             isHuman: true,
           }}
           isHome={viewIsHome}
+          neutralVenue={Boolean(spec.isFinal)}
           headerBadge={spec.label}
           headerAccent={spec.ctx === 'league' ? 'league' : spec.ctx === 'cup' ? 'cup' : 'ucl'}
           activeTactic={current.tactic}
@@ -885,13 +886,13 @@ function MpLeagueH2HInner({
                 id="mpl-h2h-result-confirm-btn"
                 type="button"
                 onClick={() => onAck(doneKey)}
-                className="btn-primary gap-1.5 px-5 py-2 text-xs sm:text-sm"
+                className="btn-primary ml-auto gap-1.5 px-5 py-2 text-xs sm:text-sm"
               >
                 <Check className="w-4 h-4" />
                 확인
               </button>
             ) : (
-              <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 py-2 text-xs font-bold text-slate-400">
+              <div className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 py-2 text-xs font-bold text-slate-400">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
                 {pendingConfirmNames.length > 0 ? '다른 감독을 기다리는 중' : '곧 넘어갑니다'}
               </div>

@@ -46,7 +46,7 @@ export function MonthlyAwardsHistoryCard({
               <div className="sm:col-span-6 flex items-center gap-1.5 min-w-0">
                 <Award className="w-3 h-3 text-amber-300 shrink-0" />
                 <span
-                  className="h-2 w-2 rounded-full shrink-0"
+                  className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                   style={{ backgroundColor: rec.potm.teamPrimaryColor }}
                 />
                 {onSelectPlayer ? (

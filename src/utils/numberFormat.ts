@@ -4,6 +4,20 @@
  * and negative zero ("-0.0") across all UI stat panels, previews, and odds displays.
  */
 
+/** U+2060: draws nothing, forbids a line break at its place. Browsers break "+|€5M", "6-|5", even "1 -|(nbsp)0" without it. */
+const WORD_JOINER = '\u2060';
+
+/**
+ * Keeps numbers whole at the end of a line: "1 - 0", "6-5", "4-2-3-1", "+€5M", "−€2M".
+ * For text that is drawn only. Never store or compare the result.
+ */
+export function keepScoreTogether(text: string): string {
+  return text
+    .replace(/(\d) ([-:]) (?=\d)/g, `$1\u00A0$2${WORD_JOINER}\u00A0`)
+    .replace(/(\d-)(?=\d)/g, `$1${WORD_JOINER}`)
+    .replace(/([+\-\u2212±])(?=€)/g, `$1${WORD_JOINER}`);
+}
+
 /** Rounds a finite number cleanly to 1 decimal place and normalizes -0 to 0. */
 export function round1(n: number): number {
   if (!Number.isFinite(n)) return 0;
@@ -78,4 +92,10 @@ export function formatEuroM(valueM: number): string {
   const abs = Math.abs(r);
   const body = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
   return r < 0 ? `\u2212€${body}M` : `€${body}M`;
+}
+
+/** Money gained or lost for the screen: "+€5M", "−€2M", "€0M". The sign never parts from the amount. */
+export function formatSignedEuroM(valueM: number): string {
+  const body = formatEuroM(valueM);
+  return keepScoreTogether(round1(valueM) > 0 ? `+${body}` : body);
 }

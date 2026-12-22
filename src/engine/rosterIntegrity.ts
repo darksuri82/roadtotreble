@@ -27,6 +27,7 @@ import { josa } from '../utils/josa';
 import { countSquadGoalkeepers, countSquadPlayers, insertPlayerIntoEmptySlot } from './offseasonEngine';
 import { computePlayerMarketValueM, computeSaleNetProceeds } from './transferEngine';
 import {
+  getAiSquadKeepIds,
   getQuarantinedUserDepartedIds,
   isUserDepartureQuarantined,
   recordUserDeparture,
@@ -373,7 +374,7 @@ export function placeUserDepartedPlayerAtAiClub(
   };
   if (player.isLegend) return withoutPool;
 
-  const quarantined = getQuarantinedUserDepartedIds(season);
+  const keepIds = getAiSquadKeepIds(season);
   interface Destination {
     club: Club;
     leagueId: LeagueId;
@@ -392,7 +393,7 @@ export function placeUserDepartedPlayerAtAiClub(
             .filter(
               (p) =>
                 p.position === player.position &&
-                !quarantined.has(p.id) &&
+                !keepIds.has(p.id) &&
                 !isSoleClubGoalkeeper(roster, p.id),
             )
             .sort((a, b) => a.ovr - b.ovr)[0];
@@ -503,6 +504,28 @@ export function settleQuarantinedFreeAgents(state: GameState): GameState {
   return dedupeRosterPools({ ...state, season: nextSeason });
 }
 
+/** A release counts as recent for this many rounds. */
+export const FA_FRESH_RELEASE_ROUNDS = 3;
+
+export function isFreshFaRelease(
+  season: Pick<SeasonState, 'faReleasedRoundById' | 'currentRound'>,
+  playerId: string,
+): boolean {
+  const round = season.faReleasedRoundById?.[playerId];
+  return typeof round === 'number' && season.currentRound - round <= FA_FRESH_RELEASE_ROUNDS;
+}
+
+/** The summer's releases are still recent when the new season kicks off (round 0); older ones are dropped. */
+export function carryFreshFaReleasesToSeason(
+  season: Pick<SeasonState, 'faReleasedRoundById' | 'currentRound'>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of Object.keys(season.faReleasedRoundById ?? {})) {
+    if (isFreshFaRelease(season, id)) out[id] = 0;
+  }
+  return out;
+}
+
 /**
  * Registers a player cleanly into `season.freeAgentPool` & `season.releasedToFaIds`
  * without ever creating duplicate IDs. A player who recently left the user's club never enters the
@@ -541,6 +564,9 @@ export function addPlayerToFreeAgentPool(
     freeAgentPool: nextPool,
     releasedToFaIds: nextReleased,
     userReleasedFaIds: nextUserReleased,
+    ...(markRecentlyReleased
+      ? { faReleasedRoundById: { ...season.faReleasedRoundById, [faPlayer.id]: season.currentRound } }
+      : {}),
     departedPlayerIds: nextDeparted,
   };
 }
@@ -1145,7 +1171,7 @@ export function executeUserSellToAiClub(
       movedPlayer.position,
       movedPlayer.id,
       AI_CLUB_SQUAD_SIZE,
-      getQuarantinedUserDepartedIds(nextSeason),
+      getAiSquadKeepIds(nextSeason),
     );
     nextSeason = updateAiClubRosterInSeason({
       season: nextSeason,
@@ -1744,7 +1770,7 @@ export function returnAllLoanedPlayersToOriginClubs(
           restored.position,
           restored.id,
           AI_CLUB_SQUAD_SIZE,
-          getQuarantinedUserDepartedIds(nextSeason),
+          getAiSquadKeepIds(nextSeason),
         );
         nextSeason = updateAiClubRosterInSeason({
           season: nextSeason,
@@ -1798,6 +1824,10 @@ export function normalizeAllBig5ClubsTo16(state: GameState): GameState {
   let nextSeason = state.season;
   const blocked = collectAllManagedPlayerIds(state);
   const posCycle: Position[] = ['DF', 'MF', 'FW', 'GK'];
+  // nobody who just left the user's club, and nobody already on sale this summer
+  const keepIds = getAiSquadKeepIds(state.season);
+  for (const b of state.dynasty?.offseason?.buyoutTargets ?? []) keepIds.add(b.player.id);
+  for (const b of state.dynasty?.offseason?.summerBargains ?? []) keepIds.add(b.playerId);
 
   const fixClub = (club: Club, leagueId: LeagueId, roster: Player[]) => {
     if (roster.length === AI_CLUB_SQUAD_SIZE) return;
@@ -1809,7 +1839,7 @@ export function normalizeAllBig5ClubsTo16(state: GameState): GameState {
         null,
         undefined,
         AI_CLUB_SQUAD_SIZE,
-        getQuarantinedUserDepartedIds(nextSeason),
+        keepIds,
       );
       nextSeason = updateAiClubRosterInSeason({
         season: nextSeason,
@@ -2004,7 +2034,7 @@ export function signFreeAgentToAiClub(
     incoming.position,
     incoming.id,
     AI_CLUB_SQUAD_SIZE,
-    getQuarantinedUserDepartedIds(state.season),
+    getAiSquadKeepIds(state.season),
   );
 
   let nextSeason: SeasonState = {

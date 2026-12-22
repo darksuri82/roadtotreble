@@ -427,11 +427,11 @@ function UclLeaguePhaseFastSimModalInner({
                       clubsById[isHome ? m.awayTeamId : m.homeTeamId];
                     const ug = isHome ? m.homeGoals : m.awayGoals;
                     const og = isHome ? m.awayGoals : m.homeGoals;
-                    const resTag = ug > og ? 'W' : ug < og ? 'L' : 'D';
+                    const resTag = ug > og ? '승' : ug < og ? '패' : '무';
                     const resCls =
-                      resTag === 'W'
+                      resTag === '승'
                         ? 'bg-emerald-500 text-slate-950'
-                        : resTag === 'L'
+                        : resTag === '패'
                           ? 'bg-rose-600 text-white'
                           : 'bg-slate-600 text-white';
 
@@ -463,8 +463,8 @@ function UclLeaguePhaseFastSimModalInner({
                           >
                             {resTag}
                           </span>
-                          <span className="truncate font-semibold text-slate-200">
-                            {isHome ? 'vs' : '@'} {opp?.name ?? '상대'}
+                          <span className="min-w-0 break-keep font-semibold text-slate-200">
+                            {isHome ? '홈' : '원정'} · {opp?.name ?? '상대'}
                           </span>
                         </div>
                         <span className="font-display text-sm font-bold text-white shrink-0">
@@ -500,7 +500,7 @@ function UclLeaguePhaseFastSimModalInner({
                         {idx + 1}
                       </span>
                       <span
-                        className="h-2 w-2 rounded-full shrink-0"
+                        className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                         style={{ backgroundColor: row.primaryColor }}
                       />
                       <span className="truncate">{row.teamName}</span>
@@ -536,7 +536,7 @@ function UclLeaguePhaseFastSimModalInner({
                           {currentRank}
                         </span>
                         <span
-                          className="h-2 w-2 rounded-full shrink-0"
+                          className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                           style={{ backgroundColor: userRow.primaryColor }}
                         />
                         <span className="truncate">{userRow.teamName}</span>
