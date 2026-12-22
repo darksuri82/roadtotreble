@@ -1,5 +1,6 @@
 import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy, MANAGER_TRAITS } from '../data/managerTraits';
+import type { ClubTier } from '../types/clubBusiness';
 import type { DomesticCupState } from '../types/cup';
 import type {
   CommercialDecisionLog,
@@ -43,6 +44,12 @@ import type { UclTournamentState } from '../types/ucl';
 import { getPlayerAttributes } from './attributeEngine';
 import { isAwakeningRecordFromSeason, isForeignAwakeningRecord } from './awakeningEngine';
 import { computePlayerDraftCostM } from './budgetEngine';
+import {
+  CLUB_TIER_PROFILES,
+  computeBoardReview,
+  computeTierLeaguePrizeM,
+  reputationMoneyFactor,
+} from './clubTierEngine';
 import { didUserWinCup } from './cupEngine';
 import { ACTIVE_PLAYERS, getLeagueById } from './dataLoader';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
@@ -639,6 +646,8 @@ export function computeOffseasonFinanceSummary(params: {
   matchdayBreakdown?: MatchdayRevenueBreakdown;
   commercialRevenueM?: number;
   commercialDecisionLogs?: CommercialDecisionLog[];
+  /** v12.89.0: tier careers settle league money, sponsor, board grant and deficits by their own rules */
+  tierContext?: { tier: ClubTier; leagueId: LeagueId; reputation: number; debtM: number };
 }): OffseasonFinanceSummary {
   const {
     leagueRank,
@@ -651,6 +660,7 @@ export function computeOffseasonFinanceSummary(params: {
     matchdayBreakdown,
     commercialRevenueM = 0,
     commercialDecisionLogs,
+    tierContext,
   } = params;
 
   // 1) League TV distribution + rank prize (~21~28% tighter)
@@ -662,6 +672,7 @@ export function computeOffseasonFinanceSummary(params: {
   else if (leagueRank <= 6) leaguePrizeM = 122;
   else if (leagueRank <= 10) leaguePrizeM = 112;
   else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 100;
+  if (tierContext) leaguePrizeM = computeTierLeaguePrizeM(leagueRank, leagueSize);
 
   // 2) Domestic Cup prize (~23~33% tighter)
   let cupPrizeM = 0;
@@ -729,9 +740,56 @@ export function computeOffseasonFinanceSummary(params: {
   const rawSquadUpkeepM = Math.round(rawUpkeepFloat);
   const awakeningUpkeepDiscountM = Math.round(discountFloat);
   const homegrownUpkeepSavedM = Math.round(homegrownSavedFloat);
-  const finalSquadUpkeepM = Math.max(0, rawSquadUpkeepM - awakeningUpkeepDiscountM);
+  const upkeepBeforeSupportM = Math.max(0, rawSquadUpkeepM - awakeningUpkeepDiscountM);
+  const upkeepSupportM = tierContext
+    ? Math.round(upkeepBeforeSupportM * CLUB_TIER_PROFILES[tierContext.tier].upkeepSupportRate)
+    : 0;
+  const finalSquadUpkeepM = upkeepBeforeSupportM - upkeepSupportM;
 
   const safeCarryBefore = Math.max(0, Math.round(carryOverCashM));
+
+  if (tierContext) {
+    const profile = CLUB_TIER_PROFILES[tierContext.tier];
+    const baseSponsorM = Math.round(profile.baseSponsorM * reputationMoneyFactor(tierContext.reputation));
+    const boardReview = computeBoardReview({
+      tier: tierContext.tier,
+      leagueId: tierContext.leagueId,
+      finalRank: leagueRank,
+      reputation: tierContext.reputation,
+      wonCup: Boolean(cup && didUserWinCup(cup, USER_CLUB_ID)),
+      wonUcl: Boolean(ucl && ucl.userParticipated && didUserWinUcl(ucl, USER_CLUB_ID)),
+    });
+    // a deficit is real here: it eats the carry-over, and what is left becomes debt for next season
+    const net =
+      totalPrizeM + safeMatchdayM + baseSponsorM + boardReview.grantM + safeCommercialM - finalSquadUpkeepM;
+    const balance = safeCarryBefore + net - Math.max(0, Math.round(tierContext.debtM));
+    return {
+      leagueRank,
+      leaguePrizeM,
+      cupPrizeM,
+      uclPrizeM,
+      uclLeaguePhaseBonusM,
+      uclKnockoutPrizeM,
+      totalPrizeM,
+      matchdayRevenueM: safeMatchdayM,
+      ...(matchdayBreakdown ? { matchdayBreakdown } : {}),
+      commercialRevenueM: safeCommercialM,
+      ...(commercialDecisionLogs && commercialDecisionLogs.length > 0 ? { commercialDecisionLogs } : {}),
+      rawSquadUpkeepM,
+      awakeningUpkeepDiscountM,
+      ...(homegrownUpkeepSavedM > 0 ? { homegrownUpkeepSavedM } : {}),
+      finalSquadUpkeepM,
+      netOffseasonCashM: net,
+      carryOverCashBeforeM: safeCarryBefore,
+      totalCashAfterM: Math.max(0, Math.min(OFFSEASON_CASH_CARRY_CAP_M, balance)),
+      wasDeficit: net < 0,
+      baseSponsorM,
+      boardReview,
+      upkeepSupportM,
+      debtCarriedM: Math.max(0, -balance),
+    };
+  }
+
   const operatingBeforeCommercial = totalPrizeM + safeMatchdayM - finalSquadUpkeepM;
   const rawNet = operatingBeforeCommercial + safeCommercialM;
   const wasDeficit = rawNet < 0;

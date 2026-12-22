@@ -660,7 +660,7 @@ export interface SeasonBudgetState {
   transferCashM: number; // Remaining cash (€M) available for transfer negotiations
   /** Phase 1: Base opening grant (€20M for Season 1) */
   openingGrantM?: number;
-  /** Phase 1: Exact draft remaining budget (€M) carried over 100% into Season 1 */
+  /** Draft money (€M) carried into Season 1 (all of it before v12.89, a tier-set share since) */
   draftBudgetCarryover?: number;
   /** Phase 1: Accumulated in-season matchday / win / cup cash revenue (€M) */
   inSeasonMatchRevenueM?: number;
@@ -826,6 +826,8 @@ export interface SeasonState {
    * loan return). Kept out of the user's free-agent and discount markets through the next season.
    */
   userDepartedSeasonById?: Record<string, number>;
+  /** v12.89.0: sponsor deals, club errands and their events (tier careers only) */
+  clubBusiness?: import('./clubBusiness').ClubBusinessState;
   /** Active 6-month winter loans to be returned to origin clubs at offseason entry */
   loanedIn?: LoanedPlayerRecord[];
   /** Phase 2: Homegrown Youth Academy roster (up to 3 prospects available for anytime €0 call-up) */
@@ -1272,6 +1274,8 @@ export interface GameState {
   season: SeasonState | null;
   phase2Handoff: Phase2HandoffState | null;
   storyMode?: import('./storyMode').StoryModeRuntimeState | null;
+  /** v12.89.0: club size of this solo career. Missing on careers started before v12.89 (old economy). */
+  clubTier?: import('./clubBusiness').ClubTier;
   /** v11.0.0: 3-Season Dynasty Career state (null/undefined for legacy or Story Mode runs) */
   dynasty?: import('./dynasty').DynastyCareerState | null;
   /** v12.6.2: Save-wide cumulative registry of every generated youth name (zero duplicates across all seasons) */

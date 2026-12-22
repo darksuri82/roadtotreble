@@ -7,6 +7,11 @@ import { FORMATIONS } from '../../data/formations';
 import { compareScoreWithHistoricalTeams } from '../../data/historicalTeams';
 import { getStoryNoUclReason, getStoryScenarioMeta } from '../../data/story/storyRegistry';
 import {
+  isTierRankingEligible,
+  resolveDisplayTier,
+  TIER_RANKING_NOTICE,
+} from '../../engine/clubTierEngine';
+import {
   computeMatchesOnlyAnalytics,
   computeSquadPlayerAnalytics,
   computeTeamSeasonAnalytics,
@@ -62,6 +67,7 @@ import {
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
 import { buildDynastyHallOfFameEntryFromState } from '../../store/dynastyReducerHelpers';
+import { ClubTierBadge } from '../club/ClubTierBadge';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import type {
   BestXiEntry,
@@ -1099,7 +1105,7 @@ export function SeasonSummary() {
                       guideSection="guide-legacy-dynasty"
                       items={[
                         '지금의 스쿼드와 자금을 이끌고 에이징·재정 정산·성골 유스·여름 이적시장 4단계 오프시즌을 거쳐 딱 3시즌 완결형 왕조에 도전합니다.',
-                        '시즌 1 기록은 단일 명예의 전당(역대 TOP 30·주간 TOP 10·일일 TOP 20)에 안전히 보존되며, 3시즌 완주 시 별도 글로벌 주간·역대 왕조 랭킹(각 TOP 30)에 등록됩니다.',
+                        '시즌 1 기록과 3시즌 왕조 기록은 따로 보관됩니다. 글로벌 단일 랭킹과 왕조 랭킹에는 스몰클럽 기록만 등재됩니다.',
                         '오프시즌에는 노화·은퇴·유지비 압박으로 전력이 약해질 수 있어 현명한 세대교체와 육성이 중요합니다.',
                       ]}
                     />
@@ -1292,6 +1298,7 @@ export function SeasonSummary() {
               <DynastyArchiveDetailView
                 data={{
                   id: dynEntry.id,
+                  clubTier: resolveDisplayTier(dynEntry.clubTier),
                   rank:
                     submitRes?.ok && submitRes.entered && submitRes.rank
                       ? submitRes.rank
@@ -1615,6 +1622,14 @@ export function SeasonSummary() {
             currentSeasonNumber === 1 &&
             isSupabaseConfigured &&
             uclCompleted && (() => {
+            if (!isTierRankingEligible(state.clubTier)) {
+              return (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs">
+                  <ClubTierBadge tier={state.clubTier} />
+                  <span className="font-semibold text-slate-300 break-keep">{TIER_RANKING_NOTICE}</span>
+                </div>
+              );
+            }
             const fullPoolEligible = isFullFiveLeagueDraftPool(
               state.draftLeaguePool,
             );

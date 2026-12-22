@@ -13,6 +13,7 @@ import {
 } from '../../data/managerTraits';
 import { SEASON1_BASE_OPENING_GRANT_M } from '../../engine/budgetEngine';
 import { detectWeakSquadPositions } from '../../engine/cashTransferEngine';
+import { getBoardTarget, resolveTierProfile } from '../../engine/clubTierEngine';
 import { getLeagueById } from '../../engine/dataLoader';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
@@ -157,8 +158,10 @@ export function SeasonKickoffModal({
       )
     : 5;
 
-  const seasonGoalText =
-    userOddsEntry && userOddsEntry.probabilityPct >= 18
+  const tierProfile = resolveTierProfile(state.clubTier);
+  const seasonGoalText = tierProfile
+    ? getBoardTarget(tierProfile.id, season.leagueId).label
+    : userOddsEntry && userOddsEntry.probabilityPct >= 18
       ? '리그 우승 경쟁 · 트레블 도전'
       : userOddsEntry && userOddsEntry.probabilityPct >= 8
         ? 'TOP 4 챔피언스리그 진출권 확보'
@@ -303,8 +306,13 @@ export function SeasonKickoffModal({
                       )}
                     </div>
                     <div className="text-[11px] text-slate-400 tabular-nums">
+                      {tierProfile && (
+                        <>
+                          체급 <strong className="text-white">{tierProfile.label}</strong> ·{' '}
+                        </>
+                      )}
                       선발 평균 <strong className="text-white">{formatDecimal1(starterAvgOvr)}</strong> · 팀 케미{' '}
-                      <strong className="text-emerald-300">{chemistry.total}</strong> · 시즌 목표{' '}
+                      <strong className="text-emerald-300">{chemistry.total}</strong> · {tierProfile ? '이사회 목표' : '시즌 목표'}{' '}
                       <strong className="text-amber-200">{seasonGoalText}</strong>
                     </div>
                   </div>

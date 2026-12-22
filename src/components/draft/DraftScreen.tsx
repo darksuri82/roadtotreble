@@ -433,6 +433,7 @@ export function DraftScreen() {
       <DraftBudgetBar
         players={[...starters, ...bench]}
         previewPlayer={previewCandidate}
+        clubTier={state.clubTier}
       />
 
       {/* Main 2-Column Layout */}

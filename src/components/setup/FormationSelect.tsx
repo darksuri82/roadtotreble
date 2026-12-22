@@ -2,6 +2,7 @@ import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
+import { isTierRankingEligible } from '../../engine/clubTierEngine';
 import { LEAGUES } from '../../engine/dataLoader';
 import { isFullFiveLeagueDraftPool } from '../../engine/legacyEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
@@ -10,6 +11,7 @@ import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { InfoHelpButton } from '../common/InfoHelpButton';
+import { ClubTierPicker } from './ClubTierPicker';
 
 const LEAGUE_POOL_OPTIONS: { id: LeagueId; label: string; clubsCount: number }[] =
   LEAGUES.map((l) => ({
@@ -36,6 +38,7 @@ export function FormationSelect() {
     changeFormation,
     setDefaultTactic,
     proceedToManagerRoulette,
+    selectClubTier,
   } = useGame();
 
   const formationSectionRef = useRef<HTMLElement | null>(null);
@@ -53,7 +56,10 @@ export function FormationSelect() {
   const totalSelectedClubs = LEAGUE_POOL_OPTIONS.filter((l) =>
     selectedLeagues.includes(l.id),
   ).reduce((sum, l) => sum + l.clubsCount, 0);
-  const canStart = selectedLeagues.length >= 1;
+  const hasPool = selectedLeagues.length >= 1;
+  const canStart = hasPool && state.clubTier !== undefined;
+  // only a small club can enter the global rankings, so the pool rule is shown to small clubs only
+  const rankingTier = state.clubTier === undefined || isTierRankingEligible(state.clubTier);
 
   const visibleMobileFormations = FORMATION_LIST.slice(
     mobilePage * FORMATIONS_PER_MOBILE_PAGE,
@@ -112,7 +118,7 @@ export function FormationSelect() {
         <div className="min-w-0">
           <p className="hud-eyebrow">STEP 1</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white break-keep">
-            드래프트 풀 · 포메이션 · 전술 선택
+            체급 · 드래프트 풀 · 포메이션 선택
           </h1>
         </div>
 
@@ -127,6 +133,8 @@ export function FormationSelect() {
           )}
         </div>
       </div>
+
+      <ClubTierPicker value={state.clubTier} onChange={selectClubTier} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Draft League Pool Filter + Default Tactic */}
@@ -145,7 +153,7 @@ export function FormationSelect() {
                   guideSection="guide-legacy-reset"
                   items={[
                     '드래프트 룰렛에 등장할 유럽 리그 범위를 고릅니다 (참가할 리그는 드래프트 후 별도 선택).',
-                    '5대 리그 전체(96구단)를 모두 체크해야 단일 시즌(일일 TOP 20·주간 TOP 10)과 3시즌 왕조(주간 TOP 30) 글로벌 랭킹에 등록할 수 있습니다.',
+                    '스몰클럽으로 5대 리그 전체(96구단)를 모두 체크해야 단일 시즌(일일 TOP 20·주간 TOP 10)과 3시즌 왕조(주간 TOP 30) 글로벌 랭킹에 등록할 수 있습니다.',
                     '일부 리그만 골라도 개인 명예의 전당과 왕조 아카이브에는 정상 저장됩니다.',
                   ]}
                 />
@@ -194,16 +202,18 @@ export function FormationSelect() {
 
             <div className="space-y-2 pt-0.5">
               <div className="flex items-center justify-between text-[11px]">
-                {canStart ? (
+                {hasPool ? (
                   <span
                     className={`font-semibold tabular-nums ${
-                      isFullFiveLeagueDraftPool(selectedLeagues)
+                      isFullFiveLeagueDraftPool(selectedLeagues) || !rankingTier
                         ? 'text-emerald-300'
                         : 'text-amber-300'
                     }`}
                   >
                     선택 풀: {selectedLeagues.length}개 리그 · {totalSelectedClubs}구단
-                    {isFullFiveLeagueDraftPool(selectedLeagues) && ' · 글로벌 랭킹(단일·왕조) 가능'}
+                    {isFullFiveLeagueDraftPool(selectedLeagues) &&
+                      isTierRankingEligible(state.clubTier) &&
+                      ' · 글로벌 랭킹(단일·왕조) 가능'}
                   </span>
                 ) : (
                   <span className="text-rose-400 font-bold">
@@ -212,7 +222,7 @@ export function FormationSelect() {
                 )}
               </div>
 
-              {canStart && !isFullFiveLeagueDraftPool(selectedLeagues) && (
+              {hasPool && rankingTier && !isFullFiveLeagueDraftPool(selectedLeagues) && (
                 <div
                   role="alert"
                   className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-[11px] font-semibold text-rose-300 leading-relaxed break-keep"
@@ -586,9 +596,11 @@ export function FormationSelect() {
 
           <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-col gap-2 border-t border-line bg-panel px-4 py-3 sm:-mx-5 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span className="text-xs text-slate-400 break-keep">
-              {canStart
-                ? `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`
-                : '드래프트 선수 풀 리그를 최소 1개 이상 체크하세요.'}
+              {!hasPool
+                ? '드래프트 선수 풀 리그를 최소 1개 이상 체크하세요.'
+                : state.clubTier === undefined
+                  ? '구단 체급을 선택하세요.'
+                  : `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`}
             </span>
             <button
               id="start-draft-btn"

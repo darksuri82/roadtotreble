@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
+import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
@@ -13,7 +14,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.84.0 ~ v12.88.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.85.0 ~ v12.89.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +49,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12880' | 'v12870' | 'v12860' | 'v12850' | 'v12840';
+type WhatsNewTabId = 'v12890' | 'v12880' | 'v12870' | 'v12860' | 'v12850';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
   { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
   { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
   { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
   { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
-  { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -146,7 +147,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12880');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12890');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -262,10 +263,84 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12890' && (
+            <UpdateSheet
+              version="v12.89.0"
+              isLatest
+              headline="스몰클럽으로 시작해 직접 벌어 우승하세요"
+              dek="새 커리어는 세 체급 중 하나로 시작합니다. 자금은 스폰서 협상과 발품으로 벌고, 글로벌 랭킹은 스몰클럽끼리 겨룹니다."
+              sections={[
+                {
+                  title: '구단 체급',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
+                        {CLUB_TIER_ORDER.map((id) => {
+                          const p = CLUB_TIER_PROFILES[id];
+                          return (
+                            <div key={id} className="rounded-md border border-line bg-canvas px-1 py-2">
+                              <div className="text-[11px] font-extrabold text-white whitespace-nowrap">{p.label}</div>
+                              <div className="font-display text-base font-black text-emerald-300">€{p.draftCapM}M</div>
+                              <div className="text-[10px] text-slate-400 break-keep">{p.boardTargetSummary}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p>
+                        • 드래프트 예산, 스폰서, 재정 여유, 이사회 목표가 체급마다 다릅니다. <strong className="text-emerald-300">상대 구단의 전력은 모두 같습니다.</strong>
+                      </p>
+                      <p>
+                        • 진행 중인 커리어는 예전 규칙 그대로 이어지며, 글로벌 랭킹에는 오르지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '구단 업무',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 화면의 <strong className="text-emerald-300">[구단 업무]</strong>에서 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다. 행동은 구간마다 두 번입니다.
+                      </p>
+                      <p>
+                        • 성과형 계약은 보너스가 크지만 목표를 놓치면 <strong className="text-rose-300">위약금</strong>을 냅니다. 친선 경기에 주전을 보내면 두 경기 동안 피로가 남습니다.
+                      </p>
+                      <p>
+                        • 매각 이적료와 재계약 요구액도 밀고 당길 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '글로벌 랭킹',
+                  body: (
+                    <>
+                      <p>
+                        • 단일 시즌 · 3시즌 왕조 랭킹에는 <strong className="text-amber-200">스몰클럽 기록만</strong> 오릅니다. 다른 체급의 기록은 내 명예의 전당에 체급 배지와 함께 남습니다.
+                      </p>
+                      <p>
+                        • 전에 오른 기록은 지우지 않고 「이전 규정」으로 표시합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '떠난 선수',
+                  body: (
+                    <>
+                      <p>
+                        • 방출 · 매각 · 계약 만료로 떠난 선수가 자유 계약 시장에 다시 나오던 문제를 고쳤습니다. 다음 시즌이 끝날 때까지 나오지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12880' && (
             <UpdateSheet
               version="v12.88.0"
-              isLatest
               headline="모든 모드의 화면을 다시 정리했습니다"
               dek="휴대폰 폭에서 잘리던 이름 · 탭 · 칩을 바로잡고, 경기 기록과 평점이 실제로 뛴 선수만큼 남습니다. 측면 수비의 오버래핑도 끝까지 달립니다."
               sections={[
@@ -493,78 +568,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 광고판이 8초마다 다음 광고로 넘어가고, 골이 나면 6초 동안 득점 팀 색으로 물듭니다. 닫기 버튼을 스크린 리더로도 찾을 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12840' && (
-            <UpdateSheet
-              version="v12.84.0"
-              headline="수비수도, 골키퍼도 팀의 중심축으로"
-              dek="팀 중심축에 라인 지휘 · 방파제가 생겼고, 2D 중계의 떨림과 잦은 슬로모션을 걷어 냈습니다. 격려 지시에는 색과 소리가 따로 붙습니다."
-              sections={[
-                {
-                  title: '수비 중심축',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">라인 지휘</strong>(수비수 · 수비형 미드필더 · 골키퍼): 수비 라인이 한 줄로 서고, 상대가 패스를 고를 때 함께 올라섭니다. 하프당 패스 직전 라인 전진 +32%, 상대 슈팅 3.3 → 2.4.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">방파제</strong>(수비수 · 미드필더): 상대 에이스를 골문 쪽에서 먼저 잡습니다. 에이스 슈팅 0.81 → 0.41(하프당).
-                      </p>
-                      <p>
-                        • 체력 소모는 +6% · +12%(공격 중심축 +15%)이고, 상대의 에이스 전담 마크를 받지 않습니다. 2D에는 하늘색 링, 경기 후에는 볼 탈취 · 라인 전진 · 상대 슈팅이 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '떨림 · 슬로모션',
-                  body: (
-                    <>
-                      <p>
-                        • 태클 · 슈팅 순간의 빠른 화면 떨림을 낮게 한 번 밀리는 흔들림으로 바꿔 선수가 지지직거리지 않습니다.
-                      </p>
-                      <p>
-                        • 슬로모션은 위력 있는 슈팅에만 걸립니다(하프당 16.2초 → 0.5초). 전체 화면 안내는 약 1.1초, 누르면 바로 닫힙니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '덜 흘리는 패스',
-                  body: (
-                    <>
-                      <p>
-                        • 달리는 동료에게 주는 짧은 패스가 그의 발이 닿을 자리로 갑니다. 압박 없는 짧은 패스 실패 7.4% → 2.5%.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '격려 색 · 소리',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">격려</strong> 초록 · 금색, <strong className="text-amber-300">투지 요구</strong> 호박 · 붉은색, <strong className="text-sky-300">침착 유지</strong> 하늘색 고리와 짧은 효과음. 개인 격려는 그 선수에게만 퍼집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유스 · 바로잡은 것',
-                  body: (
-                    <>
-                      <p>
-                        • 유스가 여러 포지션을 들고 들어오고 골키퍼 유스도 나옵니다.
-                      </p>
-                      <p>
-                        • 하프타임 코치가 경기장의 실제 스코어 · xG로 말하고, 종료 평점이 MOM과 맞습니다. 탭을 밀면 내용만 미끄러집니다.
                       </p>
                     </>
                   ),

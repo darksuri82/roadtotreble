@@ -519,6 +519,10 @@ begin
   if coalesce((p_entry->'squad_snapshot'->>'fullFiveLeaguePool')::boolean, false) is not true then
     raise exception 'All 5 major leagues must be enabled in the draft pool for daily rankings';
   end if;
+  -- v12.89.0: small-club careers only (rows stored before this rule are kept as they are)
+  if coalesce(p_entry->'squad_snapshot'->>'clubTier', '') <> 'small' then
+    raise exception 'Global rankings accept small-club careers only';
+  end if;
   if v_score < 0 or v_score > 30000 then
     raise exception 'Invalid season_score';
   end if;
@@ -1400,6 +1404,10 @@ begin
   end if;
   if coalesce((p_entry->'final_squad_snapshot'->>'fullFiveLeaguePool')::boolean, false) is not true then
     raise exception 'All 5 major leagues must be enabled from Season 1 for Dynasty rankings';
+  end if;
+  -- v12.89.0: small-club careers only (rows stored before this rule are kept as they are)
+  if coalesce(p_entry->'final_squad_snapshot'->>'clubTier', '') <> 'small' then
+    raise exception 'Global dynasty rankings accept small-club careers only';
   end if;
   if v_score < 0 or v_score > 100000 then
     raise exception 'Invalid dynasty_score';

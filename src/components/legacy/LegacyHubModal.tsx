@@ -25,6 +25,7 @@ import {
   HISTORICAL_BENCHMARK_TEAMS,
 } from '../../data/historicalTeams';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
+import { isTierRankingEligible } from '../../engine/clubTierEngine';
 import {
   formatFfpScorePenaltyLabel,
   resolveFfpPenaltyTier,
@@ -70,6 +71,7 @@ import type {
 } from '../../types/legacy';
 import type { Player } from '../../types/player';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -596,7 +598,8 @@ function LegacyHubModalContent({
                       `단일 시즌 명전(시즌 1 전용): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ · UCL 우승 · 트레블 시 자동 등재 (미만도 수동 등록 가능)`,
                       `단일 글로벌 랭킹(시즌 1 전용): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}(영구 누적) · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
                       `글로벌 왕조 랭킹(3시즌 완주 전용): 주간 왕조 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월 00:00 KST 초기화) · 역대 왕조 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적) · 단일 시즌 랭킹과 완전 격리`,
-                      '공정성 기준: 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 정상 커리어만 글로벌 랭킹 제출 가능 (스토리 모드·부분 풀은 개인 보관 전용)',
+                      '글로벌 랭킹은 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 스몰클럽 커리어만 등재됩니다. 중위권·빅클럽·부분 풀 기록은 내 명예의 전당에 보관됩니다.',
+                      '[이전 규정] 표시는 체급 규정이 생기기 전에 €800M 예산으로 세운 기록입니다.',
                     ]}
                   />
                 </div>
@@ -1065,6 +1068,7 @@ function LegacyHubModalContent({
                                 <h3 className="text-sm font-black text-white truncate">
                                   {entry.userClub.name}
                                 </h3>
+                                <ClubTierBadge tier={entry.clubTier} />
                                 <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
                                   {entry.leagueKoreanName} {entry.finalLeagueRank}위
                                 </span>
@@ -1187,9 +1191,11 @@ function LegacyHubModalContent({
                                       >
                                         <Lock className="h-2.5 w-2.5 shrink-0" />
                                         <span>
-                                          {dailyEligibility.code === 'partial_pool'
-                                            ? '5대리그 미포함'
-                                            : '지난 기록 · 제출 불가'}
+                                          {dailyEligibility.code === 'club_tier'
+                                            ? '랭킹은 스몰클럽 전용'
+                                            : dailyEligibility.code === 'partial_pool'
+                                              ? '5대리그 미포함'
+                                              : '지난 기록 · 제출 불가'}
                                         </span>
                                       </span>
                                     )
@@ -1626,9 +1632,11 @@ function LegacyHubModalContent({
                           >
                             <Lock className="h-3 w-3 shrink-0" />
                             <span>
-                              {dailyEligibility.code === 'partial_pool'
-                                ? '5대 리그 풀 미포함 · 일일 랭킹 제출 불가'
-                                : '지난 날짜 기록 · 오늘 일일 랭킹 제출 불가'}
+                              {dailyEligibility.code === 'club_tier'
+                                ? '글로벌 랭킹은 스몰클럽 전용'
+                                : dailyEligibility.code === 'partial_pool'
+                                  ? '5대 리그 풀 미포함 · 일일 랭킹 제출 불가'
+                                  : '지난 날짜 기록 · 오늘 일일 랭킹 제출 불가'}
                             </span>
                           </span>
                         )}
@@ -1661,6 +1669,7 @@ function LegacyHubModalContent({
                       <h3 className="text-xl font-black text-white">
                         {selectedEntry.userClub.name}
                       </h3>
+                      <ClubTierBadge tier={selectedEntry.clubTier} />
                       {selectedEntry.managerName && (
                         <span className="hud-chip text-xs text-emerald-300">
                           {formatManagerTitle(selectedEntry.managerName)}
@@ -2478,6 +2487,9 @@ function LegacyHubModalContent({
                                 <span className="text-[11px] font-semibold text-slate-300 truncate">
                                   {entry.managerName}
                                 </span>
+                                {!isTierRankingEligible(entry.squadSnapshot.clubTier) && (
+                                  <PreviousRuleBadge />
+                                )}
                                 {isAllTimeView && formatShortDate(entry.achievedAt) && (
                                   <span className="rounded bg-amber-500/12 border border-amber-400/30 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-200 whitespace-nowrap tabular-nums">
                                     {formatShortDate(entry.achievedAt)}
@@ -2662,6 +2674,9 @@ function LegacyHubModalContent({
                       <h3 className="text-lg sm:text-xl font-black text-white truncate">
                         {selectedGlobal.clubProfile.name}
                       </h3>
+                      {!isTierRankingEligible(selectedGlobal.squadSnapshot.clubTier) && (
+                        <PreviousRuleBadge />
+                      )}
                       <span className="hud-chip text-xs text-sky-300">
                         {formatManagerTitle(selectedGlobal.managerName)}
                       </span>

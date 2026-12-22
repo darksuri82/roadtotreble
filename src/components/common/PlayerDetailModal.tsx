@@ -1,5 +1,6 @@
 import { ArrowRight, Crown, Diamond, Flame, Star, Trophy, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { FatigueChip } from './FatigueChip';
 import { PlayerComparePanel } from './PlayerComparePanel';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
@@ -746,6 +747,8 @@ export function PlayerDetailModal({
                   </span>
                 </div>
               </div>
+
+              <FatigueChip condition={condition} />
 
               {(isPlayerActivelyInjured(condition) || isPlayerRecoveringRust(condition)) &&
                 condition.injury && (

@@ -3,6 +3,7 @@ import {
   stripAwakeningFromOtherClubRosters,
   carryAwakeningProgressIntoNewSeason,
 } from '../engine/awakeningEngine';
+import type { ClubBusinessState } from '../types/clubBusiness';
 import type {
   AiOffseasonTransferLog,
   DepartedCorePlayerRecord,
@@ -13,6 +14,7 @@ import type {
   OffseasonStep,
   OffseasonWizardState,
   RivalBetrayalTransferEvent,
+  OffseasonFinanceSummary,
 } from '../types/dynasty';
 import type {
   ChemistryResult,
@@ -38,6 +40,8 @@ import {
   rollRealisticHijackBid,
 } from '../engine/cashTransferEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { appendBusinessEvent } from '../engine/clubBusinessEngine';
+import { isClubTier } from '../engine/clubTierEngine';
 import { createDefaultManagerEventsState } from '../engine/conditionEngine';
 import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
 import {
@@ -184,6 +188,7 @@ import {
 } from '../services/globalRankingService';
 import { createInitialTrackers } from '../types/legacy';
 import { josa } from '../utils/josa';
+import { createSeasonBusinessState } from './clubBusinessReducer';
 
 export function generateDynastyRunId(): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -938,7 +943,18 @@ export function handleEnterDynastyOffseason(
     matchdayBreakdown,
     commercialRevenueM: season.pendingCommercialRevenueM ?? 0,
     commercialDecisionLogs: season.commercialDecisionLogs ?? [],
+    ...(season.clubBusiness && isClubTier(state.clubTier)
+      ? {
+          tierContext: {
+            tier: state.clubTier,
+            leagueId: season.leagueId,
+            reputation: season.clubBusiness.reputation,
+            debtM: season.clubBusiness.debtM,
+          },
+        }
+      : {}),
   });
+  const nextClubBusiness = settleBusinessForOffseason(season, finance);
 
   const prevSeasonSignedIds = Array.from(
     new Set([
@@ -1218,6 +1234,7 @@ export function handleEnterDynastyOffseason(
       budgetState: nextBudget,
       playerConditions: {},
       acquiredInCurrentWindowIds: [],
+      ...(nextClubBusiness ? { clubBusiness: nextClubBusiness } : {}),
     },
     dynasty: {
       ...baseDynasty,
@@ -1253,6 +1270,36 @@ export function handleEnterDynastyOffseason(
         }
       : {}),
   };
+}
+
+/** Board verdict and unpaid deficit, written on the desk the club keeps through the summer. */
+function settleBusinessForOffseason(
+  season: SeasonState,
+  finance: OffseasonFinanceSummary,
+): ClubBusinessState | undefined {
+  const biz = season.clubBusiness;
+  const review = finance.boardReview;
+  if (!biz || !review) return biz;
+  return appendBusinessEvent(
+    {
+      ...biz,
+      reputation: review.reputationAfter,
+      debtM: finance.debtCarriedM ?? 0,
+      offers: [],
+      offersRound: null,
+      scoutProspects: [],
+      youthOffers: [],
+    },
+    {
+      kind: 'board_review',
+      round: season.totalRounds,
+      sender: '이사회',
+      title: review.met ? '시즌 목표 달성' : '시즌 목표 미달',
+      body: `목표 ${review.targetLabel} · 최종 ${review.finalRank}위. 지원금 €${review.grantM}M을 배정합니다.`,
+      cashDeltaM: review.grantM,
+      tone: review.met ? 'positive' : 'negative',
+    },
+  );
 }
 
 export function handleOffseasonSetStep(
@@ -3694,6 +3741,10 @@ export function handleStartNextDynastySeason(
     faDramaShockHints: [],
     youthMatchGrowthEvents: [],
     youthMatchUpdatedById: undefined,
+    clubBusiness: createSeasonBusinessState(state, off.targetSeasonNumber, {
+      reputation: prevSeason.clubBusiness?.reputation,
+      debtM: prevSeason.clubBusiness?.debtM,
+    }),
     roleFamiliarity: prevSeason.roleFamiliarity ? { ...prevSeason.roleFamiliarity } : {},
     roleDevUpdatedById: undefined,
     lastPostMatchTacticsReport: null,
@@ -3941,6 +3992,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     ruleEra: GLOBAL_DYNASTY_RULE_ERA,
     completedAt: new Date().toISOString(),
     fullFiveLeaguePool: dynasty.season1FullFiveLeaguePool,
+    ...(isClubTier(state.clubTier) ? { clubTier: state.clubTier } : {}),
     userClub: { ...state.userClub },
     managerName: state.manager.name,
     managerAvatar: { ...state.manager.avatar },

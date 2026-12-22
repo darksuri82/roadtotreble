@@ -32,6 +32,7 @@ import type {
 } from '../../types/dynasty';
 import type { Player } from '../../types/player';
 import { formatDecimal1, formatEuroM, formatSignedDelta1, round1 } from '../../utils/numberFormat';
+import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -619,7 +620,9 @@ export function OffseasonWizard() {
                   guideSection="guide-legacy-dynasty"
                   items={[
                     '대회 상금(리그·컵·UCL 리그 페이즈+토너먼트) + 홈 구장 티켓·관중 흥행 수익 + 시즌 중 경영·스폰서 이연 손익이 한 번에 정산됩니다.',
-                    '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
+                    off.finance.boardReview
+                      ? '정산이 적자면 이월 잔금에서 빠지고, 그래도 모자란 금액은 다음 시즌 수입에서 먼저 갚습니다.'
+                      : '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
                     '매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 성골 유스(OVR 84↓ 무료 · 85+ 성골 50% 우대)·21세 이하/OVR 80 이하·유일 GK는 보호됩니다.',
                     '직접 키워 각성시킨 선수는 유지비 50% 감면 + 재계약 충성도 -30% 할인을 받습니다.',
                   ]}
@@ -715,6 +718,40 @@ export function OffseasonWizard() {
                     </div>
                   )}
 
+                {off.finance.boardReview && (
+                  <>
+                    <div className="flex justify-between gap-2 text-slate-300">
+                      <span>기본 스폰서</span>
+                      <strong className="text-emerald-300">+€{off.finance.baseSponsorM ?? 0}M</strong>
+                    </div>
+                    <div className="flex justify-between gap-2 text-slate-300">
+                      <span className="min-w-0 break-keep">
+                        이사회 지원금{' '}
+                        <span
+                          className={`text-[11px] font-bold ${
+                            off.finance.boardReview.met ? 'text-emerald-300' : 'text-rose-300'
+                          }`}
+                        >
+                          목표 {off.finance.boardReview.targetRank}위 · {off.finance.boardReview.met ? '달성' : '미달'}
+                        </span>
+                      </span>
+                      <strong
+                        className={`shrink-0 ${
+                          off.finance.boardReview.grantM > 0 ? 'text-emerald-300' : 'text-slate-500'
+                        }`}
+                      >
+                        +€{off.finance.boardReview.grantM}M
+                      </strong>
+                    </div>
+                    <div className="flex justify-between gap-2 text-slate-300">
+                      <span>구단 평판</span>
+                      <strong className="text-slate-200">
+                        {off.finance.boardReview.reputationBefore} → {off.finance.boardReview.reputationAfter}
+                      </strong>
+                    </div>
+                  </>
+                )}
+
                 {/* v11.4.0 Deferred Commercial / Sponsor / Investment P&L Row */}
                 {((off.finance.commercialDecisionLogs?.length ?? 0) > 0 ||
                   (off.finance.commercialRevenueM ?? 0) !== 0) && (
@@ -800,6 +837,12 @@ export function OffseasonWizard() {
                     </strong>
                   </div>
                 )}
+                {(off.finance.upkeepSupportM ?? 0) > 0 && (
+                  <div className="flex justify-between gap-2 text-emerald-200">
+                    <span>구단주 유지비 분담</span>
+                    <strong className="shrink-0 text-emerald-300">+€{off.finance.upkeepSupportM}M</strong>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2 text-[11.5px] font-bold text-rose-300 pt-0.5">
                   <span>최종 유지비</span>
                   <span>-€{off.finance.finalSquadUpkeepM}M</span>
@@ -814,8 +857,8 @@ export function OffseasonWizard() {
                         : 'ml-auto text-emerald-400'
                     }
                   >
-                    +€{off.finance.netOffseasonCashM}M
-                    {off.finance.wasDeficit
+                    {off.finance.netOffseasonCashM < 0 ? '-' : '+'}€{Math.abs(off.finance.netOffseasonCashM)}M
+                    {off.finance.wasDeficit && !off.finance.boardReview
                       ? ' (적자 0M 하한 보호)'
                       : ''}
                   </span>
@@ -840,6 +883,12 @@ export function OffseasonWizard() {
                     {formatEuroM(off.finance.totalCashAfterM)}
                   </strong>
                 </div>
+                {(off.finance.debtCarriedM ?? 0) > 0 && (
+                  <div className="flex justify-between text-xs text-rose-300">
+                    <span>다음 시즌으로 넘어가는 적자</span>
+                    <strong>-€{off.finance.debtCarriedM}M</strong>
+                  </div>
+                )}
                 {cashM !== off.finance.totalCashAfterM && (
                   <div className="flex justify-between text-xs text-slate-400">
                     <span>재계약 · 매각 정산 변동</span>
@@ -947,6 +996,13 @@ export function OffseasonWizard() {
 
                         {item.decision === 'pending' ? (
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line">
+                            <PriceTalkPanel
+                              talkId={`renewal-${item.player.id}`}
+                              kind="renewal"
+                              playerId={item.player.id}
+                              basePriceM={item.renewalCostM}
+                              reasonType={item.reasonType}
+                            />
                             <span
                               className={`text-[10.5px] tabular-nums break-keep ${
                                 canAfford ? 'text-slate-400' : 'text-rose-300'
@@ -1066,10 +1122,20 @@ export function OffseasonWizard() {
                           >
                             {bid.status === 'accepted'
                               ? `✓ 실수령 €${proceeds.netProceedsM}M 매각 완료`
-                              : '오퍼 거절'}
+                              : season?.clubBusiness?.talks[bid.id]?.closed === 'walked'
+                                ? '협상 결렬'
+                                : '오퍼 거절'}
                           </span>
                         )}
                       </div>
+                      {bid.status === 'pending' && (
+                        <PriceTalkPanel
+                          talkId={bid.id}
+                          kind="sale"
+                          playerId={bid.player.id}
+                          basePriceM={bid.offerCashM}
+                        />
+                      )}
                     </div>
                     );
                   })}

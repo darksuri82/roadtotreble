@@ -8,6 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { isTierRankingEligible, resolveDisplayTier } from '../../engine/clubTierEngine';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   adaptDynastyRankingToDreamOpponent,
@@ -29,6 +30,7 @@ import {
   type ManagerAvatarConfig,
 } from '../../types/game';
 import { loadActiveUserProfile } from '../../utils/clubPresets';
+import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -159,6 +161,7 @@ export function DynastyRankingPanel() {
     const { starters, bench } = reconstructSquadFromDynastyRanking(selectedGlobal);
     const viewData: DynastyArchiveViewData = {
       id: selectedGlobal.id,
+      previousRule: !isTierRankingEligible(selectedGlobal.finalSquadSnapshot.clubTier),
       rank: selectedGlobal.rank,
       grade: selectedGlobal.grade,
       dynastyScore: selectedGlobal.dynastyScore,
@@ -229,6 +232,7 @@ export function DynastyRankingPanel() {
     );
     const viewData: DynastyArchiveViewData = {
       id: selectedLocal.id,
+      clubTier: resolveDisplayTier(selectedLocal.clubTier),
       grade: selectedLocal.dynastyScore.grade,
       dynastyScore: selectedLocal.dynastyScore.totalScore,
       scoreBreakdown: selectedLocal.dynastyScore,
@@ -274,7 +278,14 @@ export function DynastyRankingPanel() {
             ← 내 왕조 아카이브 목록
           </button>
           <div className="flex flex-wrap items-center gap-2">
-            {selectedLocal.fullFiveLeaguePool && isSupabaseConfigured && (
+            {!isTierRankingEligible(selectedLocal.clubTier) && isSupabaseConfigured && (
+              <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                글로벌 랭킹은 스몰클럽 전용
+              </span>
+            )}
+            {selectedLocal.fullFiveLeaguePool &&
+              isTierRankingEligible(selectedLocal.clubTier) &&
+              isSupabaseConfigured && (
               <button
                 type="button"
                 onClick={async () => {
@@ -343,6 +354,7 @@ export function DynastyRankingPanel() {
                   finalSquadSnapshot: {
                     ruleEra: selectedLocal.ruleEra,
                     fullFiveLeaguePool: selectedLocal.fullFiveLeaguePool,
+                    ...(selectedLocal.clubTier ? { clubTier: selectedLocal.clubTier } : {}),
                     starters: selectedLocal.finalStarters.map((p) => ({
                       id: p.id,
                       name: p.name,
@@ -565,6 +577,9 @@ export function DynastyRankingPanel() {
                         <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                           {entry.grade}
                         </span>
+                        {!isTierRankingEligible(entry.finalSquadSnapshot.clubTier) && (
+                          <PreviousRuleBadge />
+                        )}
                         {isAllTimeTab && achievedDate && (
                           <span className="rounded border border-amber-400/25 bg-amber-500/10 px-1.5 py-px font-mono text-[9.5px] font-bold text-amber-200/90 whitespace-nowrap tabular-nums">
                             {achievedDate}
@@ -648,6 +663,7 @@ export function DynastyRankingPanel() {
                         <span className="text-xs sm:text-sm font-extrabold text-white truncate">
                           {d.userClub.name}
                         </span>
+                        <ClubTierBadge tier={d.clubTier} />
                         <span className="text-[11px] text-slate-400 whitespace-nowrap">
                           ({d.leagueKoreanName})
                         </span>

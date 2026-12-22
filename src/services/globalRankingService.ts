@@ -1,3 +1,4 @@
+import { isClubTier, isTierRankingEligible, TIER_RANKING_NOTICE } from '../engine/clubTierEngine';
 import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy, MANAGER_TRAITS } from '../data/managerTraits';
 import { getPlayerAttributes } from '../engine/attributeEngine';
@@ -502,6 +503,7 @@ export function buildSquadSnapshotFromHofEntry(
   return {
     ruleEra,
     fullFiveLeaguePool: isHofEntryFullFiveLeagueEligible(entry),
+    ...(entry.clubTier ? { clubTier: entry.clubTier } : {}),
     ...(entry.staffCoachId ? { staffCoachId: entry.staffCoachId } : {}),
     ...(entry.teamStory ? { teamStory: entry.teamStory } : {}),
     starters,
@@ -1056,6 +1058,7 @@ function mapRawRowToEntry(
       ...(typeof rawSnap.fullFiveLeaguePool === 'boolean'
         ? { fullFiveLeaguePool: rawSnap.fullFiveLeaguePool }
         : {}),
+      ...(isClubTier(rawSnap.clubTier) ? { clubTier: rawSnap.clubTier } : {}),
       ...(rawSnap.staffCoachId ? { staffCoachId: rawSnap.staffCoachId } : {}),
       ...(rawSnap.teamStory ? { teamStory: rawSnap.teamStory } : {}),
       starters: Array.isArray(rawSnap.starters) ? rawSnap.starters : [],
@@ -1772,6 +1775,7 @@ export type DailyRankingIneligibleCode =
   | 'missing_date'
   | 'past_date'
   | 'partial_pool'
+  | 'club_tier'
   | 'integrity';
 
 /**
@@ -1781,6 +1785,7 @@ export type DailyRankingIneligibleCode =
  * 2) Completed today (KST) — past records cannot be submitted today
  * 3) Full 5-league draft pool enabled — partial pools are personal HOF only
  * 4) Squad & rule-era integrity checks
+ * 5) v12.89.0: small-club careers only — other tiers stay in the personal HOF
  */
 export function validateDailyRankingEligibility(
   entry: HallOfFameEntry,
@@ -1796,6 +1801,9 @@ export function validateDailyRankingEligibility(
       code: 'story_mode',
       reason: '스토리 모드 기록은 일일 글로벌 랭킹에 제출되지 않습니다.',
     };
+  }
+  if (!isTierRankingEligible(entry.clubTier)) {
+    return { eligible: false, code: 'club_tier', reason: TIER_RANKING_NOTICE };
   }
   if (!isValidIsoTimestamp(entry.completedAt)) {
     return {
@@ -2148,6 +2156,7 @@ export function buildDynastySubmissionPayload(entry: DynastyHallOfFameEntry) {
     final_squad_snapshot: {
       ruleEra: entry.ruleEra || GLOBAL_DYNASTY_RULE_ERA,
       fullFiveLeaguePool: entry.fullFiveLeaguePool,
+      ...(entry.clubTier ? { clubTier: entry.clubTier } : {}),
       ...(entry.dynastyStory ? { dynastyStory: entry.dynastyStory } : {}),
       ...(entry.trophyCabinet && entry.trophyCabinet.length > 0
         ? { trophyCabinet: entry.trophyCabinet }
@@ -2225,6 +2234,7 @@ function mapRawDynastyRow(
   const finalSquadSnapshot: GlobalSquadSnapshot = {
     ruleEra: typeof snapRaw.ruleEra === 'string' ? snapRaw.ruleEra : GLOBAL_DYNASTY_RULE_ERA,
     fullFiveLeaguePool: snapRaw.fullFiveLeaguePool === true,
+    ...(isClubTier(snapRaw.clubTier) ? { clubTier: snapRaw.clubTier } : {}),
     ...(snapRaw.dynastyStory ? { dynastyStory: snapRaw.dynastyStory } : {}),
     ...(Array.isArray(snapRaw.trophyCabinet)
       ? { trophyCabinet: snapRaw.trophyCabinet }
@@ -2762,6 +2772,18 @@ export async function submitGlobalDynastyRanking(
       totalCount: 0,
       prunedCount: 0,
       error: '3시즌 완주 기록만 글로벌 왕조 랭킹에 등록할 수 있습니다.',
+    };
+  }
+  if (!isTierRankingEligible(entry.clubTier)) {
+    return {
+      ok: false,
+      entered: false,
+      rank: null,
+      alreadyExists: false,
+      cutoffScore: null,
+      totalCount: 0,
+      prunedCount: 0,
+      error: TIER_RANKING_NOTICE,
     };
   }
   if (!entry.fullFiveLeaguePool) {

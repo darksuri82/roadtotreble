@@ -12,6 +12,7 @@ import {
 import {
   reconstructSquadFromSeasonSnapshot,
 } from '../../services/globalRankingService';
+import type { ClubTier } from '../../types/clubBusiness';
 import type {
   DynastyBestXiSlot,
   DynastyChronicleStory,
@@ -33,6 +34,7 @@ import {
 } from '../../types/game';
 import type { LeagueId, TacticId } from '../../types/league';
 import type { Player } from '../../types/player';
+import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -52,6 +54,10 @@ import { formatManagerTitle } from '../../utils/managerTitle';
 export interface DynastyArchiveViewData {
   id: string;
   rank?: number;
+  /** v12.89.0: shown on my own records */
+  clubTier?: ClubTier;
+  /** v12.89.0: global row set before the small-club-only rule */
+  previousRule?: boolean;
   grade: DynastyGrade;
   dynastyScore: number;
   scoreBreakdown: DynastyScoreBreakdown;
@@ -290,6 +296,8 @@ export function DynastyArchiveDetailView({
   const hofProps = useMemo(
     () => ({
       id: data.id,
+    clubTier: data.clubTier,
+    previousRule: data.previousRule,
       rank: data.rank,
       grade: data.grade,
       dynastyScore: data.dynastyScore,
@@ -526,6 +534,8 @@ export function DynastyArchiveDetailView({
                 <span className="text-sm sm:text-base font-black text-white truncate">
                   {data.clubProfile.name}
                 </span>
+                {data.clubTier && <ClubTierBadge tier={data.clubTier} />}
+                {data.previousRule && <PreviousRuleBadge />}
                 {data.hasLeagueThreepeat && (
                   <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
                     리그 쓰리핏

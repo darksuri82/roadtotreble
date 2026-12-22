@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Briefcase,
   Check,
   Coins,
   Crown,
@@ -21,14 +22,15 @@ import {
   DRAFT_BUDGET_CAP_M,
   FFP_TIER1_MAX_EXCESS_RATIO,
   LEGEND_FLAT_DRAFT_COST_M,
-  SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
+import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
 import {
   ADAPTATION_HISTORY_WINDOW,
   EXPOSURE_DANGER_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
+import type { ClubTier } from '../../types/clubBusiness';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { openSystemGuide } from './guideNavigation';
@@ -66,7 +68,7 @@ interface TutorialStepSpec {
 }
 
 const STEP1_FLOW: Array<{ step: string; title: string; sub: string; tone: string; label: string }> = [
-  { step: 'STEP 01', title: '드래프트', sub: `16인 · €${DRAFT_BUDGET_CAP_M}M`, tone: 'border-emerald-500/50', label: 'text-emerald-300' },
+  { step: 'STEP 01', title: '드래프트', sub: `16인 · €${CLUB_TIER_PROFILES.small.draftCapM}~${DRAFT_BUDGET_CAP_M}M`, tone: 'border-emerald-500/50', label: 'text-emerald-300' },
   { step: 'STEP 02', title: '5대 리그', sub: 'TOP 4 UCL 진출', tone: 'border-sky-400/45', label: 'text-sky-300' },
   { step: 'STEP 03', title: '자국 컵', sub: '단판 토너먼트', tone: 'border-rose-400/45', label: 'text-rose-300' },
   { step: 'STEP 04', title: '챔피언스리그', sub: '36팀 리그 페이즈 · 토너먼트', tone: 'border-sky-400/70', label: 'text-sky-300' },
@@ -161,6 +163,62 @@ function Step2Visual() {
   );
 }
 
+const TIER_CARD_TONE: Record<ClubTier, string> = {
+  small: 'border-amber-400/50',
+  mid: 'border-sky-400/40',
+  big: 'border-line-strong',
+};
+
+/** v12.89: the pick on the first screen, then what a manager does to earn money during the season */
+function ClubTierVisual() {
+  return (
+    <div className="rounded-lg border border-line bg-canvas p-3 sm:p-4 space-y-2.5">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center tabular-nums">
+        {CLUB_TIER_ORDER.map((id) => {
+          const p = CLUB_TIER_PROFILES[id];
+          return (
+            <div key={id} className={`rounded-md border bg-panel px-1 py-2 ${TIER_CARD_TONE[id]}`}>
+              <div className="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap">{p.label}</div>
+              <div className="mt-0.5 font-display text-base sm:text-lg font-black text-emerald-300">€{p.draftCapM}M</div>
+              <div className="text-[10px] text-slate-400 break-keep">{p.boardTargetSummary}</div>
+              {p.rankingEligible && (
+                <span className="mt-1 inline-block rounded border border-amber-400/50 bg-amber-500/12 px-1 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                  글로벌 랭킹
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="rounded-md border border-line bg-panel p-2.5">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-extrabold text-white">
+            <Briefcase className="h-3.5 w-3.5 text-emerald-300" />
+            구단 업무
+          </span>
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400">
+            남은 행동
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[10px]">
+          {[
+            ['선급금형', '바로 입금', 'text-emerald-300'],
+            ['절충형', '선급금 + 보너스', 'text-sky-300'],
+            ['성과형', '큰 보너스 · 위약금', 'text-amber-300'],
+          ].map(([name, note, tone]) => (
+            <div key={name} className="rounded-md bg-raised px-1 py-1.5">
+              <div className={`font-extrabold ${tone}`}>{name}</div>
+              <div className="text-slate-400 break-keep">{note}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Step3Visual() {
   const tier2CapM = Math.floor(
     DRAFT_BUDGET_CAP_M * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
@@ -186,7 +244,7 @@ function Step3Visual() {
           </div>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
             <Coins className="w-3 h-3 text-emerald-300" />
-            이월 €{sampleLeftTier1M}M
+            이월 €{Math.round(sampleLeftTier1M * CLUB_TIER_PROFILES.big.draftCarryRate)}M
           </span>
         </div>
         {/* Track with base + preview segment + 100% amber & 115% rose markers */}
@@ -525,13 +583,24 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '드래프트부터 트레블, 그리고 3시즌 왕조(Dynasty)까지',
     bullets: [
       '나만의 16인 스쿼드로 5대 리그 · 자국 컵 · 36팀 챔피언스리그 3관왕(트레블)에 도전하고, 시즌 1 결산 후 [다음 시즌 왕조 이어가기]로 딱 3시즌 왕조를 완성할 수 있습니다.',
-      `시즌 1은 단일 글로벌 랭킹(역대 TOP 30 · 주간 TOP 10 · 일일 TOP 20), 3시즌 완주는 별도 글로벌 왕조 랭킹(주간·역대 각 TOP 30)으로 격리 집계되며, 드림 매치에서 역대 24팀·연도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
+      `스몰클럽의 시즌 1은 단일 글로벌 랭킹(역대 TOP 30 · 주간 TOP 10 · 일일 TOP 20), 3시즌 완주는 별도 글로벌 왕조 랭킹(주간·역대 각 TOP 30)으로 격리 집계되며, 드림 매치에서 역대 24팀·연도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
     ],
     visual: <Step1Visual />,
   },
   {
+    id: 'tier',
+    shortLabel: '2. 체급',
+    headline: '스몰 · 중위권 · 빅클럽 중 하나로 시작',
+    bullets: [
+      '체급마다 드래프트 예산, 기본 스폰서, 재정 여유, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
+      '글로벌 랭킹에는 스몰클럽 기록만 오릅니다. 중위권·빅클럽 기록은 내 명예의 전당에 보관됩니다.',
+      '돈은 [구단 업무]에서 직접 벌어야 합니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 파세요.',
+    ],
+    visual: <ClubTierVisual />,
+  },
+  {
     id: 'manager',
-    shortLabel: '2. 감독',
+    shortLabel: '3. 감독',
     headline: '14종 감독 특성으로 팀의 축구 철학을 결정',
     bullets: [
       '드래프트 풀(5대 리그 전체 체크 시 글로벌 랭킹 적격)·포메이션 설정 후 14종 감독 특성 중 원하는 능력을 선택하거나 랜덤 배정받습니다.',
@@ -541,17 +610,17 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   },
   {
     id: 'draft',
-    shortLabel: '3. 예산·FFP',
-    headline: `예산 €${DRAFT_BUDGET_CAP_M}M · 클래식 €${LEGEND_FLAT_DRAFT_COST_M}M · 잔액 100% 이월`,
+    shortLabel: '4. 예산·FFP',
+    headline: `체급별 예산 · 클래식 €${LEGEND_FLAT_DRAFT_COST_M}M · 잔액 절반 이월`,
     bullets: [
-      `후보를 눌러 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산은 기본 개막 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M과 합산해 100% 이적 예산으로 이월됩니다.`,
+      `후보를 눌러 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산의 절반이 개막 지원금과 합쳐져 이적 자금이 됩니다.`,
       '시대별 클래식(60s~10s)·슈퍼스타를 과도하게 모아 예산을 초과하면 FFP 1·2단계 제재(겨울 영입 제한·케미/점수 감점)가 적용되니 원석 육성과 균형 있게 구성하세요.',
     ],
     visual: <Step3Visual />,
   },
   {
     id: 'tactics',
-    shortLabel: '4. 전술·경기',
+    shortLabel: '5. 전술·경기',
     headline: '5구역 수싸움 · 파훼 경계 · 2D 터치라인 개입',
     bullets: [
       `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 포메이션이나 전술 하나만 바꿔도 크게 내려갑니다. 원래 조합으로 바로 돌아가면 다시 올라갑니다.`,
@@ -562,7 +631,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   },
   {
     id: 'growth',
-    shortLabel: '5. 육성·뉴스',
+    shortLabel: '6. 육성·뉴스',
     headline: '훈련장 육성 · 성골 유스 · 뉴스 활용',
     bullets: [
       '[훈련장] 집중 육성은 시너지 4선+ · OVR 84 이하 · 감독 궁합, 이 3박자가 맞을수록 빨리 영구 각성에 도달합니다(3박자 약 30~38경기 · 성골 유스는 훈련 +30%).',
@@ -573,7 +642,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   },
   {
     id: 'ready',
-    shortLabel: '6. 왕조·도움',
+    shortLabel: '7. 왕조·도움',
     headline: '3시즌 왕조 오프시즌 & 화면 곳곳의 ? 도움말 활용',
     bullets: [
       '시즌 1·2 종료 후 [다음 시즌 왕조 이어가기]를 누르면 에이징·재정 정산·재계약 & [선수 판매]·유스 아카데미·여름 이적시장(현실적 구단 수요 매각 · OVR 77+ 1회 할인 급매 · 구단 협상/역제안 · 유동 NFS & [스쿼드 · 전술] 탭 지원) 4단계를 거쳐 3시즌 왕조에 도전하며, 시즌 3 완주 시 [왕조 명예의 전당](전 선수 3년 누적 장부 · TOP 3 · 4대 기록상 · 프랜차이즈 스타 · 금테 베스트 XI)이 헌정됩니다.',
@@ -716,7 +785,7 @@ export function SoloVisualTutorialModal({
 
         {/* Clickable 6-Step Indicator Bar */}
         <div className="shrink-0 px-4 sm:px-5 pt-1">
-          <div className="grid grid-cols-3 sm:grid-cols-6">
+          <div className="grid grid-cols-4 sm:grid-cols-7">
             {TUTORIAL_STEPS.map((st, idx) => {
               const active = idx === stepIndex;
               const passed = idx < stepIndex;

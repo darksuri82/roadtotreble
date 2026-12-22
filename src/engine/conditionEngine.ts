@@ -346,19 +346,26 @@ export const POSITION_GROUP_LABELS: Record<PositionGroupId, string> = {
 export interface PlayerConditionOvrBreakdown {
   injuryPenalty: number;
   moraleBonus: number;
+  /** v12.89.0: friendly fatigue (0 or negative) */
+  fatiguePenalty: number;
   totalDelta: number;
+}
+
+export function getFatigueOvrPenalty(condition: PlayerConditionState | undefined | null): number {
+  return condition && (condition.fatigueMatches ?? 0) > 0 ? Math.min(0, condition.fatigueOvr ?? 0) : 0;
 }
 
 export function getPlayerConditionOvrBreakdown(
   condition: PlayerConditionState | undefined | null,
 ): PlayerConditionOvrBreakdown {
   if (!condition) {
-    return { injuryPenalty: 0, moraleBonus: 0, totalDelta: 0 };
+    return { injuryPenalty: 0, moraleBonus: 0, fatiguePenalty: 0, totalDelta: 0 };
   }
   const injuryPenalty = getInjuryOvrPenalty(condition);
   const moraleBonus = getMoraleOvrBonus(condition.morale);
-  const totalDelta = Math.round((injuryPenalty + moraleBonus) * 10) / 10;
-  return { injuryPenalty, moraleBonus, totalDelta };
+  const fatiguePenalty = getFatigueOvrPenalty(condition);
+  const totalDelta = Math.round((injuryPenalty + moraleBonus + fatiguePenalty) * 10) / 10;
+  return { injuryPenalty, moraleBonus, fatiguePenalty, totalDelta };
 }
 
 export interface FullPlayerOvrBreakdown {
@@ -367,6 +374,7 @@ export interface FullPlayerOvrBreakdown {
   synergyBonus: number;
   moraleBonus: number;
   injuryPenalty: number;
+  fatiguePenalty: number;
   isUnavailableInjured: boolean;
   finalEffectiveOvr: number;
   summaryLine: string;
@@ -410,7 +418,8 @@ export function computeFullPlayerOvrBreakdown(params: {
           positionPenalty +
           effectiveSynergySum +
           condBr.moraleBonus +
-          condBr.injuryPenalty,
+          condBr.injuryPenalty +
+          condBr.fatiguePenalty,
       ),
     ),
   );
@@ -425,7 +434,8 @@ export function computeFullPlayerOvrBreakdown(params: {
   const injStr = isUnavailableInjured
     ? `출전불가(${condBr.injuryPenalty})`
     : `${condBr.injuryPenalty}`;
-  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
+  const fatigueStr = condBr.fatiguePenalty < 0 ? ` / 피로 ${condBr.fatiguePenalty}` : '';
+  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
 
   return {
     baseOvr,
@@ -435,6 +445,7 @@ export function computeFullPlayerOvrBreakdown(params: {
     managerBonus: managerBonus ?? 0,
     moraleBonus: condBr.moraleBonus,
     injuryPenalty: condBr.injuryPenalty,
+    fatiguePenalty: condBr.fatiguePenalty,
     isUnavailableInjured,
     finalEffectiveOvr,
     summaryLine,
@@ -787,6 +798,9 @@ export function updateSquadConditionsAfterMatch(
       consecutiveMatchesPlayed: played ? prev.consecutiveMatchesPlayed + 1 : 0,
       recentGoalDrought: nextGoalDrought,
       lastMatchRating: played ? rating : prev.lastMatchRating,
+      ...((prev.fatigueMatches ?? 0) > 1
+        ? { fatigueMatches: (prev.fatigueMatches ?? 0) - 1, fatigueOvr: prev.fatigueOvr }
+        : {}),
     };
   }
 
@@ -1290,7 +1304,8 @@ export function compactConditionMapForStorage(
       c.injury !== null ||
       c.consecutiveBenchMatches > 0 ||
       c.consecutiveMatchesPlayed > 0 ||
-      c.recentGoalDrought > 0
+      c.recentGoalDrought > 0 ||
+      (c.fatigueMatches ?? 0) > 0
     ) {
       out[id] = c;
     }

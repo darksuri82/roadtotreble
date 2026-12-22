@@ -1,6 +1,7 @@
 import { ArrowLeftRight, ArrowRight, Zap } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
+import { getBoardTarget } from '../../engine/clubTierEngine';
 import { getWeakestClub, LEAGUES } from '../../engine/dataLoader';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
@@ -156,6 +157,17 @@ export function LeagueSelect() {
                           겨울 이적시장{' '}
                           {league.totalRounds <= 34 ? '17R' : '19R'}
                         </span>
+                        {state.clubTier && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              이사회 목표{' '}
+                              <strong className="text-amber-200">
+                                {getBoardTarget(state.clubTier, league.id).label}
+                              </strong>
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

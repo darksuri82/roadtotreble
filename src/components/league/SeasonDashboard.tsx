@@ -1,4 +1,5 @@
 import {
+  Briefcase,
   ArrowLeftRight,
   Award,
   Building2,
@@ -110,6 +111,7 @@ import {
   SquadManagerModal,
   type SquadRightPanelTab,
 } from './SquadManagerModal';
+import { ClubOfficeModal, type ClubOfficeTab } from '../club/ClubOfficeModal';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import {
@@ -228,6 +230,7 @@ export function SeasonDashboard() {
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
+  const [clubOfficeTab, setClubOfficeTab] = useState<ClubOfficeTab | null>(null);
   const [liveOddsOpen, setLiveOddsOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
@@ -1344,9 +1347,36 @@ export function SeasonDashboard() {
 
               <div
                 className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+                  !showNewsTab
+                    ? 'grid-cols-3'
+                    : season.clubBusiness
+                      ? 'grid-cols-2 sm:grid-cols-5'
+                      : 'grid-cols-2 sm:grid-cols-4'
                 }`}
               >
+                {showNewsTab && season.clubBusiness && (
+                  <button
+                    id="season-club-office-btn"
+                    type="button"
+                    disabled={controlsBlocked}
+                    onClick={() => setClubOfficeTab('sponsor')}
+                    title="스폰서 협상 · 친선 경기 · 유스 스카우트와 매각"
+                    className="col-span-2 sm:col-span-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-raised px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-slate-100 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-hover"
+                  >
+                    <Briefcase className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                    <span className="truncate">구단 업무</span>
+                    {season.clubBusiness.actionsLeft > 0 && season.currentRound < season.totalRounds && (
+                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px text-[10px] font-black text-emerald-200 leading-tight shrink-0">
+                        행동 {season.clubBusiness.actionsLeft}
+                      </span>
+                    )}
+                    {season.clubBusiness.unreadCount > 0 && (
+                      <span className="rounded bg-rose-500 px-1 py-px text-[9.5px] font-black text-white leading-tight shrink-0">
+                        N{season.clubBusiness.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                )}
                 {showNewsTab && (
                   <button
                     id="season-news-feed-btn"
@@ -1380,7 +1410,7 @@ export function SeasonDashboard() {
                       type="button"
                       disabled={controlsBlocked}
                       onClick={() => setAlwaysFaOpen(true)}
-                      title="상시 자유계약(FA) 시장 열기 (시즌당 최대 2명 · 방출 선수 즉시 노출)"
+                      title="상시 자유계약(FA) 시장 열기 (시즌당 최대 2명)"
                       className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
                     >
                       <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
@@ -2028,6 +2058,7 @@ export function SeasonDashboard() {
             newsModalOpen ||
             trophyCabinetOpen ||
             alwaysFaOpen ||
+            clubOfficeTab !== null ||
             liveOddsOpen ||
             Boolean(inspectedPlayer) ||
             Boolean(inspectedMatch) ||
@@ -2053,6 +2084,7 @@ export function SeasonDashboard() {
           onOpenAcademyTab={() => openSquadAtRightTab('academy')}
           onOpenMatchTab={() => setActiveTab('match')}
           onOpenTrophyCabinet={handleOpenTrophyCabinet}
+          onOpenClubOffice={season.clubBusiness && !controlsBlocked ? setClubOfficeTab : undefined}
           onInspectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         />
         </div>
@@ -3051,6 +3083,10 @@ export function SeasonDashboard() {
           onClose={() => setAlwaysFaOpen(false)}
           editLocked={controlsBlocked}
         />
+      )}
+
+      {clubOfficeTab && (
+        <ClubOfficeModal initialTab={clubOfficeTab} onClose={() => setClubOfficeTab(null)} />
       )}
 
       {liveOddsOpen && (() => {

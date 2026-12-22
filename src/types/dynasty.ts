@@ -171,6 +171,13 @@ export interface OffseasonFinanceSummary {
   carryOverCashBeforeM: number;
   totalCashAfterM: number;
   wasDeficit: boolean;
+  /** v12.89.0 tier careers only ↓ */
+  baseSponsorM?: number;
+  boardReview?: import('./clubBusiness').BoardReviewResult;
+  /** upkeep paid by the owner (€M, already taken off `finalSquadUpkeepM`) */
+  upkeepSupportM?: number;
+  /** deficit nobody could pay: next season's income clears it first */
+  debtCarriedM?: number;
 }
 
 export interface OffseasonClassicContractItem {
@@ -861,6 +868,8 @@ export interface DynastyHallOfFameEntry {
   ruleEra: string;
   completedAt: string;
   fullFiveLeaguePool: boolean;
+  /** v12.89.0: club tier of the career (absent on older records) */
+  clubTier?: import('./clubBusiness').ClubTier;
   userClub: UserClubProfile;
   managerName: string;
   managerAvatar: ManagerAvatarConfig;

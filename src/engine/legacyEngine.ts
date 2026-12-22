@@ -1221,6 +1221,7 @@ export function generateSeasonRunId(): string {
 export function archiveSeasonToHallOfFame(params: {
   runId?: string;
   draftLeaguePool?: LeagueId[];
+  clubTier?: import('../types/clubBusiness').ClubTier;
   userClub: UserClubProfile;
   managerName?: string;
   managerAvatar?: ManagerAvatarConfig;
@@ -1252,6 +1253,7 @@ export function archiveSeasonToHallOfFame(params: {
   const {
     runId,
     draftLeaguePool,
+    clubTier,
     userClub,
     managerName,
     managerAvatar,
@@ -1347,6 +1349,7 @@ export function archiveSeasonToHallOfFame(params: {
     completedAt: new Date().toISOString(),
     draftLeaguePool: resolvedPool,
     fullFiveLeaguePool,
+    ...(clubTier ? { clubTier } : {}),
     userClub: { ...userClub },
     managerName,
     managerAvatar: managerAvatar ? { ...managerAvatar } : undefined,

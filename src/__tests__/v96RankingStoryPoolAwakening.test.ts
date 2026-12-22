@@ -118,6 +118,7 @@ function makeValidHofEntry(
     id: 'hof-v96-1',
     runId: 'run-v96-1',
     ruleEra: HOF_RULE_ERA_V9,
+    clubTier: 'small',
     completedAt: '2026-11-26T05:00:00.000Z', // 2026-11-26 14:00 KST
     draftLeaguePool: [...ALL_FIVE_LEAGUE_IDS],
     fullFiveLeaguePool: true,

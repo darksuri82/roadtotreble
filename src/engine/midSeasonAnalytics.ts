@@ -13,6 +13,7 @@ import {
   round1,
   round2,
 } from '../utils/numberFormat';
+import { getBoardTarget, isClubTier } from './clubTierEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import {
   filterFirstHalfAcademyEvents,
@@ -181,6 +182,7 @@ function resolveBoardExpectation(
   expectedRank: number,
   actualRank: number,
   leagueSize: number,
+  tierTarget: { rank: number; label: string } | null = null,
 ): {
   boardTargetLabel: string;
   boardStatus: 'exceeding' | 'on_track' | 'below';
@@ -203,6 +205,12 @@ function resolveBoardExpectation(
   } else {
     targetRank = leagueSize - 3;
     boardTargetLabel = '1부 잔류 확보';
+  }
+
+  // v12.89: tier careers are judged on the target the board set at the start of the career
+  if (tierTarget) {
+    targetRank = tierTarget.rank;
+    boardTargetLabel = tierTarget.label;
   }
 
   const diff = expectedRank - actualRank;
@@ -685,6 +693,9 @@ export function buildMidSeasonReviewAnalytics(params: {
     expectedRank,
     userRank,
     leagueSize,
+    isClubTier(state.clubTier) && !state.storyMode
+      ? getBoardTarget(state.clubTier, season.leagueId)
+      : null,
   );
 
   const leaderRow = standings[0];

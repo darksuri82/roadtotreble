@@ -357,6 +357,8 @@ function hashSeed(input: string): number {
 export function placeUserDepartedPlayerAtAiClub(
   season: SeasonState,
   player: Player,
+  /** the club he agreed to join, when there is one */
+  preferredClubId?: string,
 ): SeasonState {
   const withoutPool: SeasonState = {
     ...season,
@@ -406,7 +408,7 @@ export function placeUserDepartedPlayerAtAiClub(
   ][]) {
     for (const club of bg?.clubs ?? []) scan(club, lid, bg?.aiRosters?.[club.id]);
   }
-  if (options.length === 0) {
+  if (options.length === 0 || (preferredClubId && !options.some((o) => o.club.id === preferredClubId))) {
     for (const club of season.clubs) scan(club, season.leagueId, season.aiRosters?.[club.id]);
   }
   if (options.length === 0) return withoutPool;
@@ -414,6 +416,7 @@ export function placeUserDepartedPlayerAtAiClub(
   options.sort((a, b) => a.gap - b.gap || a.club.id.localeCompare(b.club.id));
   const shortlist = options.slice(0, 8);
   const dest =
+    options.find((o) => o.club.id === preferredClubId) ??
     shortlist[hashSeed(`user-left-${season.seasonNumber ?? 1}-${player.id}`) % shortlist.length];
   const evicted = dest.roster.find((p) => p.id === dest.evictId) ?? null;
   const base = stripAwakeningForOtherClub(stripLoanMetadata(player));

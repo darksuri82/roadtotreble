@@ -49,11 +49,22 @@ import {
   computeInSeasonMatchCashBonusM,
   computePlayerDraftCostM,
   createDefaultSeasonBudgetState,
-  createOpeningSeasonBudgetState,
   deductTransferCash,
-  DRAFT_BUDGET_CAP_M,
   getWinterFfpPolicy,
 } from '../engine/budgetEngine';
+import {
+  createTierOpeningBudgetState,
+  getTierDraftCapM,
+  isClubTier,
+  isTierRankingEligible,
+} from '../engine/clubTierEngine';
+import type { ClubTier } from '../types/clubBusiness';
+import {
+  clubBusinessReducer,
+  createSeasonBusinessState,
+  syncClubBusiness,
+  type ClubBusinessAction,
+} from './clubBusinessReducer';
 import {
   calculateChemistry,
   calculateTeamRatings,
@@ -524,6 +535,11 @@ const ALL_LEAGUE_IDS: LeagueId[] = [
   'bundesliga',
   'ligue1',
 ];
+
+/** v12.89 random commercial offers per season in a tier career (4 without a tier). */
+const TIER_COMMERCIAL_EVENTS_PER_SEASON = 2;
+/** Money-market offers have nothing to do with running a football club. */
+const TIER_EXCLUDED_COMMERCIAL_IDS: readonly string[] = ['com_club_bond', 'com_data_startup'];
 
 export function createInitialState(): GameState {
   return {
@@ -1775,6 +1791,10 @@ function applyPostUserMatchConditionAndEvents(params: {
       recentInjuryJustOccurred: userCondUpdate.newInjuries.length > 0,
       allowCommercialEvents: !isActuallyStoryMode,
       commercialEventsTriggeredCount: nextCommercialCount,
+      ...(season.clubBusiness ? {
+            commercialMaxPerSeason: TIER_COMMERCIAL_EVENTS_PER_SEASON,
+            excludedCommercialIds: TIER_EXCLUDED_COMMERCIAL_IDS,
+          } : {}),
       matchesSinceLastCommercialEvent: nextMatchesSinceCommercial,
       dynastyUsedCommercialIds,
       matchesPlayed: totalUserMatchesPlayed,
@@ -3073,6 +3093,8 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
 
 type GameAction =
   | { type: 'START_NEW_CAREER' }
+  | { type: 'SELECT_CLUB_TIER'; payload: { tier: ClubTier } }
+  | { type: 'CLUB_BUSINESS'; payload: ClubBusinessAction }
   | { type: 'PROCEED_TO_MANAGER_ROULETTE' }
   | { type: 'BACK_TO_CLUB_SETUP' }
   | { type: 'GO_TO_MANAGER_ROULETTE' }
@@ -5085,6 +5107,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'SELECT_CLUB_TIER': {
+      if (state.phase !== 'setup' && state.phase !== 'manager_roulette') return state;
+      return { ...state, clubTier: action.payload.tier };
+    }
+
+    case 'CLUB_BUSINESS':
+      return clubBusinessReducer(state, action.payload);
+
     case 'PROCEED_TO_MANAGER_ROULETTE': {
       return {
         ...state,
@@ -5517,7 +5547,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         score: (p: Player) => number,
         respin?: () => Player[],
       ): Player | undefined => {
-        const remaining = DRAFT_BUDGET_CAP_M - spentM;
+        const remaining = getTierDraftCapM(state.clubTier) - spentM;
         const hardLimit = remaining - Math.max(0, slotsLeft - 1) * AUTO_DRAFT_FLOOR_COST_M;
         const softLimit = Math.min(hardLimit, (remaining / Math.max(1, slotsLeft)) * 1.8);
         const seen: Player[] = [];
@@ -5749,10 +5779,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
 
-      const budgetState = createOpeningSeasonBudgetState([
-        ...filledStarters,
-        ...filledBench,
-      ]);
+      const budgetState = createTierOpeningBudgetState(
+        [...filledStarters, ...filledBench],
+        state.storyMode ? undefined : state.clubTier,
+      );
 
       const chem = calculateChemistry(
         state.formation,
@@ -5913,6 +5943,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         acquiredInCurrentWindowIds: [],
         faDramaShockHints: [],
         youthMatchGrowthEvents: [],
+        clubBusiness: createSeasonBusinessState(state, 1),
       };
 
       const openingOdds = appendSeasonOddsSnapshots({
@@ -13259,6 +13290,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
   }
+  // v12.89 tier careers: settle sponsor deals and debt, hand out the errands of a new stretch
+  if (next.season && next.season !== state.season) next = syncClubBusiness(next);
+
   // Phase 1 Global Roster Integrity: cross-pool uniqueness across userSquad, 95 clubs, FA pool, academy, loans
   if (didWorldRostersChange(state, next)) {
     // v12.89: whoever left the squad in this action stays out of the user's free-agent market
@@ -14739,6 +14773,11 @@ export function loadSavedGameState(): GameState {
       ) {
         parsed.draftLeaguePool = [...ALL_LEAGUE_IDS];
       }
+      // v12.89: a save without a (valid) club tier keeps the economy it was started with
+      if (!isClubTier(parsed.clubTier)) {
+        delete parsed.clubTier;
+        if (parsed.season) delete parsed.season.clubBusiness;
+      }
 
       // Re-canonicalize squad players against static catalog & reject duplicate player IDs.
       // Preserve verified v9.0 permanent potential awakenings onto fresh clones (never mutating static DB).
@@ -15453,6 +15492,8 @@ interface GameContextValue {
   archiveCurrentSeasonNow: () => void;
   startNewCareer: () => void;
   proceedToManagerRoulette: () => void;
+  selectClubTier: (tier: ClubTier) => void;
+  runClubBusiness: (action: ClubBusinessAction) => void;
   backToClubSetup: () => void;
   goToManagerRoulette: () => void;
   applyUserProfile: (payload: {
@@ -16170,6 +16211,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const updated = archiveSeasonToHallOfFame({
       runId: effectiveRunId,
       draftLeaguePool: state.draftLeaguePool,
+      clubTier: state.clubTier,
       userClub: state.userClub,
       managerName: state.manager.name,
       managerAvatar: state.manager.avatar,
@@ -16203,7 +16245,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const archivedEntry =
       updated.hallOfFame.find((e) => (e.runId ?? e.id) === effectiveRunId) ??
       updated.hallOfFame[0];
-    if (archivedEntry && isFullFiveLeagueDraftPool(state.draftLeaguePool)) {
+    if (
+      archivedEntry &&
+      isFullFiveLeagueDraftPool(state.draftLeaguePool) &&
+      isTierRankingEligible(archivedEntry.clubTier)
+    ) {
       void submitHallOfFameEntryToGlobal(archivedEntry, {
         triggerCelebration: true,
       });
@@ -16345,7 +16391,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const updated = archiveDynastyRun(entry);
       setLegacyState(updated);
       dispatch({ type: 'MARK_DYNASTY_ARCHIVED' });
-      if (entry.fullFiveLeaguePool) {
+      if (entry.fullFiveLeaguePool && isTierRankingEligible(entry.clubTier)) {
         void submitDynastyEntryToGlobal(entry);
       }
     }, 0);
@@ -16655,6 +16701,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         resetBlockingModalFlags();
         dispatch({ type: 'START_NEW_CAREER' });
       },
+      selectClubTier: (tier) => dispatch({ type: 'SELECT_CLUB_TIER', payload: { tier } }),
+      runClubBusiness: (action) => dispatch({ type: 'CLUB_BUSINESS', payload: action }),
       proceedToManagerRoulette: () =>
         dispatch({ type: 'PROCEED_TO_MANAGER_ROULETTE' }),
       backToClubSetup: () => dispatch({ type: 'BACK_TO_CLUB_SETUP' }),

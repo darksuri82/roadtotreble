@@ -82,6 +82,7 @@ import {
   StarterCompareStrip,
   StarterHeadToHeadCard,
 } from './MarketSharedWidgets';
+import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { MarketSquadTacticsTab } from './MarketSquadTacticsTab';
 import {
   type BudgetPreviewState,
@@ -4673,6 +4674,12 @@ function TransferMarketModalInner({
                               수락 (실수령 +€{bidProceeds.netProceedsM}M)
                             </button>
                           </div>
+                          <PriceTalkPanel
+                            talkId={bid.id}
+                            kind="sale"
+                            playerId={bid.player.id}
+                            basePriceM={bid.offerCashM}
+                          />
                         </div>
                       </div>
                       );

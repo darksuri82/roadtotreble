@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
+import { applyTalkToOffer, getSaleTalkId } from '../../engine/clubBusinessEngine';
 import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
 import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import type {
@@ -28,6 +29,8 @@ import type {
 import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
 import { formatPlayerRecordName, type Player } from '../../types/player';
 import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedInt } from '../../utils/numberFormat';
+import { useGame } from '../../store/GameContext';
+import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -369,6 +372,7 @@ export function MarketSellNegotiationDesk({
   onPreviewBudget,
   compactMobile = false,
 }: MarketSellNegotiationDeskProps) {
+  const { state } = useGame();
   const [phase, setPhase] = useState<'scanning' | 'arrived'>('scanning');
   const [progressPct, setProgressPct] = useState(0);
   const [revealedCount, setRevealedCount] = useState(0);
@@ -724,7 +728,14 @@ export function MarketSellNegotiationDesk({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {offers.slice(0, revealedCount).map((offer) => {
+                {offers.slice(0, revealedCount).map((listed) => {
+                  const talkId = getSaleTalkId(
+                    player.id,
+                    listed.buyingClub.id,
+                    state.phase === 'offseason' ? 'summer' : 'winter',
+                  );
+                  const talked = applyTalkToOffer(state.season?.clubBusiness, talkId, listed.offerCashM);
+                  const offer = { ...listed, offerCashM: talked.priceM };
                   const proceeds = computeSaleNetProceeds(offer.offerCashM);
                   const afterCashM = availableCashM + proceeds.netProceedsM;
                   const isPremium = offer.deltaPct >= 0;
@@ -818,6 +829,7 @@ export function MarketSellNegotiationDesk({
                         </div>
                         <button
                           type="button"
+                          disabled={talked.walked}
                           onFocus={() =>
                             onPreviewBudget({
                               deltaM: proceeds.netProceedsM,
@@ -834,11 +846,18 @@ export function MarketSellNegotiationDesk({
                               cashM: offer.offerCashM,
                             });
                           }}
-                          className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-3 py-1 text-[11.5px] font-extrabold text-emerald-200 hover:border-emerald-300/75 hover:bg-emerald-500/[0.22] hover:text-white whitespace-nowrap cursor-pointer tabular-nums"
+                          className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-3 py-1 text-[11.5px] font-extrabold text-emerald-200 hover:border-emerald-300/75 hover:bg-emerald-500/[0.22] hover:text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 tabular-nums"
                         >
-                          매각 수락 (실수령 +€{proceeds.netProceedsM}M)
+                          {talked.walked ? '협상 결렬' : `매각 수락 (실수령 +€${proceeds.netProceedsM}M)`}
                         </button>
                       </div>
+                      <PriceTalkPanel
+                        talkId={talkId}
+                        kind="sale"
+                        playerId={player.id}
+                        basePriceM={listed.offerCashM}
+                        demandTag={listed.demandTag}
+                      />
                     </div>
                   );
                 })}
@@ -850,7 +869,9 @@ export function MarketSellNegotiationDesk({
               {confirmRelease ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-950/25 px-3 py-2">
                   <span className="text-[11px] font-semibold text-rose-200 break-keep">
-                    즉시 방출 시 자유계약(FA) 풀에 등록됩니다.
+                    {state.storyMode
+                      ? '즉시 방출 시 자유계약(FA) 풀에 등록됩니다.'
+                      : '즉시 방출하면 이번 시즌과 다음 시즌에는 다시 영입할 수 없습니다.'}
                   </span>
                   <div className="flex items-center gap-1.5 ml-auto">
                     <button
