@@ -83,7 +83,7 @@ export function describeGrowthEntry(entry: PlayerGrowthLogEntry): string {
   switch (entry.kind) {
     case 'role_stat': {
       if (entry.gainCount !== undefined) {
-        return `역할 실전 성장 누적 +${entry.gainCount}`;
+        return `역할 경험으로 능력치 +${entry.gainCount}`;
       }
       const d = entry.statDeltas?.[0];
       const statPart = d ? `${d.key} ${d.before}→${d.after}` : '세부 능력치 +1';
@@ -96,10 +96,10 @@ export function describeGrowthEntry(entry: PlayerGrowthLogEntry): string {
         typeof entry.avgRating === 'number' && entry.avgRating > 0
           ? ` 평점 ${entry.avgRating.toFixed(2)}`
           : '';
-      return `「${entry.playstyleName ?? entry.playstyleId ?? '스타일'}」 영구 해금${rolePart}${ratingPart}`;
+      return `「${entry.playstyleName ?? entry.playstyleId ?? '스타일'}」 해금${rolePart}${ratingPart}`;
     }
     case 'awakening':
-      return `포텐 각성 · ${ovrPart || 'OVR 상승'}`;
+      return `각성 · ${ovrPart || 'OVR 상승'}`;
     case 'youth_or_season': {
       const head =
         entry.source === 'youth_match'
@@ -251,7 +251,7 @@ function PlayerNameLink({
     <button
       type="button"
       onClick={() => onInspect(player.id)}
-      className="min-w-0 truncate text-left font-bold text-white underline-offset-2 hover:underline cursor-pointer"
+      className="tap-pad min-w-0 truncate text-left font-bold text-white underline-offset-2 hover:underline cursor-pointer"
     >
       {player.name}
     </button>
@@ -260,9 +260,7 @@ function PlayerNameLink({
 
 function EmptyLine({ text }: { text: string }) {
   return (
-    <div className="rounded-md border border-dashed border-line bg-canvas px-3 py-5 text-center text-[11px] text-slate-500">
-      {text}
-    </div>
+    <div className="empty-state sm:col-span-2">{text}</div>
   );
 }
 
@@ -276,7 +274,7 @@ const FILTERS: { id: GrowthFilter; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'stats', label: '능력치 성장' },
   { id: 'styles', label: '스타일 해금' },
-  { id: 'awakening', label: '포텐 각성' },
+  { id: 'awakening', label: '각성' },
 ];
 
 const FEED_RENDER_LIMIT = 60;
@@ -353,16 +351,16 @@ export function SquadGrowthHistoryTab({
     <div className="space-y-2.5">
       {/* Summary strip */}
       <div className="grid grid-cols-3 gap-1.5">
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">누적 스탯 성장</div>
+        <div className="rounded-md bg-canvas px-2 py-1.5">
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">쌓인 능력치 성장</div>
           <div className="text-sm font-black tabular-nums text-sky-200">+{overview.totalStatGain}</div>
         </div>
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
+        <div className="rounded-md bg-canvas px-2 py-1.5">
           <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">해금 스타일</div>
           <div className="text-sm font-black tabular-nums text-amber-200">{overview.unlockedStyleCount}개</div>
         </div>
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">포텐 각성</div>
+        <div className="rounded-md bg-canvas px-2 py-1.5">
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">각성</div>
           <div className="text-sm font-black tabular-nums text-rose-200">{overview.awakenedCount}명</div>
         </div>
       </div>
@@ -374,7 +372,7 @@ export function SquadGrowthHistoryTab({
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`min-h-7 shrink-0 flex-1 rounded px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+            className={`min-h-9 shrink-0 flex-1 rounded px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
               filter === f.id
                 ? 'bg-hover text-white'
                 : 'text-slate-400 hover:text-slate-200'
@@ -386,15 +384,15 @@ export function SquadGrowthHistoryTab({
       </div>
 
       {filter === 'all' && (
-        <div className="rounded-md border border-line bg-canvas">
+        <div className="rounded-md bg-canvas">
           {overview.feed.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-3 py-5 text-center text-[11px] text-slate-500">
+            <div className="empty-state">
               <span>아직 기록된 성장이 없습니다</span>
               {onOpenTraining && (
                 <button
                   type="button"
                   onClick={onOpenTraining}
-                  className="inline-flex min-h-8 items-center rounded-md border border-teal-400/40 px-3 text-[11px] font-bold text-teal-200 transition-colors duration-150 hover:bg-teal-500/10 cursor-pointer"
+                  className="inline-flex min-h-9 items-center rounded-md border border-teal-400/40 px-3 text-[11px] font-bold text-teal-200 transition-colors duration-150 hover:bg-teal-500/10 cursor-pointer"
                 >
                   훈련장에 선수 투입
                 </button>
@@ -409,7 +407,7 @@ export function SquadGrowthHistoryTab({
                 >
                   <span className="hud-chip shrink-0">{formatGrowthEntryWhen(entry)}</span>
                   <span
-                    className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-black ${KIND_CHIP_CLASS[entry.kind]}`}
+                    className={`shrink-0 rounded border px-1 py-px text-[10px] font-black ${KIND_CHIP_CLASS[entry.kind]}`}
                   >
                     {KIND_LABEL[entry.kind]}
                   </span>
@@ -425,7 +423,7 @@ export function SquadGrowthHistoryTab({
       )}
 
       {filter === 'all' && academyGrowthEvents.length > 0 && (
-        <div className="rounded-md border border-line bg-canvas">
+        <div className="rounded-md bg-canvas">
           <div className="border-b border-line px-2.5 py-1.5 text-[10.5px] font-bold text-emerald-200">
             유스 아카데미 성장
           </div>
@@ -438,7 +436,7 @@ export function SquadGrowthHistoryTab({
                   <span className="hud-chip shrink-0">
                     S{ev.season} {ev.checkpoint === 'offseason' ? '오프시즌' : '전반기 점검'}
                   </span>
-                  <span className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-black ${KIND_CHIP_CLASS.youth_or_season}`}>
+                  <span className={`shrink-0 rounded border px-1 py-px text-[10px] font-black ${KIND_CHIP_CLASS.youth_or_season}`}>
                     유스
                   </span>
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -464,7 +462,7 @@ export function SquadGrowthHistoryTab({
             const focalMode = focal?.playerId === player.id ? focal.mode : null;
             const prog = getRoleStatProgressSummary(player, roleId, focalMode);
             return (
-              <div key={player.id} className="space-y-1.5 rounded-md border border-line bg-canvas px-2.5 py-2">
+              <div key={player.id} className="space-y-1.5 rounded-md bg-canvas px-2.5 py-2">
                 <div className="flex min-w-0 items-center gap-1.5 text-xs">
                   <PlayerNameLink player={player} onInspect={onInspectPlayer} />
                   <span className="shrink-0 text-[10px] font-bold text-slate-500">
@@ -536,7 +534,7 @@ export function SquadGrowthHistoryTab({
                       ok: mastery.matches >= mastery.minMatches,
                     },
                     {
-                      label: '품질',
+                      label: '숙련도',
                       value: `${mastery.qualityPoints.toFixed(1)}/${mastery.qualityTarget}`,
                       pct: (mastery.qualityPoints / mastery.qualityTarget) * 100,
                       ok: mastery.gateAPassed,
@@ -548,14 +546,14 @@ export function SquadGrowthHistoryTab({
                       ok: mastery.gateBPassed,
                     },
                     {
-                      label: '임팩트',
+                      label: '활약',
                       value: mastery.impactLabel || `${mastery.impactCurrent}/${mastery.impactTarget}`,
                       pct: (mastery.impactCurrent / Math.max(1, mastery.impactTarget)) * 100,
                       ok: mastery.gateCPassed,
                     },
                   ];
                   return (
-                    <div key={player.id} className="space-y-1.5 rounded-md border border-line bg-canvas px-2.5 py-2">
+                    <div key={player.id} className="space-y-1.5 rounded-md bg-canvas px-2.5 py-2">
                       <div className="flex min-w-0 items-center gap-1.5 text-xs">
                         <PlayerNameLink player={player} onInspect={onInspectPlayer} />
                         <span className="shrink-0 text-[10px] font-bold text-slate-500">
@@ -591,7 +589,7 @@ export function SquadGrowthHistoryTab({
       {filter === 'awakening' && (
         <div className="space-y-2">
           {awakened.length === 0 && premonitionPlayers.length === 0 && focusedPlayers.length === 0 && (
-            <EmptyLine text="아직 포텐 각성 기록이 없습니다" />
+            <EmptyLine text="아직 각성 기록이 없습니다" />
           )}
           {awakened.length > 0 && (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -606,11 +604,11 @@ export function SquadGrowthHistoryTab({
             </div>
           )}
           {(premonitionPlayers.length > 0 || focusedPlayers.length > 0) && (
-            <div className="space-y-1.5 rounded-md border border-line bg-canvas px-2.5 py-2">
+            <div className="space-y-1.5 rounded-md bg-canvas px-2.5 py-2">
               <div className="text-[11px] font-bold text-slate-400">각성 진행</div>
               {premonitionPlayers.map((p) => (
                 <div key={`pm-${p.id}`} className="flex min-w-0 items-center gap-1.5 text-[11px]">
-                  <span className="shrink-0 rounded border border-violet-400/40 bg-violet-500/12 px-1 py-px text-[9.5px] font-black text-violet-200">
+                  <span className="shrink-0 rounded border border-violet-400/40 bg-violet-500/12 px-1 py-px text-[10px] font-black text-violet-200">
                     ⚡꿈틀
                   </span>
                   <PlayerNameLink player={p} onInspect={onInspectPlayer} />
@@ -663,7 +661,7 @@ function AwakeningCard({
       </div>
       <div className="space-y-1.5 px-2.5 py-2">
         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-          원래 → 각성
+          각성 전후
           <OvrDelta from={from} to={to} />
         </div>
         <div className="space-y-1">
@@ -704,18 +702,18 @@ export function PlayerGrowthDetailPanel({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-1.5">
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
+        <div className="rounded-md bg-canvas px-2 py-1.5">
           <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">OVR 변화</div>
           <div className="text-[12px] font-black tabular-nums text-white">
             {summary.initialOvr}→{summary.currentOvr}
             {summary.ovrDelta > 0 && <span className="ml-1 text-emerald-300">+{summary.ovrDelta}</span>}
           </div>
         </div>
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
-          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">누적 스탯</div>
+        <div className="rounded-md bg-canvas px-2 py-1.5">
+          <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">쌓인 능력치</div>
           <div className="text-[12px] font-black tabular-nums text-sky-200">+{summary.totalStatGain}</div>
         </div>
-        <div className="rounded-md border border-line bg-canvas px-2 py-1.5">
+        <div className="rounded-md bg-canvas px-2 py-1.5">
           <div className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">해금 · 각성</div>
           <div className="text-[12px] font-black tabular-nums text-amber-200">
             {summary.unlocks.length}개
@@ -742,16 +740,16 @@ export function PlayerGrowthDetailPanel({
         </div>
       )}
 
-      <div className="rounded-md border border-line bg-canvas">
+      <div className="rounded-md bg-canvas">
         {timeline.length === 0 ? (
-          <div className="px-3 py-5 text-center text-[11px] text-slate-500">아직 기록된 성장이 없습니다</div>
+          <div className="empty-state">아직 기록된 성장이 없습니다</div>
         ) : (
           <ul className="divide-y divide-line">
             {timeline.map((entry) => (
               <li key={entry.id} className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-[11px]">
                 <span className="hud-chip shrink-0">{formatGrowthEntryWhen(entry)}</span>
                 <span
-                  className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-black ${KIND_CHIP_CLASS[entry.kind]}`}
+                  className={`shrink-0 rounded border px-1 py-px text-[10px] font-black ${KIND_CHIP_CLASS[entry.kind]}`}
                 >
                   {KIND_LABEL[entry.kind]}
                 </span>

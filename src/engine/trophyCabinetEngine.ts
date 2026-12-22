@@ -1,3 +1,4 @@
+import { formatFormationText } from '../data/formations';
 import { getSeasonTitleWinners } from './awardsEngine';
 import { getLeagueById } from './dataLoader';
 import { didUserWinCup } from './cupEngine';
@@ -24,7 +25,8 @@ import type {
   TeamStoryHighlight,
 } from '../types/legacy';
 import type { Position } from '../types/player';
-import { josa, josaOf } from '../utils/josa';
+import { tidyScorerSummary } from '../utils/goalAssistText';
+import { josa } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 
 function isUserAwardWinner(
@@ -79,7 +81,7 @@ export function collectSeasonTrophyItems(state: GameState): TrophyCabinetItem[] 
       variant: getDomesticCupTrophyVariant(season.leagueId),
       title: `${cupName} 우승`,
       recipientName: clubName,
-      recordSummary: `${cupName} 결승 제패`,
+      recordSummary: `${cupName} 결승 승리`,
       competitionLabel: cupName,
     });
   }
@@ -93,7 +95,7 @@ export function collectSeasonTrophyItems(state: GameState): TrophyCabinetItem[] 
       variant: 'ucl',
       title: 'UEFA 챔피언스리그 우승',
       recipientName: clubName,
-      recordSummary: '유럽 최정상 빅이어 제패',
+      recordSummary: '챔피언스리그 결승 승리',
       competitionLabel: 'UCL',
     });
   }
@@ -224,7 +226,7 @@ export function buildTrophyItemsFromSeasonSnapshot(
       variant: getDomesticCupTrophyVariant(snap.leagueId),
       title: `${snap.cupName} 우승`,
       recipientName: clubName,
-      recordSummary: `${snap.cupName} 결승 우승`,
+      recordSummary: `${snap.cupName} 결승 승리`,
       competitionLabel: snap.cupName,
     });
   }
@@ -236,7 +238,7 @@ export function buildTrophyItemsFromSeasonSnapshot(
       variant: 'ucl',
       title: 'UEFA 챔피언스리그 우승',
       recipientName: clubName,
-      recordSummary: '유럽 최정상 빅이어 제패',
+      recordSummary: '챔피언스리그 결승 승리',
       competitionLabel: 'UCL',
     });
   }
@@ -487,41 +489,41 @@ export function generateDynastyChronicleStory(params: {
     introSentences.push(
       pickBySeed(
         [
-          `${josa(formatManagerTitle(managerName), '이/가')} 빚어낸 ${clubName}의 3년은 유럽 축구사에 두 번 다시 나오기 힘든 절대 왕조였다.`,
-          `리그와 챔피언스리그의 벽을 송두리째 허문 ${josa(clubName, '은/는')} ${managerName} 체제 아래 전무후무한 황금 제국을 세웠다.`,
+          `${josa(formatManagerTitle(managerName), '이/가')} 이끈 3년, ${josa(clubName, '은/는')} 트로피 ${totalTrophies}개를 들었다. 구단은 진열장을 새로 짜야 했다.`,
+          `리그도 챔피언스리그도 ${clubName}의 차지였다. ${formatManagerTitle(managerName)}의 3년은 그렇게 남았다.`,
         ],
         `${seedKey}-i1`,
       ),
     );
   } else if (hasUclThreepeat) {
     introSentences.push(
-      `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 연속 빅이어를 들어 올리며 '유럽 최강의 토너먼트 제왕'이라는 칭호를 영구히 각인했다.`,
+      `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 세 시즌 연속 빅이어를 들었다. 유럽 결승에서 이 팀을 막은 상대는 없었다.`,
     );
   } else if (hasLeagueThreepeat) {
     introSentences.push(
       pickBySeed(
         [
-          `${leagueKoreanName} 3연패 쓰리핏을 완성한 ${josa(clubName, '은/는')} ${formatManagerTitle(managerName)}의 치밀한 장기 운영으로 리그의 패권을 완전히 장악했다.`,
-          `세 시즌 내내 단 한 번도 정상 자리를 내주지 않은 ${clubName}의 ${leagueKoreanName} 3연패는 완벽한 왕조의 증명이었다.`,
+          `${josa(clubName, '은/는')} ${leagueKoreanName}에서 3년 내리 우승했다. 쫓아오는 팀은 바뀌어도 순위표 맨 위는 그대로였다.`,
+          `세 시즌 동안 ${leagueKoreanName} 우승컵은 한 번도 ${josa(clubName, '을/를')} 떠나지 않았다.`,
         ],
         `${seedKey}-i2`,
       ),
     );
   } else if (uclTitles >= 1 && leagueTitles >= 1) {
     introSentences.push(
-      `${josa(formatManagerTitle(managerName), '이/가')} 이끈 ${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName}(${leagueTitles}회)${josaOf(leagueKoreanName, '와/과')} 챔피언스리그(${uclTitles}회) 정상을 모두 밟으며 총 ${totalTrophies}관왕의 찬란한 시대를 열었다.`,
+      `${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName} ${leagueTitles}회, 챔피언스리그 ${uclTitles}회 우승을 했다. ${josa(formatManagerTitle(managerName), '과/와')} 함께 든 트로피는 모두 ${totalTrophies}개다.`,
     );
   } else if (totalTrophies >= 3) {
     introSentences.push(
-      `${josa(clubName, '은/는')} ${josa(formatManagerTitle(managerName), '과/와')} 함께 3시즌간 총 ${totalTrophies}개의 트로피를 수집하며 ${leagueKoreanName}의 판도를 바꾼 강호로 우뚝 섰다.`,
+      `${josa(formatManagerTitle(managerName), '과/와')} 함께한 3년, ${clubName} 진열장에는 트로피 ${totalTrophies}개가 늘었다.`,
     );
   } else if (totalTrophies >= 1) {
     introSentences.push(
-      `우여곡절 속에서도 ${totalTrophies}개의 우승 트로피를 품에 안은 ${clubName}의 3년은 ${formatManagerTitle(managerName)}의 뚝심과 반등이 빛난 여정이었다.`,
+      `매 시즌 순탄하지는 않았다. 그래도 ${josa(formatManagerTitle(managerName), '과/와')} ${josa(clubName, '은/는')} 3년 동안 트로피 ${totalTrophies}개를 들었다.`,
     );
   } else {
     introSentences.push(
-      `우승 문턱에서 번번이 시련을 맞았지만, ${josa(formatManagerTitle(managerName), '과/와')} ${josa(clubName, '이/가')} 3시즌간 써 내려간 도전과 세대교체의 서사는 팬들에게 깊은 울림을 남겼다.`,
+      `${formatManagerTitle(managerName)}의 3시즌에 트로피는 없었다. 그래도 ${clubName} 팬들은 매주 자리를 채웠다.`,
     );
   }
 
@@ -529,20 +531,22 @@ export function generateDynastyChronicleStory(params: {
   if (awakenedCount >= 3 || youthAwakenedCount >= 1) {
     introSentences.push(
       youthAwakenedCount >= 1
-        ? `특히 구단 아카데미 출신을 포함해 무려 ${awakenedCount}명의 포텐 각성 선수를 배출하며 '명문 육성 왕조'의 교과서를 썼다.`
-        : `3시즌 동안 ${awakenedCount}명의 선수가 포텐 각성을 터뜨리며 노화와 세대교체의 파고를 압도적인 육성력으로 돌파했다.`,
+        ? awakenedCount > 1
+          ? `아카데미 출신을 포함해 ${awakenedCount}명이 이 팀에서 각성했다.`
+          : '아카데미에서 올라온 선수가 이 팀에서 각성했다.'
+        : `주전이 나이 들어 가는 사이 ${awakenedCount}명이 각성해 빈자리를 메웠다.`,
     );
   } else if (s1 && s3 && s1.formation && s3.formation && s1.formation !== s3.formation) {
     introSentences.push(
-      `시즌 1의 ${s1.formation}에서 출발해 시즌 3 ${josa(s3.formation, '으로/로')} 진화한 전술적 유연성이 장기 레이스를 지탱한 핵심 동력이었다.`,
+      `시즌 1은 ${josa(formatFormationText(s1.formation), '으로/로')}, 시즌 3은 ${josa(formatFormationText(s3.formation), '으로/로')} 뛰었다. 선수가 바뀌면 전술도 바꿨다.`,
     );
   } else if (franchiseStarName) {
     introSentences.push(
-      `3시즌을 관통한 프랜차이즈 스타 ${franchiseStarName}${franchiseStarSummary ? `(${franchiseStarSummary})` : ''}${josaOf(franchiseStarName, '을/를')} 중심으로 단단한 팀 컬러를 구축했다.`,
+      `3년 내내 팀의 얼굴은 바뀌지 않았다. ${franchiseStarName}${franchiseStarSummary ? `(${franchiseStarSummary})` : ''}.`,
     );
   } else {
     introSentences.push(
-      `세 번의 이적시장과 에이징 커브 속에서도 흔들리지 않는 스쿼드 관리로 ${clubName}만의 정체성을 완성했다.`,
+      `세 시즌을 지나며 선수는 바뀌었지만 ${clubName}의 축구는 이어졌다.`,
     );
   }
 
@@ -555,17 +559,17 @@ export function generateDynastyChronicleStory(params: {
       kind: 'opening',
       period: '시즌 1',
       tag: s1.isTreble
-        ? '창단 트레블'
+        ? '첫 시즌 트레블'
         : s1.isLeagueChampion
-          ? '초대 챔피언'
-          : '왕조의 서막',
+          ? '리그 챔피언'
+          : '첫 시즌',
       title: s1.isTreble
-        ? `시즌 1부터 트레블! ${clubName} 제국의 충격적인 탄생`
+        ? `${clubName}, 첫해부터 트로피 세 개`
         : s1.isLeagueChampion
-          ? `${leagueKoreanName} 첫 제패로 열어젖힌 왕조의 문`
-          : `리그 ${s1.finalLeagueRank}위(${s1.leaguePoints}점)로 시작된 3년 대장정`,
-      detail: `${formatManagerTitle(managerName)}의 첫 시즌, ${josa(clubName, '은/는')} 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}) · ${s1.cupName} ${s1.cupResultLabel} · UCL ${s1.uclResultLabel}의 성적을 남겼다.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 첫해 공격을 이끈 주역은 ${s1.topScorerSummary}였다.` : ''}`,
-      metric: `${s1.seasonScore.totalScore.toLocaleString()} PTS`,
+          ? `${clubName}, 첫 시즌에 ${leagueKoreanName} 우승`
+          : `리그 ${s1.finalLeagueRank}위(${s1.leaguePoints}점)로 출발한 3년`,
+      detail: `${formatManagerTitle(managerName)}의 첫 시즌 성적은 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}), ${s1.cupName} ${s1.cupResultLabel}, UCL ${s1.uclResultLabel}.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 팀에서 가장 많은 골을 넣은 선수는 ${tidyScorerSummary(s1.topScorerSummary)}.` : ''}`,
+      metric: `${s1.seasonScore.totalScore.toLocaleString()}점`,
     });
   }
 
@@ -589,12 +593,12 @@ export function generateDynastyChronicleStory(params: {
       chapters.push({
         kind: 'turning_point',
         period: 'S1→S2',
-        tag: '첫 번째 세대교체',
-        title: '여름 오프시즌, 왕조 유지를 위한 스쿼드 재편',
-        detail: `첫 시즌 종료 후 ${bits.join(' · ')} 등 과감한 리빌딩을 단행하며 시즌 2에 대비했다.`,
+        tag: '오프시즌',
+        title: '시즌 1이 끝난 여름',
+        detail: `${bits.join(' · ')}. 시즌 2 준비는 그렇게 시작됐다.`,
         metric:
           s1 && s2
-            ? `OVR ${s1.teamAvgOvr.toFixed(1)}→${s2.teamAvgOvr.toFixed(1)}`
+            ? `선발 OVR ${s1.teamAvgOvr.toFixed(1)}→${s2.teamAvgOvr.toFixed(1)}`
             : undefined,
       });
     }
@@ -608,23 +612,23 @@ export function generateDynastyChronicleStory(params: {
       kind: s2.isLeagueChampion || s2.uclWon ? 'title_match' : rebounded ? 'comeback' : 'setback',
       period: '시즌 2',
       tag: defendedLeague
-        ? '리그 2연패'
+        ? '리그 2년 연속 우승'
         : s2.uclWon
-          ? '유럽 제패'
+          ? '유럽 챔피언'
           : rebounded
-            ? '반등 성공'
-            : '시련과 도약',
+            ? '순위 상승'
+            : '두 번째 시즌',
       title: defendedLeague
-        ? '디펜딩 챔피언의 품격, 2년 연속 왕좌 수성'
+        ? '디펜딩 챔피언, 우승컵을 지켜내다'
         : s2.isTreble
-          ? '완벽한 전성기, 시즌 2 트레블 대업'
+          ? '시즌 2에 이룬 트레블'
           : s2.uclWon
-            ? `유럽 정상 정복! ${clubName}의 두 번째 해`
+            ? `두 번째 해, ${josa(clubName, '이/가')} 빅이어를 들었다`
             : rebounded
-              ? `리그 ${s1?.finalLeagueRank}위에서 ${s2.finalLeagueRank}위로 도약한 시즌 2`
-              : `거센 견제 속 리그 ${s2.finalLeagueRank}위(${s2.leaguePoints}점) 마무리`,
-      detail: `리그 ${s2.finalLeagueRank}위(${s2.leagueRecord}), ${s2.cupName} ${s2.cupResultLabel}, UCL ${josa(s2.uclResultLabel, '으로/로')} 2년 차를 마쳤다.${s2.awakenedCountThisSeason > 0 ? ` 시즌 중 ${s2.awakenedCountThisSeason}명이 포텐 각성을 터뜨리며 전력의 축이 넓어졌다.` : ''}`,
-      metric: `${s2.seasonScore.totalScore.toLocaleString()} PTS`,
+              ? `리그 ${s1?.finalLeagueRank}위에서 ${s2.finalLeagueRank}위로 올라선 시즌 2`
+              : `리그 ${s2.finalLeagueRank}위(${s2.leaguePoints}점)로 마친 시즌 2`,
+      detail: `리그 ${s2.finalLeagueRank}위(${s2.leagueRecord}), ${s2.cupName} ${s2.cupResultLabel}, UCL ${josa(s2.uclResultLabel, '으로/로')} 2년 차를 마쳤다.${s2.awakenedCountThisSeason > 0 ? ` 시즌 도중 ${s2.awakenedCountThisSeason}명이 각성했다.` : ''}`,
+      metric: `${s2.seasonScore.totalScore.toLocaleString()}점`,
     });
   }
 
@@ -638,21 +642,21 @@ export function generateDynastyChronicleStory(params: {
       bits.push(`${diff23.joined.map((j) => j.playerName).slice(0, 2).join(', ')} 합류`);
     }
     if (diff23.youthPromoted.length > 0) {
-      bits.push(`성골 유스 ${diff23.youthPromoted[0].playerName} 승격`);
+      bits.push(`유스 ${diff23.youthPromoted[0].playerName} 승격`);
     }
     if (diff23.declined.length > 0) {
-      bits.push(`베테랑 노화(${diff23.declined.length}명) 관리`);
+      bits.push(`노장 ${diff23.declined.length}명 기량 하락`);
     }
     if (bits.length > 0) {
       chapters.push({
         kind: 'turning_point',
         period: 'S2→S3',
-        tag: '라스트 댄스 준비',
-        title: '최종 시즌을 향한 마지막 퍼즐',
-        detail: `시즌 3 개막을 앞두고 ${bits.join(' · ')} 과정을 거치며 왕조 피날레를 위한 최종 라인업을 완성했다.`,
+        tag: '오프시즌',
+        title: '마지막 시즌을 앞둔 여름',
+        detail: `${bits.join(' · ')}. 시즌 3에 뛸 선수단이 정해졌다.`,
         metric:
           s2 && s3
-            ? `OVR ${s2.teamAvgOvr.toFixed(1)}→${s3.teamAvgOvr.toFixed(1)}`
+            ? `선발 OVR ${s2.teamAvgOvr.toFixed(1)}→${s3.teamAvgOvr.toFixed(1)}`
             : undefined,
       });
     }
@@ -660,25 +664,37 @@ export function generateDynastyChronicleStory(params: {
 
   // Chapter 5: Season 3 Finale & Epilogue
   if (s3) {
+    const legacyBits = [
+      totalTrophies > 0 ? `트로피 ${totalTrophies}개` : '',
+      awakenedCount > 0 ? `각성 선수 ${awakenedCount}명` : '',
+    ].filter(Boolean);
     chapters.push({
       kind: 'epilogue',
-      period: '시즌 3 · 피날레',
+      period: '시즌 3',
       tag: hasLeagueThreepeat || hasUclThreepeat
-        ? '쓰리핏 전설'
+        ? '3년 연속 우승'
         : s3.isTreble
-          ? '트레블 피날레'
-          : '왕조 완결',
+          ? '마지막 시즌 트레블'
+          : totalTrophies > 0
+            ? '3시즌 결산'
+            : '세 시즌의 끝',
       title: hasLeagueThreepeat && hasUclThreepeat
-        ? '리그·UCL 동시 쓰리핏! 축구 역사를 새로 쓰다'
+        ? '리그도 유럽도 3년 연속 우승'
         : hasLeagueThreepeat
-          ? `${leagueKoreanName} 3연패 쓰리핏으로 완성된 라스트 댄스`
+          ? `${leagueKoreanName} 3년 연속 우승으로 끝낸 마지막 시즌`
           : hasUclThreepeat
-            ? '3년 연속 빅이어, 영원히 기억될 유럽의 제왕'
+            ? `${clubName}, 세 번째 시즌에도 빅이어`
             : s3.uclWon || s3.isLeagueChampion
-              ? `우승 트로피로 화려하게 장식한 ${clubName} 3년의 피날레`
-              : `총 ${totalTrophies}관왕(리그 ${leagueTitles} · 컵 ${cupTitles} · UCL ${uclTitles})으로 막을 내린 3시즌 왕조`,
-      detail: `마지막 시즌에서 리그 ${s3.finalLeagueRank}위(${s3.leagueRecord}), ${s3.cupName} ${s3.cupResultLabel}, UCL ${josa(s3.uclResultLabel, '을/를')} 기록했다. ${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 통산 ${totalTrophies}관왕과 포텐 각성 ${awakenedCount}명이라는 유산을 구단 역사에 아로새겼다.`,
-      metric: `통산 ${totalTrophies}관왕`,
+              ? `트로피와 함께 끝난 ${clubName}의 3년`
+              : totalTrophies > 0
+                ? `3시즌 트로피 ${totalTrophies}개 (리그 ${leagueTitles} · 컵 ${cupTitles} · UCL ${uclTitles})`
+                : '트로피 없이 끝난 3시즌',
+      detail: `마지막 시즌은 리그 ${s3.finalLeagueRank}위(${s3.leagueRecord}), ${s3.cupName} ${s3.cupResultLabel}, UCL ${s3.uclResultLabel}. ${
+        legacyBits.length > 0
+          ? `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 동안 ${josa(legacyBits.join(', '), '을/를')} 남겼다.`
+          : `${formatManagerTitle(managerName)}의 3시즌은 여기서 끝났다.`
+      }`,
+      metric: totalTrophies > 0 ? `트로피 ${totalTrophies}개` : undefined,
     });
   }
 

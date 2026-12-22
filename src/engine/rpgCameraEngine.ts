@@ -30,6 +30,32 @@ export function resolveRpgFollowViewSize(windowWidthPx: number | undefined): {
     : { viewW: RPG_FOLLOW_VIEW_W, viewH: RPG_FOLLOW_VIEW_H, isDesktop };
 }
 
+/** Above the room on a phone: the matchday bar with its two rows of buttons. */
+const MATCHDAY_BAR_HEIGHT_PX = 176;
+/** Narrowest tall view: 13 tiles, so both benches of the locker room stay in the picture. */
+const MATCHDAY_TALL_MIN_VIEW_W = 208;
+const MATCHDAY_TALL_VIEW_H = 320;
+
+/**
+ * v12.91 matchday locker room and tunnel. A phone held upright shows the whole room height instead of a
+ * 4:3 strip between two black bands; every other window keeps the shared follow view.
+ */
+export function resolveMatchdayFollowViewSize(
+  windowWidthPx: number | undefined,
+  windowHeightPx: number | undefined,
+): { viewW: number; viewH: number; isDesktop: boolean } {
+  const base = resolveRpgFollowViewSize(windowWidthPx);
+  if (base.isDesktop || !windowWidthPx || !windowHeightPx) return base;
+  const stageH = windowHeightPx - MATCHDAY_BAR_HEIGHT_PX;
+  if (windowWidthPx >= stageH) return base;
+  const wanted = Math.ceil((MATCHDAY_TALL_VIEW_H * windowWidthPx) / stageH / 8) * 8;
+  return {
+    viewW: clamp(wanted, MATCHDAY_TALL_MIN_VIEW_W, RPG_FOLLOW_VIEW_W),
+    viewH: MATCHDAY_TALL_VIEW_H,
+    isDesktop: false,
+  };
+}
+
 export interface RpgCameraViewport {
   camX: number;
   camY: number;

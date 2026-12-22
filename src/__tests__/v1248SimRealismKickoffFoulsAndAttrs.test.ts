@@ -527,9 +527,9 @@ describe('v12.48.0 release', () => {
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
-    // the guide names the new foul pictures and the sprite count (v12.57.0: 114 actions, 876 frames)
-    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
-    expect(systemGuideSrc).toContain('유니폼 잡아끌기');
-    expect(systemGuideSrc).toContain('두 손 밀치기');
+    // the guide says what a foul is and what it costs
+    expect(systemGuideSrc).toContain('몸이 닿아야 주심이 휘슬을 붑니다'); // v12.91: the guide states the rule, not the sprite count
+    expect(systemGuideSrc).toContain('역습을 끊는 반칙은 경고');
+    expect(systemGuideSrc).toContain('득점 기회를 막으면 레드카드');
   });
 });

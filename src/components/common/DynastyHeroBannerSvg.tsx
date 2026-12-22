@@ -1,9 +1,7 @@
-import { useId, useMemo } from 'react';
+import { useId } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
-import {
-  getManagerAvatarRects,
-  guardClubKitContrast,
-} from './PixelManagerAvatar';
+import { ManagerFigure } from './MatchFigures';
+import { guardClubKitContrast } from './PixelManagerAvatar';
 import {
   getPixelTrophyRects,
   type PixelTrophyVariant,
@@ -216,21 +214,11 @@ export function DynastyHeroBannerSvg({
 
   const guardedKit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
 
-  const managerSprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor,
-        clubSecondaryColor,
-      }),
-    [managerAvatar, clubPrimaryColor, clubSecondaryColor],
-  );
-
   return (
     <svg
       viewBox="0 0 280 116"
       role="img"
-      aria-label="3시즌 왕조(Dynasty) 쓰리핏 도전 도트 일러스트 — S1, S2, S3 계단식 황금 대좌와 3개의 빅이어, 황금 왕관, 구단 깃발 앞 감독"
+      aria-label="3시즌 왕조 도전 그림"
       shapeRendering="crispEdges"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >
@@ -459,28 +447,24 @@ export function DynastyHeroBannerSvg({
       {/* 6. Foreground Left: Club Flag & User's Customized Pixel Manager (1:1 Native Integer Grid) */}
       <g>
         {/* Ground shadow */}
-        <rect x={14} y={109} width={32} height={2} fill="#04110b" opacity={0.7} />
+        <rect x={11} y={109} width={36} height={2} fill="#04110b" opacity={0.7} />
         {/* Club Banner Pole & Flag with 1px Dark Outline + Contrast Guard */}
-        <rect x={13} y={77} width={3} height={33} fill="#141016" />
-        <rect x={14} y={78} width={1} height={31} fill="#cbd5e1" />
-        <rect x={14} y={77} width={2} height={2} fill="#fde047" />
-        <rect x={15} y={79} width={18} height={12} fill="#141016" />
-        <rect x={16} y={80} width={16} height={10} fill={guardedKit.primary} />
-        <rect x={16} y={84} width={16} height={3} fill={guardedKit.trim} />
-        <rect x={16} y={80} width={16} height={1} fill="#ffffff" opacity={0.25} />
-        {/* User's Pixel Manager (native 1:1 integer pixel grid!) */}
-        <g transform="translate(22 77)">
-          {managerSprite.rects.map((r, idx) => (
-            <rect
-              key={`mgr-${idx}`}
-              x={r.x}
-              y={r.y}
-              width={r.w}
-              height={1}
-              fill={r.fill}
-            />
-          ))}
-        </g>
+        <rect x={13} y={38} width={3} height={72} fill="#141016" />
+        <rect x={14} y={39} width={1} height={70} fill="#cbd5e1" />
+        <rect x={14} y={38} width={2} height={2} fill="#fde047" />
+        <rect x={15} y={40} width={18} height={12} fill="#141016" />
+        <rect x={16} y={41} width={16} height={10} fill={guardedKit.primary} />
+        <rect x={16} y={45} width={16} height={3} fill={guardedKit.trim} />
+        <rect x={16} y={41} width={16} height={1} fill="#ffffff" opacity={0.25} />
+        {/* The manager, the same head coach as on every other screen */}
+        <ManagerFigure
+          x={34}
+          footY={111}
+          avatar={managerAvatar}
+          clubPrimaryColor={clubPrimaryColor}
+          clubSecondaryColor={clubSecondaryColor}
+          shadow={false}
+        />
       </g>
 
       {/* Foreground Right: Dynasty Flame Torch */}

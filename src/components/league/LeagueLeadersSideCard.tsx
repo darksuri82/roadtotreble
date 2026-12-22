@@ -41,7 +41,7 @@ function LeaderRows({
   if (sliced.length === 0) {
     return (
       <div className="empty-state py-3 text-[11px]">
-        기록 집계 중
+        아직 기록 없음
       </div>
     );
   }
@@ -80,12 +80,12 @@ function LeaderRows({
               {onSelectPlayer ? (
                 <PlayerNameButton
                   onClick={() => onSelectPlayer(entry)}
-                  className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}
+                  className={`min-w-0 break-keep text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}
                 >
                   {entry.playerName}
                 </PlayerNameButton>
               ) : (
-                <span className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}>
+                <span className={`min-w-0 break-keep text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}>
                   {entry.playerName}
                 </span>
               )}
@@ -96,7 +96,7 @@ function LeaderRows({
                 size="xs"
               />
               {friendLabel && (
-                <span className="shrink-0 rounded border border-sky-400/45 bg-sky-500/15 px-1 py-0.5 text-[8px] font-bold leading-none text-sky-200">
+                <span className="shrink-0 rounded border border-sky-400/45 bg-sky-500/15 px-1 py-0.5 text-[10px] font-bold leading-none text-sky-200">
                   {friendLabel}
                 </span>
               )}
@@ -193,11 +193,11 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           <span className={`hud-title min-w-0 text-[11px] tabular-nums ${titleTone}`}>
             {prefix}개인 기록 TOP {maxRows}
           </span>
-          <div className="inline-flex shrink-0 rounded-md border border-line bg-canvas p-0.5 text-[10px]">
+          <div className="inline-flex shrink-0 rounded-md border border-line bg-canvas p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => setMobileTab('goals')}
-              className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
+              className={`min-h-9 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'goals'
                   ? 'bg-hover text-emerald-300'
                   : 'text-slate-400 hover:text-slate-200'
@@ -208,7 +208,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
             <button
               type="button"
               onClick={() => setMobileTab('assists')}
-              className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
+              className={`min-h-9 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'assists'
                   ? 'bg-hover text-sky-300'
                   : 'text-slate-400 hover:text-slate-200'

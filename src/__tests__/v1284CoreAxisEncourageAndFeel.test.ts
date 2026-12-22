@@ -43,7 +43,11 @@ import {
 import { PITCH_SFX_IDS, PITCH_SFX_RECIPES, renderSfxTake } from '../engine/pitchMatchSfxSynth';
 import { createPitchSimState, FIXED_DT, stepPitchSim } from '../engine/pitchSimEngine';
 import type { PitchSimState, PitchSimTeamInput } from '../engine/pitchSimTypes';
-import { evaluateFocalPointSuitability, getFocalPointStaminaMult } from '../engine/playerRoleTacticsEngine';
+import {
+  DEFENSIVE_FOCAL_STAMINA_MULT,
+  evaluateFocalPointSuitability,
+  getFocalPointStaminaMult,
+} from '../engine/playerRoleTacticsEngine';
 import { filterGrowthKeysForPlayer } from '../engine/roleDevelopmentEngine';
 import { generateOpeningAcademyYouth } from '../engine/youthAcademyEngine';
 import { resolveSwipeBody, SWIPE_BODY_SELECTOR } from '../hooks/useTabSwipeAndKeys';
@@ -538,8 +542,9 @@ describe('v12.84.0 release', () => {
     for (const w of ['라인 지휘', '방파제', '슬로모션', '투지 요구', '침착 유지', '유스']) expect(note).toContain(w);
     const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.84.0"'), whatsNewSrc.indexOf("activeTab === 'v12831'"));
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(systemGuideSrc).toContain('수비 중심축 · 떨림 없는 연출 · 격려 색과 소리');
-    expect(systemGuideSrc).toContain('팀 중심축 (공격 3 · 수비 2)');
+    expect(systemGuideSrc).toContain('extraStaminaPct(DEFENSIVE_FOCAL_STAMINA_MULT.line_marshal)');
+    expect(Math.round((DEFENSIVE_FOCAL_STAMINA_MULT.line_marshal - 1) * 100)).toBe(6);
+    expect(systemGuideSrc).toContain('수비 중심축');
     expect(systemGuideSrc).not.toContain('0.42배');
     expect(tacticsGuideSrc).toContain('팀 중심축 (최대 1명)');
     for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {

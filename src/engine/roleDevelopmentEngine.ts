@@ -507,11 +507,11 @@ export function evaluateRoleMasteryProgress(
   if (alreadyOwned) {
     blockedReason = '보유 중';
   } else if (!bracket.canUnlockPlaystyle) {
-    blockedReason = '완성형 · 해금 대상 제외';
+    blockedReason = '완성형 · 새 스타일 없음';
   } else if (dev.unlockedPlaystylesCount >= ROLE_DEV_MAX_UNLOCKED_PLAYSTYLES) {
-    blockedReason = '통산 1개 해금 완료';
+    blockedReason = '통산 1개 이미 얻음';
   } else if (player.playstyles.length >= ROLE_DEV_MAX_PLAYSTYLES_PER_PLAYER) {
-    blockedReason = '스타일 3개 상한 도달';
+    blockedReason = '스타일 3개로 꽉 참';
   }
 
   const eligible = blockedReason === null;
@@ -538,7 +538,7 @@ export function evaluateRoleMasteryProgress(
     if (gaRatio >= hrRatio) {
       impactCurrent = ga;
       impactTarget = 8;
-      impactLabel = `공포 ${ga}/8`;
+      impactLabel = `공격포인트 ${ga}/8`;
     } else {
       impactCurrent = entry.highRating75Count;
       impactTarget = 5;
@@ -556,7 +556,7 @@ export function evaluateRoleMasteryProgress(
     } else if (gaRatio >= hrRatio) {
       impactCurrent = ga;
       impactTarget = 6;
-      impactLabel = `공포 ${ga}/6`;
+      impactLabel = `공격포인트 ${ga}/6`;
     } else {
       impactCurrent = entry.highRating74Count;
       impactTarget = 6;
@@ -574,7 +574,7 @@ export function evaluateRoleMasteryProgress(
     if (wbGaRatio >= csRatio && wbGaRatio >= hrRatio && roleId === 'overlapping_wb') {
       impactCurrent = ga;
       impactTarget = 4;
-      impactLabel = `공포 ${ga}/4`;
+      impactLabel = `공격포인트 ${ga}/4`;
     } else if (csRatio >= hrRatio) {
       impactCurrent = entry.cleanSheets;
       impactTarget = 5;
@@ -634,11 +634,11 @@ export function getRoleStatProgressSummary(
 
   let cappedReason: string | null = null;
   if (!bracket.canGrowStats) {
-    cappedReason = '완성형 · 추가 성장 종료';
+    cappedReason = '완성형 · 더 오르지 않음';
   } else if (dev.careerStatGains >= ROLE_DEV_CAREER_STAT_CAP) {
-    cappedReason = `왕조 누적 상한 (${dev.careerStatGains}/${ROLE_DEV_CAREER_STAT_CAP})`;
+    cappedReason = `왕조 전체 상한 (${dev.careerStatGains}/${ROLE_DEV_CAREER_STAT_CAP})`;
   } else if (dev.seasonStatGains >= ROLE_DEV_SEASON_STAT_CAP) {
-    cappedReason = `시즌 상한 도달 (${dev.seasonStatGains}/${ROLE_DEV_SEASON_STAT_CAP})`;
+    cappedReason = `이번 시즌 상한 (${dev.seasonStatGains}/${ROLE_DEV_SEASON_STAT_CAP})`;
   }
 
   const progressPct = cappedReason
@@ -929,7 +929,7 @@ export function computePostMatchRoleGrowth(
             roleLabel: primaryRoleLabel,
             outcome: 'breakthrough',
             rating,
-            summary: `${cloned.name}(${primaryRoleLabel}) 빅매치 중압감 돌파! 평점 ${rating.toFixed(1)} · 경험치 +45%`,
+            summary: `${cloned.name}(${primaryRoleLabel}), 큰 경기에서 제 몫을 했다 · 평점 ${rating.toFixed(1)} · 경험치 +45%`,
           });
         } else if (rating < 6.0) {
           moraleDeltaByPlayerId[cloned.id] = (moraleDeltaByPlayerId[cloned.id] ?? 0) - 1;
@@ -939,7 +939,7 @@ export function computePostMatchRoleGrowth(
             roleLabel: primaryRoleLabel,
             outcome: 'strain',
             rating,
-            summary: `${cloned.name}(${primaryRoleLabel}) 강팀전 중압감 경험 (평점 ${rating.toFixed(1)} · 사기 -1)`,
+            summary: `${cloned.name}(${primaryRoleLabel}), 큰 경기의 무게에 눌렸다 · 평점 ${rating.toFixed(1)} · 사기 -1`,
           });
         }
       }
@@ -1062,7 +1062,7 @@ export function computePostMatchRoleGrowth(
         roleLabel: primaryRoleLabel,
         outcome: 'strain',
         rating,
-        summary: `${cloned.name}(${primaryRoleLabel}) 강팀전 중압감 경험 (평점 ${rating.toFixed(1)} · 사기 -1)`,
+        summary: `${cloned.name}(${primaryRoleLabel}), 큰 경기의 무게에 눌렸다 · 평점 ${rating.toFixed(1)} · 사기 -1`,
       });
     }
 
@@ -1103,7 +1103,7 @@ export function computePostMatchRoleGrowth(
             ...(dev.unlockedPlaystyles ?? []),
             unlockedId,
           ];
-          const headline = `✨ ${cloned.name}, ${PLAYER_ROLE_DEFINITIONS[assignedRole].shortName} 실전 활약으로 「${postCheck.targetPlaystyleName}」 스타일 영구 해금!`;
+          const headline = `${cloned.name}, ${PLAYER_ROLE_DEFINITIONS[assignedRole].shortName} 역할이 몸에 익어 「${postCheck.targetPlaystyleName}」 스타일을 얻었다!`;
           playstyleUnlocks.push({
             id: `role-ps-${competition}-r${round}-${cloned.id}-${unlockedId}`,
             playerId: cloned.id,

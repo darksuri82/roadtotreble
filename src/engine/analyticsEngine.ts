@@ -8,6 +8,8 @@ import type {
 } from '../types/league';
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
+import { cupLeagueRoundOf, cupStageNameAt, uclStageNameAt } from '../utils/matchStage';
+import { resolveMatchVenue } from '../utils/matchVenue';
 import { USER_CLUB_ID } from './matchEngine';
 import { getPrimaryPosition } from './positionEngine';
 import { getPlayerStaminaStat } from './staminaEngine';
@@ -20,6 +22,13 @@ import {
   synthesizeClubStintsFromEntry,
 } from './standingsEngine';
 
+/** When a match was played: league round, cup ties right after their league round, the Champions League last. */
+function playedOrder(m: MatchResult, cupTriggerRounds?: readonly number[]): number {
+  if (m.competition === 'ucl') return 1000 + m.round;
+  if (m.competition === 'cup') return cupLeagueRoundOf(m.round, cupTriggerRounds) + 0.5;
+  return m.round;
+}
+
 /**
  * Computes comprehensive end-of-season team metrics for the user's club:
  * rank, points, W/D/L, home/away splits, xG vs GF (finishing), xGA vs GA,
@@ -30,12 +39,14 @@ export function computeTeamSeasonAnalytics(params: {
   userMatchHistory: MatchResult[];
   clubs: Club[];
   userClubId?: string;
+  cupTriggerRounds?: readonly number[];
 }): TeamSeasonAnalytics {
   const {
     standings,
     userMatchHistory,
     clubs,
     userClubId = USER_CLUB_ID,
+    cupTriggerRounds,
   } = params;
 
   const clubMap = new Map<string, Club>(clubs.map((c) => [c.id, c]));
@@ -44,6 +55,7 @@ export function computeTeamSeasonAnalytics(params: {
 
   const homeRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
   const awayRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
+  const neutralRecord = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
 
   let totalXg = 0;
   let totalXga = 0;
@@ -60,7 +72,12 @@ export function computeTeamSeasonAnalytics(params: {
   let biggestWin: TeamSeasonAnalytics['biggestWin'] = null;
   let biggestMargin = 0;
 
-  const ordered = [...userMatchHistory].sort((a, b) => a.round - b.round);
+  let shootoutWins = 0;
+  let shootoutLosses = 0;
+
+  const ordered = [...userMatchHistory].sort(
+    (a, b) => playedOrder(a, cupTriggerRounds) - playedOrder(b, cupTriggerRounds),
+  );
 
   for (const m of ordered) {
     const isHome = m.homeTeamId === userClubId;
@@ -78,8 +95,14 @@ export function computeTeamSeasonAnalytics(params: {
     totalShots += uShots;
     totalSot += uSot;
     if (og === 0) cleanSheets += 1;
+    const shootout = m.extraTime?.penalties;
+    if (shootout) {
+      if (shootout.winnerTeamId === userClubId) shootoutWins += 1;
+      else shootoutLosses += 1;
+    }
 
-    const split = isHome ? homeRecord : awayRecord;
+    const venue = resolveMatchVenue(m, userClubId);
+    const split = venue === 'neutral' ? neutralRecord : venue === 'home' ? homeRecord : awayRecord;
     split.played += 1;
     split.gf += ug;
     split.ga += og;
@@ -105,11 +128,18 @@ export function computeTeamSeasonAnalytics(params: {
         const oppClub = clubMap.get(oppId);
         biggestWin = {
           round: m.round,
+          roundLabel:
+            m.competition === 'cup'
+              ? cupStageNameAt(m.round, cupTriggerRounds)
+              : m.competition === 'ucl'
+                ? uclStageNameAt(m.round)
+                : `${m.round}R`,
           opponentName: oppClub?.name ?? '상대팀',
           opponentShortName: oppClub?.shortName ?? 'OPP',
           userGoals: ug,
           oppGoals: og,
           isHome,
+          venue,
         };
       }
     } else if (ug === og) {
@@ -127,11 +157,11 @@ export function computeTeamSeasonAnalytics(params: {
   }
 
   const played = ordered.length || userRow?.played || 0;
-  const won = userRow?.won ?? homeRecord.won + awayRecord.won;
-  const drawn = userRow?.drawn ?? homeRecord.drawn + awayRecord.drawn;
-  const lost = userRow?.lost ?? homeRecord.lost + awayRecord.lost;
-  const goalsFor = userRow?.goalsFor ?? homeRecord.gf + awayRecord.gf;
-  const goalsAgainst = userRow?.goalsAgainst ?? homeRecord.ga + awayRecord.ga;
+  const won = userRow?.won ?? homeRecord.won + awayRecord.won + neutralRecord.won;
+  const drawn = userRow?.drawn ?? homeRecord.drawn + awayRecord.drawn + neutralRecord.drawn;
+  const lost = userRow?.lost ?? homeRecord.lost + awayRecord.lost + neutralRecord.lost;
+  const goalsFor = userRow?.goalsFor ?? homeRecord.gf + awayRecord.gf + neutralRecord.gf;
+  const goalsAgainst = userRow?.goalsAgainst ?? homeRecord.ga + awayRecord.ga + neutralRecord.ga;
   const roundedXg = Math.round(totalXg * 100) / 100;
   const roundedXga = Math.round(totalXga * 100) / 100;
   const pureLeaguePoints = userRow?.points ?? 0;
@@ -150,6 +180,7 @@ export function computeTeamSeasonAnalytics(params: {
     lost,
     homeRecord,
     awayRecord,
+    ...(neutralRecord.played > 0 ? { neutralRecord } : {}),
     goalsFor,
     goalsAgainst,
     goalDifference: goalsFor - goalsAgainst,
@@ -165,6 +196,8 @@ export function computeTeamSeasonAnalytics(params: {
     cleanSheets,
     maxWinStreak,
     maxUnbeatenStreak,
+    shootoutWins,
+    shootoutLosses,
     biggestWin,
   };
 }
@@ -355,6 +388,7 @@ export function computeMatchesOnlyAnalytics(params: {
   rankLabel?: string;
   competitionScope?: 'cup' | 'ucl' | 'combined';
   leaguePoints?: number | null;
+  cupTriggerRounds?: readonly number[];
 }): TeamSeasonAnalytics {
   const {
     matches,
@@ -364,19 +398,18 @@ export function computeMatchesOnlyAnalytics(params: {
     rankLabel,
     competitionScope = 'combined',
     leaguePoints = null,
+    cupTriggerRounds,
   } = params;
   const synthetic = computeTeamSeasonAnalytics({
     standings: [],
     userMatchHistory: matches,
     clubs,
     userClubId,
+    cupTriggerRounds,
   });
-  const won = synthetic.homeRecord.won + synthetic.awayRecord.won;
-  const drawn = synthetic.homeRecord.drawn + synthetic.awayRecord.drawn;
-  const lost = synthetic.homeRecord.lost + synthetic.awayRecord.lost;
+  // without a table the totals are the sum of the home, away and neutral (one-off final) records
+  const { won, drawn, lost, goalsFor: gf, goalsAgainst: ga } = synthetic;
   const played = won + drawn + lost;
-  const gf = synthetic.homeRecord.gf + synthetic.awayRecord.gf;
-  const ga = synthetic.homeRecord.ga + synthetic.awayRecord.ga;
   const winRatePct =
     played > 0 ? Math.round((won / played) * 1000) / 10 : 0;
 

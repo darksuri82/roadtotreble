@@ -1,7 +1,7 @@
 import { Diamond, LayoutGrid, List, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
@@ -36,6 +36,7 @@ import {
   getClassicEraMeta,
 } from '../../types/player';
 import type { Player } from '../../types/player';
+import { formatManagerTitle } from '../../utils/managerTitle';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { JerseySvg } from './JerseySvg';
@@ -349,8 +350,8 @@ export function ClubSquadModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Header */}
-        <div className="modal-header shrink-0 gap-2.5 px-3.5 sm:px-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="modal-header shrink-0 gap-2.5 px-3.5 max-sm:flex-wrap sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5 max-sm:flex-1">
             {resolvedManager?.avatar ? (
               <div className="relative shrink-0">
                 <PixelManagerAvatar
@@ -371,12 +372,12 @@ export function ClubSquadModal({
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="modal-title min-w-0 truncate">
+                <h3 className="modal-title min-w-0">
                   {club.name}
                 </h3>
                 {resolvedManager && (
                   <span className="hud-chip">
-                    {resolvedManager.name}
+                    {formatManagerTitle(resolvedManager.name)}
                     {typeof resolvedManager.ovr === 'number'
                       ? ` ${resolvedManager.ovr}`
                       : ''}
@@ -397,38 +398,35 @@ export function ClubSquadModal({
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
                 <span className="whitespace-nowrap font-bold text-slate-300">
-                  {resolvedLineup.formation}
+                  {formatFormationShort(resolvedLineup.formation)}
                 </span>
-                <span>·</span>
                 <span className="whitespace-nowrap">
-                  {TACTICS[resolvedLineup.tactic]?.name ?? resolvedLineup.tactic}
+                  · {TACTICS[resolvedLineup.tactic]?.shortName ?? resolvedLineup.tactic}
                 </span>
-                <span>·</span>
                 <span className="whitespace-nowrap text-slate-300 tabular-nums">
+                  <span className="text-slate-400 max-sm:hidden">· </span>
                   A {formatDecimal1(ratings.effectiveAtt)} / M{' '}
                   {formatDecimal1(ratings.effectiveMid)} / D{' '}
                   {formatDecimal1(ratings.effectiveDef)}
                 </span>
                 {chemistry.total > 0 && (
-                  <>
-                    <span>·</span>
-                    <span className="whitespace-nowrap font-bold text-emerald-300">
-                      케미 {chemistry.total}
-                    </span>
-                  </>
+                  <span className="whitespace-nowrap font-bold text-emerald-300">
+                    <span className="font-normal text-slate-400 max-sm:hidden">· </span>케미 {chemistry.total}
+                  </span>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex rounded-md bg-canvas p-0.5 gap-0.5">
+          {/* phones: the close button stays beside the name, the view switch takes the next line */}
+          <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
+            <div className="inline-flex rounded-md bg-canvas p-0.5 gap-0.5 max-sm:order-last max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
               <button
                 type="button"
                 onClick={() =>
                   setViewModeState({ clubKey, mode: 'formation' })
                 }
-                className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[11px] font-bold transition-colors duration-150 cursor-pointer ${
                   viewMode === 'formation'
                     ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/50'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
@@ -440,14 +438,14 @@ export function ClubSquadModal({
               <button
                 type="button"
                 onClick={() => setViewModeState({ clubKey, mode: 'list' })}
-                className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[11px] font-bold transition-colors duration-150 cursor-pointer ${
                   viewMode === 'list'
                     ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/50'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
                 <List className="h-3 w-3" />
-                리스트
+                목록
               </button>
             </div>
             <button
@@ -487,30 +485,14 @@ export function ClubSquadModal({
               showBench
               showChemBreakdown={false}
               showChemLegend
-              headerRight={
-                <span className="whitespace-nowrap text-[10px] font-bold text-slate-300 tabular-nums">
-                  A{' '}
-                  <strong className="text-white">
-                    {formatDecimal1(ratings.effectiveAtt)}
-                  </strong>{' '}
-                  · M{' '}
-                  <strong className="text-white">
-                    {formatDecimal1(ratings.effectiveMid)}
-                  </strong>{' '}
-                  · D{' '}
-                  <strong className="text-white">
-                    {formatDecimal1(ratings.effectiveDef)}
-                  </strong>
-                </span>
-              }
             />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400">
                 <span className="hud-title text-xs tabular-nums">
-                  등록 스쿼드 ({sortedRoster.length}명)
+                  선수 {sortedRoster.length}명
                 </span>
-                <span className="whitespace-nowrap">선수를 누르면 세부 스탯</span>
+                <span className="whitespace-nowrap">이름을 누르면 선수 기록</span>
               </div>
 
               <div className="divide-y divide-line rounded-lg border border-line bg-canvas overflow-hidden">
@@ -560,7 +542,7 @@ export function ClubSquadModal({
                             </PlayerNameButton>
                             {mgrSyn.bonus > 0 && (
                               <span
-                                title={mgrSyn.reason ?? '감독 궁합 일치'}
+                                title={mgrSyn.reason ?? '감독 궁합'}
                                 className="text-[10px] font-bold text-amber-300 leading-none shrink-0"
                               >
                                 ★
@@ -570,7 +552,7 @@ export function ClubSquadModal({
                               const eraMeta = getClassicEraMeta(getClassicEra(p));
                               return (
                                 <span
-                                  className={`rounded px-1 py-px text-[9px] font-black shrink-0 ${eraMeta.badgeClass}`}
+                                  className={`rounded px-1 py-px text-[10px] font-black shrink-0 ${eraMeta.badgeClass}`}
                                   title={eraMeta.fullLabel}
                                 >
                                   {eraMeta.shortLabel}
@@ -586,7 +568,7 @@ export function ClubSquadModal({
                                 className="inline-flex shrink-0 items-center gap-0.5 rounded bg-rose-500/10 border border-rose-400/40 px-1 py-px text-[10px] font-bold tabular-nums text-rose-200 whitespace-nowrap"
                               >
                                 <PixelStatusIcon variant="injury" size={11} />
-                                {cond.injury.matchesRemaining}G
+                                {cond.injury.matchesRemaining}경기
                               </span>
                             )}
                             {mTier === 'ecstatic' && (
@@ -606,19 +588,31 @@ export function ClubSquadModal({
                           </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1.5 tabular-nums">
                             <span>
-                              {formatMainPositions(p)} · STA {p.stamina ?? 82}
+                              {formatMainPositions(p)} · 스태미나 {p.stamina ?? 82}
                             </span>
                           </div>
+                          {/* phones: the record goes under the name, so the name keeps the width */}
+                          {st && st.appearances > 0 && (
+                            <div className="text-[10px] text-slate-400 tabular-nums sm:hidden">
+                              {st.appearances}경기 ·{' '}
+                              <span className="font-bold text-emerald-300">
+                                {p.position === 'GK' || p.position === 'DF'
+                                  ? `CS ${st.cleanSheets} · ${st.goals}골`
+                                  : `${st.goals}골 ${st.assists}도움`}
+                              </span>{' '}
+                              · 평점 {st.avgRating.toFixed(2)}
+                            </div>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
                         {st && st.appearances > 0 && (
-                          <div className="text-right text-[11px] mr-1 whitespace-nowrap">
+                          <div className="text-right text-[11px] mr-1 whitespace-nowrap max-sm:hidden">
                             <div className="font-bold text-emerald-300">
                               {p.position === 'GK' || p.position === 'DF'
-                                ? `${st.cleanSheets}CS · ${st.goals}G`
-                                : `${st.goals}G ${st.assists}A`}
+                                ? `CS ${st.cleanSheets} · ${st.goals}골`
+                                : `${st.goals}골 ${st.assists}도움`}
                             </div>
                             <div className="text-[10px] text-slate-400">
                               {st.appearances}경기 · 평점{' '}

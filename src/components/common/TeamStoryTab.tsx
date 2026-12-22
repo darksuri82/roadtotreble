@@ -11,7 +11,13 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { readFormationText } from '../../data/formations';
 import type { TeamSeasonStory, TeamStoryHighlightKind } from '../../types/legacy';
+import { currentStageLabel } from '../../utils/matchStage';
+import { keepScoreTogether } from '../../utils/numberFormat';
+
+/** A stored sentence as the screen shows it: formation ids in words, scores kept whole. */
+const readLine = (text: string): string => keepScoreTogether(readFormationText(text));
 
 interface TeamIntroBannerProps {
   intro: string;
@@ -36,7 +42,7 @@ export function TeamIntroBanner({
       } text-slate-200 leading-relaxed break-keep ${className}`}
     >
       <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
-      <p className="min-w-0 flex-1">{intro}</p>
+      <p className="min-w-0 flex-1">{readLine(intro)}</p>
     </div>
   );
 }
@@ -145,7 +151,7 @@ export function TeamStoryTab({
 
       {story.highlights.length === 0 ? (
         <div className="empty-state">
-          {clubName ? `${clubName}의 ` : ''}주요 시즌 기록이 아직 집계되지 않았습니다.
+          {clubName ? `${clubName}의 ` : ''}시즌 장면이 아직 없습니다.
         </div>
       ) : (
         <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-line-strong">
@@ -164,7 +170,7 @@ export function TeamStoryTab({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {item.period && (
                       <span className="hud-chip font-mono">
-                        {item.period}
+                        {currentStageLabel(item.period)}
                       </span>
                     )}
                     <span
@@ -176,15 +182,15 @@ export function TeamStoryTab({
                   </div>
                   {item.metric && (
                     <span className="hud-chip font-mono">
-                      {item.metric}
+                      {readLine(item.metric)}
                     </span>
                   )}
                 </div>
                 <div className="mt-1.5 text-xs sm:text-sm font-extrabold text-white">
-                  {item.title}
+                  {readLine(currentStageLabel(item.title))}
                 </div>
                 <p className="mt-1 text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-                  {item.detail}
+                  {readLine(currentStageLabel(item.detail))}
                 </p>
               </div>
             );

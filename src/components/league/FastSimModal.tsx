@@ -21,7 +21,7 @@ import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { useGame } from '../../store/GameContext';
-import { InfoHelpButton } from '../common/InfoHelpButton';
+import { CoachVariationToggle } from './CoachVariationToggle';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { BigMatchSpotlightInfo } from '../../types/game';
 import type { Club } from '../../types/league';
@@ -101,13 +101,11 @@ function FastSimModalInner({
     simulateOneFastRound,
     simulateToNextTransfer,
     skipToSeasonEnd,
-    setSkipAutoVariation,
   } = useGame();
   const suppressedByModal = activeBlockingModal !== null;
   useBodyScrollLock(!suppressedByModal);
 
   const season = state.season;
-  const autoVariationOn = season?.skipAutoVariation !== false;
 
   const [paused, setPaused] = useState(false);
   // v12.68.0: the whole-season loop runs in one go, so paint a "processing" label first.
@@ -367,6 +365,20 @@ function FastSimModalInner({
     simulateOneFastRound,
   ]);
 
+  // v12.88 Escape stops the skip (same as 중단); once finished it acts like the finish button.
+  // v12.91 this hook has to stay above the early return: a popup hides this window mid-run.
+  useEffect(() => {
+    if (suppressedByModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || instantBusy) return;
+      e.preventDefault();
+      if (isTargetReached && reachedTransferOpen && onPausedForTransfer) onPausedForTransfer();
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [suppressedByModal, instantBusy, isTargetReached, reachedTransferOpen, onPausedForTransfer, onClose]);
+
   if (!season || suppressedByModal) return null;
 
   const { startRound, startRank, targetRound, hasUpcomingTransfer } = sessionSnap;
@@ -459,18 +471,6 @@ function FastSimModalInner({
     onClose();
   };
 
-  // v12.88 Escape stops the skip (same as 중단); once finished it acts like the finish button
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || instantBusy) return;
-      e.preventDefault();
-      if (isTargetReached && reachedTransferOpen && onPausedForTransfer) onPausedForTransfer();
-      else onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [instantBusy, isTargetReached, reachedTransferOpen, onPausedForTransfer, onClose]);
-
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
@@ -479,8 +479,8 @@ function FastSimModalInner({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="modal-title tabular-nums">
               {hasUpcomingTransfer
-                ? `연속 스킵 (이적시장 ${targetRound}R 자동 정지)`
-                : `연속 스킵 (${season.totalRounds}R까지)`}
+                ? `연속 스킵 · 이적시장(${targetRound}R)까지`
+                : `연속 스킵 · ${season.totalRounds}R까지`}
             </h2>
             <span
               className={`hud-chip ${
@@ -492,18 +492,16 @@ function FastSimModalInner({
               }`}
             >
               {hasPendingEvent
-                ? '인터뷰 일시정지'
+                ? '인터뷰로 멈춤'
                 : hasPendingInjury
-                  ? '부상 알림 일시정지'
+                  ? '부상으로 멈춤'
                   : reachedTransferOpen
-                    ? '이적시장 자동 일시정지'
+                    ? '이적시장 열림'
                     : isTargetReached
-                      ? '도달 완료'
-                      : pendingCupNode
-                        ? '컵대회 일시정지'
-                        : paused
-                          ? '일시정지'
-                          : '연속 스킵 중'}
+                      ? '완료'
+                      : pendingCupNode || paused
+                        ? '일시정지'
+                        : '진행 중'}
             </span>
           </div>
 
@@ -514,7 +512,7 @@ function FastSimModalInner({
                   <button
                     type="button"
                     onClick={() => setSpeed('fast')}
-                    className={`min-h-7 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
+                    className={`min-h-9 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
                       speed === 'fast'
                         ? 'bg-hover text-white border-emerald-500/50'
                         : 'border-transparent text-slate-400 hover:text-white'
@@ -525,7 +523,7 @@ function FastSimModalInner({
                   <button
                     type="button"
                     onClick={() => setSpeed('ultra')}
-                    className={`min-h-7 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
+                    className={`min-h-9 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
                       speed === 'ultra'
                         ? 'bg-hover text-white border-emerald-500/50'
                         : 'border-transparent text-slate-400 hover:text-white'
@@ -535,36 +533,12 @@ function FastSimModalInner({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoVariationOn}
-                    onClick={() => setSkipAutoVariation(!autoVariationOn)}
-                    className={`min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 ${
-                      autoVariationOn
-                        ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
-                        : 'border-line bg-canvas text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    코치 변주 {autoVariationOn ? '켬' : '끔'}
-                  </button>
-                  <InfoHelpButton
-                    title="코치 자동 변주"
-                    size="xs"
-                    guideTab="tactics"
-                    items={[
-                      '빠른 진행 · 즉시 결과로 넘기는 경기에서 기본 전술의 노출도가 주의 구간에 들어가면, 수석코치가 그 경기만 가장 덜 읽힌 전술로 바꿔 내보냅니다.',
-                      '전술실에서 다음 경기 전술을 직접 고른 경기는 그대로 둡니다. 직접 보는 경기에는 적용되지 않습니다.',
-                      '끄면 기본 전술을 그대로 반복하므로 상대 감독의 파훼가 쌓입니다.',
-                    ]}
-                  />
-                </div>
+                <CoachVariationToggle />
 
                 <button
                   type="button"
                   onClick={() => setPaused((p) => !p)}
-                  className="btn-ghost min-h-8 px-3 text-xs"
+                  className="btn-ghost min-h-9 px-3 text-xs"
                 >
                   {paused ? (
                     <>
@@ -584,7 +558,7 @@ function FastSimModalInner({
                   onClick={handleInstantComplete}
                   disabled={blockedByPopup || instantBusy}
                   aria-busy={instantBusy}
-                  className="btn-ghost min-h-8 border-emerald-500/40 px-3 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                  className="btn-ghost min-h-9 border-emerald-500/40 px-3 text-xs text-emerald-300 hover:bg-emerald-500/10"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   {instantBusy ? '처리 중…' : '즉시 완료'}
@@ -595,7 +569,7 @@ function FastSimModalInner({
                   type="button"
                   onClick={handleStopHere}
                   disabled={instantBusy}
-                  className="btn-ghost min-h-8 border-rose-500/35 px-3 text-xs text-rose-200 hover:bg-rose-500/10"
+                  className="btn-ghost min-h-9 border-rose-500/35 px-3 text-xs text-rose-200 hover:bg-rose-500/10"
                 >
                   <Square className="w-3 h-3" />
                   중단
@@ -610,7 +584,7 @@ function FastSimModalInner({
           <div className="mx-4 mt-4 shrink-0 rounded-lg border border-amber-400/40 bg-amber-950/25 p-3.5 sm:mx-5 sm:p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/10">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-500/10">
                   <PixelTrophySvg
                     variant={getDomesticCupTrophyVariant(season.leagueId)}
                     size={40}
@@ -618,17 +592,17 @@ function FastSimModalInner({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[11px] font-bold text-amber-300">
-                    🏆 자국 컵대회 토너먼트 도달
+                    컵 경기 차례
                   </div>
                   <p className="mt-0.5 break-keep text-sm font-bold text-white">
                     {season.cup.meta.koreanName} {CUP_STAGE_LABELS[pendingCupStage]} (vs{' '}
                     <span className="text-amber-200">
                       {pendingCupOpponent?.name ?? '상대팀'}
                     </span>
-                    ) 경기가 다가왔습니다. 직접 지휘하시겠습니까?
+                    ) 경기입니다. 직접 지휘할까요?
                   </p>
                   <p className="mt-0.5 break-keep text-[11px] text-slate-400">
-                    단판 토너먼트 경기입니다. 동점 시 연장전 및 승부차기가 진행됩니다.
+                    단판 · 비기면 연장과 승부차기
                   </p>
                 </div>
               </div>
@@ -639,7 +613,7 @@ function FastSimModalInner({
                   className="btn-primary px-4 py-2.5 text-xs"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  프리뷰 후 2D 지휘
+                  직접 지휘
                 </button>
                 <button
                   type="button"
@@ -647,7 +621,7 @@ function FastSimModalInner({
                   className="btn-ghost px-4 py-2.5 text-xs"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
-                  이 경기 스킵하고 계속
+                  스킵하고 계속
                 </button>
               </div>
             </div>
@@ -661,10 +635,10 @@ function FastSimModalInner({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display whitespace-nowrap text-lg font-bold text-white">
-                  ROUND {season.currentRound} / {season.totalRounds}
+                  {season.currentRound}/{season.totalRounds}라운드
                 </span>
                 <span className="text-slate-500">
-                  (목표: {targetRound}R · {doneSteps}/{totalSteps}경기)
+                  {targetRound}R까지 {doneSteps}/{totalSteps}경기
                 </span>
               </div>
               <span className="font-display text-sm font-bold text-emerald-400">
@@ -682,7 +656,7 @@ function FastSimModalInner({
             <div className="grid grid-cols-3 divide-x divide-line border-t border-line pt-3 tabular-nums">
               <div className="flex flex-wrap items-center justify-between gap-x-1 pr-2 sm:pr-3">
                 <div>
-                  <div className="whitespace-nowrap text-[10px] text-slate-500">현재 순위</div>
+                  <div className="whitespace-nowrap text-[10px] text-slate-500">순위</div>
                   <div className="font-display whitespace-nowrap text-base sm:text-xl font-bold text-white">
                     {currentRank}위
                   </div>
@@ -725,7 +699,7 @@ function FastSimModalInner({
               </div>
 
               <div className="pl-2 sm:pl-3">
-                <div className="whitespace-nowrap text-[10px] text-slate-500">구간 전적</div>
+                <div className="whitespace-nowrap text-[10px] text-slate-500">스킵한 경기 전적</div>
                 <div className="font-display whitespace-nowrap text-sm sm:text-xl font-bold leading-6 sm:leading-7 text-white">
                   <span className="text-emerald-300">{runWins}승</span>{' '}
                   <span className="text-slate-300">{runDraws}무</span>{' '}
@@ -741,17 +715,19 @@ function FastSimModalInner({
             <div className="md:col-span-7 rounded-lg border border-line bg-canvas p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="hud-title text-[13px]">
-                  라운드별 경기 결과
+                  경기 결과
                 </span>
                 <span className="text-[11px] text-slate-500 tabular-nums">
-                  {sessionMatches.length}경기 완료
+                  {sessionMatches.length}경기
                 </span>
               </div>
 
               <div className="max-h-64 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
                 {sessionMatches.length === 0 ? (
                   <p className="empty-state">
-                    시뮬레이션 준비 중...
+                    {paused || pendingCupNode || isTargetReached
+                      ? '아직 치른 경기가 없습니다'
+                      : '첫 경기 진행 중...'}
                   </p>
                 ) : (
                   sessionMatches.map((m, idx) => {
@@ -760,12 +736,12 @@ function FastSimModalInner({
                       clubsById[isHome ? m.awayTeamId : m.homeTeamId];
                     const ug = isHome ? m.homeGoals : m.awayGoals;
                     const og = isHome ? m.awayGoals : m.homeGoals;
-                    const resTag = ug > og ? 'W' : ug < og ? 'L' : 'D';
+                    const resTag = ug > og ? '승' : ug < og ? '패' : '무';
                     const resCls =
-                      resTag === 'W'
+                      resTag === '승'
                         ? 'bg-emerald-500 text-slate-950'
-                        : resTag === 'L'
-                          ? 'bg-rose-500 text-white'
+                        : resTag === '패'
+                          ? 'bg-rose-600 text-white'
                           : 'bg-slate-600 text-white';
 
                     return (
@@ -786,8 +762,8 @@ function FastSimModalInner({
                           >
                             {resTag}
                           </span>
-                          <span className="truncate font-semibold text-slate-200">
-                            {isHome ? 'vs' : '@'} {opp?.name ?? '상대'}
+                          <span className="min-w-0 break-keep font-semibold text-slate-200">
+                            {isHome ? '홈' : '원정'} · {opp?.name ?? '상대'}
                           </span>
                         </div>
                         <span className="font-display text-sm font-bold text-white shrink-0">
@@ -803,7 +779,7 @@ function FastSimModalInner({
             {/* Live Top Standings */}
             <div className="md:col-span-5 rounded-lg border border-line bg-canvas p-3.5 space-y-2">
               <div className="hud-title hud-title--gold text-[13px]">
-                실시간 상위권 순위표
+                리그 순위
               </div>
 
               <div className="space-y-1 text-xs tabular-nums">
@@ -825,7 +801,7 @@ function FastSimModalInner({
                         {idx + 1}
                       </span>
                       <span
-                        className="h-2 w-2 rounded-full shrink-0"
+                        className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                         style={{ backgroundColor: row.primaryColor }}
                       />
                       <span className="truncate">{row.teamName}</span>
@@ -853,7 +829,7 @@ function FastSimModalInner({
                           {currentRank}
                         </span>
                         <span
-                          className="h-2 w-2 rounded-full shrink-0"
+                          className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                           style={{ backgroundColor: userRow.primaryColor }}
                         />
                         <span className="truncate">{userRow.teamName}</span>
@@ -883,8 +859,8 @@ function FastSimModalInner({
               className="btn-primary w-full px-5 py-2.5 text-sm sm:w-auto"
             >
               {season.transferMarket.isOpen
-                ? '이적시장 입장 →'
-                : '확인 및 계속 →'}
+                ? '이적시장으로 →'
+                : '계속 →'}
             </button>
           </div>
         )}

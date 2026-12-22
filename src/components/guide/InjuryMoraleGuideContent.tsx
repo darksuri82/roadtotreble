@@ -1,12 +1,29 @@
-import { Flame, MessageSquare, Snowflake } from 'lucide-react';
+import { Flame, Snowflake } from 'lucide-react';
 import { ALL_MANAGER_EVENTS } from '../../data/managerEvents';
+import {
+  FFP_TIER1_LOSS_MORALE_EXTRA,
+  FFP_TIER2_LOSS_MORALE_EXTRA,
+} from '../../engine/budgetEngine';
+import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { SEVERITY_LABELS } from '../../engine/conditionEngine';
-import { FFP_TIER1_LOSS_MORALE_EXTRA, FFP_TIER2_LOSS_MORALE_EXTRA } from '../../engine/budgetEngine';
+import { MOMENT_POPUP_MIN_GAP, MOMENT_POPUP_SEASON_CAP } from '../../engine/managerMomentEngine';
+import { INBOX_ANSWER_WINDOW } from '../../engine/managerPhoneEngine';
+import {
+  STAFF_COACH_LATE_STAMINA_REDUCTION,
+  STAFF_COACH_MORALE_DEFENSE,
+  STAFF_COACH_SUB_OVR_LIFT,
+} from '../../engine/staffCoachEngine';
 import {
   MAX_MATCH_SUBS,
   TACTIC_STAMINA_MULT,
 } from '../../engine/staminaEngine';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
+import { GuideRule, GuideRules } from './GuideRules';
+import { GuideTable } from './GuideTable';
+
+const ffpStage1Summary = CLUB_TIER_ORDER.map(
+  (id) => `${CLUB_TIER_PROFILES[id].label} ${Math.round(CLUB_TIER_PROFILES[id].ffpStage1Ratio * 100)}%`,
+).join(', ');
 
 export function InjuryMoraleGuideContent() {
   const eventCount = ALL_MANAGER_EVENTS.length;
@@ -16,80 +33,69 @@ export function InjuryMoraleGuideContent() {
       {/* 1. One-Glance Effective OVR Formula Banner */}
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="hud-title text-[13px]">
-            1. 실효 OVR 통합 계산 공식 (피치 · 스쿼드 · 상세 카드 실시간 반영)
-          </div>
-          <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-            경기와 같은 공식
-          </span>
+          <div className="hud-title text-[13px]">1. 실효 OVR 계산</div>
+          <span className="text-[11px] text-slate-400">피치와 선수 카드에 보이는 숫자로 경기도 치릅니다</span>
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6 text-center">
           <div className="rounded-md bg-canvas px-2.5 py-2">
-            <div className="text-[10px] font-bold text-slate-400">기본 OVR</div>
-            <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-white">
-              선수 고유 능력치
+            <div className="text-[11px] font-bold text-slate-400">기본 OVR</div>
+            <div className="mt-0.5 text-xs sm:text-sm font-black text-white">
+              선수 능력치
             </div>
-            <div className="mt-0.5 text-[9.5px] text-slate-500">
-              포지션 불일치 -3 ~ -15
+            <div className="mt-0.5 text-[11px] text-slate-500">
+              안 맞는 자리 -3 ~ -15
             </div>
           </div>
 
           <div className="rounded-md bg-emerald-500/8 px-2.5 py-2">
-            <div className="text-[10px] font-bold text-emerald-300">
-              인접 시너지
-            </div>
+            <div className="text-[11px] font-bold text-emerald-300">시너지</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-emerald-300 whitespace-nowrap">
               +0 ~ +3
             </div>
-            <div className="mt-0.5 text-[9.5px] text-emerald-200/75">
-              2 / 4 / 8선 → +1 / +2 / +3
+            <div className="mt-0.5 text-[11px] text-emerald-200/75">
+              <span className="whitespace-nowrap">2 / 4 / 8선 →</span>{' '}
+              <span className="whitespace-nowrap">+1 / +2 / +3</span>
             </div>
           </div>
 
           <div className="rounded-md bg-amber-500/8 px-2.5 py-2">
-            <div className="text-[10px] font-bold text-amber-300">
-              ★ 감독 궁합 (독립)
-            </div>
+            <div className="text-[11px] font-bold text-amber-300">★ 감독 궁합</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-amber-300 whitespace-nowrap">
               +0 ~ +1
             </div>
-            <div className="mt-0.5 text-[9.5px] text-amber-200/75">
+            <div className="mt-0.5 text-[11px] text-amber-200/75">
               시너지 합산 최대 +4
             </div>
           </div>
 
           <div className="rounded-md bg-amber-500/8 px-2.5 py-2">
-            <div className="text-[10px] font-bold text-amber-300">사기 보정</div>
+            <div className="text-[11px] font-bold text-amber-300">사기</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-amber-300 whitespace-nowrap">
               -2 ~ +2
             </div>
-            <div className="mt-0.5 text-[9.5px] text-amber-200/75">
-              팀 ±5 시 전원 ±0.5 추가
+            <div className="mt-0.5 text-[11px] text-amber-200/75">
+              팀 사기 ±5면 ±0.5 더
             </div>
           </div>
 
           <div className="rounded-md bg-rose-500/8 px-2.5 py-2">
-            <div className="text-[10px] font-bold text-rose-300">
-              부상 · 회복기
-            </div>
+            <div className="text-[11px] font-bold text-rose-300">부상 · 회복기</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-rose-300 whitespace-nowrap">
               -1 ~ -4 / 결장
             </div>
-            <div className="mt-0.5 text-[9.5px] text-rose-200/75">
-              경상 강행 · 완치 회복기
+            <div className="mt-0.5 text-[11px] text-rose-200/75">
+              안고 뛸 때, 막 나았을 때
             </div>
           </div>
 
           <div className="rounded-md bg-sky-500/10 px-2.5 py-2">
-            <div className="text-[10px] font-extrabold text-sky-300">
-              → 최종 실효 OVR
-            </div>
+            <div className="text-[11px] font-extrabold text-sky-300">실효 OVR</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-white whitespace-nowrap">
-              50 ~ 99 반영
+              50 ~ 99
             </div>
-            <div className="mt-0.5 text-[9.5px] text-sky-200/80">
-              경기 중 체력(-1.5~-6) 별도
+            <div className="mt-0.5 text-[11px] text-sky-200/80">
+              경기 중 체력은 따로 (-1.5 ~ -6)
             </div>
           </div>
         </div>
@@ -98,387 +104,306 @@ export function InjuryMoraleGuideContent() {
       {/* 2. Injury Tiers & OVR Penalties + Auto Return Rule */}
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="hud-title hud-title--crimson text-[13px]">
-            2. 부상 3등급 체계 · OVR 페널티 &amp; 완치 시 자동 선발 복귀
-          </div>
-          <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+          <div className="hud-title hud-title--crimson text-[13px]">2. 부상 세 등급</div>
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
             <PixelStatusIcon variant="injury" size={12} />
-            GK 부상 확률 0.35배 · 경기당 팀 신규 부상 최대 1명
+            한 경기에 새로 다치는 선수는 팀당 1명까지 · GK 확률은 0.35배
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[11px] tabular-nums break-keep">
-            <thead>
-              <tr className="border-b border-line-strong text-slate-500">
-                <th className="py-2.5 px-3 whitespace-nowrap">부상 등급</th>
-                <th className="py-2.5 px-2.5 text-center whitespace-nowrap">
-                  90분당 확률
-                </th>
-                <th className="py-2.5 px-2.5 text-center whitespace-nowrap">
-                  결장 기간
-                </th>
-                <th className="py-2.5 px-2.5 text-center whitespace-nowrap">
-                  출전 가능 여부
-                </th>
-                <th className="py-2.5 px-3 whitespace-nowrap">
-                  실효 OVR 페널티 &amp; 완치 후 회복기
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              <tr>
-                <td className="py-2.5 px-3 font-extrabold text-amber-300 align-top whitespace-nowrap">
+        <GuideTable
+          label="부상 등급"
+          template="9.5rem 4.5rem 5rem 6rem 1fr"
+          columns={[
+            { label: '부상 등급', phone: 'line', hideLabelOnPhone: true },
+            { label: '90분당 확률' },
+            { label: '결장' },
+            { label: '출전', hideLabelOnPhone: true },
+            { label: 'OVR과 사기', phone: 'line', hideLabelOnPhone: true },
+          ]}
+          rows={[
+            {
+              key: 'minor',
+              cells: [
+                <>
                   <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400 align-middle" aria-hidden="true" />
-                  {SEVERITY_LABELS.minor}
-                  <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
-                    발목 염좌 · 햄스트링 뻐근함 · 타박상
-                  </div>
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono text-slate-300 align-top whitespace-nowrap">
-                  0.13%
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono font-bold text-amber-300 align-top whitespace-nowrap">
-                  1 ~ 3경기
-                </td>
-                <td className="py-2.5 px-2.5 text-center align-top whitespace-nowrap">
-                  <span className="inline-block whitespace-nowrap text-[10px] font-bold text-amber-300">
-                    출전 강행 가능
-                  </span>
-                </td>
-                <td className="py-2.5 px-3 text-slate-300 align-top leading-relaxed">
-                  • 부상 유형별 고정{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -2 ~ -4
-                  </strong>{' '}
-                  적용 (타박상 -2 / 염좌·긴장 -3 / 무릎 통증 -4)
-                  <br />• 강행 출전 시{' '}
-                  <strong className="text-rose-300">4% 확률로 악화</strong>{' '}
-                  (악화 시 30% 중상 격상 · 70% 경상 +2경기 연장 및 페널티 -1 추가, 최대 -4)
-                  <br />• 발생 시 사기 -1 · 완치 후 회복기 없음 · 풀시즌 평균 약 0.7회
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-extrabold text-orange-300 align-top whitespace-nowrap">
+                  <strong className="font-extrabold text-amber-300">{SEVERITY_LABELS.minor}</strong>
+                  <span className="ml-2 text-slate-400 sm:ml-0 sm:block">발목 염좌, 햄스트링 뻐근함, 타박상</span>
+                </>,
+                <span className="font-mono text-slate-300">0.13%</span>,
+                <span className="font-mono font-bold text-amber-300">1~3경기</span>,
+                <strong className="text-amber-300">안고 뛸 수 있음</strong>,
+                <span className="text-slate-300">
+                  안고 뛰면 <strong className="text-rose-400 whitespace-nowrap">OVR -2 ~ -4</strong>(타박상 -2, 염좌 -3, 무릎
+                  통증 -4), 사기 -1. 안고 뛸 때마다 <strong className="text-rose-300">4% 확률로 악화</strong>됩니다. 열에 셋은
+                  중상이 되고, 나머지는 2경기 길어지며 OVR이 1 더 깎입니다(-4까지).
+                </span>,
+              ],
+            },
+            {
+              key: 'moderate',
+              cells: [
+                <>
                   <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-orange-400 align-middle" aria-hidden="true" />
-                  {SEVERITY_LABELS.moderate}
-                  <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
-                    햄스트링 2도 파열 · MCL 손상 · 인대 부분 파열
-                  </div>
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono text-slate-300 align-top whitespace-nowrap">
-                  0.011%
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono font-bold text-orange-300 align-top whitespace-nowrap">
-                  4 ~ 8경기
-                </td>
-                <td className="py-2.5 px-2.5 text-center align-top whitespace-nowrap">
-                  <span className="inline-block whitespace-nowrap text-[10px] font-bold text-rose-300">
-                    출전 절대 불가
-                  </span>
-                </td>
-                <td className="py-2.5 px-3 text-slate-300 align-top leading-relaxed">
-                  • 부상 중 선발 제외 필수 · 발생 시 사기 -2 · 약 16시즌당 1회 드문 변수
-                  <br />• 완치 직후{' '}
-                  <strong className="text-amber-300 whitespace-nowrap">
-                    2경기 회복기
-                  </strong>
-                  : 복귀 1경기차{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -2
-                  </strong>{' '}
-                  → 2경기차{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -1
-                  </strong>
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-extrabold text-rose-400 align-top whitespace-nowrap">
+                  <strong className="font-extrabold text-orange-300">{SEVERITY_LABELS.moderate}</strong>
+                  <span className="ml-2 text-slate-400 sm:ml-0 sm:block">햄스트링 2도 파열, 인대 손상, 어깨 탈구</span>
+                </>,
+                <span className="font-mono text-slate-300">0.011%</span>,
+                <span className="font-mono font-bold text-orange-300">4~8경기</span>,
+                <strong className="text-rose-300">출전 불가</strong>,
+                <span className="text-slate-300">
+                  사기 -2. 나은 뒤 2경기는 몸이 덜 풀려{' '}
+                  <strong className="text-rose-400 whitespace-nowrap">OVR -2 → -1</strong>로 뜁니다. 16시즌에 한 번꼴입니다.
+                </span>,
+              ],
+            },
+            {
+              key: 'severe',
+              cells: [
+                <>
                   <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-rose-500 align-middle" aria-hidden="true" />
-                  {SEVERITY_LABELS.severe}
-                  <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
-                    ACL 파열 · 아킬레스건 · 햄스트링 3도 · 중족골 골절
-                  </div>
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono text-slate-300 align-top whitespace-nowrap">
-                  0.0018%
-                </td>
-                <td className="py-2.5 px-2.5 text-center font-mono font-bold text-rose-400 align-top whitespace-nowrap">
-                  18 ~ 28경기
-                </td>
-                <td className="py-2.5 px-2.5 text-center align-top whitespace-nowrap">
-                  <span className="inline-block whitespace-nowrap text-[10px] font-bold text-rose-300">
-                    출전 절대 불가
-                  </span>
-                </td>
-                <td className="py-2.5 px-3 text-slate-300 align-top leading-relaxed">
-                  • 발생 시 본인 사기 -3 &amp; 팀 라커룸 분위기 -1 · 초희귀 이벤트(약 100시즌당 1회)
-                  <br />• 완치 직후{' '}
-                  <strong className="text-amber-300 whitespace-nowrap">
-                    3경기 회복기
-                  </strong>
-                  : 1경기차{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -3
-                  </strong>{' '}
-                  → 2경기차{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -2
-                  </strong>{' '}
-                  → 3경기차{' '}
-                  <strong className="text-rose-400 whitespace-nowrap">
-                    OVR -1
-                  </strong>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  <strong className="font-extrabold text-rose-400">{SEVERITY_LABELS.severe}</strong>
+                  <span className="ml-2 text-slate-400 sm:ml-0 sm:block">십자인대·아킬레스건 파열, 중족골 골절</span>
+                </>,
+                <span className="font-mono text-slate-300">0.0018%</span>,
+                <span className="font-mono font-bold text-rose-400">18~28경기</span>,
+                <strong className="text-rose-300">출전 불가</strong>,
+                <span className="text-slate-300">
+                  본인 사기 -3, 팀 사기 -1. 나은 뒤 3경기는{' '}
+                  <strong className="text-rose-400 whitespace-nowrap">OVR -3 → -2 → -1</strong>로 뜁니다. 100시즌에 한 번꼴입니다.
+                </span>,
+              ],
+            },
+          ]}
+        />
 
-        {/* Auto Return Rule Box */}
-        <div className="rounded-md bg-emerald-500/8 p-3">
-          <div className="text-[11px] leading-relaxed text-slate-300">
-            <strong className="text-emerald-300">
-              완치 시 원래 선발 슬롯 자동 복귀:
-            </strong>{' '}
-            부상 알림창에서 부상 주전을 벤치로 내리고 대체 선수를 투입하면 원래 선발 슬롯이 자동 기록되며, 잔여 결장이{' '}
-            <code className="text-emerald-300 font-bold whitespace-nowrap">
-              0경기
-            </code>
-            가 되는 즉시{' '}
-            <strong className="text-white">원래 선발 자리로 자동 복귀</strong>
-            합니다.
-          </div>
-        </div>
+        <p className="text-[11px] text-slate-300">
+          <strong className="text-emerald-300">자동 복귀:</strong> 부상 알림 창에서 다친 주전을 벤치로 내리고 대체 선수를 넣으면,
+          나은 뒤 원래 자리로 돌아옵니다.
+        </p>
+        <p className="text-[11px] text-slate-300">
+          <strong className="text-amber-300">결장 대체:</strong> 못 뛰는 선수를 선발에 두면 그 경기만 벤치 선수가 대신 나섭니다.
+          골키퍼 자리는 골키퍼만 메우고, 메울 선수가 없으면 다친 채로 뜁니다.
+        </p>
       </div>
 
-      {/* 3. In-Match Stamina & Substitutions (staminaEngine.ts 100% synced) */}
+      {/* 3. In-Match Stamina & Substitutions */}
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="hud-title text-[13px]">
-            3. 경기 중 실시간 체력(STA) · 전술 소모 배율 &amp; 교체 규칙
-          </div>
+          <div className="hud-title text-[13px]">3. 경기 중 체력과 교체</div>
           <span className="hud-chip">
-            경기당 최대 {MAX_MATCH_SUBS}명 교체 · 교체 아웃 재투입 불가
+            경기당 최대 {MAX_MATCH_SUBS}명 · 나간 선수는 다시 못 들어옴
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 text-center tabular-nums">
           <div className="rounded-md bg-emerald-500/8 p-2">
-            <div className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
-              체력 70% 이상
-            </div>
-            <div className="font-mono text-sm font-black text-emerald-300 mt-0.5 whitespace-nowrap">
-              0 OVR
-            </div>
-            <div className="text-[9.5px] text-slate-500">정상 컨디션</div>
+            <div className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">체력 70% 이상</div>
+            <div className="font-mono text-sm font-black text-emerald-300 mt-0.5 whitespace-nowrap">0 OVR</div>
+            <div className="text-[11px] text-slate-500">정상</div>
           </div>
           <div className="rounded-md bg-yellow-500/8 p-2">
-            <div className="text-[10px] font-bold text-yellow-300 whitespace-nowrap">
-              체력 55 ~ 69%
-            </div>
-            <div className="font-mono text-sm font-black text-yellow-200 mt-0.5 whitespace-nowrap">
-              -1.5 OVR
-            </div>
-            <div className="text-[9.5px] text-slate-500">소폭 피로</div>
+            <div className="text-[11px] font-bold text-yellow-300 whitespace-nowrap">체력 55 ~ 69%</div>
+            <div className="font-mono text-sm font-black text-yellow-200 mt-0.5 whitespace-nowrap">-1.5 OVR</div>
+            <div className="text-[11px] text-slate-500">조금 지침</div>
           </div>
           <div className="rounded-md bg-orange-500/8 p-2">
-            <div className="text-[10px] font-bold text-orange-300 whitespace-nowrap">
-              체력 40 ~ 54%
-            </div>
-            <div className="font-mono text-sm font-black text-orange-300 mt-0.5 whitespace-nowrap">
-              -3.5 OVR
-            </div>
-            <div className="text-[9.5px] text-slate-500">피로 누적</div>
+            <div className="text-[11px] font-bold text-orange-300 whitespace-nowrap">체력 40 ~ 54%</div>
+            <div className="font-mono text-sm font-black text-orange-300 mt-0.5 whitespace-nowrap">-3.5 OVR</div>
+            <div className="text-[11px] text-slate-500">많이 지침</div>
           </div>
           <div className="rounded-md bg-rose-500/8 p-2">
-            <div className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
-              체력 40% 미만
-            </div>
-            <div className="font-mono text-sm font-black text-rose-300 mt-0.5 whitespace-nowrap">
-              -6.0 OVR
-            </div>
-            <div className="text-[9.5px] text-slate-500">방전 (교체 권장)</div>
+            <div className="text-[11px] font-bold text-rose-300 whitespace-nowrap">체력 40% 미만</div>
+            <div className="font-mono text-sm font-black text-rose-300 mt-0.5 whitespace-nowrap">-6.0 OVR</div>
+            <div className="text-[11px] text-slate-500">방전, 바꿔 주세요</div>
           </div>
         </div>
 
-        <ul className="space-y-1 text-[11px] text-slate-300">
-          <li>
-            • <strong className="text-slate-100">전술별 체력 소모 배율:</strong>{' '}
-            게겐프레싱 <strong className="text-orange-300">{TACTIC_STAMINA_MULT.gegenpressing.toFixed(2)}배</strong> (게겐프레싱 전도사 감독 시 1.15배로 완화) · 측면 공략{' '}
-            <strong className="text-slate-200">{TACTIC_STAMINA_MULT.wingplay.toFixed(2)}배</strong> · 점유율/밸런스{' '}
-            <strong className="text-slate-200">{TACTIC_STAMINA_MULT.balanced.toFixed(2)}배</strong> · 선수비 후역습{' '}
-            <strong className="text-emerald-300">{TACTIC_STAMINA_MULT.counter.toFixed(2)}배</strong>
-          </li>
-          <li>
-            • <strong className="text-emerald-300">후반 신선 조커 효과:</strong>{' '}
-            45&apos; 이후 투입되어 체력 80% 이상을 유지하는 필드 교체 선수는 기본{' '}
-            <strong className="text-white">+1.4 OVR</strong> (교체 카드의 귀재 감독 시{' '}
-            <strong className="text-amber-300">+3.0 OVR</strong>) 및 팀 xG 보너스를 얻습니다.
-          </li>
-          <li>
-            • <strong className="text-slate-100">고속 스킵 자동 교체:</strong>{' '}
-            빠른 진행 시에도 60&apos;~82&apos; 사이 피로도가 높은 필드 주전을 포지션 적합 벤치 선수로 3~5명 자동 교체합니다.
-          </li>
-        </ul>
+        <div>
+          <div className="mb-1 text-[11px] font-bold text-slate-400">전술마다 다른 체력 소모</div>
+          <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] tabular-nums">
+            {(
+              [
+                ['압박', TACTIC_STAMINA_MULT.gegenpressing, 'text-orange-300'],
+                ['측면', TACTIC_STAMINA_MULT.wingplay, 'text-white'],
+                ['점유율·밸런스', TACTIC_STAMINA_MULT.balanced, 'text-white'],
+                ['역습', TACTIC_STAMINA_MULT.counter, 'text-emerald-300'],
+              ] as [string, number, string][]
+            ).map(([name, mult, tone]) => (
+              <div key={name} className="rounded-md bg-canvas px-1 py-1.5">
+                <div className="text-slate-400 break-keep">{name}</div>
+                <div className={`font-mono font-black ${tone}`}>{mult.toFixed(2)}배</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <GuideRules>
+          <GuideRule name="게겐프레싱 전도사">
+            이 감독 특성이 있으면 압박의 체력 소모가 1.15배로 줄어듭니다.
+          </GuideRule>
+          <GuideRule name="후반 교체 선수">
+            후반에 들어간 필드 선수는 체력이 80% 이상인 동안{' '}
+            <strong className="text-white">OVR +1.4</strong>이고 팀 xG도 조금 오릅니다. 교체 카드의 귀재 감독이면{' '}
+            <strong className="text-amber-300">+3.0</strong>입니다.
+          </GuideRule>
+          <GuideRule name="경기 스킵">
+            건너뛴 경기에서도 61분부터 81분 사이에 지친 선수를 자리에 맞는 벤치 선수로 바꿉니다.
+          </GuideRule>
+        </GuideRules>
       </div>
 
       {/* 4. Morale 5 Tiers & OVR Modifiers */}
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="hud-title hud-title--gold text-[13px]">
-            4. 개인 사기 5단계 &amp; 라커룸 분위기 실효 능력치 보정
-          </div>
-          <div className="flex items-center gap-2 text-[10px] text-slate-400">
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <PixelStatusIcon variant="morale_high" size={11} /> 최상(+5)
-            </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <PixelStatusIcon variant="morale_low" size={11} /> 최악(-5)
-            </span>
-          </div>
-        </div>
+        <div className="hud-title hud-title--gold text-[13px]">4. 선수 사기와 팀 사기</div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
           <div className="rounded-md bg-amber-500/8 p-2.5">
             <div className="flex items-center justify-between gap-1 font-extrabold text-amber-300">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Flame className="h-3.5 w-3.5 shrink-0" /> 최상 (+5)
+                <Flame className="h-3.5 w-3.5 shrink-0" /> 최고조 (+5)
               </span>
-              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">
-                +2 OVR
-              </span>
+              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">+2 OVR</span>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              피치 불꽃 아이콘 · 고위험 인터뷰 대성공 시 도달 · 전 스탯 +2
-            </p>
+            <p className="mt-1 text-[11px] text-slate-400">확률이 붙은 답변이 통했을 때. 피치에 불꽃이 붙습니다.</p>
           </div>
 
           <div className="rounded-md bg-emerald-500/8 p-2.5">
             <div className="flex items-center justify-between gap-1 font-extrabold text-emerald-300">
               <span className="whitespace-nowrap">상승 (+3~+4)</span>
-              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">
-                +1 OVR
-              </span>
+              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">+1 OVR</span>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              기자회견·연설 성공 또는 압도적 흐름 중첩 시 실효 OVR +1
-            </p>
+            <p className="mt-1 text-[11px] text-slate-400">회견과 면담이 잘 풀렸거나, 대승에서 해트트릭을 했을 때.</p>
           </div>
 
           <div className="rounded-md bg-canvas p-2.5">
             <div className="flex items-center justify-between gap-1 font-bold text-slate-300">
               <span className="whitespace-nowrap">보통 (-2~+2)</span>
-              <span className="font-mono text-xs sm:text-sm text-slate-400 whitespace-nowrap">
-                0 OVR
-              </span>
+              <span className="font-mono text-xs sm:text-sm text-slate-400 whitespace-nowrap">0 OVR</span>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              일반 경기 승패 구간 · 능력치 증감 없음
-            </p>
+            <p className="mt-1 text-[11px] text-slate-400">이기고 지는 평소 경기는 이 안에서 움직입니다.</p>
           </div>
 
           <div className="rounded-md bg-sky-500/8 p-2.5">
             <div className="flex items-center justify-between gap-1 font-extrabold text-sky-300">
               <span className="whitespace-nowrap">저조 (-3~-4)</span>
-              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">
-                -1 OVR
-              </span>
+              <span className="font-mono text-xs sm:text-sm whitespace-nowrap">-1 OVR</span>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              인터뷰 역풍·장기 연패·부상 충격 시 실효 OVR -1
-            </p>
+            <p className="mt-1 text-[11px] text-slate-400">답변이 어긋났거나 연패, 큰 부상을 겪었을 때.</p>
           </div>
 
           <div className="rounded-md bg-sky-500/12 p-2.5">
             <div className="flex items-center justify-between gap-1 font-extrabold text-sky-200">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Snowflake className="h-3.5 w-3.5 text-sky-300 shrink-0" /> 최악
-                (-5)
+                <Snowflake className="h-3.5 w-3.5 text-sky-300 shrink-0" /> 바닥 (-5)
               </span>
-              <span className="font-mono text-xs sm:text-sm text-sky-300 whitespace-nowrap">
-                -2 OVR
-              </span>
+              <span className="font-mono text-xs sm:text-sm text-sky-300 whitespace-nowrap">-2 OVR</span>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              피치 얼음 아이콘 · 치명적 역풍·연속 악재 시 전 스탯 -2
-            </p>
+            <p className="mt-1 text-[11px] text-slate-400">나쁜 일이 겹쳤을 때. 피치에 얼음이 낍니다.</p>
           </div>
         </div>
 
-        <div className="text-[11px] text-slate-400">
-          • <strong className="text-slate-200">팀 라커룸 분위기 (-5 ~ +5):</strong>{' '}
-          팀 분위기가 <strong className="text-emerald-300">+5</strong>에 도달하면
-          출전 전원 <strong className="text-emerald-300">+0.5 OVR</strong>,{' '}
-          <strong className="text-rose-300">-5</strong>에 도달하면 전원{' '}
-          <strong className="text-rose-300">-0.5 OVR</strong>이 추가 반영됩니다.
-        </div>
+        <p className="text-[11px] text-slate-300">
+          <strong className="text-slate-100">팀 사기</strong>는 따로 움직입니다.{' '}
+          <strong className="text-emerald-300">+5</strong>면 출전 선수 모두{' '}
+          <strong className="text-emerald-300">OVR +0.5</strong>, <strong className="text-rose-300">-5</strong>면{' '}
+          <strong className="text-rose-300">-0.5</strong>입니다.
+        </p>
       </div>
 
-      {/* 5. Morale Triggers & Press Conference / Locker Room Events */}
-      <div className="grid grid-cols-1 gap-x-5 gap-y-3.5 border-t border-line pt-3.5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <div className="hud-title text-[13px]">
-            5. 경기 사기 변동 &amp; 자연 냉각 규칙
+      {/* 5. Morale after a match */}
+      <div className="border-t border-line pt-3.5 space-y-2.5">
+        <div className="hud-title text-[13px]">5. 경기 뒤 사기 변화</div>
+        <div className="grid grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2 text-[11px]">
+          <div>
+            <div className="font-extrabold text-emerald-300">오르는 경우 (+1)</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+              <li>본인: MOM, 해트트릭, 평점 9.2 이상</li>
+              <li>뛴 선수 모두: 5연승부터, 또는 세 골 차 이상 승리</li>
+              <li>사기가 0보다 낮은 선수: 골이나 도움 하나</li>
+            </ul>
           </div>
-          <ul className="space-y-1.5 text-[11px] text-slate-300">
-            <li>
-              • <strong className="text-slate-100">안정 구간 유지:</strong> 일반
-              승리·1골·1도움만으로는 <code className="text-slate-200">-2 ~ +2</code>{' '}
-              구간을 넘지 않습니다. (음수 사기 해빙에는 기여)
-            </li>
-            <li>
-              • <strong className="text-amber-300">상승·하락 트리거:</strong>{' '}
-              MOM·해트트릭·평점 9.2+ (+1), 5연승+ 또는 3골차+ 승리 (+1), 8연승+·4골차+·빅매치
-              3골차+ 대승(집단 폭발 +1). 반대로 3연패+·3골차+ 대패·빅매치 2골차+
-              패배·평점 5.2 이하(-1), 건강한 주전급 4경기 연속 벤치 결장(-1, 이후 3경기마다 -1).
-            </li>
-            <li>
-              • <strong className="text-amber-200">자연 냉각:</strong>{' '}
-              <code>+5 🔥</code>는 다음 경기 개인 맹활약이 없으면 <code>+4</code>로,{' '}
-              <code>+3/+4</code> 역시 맹활약·집단 폭발이 없으면 1씩 안정 구간으로
-              복귀합니다.
-            </li>
-            <li>
-              • <strong className="text-sky-300">FFP 2단계 &amp; 수석 코치 연동:</strong>{' '}
-              FFP 1단계는 패배 사기 하락폭이 {FFP_TIER1_LOSS_MORALE_EXTRA}단계, 2단계(드래프트 예산 15% 초과)는 {FFP_TIER2_LOSS_MORALE_EXTRA}단계 커지며,{' '}
-              <strong className="text-amber-300">라커룸·케미 코치</strong>는 패배 사기 하락 1단계 방어,{' '}
-              <strong className="text-pink-300">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
-            </li>
-          </ul>
+          <div>
+            <div className="font-extrabold text-rose-300">내려가는 경우 (-1)</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+              <li>본인: 평점 5.2 이하</li>
+              <li>팀 전체: 3연패부터, 세 골 차 이상 패배, 빅매치 두 골 차 패배</li>
+              <li>주전급인데 4경기 연속 벤치 (그 뒤로 3경기마다 또)</li>
+            </ul>
+          </div>
+        </div>
+        <GuideRules>
+          <GuideRule name="평소 경기의 한계">
+            경기 결과만으로는 +2까지 오릅니다. +3은 대승에서 활약했을 때, 그 위는 회견과 면담으로만 갑니다.
+          </GuideRule>
+          <GuideRule name="식는 속도">
+            +3 이상은 다음 경기에 활약이 없으면 1씩 내려옵니다. -3 이하는 이긴 경기에 뛰면 1씩 풀립니다.
+          </GuideRule>
+          <GuideRule name="FFP와 패배">
+            FFP 1단계면 질 때 사기가 {FFP_TIER1_LOSS_MORALE_EXTRA}단계, 2단계면 {FFP_TIER2_LOSS_MORALE_EXTRA}단계 더 떨어집니다.
+            1단계로 봐주는 폭은 {ffpStage1Summary}이고, 그보다 더 쓰면 2단계입니다.
+          </GuideRule>
+          <GuideRule name="수석코치">
+            라커룸·케미 코치는 패배로 떨어지는 사기를 {STAFF_COACH_MORALE_DEFENSE}단계 막습니다. 슈퍼서브·피지컬 코치는 65분 뒤
+            체력 소모를 {Math.round(STAFF_COACH_LATE_STAMINA_REDUCTION * 100)}% 줄이고 교체 선수 OVR을 +{STAFF_COACH_SUB_OVR_LIFT.toFixed(1)} 올립니다.
+          </GuideRule>
+        </GuideRules>
+      </div>
+
+      {/* 6. Press Conference / Locker Room Events */}
+      <div className="border-t border-line pt-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="hud-title hud-title--crimson text-[13px]">6. 기자회견과 라커룸 면담</div>
+          <span className="text-[11px] text-slate-400 tabular-nums">질문 {eventCount}가지</span>
         </div>
 
-        <div className="space-y-2 border-t border-line pt-3.5 sm:border-t-0 sm:pt-0">
-          <div className="hud-title hud-title--crimson text-[13px]">
-            6. 기자회견 · 라커룸 연설 ({eventCount}종) 리스크-리턴
-          </div>
-          <ul className="space-y-1.5 text-[11px] text-slate-300">
-            <li>
-              • <strong className="text-rose-300">🔥 고위험:</strong> 도발·공개
-              질책·초강수 공약. 성공 시 사기{' '}
-              <strong className="text-emerald-300">+3 ~ +4</strong> 폭등(즉시{' '}
-              <code>+5 🔥</code> OVR +2 도달 가능), 실패 시{' '}
-              <strong className="text-rose-400">-2 ~ -3</strong> 역풍.
-            </li>
-            <li>
-              • <strong className="text-amber-300">⚡ 승부수:</strong> 성공 시{' '}
-              <strong className="text-emerald-300">+2</strong>(OVR +1 도달 가능),
-              실패 시 <strong className="text-rose-400">-1 ~ -2</strong>.
-            </li>
-            <li>
-              • <strong className="text-slate-200">🛡️ 안정:</strong> 역풍 위험
-              0%. 소폭 상승(+1) 및 침체·빙결 선수 안정 회복.
-            </li>
-            <li className="flex items-start gap-1.5 pt-0.5">
-              <MessageSquare className="h-3.5 w-3.5 text-sky-400 shrink-0 mt-0.5" />
-              <span>
-                싱글플레이는 최소 2경기 쿨다운(2경기 30% · 3경기 65% · 4경기+ 100%)으로,
-                멀티 리그는 8라운드 쿨다운 · 시즌 최대 4회로 등장합니다.
-              </span>
-            </li>
-          </ul>
-        </div>
+        <GuideTable
+          label="답변의 결과"
+          template="9rem 5rem 5rem 1fr"
+          columns={[
+            { label: '답변', phone: 'line', hideLabelOnPhone: true },
+            { label: '통하면' },
+            { label: '어긋나면' },
+            { label: '한계' },
+          ]}
+          rows={[
+            {
+              key: 'safe',
+              cells: [
+                <strong className="text-slate-200">안정</strong>,
+                <span className="font-mono text-emerald-300">+1</span>,
+                <span className="text-slate-500">없음</span>,
+                <span className="text-slate-300">팀 +2, 선수 한 명 +3</span>,
+              ],
+            },
+            {
+              key: 'risky',
+              cells: [
+                <strong className="text-rose-300">성공 확률이 붙은 답변</strong>,
+                <span className="font-mono text-emerald-300">+3 ~ +5</span>,
+                <span className="font-mono text-rose-300">-2 ~ -3</span>,
+                <span className="text-slate-300">+5</span>,
+              ],
+            },
+          ]}
+        />
+
+        <GuideRules>
+          <GuideRule name="한계">
+            사기가 이미 한계보다 높으면 더 오르지 않습니다. 결과에는 실제로 바뀐 만큼만 나옵니다.
+          </GuideRule>
+          <GuideRule name="싱글플레이">
+            연패나 대패, 녹아웃 전날, 막판 순위 싸움, 이변처럼 할 말이 있는 경기 뒤에만 창이 뜹니다. 한 시즌에 많아야{' '}
+            {MOMENT_POPUP_SEASON_CAP}번이고 창 사이는 적어도 {MOMENT_POPUP_MIN_GAP}경기입니다.
+          </GuideRule>
+          <GuideRule name="핸드폰 문자">
+            덜 급한 질문은 핸드폰으로 옵니다. 지난 경기나 다음 경기를 두고 물으면 다음 경기 전까지, 나머지는{' '}
+            {INBOX_ANSWER_WINDOW}경기 안에 답하면 됩니다. 답하지 않아도 불이익은 없습니다.
+          </GuideRule>
+          <GuideRule name="멀티 리그">
+            친구들이 같은 라운드에 함께 답합니다. 8라운드 이상 간격을 두고 한 시즌에 최대 4번입니다.
+          </GuideRule>
+        </GuideRules>
       </div>
     </div>
   );

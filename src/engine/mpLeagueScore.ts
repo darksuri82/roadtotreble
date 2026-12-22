@@ -252,6 +252,7 @@ export function computeMpHumanSeasonScore(params: {
     chemistry: chem.total,
     avgSynergyOvrBonus,
     managerSynergyCount,
+    managerTraitId: human.managerTraitId,
     managerRating,
     tacticalFit,
     awards: state.awards,

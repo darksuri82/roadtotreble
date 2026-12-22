@@ -198,7 +198,9 @@ describe('v12.76 broadcast pace, touch and fullscreen', () => {
 
   it('taps land where the finger is: no spill, no click-through, no jump', () => {
     expect(infoHelpSrc).toContain('swallowNextClick');
-    expect(pitchBoardSrc).toContain('sm:hidden h-[46px]" aria-hidden');
+    // v12.91 the touch detail bar takes the legend's own 46px, so no empty strip waits over the pitch
+    expect(pitchBoardSrc).toContain('sm:pointer-fine:hidden flex h-[46px]');
+    expect(pitchBoardSrc).toContain('min-h-[46px]');
     const base = indexCss.slice(indexCss.indexOf('@layer base {'), indexCss.indexOf('@layer components {'));
     expect(base).toContain('touch-action: manipulation;');
   });
@@ -240,7 +242,7 @@ describe('v12.76.0 release', () => {
     for (const label of ['자유도', '마지막 수비수', '어깨', '넘어', '패스', '벵거볼', '이니에스타', '슬로모션', '전체화면', 'ESC', '스와이프']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면');
+    expect(systemGuideSrc).toContain('두 명까지 골문 쪽으로 쫓아옵니다');
     for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
   });
 });

@@ -174,6 +174,12 @@ export function reputationMoneyFactor(reputation: number): number {
   return 0.6 + (clamp(reputation, 0, 100) / 100) * 0.8;
 }
 
+/** Season-end base sponsor a career of this tier is heading for on day one (it moves with reputation). */
+export function startingSponsorM(tier: ClubTier): number {
+  const p = CLUB_TIER_PROFILES[tier];
+  return Math.round(p.baseSponsorM * reputationMoneyFactor(p.startingReputation));
+}
+
 /**
  * League money for tier careers: a small fixed TV share plus a merit share that rises with every place.
  * (The old table paid €88M for finishing last; careers without a tier still use it.)

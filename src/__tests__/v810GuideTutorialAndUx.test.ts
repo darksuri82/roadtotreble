@@ -105,7 +105,7 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(TEAM_CHEMISTRY_MAX_RAW_BONUS).toBe(2.5);
     expect(TEAM_CHEMISTRY_ORG_BONUS_CAP).toBe(0.8);
     expect(TEAM_CHEMISTRY_SYNERGY_DEDUCT_RATIO).toBe(0.75);
-    expect(systemGuideSrc.includes('팀 케미 (0~100) 구조')).toBe(true);
+    expect(systemGuideSrc.includes('팀 케미 (0~100)')).toBe(true);
     expect(systemGuideSrc.includes('TEAM_CHEMISTRY_LINE_WEIGHTS')).toBe(true);
     expect(DEFAULT_ROULETTE_LEGEND_RATE).toBe(0.025);
     expect(TRANSFER_ROULETTE_LEGEND_RATE).toBe(0.025);

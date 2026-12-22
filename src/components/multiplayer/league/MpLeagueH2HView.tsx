@@ -1,4 +1,4 @@
-import { Check, Eye, FastForward, Loader2, Play, Star } from 'lucide-react';
+import { Check, Eye, FastForward, Loader2, Play, Star, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
 import {
@@ -55,12 +55,14 @@ import { MomNameRating } from '../../common/MomNameRating';
 import type { SlotRef } from '../../common/PitchBoard';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
+import { ScreenSkeleton } from '../../common/Skeletons';
 import { LiveMatchBroadcast } from '../../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../../league/MatchDayTacticsRoom';
 import { MpOpeningOrdersRow } from '../MpOpeningOrdersRow';
 import { useMpLiveSyncLag } from '../useMpLiveSyncLag';
 import { formatManagerTitle } from '../../../utils/managerTitle';
+import { describeServiceError } from '../../../services/serviceErrorText';
 
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 const DEFAULT_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null, focus: null };
@@ -73,6 +75,9 @@ interface MpLeagueH2HViewProps {
   byClub?: Record<string, MpHumanLive>;
   myClubId: string | null;
   ackKeys: string[];
+  onlinePlayerIds?: string[];
+  hostPlayerId?: string;
+  onLeaveRoom?: () => void;
   onSubmitBarrier: (submission: MpTacticSubmission) => Promise<void>;
   onClearBarrier: () => Promise<void>;
   onAck: (key: string) => void;
@@ -144,6 +149,9 @@ function MpLeagueH2HInner({
   byClub,
   myClubId,
   ackKeys,
+  onlinePlayerIds,
+  hostPlayerId,
+  onLeaveRoom,
   onSubmitBarrier,
   onClearBarrier,
   onAck,
@@ -160,6 +168,13 @@ function MpLeagueH2HInner({
     players.find((p) => p.player_id === human?.playerId) ?? null;
   const viewRow = rowOf(viewHuman);
   const oppRow = rowOf(oppHuman);
+  // v12.91 who has dropped out (known only once my own presence has arrived)
+  const myPlayerId = humans.find((h) => h.clubId === myClubId)?.playerId ?? null;
+  const presenceKnown = Boolean(onlinePlayerIds && myPlayerId && onlinePlayerIds.includes(myPlayerId));
+  const isOffline = (id: string | null | undefined) =>
+    Boolean(presenceKnown && id && !onlinePlayerIds?.includes(id));
+  const oppOffline = isOffline(oppHuman?.playerId);
+  const hostOffline = isOffline(hostPlayerId);
   const viewLive = viewHuman ? byClub?.[viewHuman.clubId] : undefined;
   const oppLive = oppHuman ? byClub?.[oppHuman.clubId] : undefined;
   const viewStaffCoachId = viewLive?.staffCoach?.hiredCoachId ?? null;
@@ -288,13 +303,16 @@ function MpLeagueH2HInner({
 
   if (!homeHuman || !awayHuman || !viewHuman || !oppHuman || !current) {
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
-        <div className="text-sm font-bold text-slate-300">맞대결 준비 중</div>
-        <div className="w-44 space-y-1.5" aria-hidden="true">
-          <div className="skeleton-line" />
-          <div className="skeleton-line mx-auto w-2/3" />
+      <div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 pt-4 sm:px-5">
+          <span className="text-xs font-bold text-slate-400">맞대결을 불러오는 중</span>
+          {onLeaveRoom && (
+            <button type="button" onClick={onLeaveRoom} className="btn-ghost min-h-9 px-3 text-xs">
+              로비로 돌아가기
+            </button>
+          )}
         </div>
+        <ScreenSkeleton shape="versus" />
       </div>
     );
   }
@@ -374,7 +392,7 @@ function MpLeagueH2HInner({
       });
     } catch (err) {
       setSubmittingKey(null);
-      setSubmitError(err instanceof Error ? err.message : '전술 전송 실패 · 다시 눌러 주세요');
+      setSubmitError(describeServiceError(err, '전술이 전달되지 않았습니다. 다시 눌러 주세요.'));
     }
   };
 
@@ -433,7 +451,7 @@ function MpLeagueH2HInner({
             </div>
             <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              킥오프 대기
+              {hostOffline ? '방장 연결을 기다리는 중' : '킥오프 대기'}
             </div>
           </div>
         </div>
@@ -500,6 +518,7 @@ function MpLeagueH2HInner({
             isHuman: true,
           }}
           isHome={viewIsHome}
+          neutralVenue={Boolean(spec.isFinal)}
           headerBadge={spec.label}
           headerAccent={spec.ctx === 'league' ? 'league' : spec.ctx === 'cup' ? 'cup' : 'ucl'}
           activeTactic={current.tactic}
@@ -600,7 +619,13 @@ function MpLeagueH2HInner({
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
               )}
               {oppHuman.nickname}:{' '}
-              {oppPreSkip ? '스킵 요청 중' : oppLocked ? '전술 확정' : '전술 수정 중'}
+              {oppPreSkip
+                ? '스킵 요청'
+                : oppLocked
+                  ? '전술 확정'
+                  : oppOffline
+                    ? '연결 끊김 · 곧 저장된 전술로 시작'
+                    : '전술 수정 중'}
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -619,7 +644,7 @@ function MpLeagueH2HInner({
               >
                 <FastForward className="w-3.5 h-3.5" />
                 {myPreSkip
-                  ? '상대 스킵 동의 대기'
+                  ? '상대 동의 대기 중'
                   : oppPreSkip
                     ? '상대 스킵 요청 · 동의'
                     : '스킵 요청'}
@@ -641,7 +666,7 @@ function MpLeagueH2HInner({
                   )}
                   <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-500/10 px-5 py-2.5 text-sm font-bold text-sky-200">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    킥오프 대기
+                    {hostOffline ? '방장 연결을 기다리는 중' : '킥오프 대기'}
                   </div>
                 </>
               ) : (
@@ -732,7 +757,7 @@ function MpLeagueH2HInner({
             {!res ? (
               <div className="empty-state py-8 font-bold">
                 <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
-                경기 결과 산출 중...
+                결과를 불러오는 중
               </div>
             ) : (
               <>
@@ -754,7 +779,7 @@ function MpLeagueH2HInner({
                       )}
                       {!res.extraTime?.penalties && res.extraTime && (
                         <div className="mt-1 text-[10px] font-bold text-sky-300 whitespace-nowrap">
-                          연장 종료 (AET)
+                          연장 종료
                         </div>
                       )}
                       {aggHome !== null && aggAway !== null && (
@@ -771,7 +796,7 @@ function MpLeagueH2HInner({
                 <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
                   <div className="hud-title hud-title--mono text-[11px]">득점 기록</div>
                   {goalEvents.length === 0 ? (
-                    <div className="text-xs text-slate-500">득점 없이 종료되었습니다.</div>
+                    <div className="text-xs text-slate-500">득점 없이 끝났습니다.</div>
                   ) : (
                     <div className="space-y-1">
                       {goalEvents.map((ev, idx) => {
@@ -797,7 +822,7 @@ function MpLeagueH2HInner({
                               {scorerClub}
                             </span>
                             <span className="font-bold text-white">
-                              ⚽ {ev.scorerName ?? '득점'}
+                              {ev.scorerName ?? '득점'}
                             </span>
                             {ev.assistName && (
                               <span className="text-[11px] text-slate-400">
@@ -853,7 +878,7 @@ function MpLeagueH2HInner({
           <div className="modal-footer shrink-0 flex-wrap justify-between">
             <div className="min-w-0 text-[11px] font-bold text-slate-400 break-keep">
               {pendingConfirmNames.length > 0
-                ? `확인 대기: ${pendingConfirmNames.join(', ')}`
+                ? `아직 확인 전: ${pendingConfirmNames.join(', ')}`
                 : '전원 확인 완료'}
             </div>
             {res && !myDoneAcked ? (
@@ -861,15 +886,15 @@ function MpLeagueH2HInner({
                 id="mpl-h2h-result-confirm-btn"
                 type="button"
                 onClick={() => onAck(doneKey)}
-                className="btn-primary gap-1.5 px-5 py-2 text-xs sm:text-sm"
+                className="btn-primary ml-auto gap-1.5 px-5 py-2 text-xs sm:text-sm"
               >
                 <Check className="w-4 h-4" />
                 확인
               </button>
             ) : (
-              <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 py-2 text-xs font-bold text-slate-400">
+              <div className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 py-2 text-xs font-bold text-slate-400">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                {pendingConfirmNames.length > 0 ? '다른 감독 확인 대기 중' : '다음 단계 이동 중'}
+                {pendingConfirmNames.length > 0 ? '다른 감독을 기다리는 중' : '곧 넘어갑니다'}
               </div>
             )}
           </div>
@@ -893,10 +918,14 @@ function MpLeagueH2HInner({
   );
   const waitingLabel = !isParticipant
     ? currentBarrierKey
-      ? '관전 중 · 양 팀 전술 확정 대기'
+      ? '양 팀이 전술을 정하는 중'
       : null
     : submittedCurrent
-      ? `${formatManagerTitle(oppHuman.nickname)} 전술 확정 대기 중...`
+      ? hostOffline
+        ? '방장 연결을 기다리는 중'
+        : oppOffline
+          ? `${formatManagerTitle(oppHuman.nickname)} 연결 끊김 · 곧 쓰던 전술로 이어집니다`
+          : `${formatManagerTitle(oppHuman.nickname)} 전술을 기다리는 중`
       : null;
 
   const mySideKey: 'host' | 'guest' = viewIsHome ? 'host' : 'guest';
@@ -996,7 +1025,7 @@ function MpLeagueH2HInner({
         label,
         atMinute: null,
         // (a reloaded screen cannot tell how far behind the friend's it is)
-        note: syncLag === null && half && !deferred.applies ? '재접속 화면 · 후반 지시 마감' : deferred.note,
+        note: syncLag === null && half && !deferred.applies ? '재접속 · 후반 지시 마감' : deferred.note,
       });
       return;
     }
@@ -1111,7 +1140,7 @@ function MpLeagueH2HInner({
         type="button"
         disabled={mySkip}
         onClick={() => onAck(skipKey)}
-        className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 ${
+        className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 ${
           mySkip
             ? 'border-line bg-canvas text-slate-500'
             : oppSkip
@@ -1120,7 +1149,7 @@ function MpLeagueH2HInner({
         }`}
       >
         <FastForward className="w-3.5 h-3.5" />
-        {mySkip ? '스킵 동의 대기' : oppSkip ? '상대 스킵 요청 · 동의' : '스킵 요청'}
+        {mySkip ? '상대 동의 대기 중' : oppSkip ? '상대 스킵 요청 · 동의' : '스킵 요청'}
       </button>
     ) : (
       <span className="hud-chip min-h-7 border-sky-400/45 px-2.5 text-[11px] text-sky-300">
@@ -1185,7 +1214,20 @@ function MpLeagueH2HInner({
   };
 
   return (
-    <div className="relative">
+    <div className="relative" data-sfx-scope="off">
+      {submitError && (
+        <div className="fixed top-2 left-1/2 z-[96] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1.5 rounded-md border border-rose-500/50 bg-canvas py-1 pl-3.5 pr-1 text-[11px] font-bold text-rose-200 shadow-lg break-keep">
+          {submitError}
+          <button
+            type="button"
+            onClick={() => setSubmitError(null)}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-slate-400 hover:text-white cursor-pointer"
+            aria-label="오류 안내 닫기"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       <LiveMatchBroadcast clubsById={clubsById} override={override} />
     </div>
   );

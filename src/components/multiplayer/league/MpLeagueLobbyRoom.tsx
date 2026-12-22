@@ -72,6 +72,7 @@ export function MpLeagueLobbyRoom({
 
   const isHost = room.host_player_id === playerId;
   const myPlayer = players.find((p) => p.player_id === playerId) ?? null;
+  const hostLeft = !isHost && !players.some((p) => p.player_id === room.host_player_id);
   const league: MpLeagueSettings = normalizeMpLeagueSettings(room.settings.league);
   const pool = room.settings.draftLeaguePool?.length
     ? room.settings.draftLeaguePool
@@ -118,7 +119,15 @@ export function MpLeagueLobbyRoom({
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Clipboard may be blocked; the code is still visible on screen
+      // Fallback copy (a blocked clipboard would otherwise say "copied" with nothing in it)
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
     }
     setCopied(type);
     if (copyTimerRef.current !== null) {
@@ -131,7 +140,7 @@ export function MpLeagueLobbyRoom({
   };
 
   const chipCls = (active: boolean) =>
-    `min-h-8 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+    `min-h-9 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
       active
         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
         : 'border-line bg-raised text-slate-500'
@@ -156,14 +165,18 @@ export function MpLeagueLobbyRoom({
             ) : (
               <WifiOff className="w-3 h-3" />
             )}
-            {connectionStatus === 'connected' ? '실시간' : '연결 중'}
+            {connectionStatus === 'connected'
+              ? '실시간'
+              : connectionStatus === 'reconnecting'
+                ? '다시 연결 중'
+                : '연결 중'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
-            className="min-h-8 btn-ghost px-3 py-1.5 text-xs border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+            className="min-h-9 btn-ghost px-3 py-1.5 text-xs border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
           >
             <Palette className="w-3.5 h-3.5" />
             감독 · 구단 커스텀
@@ -171,7 +184,7 @@ export function MpLeagueLobbyRoom({
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="min-h-8 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
+            className="min-h-9 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             방 나가기
@@ -232,6 +245,12 @@ export function MpLeagueLobbyRoom({
         </div>
       )}
 
+      {hostLeft && (
+        <div className="rounded-lg border border-amber-400/40 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs font-bold text-amber-200 break-keep">
+          방장이 방을 나갔습니다. 다시 들어오기를 기다리거나 방을 나가 새로 만드세요.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {seats.map((player, idx) => {
           const isHostSeat = player?.player_id === room.host_player_id;
@@ -247,7 +266,7 @@ export function MpLeagueLobbyRoom({
               {player ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-11 w-10 items-center justify-center rounded-lg border border-line bg-raised shrink-0">
+                    <div className="flex h-11 w-10 items-center justify-center rounded-lg bg-canvas shrink-0">
                       <PixelManagerAvatar
                         avatar={player.avatar_json}
                         clubPrimaryColor={player.club_profile.primaryColor}
@@ -268,7 +287,7 @@ export function MpLeagueLobbyRoom({
                         <span className="truncate">{player.nickname}</span>
                         {isMe && (
                           <span className="hud-chip shrink-0 border-emerald-500/40 bg-emerald-500/12 text-emerald-300">
-                            나
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -308,7 +327,7 @@ export function MpLeagueLobbyRoom({
         <div className="flex items-center justify-between text-xs">
           <span className="hud-title text-sm">리그 설정</span>
           <span className="text-[10px] font-bold text-slate-400">
-            {isHost ? '방장이 변경 가능' : '방장 설정'}
+            {isHost ? '방장만 변경 가능' : '방장이 정합니다'}
           </span>
         </div>
 
@@ -330,7 +349,7 @@ export function MpLeagueLobbyRoom({
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-slate-400">드래프트 풀</div>
+          <div className="text-[11px] font-bold text-slate-400">선수를 뽑을 리그</div>
           <div className="flex flex-wrap gap-1.5">
             {LEAGUES.map((l) => (
               <button
@@ -351,23 +370,23 @@ export function MpLeagueLobbyRoom({
             type="button"
             disabled={!isHost}
             onClick={() => patchLeague({ uclEnabled: !league.uclEnabled })}
-            className={`min-h-8 rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
+            className={`min-h-9 rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
               league.uclEnabled
                 ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
                 : 'border-line bg-raised text-slate-500'
             } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
           >
-            챔피언스리그: {league.uclEnabled ? 'ON' : 'OFF'}
+            챔피언스리그: {league.uclEnabled ? '켬' : '끔'}
           </button>
-          <div className="flex items-center gap-1 rounded-lg border border-line bg-canvas px-2 py-1">
-            <span className="text-[10px] font-bold text-slate-500">드래프트 턴</span>
+          <div className="flex items-center gap-1 rounded-lg bg-canvas px-2">
+            <span className="text-[11px] font-bold text-slate-400">지명 시간</span>
             {MP_LEAGUE_TURN_SEC_OPTIONS.map((sec) => (
               <button
                 key={sec}
                 type="button"
                 disabled={!isHost}
                 onClick={() => patchLeague({ turnSec: sec })}
-                className={`min-h-8 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                className={`min-h-9 rounded px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                   league.turnSec === sec
                     ? 'bg-emerald-500/20 text-emerald-300'
                     : 'text-slate-500'
@@ -395,9 +414,9 @@ export function MpLeagueLobbyRoom({
               <Play className="w-4 h-4 fill-current" />
             )}
             {players.length < 2
-              ? '친구 입장 대기 중...'
+              ? '친구가 들어오면 시작'
               : !canStart
-                ? '준비 완료 대기 중...'
+                ? '모두 준비하면 시작'
                 : `멀티 리그 시작 (${players.length}명)`}
           </button>
         ) : (

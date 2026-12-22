@@ -4,36 +4,48 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Briefcase,
   Check,
   Coins,
   Crown,
   Eye,
   Flame,
   HelpCircle,
+  House,
   Play,
   ShieldCheck,
   SkipForward,
+  Smartphone,
   X,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ERA_BEST_XI_DREAM_TEAMS } from '../../data/eraBestXiTeams';
 import {
   DRAFT_BUDGET_CAP_M,
   FFP_TIER1_MAX_EXCESS_RATIO,
   LEGEND_FLAT_DRAFT_COST_M,
 } from '../../engine/budgetEngine';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
-import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
+import { MANAGER_TRAITS, PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
+import { DEFAULT_ROULETTE_LEGEND_RATE } from '../../engine/draftEngine';
 import {
   ADAPTATION_HISTORY_WINDOW,
   EXPOSURE_DANGER_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
 import type { ClubTier } from '../../types/clubBusiness';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { josa } from '../../utils/josa';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { openSystemGuide } from './guideNavigation';
+import { formatSignedEuroM } from '../../utils/numberFormat';
+
+const TRAIT_COUNT = Object.keys(MANAGER_TRAITS).length;
+const BUILDER_TRAIT_COUNT = Object.values(MANAGER_TRAITS).filter((t) => t.category === 'builder').length;
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
@@ -69,7 +81,7 @@ interface TutorialStepSpec {
 
 const STEP1_FLOW: Array<{ step: string; title: string; sub: string; tone: string; label: string }> = [
   { step: 'STEP 01', title: '드래프트', sub: `16인 · €${CLUB_TIER_PROFILES.small.draftCapM}~${DRAFT_BUDGET_CAP_M}M`, tone: 'border-emerald-500/50', label: 'text-emerald-300' },
-  { step: 'STEP 02', title: '5대 리그', sub: 'TOP 4 UCL 진출', tone: 'border-sky-400/45', label: 'text-sky-300' },
+  { step: 'STEP 02', title: '5대 리그', sub: '4위까지 UCL 진출', tone: 'border-sky-400/45', label: 'text-sky-300' },
   { step: 'STEP 03', title: '자국 컵', sub: '단판 토너먼트', tone: 'border-rose-400/45', label: 'text-rose-300' },
   { step: 'STEP 04', title: '챔피언스리그', sub: '36팀 리그 페이즈 · 토너먼트', tone: 'border-sky-400/70', label: 'text-sky-300' },
 ];
@@ -88,15 +100,14 @@ function Step1Visual() {
             <div className="mt-0.5 text-[11px] leading-snug text-slate-400 break-keep">{item.sub}</div>
           </li>
         ))}
-        <li className="col-span-2 rounded-md border-2 border-amber-400/70 bg-amber-500/[0.07] px-2 py-2.5 text-center sm:col-span-1">
+        <li className="col-span-2 rounded-md border border-amber-400/70 bg-amber-500/[0.07] px-2 py-2.5 text-center sm:col-span-1">
           <div className="font-mono text-[10px] font-extrabold text-amber-300">★ GOAL</div>
-          <div className="mt-1 text-[13px] font-black leading-tight text-amber-100 break-keep">트레블·왕조</div>
-          <div className="mt-0.5 text-[11px] font-bold leading-snug text-amber-300 break-keep">시즌 1 → 3 왕조</div>
-          <div className="text-[10.5px] leading-snug text-slate-300 break-keep">단일·주간 왕조 랭킹</div>
+          <div className="mt-1 text-[13px] font-black leading-tight text-amber-100 break-keep">트레블</div>
+          <div className="mt-0.5 text-[11px] leading-snug text-amber-200/90 break-keep">세 대회 모두 우승</div>
         </li>
       </ol>
-      <p className="mt-2.5 rounded-full border border-line bg-panel px-3 py-1.5 text-center text-[11px] font-semibold text-slate-400 break-keep">
-        리그 + 컵 + UCL 트레블 → 시즌 1 결산 후 3시즌 왕조(S1~S3) 도전
+      <p className="mt-2.5 text-center text-[11px] font-semibold text-slate-400 break-keep">
+        시즌 1을 마치면 같은 팀으로 시즌 3까지 이어 갑니다
       </p>
     </div>
   );
@@ -118,19 +129,19 @@ function Step2Visual() {
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center justify-between gap-1">
               <span className="hud-chip border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
-                감독 특성 14종
+                감독 특성 {TRAIT_COUNT}종
               </span>
               <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
                 ★ 추천 전술
               </span>
             </div>
-            <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
-              <span className="font-bold text-white">빌드업·전술형 (8종)</span>
+            <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[11px] flex items-center justify-between gap-2">
+              <span className="font-bold text-white">전술형 ({BUILDER_TRAIT_COUNT}종)</span>
               <span className="font-mono text-[10px] font-bold text-sky-300 whitespace-nowrap">목표 {PHILOSOPHY_TARGET_MIN}~{PHILOSOPHY_TARGET_MAX}명</span>
             </div>
-            <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
-              <span className="font-bold text-white">스페셜리스트 (6종)</span>
-              <span className="font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap">상황 특화</span>
+            <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[11px] flex items-center justify-between gap-2">
+              <span className="font-bold text-white">스페셜리스트 ({TRAIT_COUNT - BUILDER_TRAIT_COUNT}종)</span>
+              <span className="font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap">정해진 상황</span>
             </div>
           </div>
         </div>
@@ -138,23 +149,23 @@ function Step2Visual() {
         {/* Synergy Result Card */}
         <div className="sm:col-span-6 rounded-md bg-panel p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-bold text-slate-300">감독 궁합 일치 선수</span>
+            <span className="text-[11px] font-bold text-slate-300">감독과 맞는 선수</span>
             <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-black text-emerald-300 whitespace-nowrap">
               +1 <span className="text-amber-300">★</span>
             </span>
           </div>
-          <div className="rounded-md bg-raised p-2 space-y-1 text-[10.5px]">
+          <div className="rounded-md bg-raised p-2 space-y-1 text-[11px]">
             <div className="flex items-center justify-between">
-              <span className="text-slate-300">개인 감독 궁합</span>
-              <span className="font-mono font-bold text-amber-300">궁합 선수 ★ +1 OVR</span>
+              <span className="text-slate-300">선수 한 명마다</span>
+              <span className="font-bold text-amber-300">★ OVR +1</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-300">철학 게이지 (★ N/목표 인원)</span>
-              <span className="font-mono font-bold text-emerald-300">팀 A/M/D 상승</span>
+              <span className="text-slate-300">목표 인원에 가까울수록</span>
+              <span className="font-bold text-emerald-300">팀 전력 상승</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-300">2D 경기 스타일</span>
-              <span className="font-semibold text-sky-300">빌드업·압박 반영</span>
+              <span className="text-slate-300">2D 경기</span>
+              <span className="font-semibold text-sky-300">감독 색깔대로 움직임</span>
             </div>
           </div>
         </div>
@@ -169,7 +180,7 @@ const TIER_CARD_TONE: Record<ClubTier, string> = {
   big: 'border-line-strong',
 };
 
-/** v12.89: the pick on the first screen, then what a manager does to earn money during the season */
+/** v12.89: the pick on the first screen. v12.91: the manager's phone — a text with its answers, and the club desk */
 function ClubTierVisual() {
   return (
     <div className="rounded-lg border border-line bg-canvas p-3 sm:p-4 space-y-2.5">
@@ -182,7 +193,7 @@ function ClubTierVisual() {
               <div className="mt-0.5 font-display text-base sm:text-lg font-black text-emerald-300">€{p.draftCapM}M</div>
               <div className="text-[10px] text-slate-400 break-keep">{p.boardTargetSummary}</div>
               {p.rankingEligible && (
-                <span className="mt-1 inline-block rounded border border-amber-400/50 bg-amber-500/12 px-1 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                <span className="mt-1 inline-block rounded border border-amber-400/50 bg-amber-500/12 px-1 py-px text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
                   글로벌 랭킹
                 </span>
               )}
@@ -190,29 +201,46 @@ function ClubTierVisual() {
           );
         })}
       </div>
-      <div className="rounded-md border border-line bg-panel p-2.5">
+      <div className="rounded-md bg-panel p-2.5" aria-hidden="true">
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span className="inline-flex items-center gap-1.5 font-extrabold text-white">
-            <Briefcase className="h-3.5 w-3.5 text-emerald-300" />
-            구단 업무
+            <Smartphone className="h-3.5 w-3.5 text-slate-300" />
+            감독 핸드폰
           </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400">
-            남은 행동
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          </span>
+          <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-black leading-4 text-white">1</span>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[10px]">
-          {[
-            ['선급금형', '바로 입금', 'text-emerald-300'],
-            ['절충형', '선급금 + 보너스', 'text-sky-300'],
-            ['성과형', '큰 보너스 · 위약금', 'text-amber-300'],
-          ].map(([name, note, tone]) => (
-            <div key={name} className="rounded-md bg-raised px-1 py-1.5">
-              <div className={`font-extrabold ${tone}`}>{name}</div>
-              <div className="text-slate-400 break-keep">{note}</div>
+        <div className="mt-2 grid grid-cols-3 border-b border-line text-center text-[11px]">
+          <span className="border-b-2 border-emerald-500 pb-1 font-extrabold text-white">메시지</span>
+          <span className="pb-1 font-semibold text-slate-400">구단 업무</span>
+          <span className="pb-1 font-semibold text-slate-400">구단 현황</span>
+        </div>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="space-y-1.5 text-[11px]">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-bold text-slate-200">주장</span>
+              <span className="text-slate-500">다음 경기 전까지 답장</span>
             </div>
-          ))}
+            <p className="rounded-lg rounded-tl-sm bg-raised px-2.5 py-1.5 text-slate-200 break-keep">
+              4연승 하더니 훈련 시작이 3분씩 늦어집니다. 인사하고 장난치느라요. 사실 저도 그랬습니다.
+            </p>
+            <div className="flex justify-between gap-2 rounded-md border border-line-strong px-2.5 py-1.5 text-slate-200">
+              <span className="font-bold">다시 0-0부터</span>
+              <span className="text-slate-400">방심 경계</span>
+            </div>
+          </div>
+          <div className="space-y-1 text-[11px]">
+            <div className="font-bold text-slate-200">구단 업무</div>
+            {[
+              ['스폰서', '선급금 · 보너스 협상'],
+              ['친선', '경기 수입, 선발은 피로'],
+              ['유스', '스카우트하고 팔기'],
+            ].map(([name, note]) => (
+              <div key={name} className="flex items-baseline justify-between gap-2 rounded bg-raised px-2.5 py-1.5">
+                <span className="font-bold text-emerald-300">{name}</span>
+                <span className="text-slate-400">{note}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -220,13 +248,15 @@ function ClubTierVisual() {
 }
 
 function Step3Visual() {
-  const tier2CapM = Math.floor(
+  const tier2CapM = Math.round(
     DRAFT_BUDGET_CAP_M * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
   );
   const sampleBaseM = 620;
   const sampleProjectedM = sampleBaseM + LEGEND_FLAT_DRAFT_COST_M;
   const sampleLeftTier1M = Math.max(0, DRAFT_BUDGET_CAP_M - sampleProjectedM);
   const sampleLeftTier2M = Math.max(0, tier2CapM - sampleProjectedM);
+  // same track scale as the real draft bar, so the marks line up with the numbers
+  const trackPct = (m: number) => `${((m / (DRAFT_BUDGET_CAP_M * 1.28)) * 100).toFixed(1)}%`;
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
       {/* Real-Styled In-Game Draft Budget Slider Preview */}
@@ -239,7 +269,7 @@ function Step3Visual() {
               €{sampleBaseM}M <span className="text-slate-400 font-bold">/ €{DRAFT_BUDGET_CAP_M}M</span>
             </span>
             <span className="rounded border border-sky-400/45 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
-              프리뷰 클래식 +€{LEGEND_FLAT_DRAFT_COST_M}M → €{sampleProjectedM}M
+              미리 본 클래식 {formatSignedEuroM(LEGEND_FLAT_DRAFT_COST_M)} → €{sampleProjectedM}M
             </span>
           </div>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
@@ -251,33 +281,33 @@ function Step3Visual() {
         <div className="relative h-2.5 w-full rounded-full bg-canvas border border-line overflow-hidden">
           <div
             className="absolute inset-y-0 left-0 bg-emerald-500"
-            style={{ width: '61%' }}
+            style={{ width: trackPct(sampleBaseM) }}
           />
           <div
             className="absolute inset-y-0 bg-sky-400"
-            style={{ left: '61%', width: '11%' }}
+            style={{ left: trackPct(sampleBaseM), width: trackPct(LEGEND_FLAT_DRAFT_COST_M) }}
           />
           <div
             className="absolute inset-y-0 w-0.5 bg-amber-300"
-            style={{ left: '78%' }}
+            style={{ left: trackPct(DRAFT_BUDGET_CAP_M) }}
           />
           <div
             className="absolute inset-y-0 w-0.5 bg-rose-400"
-            style={{ left: '90%' }}
+            style={{ left: trackPct(tier2CapM) }}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 font-bold text-amber-200 whitespace-nowrap">
-              1차 경계(€{DRAFT_BUDGET_CAP_M}M): €{sampleLeftTier1M}M 남음
+              예산(€{DRAFT_BUDGET_CAP_M}M)까지 €{sampleLeftTier1M}M
             </span>
             <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
-              2차 경계(€{tier2CapM}M): €{sampleLeftTier2M}M 남음
+              FFP 2단계(€{tier2CapM}M)까지 €{sampleLeftTier2M}M
             </span>
           </div>
           <span className="inline-flex items-center gap-1 font-bold text-amber-300 whitespace-nowrap">
             <Crown className="w-3 h-3" />
-            시대별 클래식 전원 €{LEGEND_FLAT_DRAFT_COST_M}M 균일가
+            클래식(시대별 스타)은 €{LEGEND_FLAT_DRAFT_COST_M}M
           </span>
         </div>
       </div>
@@ -289,7 +319,7 @@ function Step3Visual() {
             <span className="inline-flex items-center gap-1">
               3구단 룰렛
             </span>
-            <span className="text-amber-300">👑 2.5%</span>
+            <span className="text-amber-300">클래식 {DEFAULT_ROULETTE_LEGEND_RATE * 100}%</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-md bg-raised py-1.5 px-1">
@@ -300,7 +330,7 @@ function Step3Visual() {
               <div className="text-[10px] font-extrabold text-white">구단 B</div>
               <div className="text-[10px] text-emerald-300">후보 3명</div>
             </div>
-            <div className="rounded-md border border-amber-400/60 bg-amber-950/30 py-1.5 px-1">
+            <div className="rounded-md border border-amber-400/50 bg-amber-500/8 py-1.5 px-1">
               <div className="text-[10px] font-black text-amber-300">CLASSIC</div>
               <div className="text-[10px] text-amber-200/90">€{LEGEND_FLAT_DRAFT_COST_M}M</div>
             </div>
@@ -308,7 +338,7 @@ function Step3Visual() {
         </div>
         <div className="sm:col-span-7 rounded-md bg-panel p-2.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-bold">
-            <span className="text-emerald-300">4색 시너지 연결선</span>
+            <span className="text-emerald-300">시너지 선 다섯 가지</span>
             <span className="hud-chip font-mono border-emerald-400/40 bg-emerald-500/15 text-emerald-200">
               최대 +3 + 감독 ★+1 = +4
             </span>
@@ -316,7 +346,11 @@ function Step3Visual() {
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-emerald-400" />
-              구단·전소속
+              구단
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="h-1.5 w-3 rounded-full bg-slate-100" />
+              성골(우리 유스)
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-sky-400" />
@@ -324,11 +358,11 @@ function Step3Visual() {
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-amber-400" />
-              스타일 궁합
+              스타일
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span className="h-1.5 w-3 rounded-full bg-purple-400" />
-              엘리트 {ELITE_PAIR_MIN_OVR}+
+              {ELITE_PAIR_MIN_OVR}+
             </span>
           </div>
         </div>
@@ -342,14 +376,14 @@ function Step4Visual() {
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-2.5">
       {/* Real In-Game Tactical Room Exposure Strip Preview */}
       <div className="rounded-md bg-panel p-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded border border-rose-500/45 bg-rose-500/15 px-2 py-0.5 font-black text-rose-200 tabular-nums whitespace-nowrap">
               <Eye className="w-3 h-3" />
               전술 노출도 76/100 · 파훼 경계
             </span>
             <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-              명장 상대일수록 파훼 확률 ↑
+              감독 OVR이 높을수록 잘 읽습니다
             </span>
           </div>
           <span className="hud-chip font-mono border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
@@ -358,13 +392,13 @@ function Step4Visual() {
         </div>
 
         {/* Elite AI Counter Warning Banner (Exact In-Game Look) */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 text-[10.5px] text-rose-200">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-rose-500/45 bg-rose-500/12 px-2.5 py-1.5 text-[11px] text-rose-200">
           <span className="inline-flex items-center gap-1.5 font-bold">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            상대 명장 파훼 위험: 프리뷰와 다른 전반 카운터 전술 가능
+            상대가 우리 전술을 읽었습니다
           </span>
           <span className="text-[10px] font-bold text-rose-300/90 whitespace-nowrap">
-            변주 시 즉시 해소
+            하나만 바꿔도 내려감
           </span>
         </div>
 
@@ -375,12 +409,13 @@ function Step4Visual() {
             <span className="text-emerald-300 whitespace-nowrap">중원 ▲</span>
             <span className="text-emerald-300 whitespace-nowrap">측면 ▲</span>
             <span className="text-slate-400 whitespace-nowrap">전환 ▬</span>
+            <span className="text-slate-400 whitespace-nowrap">박스 ▬</span>
             <span className="text-rose-300 whitespace-nowrap">압박 ▼</span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1.5 text-[10px]">
-            <span className="font-bold text-sky-300">라이브 자동진행</span>
-            <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">MY 2 : 1 · 68&apos;</span>
-            <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">2D 난입</span>
+            <span className="font-bold text-sky-300">자동진행</span>
+            <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">내 팀 2 : 1 · 68&apos;</span>
+            <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">2D로 지휘</span>
           </div>
         </div>
       </div>
@@ -398,7 +433,7 @@ function Step5Visual() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-200">
               <Flame className="w-3.5 h-3.5 text-orange-400" />
-              선수 포텐 폭발 (영구 각성)
+              각성
             </span>
             <span className="hud-chip border-rose-400/40 bg-rose-500/15 text-rose-200">
               클래식 제외
@@ -433,7 +468,7 @@ function Step5Visual() {
                 </span>
               </div>
               <span className="mt-0.5 rounded bg-rose-500/25 border border-rose-400/50 px-1.5 py-px text-[10px] font-black text-rose-200">
-                영구 +4
+                +4
               </span>
             </div>
           </div>
@@ -441,10 +476,10 @@ function Step5Visual() {
           <div className="space-y-1.5">
             <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-extrabold tabular-nums">
               <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
-                ✓ 시너지 4선+
+                ✓ 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선+
               </span>
               <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
-                ✓ OVR ≤84
+                ✓ OVR ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR}
               </span>
               <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
                 ★ 감독 궁합
@@ -452,13 +487,13 @@ function Step5Visual() {
             </div>
             <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 tabular-nums">
               <span>
-                <strong className="text-rose-200">3박자</strong> 약 30~38G
+                <strong className="text-rose-200">세 가지 다</strong> {AWAKENING_PACE_MATCHES.full}경기
               </span>
               <span>
-                <strong className="text-sky-200">2박자</strong> 약 66~89G
+                <strong className="text-sky-200">두 가지</strong> {AWAKENING_PACE_MATCHES.pair}경기
               </span>
               <span>
-                <strong className="text-emerald-300">성골</strong> +30%
+                <strong className="text-emerald-300">유스</strong> +{HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}%
               </span>
             </div>
           </div>
@@ -497,28 +532,28 @@ function Step6Visual() {
       <div className="rounded-md bg-panel p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="hud-title hud-title--gold text-[11px]">
-            시즌 1 완료 후 → 3시즌 왕조(Dynasty) 도전!
+            시즌 사이에 하는 일
           </span>
           <span className="hud-chip font-mono border-amber-400/40 bg-amber-500/15 text-amber-200">
-            주간·역대 왕조 TOP 30 (단판과 분리)
+            시즌 3까지
           </span>
         </div>
         <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-emerald-300">1. 에이징</div>
-            <div className="text-[10px] text-slate-400">성적 연동·꿈틀↑</div>
+            <div className="font-black text-emerald-300">1. 나이와 성장</div>
+            <div className="text-[10px] text-slate-400">지난 시즌 성적대로</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
             <div className="font-black text-amber-300">2. 재정·코치</div>
-            <div className="text-[10px] text-slate-400">유지비·클래식</div>
+            <div className="text-[10px] text-slate-400">상금, 유지비, 재계약</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-cyan-300">3. 유스 콜업</div>
-            <div className="text-[10px] text-slate-400">OVR 74~80</div>
+            <div className="font-black text-cyan-300">3. 유스</div>
+            <div className="text-[10px] text-slate-400">€0로 1군에 올리기</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-sky-300">4. 여름 이적</div>
-            <div className="text-[10px] text-slate-400">적응 1G·개막</div>
+            <div className="font-black text-sky-300">4. 여름 이적시장</div>
+            <div className="text-[10px] text-slate-400">사고팔고 개막</div>
           </div>
         </div>
       </div>
@@ -528,13 +563,13 @@ function Step6Visual() {
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
           <span className="text-slate-300">자동 저장 · 이어하기</span>
           <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
-            커리어 보존
+            저절로 저장
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5" aria-hidden="true">
           <div className="min-w-0 leading-tight">
             <span className="block text-[10px] font-black text-white">이어하기</span>
-            <span className="block truncate text-[10px] text-slate-400">내 구단 · 시즌 2 · 12R / 38R</span>
+            <span className="block truncate text-[10px] text-slate-400">내 팀 · 시즌 2 · 12R / 38R</span>
           </div>
           <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
             ▶ 계속
@@ -542,12 +577,15 @@ function Step6Visual() {
         </div>
         <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-bold" aria-hidden="true">
           <div className="rounded bg-canvas px-1 py-1.5">
-            <span className="block text-emerald-200">[타이틀]</span>
-            <span className="block text-[10px] text-slate-400">세이브 그대로</span>
+            <span className="flex items-center justify-center gap-1 text-emerald-200">
+              <House className="h-3 w-3" />
+              타이틀로
+            </span>
+            <span className="block text-[10px] text-slate-400">커리어 그대로</span>
           </div>
           <div className="rounded bg-canvas px-1 py-1.5">
-            <span className="block text-amber-200">백업 보관</span>
-            <span className="block text-[10px] text-slate-400">읽기 실패 → 내보내기</span>
+            <span className="block text-amber-200">못 읽은 저장</span>
+            <span className="block text-[10px] text-slate-400">파일로 내보내기</span>
           </div>
           <div className="rounded bg-canvas px-1 py-1.5">
             <span className="block text-rose-200">두 번 눌러 확정</span>
@@ -558,17 +596,15 @@ function Step6Visual() {
 
       {/* Header Guide & ? Button Reminder */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-panel px-3 py-2">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-200">
-          <span>궁금할 땐 화면 곳곳의 ? 버튼을 탭하세요</span>
-        </div>
+        <div className="text-[11px] font-bold text-slate-200">맨 위 버튼 줄에서 엽니다</div>
         <div className="flex items-center gap-1.5">
           <span className="hud-chip border-emerald-400/50 bg-emerald-500/15 text-emerald-200">
             <BookOpen className="w-3 h-3" />
-            가이드북
+            전술 도감
           </span>
           <span className="hud-chip border-sky-400/50 bg-sky-500/15 text-sky-200">
             <HelpCircle className="w-3 h-3" />
-            ? 도움말
+            가이드북
           </span>
         </div>
       </div>
@@ -580,74 +616,75 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   {
     id: 'overview',
     shortLabel: '1. 목표',
-    headline: '드래프트부터 트레블, 그리고 3시즌 왕조(Dynasty)까지',
+    headline: '드래프트부터 트레블까지',
     bullets: [
-      '나만의 16인 스쿼드로 5대 리그 · 자국 컵 · 36팀 챔피언스리그 3관왕(트레블)에 도전하고, 시즌 1 결산 후 [다음 시즌 왕조 이어가기]로 딱 3시즌 왕조를 완성할 수 있습니다.',
-      `스몰클럽의 시즌 1은 단일 글로벌 랭킹(역대 TOP 30 · 주간 TOP 10 · 일일 TOP 20), 3시즌 완주는 별도 글로벌 왕조 랭킹(주간·역대 각 TOP 30)으로 격리 집계되며, 드림 매치에서 역대 24팀·연도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
+      '16명을 뽑아 리그, 자국 컵, 챔피언스리그 우승에 도전합니다. 시즌 1을 마치면 3시즌 왕조로 이어 갑니다.',
+      '스몰클럽으로 5대 리그를 모두 골라 시작하면 글로벌 랭킹에 오릅니다.',
+      '드림 매치에서는 역대 강팀이나 예전 내 팀과 겨룹니다.',
     ],
     visual: <Step1Visual />,
   },
   {
     id: 'tier',
-    shortLabel: '2. 체급',
-    headline: '스몰 · 중위권 · 빅클럽 중 하나로 시작',
+    shortLabel: '2. 체급·업무',
+    headline: '스몰, 중위권, 빅클럽 중 하나로 시작',
     bullets: [
-      '체급마다 드래프트 예산, 기본 스폰서, 재정 여유, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
-      '글로벌 랭킹에는 스몰클럽 기록만 오릅니다. 중위권·빅클럽 기록은 내 명예의 전당에 보관됩니다.',
-      '돈은 [구단 업무]에서 직접 벌어야 합니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 파세요.',
+      '체급마다 드래프트 예산, 스폰서, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
+      '[핸드폰]으로 홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
+      '핸드폰의 [구단 업무]에서 이적 자금을 더 법니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다.',
     ],
     visual: <ClubTierVisual />,
   },
   {
     id: 'manager',
     shortLabel: '3. 감독',
-    headline: '14종 감독 특성으로 팀의 축구 철학을 결정',
+    headline: `감독 특성 ${TRAIT_COUNT}종이 팀 색깔을 정합니다`,
     bullets: [
-      '드래프트 풀(5대 리그 전체 체크 시 글로벌 랭킹 적격)·포메이션 설정 후 14종 감독 특성 중 원하는 능력을 선택하거나 랜덤 배정받습니다.',
-      '감독 궁합 선수는 ★ 보너스를 받고, 모을수록 팀 전력과 2D 경기 색깔이 뚜렷해집니다.',
+      '선수를 뽑을 리그와 포메이션을 정한 뒤 감독 특성을 고릅니다. 무작위로 받아도 됩니다.',
+      '감독과 맞는 선수에게는 ★이 붙습니다. 모을수록 팀 전력이 오르고 경기 모습도 달라집니다.',
     ],
     visual: <Step2Visual />,
   },
   {
     id: 'draft',
     shortLabel: '4. 예산·FFP',
-    headline: `체급별 예산 · 클래식 €${LEGEND_FLAT_DRAFT_COST_M}M · 잔액 절반 이월`,
+    headline: '아낀 드래프트 예산은 절반이 이적 자금',
     bullets: [
-      `후보를 눌러 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산의 절반이 개막 지원금과 합쳐져 이적 자금이 됩니다.`,
-      '시대별 클래식(60s~10s)·슈퍼스타를 과도하게 모아 예산을 초과하면 FFP 1·2단계 제재(겨울 영입 제한·케미/점수 감점)가 적용되니 원석 육성과 균형 있게 구성하세요.',
+      '후보를 눌러 자리에 올려 보면 시너지와 예산이 바로 바뀝니다. 각성할 만한 선수에게는 포텐↑ 표시가 뜹니다.',
+      '클래식과 스타만 모으다 예산을 넘기면 FFP에 걸립니다. 겨울 영입이 줄고 팀 케미와 점수가 깎입니다.',
     ],
     visual: <Step3Visual />,
   },
   {
     id: 'tactics',
     shortLabel: '5. 전술·경기',
-    headline: '5구역 수싸움 · 파훼 경계 · 2D 터치라인 개입',
+    headline: '전술을 바꿔 가며 직접 지휘합니다',
     bullets: [
-      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 포메이션이나 전술 하나만 바꿔도 크게 내려갑니다. 원래 조합으로 바로 돌아가면 다시 올라갑니다.`,
-      '2D 중계의 전술 콘솔에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크를 실시간으로 지휘하세요.',
-      '싱글 플레이 2D 경기의 골 · 선방 · 카드는 미리 정해져 있지 않고 그 순간 경기장에서 갈립니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',
+      `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${josa(String(EXPOSURE_DANGER_THRESHOLD), '을/를')} 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
+      '2D 중계에서는 [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
+      '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 전력이 좋은 팀은 공격을 더 자주 만듭니다.',
     ],
     visual: <Step4Visual />,
   },
   {
     id: 'growth',
     shortLabel: '6. 육성·뉴스',
-    headline: '훈련장 육성 · 성골 유스 · 뉴스 활용',
+    headline: '훈련장에서 키우고 뉴스에서 흐름을 봅니다',
     bullets: [
-      '[훈련장] 집중 육성은 시너지 4선+ · OVR 84 이하 · 감독 궁합, 이 3박자가 맞을수록 빨리 영구 각성에 도달합니다(3박자 약 30~38경기 · 성골 유스는 훈련 +30%).',
-      '성골 유스는 €0로 언제든 콜업할 수 있고, 숨은 잠재력은 1군 출전이 쌓일수록 드러납니다.',
-      '상단 [뉴스]는 실제 경기 결과와 이적 소문을 따라갑니다. 대시보드 [실시간 배당] · [FA 영입]으로 시즌 중 라인업을 정비하세요.',
+      '[훈련장]에 보낸 선수는 시너지 4선, OVR 84 이하, 감독 궁합이 맞을수록 빨리 각성합니다. 각성으로 오른 OVR은 그대로 남습니다.',
+      '유스는 언제든 €0로 1군에 올립니다. 숨은 잠재력은 뛰면서 드러납니다.',
+      '[뉴스]에 나온 방출설은 이적시장에서 실제 매물이 됩니다. 급하면 [FA 영입]으로 채웁니다.',
     ],
     visual: <Step5Visual />,
   },
   {
     id: 'ready',
     shortLabel: '7. 왕조·도움',
-    headline: '3시즌 왕조 오프시즌 & 화면 곳곳의 ? 도움말 활용',
+    headline: '3시즌 왕조와 ? 도움말',
     bullets: [
-      '시즌 1·2 종료 후 [다음 시즌 왕조 이어가기]를 누르면 에이징·재정 정산·재계약 & [선수 판매]·유스 아카데미·여름 이적시장(현실적 구단 수요 매각 · OVR 77+ 1회 할인 급매 · 구단 협상/역제안 · 유동 NFS & [스쿼드 · 전술] 탭 지원) 4단계를 거쳐 3시즌 왕조에 도전하며, 시즌 3 완주 시 [왕조 명예의 전당](전 선수 3년 누적 장부 · TOP 3 · 4대 기록상 · 프랜차이즈 스타 · 금테 베스트 XI)이 헌정됩니다.',
-      '커리어는 자동 저장됩니다. 상단 [타이틀]은 커리어를 지우지 않고, 타이틀 화면의 [이어하기]로 바로 돌아옵니다. 영입은 확인 시트에서 한 번 더 확정하고, 삭제 · 새 커리어처럼 되돌릴 수 없는 버튼은 두 번 눌러야 실행됩니다.',
-      '플레이 중 규칙이나 수치가 헷갈릴 땐 언제든 각 화면의 ? 버튼이나 우상단 [가이드]를 눌러 즉시 확인하세요!',
+      '시즌이 끝나면 나이, 재정, 유스, 여름 이적시장 순서로 정리하고 다음 시즌을 엽니다. 시즌 3을 마치면 세 시즌 기록을 돌아보는 화면이 열립니다.',
+      '커리어는 저절로 저장됩니다. 타이틀 화면의 [이어하기]로 돌아옵니다.',
+      '헷갈리면 화면 곳곳의 물음표를 누르세요. 맨 위 물음표는 가이드북, 책은 전술 도감입니다.',
     ],
     visual: <Step6Visual />,
   },
@@ -753,7 +790,7 @@ export function SoloVisualTutorialModal({
         {/* Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h2 className="modal-title truncate text-[13px] sm:text-[15px]">
+            <h2 className="modal-title text-[13px] sm:text-[15px]">
               <span className="hidden sm:inline">Road To Treble </span>입문 튜토리얼
             </h2>
             <span className="hud-chip font-mono shrink-0 border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
@@ -783,7 +820,7 @@ export function SoloVisualTutorialModal({
           </div>
         </div>
 
-        {/* Clickable 6-Step Indicator Bar */}
+        {/* Clickable step indicator bar */}
         <div className="shrink-0 px-4 sm:px-5 pt-1">
           <div className="grid grid-cols-4 sm:grid-cols-7">
             {TUTORIAL_STEPS.map((st, idx) => {
@@ -794,7 +831,7 @@ export function SoloVisualTutorialModal({
                   key={st.id}
                   type="button"
                   onClick={() => setStepIndex(idx)}
-                  className={`min-w-0 border-b-2 px-1.5 py-2 text-center text-[10.5px] sm:text-[11px] transition-colors duration-150 cursor-pointer whitespace-nowrap truncate touch-manipulation ${
+                  className={`min-h-9 min-w-0 border-b-2 px-1.5 py-2 text-center text-[11px] transition-colors duration-150 cursor-pointer whitespace-nowrap truncate touch-manipulation ${
                     active
                       ? 'border-emerald-500 font-black text-white'
                       : passed

@@ -697,8 +697,8 @@ describe('v12.58.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).toContain('몸이 닿는 거리');
     expect(note).toContain('다이빙 캐치');
-    expect(systemGuideSrc).toContain('닿아야 부는 반칙 · 몸을 던지는 선수');
-    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
+    expect(systemGuideSrc).toContain('몸이 닿아야 주심이 휘슬을 붑니다');
+    expect(systemGuideSrc).toContain('패스하는 순간의 위치로 봅니다'); // v12.91: the guide states the rule, not the sprite count
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

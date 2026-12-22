@@ -84,6 +84,16 @@ export type GroundTileId =
   | 'grass_line_bl'
   | 'grass_line_br'
   | 'grass_spot'
+  /** halfway line meeting the touchline at the top / bottom */
+  | 'grass_line_t_top'
+  | 'grass_line_t_bottom'
+  /** goal lines on the tile edge next to the goal, so the posts stand on the line */
+  | 'grass_goal_v_l'
+  | 'grass_goal_tl'
+  | 'grass_goal_bl'
+  | 'grass_goal_v_r'
+  | 'grass_goal_tr'
+  | 'grass_goal_br'
   | 'academy_light'
   | 'academy_dark'
   | 'fence_h'

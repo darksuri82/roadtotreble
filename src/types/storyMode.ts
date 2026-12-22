@@ -51,12 +51,8 @@ export interface StoryPixelCharacterSpec {
   roleLabel?: string;
   shirtNumber?: number;
   kind: 'manager' | 'player';
-  skinTone: 'light' | 'peach' | 'warm' | 'tan' | 'deep';
-  hairColor: 'brown' | 'black' | 'silver' | 'blonde';
-  hairStyle?: 'short' | 'parted' | 'buzz' | 'bald' | 'long';
-  primaryColor: string;
-  secondaryColor: string;
-  pattern?: JerseyPattern;
+  /** his seed in the scenario JSON: the look and the keeper's shirt come from it, as in the match */
+  player?: Pick<Player, 'id' | 'nationalityCode' | 'position' | 'mainPositions'>;
   accentGlow?: string;
   /** Normalized x anchor inside 260x112 canvas (e.g. 52..208) */
   x: number;
@@ -73,6 +69,10 @@ export interface StoryIntroSlide {
   narrative: string;
   quote?: string;
   backdrop: StoryPixelBackdropId;
+  /** The prize this chapter is about; it stands on a plinth on the pitch. */
+  trophy?: 'epl_league' | 'bundesliga_league' | 'ucl';
+  /** A final away from home: the stands carry no club's landmark roof. */
+  neutralVenue?: boolean;
   characters: StoryPixelCharacterSpec[];
 }
 
@@ -116,7 +116,7 @@ export interface StoryScenarioMeta {
   subtitle: string;
   leagueId: LeagueId;
   leagueLabel: string; // e.g. '15-16 EPL'
-  cupLabel: string; // e.g. 'FA컵'
+  cupLabel: string; // e.g. 'FA 컵'
   hasUcl: boolean;
   uclLabel?: string; // e.g. '07-08 UCL 16강'
   difficulty: '도전' | '어려움' | '극한';
@@ -276,11 +276,13 @@ export interface StoryCodexRecord {
   achievedChecklistIds: string[];
   clearCount: number; // times completed with >= 1 star (or full finish)
   attempts: number;
-  bestSummaryText?: string; // e.g. 'EPL 1위 (87점) · FA컵 우승'
+  bestSummaryText?: string; // e.g. 'EPL 1위 (87점) · FA 컵 우승'
   lastPlayedAt: string;
 }
 
 export interface StoryCodexStorage {
   version: 1;
   records: Partial<Record<StoryScenarioId, StoryCodexRecord>>;
+  /** v12.91 manager events met in any scenario, so the next one starts with the unseen ones */
+  seenEventIds?: string[];
 }

@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
@@ -16,10 +16,9 @@ import {
   getMoraleLabel,
   getMoraleTier,
   isPlayerActivelyInjured,
-  selectConditionAwareAiLineup,
 } from '../../engine/conditionEngine';
-import { getClubRealDepthPool } from '../../engine/dataLoader';
 import { optimizeCurrentStartersForFormation } from '../../engine/lineupOptimizer';
+import { listOpponentInjuries } from '../../engine/opponentMatchdayRoster';
 import { evaluatePositionFit } from '../../engine/positionEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
@@ -32,7 +31,21 @@ import type {
 import type { Club } from '../../types/league';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
+import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import {
+  PITCH_CARD_CLASS,
+  PITCH_DELTA_CLASS,
+  PITCH_NODE_CLASS,
+  PITCH_OVR_CLASS,
+  PITCH_TAG_CLASS,
+  PitchCardFoot,
+  PitchCardInspectIcon,
+  PitchCardName,
+  PitchCardScore,
+  PitchCardTags,
+} from '../common/PitchCard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 
@@ -46,6 +59,7 @@ export interface OpponentPlayerInspectContext {
 
 interface OpponentPitchViewProps {
   opponent: Club;
+  /** The match-day squad: the first eleven are the men who start (`resolveOpponentMatchdayRoster`). */
   roster: Player[];
   opponentManagerOverride?: {
     name: string;
@@ -57,6 +71,10 @@ interface OpponentPitchViewProps {
     playerId: string,
     context?: OpponentPlayerInspectContext,
   ) => void;
+  /** 1대1 · 멀티 리그 맞대결: the friend's tactic stays hidden until both line-ups are settled */
+  tacticHidden?: boolean;
+  /** Multiplayer rooms: never read my single-player season (its injuries belong to another world) */
+  isolateFromGameContext?: boolean;
 }
 
 const LINE_COLORS: Record<PitchChemistryLineType, string> = {
@@ -66,12 +84,6 @@ const LINE_COLORS: Record<PitchChemistryLineType, string> = {
   style: '#f59e0b', // Vivid Gold
   elite: '#c084fc', // Vivid Violet
 };
-
-function shortFormationLabel(id: FormationId): string {
-  if (id === '4-4-2-diamond') return '4-4-2◇';
-  if (id === '3-5-2-dm') return '3-5-2 DM';
-  return id;
-}
 
 /**
  * Aligns up to 11 opponent players to their true optimal formation slots:
@@ -105,31 +117,13 @@ function assignRosterToFormation(
   );
 }
 
-const OPP_SUFFIX_KEEP_FIRST = new Set([
-  '주니오르',
-  '주니어',
-  '필류',
-  '네투',
-  '시니어',
-]);
-
-function shortLastName(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length <= 7) return trimmed;
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    const last = parts[parts.length - 1];
-    if (OPP_SUFFIX_KEEP_FIRST.has(last)) return parts[0];
-    if (last.length >= 2 && last.length <= 8) return last;
-  }
-  return trimmed;
-}
-
 export function OpponentPitchView({
   opponent,
   roster,
   opponentManagerOverride,
   onClickPlayerName,
+  tacticHidden = false,
+  isolateFromGameContext = false,
 }: OpponentPitchViewProps) {
   const { state } = useGame();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -137,53 +131,28 @@ export function OpponentPitchView({
     opponent.id.startsWith('hist-') ||
     opponent.id.startsWith('era-') ||
     opponent.id.startsWith('global-rank-');
-  const conditionMap = isDreamOrGlobalOpponent
-    ? undefined
-    : state.season?.playerConditions;
-  const config = FORMATIONS[opponent.formation] ?? FORMATIONS['4-3-3'];
+  const season = isDreamOrGlobalOpponent || isolateFromGameContext ? null : state.season;
+  const conditionMap = season?.playerConditions;
+  const formationId: FormationId = FORMATIONS[opponent.formation] ? opponent.formation : '4-3-3';
+  const config = FORMATIONS[formationId];
   const oppManager = useMemo(
     () => opponentManagerOverride ?? getClubManager(opponent),
     [opponentManagerOverride, opponent],
   );
   const oppIsHuman = Boolean(opponentManagerOverride?.isHuman);
 
-  const { expectedStarters, injuredPlayers } = useMemo(() => {
-    // Historical HOF, Era Best XI & Global TOP 15 dream match opponents have their fixed curated 11 starters (no season injuries)
-    if (isDreamOrGlobalOpponent) {
-      return {
-        expectedStarters: roster.slice(0, 11),
-        injuredPlayers: [],
-      };
-    }
-
-    const ownedIds = new Set<string>([
-      ...state.starters.filter((p): p is Player => Boolean(p)).map((p) => p.id),
-      ...state.bench.filter((p): p is Player => Boolean(p)).map((p) => p.id),
-    ]);
-    const excludeIds = new Set<string>([
-      ...ownedIds,
-      ...(state.season?.departedPlayerIds ?? []),
-    ]);
-    const depthPool = getClubRealDepthPool(opponent.name, excludeIds);
-    const res = selectConditionAwareAiLineup({
-      baseRoster: roster,
-      fullClubPool: depthPool,
-      conditionMap,
-      ownedIds,
-    });
-    return {
-      expectedStarters: res.starters,
-      injuredPlayers: res.injuredPlayers,
-    };
-  }, [
-    isDreamOrGlobalOpponent,
-    opponent.name,
-    roster,
-    conditionMap,
-    state.starters,
-    state.bench,
-    state.season?.departedPlayerIds,
-  ]);
+  // v12.91 the roster handed in already leads with the eleven who start the match (one shared picker)
+  const expectedStarters = useMemo(() => roster.slice(0, 11), [roster]);
+  const injuredPlayers = useMemo(
+    () =>
+      listOpponentInjuries({
+        season,
+        club: opponent,
+        userStarters: state.starters,
+        userBench: state.bench,
+      }),
+    [season, opponent, state.starters, state.bench],
+  );
 
   const lineup = useMemo(
     () => assignRosterToFormation(opponent, expectedStarters, oppManager.traitId),
@@ -244,6 +213,7 @@ export function OpponentPitchView({
       .sort((a, b) => b.effectiveOvr - a.effectiveOvr || b.player.ovr - a.player.ovr)
       .slice(0, 3);
   }, [lineup, config.slots, oppChemistry.slotSynergies, oppManager.traitId]);
+  const cardName = squadCardNames(lineup.map((p) => p?.name));
 
   return (
     <div className="space-y-1.5">
@@ -257,11 +227,8 @@ export function OpponentPitchView({
           <span className="min-w-0 truncate font-bold text-white">
             {opponent.name}
           </span>
-          <span className="hud-chip whitespace-nowrap font-display shrink-0">
-            {shortFormationLabel(opponent.formation)}
-          </span>
           <span className="hud-chip whitespace-nowrap shrink-0">
-            {TACTICS[opponent.defaultTactic].shortName}
+            {formatFormationShort(opponent.formation)} · {tacticHidden ? '전술 비공개' : TACTICS[opponent.defaultTactic].shortName}
           </span>
           <span className="hud-chip border-emerald-500/25 bg-emerald-500/10 text-emerald-300 whitespace-nowrap shrink-0">
             케미 {oppChemistry.total} (
@@ -270,7 +237,7 @@ export function OpponentPitchView({
           </span>
         </div>
         <span
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums whitespace-nowrap"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 shrink-0 tabular-nums whitespace-nowrap"
           title={`${oppManager.name} (${oppIsHuman ? '' : `OVR ${oppManager.ovr} · `}${oppTraitCfg?.name ?? ''} · ${oppMgrEffect.compactSummary})`}
         >
           <span className="hidden sm:inline">{oppManager.name}</span>
@@ -278,7 +245,7 @@ export function OpponentPitchView({
           {!oppIsHuman && <span className="font-bold text-amber-300">{oppManager.ovr}</span>}
           {oppTraitCfg && (
             <span
-              className="rounded px-1 py-px text-[9px] font-extrabold text-slate-950"
+              className="rounded px-1 py-px text-[11px] font-extrabold text-slate-950"
               style={{ backgroundColor: oppTraitCfg.badgeColor }}
             >
               {oppTraitCfg.name}
@@ -291,6 +258,7 @@ export function OpponentPitchView({
       </div>
 
       {/* Opponent Formation Pitch with Vivid Hover-Highlighted Synergy Lines */}
+      <div className="isolate @container w-full">
       <div
         onPointerLeave={() => setHoveredIdx(null)}
         onClick={(e) => {
@@ -298,7 +266,7 @@ export function OpponentPitchView({
             setHoveredIdx(null);
           }
         }}
-        className="relative aspect-[4/3.15] sm:aspect-[4/3.3] w-full overflow-hidden rounded-lg border border-line bg-gradient-to-b from-raised via-raised to-panel"
+        className={`relative aspect-[4/3.15] sm:aspect-[4/3.3] w-full overflow-hidden rounded-lg border border-line bg-gradient-to-b from-raised via-raised to-panel ${pitchMinHeightClass(0)}`}
       >
         {/* Crisp Minimal Pitch SVG Lines + 4-Color Parallel Chemistry Links */}
         <svg
@@ -354,9 +322,9 @@ export function OpponentPitchView({
 
           {/* 4-Pillar Player Synergy Parallel Lines */}
           {oppChemistry.links.map((link) => {
-            const fromSlot = config.slots[link.fromIndex];
-            const toSlot = config.slots[link.toIndex];
-            if (!fromSlot || !toSlot) return null;
+            if (!config.slots[link.fromIndex] || !config.slots[link.toIndex]) return null;
+            const fromSlot = pitchCardPoint(formationId, link.fromIndex);
+            const toSlot = pitchCardPoint(formationId, link.toIndex);
 
             const hasHover = hoveredIdx !== null;
             const isLinkFocused =
@@ -462,6 +430,8 @@ export function OpponentPitchView({
         {/* Opponent 11 Player Nodes */}
         {config.slots.map((slot, idx) => {
           const player = lineup[idx];
+          const cardPoint = pitchCardPoint(formationId, idx);
+          const cond = player ? conditionMap?.[player.id] : undefined;
           const syn = oppChemistry.slotSynergies[idx] ?? null;
           const fit = player
             ? evaluatePositionFit(
@@ -496,7 +466,7 @@ export function OpponentPitchView({
           const synTooltip =
             player && syn
               ? [
-                  `${player.name} (기본 ${player.ovr}${hasPenalty && fit ? ` · 포지션 ${fit.penalty}` : ''}${totalBonus > 0 ? ` · 시너지 +${totalBonus}` : ''} → 실효 ${effectiveOvr})`,
+                  `${player.name} OVR ${effectiveOvr} (기본 ${player.ovr}${hasPenalty && fit ? `, 포지션 ${fit.penalty}` : ''}${totalBonus > 0 ? `, 시너지 +${totalBonus}` : ''})`,
                   ...(primaryStyle ? [primaryStyle] : []),
                   ...syn.reasons,
                 ].join(' · ')
@@ -525,48 +495,47 @@ export function OpponentPitchView({
                   onClickPlayerName(player.id, inspectContext);
                 }
               }}
-              style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-              className="group absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center cursor-pointer"
+              style={{ left: `${cardPoint.x}%`, top: `${cardPoint.y}%` }}
+              className={`${PITCH_NODE_CLASS} cursor-pointer`}
             >
+              {player && (
+                <PitchCardTags>
+                  {hasPenalty && fit && (
+                    <span
+                      className={`${PITCH_TAG_CLASS} border bg-canvas ${
+                        fit.fit === 'secondary'
+                          ? 'border-amber-400/45 text-amber-200'
+                          : 'border-rose-400/50 text-rose-200'
+                      }`}
+                    >
+                      {fit.penalty}
+                    </span>
+                  )}
+                </PitchCardTags>
+              )}
               <div
                 title={synTooltip}
-                className={`relative flex flex-col items-center rounded-lg px-1.5 py-0.5 min-w-[54px] sm:min-w-[66px] max-w-[84px] sm:max-w-[94px] text-center shadow-md transition-colors ${
+                className={`${PITCH_CARD_CLASS} ${
                   isLegendCard
-                    ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_10px_rgba(251,191,36,0.34)]'
+                    ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90'
                     : isSuper
-                      ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_10px_rgba(34,211,238,0.28)]'
+                      ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85'
                       : isWorld
                         ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65'
                         : 'border border-line-strong bg-panel/95 hover:border-slate-500/80'
                 }`}
               >
-                {hasPenalty && fit && (
-                  <span
-                    className={`absolute -top-2 -left-1.5 rounded px-1 text-[8px] font-bold leading-tight ${
-                      fit.fit === 'secondary'
-                        ? 'border border-amber-400/45 bg-[#231a0d]/95 text-amber-200'
-                        : 'border border-rose-400/50 bg-[#271318]/95 text-rose-200'
-                    }`}
-                  >
-                    {fit.penalty}
-                  </span>
-                )}
                 {player && onClickPlayerName && (
-                  <button
-                    type="button"
-                    aria-label={`${player.name} 상세 정보`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onClickPlayerName(player.id, inspectContext);
-                    }}
-                    className="hidden sm:flex absolute -top-1.5 -right-1.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-line-strong bg-panel/95 text-slate-400 opacity-30 group-hover:opacity-100 hover:border-slate-400 hover:text-white transition-opacity cursor-pointer z-30"
+                  <PitchCardInspectIcon
+                    label={`${player.name} 상세 정보`}
+                    onInspect={() => onClickPlayerName(player.id, inspectContext)}
                   >
-                    <Info className="w-2.5 h-2.5" />
-                  </button>
+                    <Info className="h-3.5 w-3.5" />
+                  </PitchCardInspectIcon>
                 )}
-                <div className="flex items-center justify-center gap-0.5 leading-none tabular-nums">
+                <PitchCardScore>
                   <span
-                    className={`font-display text-[11px] sm:text-xs font-bold ${
+                    className={`${PITCH_OVR_CLASS} ${
                       hasPenalty && fit
                         ? fit.fit === 'secondary'
                           ? 'text-amber-300/90'
@@ -585,15 +554,15 @@ export function OpponentPitchView({
                   {totalBonus > 0 && (
                     <span
                       title={[
-                        `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`,
+                        `OVR ${baseFitOvr} + 시너지 ${totalBonus} = ${effectiveOvr}`,
                         neighborBonus > 0
-                          ? `연결 ${syn?.lineCount ?? 0}선 (+${neighborBonus})`
+                          ? `시너지 ${syn?.lineCount ?? 0}선 (+${neighborBonus})`
                           : null,
                         managerBonus > 0 ? `감독 궁합 (+${managerBonus})` : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
-                      className="rounded bg-emerald-950/80 border border-emerald-500/25 px-0.5 py-px text-[7.5px] sm:text-[8px] font-bold text-emerald-300/90 leading-none"
+                      className={`${PITCH_DELTA_CLASS} text-emerald-300 @sm:border-emerald-500/30 @sm:bg-emerald-950/80`}
                     >
                       +{totalBonus}
                     </span>
@@ -601,7 +570,7 @@ export function OpponentPitchView({
                   {managerBonus > 0 && (
                     <span
                       title={`감독 궁합 (+${managerBonus})`}
-                      className="text-[8.5px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                      className="text-[10px] font-bold leading-[15px] text-amber-300"
                     >
                       ★
                     </span>
@@ -613,71 +582,57 @@ export function OpponentPitchView({
                       size="xs"
                     />
                   )}
-                </div>
+                </PitchCardScore>
 
                 {player ? (
-                  <div className="mt-0.5 flex items-center justify-center gap-0.5 max-w-full">
-                    {onClickPlayerName ? (
-                      <PlayerNameButton
-                        onClick={() => onClickPlayerName(player.id, inspectContext)}
-                        title={synTooltip ?? `${player.name} 세부 스탯`}
-                        className="max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[9.5px] font-semibold text-slate-200 text-center leading-tight"
-                      >
-                        {shortLastName(player.name)}
-                      </PlayerNameButton>
-                    ) : (
-                      <span className="max-w-[70px] sm:max-w-[84px] truncate text-[8.5px] sm:text-[9.5px] font-semibold text-slate-200 leading-tight">
-                        {shortLastName(player.name)}
-                      </span>
-                    )}
-                    {(() => {
-                      const cond = conditionMap?.[player.id];
-                      if (!cond) return null;
-                      const injured = isPlayerActivelyInjured(cond);
-                      const mTier = getMoraleTier(cond.morale);
-                      return (
-                        <>
-                          {injured && cond.injury && (
-                            <PixelStatusIcon
-                              variant="injury"
-                              size={9}
-                              title={getInjuryTooltip(cond.injury)}
-                            />
-                          )}
-                          {mTier === 'ecstatic' && (
-                            <PixelStatusIcon
-                              variant="morale_high"
-                              size={9}
-                              title={`사기 ${getMoraleLabel(cond.morale)}`}
-                            />
-                          )}
-                          {mTier === 'frozen' && (
-                            <PixelStatusIcon
-                              variant="morale_low"
-                              size={9}
-                              title={`사기 ${getMoraleLabel(cond.morale)}`}
-                            />
-                          )}
-                        </>
-                      );
-                    })()}
-                  </div>
+                  onClickPlayerName ? (
+                    <PlayerNameButton
+                      onClick={() => onClickPlayerName(player.id, inspectContext)}
+                      title={synTooltip ?? `${player.name} 기록 보기`}
+                      className="w-full text-center! pointer-coarse:-my-[11px]! pointer-coarse:py-[11px]!"
+                    >
+                      <PitchCardName name={player.name} label={cardName(player.name)} />
+                    </PlayerNameButton>
+                  ) : (
+                    <PitchCardName name={player.name} label={cardName(player.name)} />
+                  )
                 ) : (
-                  <span className="mt-0.5 text-[8.5px] text-slate-500">미정</span>
+                  <span className="text-[11px] leading-[14px] text-slate-500">미정</span>
                 )}
+                <PitchCardFoot label={slot.label}>
+                  {isPlayerActivelyInjured(cond) && cond?.injury && (
+                    <PixelStatusIcon
+                      variant="injury"
+                      size={11}
+                      title={getInjuryTooltip(cond.injury)}
+                    />
+                  )}
+                  {cond && getMoraleTier(cond.morale) === 'ecstatic' && (
+                    <PixelStatusIcon
+                      variant="morale_high"
+                      size={11}
+                      title={`사기 ${getMoraleLabel(cond.morale)}`}
+                    />
+                  )}
+                  {cond && getMoraleTier(cond.morale) === 'frozen' && (
+                    <PixelStatusIcon
+                      variant="morale_low"
+                      size={11}
+                      title={`사기 ${getMoraleLabel(cond.morale)}`}
+                    />
+                  )}
+                </PitchCardFoot>
               </div>
-              <span className="mt-0.5 rounded bg-canvas/80 px-1 text-[8px] font-medium text-slate-400">
-                {slot.label}
-              </span>
             </div>
           );
         })}
       </div>
+      </div>
 
       {/* Compact Key Threats Strip */}
       {keyThreats.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 px-1 text-[10px]">
-          <span className="font-semibold text-slate-400 shrink-0 whitespace-nowrap">핵심 경계</span>
+        <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px]">
+          <span className="font-semibold text-slate-400 shrink-0 whitespace-nowrap">조심할 선수</span>
           {keyThreats.map(
             ({
               player: p,
@@ -691,8 +646,8 @@ export function OpponentPitchView({
                 key={`threat-${p.id}`}
                 title={
                   totalBonus > 0
-                    ? `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`
-                    : `기본 OVR ${baseFitOvr}`
+                    ? `OVR ${baseFitOvr} + 시너지 ${totalBonus} = ${effectiveOvr}`
+                    : `OVR ${baseFitOvr}`
                 }
                 className="inline-flex items-center gap-1 rounded border border-line bg-slate-400/7 px-1.5 py-0.5 text-slate-200 whitespace-nowrap"
               >
@@ -723,7 +678,7 @@ export function OpponentPitchView({
                   {baseFitOvr}
                 </span>
                 {totalBonus > 0 && (
-                  <span className="text-[9px] font-bold text-emerald-300/85 tabular-nums">
+                  <span className="text-[11px] font-bold text-emerald-300/85 tabular-nums">
                     +{totalBonus}
                   </span>
                 )}
@@ -735,10 +690,10 @@ export function OpponentPitchView({
 
       {/* Opponent Real Injury Report */}
       {injuredPlayers.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 bg-rose-950/20 px-2.5 py-1.5 text-[10px]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 bg-rose-950/20 px-2.5 py-1.5 text-[11px]">
           <span className="inline-flex items-center gap-1 font-bold text-rose-300 shrink-0 whitespace-nowrap">
             <PixelStatusIcon variant="injury" size={11} />
-            상대 부상자:
+            상대 부상
           </span>
           {injuredPlayers.slice(0, 4).map(({ player: p, injury }) => (
             <span

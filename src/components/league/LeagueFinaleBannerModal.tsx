@@ -3,6 +3,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, StandingRow } from '../../types/league';
+import { josa } from '../../utils/josa';
 import { JerseySvg } from '../common/JerseySvg';
 import {
   getLeagueTrophyVariant,
@@ -21,6 +22,8 @@ interface LeagueFinaleBannerModalProps {
   finalRank: number;
   canEnterUcl?: boolean;
   storyNoUclReason?: string | null;
+  /** Story season that already holds its own UCL knockout place: the league rank does not decide it */
+  storyUclLabel?: string | null;
   onEnterUcl?: () => void;
   onClose: () => void;
 }
@@ -28,11 +31,11 @@ interface LeagueFinaleBannerModalProps {
 export function getLeagueTrophyDisplayName(leagueId: LeagueId): string {
   switch (leagueId) {
     case 'epl':
-      return '프리미어리그 크라운 트로피';
+      return '프리미어리그 트로피';
     case 'laliga':
-      return '라리가 챔피언십 트로피';
+      return '라리가 트로피';
     case 'seriea':
-      return '세리에 A 스쿠데토 트로피';
+      return '세리에 A 스쿠데토';
     case 'bundesliga':
       return '분데스리가 마이스터샬레';
     case 'ligue1':
@@ -52,6 +55,7 @@ export function LeagueFinaleBannerModal({
   finalRank,
   canEnterUcl = false,
   storyNoUclReason = null,
+  storyUclLabel = null,
   onEnterUcl,
   onClose,
 }: LeagueFinaleBannerModalProps) {
@@ -96,23 +100,7 @@ export function LeagueFinaleBannerModal({
                     : 'text-emerald-300'
             }`}
           >
-            {isChampion ? (
-              <>
-                {leagueName} {totalRounds}R 최종 우승!
-              </>
-            ) : isUclSpot ? (
-              <>
-                {leagueName} {totalRounds}R 종료 · TOP {uclSpots}
-              </>
-            ) : isRelegated ? (
-              <>
-                {leagueName} {totalRounds}R 종료 · 하위 {relegationSpots}팀 강등권
-              </>
-            ) : (
-              <>
-                {leagueName} {totalRounds}R 정규 시즌 완주
-              </>
-            )}
+            {leagueName} {totalRounds}R 종료
           </span>
         </div>
 
@@ -128,7 +116,7 @@ export function LeagueFinaleBannerModal({
                 />
               </div>
               <span className="mt-2 break-keep text-[11px] font-bold text-amber-200">
-                {trophyName} 획득
+                {trophyName}
               </span>
             </div>
           ) : isUclSpot ? (
@@ -156,10 +144,10 @@ export function LeagueFinaleBannerModal({
         <div className="space-y-1">
           <div className="flex min-w-0 items-center justify-center gap-2 text-xs font-bold text-slate-300">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/30"
               style={{ backgroundColor: userClub.primaryColor }}
             />
-            <span className="min-w-0 truncate">{userClub.name}</span>
+            <span className="min-w-0 break-keep">{userClub.name}</span>
           </div>
 
           <h2
@@ -174,35 +162,30 @@ export function LeagueFinaleBannerModal({
             }`}
           >
             {isChampion
-              ? `👑 ${leagueName} 챔피언! (최종 1위)`
-              : isUclSpot
-                ? storyNoUclReason
-                  ? `✨ ${leagueName} TOP ${uclSpots} 피니시 (최종 ${finalRank}위)`
-                  : `🏆 챔피언스리그 진출! (최종 ${finalRank}위)`
+              ? `${leagueName} 우승`
+              : isUclSpot && !storyNoUclReason && !storyUclLabel
+                ? '챔피언스리그 진출'
                 : isRelegated
-                  ? `🔻 강등! (최종 ${finalRank}위)`
-                  : `${leagueName} 최종 ${finalRank}위`}
+                  ? '강등'
+                  : `${finalRank}위로 마감`}
           </h2>
 
           <p className="break-keep text-xs leading-relaxed text-slate-400">
-            {storyNoUclReason
-              ? isChampion
-                ? `${totalRounds}라운드 대장정 끝에 리그 정상을 차지했습니다! (${storyNoUclReason})`
-                : isRelegated
-                  ? `${leagueName} 잔류 마지노선(${relegationStartRank - 1}위)을 지키지 못하고 강등권(${relegationStartRank}~${totalTeams}위)으로 시즌을 마감했습니다.`
-                  : `${totalRounds}라운드 정규 리그를 최종 ${finalRank}위로 마쳤습니다. (${storyNoUclReason})`
-              : isChampion
-                ? `${totalRounds}라운드 대장정 끝에 정상을 차지하며 유럽 챔피언스리그 1시드(Pot 1) 자격을 획득했습니다!`
-                : isUclSpot
-                  ? `치열한 상위권 경쟁을 뚫고 TOP ${uclSpots}에 안착하여 UEFA 챔피언스리그 본선 티켓을 거머쥐었습니다!`
-                  : isRelegated
-                    ? `${leagueName} 잔류 마지노선(${relegationStartRank - 1}위)을 지키지 못하고 강등권(${relegationStartRank}~${totalTeams}위)으로 시즌을 마감했습니다.`
-                    : `${totalRounds}라운드 정규 리그 일정을 모두 마쳤습니다. 아래에서 시즌 최종 성적을 확인하세요.`}
+            {isRelegated
+              ? `잔류선은 ${relegationStartRank - 1}위였습니다. 끝내 넘지 못했습니다.`
+              : (storyNoUclReason ??
+                (storyUclLabel
+                  ? `리그 일정이 끝났습니다. 이제 ${josa(storyUclLabel, '이/가')} 남았습니다.`
+                  : isChampion
+                    ? `${totalRounds}라운드 끝에 맨 위에 섰습니다. 챔피언스리그 대진 추첨에서는 1포트입니다.`
+                    : isUclSpot
+                      ? `${uclSpots}위 안에 들었습니다. 챔피언스리그 본선에 나갑니다.`
+                      : `${totalRounds}라운드를 모두 마쳤습니다.`))}
           </p>
         </div>
 
         {/* 4-Column Pure Regular League Summary Strip (Rank / Record / Points / GD) */}
-        <div className="stagger-in mt-5 grid grid-cols-4 divide-x divide-line rounded-lg border border-line bg-canvas py-3 text-center tabular-nums">
+        <div className="stagger-in mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)_minmax(0,1.15fr)] divide-x divide-line rounded-lg border border-line bg-canvas py-3 text-center tabular-nums sm:grid-cols-[minmax(0,1fr)_minmax(max-content,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">최종 순위</div>
             <div
@@ -218,25 +201,28 @@ export function LeagueFinaleBannerModal({
             >
               {finalRank}위
             </div>
-            <div className="text-[9px] text-slate-500">/ {totalTeams}팀</div>
+            <div className="text-[10px] text-slate-500">{totalTeams}팀 중</div>
           </div>
 
-          <div>
-            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">최종 전적</div>
+          {/* two-digit wins, draws and losses are common over 38 rounds: this column is as wide as its text */}
+          <div className="px-1.5">
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">전적</div>
             <div className="mt-0.5 whitespace-nowrap font-display text-[13px] sm:text-lg font-extrabold leading-7 text-white">
               {userStanding.won}승 {userStanding.drawn}무 {userStanding.lost}패
             </div>
-            <div className="text-[9px] text-slate-500">
+            <div className="text-[10px] text-slate-500">
               {userStanding.played}경기
             </div>
           </div>
 
           <div>
-            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">정규 승점</div>
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">승점</div>
             <div className="mt-0.5 font-display text-xl font-black text-emerald-300">
               {userStanding.points}
             </div>
-            <div className="text-[9px] text-slate-500">PTS</div>
+            <div className="text-[10px] text-slate-500">
+              경기당 {(userStanding.points / Math.max(1, userStanding.played)).toFixed(2)}
+            </div>
           </div>
 
           <div>
@@ -252,7 +238,7 @@ export function LeagueFinaleBannerModal({
             >
               {gdLabel}
             </div>
-            <div className="text-[9px] text-slate-500">
+            <div className="text-[10px] text-slate-500">
               {userStanding.goalsFor}득 {userStanding.goalsAgainst}실
             </div>
           </div>
@@ -288,7 +274,7 @@ export function LeagueFinaleBannerModal({
                   : 'btn-primary'
             }`}
           >
-            시즌 결과 및 상세 결산 보기
+            시즌 결산 보기
           </button>
         </div>
       </div>

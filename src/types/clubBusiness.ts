@@ -141,6 +141,8 @@ export interface ClubBusinessEvent {
   /** signed cash effect in €M (0 when money did not move) */
   cashDeltaM: number;
   tone: 'positive' | 'neutral' | 'negative';
+  /** v12.91 not opened on the phone yet */
+  unread?: boolean;
   refs?: {
     sponsorId?: string;
     dealId?: string;

@@ -19,6 +19,9 @@ export const FFP_TIER1_MAX_OVERRUN_PCT = Math.round(
   FFP_TIER1_MAX_EXCESS_RATIO * 100,
 ); // 15
 
+/** Stored as the cap of a story-mode budget: there is no draft cap, so it must never be shown as money */
+export const UNCAPPED_BUDGET_M = 9999;
+
 /** FFP Tier 1 (Mild Overrun: +1% .. +15%) */
 export const FFP_TIER1_CHEM_PENALTY = 8; // -8 team chemistry
 export const FFP_TIER1_LOSS_MORALE_EXTRA = 1; // +1 extra morale drop on losses
@@ -156,8 +159,8 @@ export function evaluateSquadBudget(
     ffpTier === 0
       ? '예산 준수'
       : ffpTier === 1
-        ? `1단계 주의 (+1~${stage1Pct}%)`
-        : `2단계 FFP 초과 (+${stage1Pct}%↑)`;
+        ? `1단계 주의 (${stage1Pct}% 이내 초과)`
+        : `2단계 초과 (${stage1Pct}% 넘김)`;
 
   const chemPenalty =
     ffpTier === 2
@@ -353,7 +356,7 @@ export function getWinterFfpPolicy(
       maxAcquisitions: WINTER_MAX_ACQUISITIONS,
       maxLoans: WINTER_MAX_LOANS,
       cashBuyAllowed: true,
-      summaryLabel: `겨울 영입 최대 ${WINTER_MAX_ACQUISITIONS}건 (임대 최대 ${WINTER_MAX_LOANS}건)`,
+      summaryLabel: `겨울 영입 ${WINTER_MAX_ACQUISITIONS}건까지 (임대는 ${WINTER_MAX_LOANS}건)`,
     };
   }
   if (budget.ffpTier === 1) {
@@ -362,7 +365,7 @@ export function getWinterFfpPolicy(
       maxAcquisitions: FFP_TIER1_WINTER_MAX_ACQUISITIONS,
       maxLoans: FFP_TIER1_WINTER_MAX_ACQUISITIONS,
       cashBuyAllowed: true,
-      summaryLabel: `FFP 1단계 · 겨울 영입 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
+      summaryLabel: `FFP 1단계 · 겨울 영입 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`,
     };
   }
   return {
@@ -370,7 +373,7 @@ export function getWinterFfpPolicy(
     maxAcquisitions: FFP_TIER2_WINTER_MAX_LOANS,
     maxLoans: FFP_TIER2_WINTER_MAX_LOANS,
     cashBuyAllowed: false,
-    summaryLabel: `FFP 2단계 · 현금 영입 금지 (6개월 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용)`,
+    summaryLabel: `FFP 2단계 · 현금 영입 금지 (6개월 임대 ${FFP_TIER2_WINTER_MAX_LOANS}건만)`,
   };
 }
 
@@ -472,11 +475,26 @@ export function formatFfpBadgeSummary(
     windowIndex?: number;
     isUclSpecial?: boolean;
     isEmbargo?: boolean;
+    /** Multiplayer league: three short windows instead of one winter market, no loans. */
+    multiplayer?: boolean;
   },
 ): string {
+  if (options?.multiplayer && ffpTier >= 1) {
+    const chem = ffpTier === 2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY;
+    const score = ffpTier === 2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT;
+    if (options.windowIndex !== undefined) {
+      const now = options.isEmbargo ? `${options.windowIndex}차 영입 불가 · ` : '';
+      return `FFP ${ffpTier}단계 · ${now}케미 -${chem} · 시즌 점수 -${score}%`;
+    }
+    const rule =
+      ffpTier === 2
+        ? `1·3차 영입 불가 · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
+        : `이적시장마다 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
+    return `FFP ${ffpTier}단계 · ${rule} · 케미 -${chem} · 시즌 점수 -${score}%`;
+  }
   if (ffpTier === 2) {
     if (options?.isEmbargo) {
-      return `FFP 2단계 · 현금 영입 금지 (임대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용 · 케미 -${FFP_TIER2_CHEM_PENALTY})`;
+      return `FFP 2단계 · 현금 영입 금지 (임대 ${FFP_TIER2_WINTER_MAX_LOANS}건만 · 케미 -${FFP_TIER2_CHEM_PENALTY})`;
     }
     return `FFP 2단계 · 현금 영입 금지/임대 ${FFP_TIER2_WINTER_MAX_LOANS}건 · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`;
   }
@@ -486,39 +504,59 @@ export function formatFfpBadgeSummary(
   return '예산 준수';
 }
 
+/** What a multiplayer FFP stage takes away in the 1st, 2nd and 3rd transfer windows. */
+export function describeMpFfpTransferRule(ffpTier: 1 | 2): string {
+  return ffpTier === 2
+    ? `1·3차 이적시장 영입 불가, 2차는 협상 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
+    : `이적시장마다 협상 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
+}
+
 /**
  * Single-source-of-truth detailed `?` popover items for active FFP sanctions.
  */
-export function buildFfpPenaltyHelpItems(budget: SeasonBudgetState): string[] {
-  const spendLine = `초과 지출: €${budget.initialSpentM}M / 한도 €${budget.capM}M (+€${budget.excessM}M, +${budget.excessPct}%)`;
+export function buildFfpPenaltyHelpItems(
+  budget: SeasonBudgetState,
+  options?: { multiplayer?: boolean },
+): string[] {
+  const spendLine = `€${budget.initialSpentM}M 지출, 한도 €${budget.capM}M (€${budget.excessM}M 초과, +${budget.excessPct}%)`;
+  if (options?.multiplayer && budget.ffpTier >= 1) {
+    const tier2 = budget.ffpTier === 2;
+    return [
+      spendLine,
+      `드래프트 이월금 없음, 시즌 내내 팀 케미 -${tier2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY}`,
+      describeMpFfpTransferRule(tier2 ? 2 : 1),
+      `지면 사기가 ${tier2 ? FFP_TIER2_LOSS_MORALE_EXTRA : FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 떨어짐`,
+      `시즌 점수 -${tier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT}%`,
+    ];
+  }
   if (budget.ffpTier === 2) {
     return [
       spendLine,
-      `드래프트 이월 €0M · 팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY} 적용`,
-      `겨울 이적시장: 현금 영입 전면 금지 (저가 6개월 단기 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 · 긴급 FA 허용)`,
-      `경기 패배 시 선수단 사기 추가 하락 (-${FFP_TIER2_LOSS_MORALE_EXTRA}단계)`,
-      `명예의 전당 · 일일 랭킹 최종 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}% 감점`,
+      `드래프트 이월금 없음, 시즌 내내 팀 케미 -${FFP_TIER2_CHEM_PENALTY}`,
+      `겨울엔 현금 영입 불가 (6개월 임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만 가능)`,
+      `지면 사기가 ${FFP_TIER2_LOSS_MORALE_EXTRA}단계 더 떨어짐`,
+      `명예의 전당·일일 랭킹 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
     ];
   }
   if (budget.ffpTier === 1) {
     return [
       spendLine,
-      `드래프트 이월 €0M · 팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY} 적용`,
-      `겨울 이적시장: 영입(현금+임대) 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
-      `경기 패배 시 선수단 사기 추가 하락 (-${FFP_TIER1_LOSS_MORALE_EXTRA}단계)`,
-      `명예의 전당 · 일일 랭킹 최종 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}% 감점`,
+      `드래프트 이월금 없음, 시즌 내내 팀 케미 -${FFP_TIER1_CHEM_PENALTY}`,
+      `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`,
+      `지면 사기가 ${FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 떨어짐`,
+      `명예의 전당·일일 랭킹 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
     ];
   }
   const grant = budget.openingGrantM ?? 0;
   const carry = budget.draftBudgetCarryover ?? 0;
   if (grant > 0) {
     return [
-      `예산 준수 · 현재 이적 자금 €${budget.transferCashM}M`,
-      `시즌 1 개막 구성: 기본 지원금 €${grant}M + 드래프트 이월 +€${carry}M`,
+      `예산 준수 · 이적 자금 €${budget.transferCashM}M`,
+      `개막 자금: 지원금 €${grant}M + 드래프트 이월 €${carry}M`,
     ];
   }
   return [
-    `예산 준수 · 현재 이적 자금 €${budget.transferCashM}M`,
+    `예산 준수 · 이적 자금 €${budget.transferCashM}M`,
   ];
 }
 

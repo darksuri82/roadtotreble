@@ -17,6 +17,7 @@ import type { CupStageId } from '../types/cup';
 import type { UclPhaseStage } from '../types/ucl';
 import { computeAwardScore } from './awardsEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
 
 /** v12.20.0 Elite Spotlight Rarity & Cap Constants (targets ~6~8 matches/season) */
@@ -150,8 +151,7 @@ export function computeClubLeagueStreaks(
   const played = fixtures
     .filter(
       (f) =>
-        f.played &&
-        f.result &&
+        getFixtureScore(f) !== null &&
         (f.homeTeamId === clubId || f.awayTeamId === clubId),
     )
     .sort((a, b) => a.round - b.round);
@@ -161,7 +161,7 @@ export function computeClubLeagueStreaks(
 
   for (let i = played.length - 1; i >= 0; i -= 1) {
     const f = played[i];
-    const r = f.result!;
+    const r = getFixtureScore(f)!;
     const isHome = f.homeTeamId === clubId;
     const myG = isHome ? r.homeGoals : r.awayGoals;
     const oppG = isHome ? r.awayGoals : r.homeGoals;
@@ -184,7 +184,7 @@ export function computeClubLeagueStreaks(
     unbeatenStreak = 0;
     for (let i = played.length - 1; i >= 0; i -= 1) {
       const f = played[i];
-      const r = f.result!;
+      const r = getFixtureScore(f)!;
       const isHome = f.homeTeamId === clubId;
       const myG = isHome ? r.homeGoals : r.awayGoals;
       const oppG = isHome ? r.awayGoals : r.homeGoals;
@@ -200,8 +200,12 @@ export function computeClubLeagueStreaks(
 }
 
 /**
- * Collects all former user-club players (sold, traded, released) and hijacked targets
- * across the current season & dynasty, excluding anyone currently in the user's squad.
+ * Players the user's club really lost (sold, traded, released) or was beaten to in a hijack, across the
+ * current season and the dynasty, excluding anyone in the squad now.
+ *
+ * `departedPlayerIds` and `userReleasedFaIds` are left out on purpose: the first holds every player in the
+ * world who lives away from his catalog club, the second also holds releases of other clubs in old saves.
+ * The first record found names the reason, so the departure records come before the career ledger.
  */
 export function collectRevengeTargetIds(params: {
   season: SeasonState;
@@ -212,22 +216,21 @@ export function collectRevengeTargetIds(params: {
   const map = new Map<string, 'sold' | 'released' | 'hijacked'>();
 
   const register = (id: string | undefined, reason: 'sold' | 'released' | 'hijacked') => {
-    if (!id || currentSquadIds.has(id)) return;
-    // Preserve stronger narrative priority: sold > hijacked > released
-    const prev = map.get(id);
-    if (!prev || (prev === 'released' && reason !== 'released')) {
-      map.set(id, reason);
-    }
+    if (!id || currentSquadIds.has(id) || map.has(id)) return;
+    map.set(id, reason);
   };
 
-  for (const id of season.departedPlayerIds ?? []) {
-    register(id, 'released');
+  for (const [id, rec] of Object.entries(dynasty?.formerUserPlayers ?? {})) {
+    const letGo = rec.departureType === 'released' || rec.departureType === 'fa_release';
+    register(id, letGo ? 'released' : 'sold');
   }
-  for (const id of season.userReleasedFaIds ?? []) {
-    register(id, 'released');
+  for (const entry of season.transferLog ?? []) {
+    if (entry.direction !== 'out') continue;
+    register(entry.playerId, entry.kind === 'release' || entry.kind === 'expire' ? 'released' : 'sold');
   }
   for (const rec of season.departedCorePlayers ?? []) {
-    register(rec.playerId, 'sold');
+    const letGo = rec.departureKind === 'released' || rec.departureKind === 'fa_release';
+    register(rec.playerId, letGo ? 'released' : 'sold');
   }
   for (const ev of season.rivalBetrayalEvents ?? []) {
     register(ev.playerId, 'sold');
@@ -240,20 +243,21 @@ export function collectRevengeTargetIds(params: {
       register(sent?.id, 'sold');
     }
   }
+  for (const cue of season.recentMarketNewsCues ?? []) {
+    if (cue.kind === 'big_cash_sale') register(cue.playerId, 'sold');
+  }
+  // the squad-comparison record knows who left but not how, so it only fills what is still missing
+  for (const id of Object.keys(season.userDepartedSeasonById ?? {})) {
+    register(id, 'sold');
+  }
   for (const id of season.hijackedOutPlayerIds ?? []) {
     register(id, 'hijacked');
   }
   for (const cue of season.recentMarketNewsCues ?? []) {
-    if (cue.kind === 'hijack_stolen') {
-      register(cue.playerId, 'hijacked');
-    } else if (cue.kind === 'big_cash_sale') {
-      register(cue.playerId, 'sold');
-    }
+    if (cue.kind === 'hijack_stolen') register(cue.playerId, 'hijacked');
   }
-  if (dynasty?.dynastyPlayerLedger) {
-    for (const pid of Object.keys(dynasty.dynastyPlayerLedger)) {
-      register(pid, 'sold');
-    }
+  for (const pid of Object.keys(dynasty?.dynastyPlayerLedger ?? {})) {
+    register(pid, 'sold');
   }
 
   return map;
@@ -313,6 +317,32 @@ function isPlayerUnavailableByInjury(
   return Boolean(injury && injury.matchesRemaining > 0);
 }
 
+/** Rounds left (this one included) in which a 1st vs 2nd meeting may be called 우승 결정전. */
+const TITLE_DECIDER_LAST_ROUNDS = 6;
+
+/** "이기면 6점 차로 달아나고, 지면 승점이 같아집니다." — what the three points do to this gap. */
+function describePointsSwing(userPts: number, oppPts: number): string {
+  const afterWin = userPts + 3 - oppPts;
+  const afterLoss = userPts - (oppPts + 3);
+  const win =
+    afterWin > 0
+      ? userPts > oppPts
+        ? `이기면 ${afterWin}점 차로 달아나고`
+        : `이기면 ${afterWin}점 앞서고`
+      : afterWin === 0
+        ? '이기면 승점이 같아지고'
+        : `이기면 ${-afterWin}점 차로 좁히고`;
+  const loss =
+    afterLoss > 0
+      ? `지면 ${afterLoss}점 차로 쫓깁니다`
+      : afterLoss === 0
+        ? '지면 승점이 같아집니다'
+        : userPts < oppPts
+          ? `지면 ${-afterLoss}점 차로 벌어집니다`
+          : `지면 ${-afterLoss}점 차로 밀립니다`;
+  return `${win}, ${loss}.`;
+}
+
 /**
  * Evaluates whether the upcoming solo match qualifies as an Elite Big Match Spotlight.
  * Strictly curated to ~6~8 matches per season via league cap (5), total cap (8, Finals exempt),
@@ -322,7 +352,8 @@ function isPlayerUnavailableByInjury(
  * 1) ✨ 토너먼트 빅매치 (Cup SF/Final · UCL SF Leg 2 or single-leg / Final — Finals exempt from total cap)
  * [League Common Gate: leagueCount < 5 && totalCount < 8 && (3R cooldown OR 33R+ 1v2 <=3pt)]
  * 2) ⚔️ 월드클래스 친정팀 복수전 (former/hijacked OVR 88+ or Legend on opponent active roster, 1x/player/season)
- * 3) 🔥 우승 결정전 (14R+ 1v2 <=6pt, OR 22R+ both TOP 3 within 5pt of leader; 33R+ 1v2 <=3pt bypasses cooldown)
+ * 3) 🔥 선두 경쟁 (14R+ 1v2 <=6pt, OR 22R+ both TOP 3 within 5pt of leader; 33R+ 1v2 <=3pt bypasses cooldown)
+ *    — reads '우승 결정전' only for a 1v2 meeting inside the last 6 rounds
  * 4) 🌟 리그 MVP 후보 맞대결 (14R+, both clubs have MVP TOP 5 candidate with at least one TOP 3, 1x/club/season)
  * 5) 🏆 강호 무패 저지전 (10R+, strong opponent rank <= 5 or starter avg OVR >= 84; opp 6W/8U or user 7W/10U)
  */
@@ -385,23 +416,26 @@ export function evaluateBigMatchSpotlight(params: {
       isFinal ||
       (isSemiDecider && spotlightTotalCount < SPOTLIGHT_TOTAL_SEASON_CAP)
     ) {
+      const cupName = season.cup?.meta.koreanName ?? '자국 컵';
       const stageText = isCupFinal
-        ? '자국 컵 결승전'
+        ? `${cupName} 결승`
         : isCupSf
-          ? '자국 컵 4강전'
+          ? `${cupName} 4강`
           : isUclFinal
-            ? 'UCL 결승전'
+            ? 'UCL 결승'
             : resolvedUclLeg === 2
               ? 'UCL 4강 2차전'
-              : 'UCL 4강 결정전';
+              : 'UCL 4강';
       return {
         tag: 'knockout',
         icon: '✨',
         badgeLabel: '토너먼트 빅매치',
         headline: `${stageText} · ${opponentClub.name}전`,
         subtext: isFinal
-          ? '트로피의 주인을 가리는 최후의 결전 — 직접 2D 지휘로 우승컵을 들어 올리세요.'
-          : '결승 진출을 가르는 운명의 토너먼트 결정전입니다.',
+          ? '이기면 우승, 지면 준우승입니다.'
+          : isUclSfDecider && resolvedUclLeg === 2
+            ? '1·2차전 합산으로 결승에 오를 팀이 정해집니다.'
+            : '이기면 결승에 오릅니다.',
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
         competition,
@@ -490,16 +524,16 @@ export function evaluateBigMatchSpotlight(params: {
       const primary = revengePlayers[0];
       const reasonLabel =
         primary.reason === 'hijacked'
-          ? '하이재킹으로 놓친'
+          ? '영입 직전에 빼앗겼던'
           : primary.reason === 'released'
-            ? '우리 팀이 방출했던'
-            : '우리 팀이 매각했던';
+            ? '내 팀이 내보냈던'
+            : '내 팀에서 뛰었던';
       return {
         tag: 'revenge',
         icon: '⚔️',
         badgeLabel: '월드클래스 복수전',
-        headline: `${primary.playerName} (${primary.position} · OVR ${primary.ovr}) 친정팀 격돌`,
-        subtext: `${reasonLabel} 월드클래스 ${josa(primary.playerName, '이/가')} ${opponentClub.name} 유니폼을 입고 맞섭니다.`,
+        headline: `${primary.playerName}(${primary.position} · OVR ${primary.ovr})${josaOf(primary.playerName, '와/과')} 맞대결`,
+        subtext: `${reasonLabel} ${josa(primary.playerName, '이/가')} 이제 ${opponentClub.name} 소속입니다.`,
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
         competition,
@@ -511,7 +545,7 @@ export function evaluateBigMatchSpotlight(params: {
     }
   }
 
-  // 3) 🔥 우승 결정전 (League 14R+ 1v2 within 6pts, OR 22R+ both TOP 3 within 5pts of leader)
+  // 3) 🔥 선두 경쟁 / 우승 결정전 (League 14R+ 1v2 within 6pts, OR 22R+ both TOP 3 within 5pts of leader)
   if (round >= 14 && userRank !== null && oppRank !== null) {
     const isTopTwoClash = isTopTwo && ptsDiff <= 6;
     const isLateTop3Clash =
@@ -525,14 +559,19 @@ export function evaluateBigMatchSpotlight(params: {
       isTitleDeciderCooldownBypass ||
       (cooldownOk && (isTopTwoClash || isLateTop3Clash))
     ) {
+      const totalRounds = season.fixtures.reduce(
+        (max, f) => Math.max(max, f.round),
+        Math.max(0, (season.standings.length - 1) * 2),
+      );
+      const isTitleDecider =
+        isTopTwo && round > totalRounds - TITLE_DECIDER_LAST_ROUNDS;
+      const gapText = ptsDiff === 0 ? '승점 동률' : `승점 ${ptsDiff}점 차`;
       return {
         tag: 'six_pointer',
         icon: '🔥',
-        badgeLabel: '우승 결정전',
-        headline: isTitleDeciderCooldownBypass
-          ? `1위 vs 2위 · 승점 ${ptsDiff}점 차 우승 결정전`
-          : `${userRank}위 vs ${oppRank}위 · 우승 분수령 정면 충돌`,
-        subtext: `승점 차 ${ptsDiff}점 — 오늘 결과가 시즌 우승 트로피의 향방을 가릅니다.`,
+        badgeLabel: isTitleDecider ? '우승 결정전' : '선두 경쟁',
+        headline: `${userRank}위 vs ${oppRank}위 · ${gapText}`,
+        subtext: describePointsSwing(userPts, oppPts),
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
         competition,
@@ -590,8 +629,8 @@ export function evaluateBigMatchSpotlight(params: {
             tag: 'mvp_duel',
             icon: '🌟',
             badgeLabel: 'MVP 맞대결',
-            headline: `리그 MVP ${userMvp.mvpRank}위 ${userMvp.stats.playerName} vs ${oppMvp.mvpRank}위 ${oppMvp.stats.playerName} · MVP 맞대결`,
-            subtext: `시즌 MVP 레이스 최정상 두 에이스가 ${opponentClub.name}전에서 정면 격돌합니다.`,
+            headline: `MVP 맞대결 · ${userMvp.stats.playerName}(${userMvp.mvpRank}위) vs ${oppMvp.stats.playerName}(${oppMvp.mvpRank}위)`,
+            subtext: `리그 MVP 순위 ${userMvp.mvpRank}위와 ${oppMvp.mvpRank}위가 ${opponentClub.name}전에서 만납니다.`,
             opponentClubId: opponentClub.id,
             opponentClubName: opponentClub.name,
             competition,
@@ -650,19 +689,27 @@ export function evaluateBigMatchSpotlight(params: {
       if (oppHot || userHot) {
         const streakSummary = oppHot
           ? oppStreak.winStreak >= 6
-            ? `강호 ${opponentClub.name} ${oppStreak.winStreak}연승 저지전`
-            : `강호 ${opponentClub.name} ${oppStreak.unbeatenStreak}경기 무패 저지전`
+            ? `리그 ${oppStreak.winStreak}연승 중인 ${opponentClub.name}`
+            : `리그 ${oppStreak.unbeatenStreak}경기 무패 중인 ${opponentClub.name}`
           : userStreak.winStreak >= 7
-            ? `강호 ${opponentClub.name} 상대 ${userStreak.winStreak}연승 수성전`
-            : `강호 ${opponentClub.name} 상대 ${userStreak.unbeatenStreak}경기 무패 수성전`;
+            ? `내 팀 리그 ${userStreak.winStreak}연승, 다음 상대는 ${opponentClub.name}`
+            : `내 팀 리그 ${userStreak.unbeatenStreak}경기 무패, 다음 상대는 ${opponentClub.name}`;
         return {
           tag: 'unbeaten_clash',
           icon: '🏆',
-          badgeLabel: '강호 무패 저지전',
+          badgeLabel: oppHot
+            ? oppStreak.winStreak >= 6
+              ? '연승 저지'
+              : '무패 저지'
+            : userStreak.winStreak >= 7
+              ? '연승 도전'
+              : '무패 도전',
           headline: streakSummary,
           subtext: oppHot
-            ? `파죽지세 강호 ${opponentClub.name}의 연승·무패 행진을 정면으로 끊어낼 승부입니다.`
-            : `거침없는 상승세가 진짜 강호 ${josa(opponentClub.name, '을/를')} 상대로 시험대에 오릅니다.`,
+            ? '리그에서 최근 이 팀을 꺾은 상대가 없습니다.'
+            : oppRank !== null && oppRank <= SPOTLIGHT_STRONG_OPPONENT_MAX_RANK
+              ? `상대는 리그 ${oppRank}위입니다.`
+              : `상대 선발 OVR은 ${oppStarterAvgOvr.toFixed(1)}입니다.`,
           opponentClubId: opponentClub.id,
           opponentClubName: opponentClub.name,
           competition,
@@ -758,7 +805,7 @@ export function shouldBlockSkipForSpotlight(
 export function formatSpotlightSkipStopMessage(
   spotlight: BigMatchSpotlightInfo,
 ): string {
-  return `🔥 [${spotlight.icon} ${spotlight.badgeLabel}] ${spotlight.headline} 도착! 이 경기는 2D 생중계로 직접 지휘해야 합니다.`;
+  return `다음 경기: ${spotlight.headline}. 2D 중계로 직접 지휘해야 합니다.`;
 }
 
 /**
@@ -786,16 +833,18 @@ export function buildSpotlightPostMatchSummary(params: {
     const revAssists = revRating?.assists ?? 0;
     if (revGoals > 0) {
       parts.push(
-        `⚔️ 복수전 변수: 전 소속 선수 ${rev.playerName}에게 ${revGoals}골을 허용했습니다.`,
+        `${rev.playerName}에게 ${revGoals}골을 내줬습니다.`,
       );
     } else if (revAssists > 0) {
       parts.push(
-        `⚔️ 복수전 변수: 전 소속 선수 ${josa(rev.playerName, '이/가')} ${revAssists}도움으로 존재감을 드러냈습니다.`,
+        `${rev.playerName}에게 도움 ${revAssists}개를 내줬습니다.`,
+      );
+    } else if (revRating) {
+      parts.push(
+        `${josa(rev.playerName, '은/는')} 골도 도움도 없이 경기를 마쳤습니다.`,
       );
     } else {
-      parts.push(
-        `⚔️ 복수전 완벽 봉쇄: 전 소속 선수 ${josa(rev.playerName, '을/를')} 무득점으로 침묵시켰습니다.`,
-      );
+      parts.push(`${josa(rev.playerName, '은/는')} 이 경기에 나오지 않았습니다.`);
     }
   }
 
@@ -819,24 +868,28 @@ export function buildSpotlightPostMatchSummary(params: {
       const oScore = oRating.rating + (oRating.goals + oRating.assists) * 0.4;
       if (uScore > oScore + 0.15) {
         parts.push(
-          `🌟 MVP 맞대결 판정승: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '이/가')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '을/를')} 제압했습니다.`,
+          `${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '이/가')} ${opponentPlayer.playerName}(${fmt(oRating)})보다 나았습니다.`,
         );
       } else if (oScore > uScore + 0.15) {
         parts.push(
-          `🌟 MVP 맞대결 열세: ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
+          `${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 나았습니다.`,
         );
       } else {
         parts.push(
-          `🌟 MVP 맞대결 백중세: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} 팽팽히 맞섰습니다.`,
+          `${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '은/는')} 비슷한 활약을 했습니다.`,
         );
       }
     } else if (uRating) {
       parts.push(
-        `🌟 MVP 맞대결: ${josa(userPlayer.playerName, '이/가')} ${fmt(uRating)} 활약을 펼쳤습니다.`,
+        `${josa(userPlayer.playerName, '은/는')} 평점 ${fmt(uRating)}, ${josa(opponentPlayer.playerName, '은/는')} 나오지 않았습니다.`,
+      );
+    } else if (oRating) {
+      parts.push(
+        `${josa(opponentPlayer.playerName, '은/는')} 평점 ${fmt(oRating)}, ${josa(userPlayer.playerName, '은/는')} 나오지 않았습니다.`,
       );
     } else {
       parts.push(
-        `🌟 MVP 맞대결: ${userPlayer.playerName} vs ${opponentPlayer.playerName} 정면 승부가 마무리되었습니다.`,
+        `${josa(userPlayer.playerName, '과/와')} ${josa(opponentPlayer.playerName, '은/는')} 이 경기에 나오지 않았습니다.`,
       );
     }
   }

@@ -9,7 +9,8 @@ import type {
   TacticalHistoryEntry,
 } from '../types/game';
 import type { TacticId } from '../types/league';
-import { getBestCounterTactic } from './tacticEngine';
+import { josa } from '../utils/josa';
+import { getBestCounterTactic, TACTICS } from './tacticEngine';
 
 /**
  * AI Pre-Match Tactical Adaptation (Repeated Pattern Counter) Engine
@@ -512,8 +513,8 @@ export function recordMatchTacticalAdaptation(params: {
         repeatedTactic: params.tactic,
         consecutiveCount: streak,
         triggeredAtRound: params.round,
-        headline: '상대 감독들이 우리 전술 패턴을 완벽히 읽어냈습니다',
-        detail: `최근 ${streak}경기 연속 동일 패턴이 노출되어(노출도 ${projected.exposureScore}/100), 다음 경기부터 상대 명장 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`,
+        headline: '상대가 우리 전술을 읽었습니다',
+        detail: `최근 ${streak}경기 연속 같은 전술을 썼습니다(노출도 ${projected.exposureScore}/100). 다음 경기부터 상대가 맞춤 전술로 나올 수 있습니다.`,
       };
     }
   } else {
@@ -543,6 +544,11 @@ const AUTO_VARIATION_ORDER: readonly TacticId[] = [
   'wingplay',
   'gegenpressing',
 ];
+
+/** v12.91 the result window's line for a skipped match the assistant varied. */
+export function coachVariationLine(from: TacticId, to: TacticId): string {
+  return `기본 전술 ${josa(TACTICS[from].shortName, '이/가')} 읽혀 코치가 전술을 ${josa(TACTICS[to].shortName, '으로/로')} 바꿨습니다.`;
+}
 
 export function pickAutoVariedTactic(params: {
   history: readonly TacticalHistoryEntry[];

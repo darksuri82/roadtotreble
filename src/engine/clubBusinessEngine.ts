@@ -36,6 +36,7 @@ export const BUSINESS_ACTIONS_PER_STRETCH = 2;
 export const BUSINESS_ACTIONS_MAX = 3;
 export const SPONSOR_MIN_MATCHES = 4;
 const EVENT_LOG_LIMIT = 40;
+const EVENT_CARRY_LIMIT = 20;
 
 // ── Seeded randomness ───────────────────────────────────────────────────────
 
@@ -69,7 +70,10 @@ export function createClubBusinessState(params: {
   seasonNumber: number;
   reputation?: number;
   debtM?: number;
+  /** v12.91 messages follow the club into the new season, newest first */
+  events?: readonly ClubBusinessEvent[];
 }): ClubBusinessState {
+  const carried = (params.events ?? []).slice(0, EVENT_CARRY_LIMIT);
   return {
     seasonNumber: params.seasonNumber,
     actionsLeft: BUSINESS_ACTIONS_PER_STRETCH,
@@ -87,8 +91,8 @@ export function createClubBusinessState(params: {
     youthOffers: [],
     talks: {},
     ledger: { sponsorM: 0, friendlyM: 0, youthSaleM: 0, penaltyM: 0, scoutingM: 0 },
-    events: [],
-    unreadCount: 0,
+    events: carried,
+    unreadCount: countUnread(carried),
     debtM: Math.max(0, Math.round(params.debtM ?? 0)),
   };
 }
@@ -98,11 +102,32 @@ export function appendBusinessEvent(
   event: Omit<ClubBusinessEvent, 'id' | 'seasonNumber'>,
 ): ClubBusinessState {
   const id = `biz-s${biz.seasonNumber}-${biz.events.length > 0 ? eventSerial(biz.events[0].id) + 1 : 1}`;
-  return {
-    ...biz,
-    events: [{ ...event, id, seasonNumber: biz.seasonNumber }, ...biz.events].slice(0, EVENT_LOG_LIMIT),
-    unreadCount: Math.min(99, biz.unreadCount + 1),
-  };
+  const events = [{ ...event, id, seasonNumber: biz.seasonNumber, unread: true }, ...biz.events].slice(
+    0,
+    EVENT_LOG_LIMIT,
+  );
+  return { ...biz, events, unreadCount: countUnread(events) };
+}
+
+function countUnread(events: readonly ClubBusinessEvent[]): number {
+  return events.filter((e) => e.unread === true).length;
+}
+
+/** Marks the given messages (all of them without a list) as read. */
+export function markBusinessEventsRead(biz: ClubBusinessState, ids?: readonly string[]): ClubBusinessState {
+  const wanted = ids ? new Set(ids) : null;
+  if (biz.unreadCount === 0 || (wanted && !biz.events.some((e) => e.unread && wanted.has(e.id)))) return biz;
+  const events = biz.events.map((e) =>
+    e.unread && (!wanted || wanted.has(e.id)) ? { ...e, unread: undefined } : e,
+  );
+  return { ...biz, events, unreadCount: wanted ? countUnread(events) : 0 };
+}
+
+/** Saves from v12.89–12.90 only counted unread messages: the newest ones are the unread ones. */
+export function restoreUnreadFlags(biz: ClubBusinessState): ClubBusinessState {
+  if (!(biz.unreadCount > 0) || biz.events.some((e) => e.unread === true)) return biz;
+  const events = biz.events.map((e, i) => (i < biz.unreadCount ? { ...e, unread: true } : e));
+  return { ...biz, events, unreadCount: countUnread(events) };
 }
 
 function eventSerial(id: string): number {
@@ -286,7 +311,7 @@ interface PersonalityProfile {
 export const SPONSOR_PERSONALITIES: Record<SponsorPersonality, PersonalityProfile> = {
   publicity: {
     label: '화제성 중시',
-    hint: '보너스는 후하지만 목표는 깎아주지 않습니다',
+    hint: '보너스는 후하지만 목표는 잘 깎아주지 않습니다',
     scale: 1,
     patience: 2,
     chance: { advance_up: 0.38, bonus_up: 0.74, penalty_down: 0.45, goal_down: 0.3 },

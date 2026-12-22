@@ -5,11 +5,16 @@ import {
   HelpCircle,
   Home,
   ScrollText,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { LazyPatchNotesModal, LazySystemGuideModal } from './lazyDocModals';
 import { getAchievementProgress } from '../../engine/legacyEngine';
+import { playUiSfx, setUiSfxMuted } from '../../engine/uiSfx';
+import { useUiSfxMuted } from '../../hooks/useUiSfxMuted';
 import { useGame } from '../../store/GameContext';
 import type { GamePhase } from '../../types/game';
 import {
@@ -23,6 +28,8 @@ import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 
 const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'setup', label: '전술' },
@@ -34,15 +41,15 @@ const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'season_end', label: '결산' },
 ];
 
-// Flat broadcast toolbar link: text + mini icon, 1px divider, quiet hover background (no pill borders)
+// Flat broadcast toolbar link: text + mini icon, 1px divider, quiet hover background (no pill borders).
+// On a phone every link is one 36px icon cell, so the club name keeps the rest of the bar.
 const NAV_LINK_CLS =
-  'inline-flex items-center gap-1.5 border-l border-line px-2.5 text-[11px] font-semibold text-slate-300 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap shrink-0';
+  'items-center gap-1.5 border-l border-line min-w-9 justify-center px-2.5 max-sm:px-0 text-[11px] font-semibold text-slate-300 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap shrink-0';
 
 export function HeaderNav() {
   const {
     state,
     chemistry,
-    ratings,
     legacyState,
     multiplayerOpen,
     openLegacyModal,
@@ -54,6 +61,7 @@ export function HeaderNav() {
   const [showTacticsGuide, setShowTacticsGuide] = useState(false);
   const [showPatchNotes, setShowPatchNotes] = useState(false);
   const [showTutorialReplay, setShowTutorialReplay] = useState(false);
+  const sfxMuted = useUiSfxMuted();
 
   useEffect(() => {
     const handleOpenGuide = (e: Event) => {
@@ -80,11 +88,21 @@ export function HeaderNav() {
     state.phase === 'title' || state.phase === 'story_hub' || multiplayerOpen;
   // The title screen already has its own version badge and 글로벌 랭킹 / 패치노트 rows.
   const isTitleScreen = state.phase === 'title' && !multiplayerOpen;
-  const hasSeasonChip =
-    !isTitle &&
-    (isStoryMode ||
-      Boolean(state.dynasty?.isDynastyContinuation) ||
-      (state.season?.seasonNumber ?? 1) >= 2);
+  // v12.88 one season format everywhere ("시즌 2/3"); the offseason already counts the season it builds
+  const starterOvr = starterAverageOvr(state.starters);
+  const seasonNo =
+    state.phase === 'offseason' && state.dynasty?.offseason
+      ? state.dynasty.offseason.targetSeasonNumber
+      : (state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 2);
+  const seasonChip = isStoryMode
+    ? { mode: '스토리 ', label: state.storyMode?.seasonLabel ?? '' }
+    : state.dynasty?.isDynastyContinuation || (state.season?.seasonNumber ?? 1) >= 2
+      ? { mode: '왕조 ', label: `시즌 ${seasonNo}/3` }
+      : null;
+  // v12.91 in a career a phone keeps five links: 패치노트 is on the title screen, 글로벌 랭킹 is a tab of 명예의 전당
+  const careerDesktopOnly = isTitle ? 'inline-flex' : 'hidden sm:inline-flex';
+  // while the bar asks 타이틀로/취소 on a phone, the other links step aside so the club name stays readable
+  const linkCls = confirmReset ? `${NAV_LINK_CLS} max-sm:hidden` : NAV_LINK_CLS;
 
   return (
     <>
@@ -114,52 +132,46 @@ export function HeaderNav() {
               <span className="h-4 w-[3px] rounded-[1px] bg-emerald-500 shrink-0" />
             )}
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                {/* v12.88 on a phone the season chip takes the brand's place (it was cut to "ROAD ...") */}
-                <span
-                  className={`font-display text-[12px] sm:text-base font-bold tracking-wider text-white whitespace-nowrap truncate ${
-                    hasSeasonChip ? 'max-sm:hidden' : ''
-                  }`}
-                >
+            {/* v12.91 in a career the club name leads the bar (the brand and the name used to cut each other) */}
+            {isTitle ? (
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                <span className="font-display truncate whitespace-nowrap text-[12px] sm:text-base font-bold tracking-wider text-white">
                   ROAD TO TREBLE
                 </span>
-                {isStoryMode && !isTitle && (
-                  <span className="max-sm:border-l-0 max-sm:pl-0 border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
-                    <span className="hidden sm:inline">STORY </span>
-                    {state.storyMode?.seasonLabel}
-                  </span>
-                )}
-                {!isStoryMode &&
-                  !isTitle &&
-                  (state.dynasty?.isDynastyContinuation ||
-                    (state.season?.seasonNumber ?? 1) >= 2) && (
-                    <span className="max-sm:border-l-0 max-sm:pl-0 border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
-                      {/* v12.88 one format everywhere ("왕조 시즌 2/3"); the offseason already counts the season it builds */}
-                      <span className="max-sm:hidden">왕조 </span>시즌{' '}
-                      {state.phase === 'offseason' && state.dynasty?.offseason
-                        ? state.dynasty.offseason.targetSeasonNumber
-                        : (state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 2)}
-                      /3
-                    </span>
-                  )}
                 {!isTitleScreen && (
-                <button
-                  type="button"
-                  onClick={() => setShowPatchNotes(true)}
-                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex xl:hidden'} font-mono text-[10px] font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer whitespace-nowrap shrink-0 tabular-nums`}
-                  title="패치노트 보기"
-                >
-                  {CURRENT_APP_VERSION}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPatchNotes(true)}
+                    className="hit-40 inline-flex shrink-0 cursor-pointer whitespace-nowrap font-mono text-[11px] font-bold tabular-nums text-emerald-400 hover:text-emerald-300"
+                    title="패치노트"
+                  >
+                    {CURRENT_APP_VERSION}
+                  </button>
                 )}
               </div>
-              {!isTitle && (
-                <p className="text-[10px] sm:text-[11px] leading-tight text-slate-400 truncate max-w-[130px] sm:max-w-[220px] md:max-w-none">
-                  {state.userClub.name} · {formatManagerTitle(state.manager.name)} · {state.formation}
+            ) : (
+              <div className="min-w-0">
+                <p
+                  className="truncate text-[12px] max-sm:tracking-tight sm:text-[13px] font-extrabold leading-tight text-white"
+                  title={state.userClub.name}
+                >
+                  {state.userClub.name}
                 </p>
-              )}
-            </div>
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-slate-400 tabular-nums">
+                  {seasonChip && (
+                    <>
+                      <span className="font-bold text-amber-300">
+                        <span className="max-sm:hidden">{seasonChip.mode}</span>
+                        {seasonChip.label}
+                      </span>
+                      {' · '}
+                    </>
+                  )}
+                  <span className={seasonChip ? 'hidden 2xl:inline' : 'max-sm:hidden'}>{formatManagerTitle(state.manager.name)} · </span>
+                  {formatFormationShort(state.formation)}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Broadcast step indicator (xl desktop only so the toolbar never wraps) */}
@@ -198,9 +210,9 @@ export function HeaderNav() {
               state.phase !== 'story_setup' && (
                 <div className="hidden sm:flex items-center gap-2.5 border-l border-line px-2.5 text-[11px] tabular-nums whitespace-nowrap shrink-0">
                   <span className="inline-flex items-baseline gap-1 text-slate-500">
-                    OVR
+                    선발 OVR
                     <strong className="font-display text-[13px] text-white">
-                      {ratings.ovr || '-'}
+                      {starterOvr > 0 ? formatDecimal1(starterOvr) : '-'}
                     </strong>
                   </span>
                   <span className="inline-flex items-baseline gap-1 text-slate-500">
@@ -218,8 +230,8 @@ export function HeaderNav() {
               id="open-patchnotes-btn"
               type="button"
               onClick={() => setShowPatchNotes(true)}
-              className={NAV_LINK_CLS}
-              title="버전별 패치노트 열기"
+              className={`${careerDesktopOnly} ${linkCls}`}
+              title="패치노트"
             >
               <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span className="hidden lg:inline xl:hidden">패치노트</span>
@@ -229,11 +241,11 @@ export function HeaderNav() {
               id="open-global-top15-btn"
               type="button"
               onClick={() => openLegacyModal('global_top15')}
-              className={NAV_LINK_CLS}
-              title="글로벌 랭킹 (역대 · 주간 · 일일) 열기"
+              className={`${careerDesktopOnly} ${linkCls}`}
+              title="글로벌 랭킹"
             >
               <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span className="hidden lg:inline">글로벌 랭킹</span>
+              <span className="hidden lg:inline xl:hidden">글로벌 랭킹</span>
             </button>
             </>
             )}
@@ -244,12 +256,12 @@ export function HeaderNav() {
                   id="open-legacy-btn"
                   type="button"
                   onClick={() => openLegacyModal('hof')}
-                  className={`${NAV_LINK_CLS} hover:text-amber-200`}
-                  title={`명예의 전당 및 ${ALL_ACHIEVEMENTS.length}종 히든 도전과제 열기`}
+                  className={`inline-flex ${linkCls} hover:text-amber-200`}
+                  title={`명예의 전당 · 업적 ${ALL_ACHIEVEMENTS.length}개`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="hidden lg:inline">명예의 전당</span>
-                  <span className="hidden lg:inline font-mono text-[10px] text-amber-300/90 tabular-nums">
+                  <span className="hidden lg:inline xl:hidden font-mono text-[10px] text-amber-300/90 tabular-nums">
                     {achProgress.unlocked}/{achProgress.total}
                   </span>
                 </button>
@@ -258,8 +270,8 @@ export function HeaderNav() {
                   id="open-tactics-guide-btn"
                   type="button"
                   onClick={() => setShowTacticsGuide(true)}
-                  className={NAV_LINK_CLS}
-                  title="전술 & 플레이스타일 상성 도감 · 부상 & 사기 가이드 열기"
+                  className={`inline-flex ${linkCls}`}
+                  title="전술 도감"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                   <span className="hidden lg:inline">전술 도감</span>
@@ -272,48 +284,70 @@ export function HeaderNav() {
                     setGuideModalSection(undefined);
                     setGuideModalTab('budget');
                   }}
-                  className={NAV_LINK_CLS}
-                  title="게임 시스템 & 부상·사기 가이드 열기"
+                  className={`inline-flex ${linkCls}`}
+                  title="가이드북"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span className="hidden lg:inline">가이드</span>
                 </button>
+              </>
+            )}
 
-                <div className="flex items-stretch shrink-0 border-l border-line">
-                  {!confirmReset ? (
+            <button
+              id="toggle-ui-sfx-btn"
+              type="button"
+              data-sfx="none"
+              onClick={() => {
+                setUiSfxMuted(!sfxMuted);
+                if (sfxMuted) playUiSfx('confirm');
+              }}
+              aria-label={sfxMuted ? '화면 소리 켜기' : '화면 소리 끄기'}
+              aria-pressed={!sfxMuted}
+              title={sfxMuted ? '화면 소리 켜기' : '화면 소리 끄기'}
+              className={`inline-flex ${linkCls}`}
+            >
+              {sfxMuted ? (
+                <VolumeX className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              )}
+            </button>
+
+            {!isTitle && (
+              <div className="flex items-stretch shrink-0 border-l border-line">
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="inline-flex items-center gap-1 min-w-9 justify-center px-2.5 max-sm:px-0 text-[11px] font-semibold text-slate-500 hover:bg-hover hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                    title="타이틀로 (자동 저장됨)"
+                    aria-label="타이틀로"
+                  >
+                    <Home className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden lg:inline xl:hidden">타이틀</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1 px-1.5 text-[11px] whitespace-nowrap">
                     <button
                       type="button"
-                      onClick={() => setConfirmReset(true)}
-                      className="inline-flex items-center gap-1 px-2 sm:px-2.5 text-[11px] font-semibold text-slate-500 hover:bg-hover hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
-                      title="타이틀로 (진행 상황은 저장됩니다)"
-                      aria-label="타이틀로"
+                      onClick={() => {
+                        setConfirmReset(false);
+                        returnToTitle();
+                      }}
+                      className="rounded border border-emerald-500/50 h-9 px-2.5 font-bold text-emerald-300 hover:bg-emerald-500/15 cursor-pointer whitespace-nowrap"
                     >
-                      <Home className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden lg:inline xl:hidden">타이틀</span>
+                      타이틀로
                     </button>
-                  ) : (
-                    <div className="flex items-center gap-1 px-1.5 text-[11px] whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmReset(false);
-                          returnToTitle();
-                        }}
-                        className="rounded border border-emerald-500/50 px-2 py-1 font-bold text-emerald-300 hover:bg-emerald-500/15 cursor-pointer whitespace-nowrap"
-                      >
-                        타이틀로
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset(false)}
-                        className="rounded border border-line-strong px-2 py-1 text-slate-300 hover:bg-hover cursor-pointer whitespace-nowrap"
-                      >
-                        취소
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="rounded border border-line-strong h-9 px-2.5 text-slate-300 hover:bg-hover cursor-pointer whitespace-nowrap"
+                    >
+                      취소
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

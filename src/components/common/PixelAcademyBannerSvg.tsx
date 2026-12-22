@@ -1,14 +1,12 @@
 import { Check, Sparkles, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
+import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
 import { ACADEMY_MAX_SLOTS } from '../../engine/youthAcademyEngine';
 import type { ManagerAvatarConfig } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import type { Player } from '../../types/player';
-import {
-  getManagerAvatarRects,
-  guardClubKitContrast,
-} from './PixelManagerAvatar';
-import { resolveYouthPortraitTraits } from './PixelYouthPortraitSvg';
+import { ManagerFigure, MatchPlayerFigure, type MatchPlayerFigureProps } from './MatchFigures';
+import { guardClubKitContrast } from './PixelManagerAvatar';
 
 /** 4x4 Bayer ordered dither seam between two horizontal sky bands (native 1px grid) */
 function BayerDawnSeam({
@@ -44,6 +42,25 @@ function BayerDawnSeam({
   );
 }
 
+interface YouthPose extends Pick<MatchPlayerFigureProps, 'action' | 'frame' | 'view'> {
+  /** ball, from the middle of the figure and the ground line */
+  readonly ballDx: number;
+  readonly ballDy: number;
+}
+
+/** close-control dribble, keepie-uppie off the thigh, sprint after the ball */
+const YOUTH_POSES: readonly [YouthPose, YouthPose, YouthPose] = [
+  { action: 'dribble_run', frame: 2, view: 1, ballDx: 12, ballDy: -5 },
+  { action: 'trap_thigh', frame: 3, view: 0, ballDx: 12, ballDy: -31 },
+  { action: 'sprint', frame: 0, view: 0, ballDx: 22, ballDy: -5 },
+];
+
+/**
+ * The banner is cropped at the sides on a phone (x 34..326) and at the top and bottom on a PC (y 23..109):
+ * here he keeps his head, hands and shoes in both.
+ */
+const MANAGER_SPOT = { x: 54, footY: 105 } as const;
+
 export interface PixelAcademyBannerSvgProps {
   clubName: string;
   clubPrimaryColor?: string;
@@ -59,9 +76,9 @@ export interface PixelAcademyBannerSvgProps {
  * Bayer-dithered dawn/twilight sky, distant treeline & ball-stop netting, modern 2-story
  * club-colored Academy Clubhouse & twin pennants, lattice campus floodlights, striped
  * small-sided youth pitch, 3D mini-goal, agility ladder, slalom cones, ball basket,
- * touchline Pixel Manager (`getManagerAvatarRects`) with scouting clipboard, and
- * 0..3 dynamic youth sprites (dribble / juggling / sprint) with gold-emerald
- * supernova breakthrough aura when `academyBreakthroughTag` is present.
+ * the manager on the touchline with a scouting clipboard, and 0..3 prospects drawn
+ * from their own match sprites (dribble / juggling / sprint) with a gold-emerald
+ * breakthrough aura when `academyBreakthroughTag` is present.
  */
 export function PixelAcademyBannerSvg({
   clubName,
@@ -87,16 +104,6 @@ export function PixelAcademyBannerSvg({
   );
   const outline = '#090e17';
 
-  const managerSprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: safeAvatar,
-        clubPrimaryColor: safePrimary,
-        clubSecondaryColor: safeSecondary,
-      }),
-    [safeAvatar, safePrimary, safeSecondary],
-  );
-
   // Dawn/twilight campus palette (warmer serene twilight when 0 prospects waiting)
   const sky = isQuietCampus
     ? {
@@ -118,19 +125,19 @@ export function PixelAcademyBannerSvg({
         beamAlpha: 0.055,
       };
 
-  // Horizontal anchor positions for 1, 2, or 3 active youth prospects
-  const slotCoords: ReadonlyArray<{ x: number; y: number; pose: 0 | 1 | 2 }> =
+  // Where 1, 2 or 3 prospects stand (centre of the figure, ground line) and what each is doing
+  const slots: ReadonlyArray<{ x: number; footY: number; pose: YouthPose }> =
     visibleYouth.length === 1
-      ? [{ x: 170, y: 75, pose: 1 }]
+      ? [{ x: 180, footY: 104, pose: YOUTH_POSES[1] }]
       : visibleYouth.length === 2
         ? [
-            { x: 132, y: 77, pose: 0 },
-            { x: 212, y: 76, pose: 2 },
+            { x: 138, footY: 104, pose: YOUTH_POSES[0] },
+            { x: 218, footY: 104, pose: YOUTH_POSES[2] },
           ]
         : [
-            { x: 112, y: 78, pose: 0 },
-            { x: 172, y: 73, pose: 1 },
-            { x: 228, y: 78, pose: 2 },
+            { x: 118, footY: 106, pose: YOUTH_POSES[0] },
+            { x: 176, footY: 102, pose: YOUTH_POSES[1] },
+            { x: 236, footY: 106, pose: YOUTH_POSES[2] },
           ];
 
   return (
@@ -438,162 +445,39 @@ export function PixelAcademyBannerSvg({
 
         {/* ── 7. DYNAMIC YOUTH PROSPECT PIXEL SPRITES (0..3) ── */}
         {visibleYouth.map((youth, idx) => {
-          const slot = slotCoords[idx];
+          const slot = slots[idx];
           if (!slot) return null;
-          const traits = resolveYouthPortraitTraits(youth.id, youth.nationalityCode);
-          const isBreakthrough = Boolean(youth.academyBreakthroughTag);
-          const isGk = youth.position === 'GK';
-          const kitTop = isGk
-            ? traits.gkKitVariant === 'gold'
-              ? '#eab308'
-              : '#06b6d4'
-            : guarded.primary;
-          const kitTrim = isGk ? '#0f172a' : guarded.trim;
-          const baseX = slot.x;
-          const baseY = slot.y;
-
+          const { x: cx, footY, pose } = slot;
           return (
             <g key={youth.id}>
-              {/* Supernova Breakthrough Subtle Gold-Emerald Pixel Spark Aura */}
-              {isBreakthrough && (
+              {/* Breakthrough: a gold-emerald ring under the boots and sparks beside the prospect */}
+              {Boolean(youth.academyBreakthroughTag) && (
                 <g>
-                  {/* Ground gold-emerald shimmer ring */}
-                  <rect x={baseX - 3} y={baseY + 21} width="20" height="3" fill="#059669" opacity="0.4" />
-                  <rect x={baseX - 1} y={baseY + 22} width="16" height="2" fill="#fbbf24" opacity="0.58" />
-                  <rect x={baseX + 2} y={baseY + 22} width="10" height="1" fill="#fef08a" opacity="0.82" />
-                  {/* Crisp 1px twinkling gold & emerald side sparks */}
-                  <rect x={baseX - 4} y={baseY + 5} width="1" height="3" fill="#fbbf24" />
-                  <rect x={baseX - 5} y={baseY + 6} width="3" height="1" fill="#fde68a" />
-                  <rect x={baseX + 16} y={baseY + 3} width="1" height="3" fill="#34d399" />
-                  <rect x={baseX + 15} y={baseY + 4} width="3" height="1" fill="#a7f3d0" />
-                  {/* Overhead golden star glint */}
-                  <rect x={baseX + 6} y={baseY - 6} width="1" height="3" fill="#fef08a" />
-                  <rect x={baseX + 5} y={baseY - 5} width="3" height="1" fill="#fbbf24" />
-                  <rect x={baseX + 1} y={baseY - 3} width="1" height="1" fill="#34d399" />
-                  <rect x={baseX + 12} y={baseY - 2} width="1" height="1" fill="#fbbf24" />
+                  <rect x={cx - 17} y={footY - 2} width="34" height="5" fill="#059669" opacity="0.45" />
+                  <rect x={cx - 13} y={footY - 1} width="26" height="3" fill="#fbbf24" opacity="0.58" />
+                  <rect x={cx - 23} y={footY - 46} width="1" height="5" fill="#fbbf24" />
+                  <rect x={cx - 25} y={footY - 44} width="5" height="1" fill="#fde68a" />
+                  <rect x={cx + 23} y={footY - 52} width="1" height="5" fill="#34d399" />
+                  <rect x={cx + 21} y={footY - 50} width="5" height="1" fill="#a7f3d0" />
+                  <rect x={cx - 20} y={footY - 26} width="1" height="1" fill="#34d399" />
+                  <rect x={cx + 20} y={footY - 30} width="1" height="1" fill="#fbbf24" />
                 </g>
               )}
-
-              {/* Turf Ground Shadow */}
-              <rect x={baseX} y={baseY + 22} width="14" height="2" fill="#042412" opacity="0.72" />
-
-              {slot.pose === 0 ? (
-                /* POSE 0: Close-Control Slalom Dribble */
-                <g>
-                  {/* Head & Hair */}
-                  <rect x={baseX + 4} y={baseY} width="7" height="8" fill={outline} />
-                  <rect x={baseX + 4} y={baseY + 1} width="7" height="2" fill={traits.hair.base} />
-                  <rect x={baseX + 5} y={baseY + 1} width="3" height="1" fill={traits.hair.highlight} />
-                  <rect x={baseX + 5} y={baseY + 3} width="5" height="4" fill={traits.skin.base} />
-                  <rect x={baseX + 5} y={baseY + 6} width="5" height="1" fill={traits.skin.shadow} />
-                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={outline} />
-                  <rect x={baseX + 8} y={baseY + 4} width="1" height="1" fill={outline} />
-                  {/* Club Jersey / Training Bib */}
-                  <rect x={baseX + 2} y={baseY + 7} width="10" height="9" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 8} width="8" height="7" fill={kitTop} />
-                  <rect x={baseX + 5} y={baseY + 8} width="4" height="1" fill={kitTrim} />
-                  <rect x={baseX + 3} y={baseY + 10} width="8" height="2" fill={kitTrim} opacity="0.92" />
-                  {/* Balance Arms */}
-                  <rect x={baseX} y={baseY + 8} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 1} y={baseY + 9} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 11} y={baseY + 9} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 11} y={baseY + 10} width="2" height="2" fill={traits.skin.base} />
-                  {/* Shorts & Dribbling Stride */}
-                  <rect x={baseX + 2} y={baseY + 15} width="10" height="4" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 15} width="8" height="3" fill={kitTrim} />
-                  <rect x={baseX + 2} y={baseY + 18} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 18} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 3} y={baseY + 20} width="2" height="1" fill={kitTop} />
-                  <rect x={baseX + 2} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  <rect x={baseX + 8} y={baseY + 18} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 8} y={baseY + 18} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 9} y={baseY + 20} width="2" height="1" fill={kitTop} />
-                  <rect x={baseX + 9} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  {/* Ball tucked at feet */}
-                  <rect x={baseX + 13} y={baseY + 18} width="5" height="5" fill={outline} />
-                  <rect x={baseX + 14} y={baseY + 19} width="3" height="3" fill="#f8fafc" />
-                  <rect x={baseX + 15} y={baseY + 20} width="1" height="1" fill="#0f172a" />
-                </g>
-              ) : slot.pose === 1 ? (
-                /* POSE 1: Technical Keepie-Uppie / Juggling (리프팅) */
-                <g>
-                  {/* Head tilted slightly toward floating ball */}
-                  <rect x={baseX + 3} y={baseY} width="7" height="8" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 1} width="7" height="2" fill={traits.hair.base} />
-                  <rect x={baseX + 4} y={baseY + 1} width="3" height="1" fill={traits.hair.highlight} />
-                  <rect x={baseX + 4} y={baseY + 3} width="5" height="4" fill={traits.skin.base} />
-                  <rect x={baseX + 4} y={baseY + 6} width="5" height="1" fill={traits.skin.shadow} />
-                  <rect x={baseX + 5} y={baseY + 4} width="1" height="1" fill={outline} />
-                  <rect x={baseX + 7} y={baseY + 4} width="1" height="1" fill={outline} />
-                  {/* Upright Poised Torso */}
-                  <rect x={baseX + 2} y={baseY + 7} width="9" height="9" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 8} width="7" height="7" fill={kitTop} />
-                  <rect x={baseX + 5} y={baseY + 8} width="3" height="1" fill={kitTrim} />
-                  <rect x={baseX + 3} y={baseY + 11} width="7" height="2" fill={kitTrim} opacity="0.92" />
-                  {/* Outstretched Balance Arms */}
-                  <rect x={baseX - 1} y={baseY + 8} width="3" height="3" fill={outline} />
-                  <rect x={baseX} y={baseY + 9} width="2" height="1" fill={traits.skin.base} />
-                  <rect x={baseX + 11} y={baseY + 8} width="3" height="3" fill={outline} />
-                  <rect x={baseX + 11} y={baseY + 9} width="2" height="1" fill={traits.skin.base} />
-                  {/* Shorts + Standing Left Leg + Raised Juggling Right Knee */}
-                  <rect x={baseX + 2} y={baseY + 15} width="9" height="4" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 15} width="7" height="3" fill={kitTrim} />
-                  {/* Planted leg */}
-                  <rect x={baseX + 3} y={baseY + 18} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 4} y={baseY + 18} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 4} y={baseY + 20} width="2" height="1" fill={kitTop} />
-                  <rect x={baseX + 3} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  {/* Raised juggling foot */}
-                  <rect x={baseX + 9} y={baseY + 16} width="4" height="3" fill={outline} />
-                  <rect x={baseX + 10} y={baseY + 17} width="2" height="1" fill={traits.skin.base} />
-                  <rect x={baseX + 11} y={baseY + 17} width="2" height="2" fill="#0f172a" />
-                  {/* Floating Juggled Ball + Crisp 1px Bounce Arc */}
-                  <rect x={baseX + 12} y={baseY + 7} width="5" height="5" fill={outline} />
-                  <rect x={baseX + 13} y={baseY + 8} width="3" height="3" fill="#f8fafc" />
-                  <rect x={baseX + 14} y={baseY + 9} width="1" height="1" fill="#0f172a" />
-                  <rect x={baseX + 14} y={baseY + 13} width="1" height="2" fill="#e2e8f0" opacity="0.55" />
-                  <rect x={baseX + 14} y={baseY + 5} width="1" height="1" fill="#fef08a" opacity="0.65" />
-                </g>
-              ) : (
-                /* POSE 2: High-Speed Sprint & Strike Prep toward Mini-Goal */
-                <g>
-                  {/* Head & Hair */}
-                  <rect x={baseX + 4} y={baseY} width="7" height="8" fill={outline} />
-                  <rect x={baseX + 4} y={baseY + 1} width="7" height="2" fill={traits.hair.base} />
-                  <rect x={baseX + 5} y={baseY + 1} width="3" height="1" fill={traits.hair.highlight} />
-                  <rect x={baseX + 5} y={baseY + 3} width="5" height="4" fill={traits.skin.base} />
-                  <rect x={baseX + 5} y={baseY + 6} width="5" height="1" fill={traits.skin.shadow} />
-                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={outline} />
-                  <rect x={baseX + 8} y={baseY + 4} width="1" height="1" fill={outline} />
-                  {/* Forward-Leaning Sprint Torso */}
-                  <rect x={baseX + 2} y={baseY + 7} width="10" height="9" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 8} width="8" height="7" fill={kitTop} />
-                  <rect x={baseX + 5} y={baseY + 8} width="4" height="1" fill={kitTrim} />
-                  <rect x={baseX + 3} y={baseY + 10} width="8" height="2" fill={kitTrim} opacity="0.92" />
-                  {/* Pumping Arms */}
-                  <rect x={baseX} y={baseY + 9} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 1} y={baseY + 10} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 11} y={baseY + 8} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 11} y={baseY + 9} width="2" height="2" fill={traits.skin.base} />
-                  {/* Shorts & Wide Sprint Legs */}
-                  <rect x={baseX + 2} y={baseY + 15} width="10" height="4" fill={outline} />
-                  <rect x={baseX + 3} y={baseY + 15} width="8" height="3" fill={kitTrim} />
-                  <rect x={baseX + 1} y={baseY + 18} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 2} y={baseY + 18} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 1} y={baseY + 20} width="2" height="1" fill={kitTop} />
-                  <rect x={baseX} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  <rect x={baseX + 9} y={baseY + 18} width="3" height="4" fill={outline} />
-                  <rect x={baseX + 9} y={baseY + 18} width="2" height="2" fill={traits.skin.base} />
-                  <rect x={baseX + 10} y={baseY + 20} width="2" height="1" fill={kitTop} />
-                  <rect x={baseX + 10} y={baseY + 21} width="3" height="2" fill="#0f172a" />
-                  {/* Sprint turf kick-up flecks & rolling ball ahead */}
-                  <rect x={baseX - 3} y={baseY + 20} width="2" height="1" fill="#86efac" opacity="0.6" />
-                  <rect x={baseX - 6} y={baseY + 21} width="2" height="1" fill="#cbd5e1" opacity="0.4" />
-                  <rect x={baseX + 16} y={baseY + 18} width="5" height="5" fill={outline} />
-                  <rect x={baseX + 17} y={baseY + 19} width="3" height="3" fill="#f8fafc" />
-                  <rect x={baseX + 18} y={baseY + 20} width="1" height="1" fill="#0f172a" />
-                </g>
-              )}
+              <MatchPlayerFigure
+                x={cx}
+                footY={footY}
+                player={toMatchSpritePlayer(youth)}
+                kitPrimary={safePrimary}
+                kitSecondary={safeSecondary}
+                action={pose.action}
+                frame={pose.frame}
+                view={pose.view}
+              />
+              <g transform={`translate(${cx + pose.ballDx} ${footY + pose.ballDy})`}>
+                <rect x="0" y="0" width="5" height="5" fill={outline} />
+                <rect x="1" y="1" width="3" height="3" fill="#f8fafc" />
+                <rect x="2" y="2" width="1" height="1" fill="#0f172a" />
+              </g>
             </g>
           );
         })}
@@ -613,29 +497,24 @@ export function PixelAcademyBannerSvg({
           </g>
         )}
 
-        {/* ── 8. LIVE TOUCHLINE PIXEL MANAGER (`getManagerAvatarRects`) + SCOUTING CLIPBOARD ── */}
+        {/* ── 8. THE MANAGER ON THE TOUCHLINE + SCOUTING CLIPBOARD ── */}
         <g>
-          {/* Sideline shadow */}
-          <rect x="21" y="108" width="18" height="3" fill="#042412" opacity="0.72" />
-          <g transform="translate(16 76)">
-            {managerSprite.rects.map((r, idx) => (
-              <rect
-                key={`ac-mgr-${idx}`}
-                x={r.x}
-                y={r.y}
-                width={r.w}
-                height={1}
-                fill={r.fill}
-              />
-            ))}
+          {/* the board goes in first: his hand closes over its edge */}
+          <g transform={`translate(${MANAGER_SPOT.x + 9} ${MANAGER_SPOT.footY - 20})`} data-clipboard>
+            <rect x="0" y="0" width="9" height="11" fill={outline} />
+            <rect x="1" y="1" width="7" height="9" fill="#92400e" />
+            <rect x="3" y="0" width="4" height="2" fill="#cbd5e1" />
+            <rect x="2" y="2" width="5" height="7" fill="#f8fafc" />
+            <rect x="4" y="4" width="3" height="1" fill="#10b981" />
+            <rect x="4" y="6" width="2" height="1" fill="#475569" />
           </g>
-          {/* Crisp 1px Scouting Clipboard held at manager's side */}
-          <rect x="41" y="91" width="8" height="9" fill={outline} />
-          <rect x="42" y="92" width="6" height="7" fill="#92400e" />
-          <rect x="43" y="91" width="4" height="1" fill="#cbd5e1" />
-          <rect x="43" y="93" width="4" height="5" fill="#f8fafc" />
-          <rect x="44" y="94" width="2" height="1" fill="#10b981" />
-          <rect x="44" y="96" width="3" height="1" fill="#475569" />
+          <ManagerFigure
+            x={MANAGER_SPOT.x}
+            footY={MANAGER_SPOT.footY}
+            avatar={safeAvatar}
+            clubPrimaryColor={safePrimary}
+            clubSecondaryColor={safeSecondary}
+          />
         </g>
       </svg>
 
@@ -660,10 +539,10 @@ export function PixelAcademyBannerSvg({
 
           <span className="text-[10px] sm:text-[10.5px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
             {isQuietCampus
-              ? '다음 오프시즌 신입 3명 입단'
+              ? '대기 중인 유망주 없음'
               : needsRelease
-                ? '16명 보유 · 콜업 시 1군 1명 교체 방출'
-                : `빈자리 ${16 - totalSquadCount}석 · 방출 없이 즉시 합류`}
+                ? '스쿼드 16명 · 콜업하려면 한 명 방출'
+                : `빈자리 ${16 - totalSquadCount}명 · 바로 콜업 가능`}
           </span>
         </div>
 
@@ -672,19 +551,19 @@ export function PixelAcademyBannerSvg({
           <span className="font-bold text-slate-500 whitespace-nowrap">성골 특전</span>
           <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
             <Check className="w-3 h-3 shrink-0" />
-            적응기 0
+            적응기 없음
           </span>
-          <span className="text-slate-700">·</span>
+          <span className="text-slate-600">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-sky-300 whitespace-nowrap">
             <TrendingUp className="w-3 h-3 shrink-0" />
-            훈련 +30% · 빠른 각성
+            훈련 30% 빠름
           </span>
-          <span className="text-slate-700">·</span>
+          <span className="text-slate-600">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-amber-200 whitespace-nowrap">
             <Sparkles className="w-3 h-3 shrink-0" />
-            유지·재계약 우대(84↓무료·85+50%)
+            유지비 · 재계약 84 이하 무료
           </span>
-          <span className="text-slate-700">·</span>
+          <span className="text-slate-600">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-slate-100 whitespace-nowrap">
             <span className="h-1.5 w-1.5 rounded-full bg-[#F1F5F9] ring-1 ring-slate-200/70 shrink-0" />
             성골 유대(백금선)

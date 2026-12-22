@@ -2,6 +2,7 @@ import { Handshake } from 'lucide-react';
 import { getTalkAskOptions, STANCE_LABELS } from '../../engine/clubBusinessEngine';
 import { useGame } from '../../store/GameContext';
 import type { ClubSaleTalk } from '../../types/clubBusiness';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 interface PriceTalkPanelProps {
   talkId: string;
@@ -83,7 +84,7 @@ export function PriceTalkPanel({
           €{talk.priceM}M
           {movedM > 0 && !talk.closed && (
             <span className="ml-1 text-emerald-300">
-              ({isRenewal ? '-' : '+'}€{movedM}M)
+              ({formatSignedEuroM(isRenewal ? -movedM : movedM)})
             </span>
           )}
         </span>

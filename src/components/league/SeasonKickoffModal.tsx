@@ -11,6 +11,13 @@ import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { formatFormationShort } from '../../data/formations';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { SEASON1_BASE_OPENING_GRANT_M } from '../../engine/budgetEngine';
 import { detectWeakSquadPositions } from '../../engine/cashTransferEngine';
 import { getBoardTarget, resolveTierProfile } from '../../engine/clubTierEngine';
@@ -30,12 +37,7 @@ import type {
   TeamRatings,
 } from '../../types/game';
 import type { Player, Position } from '../../types/player';
-import {
-  formatDecimal1,
-  formatOddsMultiplier,
-  formatOddsPct,
-  round1,
-} from '../../utils/numberFormat';
+import { formatDecimal1, formatOddsMultiplier, formatOddsPct, formatSignedEuroM, round1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -46,8 +48,8 @@ import { InfoHelpButton } from '../common/InfoHelpButton';
 type KickoffTabId = 'overview' | 'youth' | 'squad';
 const KICKOFF_TABS: readonly { id: KickoffTabId; label: string }[] = [
   { id: 'overview', label: '브리핑' },
-  { id: 'youth', label: '신입 유스' },
-  { id: 'squad', label: '스쿼드 · 로드맵' },
+  { id: 'youth', label: '아카데미 유스' },
+  { id: 'squad', label: '스쿼드 · 일정' },
 ];
 const TAB_IDS: readonly KickoffTabId[] = ['overview', 'youth', 'squad'];
 
@@ -109,6 +111,12 @@ export function SeasonKickoffModal({
     [season?.academyYouth],
   );
 
+  // only players who joined for this season are "new"; the rest have been in the academy since last year
+  const newYouthCount = academyYouth.filter(
+    (y) => (y.academyJoinedSeason ?? 1) === seasonNumber,
+  ).length;
+  const allYouthNew = newYouthCount > 0 && newYouthCount === academyYouth.length;
+
   const starterAvgOvr = useMemo(() => {
     if (starters.length === 0) return 0;
     return round1(starters.reduce((sum, p) => sum + p.ovr, 0) / starters.length);
@@ -132,8 +140,8 @@ export function SeasonKickoffModal({
   }, [academyYouth]);
 
   const weakAnalysis = useMemo(
-    () => detectWeakSquadPositions(state.starters, state.bench),
-    [state.starters, state.bench],
+    () => detectWeakSquadPositions(state.starters, state.formation),
+    [state.starters, state.formation],
   );
 
   const openingTitleOdds = useMemo(() => {
@@ -150,22 +158,19 @@ export function SeasonKickoffModal({
 
   const userOddsEntry = openingTitleOdds?.entries.find((e) => e.isUser) ?? null;
   const top4Odds = (openingTitleOdds?.entries ?? []).slice(0, 4);
-  const userExpectedRank = openingTitleOdds
-    ? Math.max(
-        1,
-        openingTitleOdds.entries.findIndex((e) => e.isUser) + 1 ||
-          openingTitleOdds.entries.length + 1,
-      )
-    : 5;
+  // the list holds the top few plus my club, so a club outside them needs its saved place
+  const userListIdx = openingTitleOdds?.entries.findIndex((e) => e.isUser) ?? -1;
+  const userExpectedRank =
+    userOddsEntry?.oddsRank ?? (userListIdx >= 0 && userListIdx < 5 ? userListIdx + 1 : null);
 
   const tierProfile = resolveTierProfile(state.clubTier);
   const seasonGoalText = tierProfile
     ? getBoardTarget(tierProfile.id, season.leagueId).label
     : userOddsEntry && userOddsEntry.probabilityPct >= 18
-      ? '리그 우승 경쟁 · 트레블 도전'
+      ? '우승 경쟁'
       : userOddsEntry && userOddsEntry.probabilityPct >= 8
-        ? 'TOP 4 챔피언스리그 진출권 확보'
-        : '상위권 도약 · 다크호스 돌풍';
+        ? '챔피언스리그 진출 (4위 안)'
+        : '상위권 도약';
 
   const budgetState = season.budgetState;
   const totalCashM = budgetState?.transferCashM ?? 0;
@@ -223,13 +228,13 @@ export function SeasonKickoffModal({
                 {league?.koreanName ?? '유럽 리그'} · 시즌 {seasonNumber} 개막 브리핑
               </h2>
               <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 leading-snug tabular-nums">
-                {state.userClub.name} · {formatManagerTitle(state.manager.name)} · 개막 전 최종 점검
+                {state.userClub.name} · {formatManagerTitle(state.manager.name)}
               </p>
             </div>
           </div>
 
           <span className="hud-chip shrink-0 border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200 font-display text-[11px] font-black tabular-nums whitespace-nowrap">
-            OVR {formatDecimal1(starterAvgOvr)}
+            선발 OVR {formatDecimal1(starterAvgOvr)}
           </span>
         </div>
 
@@ -251,15 +256,15 @@ export function SeasonKickoffModal({
                   setActiveTab(t.id);
                   if (scrollRef.current) scrollRef.current.scrollTop = 0;
                 }}
-                className={`relative border-b-2 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`relative min-h-10 border-b-2 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'border-emerald-400 text-white'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <span>{t.label}</span>
+                <span>{t.id === 'youth' && allYouthNew ? '신입 유스' : t.label}</span>
                 {t.id === 'youth' && academyYouth.length > 0 && (
-                  <span className="ml-1 rounded bg-emerald-500/20 px-1 py-px text-[9.5px] font-black text-emerald-300 tabular-nums">
+                  <span className="ml-1 rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black text-emerald-300 tabular-nums">
                     {academyYouth.length}
                   </span>
                 )}
@@ -294,25 +299,25 @@ export function SeasonKickoffModal({
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300 tabular-nums">
                       <span className="rounded border border-line-strong bg-panel px-1.5 py-px font-bold">
-                        {state.formation}
+                        {formatFormationShort(state.formation)}
                       </span>
                       <span className="rounded border border-line bg-panel px-1.5 py-px font-semibold text-slate-300">
-                        {tacticMeta.name}
+                        {tacticMeta.shortName}
                       </span>
                       {traitMeta && (
                         <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1.5 py-px font-bold text-amber-200">
-                          ★ {traitMeta.name}
+                          {traitMeta.name}
                         </span>
                       )}
                     </div>
                     <div className="text-[11px] text-slate-400 tabular-nums">
                       {tierProfile && (
                         <>
-                          체급 <strong className="text-white">{tierProfile.label}</strong> ·{' '}
+                          <strong className="text-white">{tierProfile.label}</strong> ·{' '}
                         </>
                       )}
-                      선발 평균 <strong className="text-white">{formatDecimal1(starterAvgOvr)}</strong> · 팀 케미{' '}
-                      <strong className="text-emerald-300">{chemistry.total}</strong> · {tierProfile ? '이사회 목표' : '시즌 목표'}{' '}
+                      팀 케미 <strong className="text-emerald-300">{chemistry.total}</strong> ·{' '}
+                      {tierProfile ? '이사회 목표' : '시즌 목표'}{' '}
                       <strong className="text-amber-200">{seasonGoalText}</strong>
                     </div>
                   </div>
@@ -323,7 +328,7 @@ export function SeasonKickoffModal({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
                       <Coins className="w-3.5 h-3.5 shrink-0" />
-                      개막 이적 예산
+                      개막 이적 자금
                     </span>
                     <span className="font-display text-2xl font-black text-white leading-none">
                       €{totalCashM}M
@@ -333,22 +338,22 @@ export function SeasonKickoffModal({
                   {seasonNumber === 1 ? (
                     <div className="space-y-1 border-t border-line pt-2 text-[11px] text-slate-300">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">개막 기본 지원금</span>
-                        <strong className="text-slate-100">+€{openingGrantM}M</strong>
+                        <span className="text-slate-400">개막 지원금</span>
+                        <strong className="text-slate-100">{formatSignedEuroM(openingGrantM)}</strong>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">드래프트 잔여 예산 이월</span>
-                        <strong className="text-emerald-300">+€{carryoverM}M</strong>
+                        <span className="text-slate-400">드래프트에서 남긴 돈</span>
+                        <strong className="text-emerald-300">{formatSignedEuroM(carryoverM)}</strong>
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-1 border-t border-line pt-2 text-[11px] text-slate-300">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">전 시즌 결산 · 이월 잔액</span>
+                        <span className="text-slate-400">지난 시즌에서 이월</span>
                         <strong className="text-emerald-300">€{carryoverM}M</strong>
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        리그·컵 경기 수익이 시즌 중 자동 누적됩니다.
+                        시즌 중 리그와 컵 수익이 더해집니다.
                       </div>
                     </div>
                   )}
@@ -359,11 +364,11 @@ export function SeasonKickoffModal({
               <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="hud-title hud-title--gold text-xs sm:text-[13px]">
-                    개막 전 리그 우승 배당 (0R)
+                    개막 전 우승 배당
                   </h3>
                   {userOddsEntry && (
                     <span className="text-[11px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
-                      우리 구단 예상 {userExpectedRank}순위 · {formatOddsMultiplier(userOddsEntry.decimalOdds)} ({formatOddsPct(userOddsEntry.probabilityPct)})
+                      내 팀{userExpectedRank ? ` ${userExpectedRank}위` : ''} · {formatOddsMultiplier(userOddsEntry.decimalOdds)} ({formatOddsPct(userOddsEntry.probabilityPct)})
                     </span>
                   )}
                 </div>
@@ -379,10 +384,10 @@ export function SeasonKickoffModal({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                        <span className="text-slate-400">#{idx + 1}</span>
+                        <span className="text-slate-400">{idx + 1}위</span>
                         {entry.isUser && (
-                          <span className="rounded bg-emerald-500/20 px-1 py-px text-[8.5px] font-black text-emerald-200">
-                            MY
+                          <span className="rounded bg-emerald-500/20 px-1 py-px text-[10px] font-black leading-tight text-emerald-200">
+                            내 팀
                           </span>
                         )}
                       </div>
@@ -404,20 +409,24 @@ export function SeasonKickoffModal({
 
               {/* Bottom Highlight Strip: New Homegrown Academy Youth (3 Prospects with Pixel Portraits) */}
               {academyYouth.length > 0 && (
-                <div className="rounded-lg border border-emerald-500/40 bg-gradient-to-r from-emerald-950/35 via-canvas to-canvas p-3.5 space-y-3">
+                <div className="rounded-lg border border-emerald-500/40 bg-canvas p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <GraduationCap className="w-4 h-4 text-emerald-400 shrink-0" />
                       <h3 className="text-xs sm:text-[13px] font-black text-white truncate">
-                        신입 성골 유스 {academyYouth.length}명 아카데미 입단 완료
+                        {allYouthNew
+                          ? `성골 유스 ${newYouthCount}명 입단 (우리 아카데미 출신)`
+                          : newYouthCount > 0
+                            ? `아카데미 유스 ${academyYouth.length}명 · 새로 입단 ${newYouthCount}명`
+                            : `아카데미 유스 ${academyYouth.length}명`}
                       </h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab('youth')}
-                      className="inline-flex items-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/[0.22] whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-3 py-1 text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/[0.22] whitespace-nowrap cursor-pointer"
                     >
-                      유스 자세히 보기
+                      자세히
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
@@ -441,21 +450,22 @@ export function SeasonKickoffModal({
                           onClick={() => setActiveTab('youth')}
                           className="flex items-center gap-2.5 rounded-md border border-line bg-panel/90 p-2 text-left hover:border-emerald-400/45 transition-colors cursor-pointer min-w-0"
                         >
-                          <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-[#070d18] p-0.5">
+                          <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-canvas p-0.5">
                             <PixelYouthPortraitSvg
                               playerId={y.id}
+                              player={y}
                               nationalityCode={y.nationalityCode}
                               position={y.position}
                               clubPrimaryColor={clubPrimaryColor}
                               clubSecondaryColor={clubSecondaryColor}
-                              size={48}
+                              size={56}
                               className="rounded-[2px]"
                             />
                           </div>
                           <div className="min-w-0 flex-1 tabular-nums">
                             <div className="flex flex-wrap items-center gap-1">
                               <span
-                                className={`rounded border px-1 py-px text-[8.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[y.position]}`}
+                                className={`rounded border px-1 py-px text-[10px] font-black leading-tight whitespace-nowrap ${POS_BADGE_CLASS[y.position]}`}
                               >
                                 {posText}
                               </span>
@@ -463,7 +473,7 @@ export function SeasonKickoffModal({
                                 {getPlayerAge(y)}세
                               </span>
                               {mgrMatch && (
-                                <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
+                                <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[10px] font-black leading-tight text-amber-200 whitespace-nowrap">
                                   ★ 감독 궁합
                                 </span>
                               )}
@@ -485,8 +495,8 @@ export function SeasonKickoffModal({
 
                   {topYouth && (
                     <div className="text-[11px] text-slate-300 border-t border-line/70 pt-2 leading-snug">
-                      <strong className="text-emerald-300">주목 유망주 스카우팅:</strong>{' '}
-                      {topYouth.name} ({topYouth.mainPositions[0] ?? topYouth.position}) — &ldquo;
+                      <strong className="text-emerald-300">스카우트 한마디</strong>{' '}
+                      {topYouth.name} ({topYouth.mainPositions[0] ?? topYouth.position}): &ldquo;
                       {getYouthScoutReport(topYouth).comment}
                       &rdquo;
                     </div>
@@ -508,29 +518,31 @@ export function SeasonKickoffModal({
                       title="성골 유스 특전"
                       align="left"
                       items={[
-                        '즉시 적응: 외부 영입 3경기 적응기 페널티가 면제되고, 1군 실전 6.5 EXP마다 각성과 별개로 OVR +1이 확정 상승합니다(시즌 최대 +4).',
-                        '훈련 +30%: 훈련장 집중 육성 속도가 일반 대비 +30% 빨라 3박자 충족 시 약 24~31경기(2박자 약 47~65경기) 만에 ⚡꿈틀 → 영구 각성에 도달합니다.',
-                        '유지비 · 재계약: OVR 84 이하 시절에는 유지비·재계약이 €0, OVR 85+ 도약 후에도 성골 50% 우대 할인이 적용됩니다.',
-                        '성골 유대(백금선): 아카데미 동기 · 감독 궁합(★) 동조 · 베테랑 멘토(29세+ & OVR 86+) 중 1개 충족 시 연결됩니다(국적·스타일 중첩).',
-                        `진짜 잠재력은 비공개이며 1군 출전(0→5→12경기)이 쌓일수록 추정 범위가 좁아집니다. 잔류시켜도 반환점(${winterRound}R)·오프시즌 자체 성장과 초신성 급부상(+3~+6 OVR)이 발동합니다.`,
+                        '영입 선수가 겪는 3경기 적응기가 없습니다.',
+                        '1군에서 경험치 6.5를 채울 때마다 OVR +1(한 시즌 최대 +4). 각성과는 따로 셉니다.',
+                        `훈련장에서 ${HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}% 빠릅니다. 제자리 선발로 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR ${FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합을 다 맞추면 ⚡꿈틀까지 ${AWAKENING_PACE_MATCHES.homegrownFull}경기, 둘이면 ${AWAKENING_PACE_MATCHES.homegrownPair}경기쯤입니다.`,
+                        'OVR 84까지는 유지비와 재계약이 무료, 85부터는 절반입니다.',
+                        '성골 선은 아카데미 동기, 같은 감독 궁합, 29세 이상 · OVR 86 이상 선배 중 하나만 맞아도 이어집니다.',
+                        '잠재력은 추정치입니다. 1군에서 5경기, 12경기를 채우면 범위가 좁아집니다.',
+                        `아카데미에 남겨도 ${winterRound}R과 오프시즌에 자랍니다. 드물게 한 번에 +3~+6이 오릅니다.`,
                       ]}
                     />
                   </div>
-                  <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-                    초기 OVR 74~80 · 언제든 €0 무료 콜업
+                  <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+                    콜업은 언제든 무료
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   {[
-                    { k: 'adapt', label: '즉시 적응', sub: '적응기 0경기', tone: 'text-emerald-300' },
-                    { k: 'train', label: '훈련 +30%', sub: '각성 가속', tone: 'text-sky-300' },
-                    { k: 'wage', label: '유지비 €0', sub: 'OVR 84 이하', tone: 'text-amber-300' },
-                    { k: 'bond', label: '성골 유대', sub: '백금선 연결', tone: 'text-slate-100' },
+                    { k: 'adapt', label: '적응기 없음', sub: '바로 제 실력', tone: 'text-emerald-300' },
+                    { k: 'train', label: '훈련 30% 빠름', sub: '각성까지', tone: 'text-sky-300' },
+                    { k: 'wage', label: '유지비 무료', sub: 'OVR 84까지', tone: 'text-amber-300' },
+                    { k: 'bond', label: '성골 선', sub: '유스끼리 시너지', tone: 'text-slate-100' },
                   ].map((perk) => (
                     <div
                       key={perk.k}
-                      className="flex min-w-0 items-baseline justify-between gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5"
+                      className="flex min-w-0 items-baseline justify-between gap-1.5 rounded-md bg-panel px-2.5 py-1.5"
                     >
                       <span className={`font-black ${perk.tone}`}>{perk.label}</span>
                       <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">{perk.sub}</span>
@@ -541,8 +553,8 @@ export function SeasonKickoffModal({
 
               {/* 3 Scouting Cards with Crisp Pixel Portraits */}
               {academyYouth.length === 0 ? (
-                <div className="empty-state rounded-lg border border-line bg-canvas py-8 text-xs">
-                  현재 대기 중인 아카데미 유망주가 없습니다.
+                <div className="empty-state">
+                  아카데미에 대기 중인 선수 없음
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -561,9 +573,10 @@ export function SeasonKickoffModal({
                       <div className="space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="shrink-0 overflow-hidden rounded-md border border-line-strong bg-[#070d18] p-0.5">
+                            <div className="shrink-0 overflow-hidden rounded-md border border-line-strong bg-canvas p-0.5">
                               <PixelYouthPortraitSvg
                                 playerId={youth.id}
+                                player={youth}
                                 nationalityCode={youth.nationalityCode}
                                 position={youth.position}
                                 clubPrimaryColor={clubPrimaryColor}
@@ -575,7 +588,7 @@ export function SeasonKickoffModal({
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1">
                                 <span
-                                  className={`rounded border px-1.5 py-px text-[9px] font-black whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
+                                  className={`rounded border px-1.5 py-px text-[10px] font-black leading-tight whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
                                 >
                                   {posText}
                                 </span>
@@ -585,7 +598,7 @@ export function SeasonKickoffModal({
                                   size="xs"
                                 />
                                 {mgrMatch && (
-                                  <span className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                                  <span className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[10px] font-black leading-tight text-amber-200 whitespace-nowrap">
                                     ★ 감독 궁합
                                   </span>
                                 )}
@@ -607,7 +620,7 @@ export function SeasonKickoffModal({
                             <div className="font-display text-2xl font-black text-white leading-none">
                               {youth.ovr}
                             </div>
-                            <div className="mt-0.5 text-[9px] font-bold text-slate-500">
+                            <div className="mt-0.5 text-[10px] font-bold text-slate-500">
                               OVR
                             </div>
                           </div>
@@ -622,9 +635,9 @@ export function SeasonKickoffModal({
                           ].map((st) => (
                             <div
                               key={st.label}
-                              className="rounded border border-line bg-panel px-1 py-1"
+                              className="rounded bg-panel px-1 py-1"
                             >
-                              <div className="text-[8.5px] font-bold text-slate-500">
+                              <div className="text-[10px] font-bold text-slate-500">
                                 {st.label}
                               </div>
                               <div className="text-[11px] font-black text-slate-100">
@@ -635,10 +648,10 @@ export function SeasonKickoffModal({
                         </div>
                       </div>
 
-                      <div className="rounded border border-line/70 border-l-2 border-l-emerald-500/60 bg-panel px-2.5 py-1.5 text-[10.5px] text-slate-300 leading-snug">
+                      <div className="rounded bg-panel px-2.5 py-1.5 text-[11px] text-slate-300 leading-snug">
                         &ldquo;
                         {youth.academyReportLine ??
-                          '구단 유스 시스템을 거친 차세대 성골 유망주입니다.'}
+                          '유스 팀에서 올라온 기대주입니다.'}
                         &rdquo;
                       </div>
                     </article>
@@ -656,23 +669,23 @@ export function SeasonKickoffModal({
               <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="hud-title text-xs sm:text-[13px]">
-                    스쿼드 전력 진단 ({starters.length}선발 + {bench.length}벤치)
+                    스쿼드 전력 (선발 {starters.length} · 벤치 {bench.length})
                   </h3>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums">
-                    선발 {formatDecimal1(starterAvgOvr)} · 벤치 {formatDecimal1(benchAvgOvr)}
+                    선발 OVR {formatDecimal1(starterAvgOvr)} · 벤치 OVR {formatDecimal1(benchAvgOvr)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
                   {[
                     { label: '공격 (ATT)', value: formatDecimal1(ratings.effectiveAtt), tone: 'text-rose-200' },
-                    { label: '미드 (MID)', value: formatDecimal1(ratings.effectiveMid), tone: 'text-emerald-200' },
+                    { label: '중원 (MID)', value: formatDecimal1(ratings.effectiveMid), tone: 'text-emerald-200' },
                     { label: '수비 (DEF)', value: formatDecimal1(ratings.effectiveDef), tone: 'text-sky-200' },
                     { label: '팀 케미', value: `${chemistry.total} (${totalChemLines}선)`, tone: 'text-amber-200' },
                   ].map((item) => (
                     <div
                       key={item.label}
-                      className="min-w-0 overflow-hidden rounded-md border border-line bg-panel px-2.5 py-2"
+                      className="min-w-0 overflow-hidden rounded-md bg-panel px-2.5 py-2"
                     >
                       <div className="truncate text-[10px] font-bold text-slate-400">
                         {item.label}
@@ -685,13 +698,13 @@ export function SeasonKickoffModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-md border border-line bg-panel p-2.5 flex items-center justify-between gap-2">
+                  <div className="rounded-md bg-panel p-2.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-[10px] text-slate-400">핵심 에이스</div>
+                        <div className="text-[10px] text-slate-400">에이스</div>
                         <div className="font-black text-white truncate">
-                          {topAce ? `${topAce.name} (${topAce.mainPositions[0] ?? topAce.position})` : '—'}
+                          {topAce ? `${topAce.name} (${topAce.mainPositions[0] ?? topAce.position})` : '-'}
                         </div>
                       </div>
                     </div>
@@ -702,11 +715,11 @@ export function SeasonKickoffModal({
                     )}
                   </div>
 
-                  <div className="rounded-md border border-line bg-panel p-2.5 flex items-center gap-2">
+                  <div className="rounded-md bg-panel p-2.5 flex items-center gap-2">
                     <Users className="w-4 h-4 text-sky-300 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[10px] text-slate-400">보강 권장 라인</div>
-                      <div className="font-bold text-slate-200 truncate">
+                      <div className="text-[10px] text-slate-400">약한 자리</div>
+                      <div className="font-bold text-slate-200">
                         {weakAnalysis.summary}
                       </div>
                     </div>
@@ -719,38 +732,38 @@ export function SeasonKickoffModal({
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                   <h3 className="text-xs sm:text-[13px] font-black text-white">
-                    시즌 {seasonNumber} 핵심 로드맵
+                    시즌 {seasonNumber} 일정
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div className="rounded-md border border-emerald-500/30 bg-panel p-2.5 space-y-1">
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
                     <div className="font-mono text-[10px] font-bold text-emerald-300">
-                      STEP 01 · 상시 운영
+                      시즌 내내
                     </div>
-                    <div className="font-black text-white">상시 FA · 유스 €0 콜업</div>
-                    <p className="text-[10.5px] text-slate-400 leading-snug">
-                      시즌 중 언제든 자유계약(FA) 최대 2명 영입과 성골 유스 €0 무료 콜업이 가능합니다.
+                    <div className="font-black text-white">FA 영입 · 유스 콜업</div>
+                    <p className="text-[11px] text-slate-400 leading-snug">
+                      FA는 한 시즌 2명까지, 유스는 언제든 무료로 올립니다.
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-amber-500/30 bg-panel p-2.5 space-y-1">
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
                     <div className="font-mono text-[10px] font-bold text-amber-300">
-                      STEP 02 · {winterRound}R 반환점
+                      {winterRound}R
                     </div>
-                    <div className="font-black text-white">전반기 중간점검 & 겨울 시장</div>
-                    <p className="text-[10.5px] text-slate-400 leading-snug">
-                      전반기 성적·배당 추이·아카데미 성장 리포트 확인 후 겨울 1회 집중 이적시장과 수석 코치 영입을 진행합니다.
+                    <div className="font-black text-white">중간결산 · 겨울 이적시장</div>
+                    <p className="text-[11px] text-slate-400 leading-snug">
+                      시즌 중 이적시장은 이때 한 번 열립니다. 수석코치도 이때 뽑습니다.
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-sky-500/30 bg-panel p-2.5 space-y-1">
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
                     <div className="font-mono text-[10px] font-bold text-sky-300">
-                      STEP 03 · {season.totalRounds}R 결산
+                      {season.totalRounds}R
                     </div>
-                    <div className="font-black text-white">리그 결산 & UCL 본선</div>
-                    <p className="text-[10.5px] text-slate-400 leading-snug">
-                      TOP 4 달성 시 별도 시장 대기 없이 곧바로 36팀 UEFA 챔피언스리그 본선에 직행합니다.
+                    <div className="font-black text-white">리그 결산 · 챔피언스리그</div>
+                    <p className="text-[11px] text-slate-400 leading-snug">
+                      4위 안에 들면 곧바로 36팀 챔피언스리그로 갑니다.
                     </p>
                   </div>
                 </div>
@@ -764,10 +777,11 @@ export function SeasonKickoffModal({
           <button
             ref={startCtaRef}
             type="button"
+            data-sfx="confirm"
             onClick={onStartSeason}
             className="btn-primary min-h-10 px-5 text-xs sm:text-sm font-black whitespace-nowrap shrink-0"
           >
-            시즌 개막하기
+            시즌 시작
           </button>
         </div>
       </div>

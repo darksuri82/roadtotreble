@@ -197,7 +197,7 @@ export const ROLE_SUB_REFERENCE: readonly TouchlineRefEntry[] = [
     oneLine: '선수 한 명의 움직임을 바로 바꿉니다',
     tags: [
       { text: '이번 경기만 적용', tone: 'info' },
-      { text: '익숙하지 않은 역할은 효율 감소', tone: 'cost' },
+      { text: '익숙하지 않은 역할은 덜 통함', tone: 'cost' },
     ],
   },
   {

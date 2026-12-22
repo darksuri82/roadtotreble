@@ -12,6 +12,7 @@ import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { ClubTierPicker } from './ClubTierPicker';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 const LEAGUE_POOL_OPTIONS: { id: LeagueId; label: string; clubsCount: number }[] =
   LEAGUES.map((l) => ({
@@ -29,6 +30,12 @@ function formatFormationTitle(id: string, compact = false): string {
   if (id === '4-4-2-diamond') return compact ? '4-4-2 다이아' : '4-4-2 다이아몬드';
   if (id === '3-5-2-dm') return '3-5-2 DM';
   return id;
+}
+
+/** The slot's letters go under its dot, or over it when the next dot (a back three's keeper) stands right below. */
+function slotLabelY(slots: readonly { x: number; y: number }[], slot: { x: number; y: number }, below: number): number {
+  const covered = slots.some((s) => Math.abs(s.x - slot.x) < 7 && s.y > slot.y && s.y - slot.y < below + 5);
+  return covered ? slot.y - 5.4 : slot.y + below;
 }
 
 export function FormationSelect() {
@@ -118,7 +125,7 @@ export function FormationSelect() {
         <div className="min-w-0">
           <p className="hud-eyebrow">STEP 1</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white break-keep">
-            체급 · 드래프트 풀 · 포메이션 선택
+            구단과 포메이션
           </h1>
         </div>
 
@@ -144,17 +151,17 @@ export function FormationSelect() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h2 className="hud-title text-sm truncate">
-                  드래프트 선수 풀 리그 선택
+                  선수를 뽑을 리그
                 </h2>
                 <InfoHelpButton
-                  title="드래프트 풀 & 글로벌 랭킹 공정성"
+                  title="선수를 뽑을 리그"
                   align="left"
                   guideTab="legacy"
                   guideSection="guide-legacy-reset"
                   items={[
-                    '드래프트 룰렛에 등장할 유럽 리그 범위를 고릅니다 (참가할 리그는 드래프트 후 별도 선택).',
-                    '스몰클럽으로 5대 리그 전체(96구단)를 모두 체크해야 단일 시즌(일일 TOP 20·주간 TOP 10)과 3시즌 왕조(주간 TOP 30) 글로벌 랭킹에 등록할 수 있습니다.',
-                    '일부 리그만 골라도 개인 명예의 전당과 왕조 아카이브에는 정상 저장됩니다.',
+                    '고른 리그의 구단만 룰렛에 나옵니다. 내 팀이 뛸 리그는 드래프트가 끝난 뒤 따로 고릅니다.',
+                    '스몰클럽으로 5대 리그를 모두 고르면 글로벌 랭킹에 오를 수 있습니다.',
+                    '리그를 덜 골라도 내 명예의 전당과 왕조 아카이브에는 남습니다.',
                   ]}
                 />
               </div>
@@ -164,7 +171,7 @@ export function FormationSelect() {
                   onClick={() =>
                     setDraftLeaguePool(LEAGUE_POOL_OPTIONS.map((l) => l.id))
                   }
-                  className="min-h-[28px] text-[11px] font-bold text-emerald-400 underline-offset-2 hover:text-emerald-300 hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-9 text-[11px] font-bold text-emerald-400 underline-offset-2 hover:text-emerald-300 hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   전체 선택
                 </button>
@@ -177,7 +184,7 @@ export function FormationSelect() {
                 return (
                   <label
                     key={lg.id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs transition-colors cursor-pointer ${
                       checked
                         ? 'border-emerald-500/50 bg-emerald-500/[0.07] text-white'
                         : 'border-line bg-canvas text-slate-400 hover:border-line-strong'
@@ -210,14 +217,14 @@ export function FormationSelect() {
                         : 'text-amber-300'
                     }`}
                   >
-                    선택 풀: {selectedLeagues.length}개 리그 · {totalSelectedClubs}구단
+                    {selectedLeagues.length}개 리그 · {totalSelectedClubs}구단
                     {isFullFiveLeagueDraftPool(selectedLeagues) &&
                       isTierRankingEligible(state.clubTier) &&
-                      ' · 글로벌 랭킹(단일·왕조) 가능'}
+                      ' · 글로벌 랭킹 가능'}
                   </span>
                 ) : (
                   <span className="text-rose-400 font-bold">
-                    최소 1개 이상의 리그를 선택하세요.
+                    리그를 하나 이상 고르세요.
                   </span>
                 )}
               </div>
@@ -227,11 +234,7 @@ export function FormationSelect() {
                   role="alert"
                   className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-[11px] font-semibold text-rose-300 leading-relaxed break-keep"
                 >
-                  ⚠️ 5대 리그 드래프트 풀을 모두 체크하지 않으면 공정성을 위해 개인 명예의 전당·왕조 아카이브만 가능하며,{' '}
-                  <span className="text-rose-200 underline underline-offset-2">
-                    글로벌 단일·왕조 랭킹 제출은 불가
-                  </span>
-                  합니다.
+                  5대 리그를 모두 골라야 글로벌 랭킹에 오릅니다. 지금 설정은 내 명예의 전당과 왕조 아카이브에만 남습니다.
                 </div>
               )}
             </div>
@@ -241,7 +244,7 @@ export function FormationSelect() {
           <section className="rounded-lg border border-line bg-panel p-4 sm:p-5">
             <div className="mb-3 flex items-center gap-2">
               <h2 className="hud-title text-sm">
-                기본 팀 전술 (5종)
+                기본 전술
               </h2>
             </div>
 
@@ -262,7 +265,7 @@ export function FormationSelect() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-white">
-                        {t.name}
+                        {t.shortName}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         {isManagerSynergy && (
@@ -272,7 +275,7 @@ export function FormationSelect() {
                         )}
                         {isSelected && (
                           <span className="rounded border border-emerald-500/45 px-1.5 py-px text-[10px] font-extrabold text-emerald-300 whitespace-nowrap">
-                            선택됨
+                            선택
                           </span>
                         )}
                       </div>
@@ -298,12 +301,12 @@ export function FormationSelect() {
             <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="hud-title text-sm sm:text-base truncate">
-                  10종 포메이션 선택 (포백 4 · 쓰리백 6)
+                  10종 포메이션 선택 (포백 4 · 스리백 6)
                 </h2>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
-                  ←/→ 키 탐색 · 선발 11 + 벤치 5
+                  ←/→ 키로 넘기기
                 </span>
                 {/* Mobile Top Compact Pager */}
                 <div className="flex sm:hidden items-center gap-1">
@@ -312,7 +315,7 @@ export function FormationSelect() {
                     disabled={mobilePage === 0}
                     onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
                     aria-label="이전 포메이션 페이지"
-                    className="btn-ghost h-7 w-7 p-0"
+                    className="btn-ghost h-9 w-9 p-0"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
@@ -328,7 +331,7 @@ export function FormationSelect() {
                       )
                     }
                     aria-label="다음 포메이션 페이지"
-                    className="btn-ghost h-7 w-7 p-0"
+                    className="btn-ghost h-9 w-9 p-0"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
@@ -362,7 +365,7 @@ export function FormationSelect() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-semibold text-emerald-300/90 truncate">
+                      <span className="text-[11px] leading-snug font-semibold text-emerald-300/90 break-keep">
                         {fmt.shortTag}
                       </span>
 
@@ -407,7 +410,7 @@ export function FormationSelect() {
                               />
                               <text
                                 x={s.x}
-                                y={s.y + 8.8}
+                                y={slotLabelY(fmt.slots, s, 8.8)}
                                 textAnchor="middle"
                                 fill="rgba(226,232,240,0.85)"
                                 fontSize="5.2"
@@ -430,7 +433,7 @@ export function FormationSelect() {
                   type="button"
                   disabled={mobilePage === 0}
                   onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
-                  className="btn-ghost h-7 px-2 text-[11px]"
+                  className="btn-ghost h-9 px-3 text-[11px]"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   이전
@@ -462,7 +465,7 @@ export function FormationSelect() {
                       Math.min(FORMATION_MOBILE_PAGE_COUNT - 1, p + 1),
                     )
                   }
-                  className="btn-ghost h-7 px-2 text-[11px]"
+                  className="btn-ghost h-9 px-3 text-[11px]"
                 >
                   다음
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -479,11 +482,11 @@ export function FormationSelect() {
                     {selectedFormation.shortTag}
                   </span>
                 </div>
-                <p className="text-[10.5px] leading-snug text-emerald-200/90">
-                  + {selectedFormation.strengthSummary}
+                <p className="text-[11px] leading-snug text-emerald-200/90">
+                  + {keepScoreTogether(selectedFormation.strengthSummary)}
                 </p>
-                <p className="text-[10.5px] leading-snug text-rose-300/85">
-                  - {selectedFormation.weaknessSummary}
+                <p className="text-[11px] leading-snug text-rose-300/85">
+                  - {keepScoreTogether(selectedFormation.weaknessSummary)}
                 </p>
               </div>
             </div>
@@ -510,11 +513,11 @@ export function FormationSelect() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <div className="min-w-0 truncate">
-                        <span className="font-display text-base font-bold text-white">
+                      <div className="min-w-0 break-keep">
+                        <span className="block font-display text-base font-bold leading-tight text-white">
                           {formatFormationTitle(fmt.id)}
                         </span>
-                        <span className="ml-1.5 text-[10px] font-semibold text-emerald-300">
+                        <span className="block text-[11px] font-semibold text-emerald-300">
                           {fmt.shortTag}
                         </span>
                       </div>
@@ -567,7 +570,7 @@ export function FormationSelect() {
                             />
                             <text
                               x={s.x}
-                              y={s.y + 8.5}
+                              y={slotLabelY(fmt.slots, s, 8.5)}
                               textAnchor="middle"
                               fill="rgba(226,232,240,0.85)"
                               fontSize="5"
@@ -581,11 +584,11 @@ export function FormationSelect() {
                     </div>
 
                     <div className="mt-auto space-y-0.5">
-                      <p className="text-[10px] leading-snug text-emerald-200/90 break-keep">
-                        + {fmt.strengthSummary}
+                      <p className="text-[11px] leading-snug text-emerald-200/90 break-keep">
+                        + {keepScoreTogether(fmt.strengthSummary)}
                       </p>
-                      <p className="text-[10px] leading-snug text-rose-300/80 break-keep">
-                        - {fmt.weaknessSummary}
+                      <p className="text-[11px] leading-snug text-rose-300/80 break-keep">
+                        - {keepScoreTogether(fmt.weaknessSummary)}
                       </p>
                     </div>
                   </button>
@@ -597,10 +600,10 @@ export function FormationSelect() {
           <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-col gap-2 border-t border-line bg-panel px-4 py-3 sm:-mx-5 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span className="text-xs text-slate-400 break-keep">
               {!hasPool
-                ? '드래프트 선수 풀 리그를 최소 1개 이상 체크하세요.'
+                ? '선수를 뽑을 리그를 하나 이상 고르세요.'
                 : state.clubTier === undefined
-                  ? '구단 체급을 선택하세요.'
-                  : `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`}
+                  ? '구단 체급을 고르세요.'
+                  : `${selectedLeagues.length}개 리그 ${totalSelectedClubs}구단에서 뽑습니다`}
             </span>
             <button
               id="start-draft-btn"
@@ -609,7 +612,7 @@ export function FormationSelect() {
               onClick={handleNext}
               className="btn-primary w-full sm:w-auto gap-2 px-6 py-3 text-sm transition-colors duration-150"
             >
-              <span className="min-w-0 truncate">다음 단계: 감독 특성 선택 ({state.formation})</span>
+              <span className="min-w-0 truncate">다음 · 감독 특성</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>

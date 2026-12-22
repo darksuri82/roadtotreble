@@ -1,5 +1,6 @@
 import { Award, Clock, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatFormationShort } from '../../data/formations';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -8,13 +9,16 @@ import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import type { UclKnockoutTie } from '../../types/ucl';
 import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
+import { GoalEventLine } from './GoalEventNames';
 import { PlayerNameButton } from './PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { getAllMatchEvents } from '../../engine/matchEventList';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { matchStageTitle } from '../../utils/matchStage';
 import { ResponsivePlayerName } from './ResponsivePlayerName';
-import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
+import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 export interface MatchDetailModalProps {
   match?: MatchResult | null;
@@ -136,6 +140,8 @@ export function MatchDetailModal({
   const awayRatings = activeMatch.playerRatings
     .filter((r) => r.teamId === activeMatch.awayTeamId)
     .sort((a, b) => b.rating - a.rating);
+  const homeSquad = homeRatings.map((r) => r.playerName);
+  const awaySquad = awayRatings.map((r) => r.playerName);
 
   const tieTeamA = tie ? clubsById[tie.teamAId] : null;
   const tieTeamB = tie ? clubsById[tie.teamBId] : null;
@@ -152,8 +158,8 @@ export function MatchDetailModal({
       >
         {/* Header */}
         <div className="modal-header shrink-0 sm:px-5">
-          <h2 className="modal-title min-w-0 truncate">
-            {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 상세 리포트
+          <h2 className="modal-title min-w-0 break-keep">
+            {matchStageTitle(activeMatch, '리그')} · 경기 기록
           </h2>
           <button
             type="button"
@@ -175,15 +181,15 @@ export function MatchDetailModal({
                 {tieTeamB?.shortName ?? 'B'}
               </span>
               {tie.decidedBy === 'away_goals' && (
-                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
-                  원정 다득점
+                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-200 whitespace-nowrap">
+                  원정골로 진출
                 </span>
               )}
               {tie.decidedBy === 'penalties' &&
                 tie.penaltyScoreA !== undefined &&
                 tie.penaltyScoreB !== undefined && (
-                  <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 whitespace-nowrap">
-                    PK {tie.penaltyScoreA}-{tie.penaltyScoreB}
+                  <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-purple-200 whitespace-nowrap">
+                    승부차기 {tie.penaltyScoreA}-{tie.penaltyScoreB}
                   </span>
                 )}
             </div>
@@ -194,7 +200,7 @@ export function MatchDetailModal({
                     key={leg}
                     type="button"
                     onClick={() => setSelectedLeg(leg)}
-                    className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+                    className={`min-h-9 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                       selectedLeg === leg
                         ? 'bg-sky-500/10 text-sky-200 border-sky-400/50'
                         : 'border-transparent text-slate-400 hover:text-white'
@@ -212,11 +218,11 @@ export function MatchDetailModal({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {activeMatch.aiPreMatchCounter && (
             <div className="rounded-md border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
-              ⚡ {activeMatch.aiPreMatchCounter.headline}
+              {readMatchLine(activeMatch.aiPreMatchCounter.headline)}
             </div>
           )}
           {/* Scoreboard */}
-          <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-4 sm:px-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-4 sm:grid-cols-3 sm:px-4">
             <div className="flex flex-col items-center text-center">
               <JerseySvg
                 primaryColor={home?.primaryColor ?? '#64748b'}
@@ -234,8 +240,8 @@ export function MatchDetailModal({
               >
                 {homeName}
               </span>
-              <span className="text-[10px] text-slate-500 break-keep">
-                {activeMatch.homeFormation} ·{' '}
+              <span className="text-[11px] text-slate-500 break-keep">
+                {formatFormationShort(activeMatch.homeFormation)} ·{' '}
                 {TACTICS[activeMatch.homeTactic]?.shortName ?? activeMatch.homeTactic}
               </span>
             </div>
@@ -247,32 +253,40 @@ export function MatchDetailModal({
               </div>
               {activeMatch.halftimeHomeGoals !== undefined &&
                 activeMatch.halftimeAwayGoals !== undefined && (
-                  <div className="text-[10px] text-slate-400 tabular-nums">
-                    전반 ({activeMatch.halftimeHomeGoals} :{' '}
-                    {activeMatch.halftimeAwayGoals})
+                  <div className="text-[11px] text-slate-400 tabular-nums">
+                    전반 {activeMatch.halftimeHomeGoals}:{activeMatch.halftimeAwayGoals}
                   </div>
                 )}
               {activeMatch.extraTime && (
-                <div className="mt-1 rounded bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 break-keep">
+                <div className="mt-1 rounded bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-purple-200 break-keep">
                   {activeMatch.extraTime.penalties
-                    ? `승부차기 PK ${activeMatch.extraTime.penalties.homePenGoals} - ${activeMatch.extraTime.penalties.awayPenGoals}`
-                    : '연장전 종료 (AET)'}
+                    ? `승부차기 ${activeMatch.extraTime.penalties.homePenGoals}:${activeMatch.extraTime.penalties.awayPenGoals}`
+                    : '연장전 종료'}
                 </div>
               )}
-              <div className="mt-1.5 inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300">
-                <Star className="h-3 w-3 fill-current shrink-0" />
-                <span>MOM</span>
-                {onSelectPlayer ? (
-                  <PlayerNameButton
-                    onClick={() => onSelectPlayer(activeMatch.momPlayerId)}
-                    className="font-bold text-amber-200"
-                  >
-                    <ResponsivePlayerName name={activeMatch.momPlayerName} maxChars={6} />
-                  </PlayerNameButton>
-                ) : (
-                  <span>{activeMatch.momPlayerName}</span>
-                )}
-                <span>({activeMatch.momRating.toFixed(1)})</span>
+              {/* two lines on phones: ★ MOM, then the name with its rating */}
+              <div className="mt-1.5 inline-flex max-w-full flex-col items-center justify-center gap-x-1 rounded bg-amber-500/10 px-1.5 py-1 text-[11px] font-bold leading-4 tabular-nums text-amber-300 sm:flex-row sm:py-0.5">
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <Star className="h-3 w-3 fill-current shrink-0" />
+                  MOM
+                </span>
+                <span className="break-keep">
+                  {onSelectPlayer ? (
+                    <PlayerNameButton
+                      onClick={() => onSelectPlayer(activeMatch.momPlayerId)}
+                      className="font-bold text-amber-200"
+                    >
+                      <ResponsivePlayerName
+                        name={activeMatch.momPlayerName}
+                        maxChars={6}
+                        squad={awayRatings.some((r) => r.playerId === activeMatch.momPlayerId) ? awaySquad : homeSquad}
+                      />
+                    </PlayerNameButton>
+                  ) : (
+                    <span>{activeMatch.momPlayerName}</span>
+                  )}{' '}
+                  <span className="whitespace-nowrap">({activeMatch.momRating.toFixed(1)})</span>
+                </span>
               </div>
             </div>
 
@@ -293,8 +307,8 @@ export function MatchDetailModal({
               >
                 {awayName}
               </span>
-              <span className="text-[10px] text-slate-500 break-keep">
-                {activeMatch.awayFormation} ·{' '}
+              <span className="text-[11px] text-slate-500 break-keep">
+                {formatFormationShort(activeMatch.awayFormation)} ·{' '}
                 {TACTICS[activeMatch.awayTactic]?.shortName ?? activeMatch.awayTactic}
               </span>
             </div>
@@ -304,7 +318,7 @@ export function MatchDetailModal({
           {activeMatch.spotlightOutcomeNote && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
               {activeMatch.spotlightBadge && (
-                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[11px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   {activeMatch.spotlightBadge}
                 </span>
               )}
@@ -320,77 +334,32 @@ export function MatchDetailModal({
             <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-canvas p-3 text-xs">
               <div className="space-y-1">
                 {homeGoalsList.map((ev, idx) => (
-                  <div key={idx} className="flex flex-wrap items-center gap-1 text-slate-200">
-                    <span className="tabular-nums text-[11px] font-bold text-emerald-400">
-                      {formatMatchEventMinute(ev)}
-                    </span>
-                    <span>⚽</span>
-                    {ev.scorerId && onSelectPlayer ? (
-                      <PlayerNameButton
-                        onClick={() => onSelectPlayer(ev.scorerId!)}
-                        className="font-bold text-slate-100"
-                      >
-                        {ev.scorerName}
-                      </PlayerNameButton>
-                    ) : (
-                      <span className="font-bold">{ev.scorerName}</span>
-                    )}
-                    {ev.assistName && (
-                      <span className="text-[11px] text-slate-400 inline-flex items-center gap-0.5">
-                        (도움:{' '}
-                        {ev.assistId && onSelectPlayer ? (
-                          <PlayerNameButton
-                            onClick={() => onSelectPlayer(ev.assistId!)}
-                            className="text-slate-300"
-                          >
-                            {ev.assistName}
-                          </PlayerNameButton>
-                        ) : (
-                          ev.assistName
-                        )}
-                        )
-                      </span>
-                    )}
-                  </div>
+                  <GoalEventLine
+                    key={idx}
+                    event={ev}
+                    minute={formatMatchEventMinute(ev)}
+                    side="home"
+                    minuteClass="min-w-5 text-[11px] font-bold text-emerald-400"
+                    scorerClass="font-bold text-slate-100"
+                    assistClass="text-[11px] text-slate-400"
+                    onSelectPlayer={onSelectPlayer}
+                    squad={homeSquad}
+                  />
                 ))}
               </div>
-              <div className="space-y-1 text-right">
+              <div className="space-y-1">
                 {awayGoalsList.map((ev, idx) => (
-                  <div
+                  <GoalEventLine
                     key={idx}
-                    className="flex flex-wrap items-center justify-end gap-1 text-slate-200"
-                  >
-                    {ev.assistName && (
-                      <span className="text-[11px] text-slate-400 inline-flex items-center gap-0.5">
-                        (도움:{' '}
-                        {ev.assistId && onSelectPlayer ? (
-                          <PlayerNameButton
-                            onClick={() => onSelectPlayer(ev.assistId!)}
-                            className="text-slate-300"
-                          >
-                            {ev.assistName}
-                          </PlayerNameButton>
-                        ) : (
-                          ev.assistName
-                        )}
-                        )
-                      </span>
-                    )}
-                    {ev.scorerId && onSelectPlayer ? (
-                      <PlayerNameButton
-                        onClick={() => onSelectPlayer(ev.scorerId!)}
-                        className="font-bold text-slate-100"
-                      >
-                        {ev.scorerName}
-                      </PlayerNameButton>
-                    ) : (
-                      <span className="font-bold">{ev.scorerName}</span>
-                    )}
-                    <span>⚽</span>
-                    <span className="tabular-nums text-[11px] font-bold text-sky-400">
-                      {formatMatchEventMinute(ev)}
-                    </span>
-                  </div>
+                    event={ev}
+                    minute={formatMatchEventMinute(ev)}
+                    side="away"
+                    minuteClass="min-w-5 text-[11px] font-bold text-sky-400"
+                    scorerClass="font-bold text-slate-100"
+                    assistClass="text-[11px] text-slate-400"
+                    onSelectPlayer={onSelectPlayer}
+                    squad={awaySquad}
+                  />
                 ))}
               </div>
             </div>
@@ -428,15 +397,11 @@ export function MatchDetailModal({
           {activeMatch.extraTime?.penalties && (
             <div className="rounded-lg border border-purple-500/35 bg-purple-950/20 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold tabular-nums text-purple-200">
-                <span>
-                  승부차기 결과 ({homeShort}{' '}
-                  {activeMatch.extraTime.penalties.homePenGoals} -{' '}
-                  {activeMatch.extraTime.penalties.awayPenGoals} {awayShort})
-                </span>
+                <span>승부차기</span>
                 <span className="text-[11px] text-amber-300">
-                  승자:{' '}
                   {clubsById[activeMatch.extraTime.penalties.winnerTeamId]?.name ??
-                    activeMatch.extraTime.penalties.winnerTeamId}
+                    activeMatch.extraTime.penalties.winnerTeamId}{' '}
+                  승리
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -449,11 +414,11 @@ export function MatchDetailModal({
                         : 'bg-rose-500/10 text-rose-300'
                     }`}
                   >
-                    <span className="truncate">
-                      {k.round}R [{k.teamShortName}] {k.kickerName}
+                    <span className="break-keep">
+                      {k.round}. {k.teamShortName} {k.kickerName}
                     </span>
                     <span className="font-bold shrink-0 whitespace-nowrap">
-                      {k.scored ? '⚽ 성공' : '✕ 실축'}
+                      {k.scored ? '성공' : '실축'}
                     </span>
                   </div>
                 ))}
@@ -466,26 +431,26 @@ export function MatchDetailModal({
             <button
               type="button"
               onClick={() => setSubTab('overview')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border py-2 font-bold tabular-nums cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border py-2 font-bold tabular-nums cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                 subTab === 'overview'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
-              주요 경기 이벤트 ({allEvents.length})
+              주요 장면 ({allEvents.length})
             </button>
             <button
               type="button"
               onClick={() => setSubTab('ratings')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border py-2 font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+              className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border py-2 font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                 subTab === 'ratings'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <Award className="h-3.5 w-3.5" />
-              양 팀 선수 평점
+              선수 평점
             </button>
           </div>
 
@@ -520,7 +485,7 @@ export function MatchDetailModal({
                             isUserTeam={evClub.id === myTeamId}
                           />
                         )}
-                      <span className="break-keep">{ev.description}</span>
+                      <span className="break-keep">{keepScoreTogether(readMatchLine(ev.description))}</span>
                     </div>
                   </div>
                 );
@@ -531,7 +496,7 @@ export function MatchDetailModal({
                   onClick={() =>
                     setLogOpenFor(logOpenFor === activeMatch.fixtureId ? null : activeMatch.fixtureId)
                   }
-                  className="mt-1 inline-flex min-h-8 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
+                  className="mt-1 inline-flex min-h-9 w-full items-center justify-center rounded-md bg-raised text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
                 >
                   {logOpenFor === activeMatch.fixtureId ? '접기' : `더 보기 (+${allEvents.length - LOG_PREVIEW_COUNT})`}
                 </button>
@@ -555,7 +520,7 @@ export function MatchDetailModal({
                         isUserTeam={side.club.id === myTeamId}
                       />
                     )}
-                    <span className="truncate">{side.title}</span>
+                    <span className="break-keep">{side.title}</span>
                   </div>
                   <div className="space-y-1 text-xs">
                     {side.list.map((r) => {
@@ -568,7 +533,7 @@ export function MatchDetailModal({
                           }`}
                         >
                           <div className="flex items-center gap-1 min-w-0 text-slate-200">
-                            <span className="mr-0.5 shrink-0 text-[10px] font-bold text-slate-500">
+                            <span className="mr-0.5 shrink-0 text-[11px] font-bold text-slate-500">
                               {r.subPosition}
                             </span>
                             {onSelectPlayer ? (
@@ -579,13 +544,13 @@ export function MatchDetailModal({
                                 {r.playerName}
                               </PlayerNameButton>
                             ) : (
-                              <span className="truncate font-semibold">{r.playerName}</span>
+                              <span className="break-keep font-semibold">{r.playerName}</span>
                             )}
                             {r.goals > 0 && (
-                              <span className="shrink-0 text-[10px]">⚽{r.goals}</span>
+                              <span className="shrink-0 text-[11px]">⚽{r.goals}</span>
                             )}
                             {r.assists > 0 && (
-                              <span className="shrink-0 text-[10px]">🅰️{r.assists}</span>
+                              <span className="shrink-0 text-[11px]">🅰️{r.assists}</span>
                             )}
                           </div>
                           <span

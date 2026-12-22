@@ -25,7 +25,7 @@ export function ActiveProfileChip({ className = '' }: ActiveProfileChipProps) {
         type="button"
         onClick={() => setOpen(true)}
         className={`group inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-emerald-500/45 hover:bg-raised cursor-pointer max-w-full ${className}`}
-        title="감독 · 구단 커스텀 수정"
+        title="감독 · 구단 수정"
       >
         <div className="flex items-center gap-1.5 shrink-0">
           <div className="flex h-7 w-6 items-center justify-center rounded-md border border-line bg-canvas">
@@ -50,7 +50,7 @@ export function ActiveProfileChip({ className = '' }: ActiveProfileChipProps) {
             <span className="truncate text-xs font-extrabold text-white max-w-[130px] sm:max-w-[180px]">
               {state.userClub.name}
             </span>
-            <span className="rounded bg-raised px-1 py-px font-mono text-[9.5px] font-bold text-emerald-300 shrink-0">
+            <span className="rounded bg-raised px-1 py-px font-mono text-[10px] font-bold text-emerald-300 shrink-0">
               {state.userClub.shortName}
             </span>
           </div>

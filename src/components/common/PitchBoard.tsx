@@ -2,7 +2,12 @@ import { Diamond, Flame, Info } from 'lucide-react';
 import { memo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
-import { ELITE_PAIR_MIN_OVR, getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
+import {
+  ELITE_PAIR_MIN_OVR,
+  getChemistryLinkDisplayLines,
+  TEAM_CHEMISTRY_NEUTRAL_SCORE,
+  TEAM_CHEMISTRY_ORG_BONUS_CAP,
+} from '../../engine/chemistryEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -46,8 +51,22 @@ import { FatigueChip } from './FatigueChip';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
+import {
+  PITCH_CARD_CLASS,
+  PITCH_DELTA_CLASS,
+  PITCH_NODE_CLASS,
+  PITCH_OVR_CLASS,
+  PITCH_TAG_CLASS,
+  PitchCardExtraLine,
+  PitchCardFoot,
+  PitchCardInspectIcon,
+  PitchCardName,
+  PitchCardScore,
+  PitchCardTags,
+} from './PitchCard';
 import { PixelStatusIcon } from './PixelStatusIcon';
-import { formatPitchPlayerShortName } from '../../utils/playerShortName';
+import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
+import { squadCardNames } from '../../utils/playerShortName';
 import { StaffCoachBadge } from './StaffCoachBadge';
 
 export interface SlotRef {
@@ -88,7 +107,7 @@ interface PitchBoardProps {
   previewSlotKeys?: Set<string>;
   /** Optional edge-level added/maintained/removed synergy line diff for Transfer & FA virtual preview */
   previewLinkDiffs?: readonly MarketEdgeLinkDiff[];
-  /** Badge label shown on virtual preview slot (defaults to '프리뷰'; 'IN' for transfer/FA preview) */
+  /** Badge label shown on virtual preview slot (defaults to '미리보기'; 'IN' for transfer/FA preview) */
   previewBadgeLabel?: string;
   /** Hide the top formation/chemistry bar when parent renders its own compact header */
   hideTopHeader?: boolean;
@@ -149,29 +168,14 @@ const LINE_COLORS: Record<PitchChemistryLineType, string> = {
   elite: '#c084fc', // Vivid Violet: Elite Pair (86+ ↔ 86+)
 };
 
-const NAME_SUFFIX_KEEP_FIRST = new Set([
-  '주니오르',
-  '주니어',
-  '필류',
-  '네투',
-  '시니어',
-]);
+const HOMEGROWN_BOND_TITLE =
+  '성골 유대(백금선): 성골 유스와 아카데미 동기, 베테랑 멘토(29세 이상 · OVR 86+), 감독 궁합이 함께 맞는 선수 사이에 이어집니다.';
 
-function formatPitchDisplayName(name: string, compact: boolean): string {
-  const trimmed = name.trim();
-  const limit = compact ? 7 : 8;
-  if (trimmed.length <= limit) return trimmed;
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    const last = parts[parts.length - 1];
-    if (NAME_SUFFIX_KEEP_FIRST.has(last)) {
-      return parts[0];
-    }
-    if (last.length >= 2 && last.length <= limit + 1) {
-      return last;
-    }
-  }
-  return trimmed;
+/** "CB·RB", or "CAM +3" when more positions than the card can show (the tooltip has them all). */
+function benchPositionText(player: Player): string {
+  const positions = formatMainPositions(player).split(' · ').filter(Boolean);
+  if (positions.length === 0) return player.position;
+  return positions.length <= 2 ? positions.join('·') : `${positions[0]} +${positions.length - 1}`;
 }
 
 export const PitchBoard = memo(function PitchBoard({
@@ -193,7 +197,7 @@ export const PitchBoard = memo(function PitchBoard({
   previewSlot = null,
   previewSlotKeys,
   previewLinkDiffs,
-  previewBadgeLabel = '프리뷰',
+  previewBadgeLabel = '미리보기',
   hideTopHeader = false,
   staminaByPlayerId,
   conditionByPlayerId: conditionProp,
@@ -219,6 +223,7 @@ export const PitchBoard = memo(function PitchBoard({
   headerRight,
 }: PitchBoardProps) {
   const { state: gameState } = useGame();
+  const cardName = squadCardNames([...starters, ...bench].map((p) => p?.name));
   const conditionByPlayerId = isolateFromGameContext
     ? conditionProp
     : (conditionProp ?? gameState.season?.playerConditions);
@@ -311,7 +316,13 @@ export const PitchBoard = memo(function PitchBoard({
         setSuppressedHoverIdx(index);
       }
     }
-    onSlotClick?.(area, index);
+    if (onSlotClick) {
+      onSlotClick(area, index);
+      return;
+    }
+    // read-only board: a tap opens the detail window (touch has no hover button)
+    const player = area === 'starter' ? starters[index] : bench[index];
+    if (player) onInspectPlayer?.(player, area === 'starter' ? config.slots[index]?.subPosition : undefined);
   };
 
   const handleDragStart = (
@@ -391,6 +402,7 @@ export const PitchBoard = memo(function PitchBoard({
         positionPenalty: selectedFit?.penalty ?? 0,
         playerSynergyBonus: selectedSlotSynergy?.neighborBonus ?? 0,
         managerBonus: selectedSlotSynergy?.managerBonus ?? 0,
+        adaptationPenalty: selectedSlotSynergy?.adaptationPenalty ?? 0,
         condition: selectedCond ?? null,
       })
     : null;
@@ -405,21 +417,10 @@ export const PitchBoard = memo(function PitchBoard({
 
   const formationShort = formatFormationShort(formation);
 
-  // In fitToView mode, normalize formation coordinates into a guaranteed ST~GK safe zone
-  // (y: 12.5%~87.5%, x: 13.5%~86.5%) so top ST badges and bottom GK labels never clip by even 1px.
-  // Display only: with three at the back the middle centre-back stands in the keeper's lane, so his
-  // card is drawn a little higher and the two cards never overlap on a phone (formation data unchanged).
-  const lifted = (slot: { x: number; y: number; position?: string }) =>
-    slot.position === 'DF' && Math.abs(slot.x - 50) < 10 && slot.y >= 72 ? slot.y - 5 : slot.y;
-  const resolveSlotCoords = (slot: { x: number; y: number; position?: string }) => {
-    if (!fitToView) return { x: slot.x, y: lifted(slot) };
-    const clampedY = Math.max(14, Math.min(90, lifted(slot)));
-    const clampedX = Math.max(12, Math.min(88, slot.x));
-    return {
-      x: 13.5 + ((clampedX - 12) / 76) * 73,
-      y: 12.5 + ((clampedY - 14) / 76) * 75,
-    };
-  };
+  // Display only: cards sit on the shared layout that keeps every pair apart (formation data unchanged)
+  const resolveSlotCoords = (slot: { index: number }) => pitchCardPoint(formation, slot.index);
+  const cardExtraLines = (staminaByPlayerId !== undefined ? 1 : 0) + (slotExtraMeta ? 1 : 0);
+  const showTouchBar = Boolean(selectedPlayer && selectedOvrBr);
 
   return (
     <div
@@ -433,9 +434,9 @@ export const PitchBoard = memo(function PitchBoard({
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
       {!hideTopHeader && (
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
           {headerLabel && (
-            <span className="truncate font-bold text-slate-200">
+            <span className="break-keep font-bold text-slate-200">
               {headerLabel}
             </span>
           )}
@@ -453,12 +454,12 @@ export const PitchBoard = memo(function PitchBoard({
             guideSection="guide-squad-chemistry"
           >
             <div className="space-y-2 text-[11px] text-slate-300 tabular-nums">
-              <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
+              <div className="grid grid-cols-5 gap-1 text-center text-[11px]">
                 <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-emerald-400">구단</div>
                   <div className="font-bold text-white">{chemistry.breakdown.club}선</div>
                 </div>
-                <div className="rounded bg-panel/90 py-1 px-1 border border-slate-200/20">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-slate-100">성골</div>
                   <div className="font-bold text-white">
                     {chemistry.breakdown.homegrown ?? 0}선
@@ -477,20 +478,24 @@ export const PitchBoard = memo(function PitchBoard({
                   <div className="font-bold text-white">{chemistry.breakdown.roleBalance}선</div>
                 </div>
               </div>
-              <ul className="space-y-1 text-[10.5px] text-slate-300 leading-relaxed">
+              <ul className="space-y-1 text-[11px] text-slate-300 leading-relaxed">
                 <li>
                   • 총 <strong className="text-emerald-300">{totalChemLines}선</strong> → 팀 케미{' '}
-                  <strong className="text-white">{chemistry.total}</strong> (기본 보정{' '}
+                  <strong className="text-white">{chemistry.total}</strong> (
                   <strong className="text-emerald-300">
                     {formatSignedDelta1(chemistry.chemistryOvrBonus, '0.0')}
                   </strong>
-                  , 개별 시너지와 중복 차단 후 팀 조직력 최대 +0.8 추가)
+                  )
                 </li>
                 <li>
-                  • <strong className="text-slate-100">성골 유대(백금선)</strong>: 구단선급 핵심 케미 · 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 발동
+                  • 개인 시너지와 겹치는 몫을 빼고 팀 전력에 최대 +{TEAM_CHEMISTRY_ORG_BONUS_CAP}. 케미가{' '}
+                  {TEAM_CHEMISTRY_NEUTRAL_SCORE}점 아래면 그만큼 깎입니다.
                 </li>
                 <li>
-                  • 개인 보너스: 인접 <strong className="text-emerald-300">2/4/8선 → +1/+2/+3</strong> + 감독 궁합{' '}
+                  • <strong className="text-slate-100">성골 유대(백금선)</strong>: 성골 유스 옆에 아카데미 동기나 베테랑 멘토(29세 이상 · OVR 86+)가 서거나, 둘 다 감독 궁합이 맞으면 이어집니다.
+                </li>
+                <li>
+                  • 개인 보너스: 연결 <strong className="text-emerald-300">2/4/8선 → +1/+2/+3</strong> + 감독 궁합{' '}
                   <strong className="text-amber-300">★+1</strong> (개인 최대 +4)
                 </li>
               </ul>
@@ -506,7 +511,7 @@ export const PitchBoard = memo(function PitchBoard({
         (showStaffCoachBadge && effectiveStaffCoachId)) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {managerTraitId && showManagerFitStrip && (
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 grow basis-60">
               <ManagerFitBadge
                 traitId={managerTraitId}
                 starters={starters}
@@ -528,103 +533,8 @@ export const PitchBoard = memo(function PitchBoard({
         </div>
       )}
 
-      {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake.
-          v12.76 its slot is kept on touch layouts whenever cards can be selected, so the pitch below never jumps under the finger */}
-      {onSlotClick && !(selectedPlayer && selectedOvrBr) && (
-        <div className="sm:hidden h-[46px]" aria-hidden="true" />
-      )}
-      {selectedPlayer && selectedOvrBr && (
-        <div className="sm:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
-              선택
-            </span>
-            <span className="truncate font-bold text-slate-100">
-              {selectedPlayer.name}
-            </span>
-            <span className="font-mono text-[10px] font-bold text-amber-300/90 shrink-0 tabular-nums">
-              {selectedOvrBr.finalEffectiveOvr}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <InfoHelpButton
-              title={`${selectedPlayer.name} · 실효 OVR 내역`}
-              label="내역"
-              size="xs"
-              align="right"
-              guideTab="match"
-              guideSection="guide-match-condition"
-            >
-              <div className="space-y-1 text-[10.5px] text-slate-300 tabular-nums">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">기본 OVR</span>
-                  <span className="font-bold text-white">{selectedOvrBr.baseOvr}</span>
-                </div>
-                {selectedOvrBr.positionPenalty < 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">포지션 ({selectedFit?.label})</span>
-                    <span className="font-bold text-rose-300">{selectedOvrBr.positionPenalty}</span>
-                  </div>
-                )}
-                {selectedSlotSynergy && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">
-                      인접 시너지 ({selectedSlotSynergy.lineCount ?? 0}선)
-                    </span>
-                    <span className="font-bold text-emerald-300">
-                      +{selectedSlotSynergy.neighborBonus}
-                    </span>
-                  </div>
-                )}
-                {(selectedSlotSynergy?.managerBonus ?? 0) > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">★ 감독 궁합</span>
-                    <span className="font-bold text-amber-300">+1</span>
-                  </div>
-                )}
-                {selectedOvrBr.moraleBonus !== 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">사기 보정</span>
-                    <span
-                      className={`font-bold ${selectedOvrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-sky-300'}`}
-                    >
-                      {selectedOvrBr.moraleBonus > 0
-                        ? `+${selectedOvrBr.moraleBonus}`
-                        : selectedOvrBr.moraleBonus}
-                    </span>
-                  </div>
-                )}
-                {selectedOvrBr.injuryPenalty < 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">부상 / 회복기</span>
-                    <span className="font-bold text-rose-300">
-                      {selectedOvrBr.isUnavailableInjured
-                        ? '출전 불가'
-                        : selectedOvrBr.injuryPenalty}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-line pt-1 font-extrabold">
-                  <span className="text-slate-200">최종 실효 OVR</span>
-                  <span className="text-white">{selectedOvrBr.finalEffectiveOvr}</span>
-                </div>
-              </div>
-            </InfoHelpButton>
-            {onInspectPlayer && (
-              <button
-                type="button"
-                onClick={() => onInspectPlayer(selectedPlayer, selectedSubPos)}
-                className="btn-ghost min-h-[32px] px-2 py-1 text-[10px] shrink-0 touch-manipulation"
-              >
-                <Info className="w-3 h-3" />
-                상세
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Main Pitch Container */}
+      {/* Main Pitch Container: `isolate` keeps the cards' own stacking inside the pitch, under sticky buttons */}
+      <div className={`isolate @container w-full ${fitToView ? 'max-w-[396px]' : ''}`}>
       <div
         onPointerLeave={() => {
           setHoveredStarterIdx(null);
@@ -641,11 +551,11 @@ export const PitchBoard = memo(function PitchBoard({
         }}
         className={`pitch-surface relative overflow-hidden rounded-lg border border-line touch-pan-y ${
           fitToView
-            ? 'w-full max-w-[396px] aspect-[4/3.6]'
+            ? 'w-full aspect-[4/3.6]'
             : compact
               ? 'w-full aspect-[4/3.15] sm:aspect-[4/3.3]'
               : 'w-full aspect-[4/3.35] sm:aspect-[4/3.45]'
-        }`}
+        } ${pitchMinHeightClass(cardExtraLines)}`}
       >
         {/* SVG Pitch Markings + Vivid Multi-Line Parallel Chemistry Links */}
         <svg
@@ -1082,7 +992,7 @@ export const PitchBoard = memo(function PitchBoard({
 
           const synTooltipText =
             slotSyn && slotSyn.reasons.length > 0
-              ? ` · 시너지 사유: ${slotSyn.reasons.join(', ')}`
+              ? ` · 시너지: ${slotSyn.reasons.join(', ')}`
               : '';
           const starterCond = player ? conditionByPlayerId?.[player.id] : undefined;
           const starterOvrBr = player
@@ -1091,15 +1001,21 @@ export const PitchBoard = memo(function PitchBoard({
                 positionPenalty: fit?.penalty ?? 0,
                 playerSynergyBonus: slotSyn?.neighborBonus ?? 0,
                 managerBonus: slotSyn?.managerBonus ?? 0,
+                adaptationPenalty: slotSyn?.adaptationPenalty ?? 0,
                 condition: starterCond ?? null,
               })
             : null;
+
+          const assignedRoleId =
+            !fitToView && player ? (roleByPlayerId.get(player.id) ?? null) : null;
+          const roleDef = assignedRoleId ? PLAYER_ROLE_DEFINITIONS[assignedRoleId] : null;
+          const isFocal = !fitToView && Boolean(player && focalPlayerId === player.id);
 
           return (
             <div
               key={slot.index}
               role="button"
-              tabIndex={onSlotClick ? 0 : -1}
+              tabIndex={onSlotClick || (player && onInspectPlayer) ? 0 : -1}
               draggable={Boolean(canDrag && player)}
               onPointerEnter={(e) => {
                 if (
@@ -1126,6 +1042,8 @@ export const PitchBoard = memo(function PitchBoard({
                 handleSlotActivate('starter', slot.index);
               }}
               onKeyDown={(e) => {
+                // keys pressed on a button inside the card (ⓘ, role chip) belong to that button
+                if (e.target !== e.currentTarget) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   handleSlotActivate('starter', slot.index);
@@ -1140,25 +1058,111 @@ export const PitchBoard = memo(function PitchBoard({
               style={{ left: `${slotPos.x}%`, top: `${slotPos.y}%` }}
               title={
                 player && starterOvrBr
-                  ? `${formatPlayerRecordName(player)} (${formatMainPositions(player)}) · ${player.club}\n[${starterOvrBr.summaryLine}]${synTooltipText}${staminaPct !== null ? ` · 체력 ${staminaPct}%` : ''} (우클릭/ⓘ 상세)`
-                  : `${slot.label} 빈 슬롯`
+                  ? `${formatPlayerRecordName(player)} (${formatMainPositions(player)}) · ${player.club}\n[${starterOvrBr.summaryLine}]${synTooltipText}${staminaPct !== null ? ` · 체력 ${staminaPct}%` : ''}${onInspectPlayer ? '\n상세 정보: ⓘ 또는 우클릭' : ''}`
+                  : `${slot.label} 빈자리`
               }
-              className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center select-none touch-manipulation ${
-                onSlotClick ? 'cursor-pointer' : 'cursor-default'
+              className={`${PITCH_NODE_CLASS} ${
+                onSlotClick || (player && onInspectPlayer) ? 'cursor-pointer' : 'cursor-default'
               }`}
             >
+              {player && (
+                <PitchCardTags>
+                  {isSelected && (
+                    <span
+                      className={`flex h-[13px] w-[13px] shrink-0 items-center justify-center rounded-full text-[10px] font-black leading-none ${
+                        selectedTone === 'rose' ? 'bg-rose-600 text-white' : 'bg-emerald-500 text-slate-950'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      ✓
+                    </span>
+                  )}
+                  {hasPenalty && fit && (
+                    <span
+                      title={`제 포지션이 아님 (OVR ${fit.penalty})`}
+                      className={`${PITCH_TAG_CLASS} ${penaltyTagCls}`}
+                    >
+                      {fit.penalty}
+                    </span>
+                  )}
+                  {isHighlightedInjury ? (
+                    <span className={`${PITCH_TAG_CLASS} bg-rose-600 text-white`}>부상</span>
+                  ) : isPreview ? (
+                    <span className={`${PITCH_TAG_CLASS} bg-emerald-400 text-slate-950`}>
+                      {previewBadgeLabel}
+                    </span>
+                  ) : isMissionKey ? (
+                    <span className={`${PITCH_TAG_CLASS} bg-amber-400 text-slate-950`}>★ 미션</span>
+                  ) : player.awakening ? (
+                    <Flame className="h-3 w-3 shrink-0 text-orange-400" aria-label="각성" />
+                  ) : premonitionIdSet.has(player.id) ? (
+                    <span
+                      title="잠재력이 꿈틀댑니다. 큰 활약이 나오면 각성합니다."
+                      className={`${PITCH_TAG_CLASS} bg-violet-600 text-white`}
+                    >
+                      ⚡꿈틀
+                    </span>
+                  ) : focusedIdSet.has(player.id) ? (
+                    <span
+                      title="집중 육성 중"
+                      className={`${PITCH_TAG_CLASS} bg-teal-500 text-slate-950`}
+                    >
+                      육성
+                    </span>
+                  ) : isLegend && eraMeta && !adaptationMap[player.id] ? (
+                    <span
+                      title={`${eraMeta.fullLabel} (${player.classicSeasonTag ?? eraMeta.shortLabel})`}
+                      className={`${PITCH_TAG_CLASS} ${eraMeta.badgeClass}`}
+                    >
+                      {eraMeta.shortLabel}
+                    </span>
+                  ) : isSuperstar && !adaptationMap[player.id] ? (
+                    <Diamond className="h-3 w-3 shrink-0 text-cyan-300" aria-hidden="true" />
+                  ) : null}
+                  {isFocal && (
+                    <span
+                      title={focalIsDefensive ? '수비 중심축' : '공격 중심축'}
+                      className={`${PITCH_TAG_CLASS} border ${
+                        focalIsDefensive
+                          ? 'border-sky-400/65 bg-sky-950 text-sky-200'
+                          : 'border-amber-400/65 bg-amber-950 text-amber-200'
+                      }`}
+                    >
+                      ★축
+                    </span>
+                  )}
+                  {(adaptationMap[player.id] ?? 0) > 0 && (
+                    <span
+                      title={`팀 적응 중 (${adaptationMap[player.id]}경기 남음)`}
+                      className={`${PITCH_TAG_CLASS} border border-sky-400/50 bg-sky-950 text-sky-200`}
+                    >
+                      적응{adaptationMap[player.id]}
+                    </span>
+                  )}
+                  {(potmHotStreakById.get(player.id) ?? 0) > 0 && (
+                    <span
+                      title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                      className={`${PITCH_TAG_CLASS} bg-amber-500 text-slate-950`}
+                    >
+                      POTM
+                    </span>
+                  )}
+                  {player.isLoanedIn && (
+                    <span
+                      title={`6개월 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 팔 수 없음 · 시즌이 끝나면 복귀`}
+                      className={`${PITCH_TAG_CLASS} border border-sky-400/60 bg-sky-950 text-sky-200`}
+                    >
+                      임대
+                    </span>
+                  )}
+                </PitchCardTags>
+              )}
               <div
-                className={`relative flex flex-col items-center justify-center text-center shadow-md transition-colors ${
-                  fitToView
-                    ? 'rounded-md px-1 py-[2px] min-w-[48px] max-w-[70px]'
-                    : compact
-                      ? 'rounded-lg px-1 py-0.5 min-w-[50px] sm:min-w-[62px] max-w-[80px] sm:max-w-[90px]'
-                      : 'rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[70px] max-w-[86px] sm:max-w-[96px]'
-                } ${
+                className={`${PITCH_CARD_CLASS} ${
                   isHighlightedInjury && player
-                    ? 'bg-[#261117]/95 border-2 border-rose-500 ring-2 ring-rose-400/60'
+                    ? 'bg-[#261117]/95 border border-rose-500 ring-2 ring-rose-400/60'
                     : isPreview && player
-                      ? 'bg-[#0e221b]/95 border border-emerald-400 ring-2 ring-emerald-400/55'
+                      ? 'bg-emerald-950/95 border border-emerald-400 ring-2 ring-emerald-400/55'
                       : player
                         ? player.awakening
                           ? 'card-awakened-ember'
@@ -1166,11 +1170,11 @@ export const PitchBoard = memo(function PitchBoard({
                             ? 'card-premonition-aura'
                             : isLegend
                               ? (eraMeta?.cardClass ??
-                                'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.38)]')
+                                'bg-amber-950/95 border border-amber-400/90')
                               : isSuperstar
-                                ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
+                                ? 'bg-cyan-950/95 border border-cyan-400/85'
                                 : isWorldclass
-                                  ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
+                                  ? 'bg-sky-950/90 border border-sky-400/65'
                                   : staminaPct !== null && staminaPct < 40
                                     ? 'bg-[#221218]/95 border border-rose-500/70'
                                     : staminaPct !== null && staminaPct < 55
@@ -1182,8 +1186,8 @@ export const PitchBoard = memo(function PitchBoard({
                 } ${
                   isSelected
                     ? selectedTone === 'rose'
-                      ? 'ring-2 ring-rose-400 border-rose-400/95 outline-2 outline-offset-1 outline-rose-400/90 [animation:none] shadow-lg'
-                      : 'ring-2 ring-emerald-400/90 border-emerald-400/95 outline-2 outline-offset-1 outline-emerald-400/90 [animation:none]'
+                      ? 'ring-2 ring-rose-400 border-rose-400/95 [animation:none]'
+                      : 'ring-2 ring-emerald-400 border-emerald-400/95 [animation:none]'
                     : isMissionKey && player && !isHighlightedInjury && !isPreview
                       ? 'ring-1 ring-amber-400/65 border-amber-400/75'
                       : ''
@@ -1191,363 +1195,290 @@ export const PitchBoard = memo(function PitchBoard({
                   isDragOver ? 'ring-2 ring-sky-400/80' : ''
                 }`}
               >
-                {isSelected && player && (
-                  <span
-                    className={`absolute -bottom-2 -left-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black shadow ${
-                      selectedTone === 'rose'
-                        ? 'bg-rose-500 text-white ring-1 ring-rose-200/80'
-                        : 'bg-emerald-500 text-slate-950 ring-1 ring-emerald-200/80'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    ✓
-                  </span>
-                )}
-                {isHighlightedInjury && player ? (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-rose-600/90 px-1.5 py-0.2 text-[8px] font-bold text-white shadow">
-                    부상 발생
-                  </span>
-                ) : isPreview && player ? (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-400 px-1.5 py-px text-[8px] font-black tracking-wide text-slate-950 shadow">
-                    {previewBadgeLabel}
-                  </span>
-                ) : isMissionKey && player ? (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1.5 py-0.2 text-[8px] font-black text-slate-950 shadow">
-                    ★ 미션
-                  </span>
-                ) : player?.awakening ? (
-                  <Flame className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 text-orange-400 drop-shadow" />
-                ) : player && premonitionIdSet.has(player.id) ? (
-                  <span
-                    title="잠재력 꿈틀 — 결정적 활약 시 각성 발동"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7.5px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]"
-                  >
-                    ⚡꿈틀
-                  </span>
-                ) : player && focusedIdSet.has(player.id) ? (
-                  <span
-                    title="감독 집중 육성 지정 선수"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
-                  >
-                    육성
-                  </span>
-                ) : player && (adaptationMap[player.id] ?? 0) > 0 ? (
-                  <span
-                    title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-sky-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
-                  >
-                    적응 {adaptationMap[player.id]}
-                  </span>
-                ) : isLegend && eraMeta ? (
-                  <span
-                    title={`${eraMeta.fullLabel} (${player?.classicSeasonTag ?? eraMeta.shortLabel})`}
-                    className={`absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-1 py-px text-[7.5px] font-black tracking-tight shadow ${eraMeta.badgeClass}`}
-                  >
-                    {eraMeta.shortLabel}
-                  </span>
-                ) : isSuperstar ? (
-                  <Diamond className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 text-cyan-300 drop-shadow" />
-                ) : null}
-
-                {player &&
-                  !isSelected &&
-                  (adaptationMap[player.id] ?? 0) > 0 &&
-                  (premonitionIdSet.has(player.id) ||
-                    focusedIdSet.has(player.id) ||
-                    Boolean(player.awakening)) && (
-                    <span
-                      title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
-                      className="absolute -bottom-2 -left-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/50 px-1 py-px text-[8px] font-bold text-sky-200 shadow"
-                    >
-                      적응{adaptationMap[player.id]}
-                    </span>
-                  )}
-
-                {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
-                  <span
-                    title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
-                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[8px] font-black text-slate-950 shadow"
-                  >
-                    POTM
-                  </span>
-                )}
-
-                {player?.isLoanedIn && !potmHotStreakById.has(player.id) && (
-                  <span
-                    title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
-                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[8px] font-black text-sky-200 shadow"
-                  >
-                    임대
-                  </span>
-                )}
-
-                {hasPenalty && fit && (
-                  <span
-                    className={`absolute -top-2 -left-1.5 rounded px-1 text-[8px] font-bold leading-tight ${penaltyTagCls}`}
-                  >
-                    {fit.penalty}
-                  </span>
-                )}
-
                 {player && onInspectPlayer && (
-                  <button
-                    type="button"
-                    aria-label={`${formatPlayerRecordName(player)} 상세 정보`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onInspectPlayer(player, slot.subPosition);
-                    }}
-                    className="hidden sm:flex absolute -top-1.5 -right-1.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-line-strong bg-panel/95 text-slate-400 opacity-30 group-hover:opacity-100 hover:border-slate-400 hover:text-white transition-opacity cursor-pointer z-30"
+                  <PitchCardInspectIcon
+                    label={`${formatPlayerRecordName(player)} 상세 정보`}
+                    onInspect={() => onInspectPlayer(player, slot.subPosition)}
                   >
-                    <Info className="w-2.5 h-2.5" />
-                  </button>
+                    <Info className="h-3.5 w-3.5" />
+                  </PitchCardInspectIcon>
                 )}
 
                 {player && fit && starterOvrBr ? (
                   <>
-                    {(() => {
-                      const cond = starterCond;
-                      const injured = isPlayerActivelyInjured(cond);
-                      const mTier = cond ? getMoraleTier(cond.morale) : 'normal';
-                      return (
-                        <>
-                          {(injured || mTier === 'ecstatic' || mTier === 'frozen' || (cond?.fatigueMatches ?? 0) > 0) && (
-                            <div className="absolute -bottom-2 -right-1.5 z-30 flex items-center gap-0.5 rounded bg-canvas/95 px-0.5 py-0.5 border border-line-strong shadow">
-                              <FatigueChip condition={cond} compact />
-                              {injured && cond?.injury && (
-                                <PixelStatusIcon
-                                  variant="injury"
-                                  size={11}
-                                  title={getInjuryTooltip(cond.injury)}
-                                />
-                              )}
-                              {mTier === 'ecstatic' && (
-                                <PixelStatusIcon
-                                  variant="morale_high"
-                                  size={11}
-                                  title={`사기 ${getMoraleLabel(cond!.morale)} (+2 OVR)`}
-                                />
-                              )}
-                              {mTier === 'frozen' && (
-                                <PixelStatusIcon
-                                  variant="morale_low"
-                                  size={11}
-                                  title={`사기 ${getMoraleLabel(cond!.morale)} (-2 OVR)`}
-                                />
-                              )}
-                            </div>
-                          )}
-                          <div className="flex items-center justify-center gap-0.5 leading-none tabular-nums">
-                            <span
-                              className={`font-display font-bold ${
-                                fitToView
-                                  ? 'text-[11px] leading-none'
-                                  : compact
-                                    ? 'text-[11px] sm:text-xs'
-                                    : 'text-xs sm:text-sm'
-                              } ${
-                                starterOvrBr.injuryPenalty < 0
-                                  ? 'text-rose-300'
-                                  : hasPenalty
-                                    ? fit.fit === 'secondary'
-                                      ? 'text-amber-300/90'
-                                      : 'text-rose-300'
-                                    : isLegend
-                                      ? (eraMeta?.ovrTextClass ?? 'text-amber-300')
-                                      : isSuperstar
-                                        ? 'text-cyan-200'
-                                        : isWorldclass
-                                          ? 'text-sky-200'
-                                          : 'text-slate-100'
-                              }`}
-                            >
-                              {fit.effectiveOvr}
-                            </span>
-                            {slotSyn && slotSyn.totalBonus > 0 && (
-                              <span
-                                title={[
-                                  slotSyn.neighborBonus > 0
-                                    ? `연결 ${slotSyn.lineCount ?? 0}선 (+${slotSyn.neighborBonus})`
-                                    : null,
-                                  slotSyn.managerBonus > 0
-                                    ? (slotSyn.managerReason ?? '감독 궁합 (+1)')
-                                    : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                                className={`rounded bg-emerald-950/80 border border-emerald-500/30 px-0.5 font-bold text-emerald-300/95 leading-none ${
-                                  fitToView
-                                    ? 'py-0 text-[7px]'
-                                    : 'py-px text-[7.5px] sm:text-[8px]'
-                                }`}
-                              >
-                                +{slotSyn.totalBonus}
-                              </span>
-                            )}
-                            {slotSyn && slotSyn.managerBonus > 0 && (
-                              <span
-                                title={slotSyn.managerReason ?? '감독 궁합 (+1)'}
-                                className={`font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)] ${
-                                  fitToView
-                                    ? 'text-[8px]'
-                                    : 'text-[8.5px] sm:text-[9px]'
-                                }`}
-                              >
-                                ★
-                              </span>
-                            )}
-                            {starterOvrBr.moraleBonus !== 0 && (
-                              <span
-                                title={`사기 ${cond ? getMoraleLabel(cond.morale) : ''} (${starterOvrBr.moraleBonus > 0 ? `+${starterOvrBr.moraleBonus}` : starterOvrBr.moraleBonus} OVR)`}
-                                className={`rounded px-0.5 py-px font-bold leading-none ${
-                                  fitToView
-                                    ? 'text-[7px]'
-                                    : 'text-[7.5px] sm:text-[8px]'
-                                } ${
-                                  starterOvrBr.moraleBonus > 0
-                                    ? 'bg-amber-950/80 border border-amber-400/35 text-amber-200'
-                                    : 'bg-sky-950/80 border border-sky-400/35 text-sky-200'
-                                }`}
-                              >
-                                {starterOvrBr.moraleBonus > 0
-                                  ? `+${starterOvrBr.moraleBonus}`
-                                  : starterOvrBr.moraleBonus}
-                              </span>
-                            )}
-                            {starterOvrBr.injuryPenalty < 0 && (
-                              <span
-                                title={
-                                  cond?.injury
-                                    ? getInjuryTooltip(cond.injury)
-                                    : `부상 페널티 ${starterOvrBr.injuryPenalty} OVR`
-                                }
-                                className={`rounded bg-rose-950/85 border border-rose-400/40 px-0.5 py-px font-bold text-rose-200 leading-none ${
-                                  fitToView
-                                    ? 'text-[7px]'
-                                    : 'text-[7.5px] sm:text-[8px]'
-                                }`}
-                              >
-                                {starterOvrBr.isUnavailableInjured
-                                  ? '결장'
-                                  : starterOvrBr.injuryPenalty}
-                              </span>
-                            )}
-                            <CountryFlagSvg
-                              code={player.nationalityCode}
-                              nationality={player.nationality}
-                              size="xs"
-                            />
-                          </div>
+                    <PitchCardScore>
+                      <span
+                        className={`${PITCH_OVR_CLASS} ${
+                          starterOvrBr.injuryPenalty < 0
+                            ? 'text-rose-300'
+                            : hasPenalty
+                              ? fit.fit === 'secondary'
+                                ? 'text-amber-300/90'
+                                : 'text-rose-300'
+                              : isLegend
+                                ? (eraMeta?.ovrTextClass ?? 'text-amber-300')
+                                : isSuperstar
+                                  ? 'text-cyan-200'
+                                  : isWorldclass
+                                    ? 'text-sky-200'
+                                    : 'text-slate-100'
+                        }`}
+                      >
+                        {fit.effectiveOvr}
+                      </span>
+                      {slotSyn && slotSyn.totalBonus > 0 && (
+                        <span
+                          title={[
+                            slotSyn.neighborBonus > 0
+                              ? `연결 ${slotSyn.lineCount ?? 0}선 (+${slotSyn.neighborBonus})`
+                              : null,
+                            slotSyn.managerBonus > 0
+                              ? (slotSyn.managerReason ?? '감독 궁합 (+1)')
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          className={`${PITCH_DELTA_CLASS} text-emerald-300 @sm:border-emerald-500/30 @sm:bg-emerald-950/80`}
+                        >
+                          +{slotSyn.totalBonus}
+                        </span>
+                      )}
+                      {slotSyn && slotSyn.managerBonus > 0 && (
+                        <span
+                          title={slotSyn.managerReason ?? '감독 궁합 (+1)'}
+                          className="text-[10px] font-bold leading-[15px] text-amber-300"
+                        >
+                          ★
+                        </span>
+                      )}
+                      {starterOvrBr.injuryPenalty < 0 && (
+                        <span
+                          title={
+                            starterCond?.injury
+                              ? getInjuryTooltip(starterCond.injury)
+                              : `부상 (OVR ${starterOvrBr.injuryPenalty})`
+                          }
+                          className={`${PITCH_DELTA_CLASS} text-rose-300 @sm:border-rose-400/40 @sm:bg-rose-950/85`}
+                        >
+                          {starterOvrBr.isUnavailableInjured ? '결장' : starterOvrBr.injuryPenalty}
+                        </span>
+                      )}
+                      {starterOvrBr.moraleBonus !== 0 && (
+                        <span
+                          title={`사기 ${starterCond ? getMoraleLabel(starterCond.morale) : ''} (OVR ${starterOvrBr.moraleBonus > 0 ? `+${starterOvrBr.moraleBonus}` : starterOvrBr.moraleBonus})`}
+                          className={`${PITCH_DELTA_CLASS} ${
+                            starterOvrBr.moraleBonus > 0
+                              ? 'text-amber-200 @sm:border-amber-400/35 @sm:bg-amber-950/80'
+                              : 'text-sky-300 @sm:border-sky-400/35 @sm:bg-sky-950/80'
+                          }`}
+                        >
+                          {starterOvrBr.moraleBonus > 0
+                            ? `+${starterOvrBr.moraleBonus}`
+                            : starterOvrBr.moraleBonus}
+                        </span>
+                      )}
+                      <CountryFlagSvg
+                        code={player.nationalityCode}
+                        nationality={player.nationality}
+                        size="xs"
+                      />
+                    </PitchCardScore>
+                    <PitchCardName name={player.name} label={cardName(player.name)} />
+                    <PitchCardFoot label={slot.label}>
+                      {roleDef &&
+                        (onStarterRoleChipClick ? (
+                          <button
+                            type="button"
+                            title={`역할: ${roleDef.name} (누르면 바꾸기)`}
+                            aria-label={`${formatPlayerRecordName(player)} 역할 ${roleDef.name} 바꾸기`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onStarterRoleChipClick(player, slot.index, slot.subPosition);
+                            }}
+                            className={`h-[13px] rounded border px-0.5 text-[10px] font-extrabold leading-[11px] ${
+                              ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
+                            } cursor-pointer hover:brightness-110 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white`}
+                          >
+                            {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
+                          </button>
+                        ) : (
                           <span
-                            className={`truncate font-semibold text-slate-200 leading-tight ${
-                              fitToView
-                                ? 'mt-px max-w-[60px] text-[9px]'
-                                : compact
-                                  ? 'mt-0.5 max-w-[70px] sm:max-w-[84px] text-[9.5px]'
-                                  : 'mt-0.5 max-w-[78px] sm:max-w-[94px] text-[10px]'
+                            title={`역할: ${roleDef.name}`}
+                            className={`h-[13px] rounded border px-0.5 text-[10px] font-extrabold leading-[11px] ${
+                              ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
                             }`}
                           >
-                            {formatPitchDisplayName(player.name, compact || fitToView)}
+                            {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
                           </span>
-                          {slotExtraMeta?.('starter', slot.index, player)}
-                          {staminaPct !== null ? (
-                            <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
-                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas/90">
-                                <div
-                                  className={`h-full rounded-full transition-[width] ${getStaminaBarBg(staminaPct)}`}
-                                  style={{ width: `${staminaPct}%` }}
-                                />
-                              </div>
-                              <span
-                                className={`text-[7.5px] font-bold leading-none ${getStaminaNumCls(staminaPct)}`}
-                              >
-                                {staminaPct}
-                              </span>
-                            </div>
-                          ) : null}
-                        </>
-                      );
-                    })()}
+                        ))}
+                      {isPlayerActivelyInjured(starterCond) && starterCond?.injury && (
+                        <PixelStatusIcon
+                          variant="injury"
+                          size={11}
+                          title={getInjuryTooltip(starterCond.injury)}
+                        />
+                      )}
+                      {starterCond && getMoraleTier(starterCond.morale) === 'ecstatic' && (
+                        <PixelStatusIcon
+                          variant="morale_high"
+                          size={11}
+                          title={`사기 ${getMoraleLabel(starterCond.morale)} (OVR +2)`}
+                        />
+                      )}
+                      {starterCond && getMoraleTier(starterCond.morale) === 'frozen' && (
+                        <PixelStatusIcon
+                          variant="morale_low"
+                          size={11}
+                          title={`사기 ${getMoraleLabel(starterCond.morale)} (OVR -2)`}
+                        />
+                      )}
+                      <FatigueChip condition={starterCond} compact />
+                    </PitchCardFoot>
+                    {slotExtraMeta && (
+                      <PitchCardExtraLine>{slotExtraMeta('starter', slot.index, player)}</PitchCardExtraLine>
+                    )}
+                    {staminaPct !== null && (
+                      <PitchCardExtraLine>
+                        <div className="flex w-full items-center gap-1 px-0.5">
+                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas/90">
+                            <div
+                              className={`h-full rounded-full transition-[width] ${getStaminaBarBg(staminaPct)}`}
+                              style={{ width: `${staminaPct}%` }}
+                            />
+                          </div>
+                          <span className={`font-bold ${getStaminaNumCls(staminaPct)}`}>{staminaPct}</span>
+                        </div>
+                      </PitchCardExtraLine>
+                    )}
                   </>
                 ) : (
                   <>
-                    <span className="font-display text-[11px] font-bold text-slate-300">
+                    <span className="font-display text-xs font-bold leading-4 text-slate-300">
                       {slot.label}
                     </span>
-                    <span className="text-[8.5px] text-slate-400">
-                      {isActive ? '선택 중' : '빈 슬롯'}
+                    <span className="px-1 text-[11px] leading-[14px] text-slate-400">
+                      {isActive ? '선택 중' : '빈자리'}
                     </span>
                   </>
                 )}
               </div>
-              {(() => {
-                const assignedRoleId =
-                  !fitToView && player ? (roleByPlayerId.get(player.id) ?? null) : null;
-                const roleDef = assignedRoleId
-                  ? PLAYER_ROLE_DEFINITIONS[assignedRoleId]
-                  : null;
-                const isFocal =
-                  !fitToView && Boolean(player && focalPlayerId === player.id);
-
-                return (
-                  <div
-                    className={`flex items-center justify-center gap-0.5 leading-tight ${
-                      fitToView ? 'mt-px' : 'mt-0.5'
-                    }`}
-                  >
-                    <span
-                      className={`rounded bg-canvas/80 px-1 font-medium text-slate-400 whitespace-nowrap ${
-                        fitToView ? 'text-[7.5px]' : 'text-[8px]'
-                      }`}
-                    >
-                      {slot.label}
-                    </span>
-                    {roleDef && player && (
-                      <span
-                        title={`개별 역할: ${roleDef.name}${onStarterRoleChipClick ? ' (클릭하여 변경)' : ''}`}
-                        onClick={
-                          onStarterRoleChipClick
-                            ? (e) => {
-                                e.stopPropagation();
-                                onStarterRoleChipClick(
-                                  player,
-                                  slot.index,
-                                  slot.subPosition,
-                                );
-                              }
-                            : undefined
-                        }
-                        className={`rounded border px-1 py-px text-[7px] sm:text-[7.5px] font-extrabold whitespace-nowrap shadow-sm ${
-                          ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
-                        } ${onStarterRoleChipClick ? 'cursor-pointer hover:brightness-110' : ''}`}
-                      >
-                        {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
-                      </span>
-                    )}
-                    {isFocal && (
-                      <span
-                        title={focalIsDefensive ? '수비 중심축 지정 선수' : '공격 중심축 지정 선수'}
-                        className={`rounded border px-1 py-px text-[7px] sm:text-[7.5px] font-black whitespace-nowrap shadow-sm ${
-                          focalIsDefensive
-                            ? 'border-sky-400/65 bg-sky-950/95 text-sky-200'
-                            : 'border-amber-400/65 bg-amber-950/95 text-amber-200'
-                        }`}
-                      >
-                        ★축
-                      </span>
-                    )}
-                  </div>
-                );
-              })()}
             </div>
           );
         })}
       </div>
+      </div>
+
+      {/* Touch detail bar. It takes the legend's place under the pitch (same 46px), so a tap on a card neither opens
+          a window by mistake nor moves the pitch and the bench under the finger. */}
+      {selectedPlayer && selectedOvrBr && (
+        <div className="sm:pointer-fine:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[11px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
+              선택
+            </span>
+            <span className="truncate font-bold text-slate-100">
+              {selectedPlayer.name}
+            </span>
+            <span className="font-mono text-[11px] font-bold text-amber-300/90 shrink-0 tabular-nums">
+              {selectedOvrBr.finalEffectiveOvr}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <InfoHelpButton
+              title={`${selectedPlayer.name} · 실효 OVR 내역`}
+              label="내역"
+              size="xs"
+              align="right"
+              guideTab="match"
+              guideSection="guide-match-condition"
+            >
+              <div className="space-y-1 text-[11px] text-slate-300 tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">기본 OVR</span>
+                  <span className="font-bold text-white">{selectedOvrBr.baseOvr}</span>
+                </div>
+                {selectedOvrBr.positionPenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">포지션 ({selectedFit?.label})</span>
+                    <span className="font-bold text-rose-300">{selectedOvrBr.positionPenalty}</span>
+                  </div>
+                )}
+                {selectedSlotSynergy && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">
+                      연결 시너지 ({selectedSlotSynergy.lineCount ?? 0}선)
+                    </span>
+                    <span className="font-bold text-emerald-300">
+                      +{selectedSlotSynergy.neighborBonus}
+                    </span>
+                  </div>
+                )}
+                {(selectedSlotSynergy?.managerBonus ?? 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">★ 감독 궁합</span>
+                    <span className="font-bold text-amber-300">+1</span>
+                  </div>
+                )}
+                {selectedOvrBr.moraleBonus !== 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">사기</span>
+                    <span
+                      className={`font-bold ${selectedOvrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-sky-300'}`}
+                    >
+                      {selectedOvrBr.moraleBonus > 0
+                        ? `+${selectedOvrBr.moraleBonus}`
+                        : selectedOvrBr.moraleBonus}
+                    </span>
+                  </div>
+                )}
+                {selectedOvrBr.injuryPenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">
+                      {selectedOvrBr.isUnavailableInjured ? '부상 · 출전 불가' : '부상 · 회복'}
+                    </span>
+                    <span className="font-bold text-rose-300">{selectedOvrBr.injuryPenalty}</span>
+                  </div>
+                )}
+                {selectedOvrBr.fatiguePenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">피로</span>
+                    <span className="font-bold text-orange-300">{selectedOvrBr.fatiguePenalty}</span>
+                  </div>
+                )}
+                {selectedOvrBr.adaptationPenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">팀 적응 중</span>
+                    <span className="font-bold text-orange-300">{selectedOvrBr.adaptationPenalty}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-line pt-1 font-extrabold">
+                  <span className="text-slate-200">실효 OVR</span>
+                  <span className="text-white">{selectedOvrBr.finalEffectiveOvr}</span>
+                </div>
+              </div>
+            </InfoHelpButton>
+            {onInspectPlayer && (
+              <button
+                type="button"
+                onClick={() => onInspectPlayer(selectedPlayer, selectedSubPos)}
+                className="btn-ghost min-h-9 px-2 py-1 text-[11px] shrink-0 touch-manipulation"
+              >
+                <Info className="w-3 h-3" />
+                상세
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Multi-Line Chemistry Legend + Live Hover 1-Line Synergy Pill */}
       {showChemLegend && (
-        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[10px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`min-h-[46px] flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 rounded-lg border border-line bg-panel px-2 py-1 text-[11px] text-slate-400 sm:pointer-fine:min-h-0 ${
+            showTouchBar ? 'hidden sm:pointer-fine:flex' : 'flex'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 max-sm:gap-x-1.5">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="h-0.5 w-2.5 rounded-full"
@@ -1556,7 +1487,7 @@ export const PitchBoard = memo(function PitchBoard({
               구단
             </span>
             <span
-              title="성골 유대 (백금선): 성골 유스 + 아카데미 동기 / 감독 궁합 동조 / 베테랑 멘토(29세+ & OVR 86+)"
+              title={HOMEGROWN_BOND_TITLE}
               className="inline-flex items-center gap-1 text-slate-100 font-semibold whitespace-nowrap"
             >
               <span
@@ -1587,7 +1518,7 @@ export const PitchBoard = memo(function PitchBoard({
               {ELITE_PAIR_MIN_OVR}+
             </span>
             <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
-              <span className="text-[10px] font-bold leading-none">★</span>
+              <span className="font-bold leading-none">★</span>
               감독(+1)
             </span>
           </div>
@@ -1602,8 +1533,8 @@ export const PitchBoard = memo(function PitchBoard({
               const lc = focusedSyn.lineCount ?? 0;
               return (
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="text-[9.5px] font-semibold text-slate-200 tabular-nums">
-                    {formatPitchDisplayName(focusedP.name, true)} · {lc}선(
+                  <span className="font-semibold text-slate-200 tabular-nums">
+                    {cardName(focusedP.name)} · {lc}선(
                     <span className="text-emerald-300">+{focusedSyn.neighborBonus}</span>)
                     {focusedSyn.managerBonus > 0 && (
                       <span className="text-amber-300"> · ★감독 +1</span>
@@ -1612,7 +1543,7 @@ export const PitchBoard = memo(function PitchBoard({
                   {selectedPlayer &&
                     selectedOvrBr &&
                     selectedPlayer.id === focusedP.id && (
-                      <span className="hidden sm:inline-flex">
+                      <span className="hidden sm:pointer-fine:inline-flex">
                         <InfoHelpButton
                           title={`${selectedPlayer.name} · 실효 OVR 내역`}
                           label="내역"
@@ -1621,7 +1552,7 @@ export const PitchBoard = memo(function PitchBoard({
                           guideTab="match"
                           guideSection="guide-match-condition"
                         >
-                          <div className="space-y-1 text-[10.5px] text-slate-300 tabular-nums">
+                          <div className="space-y-1 text-[11px] text-slate-300 tabular-nums">
                             <div className="flex justify-between">
                               <span className="text-slate-400">기본 OVR</span>
                               <span className="font-bold text-white">
@@ -1640,7 +1571,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             <div className="flex justify-between">
                               <span className="text-slate-400">
-                                인접 시너지 ({lc}선)
+                                연결 시너지 ({lc}선)
                               </span>
                               <span className="font-bold text-emerald-300">
                                 +{focusedSyn.neighborBonus}
@@ -1654,7 +1585,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {selectedOvrBr.moraleBonus !== 0 && (
                               <div className="flex justify-between">
-                                <span className="text-slate-400">사기 보정</span>
+                                <span className="text-slate-400">사기</span>
                                 <span
                                   className={`font-bold ${selectedOvrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-sky-300'}`}
                                 >
@@ -1666,16 +1597,30 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                             {selectedOvrBr.injuryPenalty < 0 && (
                               <div className="flex justify-between">
-                                <span className="text-slate-400">부상 / 회복기</span>
-                                <span className="font-bold text-rose-300">
-                                  {selectedOvrBr.isUnavailableInjured
-                                    ? '출전 불가'
-                                    : selectedOvrBr.injuryPenalty}
+                                <span className="text-slate-400">
+                                  {selectedOvrBr.isUnavailableInjured ? '부상 · 출전 불가' : '부상 · 회복'}
+                                </span>
+                                <span className="font-bold text-rose-300">{selectedOvrBr.injuryPenalty}</span>
+                              </div>
+                            )}
+                            {selectedOvrBr.fatiguePenalty < 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">피로</span>
+                                <span className="font-bold text-orange-300">
+                                  {selectedOvrBr.fatiguePenalty}
+                                </span>
+                              </div>
+                            )}
+                            {selectedOvrBr.adaptationPenalty < 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">팀 적응 중</span>
+                                <span className="font-bold text-orange-300">
+                                  {selectedOvrBr.adaptationPenalty}
                                 </span>
                               </div>
                             )}
                             <div className="flex justify-between border-t border-line pt-1 font-extrabold">
-                              <span className="text-sky-300">최종 실효 OVR</span>
+                              <span className="text-slate-200">실효 OVR</span>
                               <span className="text-white">
                                 {selectedOvrBr.finalEffectiveOvr}
                               </span>
@@ -1688,8 +1633,9 @@ export const PitchBoard = memo(function PitchBoard({
               );
             }
             return (
-              <span className="text-[9.5px] text-slate-500 tabular-nums">
-                2·4·8선 → +1·2·3{onInspectPlayer ? ' · ⓘ상세' : ''}
+              <span className="text-slate-500 tabular-nums">
+                2·4·8선 → +1·2·3
+                {onInspectPlayer && <span className="hidden sm:pointer-fine:inline"> · ⓘ 상세</span>}
               </span>
             );
           })()}
@@ -1698,7 +1644,7 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* 5-Pillar Active Line Count Strip (1 line = 1 pt) */}
       {showChemBreakdown && (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[9.5px]">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[11px]">
           <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-emerald-400/90">구단</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
@@ -1706,8 +1652,8 @@ export const PitchBoard = memo(function PitchBoard({
             </div>
           </div>
           <div
-            title="성골 유대 (백금선): 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ & OVR 86+)"
-            className="rounded-lg bg-canvas/60 border border-slate-200/15 py-1 px-1"
+            title={HOMEGROWN_BOND_TITLE}
+            className="rounded-lg bg-canvas/60 py-1 px-1"
           >
             <div className="text-slate-100">성골</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
@@ -1732,7 +1678,7 @@ export const PitchBoard = memo(function PitchBoard({
               {chemistry.breakdown.roleBalance}선
             </div>
           </div>
-          <div className="rounded-lg bg-emerald-950/40 border border-emerald-500/20 py-1 px-1">
+          <div className="rounded-lg bg-emerald-500/10 py-1 px-1">
             <div className="text-emerald-300">총 연결</div>
             <div className="font-display text-[11px] font-bold text-emerald-200 tabular-nums">
               {chemistry.breakdown.totalLines ??
@@ -1749,16 +1695,17 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* Free Bench Row (position-independent after draft) */}
       {showBench && (
-        <div className="rounded-lg border border-line bg-raised p-2">
-          <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
-            <span className="font-bold text-slate-300">벤치 스쿼드</span>
+        <div className="@container rounded-lg border border-line bg-raised p-2">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="font-bold text-slate-300">벤치</span>
             <span className="text-slate-500 tabular-nums">
               {/* v12.88 players already subbed off no longer count as available */}
               {bench.filter((p) => p && !disabledBenchIds?.has(p.id)).length} / {Math.max(5, bench.length)}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-1">
+          {/* the column count follows the box, not the window: five columns squeeze names to two letters in a half-width pane */}
+          <div className="grid grid-cols-3 @md:grid-cols-5 gap-x-1.5 gap-y-3 pt-1.5">
             {Array.from({ length: Math.max(5, bench.length) }, (_, benchIdx) => {
               const player = bench[benchIdx] ?? null;
               const emptySlotLabel = draftBenchHints
@@ -1819,7 +1766,7 @@ export const PitchBoard = memo(function PitchBoard({
                     handleSlotActivate('bench', benchIdx);
                   }}
                   onKeyDown={(e) => {
-                    if (isDisabledBench) return;
+                    if (isDisabledBench || e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       handleSlotActivate('bench', benchIdx);
@@ -1831,11 +1778,11 @@ export const PitchBoard = memo(function PitchBoard({
                       onInspectPlayer(player);
                     }
                   }}
-                  className={`relative flex flex-col items-center justify-center rounded-lg p-1 text-center select-none touch-manipulation transition-colors ${
+                  className={`group relative flex min-w-0 flex-col items-center justify-center rounded-lg p-1 text-center select-none touch-manipulation transition-colors ${
                     isDisabledBench
                       ? 'bg-canvas/70 border border-line opacity-45 cursor-not-allowed'
                       : isPreview && player
-                        ? 'bg-emerald-950/90 border-2 border-emerald-300 ring-2 ring-emerald-400/75 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
+                        ? 'bg-emerald-950/90 border-2 border-emerald-300 ring-2 ring-emerald-400/75'
                         : player
                           ? player.awakening
                             ? 'card-awakened-ember'
@@ -1858,8 +1805,8 @@ export const PitchBoard = memo(function PitchBoard({
                   } ${
                     isSelected
                       ? selectedTone === 'rose'
-                        ? 'ring-2 ring-rose-400 border-rose-400/95 outline-2 outline-offset-1 outline-rose-400/90 [animation:none]'
-                        : 'ring-2 ring-emerald-400 border-emerald-400/95 outline-2 outline-offset-1 outline-emerald-400/90 [animation:none]'
+                        ? 'ring-2 ring-rose-400 border-rose-400/95 [animation:none]'
+                        : 'ring-2 ring-emerald-400 border-emerald-400/95 [animation:none]'
                       : isMissionKey && player && !isPreview && !isDisabledBench
                         ? 'ring-1 ring-amber-400/65 border-amber-400/75'
                         : ''
@@ -1867,78 +1814,68 @@ export const PitchBoard = memo(function PitchBoard({
                     isDragOver ? 'ring-2 ring-sky-400' : ''
                   }`}
                 >
-                  {isSelected && player && (
-                    <span
-                      className={`absolute -top-2 -left-1 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-black shadow ${
-                        selectedTone === 'rose'
-                          ? 'bg-rose-500 text-white ring-1 ring-rose-200/80'
-                          : 'bg-emerald-500 text-slate-950 ring-1 ring-emerald-200/80'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      ✓
-                    </span>
+                  {player && (
+                    <PitchCardTags>
+                      {isSelected && (
+                        <span
+                          className={`flex h-[13px] w-[13px] shrink-0 items-center justify-center rounded-full text-[10px] font-black leading-none ${
+                            selectedTone === 'rose' ? 'bg-rose-600 text-white' : 'bg-emerald-500 text-slate-950'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          ✓
+                        </span>
+                      )}
+                      {isDisabledBench && (
+                        <span className={`${PITCH_TAG_CLASS} bg-hover text-slate-200`}>OUT</span>
+                      )}
+                      {isPreview ? (
+                        <span className={`${PITCH_TAG_CLASS} bg-emerald-400 text-slate-950`}>
+                          {previewBadgeLabel}
+                        </span>
+                      ) : isMissionKey ? (
+                        <span className={`${PITCH_TAG_CLASS} bg-amber-400 text-slate-950`}>★ 미션</span>
+                      ) : premonitionIdSet.has(player.id) ? (
+                        <span className={`${PITCH_TAG_CLASS} bg-violet-600 text-white`}>⚡꿈틀</span>
+                      ) : focusedIdSet.has(player.id) ? (
+                        <span className={`${PITCH_TAG_CLASS} bg-teal-500 text-slate-950`}>육성</span>
+                      ) : isLegend && eraMeta && !adaptationMap[player.id] ? (
+                        <span
+                          title={`${eraMeta.fullLabel} (${player.classicSeasonTag ?? eraMeta.shortLabel})`}
+                          className={`${PITCH_TAG_CLASS} ${eraMeta.badgeClass}`}
+                        >
+                          {eraMeta.shortLabel}
+                        </span>
+                      ) : null}
+                      {(adaptationMap[player.id] ?? 0) > 0 && (
+                        <span
+                          title={`팀 적응 중 (${adaptationMap[player.id]}경기 남음)`}
+                          className={`${PITCH_TAG_CLASS} border border-sky-400/50 bg-sky-950 text-sky-200`}
+                        >
+                          적응{adaptationMap[player.id]}
+                        </span>
+                      )}
+                      {(potmHotStreakById.get(player.id) ?? 0) > 0 && (
+                        <span
+                          title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                          className={`${PITCH_TAG_CLASS} bg-amber-500 text-slate-950`}
+                        >
+                          POTM
+                        </span>
+                      )}
+                    </PitchCardTags>
                   )}
-                  {isPreview && player ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-400 px-1 text-[7px] font-black text-slate-950">
-                      {previewBadgeLabel}
-                    </span>
-                  ) : isMissionKey && player ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">
-                      ★ 미션
-                    </span>
-                  ) : player && premonitionIdSet.has(player.id) ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]">
-                      ⚡꿈틀
-                    </span>
-                  ) : player && focusedIdSet.has(player.id) ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7px] font-black text-slate-950 shadow">
-                      육성
-                    </span>
-                  ) : player && (adaptationMap[player.id] ?? 0) > 0 ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-sky-500/90 px-1 py-px text-[7px] font-black text-slate-950 shadow">
-                      적응 {adaptationMap[player.id]}
-                    </span>
-                  ) : isLegend && eraMeta ? (
-                    <span
-                      title={`${eraMeta.fullLabel} (${player?.classicSeasonTag ?? eraMeta.shortLabel})`}
-                      className={`absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-1 py-px text-[7px] font-black tracking-tight shadow ${eraMeta.badgeClass}`}
-                    >
-                      {eraMeta.shortLabel}
-                    </span>
-                  ) : null}
                   {player && onInspectPlayer && (
-                    <button
-                      type="button"
-                      aria-label={`${formatPlayerRecordName(player)} 상세 정보`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onInspectPlayer(player);
-                      }}
-                      className="hidden sm:flex absolute -top-1.5 -right-1.5 h-4 w-4 items-center justify-center rounded-full border border-slate-600 bg-panel/95 text-slate-300 hover:border-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer z-20"
+                    <PitchCardInspectIcon
+                      label={`${formatPlayerRecordName(player)} 상세 정보`}
+                      onInspect={() => onInspectPlayer(player)}
                     >
-                      <Info className="w-2.5 h-2.5" />
-                    </button>
+                      <Info className="h-3.5 w-3.5" />
+                    </PitchCardInspectIcon>
                   )}
 
-                  {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
-                    <span
-                      title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
-                      className="absolute -bottom-1.5 -right-1 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[7px] font-black text-slate-950 shadow"
-                    >
-                      POTM
-                    </span>
-                  )}
-                  {isDisabledBench && (
-                    <span className="absolute -top-1.5 -left-1 rounded bg-hover px-1 text-[8px] font-black text-slate-200">
-                      OUT
-                    </span>
-                  )}
-
-                  <span className="truncate max-w-full text-[8.5px] font-bold text-slate-400">
-                    {player
-                      ? formatMainPositions(player) || player.position
-                      : emptySlotLabel}
+                  <span className="truncate max-w-full text-[11px] font-medium leading-[14px] text-slate-400">
+                    {player ? benchPositionText(player) : emptySlotLabel}
                   </span>
                   {player ? (
                     (() => {
@@ -1974,15 +1911,15 @@ export const PitchBoard = memo(function PitchBoard({
                             </span>
                             {benchMgrSyn.bonus > 0 && (
                               <span
-                                title={benchMgrSyn.reason ?? '내 감독 궁합 (+1)'}
-                                className="text-[9px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                                title={benchMgrSyn.reason ?? '감독 궁합 (+1)'}
+                                className="text-[10px] font-bold text-amber-300 leading-none"
                               >
                                 ★
                               </span>
                             )}
                             {benchOvrBr.moraleBonus !== 0 && (
                               <span
-                                className={`rounded px-1 py-0.5 text-[8px] font-black leading-none ${
+                                className={`rounded px-0.5 py-px text-[11px] font-bold leading-none ${
                                   benchOvrBr.moraleBonus > 0
                                     ? 'bg-amber-500/25 border border-amber-400/50 text-amber-200'
                                     : 'bg-sky-500/25 border border-sky-400/50 text-sky-200'
@@ -1994,7 +1931,7 @@ export const PitchBoard = memo(function PitchBoard({
                               </span>
                             )}
                             {benchOvrBr.injuryPenalty < 0 && (
-                              <span className="rounded bg-rose-500/30 border border-rose-400/60 px-1 py-0.5 text-[8px] font-black text-rose-200 leading-none">
+                              <span className="rounded bg-rose-500/30 border border-rose-400/60 px-0.5 py-px text-[11px] font-bold text-rose-200 leading-none">
                                 {benchOvrBr.isUnavailableInjured
                                   ? '결장'
                                   : benchOvrBr.injuryPenalty}
@@ -2028,10 +1965,10 @@ export const PitchBoard = memo(function PitchBoard({
                               />
                             )}
                           </div>
-                          <span className="w-full truncate text-[10px] font-semibold text-slate-200">
-                            {formatPitchPlayerShortName(player.name, 7)}
-                          </span>
-                          {slotExtraMeta?.('bench', benchIdx, player)}
+                          <PitchCardName name={player.name} label={cardName(player.name)} />
+                          {slotExtraMeta && (
+                            <PitchCardExtraLine>{slotExtraMeta('bench', benchIdx, player)}</PitchCardExtraLine>
+                          )}
                           {benchStaminaPct !== null && (
                             <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
                               <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas">
@@ -2045,7 +1982,7 @@ export const PitchBoard = memo(function PitchBoard({
                                 />
                               </div>
                               <span
-                                className={`text-[8px] font-black leading-none ${
+                                className={`text-[11px] font-bold leading-none ${
                                   isDisabledBench
                                     ? 'text-slate-500'
                                     : getStaminaNumCls(benchStaminaPct)
@@ -2059,8 +1996,8 @@ export const PitchBoard = memo(function PitchBoard({
                       );
                     })()
                   ) : (
-                    <span className="mt-1 text-[10px] text-slate-500">
-                      {isActive ? '선택 중' : '대기'}
+                    <span className="mt-1 text-[11px] text-slate-500">
+                      {isActive ? '선택 중' : '빈자리'}
                     </span>
                   )}
                 </div>

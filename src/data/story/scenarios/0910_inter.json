@@ -63,7 +63,7 @@
           "styles": [
             "shot_stopper"
           ],
-          "note": "09-10 UEFA 올해의 골키퍼 · 캄프 누의 신들린 선방"
+          "note": "09-10 UEFA 올해의 골키퍼 · 캄프 누에서 버틴 선방"
         },
         {
           "id": "s0910_int_0910_chivu",
@@ -96,7 +96,7 @@
             "stopper_cb",
             "ball_playing_cb"
           ],
-          "note": "강철 태클과 전진 수비로 트레블을 지킨 브라질 철벽"
+          "note": "태클로 뺏으면 직접 몰고 나가는 트레블의 센터백"
         },
         {
           "id": "s0910_int_0910_samuel",
@@ -112,7 +112,7 @@
           "styles": [
             "stopper_cb"
           ],
-          "note": "일 무로(The Wall) · 페널티 박스 절대 수호자"
+          "note": "일 무로(The Wall) · 박스 안을 지키는 센터백"
         },
         {
           "id": "s0910_int_0910_maicon",
@@ -129,7 +129,7 @@
           "styles": [
             "attacking_wingback"
           ],
-          "note": "09-10 UEFA 올해의 수비수 · 역대 최고급 우측 폭격기"
+          "note": "09-10 UEFA 올해의 수비수 · 오른쪽 끝까지 가는 풀백"
         },
         {
           "id": "s0910_int_0910_cambiasso",
@@ -147,7 +147,7 @@
             "ball_winner",
             "deep_playmaker"
           ],
-          "note": "무리뉴 중원의 두뇌 · 압박과 전환의 기준점"
+          "note": "무리뉴 중원의 두뇌 · 패스 길을 읽는 수비"
         },
         {
           "id": "s0910_int_0910_zanetti",
@@ -169,7 +169,7 @@
             "RB",
             "CM"
           ],
-          "note": "트레블 캡틴 · 메시를 봉쇄한 철의 심장"
+          "note": "트레블 캡틴 · 메시를 봉쇄한 노장"
         },
         {
           "id": "s0910_int_0910_etoo",
@@ -190,7 +190,7 @@
           "sec": [
             "RW"
           ],
-          "note": "팀을 위해 측면 수비까지 헌신한 2연속 트레블의 사나이"
+          "note": "2년 연속 트레블 · 측면 수비까지 내려온 스트라이커"
         },
         {
           "id": "s0910_int_0910_sneijder",
@@ -207,7 +207,7 @@
           "styles": [
             "playmaker_10"
           ],
-          "note": "09-10 UEFA 올해의 미드필더 · 트레블 공격의 절대 지휘관"
+          "note": "09-10 UEFA 올해의 미드필더 · 최전방에 찌르는 스루패스"
         },
         {
           "id": "s0910_int_0910_pandev",
@@ -244,7 +244,7 @@
             "poacher",
             "complete_forward"
           ],
-          "note": "09-10 UEFA 올해의 선수 · 리그·코파·UCL 결승 결승골의 왕자"
+          "note": "09-10 UEFA 올해의 선수 · 리그·코파·UCL 결승 결승골"
         },
         {
           "id": "s0910_int_0910_toldo",
@@ -5433,7 +5433,7 @@
           "styles": [
             "poacher"
           ],
-          "note": "09-10 PFA 올해의 선수 · 34골 폭발"
+          "note": "09-10 PFA 올해의 선수 · 시즌 34골"
         },
         {
           "id": "s0910_mun_0910_berbatov",
@@ -6237,7 +6237,7 @@
           "styles": [
             "inverted_winger"
           ],
-          "note": "09-10 발롱도르 · 47골 괴물 시즌"
+          "note": "09-10 발롱도르 · 시즌 47골"
         },
         {
           "id": "s0910_bar_0910_pinto",
@@ -7785,7 +7785,7 @@
     },
     {
       "id": "lev_0910",
-      "name": "바이엘 레버쿠젠",
+      "name": "바이어 레버쿠젠",
       "shortName": "B04",
       "leagueId": "bundesliga",
       "primaryColor": "#E32221",

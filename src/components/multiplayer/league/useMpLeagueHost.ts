@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
 import { createMatchRng } from '../../../engine/matchSeed';
+import { withDistinctClubNames } from '../../../utils/distinctClubNames';
 import {
   buildAutoPick,
   collectTakenIds,
@@ -63,6 +64,7 @@ import {
   resolveMpLiveOrderMinute,
 } from '../../../engine/mpTacticsSync';
 import { DEFAULT_MP_LEAGUE_POOL } from '../../../services/multiplayerService';
+import { describeServiceError } from '../../../services/serviceErrorText';
 import {
   broadcastLeagueEvent,
   completeLeagueAction,
@@ -409,9 +411,12 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
       const forceBuild = Date.now() - draftDoneAtRef.current > DRAFT_SQUAD_WAIT_MS;
       const humans: MpLeagueHuman[] = [];
       const squads: Record<string, MpSquadInput> = {};
+      const managerRows = withDistinctClubNames(
+        p.players.filter((r) => draft.order.includes(r.player_id)),
+      );
       for (let i = 0; i < draft.order.length; i += 1) {
         const pid = draft.order[i];
-        const row = p.players.find((r) => r.player_id === pid);
+        const row = managerRows.find((r) => r.player_id === pid);
         if (!row) continue;
         const clubId = mpHumanClubId(i);
         const board = rebuildSquadFromPicks(p.picks, pid);
@@ -1232,7 +1237,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           await handleSeason(p, p.live);
         }
       } catch (err) {
-        setHostError(err instanceof Error ? err.message : '방장 진행 처리 중 오류');
+        setHostError(describeServiceError(err, '리그를 진행하지 못했습니다. 저절로 다시 시도합니다.'));
       } finally {
         busyRef.current = false;
         if (pendingWake && !disposed) {

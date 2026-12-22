@@ -339,7 +339,7 @@ export interface MpCastMatch {
 export interface MpFeedItem {
   minute: number;
   teamId: string;
-  kind: 'goal' | 'save' | 'chance' | 'var';
+  kind: 'goal' | 'save' | 'chance' | 'var' | 'tactic';
   text: string;
 }
 

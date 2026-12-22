@@ -3,20 +3,25 @@ import { useEffect } from 'react';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { AwakeningAlertItem, UserClubProfile } from '../../types/game';
+import { josa } from '../../utils/josa';
 import { PixelPlayerSpriteSvg } from './PixelPlayerSpriteSvg';
 
 interface AwakeningCelebrationModalProps {
   alert: AwakeningAlertItem;
+  /** the match it happened in, e.g. '코파 이탈리아 8강' */
+  stageLabel: string;
+  /** false in story mode: the campaign is one season, so nothing carries on after it */
+  carriesOver?: boolean;
   onDismiss: () => void;
   /** v12.70 his club's kit (only its shape shows in the backlit figure; falls back to a neutral kit) */
   club?: Pick<UserClubProfile, 'primaryColor' | 'secondaryColor'> | null;
 }
 
-const COMP_LABELS = {
-  league: '리그',
-  cup: '자국 컵',
-  ucl: 'UCL',
-} as const;
+const AWAKENING_STEPS = [
+  { label: '훈련', status: '완료', Icon: Check },
+  { label: '잠재력 꿈틀', status: '완료', Icon: Zap },
+  { label: '각성', status: '지금', Icon: Flame },
+] as const;
 
 const RISING_EMBERS: ReadonlyArray<{
   left: string;
@@ -35,6 +40,8 @@ const RISING_EMBERS: ReadonlyArray<{
 
 export function AwakeningCelebrationModal({
   alert,
+  stageLabel,
+  carriesOver = true,
   onDismiss,
   club = null,
 }: AwakeningCelebrationModalProps) {
@@ -50,9 +57,9 @@ export function AwakeningCelebrationModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[74] flex items-center justify-center p-3 sm:p-4">
-      <div className="modal-panel modal-awakening-crimson relative flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden">
-        {/* Deep Crimson Climax Hero Stage */}
-        <div className="sheen-sweep relative h-[112px] sm:h-[120px] shrink-0 overflow-hidden border-b border-rose-500/30 bg-[#120810]">
+      <div className="modal-panel modal-panel--crimson modal-panel--ceremony relative flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden">
+        {/* Crimson pixel stage */}
+        <div className="relative h-[112px] sm:h-[120px] shrink-0 overflow-hidden border-b border-line bg-[#120810]">
           <svg
             viewBox="0 0 360 104"
             preserveAspectRatio="xMidYMid slice"
@@ -138,6 +145,8 @@ export function AwakeningCelebrationModal({
               playerId={alert.playerId}
               nationalityCode={alert.nationalityCode}
               position={alert.position}
+              mainPosition={alert.mainPosition}
+              age={alert.age}
               kitPrimary={club?.primaryColor ?? '#9f1239'}
               kitSecondary={club?.secondaryColor ?? '#f8fafc'}
               action="idle"
@@ -153,27 +162,22 @@ export function AwakeningCelebrationModal({
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
             <div className="min-w-0 pr-16">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded border border-rose-400/55 bg-[#2a0a14]/90 px-1.5 py-0.5 text-[10px] font-black text-rose-100 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-rose-100 whitespace-nowrap">
                   <Flame className="h-3 w-3 text-rose-400 shrink-0" />
-                  포텐 폭발 · 영구 각성
+                  {isJackpot ? '대각성' : '각성'}
                 </span>
-                {isJackpot && (
-                  <span className="rounded border border-rose-300/65 bg-rose-600/35 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-100 whitespace-nowrap">
-                    초대박 +{alert.ovrGain}
-                  </span>
-                )}
-                <span className="text-[10.5px] font-semibold tabular-nums text-rose-200/75 whitespace-nowrap">
-                  {COMP_LABELS[alert.competition]} {alert.round}R
+                <span className="text-[10.5px] font-semibold tabular-nums text-slate-300 whitespace-nowrap">
+                  {stageLabel}
                 </span>
               </div>
-              <h3 className="modal-title modal-title--crimson mt-1.5 truncate text-base sm:text-lg">
+              <h3 className="modal-title modal-title--crimson mt-1.5 text-base sm:text-lg">
                 {alert.playerName}
               </h3>
             </div>
             <button
               type="button"
               onClick={onDismiss}
-              className="modal-close shrink-0 text-rose-200/80 hover:bg-rose-500/20 hover:text-white"
+              className="modal-close shrink-0"
               aria-label="닫기"
             >
               <X className="w-4 h-4" />
@@ -183,112 +187,71 @@ export function AwakeningCelebrationModal({
 
         {/* Body */}
         <div className="modal-scroll stagger-in flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
-          {/* Majestic Crimson OVR Breakthrough Stage */}
-          <div className="card-awakened-hero relative overflow-hidden rounded-lg p-3.5">
-            <div className="relative space-y-2.5">
-              <div className="text-[13px] sm:text-sm font-black text-rose-50 leading-snug break-keep">
-                {isJackpot
-                  ? `${alert.playerName}, 기적의 한계 돌파!`
-                  : `${alert.playerName}, 잠재력 완전 개방!`}
-              </div>
-
-              {/* Dramatic OVR Jump Centerpiece */}
-              <div className="flex items-center justify-between gap-3 rounded-md border border-rose-500/30 bg-[#0b0810]/88 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="hud-chip border-rose-400/35 bg-rose-500/12 text-rose-200">
-                      {alert.mainPosition ?? alert.position}
-                    </span>
-                    <span className="text-[10px] font-extrabold text-rose-300 whitespace-nowrap">
-                      영구 각성
-                    </span>
-                  </div>
-                  <div className="text-[10.5px] font-medium text-slate-400 mt-1 break-keep">
-                    시즌 종료 · 명예의 전당까지 영구 유지
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  <span className="text-lg sm:text-xl font-black tabular-nums text-slate-400">
-                    {alert.originalOvr}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span className="bg-gradient-to-b from-white via-rose-100 to-rose-300 bg-clip-text text-3xl sm:text-4xl font-black leading-none tabular-nums text-transparent drop-shadow-[0_0_14px_rgba(244,63,94,0.58)]">
-                    {alert.newOvr}
-                  </span>
-                  <span className="rounded border border-rose-300/60 bg-gradient-to-b from-rose-500 to-rose-700 px-2 py-0.5 text-xs font-black tabular-nums text-white shadow-[0_0_12px_-2px_rgba(244,63,94,0.55)] whitespace-nowrap">
-                    +{alert.ovrGain}
-                  </span>
-                </div>
-              </div>
+          {/* OVR before and after */}
+          <div className="rounded-lg border border-line bg-raised p-3.5 space-y-2.5">
+            <div className="text-[13px] sm:text-sm font-black text-white leading-snug break-keep">
+              {isJackpot
+                ? `${josa(alert.playerName, '이/가')} 몰라보게 달라졌습니다`
+                : `${josa(alert.playerName, '이/가')} 한 단계 올라섰습니다`}
             </div>
-          </div>
-
-          {/* Connected 3-Stage Evolution Track (Full Crimson Ignition) */}
-          <div className="rounded-lg border border-rose-500/25 bg-[#090c14]/92 px-3 py-3">
-            <div className="relative grid grid-cols-3 items-start">
-              {/* Illuminated Crimson Rail: Stage 1 -> Stage 2 */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[14px] left-[calc(16.666%+15px)] right-[calc(50%+15px)] h-[2px] bg-gradient-to-r from-rose-700 via-rose-500 to-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.5)]"
-              />
-              {/* Blazing Crimson Climax Rail: Stage 2 -> Stage 3 */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[14px] left-[calc(50%+15px)] right-[calc(16.666%+16px)] h-[2px] bg-gradient-to-r from-rose-500 via-rose-400 to-rose-200 shadow-[0_0_10px_rgba(251,113,133,0.75)]"
-              />
-
-              {/* Stage 1: Completed */}
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-rose-400/65 bg-[#2a0c16] text-rose-200">
-                  <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                </div>
-                <span className="mt-1.5 text-[10px] sm:text-[10.5px] font-bold text-rose-200/85 whitespace-nowrap">
-                  훈련 축적
-                </span>
-                <span className="text-[9px] font-semibold text-rose-300/65 whitespace-nowrap">
-                  완료
-                </span>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="hud-chip">{alert.mainPosition ?? alert.position}</span>
+                {carriesOver && (
+                  <span className="text-[10.5px] text-slate-400 break-keep">시즌이 끝나도 유지</span>
+                )}
               </div>
-
-              {/* Stage 2: Transcended */}
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-rose-400/80 bg-[#3a0d1c] text-rose-100">
-                  <Zap className="h-3.5 w-3.5" />
-                </div>
-                <span className="mt-1.5 text-[10px] sm:text-[10.5px] font-bold text-rose-100/95 whitespace-nowrap">
-                  잠재력 꿈틀
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 tabular-nums">
+                <span className="text-lg sm:text-xl font-black text-slate-400">
+                  {alert.originalOvr}
                 </span>
-                <span className="text-[9px] font-semibold text-rose-300/75 whitespace-nowrap">
-                  돌파
+                <ArrowRight className="w-4 h-4 text-slate-500 shrink-0" />
+                <span className="text-3xl sm:text-4xl font-black leading-none text-white">
+                  {alert.newOvr}
                 </span>
-              </div>
-
-              {/* Stage 3: Final Crimson Ignition */}
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="awakening-node-pulse-crimson flex h-[30px] w-[30px] -mt-[1px] items-center justify-center rounded-full border-2 border-rose-200/90 bg-gradient-to-br from-rose-400 via-rose-600 to-rose-900 text-white">
-                  <Flame className="h-4 w-4 fill-rose-100/35" />
-                </div>
-                <span className="mt-1.5 text-[10px] sm:text-[10.5px] font-black text-rose-100 whitespace-nowrap">
-                  각성 폭발
-                </span>
-                <span className="text-[9px] font-extrabold text-rose-300 whitespace-nowrap">
-                  완전 개방
+                <span className="text-sm font-black text-rose-300 whitespace-nowrap">
+                  +{alert.ovrGain}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Core Stat Deltas */}
+          {/* 3-stage track */}
+          <div className="relative grid grid-cols-3 items-start px-3 py-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-[18px] left-[calc(16.666%+15px)] right-[calc(16.666%+15px)] h-[2px] bg-rose-500/60"
+            />
+            {AWAKENING_STEPS.map(({ label, status, Icon }, idx) => {
+              const isFinal = idx === AWAKENING_STEPS.length - 1;
+              return (
+                <div key={label} className="relative z-10 flex flex-col items-center text-center">
+                  <div
+                    className={`flex h-[28px] w-[28px] items-center justify-center rounded-full border ${
+                      isFinal
+                        ? 'border-rose-300 bg-rose-600 text-white'
+                        : 'border-rose-400/60 bg-canvas text-rose-200'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <span
+                    className={`mt-1.5 text-[10.5px] font-bold whitespace-nowrap ${
+                      isFinal ? 'text-white' : 'text-slate-300'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                  <span className="text-[10px] text-slate-500 whitespace-nowrap">{status}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Stat gains */}
           {alert.statDeltas.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="hud-title hud-title--crimson text-xs">
-                  핵심 세부 능력치 영구 상승
-                </span>
-                <span className="text-[10px] font-semibold text-rose-300/80 whitespace-nowrap">
-                  포지션 특화 성장
-                </span>
-              </div>
+              <div className="hud-title hud-title--crimson text-xs">오른 능력치</div>
               <div className="grid grid-cols-2 gap-2">
                 {alert.statDeltas.map((d) => {
                   const delta = d.after - d.before;
@@ -296,30 +259,25 @@ export function AwakeningCelebrationModal({
                   return (
                     <div
                       key={d.key}
-                      className="rounded-md border border-rose-500/22 bg-[#130e17] px-3 py-2 space-y-1.5"
+                      className="rounded-md border border-line bg-canvas px-3 py-2 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[10px] font-bold text-rose-300/85 whitespace-nowrap">
-                            {d.key}
-                          </div>
                           <div className="text-xs font-bold text-slate-100 truncate">
                             {d.label}
                           </div>
-                        </div>
-                        <div className="text-right shrink-0 tabular-nums">
-                          <div className="text-xs font-black text-white">
-                            {d.before} →{' '}
-                            <span className="text-rose-300">{d.after}</span>
+                          <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                            {d.key}
                           </div>
-                          <span className="inline-block rounded bg-rose-500/18 px-1 py-px text-[10px] font-black text-rose-200">
-                            +{delta}
-                          </span>
+                        </div>
+                        <div className="text-right shrink-0 text-xs font-black tabular-nums text-slate-400 whitespace-nowrap">
+                          {d.before} → <span className="text-white">{d.after}</span>{' '}
+                          <span className="text-rose-300">+{delta}</span>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090c14]">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-rose-700 via-rose-500 to-rose-300"
+                          className="h-full rounded-full bg-rose-400"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -330,21 +288,19 @@ export function AwakeningCelebrationModal({
             </div>
           )}
 
-          {/* Narrative Report */}
-          <div className="rounded-md border border-rose-500/20 bg-[#090c14]/90 px-3.5 py-2.5">
-            <p className="text-xs font-medium text-slate-200 leading-relaxed break-keep">
-              {alert.reason ??
-                `뛰어난 실전 활약 속에 잠재력이 완전히 만개했습니다! 기본 OVR이 영구적으로 ${alert.originalOvr}에서 ${alert.newOvr}(+${alert.ovrGain})로 성장했습니다.`}
-            </p>
-          </div>
+          {/* Match report line */}
+          <p className="border-t border-line pt-3 text-xs text-slate-300 leading-relaxed break-keep">
+            {alert.reason ??
+              `${alert.playerName}, OVR ${alert.originalOvr} → ${alert.newOvr} (+${alert.ovrGain}). 오른 능력치는 그대로 남습니다.`}
+          </p>
         </div>
 
         {/* Footer */}
-        <div className="modal-footer shrink-0 border-rose-500/25 bg-[#0c1019]">
+        <div className="modal-footer shrink-0">
           <button
             type="button"
             onClick={onDismiss}
-            className="btn-awakening-crimson px-6 py-2 text-xs"
+            className="btn-primary min-h-9 px-6 py-2 text-xs"
           >
             확인
           </button>

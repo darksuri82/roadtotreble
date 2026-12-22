@@ -15,6 +15,7 @@ import { useGame } from '../../store/GameContext';
 import type { Player, SubPosition } from '../../types/player';
 import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
@@ -105,17 +106,17 @@ export function MarketSquadTacticsTab({
     >
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:items-start gap-0">
       {/* Left: Interactive PitchBoard (formation + starters + bench + live synergy lines) */}
-      <div className="p-3.5 sm:p-4 pb-6 lg:border-r border-white/[0.07] space-y-2.5 min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3 py-2 text-[11px]">
+      <div className="p-3.5 sm:p-4 pb-6 lg:border-r border-line space-y-2.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2 text-[11px]">
           <div className="flex items-center gap-2 min-w-0">
             <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {selectedPlayer ? (
-              <span className="font-bold text-emerald-200 truncate">
+              <span className="font-bold text-emerald-200 break-keep">
                 <strong className="text-white">{selectedPlayer.name}</strong> 선택 · 바꿀 자리를 고르세요
               </span>
             ) : (
-              <span className="text-slate-300 truncate">
-                두 선수를 차례로 선택하거나 드래그해 자리 교체
+              <span className="text-slate-300 break-keep">
+                두 선수를 고르면 자리가 바뀝니다
               </span>
             )}
           </div>
@@ -123,7 +124,7 @@ export function MarketSquadTacticsTab({
             <button
               type="button"
               onClick={() => setSelectedSlot(null)}
-              className="rounded border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:text-white whitespace-nowrap cursor-pointer"
+              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
             >
               선택 해제
             </button>
@@ -162,16 +163,16 @@ export function MarketSquadTacticsTab({
       </div>
 
       {/* Right: Real-Time Team Ratings, Formation Picker, Tactic Selector & Quick Actions */}
-      <div className="p-3.5 sm:p-4 pb-6 bg-[#0c131f] space-y-3.5 border-t lg:border-t-0 border-white/[0.07] min-w-0">
+      <div className="p-3.5 sm:p-4 pb-6 bg-panel space-y-3.5 border-t lg:border-t-0 border-line min-w-0">
         {/* Live Team Strength Strip */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2.5">
+        <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span className="text-xs font-extrabold text-white whitespace-nowrap">
-                실시간 팀 전력 · 케미스트리
+                지금 팀 전력
               </span>
-              <span className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
                 {totalPlayers}명 · GK {gkCount}
               </span>
             </div>
@@ -181,40 +182,41 @@ export function MarketSquadTacticsTab({
                 autoOptimizeLineup();
                 setSelectedSlot(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/[0.14] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.24] whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center min-h-9 gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/[0.14] px-3 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.24] whitespace-nowrap cursor-pointer"
             >
               <Wand2 className="w-3 h-3" />
-              빠른 최적 선발
+              선발 자동 배치
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 text-center tabular-nums">
-            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/[0.08] px-1.5 py-1.5">
-              <div className="text-[9px] font-bold text-emerald-300/80">선발 OVR</div>
+          {/* the first label is the long one: its column fits it on one line, so all five numbers share a height */}
+          <div className="grid grid-cols-[minmax(max-content,1.2fr)_repeat(4,minmax(0,1fr))] gap-1.5 text-center tabular-nums">
+            <div className="rounded-md bg-emerald-500/[0.10] px-1.5 py-1.5">
+              <div className="whitespace-nowrap text-[11px] font-bold text-emerald-300/80">선발 OVR</div>
               <div className="mt-0.5 text-sm font-black text-emerald-200 leading-none">
-                {formatDecimal1(ratings.rawOvr)}
+                {formatDecimal1(starterAverageOvr(state.starters))}
               </div>
             </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#101826] px-1.5 py-1.5">
-              <div className="text-[9px] font-bold text-slate-500">ATT</div>
+            <div className="rounded-md bg-raised px-1.5 py-1.5">
+              <div className="text-[11px] font-bold text-slate-500">ATT</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveAtt)}
               </div>
             </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#101826] px-1.5 py-1.5">
-              <div className="text-[9px] font-bold text-slate-500">MID</div>
+            <div className="rounded-md bg-raised px-1.5 py-1.5">
+              <div className="text-[11px] font-bold text-slate-500">MID</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveMid)}
               </div>
             </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#101826] px-1.5 py-1.5">
-              <div className="text-[9px] font-bold text-slate-500">DEF</div>
+            <div className="rounded-md bg-raised px-1.5 py-1.5">
+              <div className="text-[11px] font-bold text-slate-500">DEF</div>
               <div className="mt-0.5 text-sm font-black text-white leading-none">
                 {formatDecimal1(ratings.effectiveDef)}
               </div>
             </div>
-            <div className="rounded-md border border-sky-400/25 bg-sky-500/[0.08] px-1.5 py-1.5">
-              <div className="text-[9px] font-bold text-sky-300/80">팀 케미</div>
+            <div className="rounded-md bg-sky-500/[0.10] px-1.5 py-1.5">
+              <div className="whitespace-nowrap text-[11px] font-bold text-sky-300/80">팀 케미</div>
               <div className="mt-0.5 text-sm font-black text-sky-200 leading-none">
                 {chemistry.total}
               </div>
@@ -223,13 +225,13 @@ export function MarketSquadTacticsTab({
         </div>
 
         {/* Formation Selector */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2">
+        <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
-              포메이션 변경
+              포메이션
             </span>
-            <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-              현재 {formatFormationShort(state.formation)}
+            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+              {formatFormationShort(state.formation)}
             </span>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
@@ -243,10 +245,10 @@ export function MarketSquadTacticsTab({
                     changeFormation(f.id);
                     setSelectedSlot(null);
                   }}
-                  className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-extrabold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center min-h-9 gap-1 rounded-md border px-2 text-[11px] font-extrabold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'border-emerald-400/60 bg-emerald-500/[0.16] text-emerald-100'
-                      : 'border-white/[0.08] bg-[#101826] text-slate-300 hover:border-white/[0.18] hover:text-white'
+                      : 'border-line bg-raised text-slate-300 hover:border-line-strong hover:text-white'
                   }`}
                 >
                   {active && <Check className="w-3 h-3 text-emerald-300 shrink-0" />}
@@ -258,13 +260,13 @@ export function MarketSquadTacticsTab({
         </div>
 
         {/* Default Tactic Selector */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2">
+        <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
-              기본 전술 설정
+              기본 전술
             </span>
-            <span className="text-[10px] text-slate-400 whitespace-nowrap">
-              즉시 저장 · 다음 경기 반영
+            <span className="text-[11px] text-slate-400 whitespace-nowrap">
+              다음 경기부터
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -278,7 +280,7 @@ export function MarketSquadTacticsTab({
                   className={`rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                     active
                       ? 'border-sky-400/60 bg-sky-500/[0.16] text-white'
-                      : 'border-white/[0.08] bg-[#101826] text-slate-300 hover:border-white/[0.18] hover:text-white'
+                      : 'border-line bg-raised text-slate-300 hover:border-line-strong hover:text-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -287,7 +289,7 @@ export function MarketSquadTacticsTab({
                     </span>
                     {active && <Check className="w-3 h-3 text-sky-300 shrink-0" />}
                   </div>
-                  <div className="mt-0.5 text-[9.5px] text-slate-400 line-clamp-1">
+                  <div className="mt-0.5 text-[11px] leading-snug text-slate-400 break-keep">
                     {t.description}
                   </div>
                 </button>
@@ -304,14 +306,14 @@ export function MarketSquadTacticsTab({
               <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
                 선수 중심 전술
               </span>
-              <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-bold text-sky-200 tabular-nums whitespace-nowrap">
                 역할 {state.playerTactics?.individualRoles.length ?? 0}/{MAX_INDIVIDUAL_ROLES}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setPlayerTacticsOpen((prev) => !prev)}
-              className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
+              className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
             >
               <span>{playerTacticsOpen ? '접기' : '역할·키커·교체 설정'}</span>
               {playerTacticsOpen ? (
@@ -325,6 +327,7 @@ export function MarketSquadTacticsTab({
             <PlayerTacticsPanel
               playerTactics={state.playerTactics}
               starters={state.starters}
+              pitchBench={state.bench}
               formation={state.formation}
               activeTactic={activeTactic}
               managerTraitId={state.manager.traitId}
@@ -350,11 +353,11 @@ export function MarketSquadTacticsTab({
         )}
 
         {/* Quick Starter Slot Summary */}
-        <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-1.5">
+        <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
           <div className="text-[11px] font-extrabold text-slate-300">
-            선발 11인 포지션 슬롯 ({state.formation})
+            선발 11명
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[10.5px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[11px]">
             {formationSlots.map((slot, idx) => {
               const p = state.starters[idx];
               const fit = p
@@ -367,17 +370,17 @@ export function MarketSquadTacticsTab({
                   key={`${slot.label}-${idx}`}
                   type="button"
                   onClick={() => handleSlotClick('starter', idx)}
-                  className={`flex items-center justify-between gap-1 rounded border px-2 py-1 text-left transition-colors cursor-pointer ${
+                  className={`flex items-center justify-between min-h-8 gap-1 rounded border px-2 py-1 text-left transition-colors cursor-pointer ${
                     isSelected
                       ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
-                      : 'border-white/[0.06] bg-[#101826] text-slate-300 hover:border-white/[0.15]'
+                      : 'border-line bg-raised text-slate-300 hover:border-line-strong'
                   }`}
                 >
                   <span className="font-extrabold text-slate-400 shrink-0 w-7">
                     {slot.label}
                   </span>
-                  <span className="truncate font-semibold flex-1">
-                    {p ? p.name : '빈 슬롯'}
+                  <span className="min-w-0 flex-1 break-keep font-semibold leading-tight">
+                    {p ? p.name : '빈자리'}
                   </span>
                   <span
                     title={fit && fit.penalty < 0 ? `기본 ${p?.ovr} · ${fit.label} ${fit.penalty}` : undefined}
@@ -389,7 +392,7 @@ export function MarketSquadTacticsTab({
                         : 'text-white'
                     }`}
                   >
-                    {fit ? fit.effectiveOvr : '—'}
+                    {fit ? fit.effectiveOvr : '-'}
                   </span>
                 </button>
               );

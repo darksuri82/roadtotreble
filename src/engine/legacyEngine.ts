@@ -1,4 +1,5 @@
 import { ALL_ACHIEVEMENTS } from '../data/achievements';
+import { formatManagerFitCount } from '../data/managerTraits';
 import type { DomesticCupState } from '../types/cup';
 import type {
   DynastyHallOfFameEntry,
@@ -45,6 +46,8 @@ import {
   LEAGUES,
   PLAYER_BY_ID_MAP,
 } from './dataLoader';
+import { goalAssistText } from '../utils/goalAssistText';
+import { cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
 import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
@@ -52,8 +55,6 @@ import { didUserWinUcl, getUserUclResultLabel } from './uclEngine';
 
 export const LEGACY_STORAGE_KEY = 'pitch_manager_legacy_v1';
 export const HOF_RULE_ERA_V9 = 'v9.0';
-export const HOF_RESET_NOTICE_TEXT =
-  'v9.0 밸런스 개편(예산·FFP·전술 파훼·각성) 기준에 맞춰 v9.0 이전 구버전 기록은 초기화되었습니다.';
 
 /**
  * v9.3.1 League-Difficulty-Adjusted Championship/Rank Score Calibration
@@ -526,6 +527,8 @@ export const AWARD_SCORE_WEIGHTS = {
 } as const;
 
 export interface SeasonScoreInput {
+  /** Story mode calls the global awards '시즌 최우수 선수' and '시즌 베스트 11' everywhere, so the score lines do too. */
+  isStoryMode?: boolean;
   leaguePoints: number;
   leaguePlayed: number;
   leagueGoalDifference: number;
@@ -548,6 +551,8 @@ export interface SeasonScoreInput {
   chemistry?: number;
   avgSynergyOvrBonus?: number;
   managerSynergyCount?: number;
+  /** v12.91.0: text only — the line counts matching players against the trait's own target, like every other screen */
+  managerTraitId?: ManagerTraitId | null;
   managerRating?: number;
   tacticalFit?: number;
   awards?: SeasonAwards | null;
@@ -592,6 +597,19 @@ export function computeUserSeasonManagerRating(params: {
 }
 
 /**
+ * Seasons saved before v12.91 keep their score lines in the old wording: an '실효' number worked out
+ * differently from every other screen, award names the rest of the screen no longer uses, and matching
+ * players counted against eleven instead of the number the manager's trait asks for.
+ */
+export function shownScoreDetail(detail: string, isStoryMode = false): string {
+  return detail
+    .replace(/^선발 전력 OVR .* (\+\d+)$/, '선발 전력 $1')
+    .replace(/^감독 궁합 (\d+)\/11명/, '감독 궁합 $1명')
+    .replace(/^월드베스트 XI/, isStoryMode ? '시즌 베스트 11' : '월드 베스트 11')
+    .replace(/^발롱도르 수상/, isStoryMode ? '시즌 최우수 선수' : '발롱도르 수상');
+}
+
+/**
  * Computes a fair cross-league Season Score normalizing 34-round (Bundesliga / Ligue 1)
  * and 38-round (EPL / La Liga / Serie A) leagues via PPG * 38, plus league-difficulty-calibrated
  * championship/rank bonuses, capped historic milestone bonuses, squad craft bonuses, and awards.
@@ -601,6 +619,7 @@ export function computeSeasonScore(
   input: SeasonScoreInput,
 ): SeasonScoreBreakdown {
   const {
+    isStoryMode = false,
     leaguePoints,
     leaguePlayed,
     leagueGoalDifference,
@@ -620,6 +639,7 @@ export function computeSeasonScore(
     chemistry,
     avgSynergyOvrBonus,
     managerSynergyCount,
+    managerTraitId,
     managerRating,
     tacticalFit,
     awards = null,
@@ -703,27 +723,27 @@ export function computeSeasonScore(
   if (wonLeague && leaguePlayed >= 34) {
     if (converted38Points >= 100) {
       honorsBonus += 360;
-      honorsBonusDetails.push('센추리온즈(환산 100점+) +360');
+      honorsBonusDetails.push('센추리온즈(환산 승점 100 이상) +360');
     } else if (converted38Points >= 95) {
       honorsBonus += 180;
-      honorsBonusDetails.push('압도적 우승(환산 95점+) +180');
+      honorsBonusDetails.push('환산 승점 95 이상 우승 +180');
     }
   }
   if (typeof leagueGoalsFor === 'number' && leaguePlayed >= 34) {
     const gf38 = (leagueGoalsFor / safePlayed) * 38;
     if (gf38 >= 100) {
       honorsBonus += 180;
-      honorsBonusDetails.push('역사적 화력(환산 100득점+) +180');
+      honorsBonusDetails.push('환산 100득점 이상 +180');
     }
   }
   if (wonLeague && typeof leagueGoalsAgainst === 'number' && leaguePlayed >= 34) {
     const ga38 = (leagueGoalsAgainst / safePlayed) * 38;
     if (ga38 <= 18) {
       honorsBonus += 400;
-      honorsBonusDetails.push('철벽 수비(환산 18실점 이하) +400');
+      honorsBonusDetails.push('환산 18실점 이하 우승 +400');
     } else if (ga38 <= 22) {
       honorsBonus += 160;
-      honorsBonusDetails.push('최소 실점급(환산 22실점 이하) +160');
+      honorsBonusDetails.push('환산 22실점 이하 우승 +160');
     }
   }
   if (wonUcl) {
@@ -778,7 +798,7 @@ export function computeSeasonScore(
   if (ovrPts > 0) {
     squadCraftBonus += ovrPts;
     squadCraftDetails.push(
-      `선발 전력 OVR ${teamAvgOvr.toFixed(1)} → 실효 ${effectiveStarterOvr.toFixed(1)} +${ovrPts}`,
+      `선발 전력 +${ovrPts}`,
     );
   }
   const benchPts = Math.max(
@@ -788,7 +808,7 @@ export function computeSeasonScore(
   if (benchPts > 0) {
     squadCraftBonus += benchPts;
     squadCraftDetails.push(
-      `스쿼드 뎁스(벤치 ${effectiveBenchOvr.toFixed(1)}) +${benchPts}`,
+      `벤치 전력 ${effectiveBenchOvr.toFixed(1)} +${benchPts}`,
     );
   }
   if (typeof managerRating === 'number' && managerRating > 82) {
@@ -807,7 +827,7 @@ export function computeSeasonScore(
     if (mgrSynPts > 0) {
       squadCraftBonus += mgrSynPts;
       squadCraftDetails.push(
-        `감독-선수 시너지 ${clampedMgrCount}/11명 +${mgrSynPts}`,
+        `감독 궁합 ${formatManagerFitCount(clampedMgrCount, managerTraitId)} +${mgrSynPts}`,
       );
     }
   }
@@ -839,7 +859,7 @@ export function computeSeasonScore(
   if (globalAwards?.ballonDorWinner?.stats.teamId === userClubId) {
     awardsBonus += AWARD_SCORE_WEIGHTS.ballonDor;
     awardsBonusDetails.push(
-      `발롱도르 수상 (${globalAwards.ballonDorWinner.stats.playerName}) +${AWARD_SCORE_WEIGHTS.ballonDor}`,
+      `${isStoryMode ? '시즌 최우수 선수' : '발롱도르 수상'} (${globalAwards.ballonDorWinner.stats.playerName}) +${AWARD_SCORE_WEIGHTS.ballonDor}`,
     );
   }
   if (globalAwards?.worldBestXi) {
@@ -849,7 +869,7 @@ export function computeSeasonScore(
     if (worldXiUserCount > 0) {
       const pts = worldXiUserCount * AWARD_SCORE_WEIGHTS.worldBestXiPerPlayer;
       awardsBonus += pts;
-      awardsBonusDetails.push(`월드베스트 XI ${worldXiUserCount}명 +${pts}`);
+      awardsBonusDetails.push(`${isStoryMode ? '시즌 베스트 11' : '월드 베스트 11'} ${worldXiUserCount}명 +${pts}`);
     }
   }
   if (awards?.poty?.teamId === userClubId) {
@@ -1172,14 +1192,15 @@ export function buildCompactMatchHistory(params: {
     let note: string | undefined;
     if (m.extraTime?.penalties) {
       const penWon = m.extraTime.penalties.winnerTeamId === userClubId;
-      outcome = penWon ? 'W' : 'L';
+      // A tie settled on penalties is a draw in the record (W-D-L); the note tells who went through
+      outcome = 'D';
       const uPen = isHome
         ? m.extraTime.penalties.homePenGoals
         : m.extraTime.penalties.awayPenGoals;
       const oPen = isHome
         ? m.extraTime.penalties.awayPenGoals
         : m.extraTime.penalties.homePenGoals;
-      note = `PK ${uPen}-${oPen}`;
+      note = `승부차기 ${penWon ? '승' : '패'} ${uPen}-${oPen}`;
     } else if (m.extraTime) {
       note = '연장';
     }
@@ -1190,7 +1211,14 @@ export function buildCompactMatchHistory(params: {
 
     return {
       competition: comp,
-      label: m.competitionLabel ?? (comp === 'league' ? `리그 ${m.round}R` : comp === 'cup' ? '자국 컵' : 'UCL'),
+      // One name per competition: some league records carry the league's name, simulated ones carry nothing
+      label:
+        comp === 'league'
+          ? `리그 ${m.round}R`
+          : currentStageLabel(
+              m.competitionLabel ??
+                (comp === 'cup' ? `자국 컵 ${cupStageNameAt(m.round)}` : `UCL ${uclStageNameAt(m.round)}`),
+            ),
       opponentName: params.clubNameById[oppId] ?? oppId,
       isHome,
       userGoals,
@@ -1381,7 +1409,7 @@ export function archiveSeasonToHallOfFame(params: {
     seasonScore: { ...seasonScore, ruleEra: HOF_RULE_ERA_V9 },
     trophies,
     topScorerSummary: topScorer
-      ? `${topScorer.name} (${topScorer.goals}골 ${topScorer.assists}도움)`
+      ? `${topScorer.name}(${goalAssistText(topScorer.goals, topScorer.assists)})`
       : '-',
     ballonDorWinnerName: ballonWinner?.stats.playerName,
     ballonDorWinnerClub: ballonWinner?.stats.teamName,
@@ -1536,7 +1564,7 @@ function rebuildPlayerFromLegacyMember(
           : pos === 'FW'
             ? ['complete_forward']
             : ['box_to_box'],
-    scoutNote: '명예의 전당 레거시 스쿼드 복원 선수',
+    scoutNote: '명예의 전당에서 불러온 선수',
     isLegend: m.isLegend,
     ...(m.classicEra ? { classicEra: m.classicEra } : {}),
   };

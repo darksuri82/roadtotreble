@@ -287,7 +287,7 @@ describe('v12.73.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['컬리 하이톱', '맨번', '헤어밴드', '여자 감독', '남자 감독', '발 미끄러짐']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('선수 · 감독 도트 리디자인 · 동작 타이밍');
+    expect(systemGuideSrc).toContain('감독 특성 {MANAGER_TRAIT_LIST.length}종');
     expect(systemGuideSrc).not.toMatch(/헤어 14종|14종 헤어/);
     for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
   });

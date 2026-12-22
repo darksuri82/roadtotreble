@@ -11,6 +11,7 @@ import type {
 import type { TacticId } from '../types/league';
 import type { Player, Position, SubPosition } from '../types/player';
 import { round1 } from '../utils/numberFormat';
+import { starterAverageOvr } from '../utils/teamOvr';
 import {
   calculateChemistry,
   calculateTeamRatings,
@@ -78,6 +79,10 @@ export interface MarketSquadPreviewResult {
   ovrBefore: number;
   ovrAfter: number;
   ovrDelta: number;
+  /** v12.91.0 '선발 OVR' as shown: the plain starter average, one decimal */
+  starterOvrBefore: number;
+  starterOvrAfter: number;
+  starterOvrDelta: number;
   attBefore: number;
   attAfter: number;
   attDelta: number;
@@ -529,6 +534,8 @@ export function simulateTransferSquadPreview(
       ? afterChem.slotSynergies[targetSlot.index]
       : undefined;
 
+  const starterOvrBefore = starterAverageOvr(starters);
+  const starterOvrAfter = starterAverageOvr(nextStarters);
   const attBefore = round1(beforeRatings.effectiveAtt);
   const attAfter = round1(afterRatings.effectiveAtt);
   const midBefore = round1(beforeRatings.effectiveMid);
@@ -547,6 +554,9 @@ export function simulateTransferSquadPreview(
     ovrBefore: beforeRatings.ovr,
     ovrAfter: afterRatings.ovr,
     ovrDelta: afterRatings.ovr - beforeRatings.ovr,
+    starterOvrBefore,
+    starterOvrAfter,
+    starterOvrDelta: round1(starterOvrAfter - starterOvrBefore),
     attBefore,
     attAfter,
     attDelta: round1(attAfter - attBefore),

@@ -651,7 +651,7 @@ describe('v9.7.0 Trade Virtual Swap Preview, Diverse Team Intros, Crisis/Rebound
     expect(
       story.highlights.some(
         (h) =>
-          h.tag === '핵심 부상 악재' &&
+          h.tag === '주전 부상' &&
           h.detail.includes(storyStarters[9].name),
       ),
     ).toBe(true);

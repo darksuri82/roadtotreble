@@ -210,7 +210,7 @@ describe('v9.1 Item 4: AI Club Immediately Starts High-OVR Traded-In Players & R
 });
 
 describe('v9.1 Item 5: Elite AI Manager 1st-Half Counter Tactic Override & Broadcast Alert', () => {
-  it('overrides preview tactic in 1st half when user exposure is danger vs elite AI manager and logs [전술 파훼 발동] event', () => {
+  it('overrides preview tactic in 1st half when user exposure is danger vs elite AI manager and logs 상대가 전술을 읽었습니다 event', () => {
     const epl = getLeagueById('epl');
     // Pick Man City / Arsenal / Liverpool (top elite AI manager, OVR >= 88) whose default tactic != gegenpressing
     const eliteClub =
@@ -279,9 +279,9 @@ describe('v9.1 Item 5: Elite AI Manager 1st-Half Counter Tactic Override & Broad
     expect(ht.aiPreMatchCounter!.originalTactic).toBe(eliteClub.defaultTactic);
     expect(ht.aiPreMatchCounter!.appliedTactic).not.toBe(eliteClub.defaultTactic);
     expect(ht.awayTactic).toBe(ht.aiPreMatchCounter!.appliedTactic);
-    expect(ht.aiPreMatchCounter!.headline).toContain('[전술 파훼 발동]');
+    expect(ht.aiPreMatchCounter!.headline).toContain('상대가 전술을 읽었습니다');
     expect(
-      ht.firstHalfEvents.some((ev) => ev.description.includes('[전술 파훼 발동]')),
+      ht.firstHalfEvents.some((ev) => ev.description.includes('상대가 전술을 읽었습니다')),
     ).toBe(true);
 
     // Ensure 2nd half preserves aiPreMatchCounter onto the final MatchResult
@@ -294,7 +294,7 @@ describe('v9.1 Item 5: Elite AI Manager 1st-Half Counter Tactic Override & Broad
       userContext: userCtx,
       rng: makeSeededRng(202),
     });
-    expect(full.aiPreMatchCounter?.headline).toContain('[전술 파훼 발동]');
+    expect(full.aiPreMatchCounter?.headline).toContain('상대가 전술을 읽었습니다');
 
     // Also verify quick-sim simulateMatch attaches aiPreMatchCounter & event
     const quick = simulateMatch(
@@ -306,9 +306,9 @@ describe('v9.1 Item 5: Elite AI Manager 1st-Half Counter Tactic Override & Broad
       userCtx,
       makeSeededRng(303),
     );
-    expect(quick.aiPreMatchCounter?.headline).toContain('[전술 파훼 발동]');
+    expect(quick.aiPreMatchCounter?.headline).toContain('상대가 전술을 읽었습니다');
     expect(
-      quick.events.some((ev) => ev.description.includes('[전술 파훼 발동]')),
+      quick.events.some((ev) => ev.description.includes('상대가 전술을 읽었습니다')),
     ).toBe(true);
   });
 });

@@ -15,8 +15,9 @@ interface CupBracketViewProps {
   onSelectMatch?: (match: MatchResult) => void;
 }
 
-const SLOT_H = 74;
-const TOTAL_H = SLOT_H * 8; // 592px
+// room for a card whose two club names both take two lines
+const SLOT_H = 84;
+const TOTAL_H = SLOT_H * 8;
 
 function CupNodeCard({
   node,
@@ -47,12 +48,10 @@ function CupNodeCard({
   const et = node.result?.extraTime;
   const clickable = Boolean(node.played && node.result && onSelectMatch);
 
-  const badge =
-    node.played && et
-      ? et.penalties
-        ? `PK ${et.penalties.homePenGoals}-${et.penalties.awayPenGoals}`
-        : '연장'
-      : null;
+  // "연장" stands on the winner's line and "PK n" on both, each in its own place before the score
+  const pens = node.played ? et?.penalties : undefined;
+  const homeTag = pens ? `PK ${pens.homePenGoals}` : et && homeWon ? '연장' : null;
+  const awayTag = pens ? `PK ${pens.awayPenGoals}` : et && awayWon ? '연장' : null;
 
   const content = (
     <>
@@ -68,7 +67,7 @@ function CupNodeCard({
             style={{ backgroundColor: home?.primaryColor ?? '#64748b' }}
           />
           <span
-            className={`truncate ${
+            className={`min-w-0 break-keep leading-tight ${
               homeIsUser
                 ? 'font-bold text-emerald-300'
                 : homeWon
@@ -81,6 +80,11 @@ function CupNodeCard({
             {home?.name ?? node.homeTeamId}
           </span>
         </div>
+        {homeTag && (
+          <span className="ml-auto shrink-0 text-[11px] font-bold tabular-nums text-purple-300">
+            {homeTag}
+          </span>
+        )}
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
             homeWon ? 'text-amber-300' : 'text-slate-400'
@@ -90,14 +94,7 @@ function CupNodeCard({
         </span>
       </div>
 
-      {/* Divider + Optional PK/ET badge */}
-      <div className="relative h-px bg-line">
-        {badge && (
-          <span className="absolute right-2 -top-2 whitespace-nowrap rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-purple-300 ring-1 ring-line">
-            {badge}
-          </span>
-        )}
-      </div>
+      <div className="h-px bg-line" />
 
       {/* Away Row */}
       <div
@@ -111,7 +108,7 @@ function CupNodeCard({
             style={{ backgroundColor: away?.primaryColor ?? '#64748b' }}
           />
           <span
-            className={`truncate ${
+            className={`min-w-0 break-keep leading-tight ${
               awayIsUser
                 ? 'font-bold text-emerald-300'
                 : awayWon
@@ -124,6 +121,11 @@ function CupNodeCard({
             {away?.name ?? node.awayTeamId}
           </span>
         </div>
+        {awayTag && (
+          <span className="ml-auto shrink-0 text-[11px] font-bold tabular-nums text-purple-300">
+            {awayTag}
+          </span>
+        )}
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
             awayWon ? 'text-amber-300' : 'text-slate-400'
@@ -144,7 +146,7 @@ function CupNodeCard({
       <button
         type="button"
         onClick={() => onSelectMatch(node.result!)}
-        title="클릭하여 경기 상세 리포트 보기"
+        title="경기 상세 보기"
         className={boxClass}
       >
         {content}
@@ -229,7 +231,7 @@ export function CupBracketView({
               </span>
             </h3>
             <p className="mt-1 break-keep text-xs tabular-nums text-slate-400">
-              16팀 단판 토너먼트 · 리그 {cup.triggerRounds.map((r) => `${r}R`).join(' · ')} 이후 진행
+              16팀 단판 · 리그 {cup.triggerRounds.map((r) => `${r}R`).join(', ')} 뒤에 열립니다
             </p>
           </div>
         </div>
@@ -241,11 +243,11 @@ export function CupBracketView({
           </div>
         ) : cup.userEliminatedAt ? (
           <span className="whitespace-nowrap rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300">
-            우리 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
+            내 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
           </span>
         ) : (
           <span className="whitespace-nowrap rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-            생존 중 · 현재 {CUP_STAGE_LABELS[cup.currentStage]}
+            내 팀 {CUP_STAGE_LABELS[cup.currentStage]} 진행 중
           </span>
         )}
       </div>
@@ -254,7 +256,7 @@ export function CupBracketView({
       <div className="rounded-lg border border-line bg-panel p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h4 className="hud-title hud-title--gold text-sm">
-            {cup.meta.koreanName} 토너먼트 대진표 (16강 → 결승)
+            대진표
           </h4>
         </div>
 
@@ -265,7 +267,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 16강 ({cup.triggerRounds[0]}R)
                 {cup.pendingStage === 'r16' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
@@ -274,7 +276,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 8강 ({cup.triggerRounds[1]}R)
                 {cup.pendingStage === 'qf' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
@@ -283,14 +285,14 @@ export function CupBracketView({
               <div className="w-[188px]">
                 4강 ({cup.triggerRounds[2]}R)
                 {cup.pendingStage === 'sf' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
               </div>
               <div className="w-[34px]" />
               <div className="w-[188px] text-amber-300">
-                결승전 ({cup.triggerRounds[3]}R)
+                결승 ({cup.triggerRounds[3]}R)
               </div>
               <div className="w-[26px]" />
               <div className="w-[160px] text-amber-300">우승</div>
@@ -309,7 +311,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={r16[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`16강 #${idx + 1}`}
+                      placeholderLabel={`16강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>
@@ -329,7 +331,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={qf[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`8강 #${idx + 1}`}
+                      placeholderLabel={`8강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>
@@ -349,7 +351,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={sf[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`4강 #${idx + 1}`}
+                      placeholderLabel={`4강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>
@@ -407,7 +409,7 @@ export function CupBracketView({
                     animate={Boolean(champion)}
                   />
                   <div
-                    className={`mt-2 max-w-full truncate text-xs font-bold ${
+                    className={`mt-2 max-w-full break-keep text-center text-xs font-bold ${
                       userWonCup
                         ? 'text-amber-200'
                         : champion

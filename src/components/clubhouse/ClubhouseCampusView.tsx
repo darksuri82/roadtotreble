@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FORMATIONS } from '../../data/formations';
+import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
   CHAR_RENDER_RES,
@@ -39,6 +39,7 @@ import {
 import {
   CAMPUS_LOGICAL_HEIGHT,
   CAMPUS_LOGICAL_WIDTH,
+  CLUBHOUSE_ZONE_DOORS,
   RPG_DEFAULT_CAMERA_MODE,
   applyPortalTransition,
   buildCampusNpcsFromGameState,
@@ -53,6 +54,7 @@ import {
   findNearestInteractable,
   getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
+  getPortalLabelWorldY,
   normalizeClubhouseState,
   screenToWorld,
   spawnEncouragementHearts,
@@ -84,6 +86,7 @@ import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { getYouthScoutReport } from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import type { PhoneTarget } from '../phone/ManagerPhoneSheet';
 import type {
   ClubhouseConversationScript,
   ClubhouseDrillKind,
@@ -97,11 +100,14 @@ import type {
   ClubhouseZoneId,
 } from '../../types/clubhouse';
 import {
+  MAX_INDIVIDUAL_ROLES,
   PLAYER_ROLE_DEFINITIONS,
   ROLE_FAMILIARITY_INITIAL,
   getRoleFamiliarityKey,
 } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
+import { NAME_TAG_HEIGHT, SMALL_FIGURE_PX, nameTagOffsets, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
+import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
@@ -113,6 +119,8 @@ export interface ClubhouseCampusViewProps {
   nextMatchSummary?: {
     opponentName: string;
     isHome: boolean;
+    /** a one-off final: neither home nor away */
+    isNeutral?: boolean;
     competitionLabel: string;
     roundLabel: string;
   } | null;
@@ -122,7 +130,7 @@ export interface ClubhouseCampusViewProps {
   onOpenMatchTab: () => void;
   onOpenTrophyCabinet: () => void;
   /** tier careers only: the manager's desk and the scout desk lead to the club office */
-  onOpenClubOffice?: (tab: 'sponsor' | 'youth') => void;
+  onOpenPhone?: (target: PhoneTarget) => void;
   onInspectPlayer?: (playerId: string) => void;
 }
 
@@ -258,7 +266,7 @@ function NpcChibiPortrait({
       ref={ref}
       width={w}
       height={h}
-      className="shrink-0 rounded-md border border-line-strong bg-[#0a1220]"
+      className="shrink-0 rounded-md border border-line-strong bg-canvas"
       style={{ imageRendering: 'pixelated', width: w, height: h }}
     />
   );
@@ -270,7 +278,7 @@ const ZONE_WARP_BUTTONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: 'office', sceneId: 'indoor', label: '감독실·전술실' },
-  { id: 'locker', sceneId: 'indoor', label: '라커룸·메디컬' },
+  { id: 'locker', sceneId: 'indoor', label: '라커룸·재활실' },
   { id: 'pitch', sceneId: 'outdoor', label: '야외 훈련장' },
   { id: 'academy', sceneId: 'outdoor', label: '유스 구장' },
 ];
@@ -283,7 +291,7 @@ export function ClubhouseCampusView({
   onOpenAcademyTab,
   onOpenMatchTab,
   onOpenTrophyCabinet,
-  onOpenClubOffice,
+  onOpenPhone,
   onInspectPlayer,
 }: ClubhouseCampusViewProps) {
   const {
@@ -1014,6 +1022,8 @@ export function ClubhouseCampusView({
           (n) => n.sceneId === world.activeScene,
         );
         const nextOverlayNpcs: HtmlOverlayNpcTag[] = [];
+        const isDesktopView = followViewRef.current.isDesktop;
+        const cardName = squadCardNames(isDesktopView ? [] : world.npcs.map((n) => n.player.name));
         for (const npc of activeNpcs) {
           const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
           const distToHover = hoverWorldRef.current
@@ -1045,7 +1055,7 @@ export function ClubhouseCampusView({
           );
           nextOverlayNpcs.push({
             id: npc.id,
-            name: npc.player.name,
+            name: isDesktopView ? npc.player.name : cardName(npc.player.name),
             pos: npc.player.mainPositions[0] ?? npc.player.position,
             leftPct: quantizeOverlayPct(feetProj.leftPct),
             topPct: quantizeOverlayPct(feetProj.topPct),
@@ -1056,6 +1066,68 @@ export function ClubhouseCampusView({
             isMedicalRest: isRest,
           });
         }
+        // Name tags hang under the boots; one that would cover another tag, a door or a person goes lower or over the head
+        const pxPerPctX = canvas.clientWidth / 100;
+        const pxPerPctY = canvas.clientHeight / 100;
+        const worldPx = canvas.clientHeight / vp.viewH;
+        const mgrHead = worldToViewportPct(mgr.x, mgr.y - getCharacterHeadTopOffset('M'), vp);
+        const people = [
+          ...nextOverlayNpcs.map((tag) => ({
+            x: tag.leftPct * pxPerPctX,
+            halfWidth: (tag.isMedicalRest ? 15 : 8) * worldPx,
+            // the "!" chip over a head must stay readable too
+            top: tag.badgeTopPct * pxPerPctY - (tag.badge ? NAME_TAG_HEIGHT : 0),
+            chin: tag.badgeTopPct * pxPerPctY + 18 * worldPx,
+            boots: tag.topPct * pxPerPctY - 3 * worldPx,
+          })),
+          // the manager with the cursor over his head
+          {
+            x: mgrHead.leftPct * pxPerPctX,
+            halfWidth: 8 * worldPx,
+            top: mgrHead.topPct * pxPerPctY - 5 * worldPx,
+            chin: mgrHead.topPct * pxPerPctY + 14 * worldPx,
+            boots: mgrHead.topPct * pxPerPctY + getCharacterHeadTopOffset('M') * worldPx,
+          },
+        ];
+        const faces = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.chin }));
+        const bodies = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.boots }));
+        const doors = world.map.portals.flatMap((portal) => {
+          const at = worldToViewportPct(portal.centerTx * CLUBHOUSE_TILE_SIZE, getPortalLabelWorldY(portal), vp);
+          if (!at.visible) return [];
+          const cx = at.leftPct * pxPerPctX;
+          const cy = at.topPct * pxPerPctY;
+          const half = nameTagWidth(`▼ ${portal.label}`, 34) / 2;
+          return [{ left: cx - half, right: cx + half, top: cy - 11, bottom: cy + 11 }];
+        });
+        const inView = (top: number) => top >= 0 && top + NAME_TAG_HEIGHT <= canvas.clientHeight;
+        const tagMoves = placeNameTags(
+          nextOverlayNpcs.flatMap((tag, i) =>
+            tag.showName
+              ? [
+                  {
+                    id: tag.id,
+                    cx: tag.leftPct * pxPerPctX,
+                    top: tag.topPct * pxPerPctY,
+                    width: nameTagWidth(`${tag.pos} ${tag.name}`),
+                    // never across his own legs, and never so far that it hangs under the next man
+                    offsets: nameTagOffsets(tag.topPct * pxPerPctY, people[i].top).filter(
+                      (move) => move === 0 || inView(tag.topPct * pxPerPctY + move),
+                    ),
+                    ownFace: faces[i],
+                  },
+                ]
+              : [],
+          ),
+          doors,
+          faces,
+          bodies,
+          getCharacterHeadTopOffset('M') * worldPx < SMALL_FIGURE_PX,
+        );
+        for (const tag of nextOverlayNpcs) {
+          const move = tagMoves.get(tag.id);
+          if (move === null) tag.showName = false;
+          else if (move) tag.topPct = quantizeOverlayPct(tag.topPct + move / pxPerPctY);
+        }
         if (!lastOverlayNpcs || !sameOverlayNpcTags(lastOverlayNpcs, nextOverlayNpcs)) {
           lastOverlayNpcs = nextOverlayNpcs;
           setOverlayNpcs(nextOverlayNpcs);
@@ -1065,9 +1137,7 @@ export function ClubhouseCampusView({
         const nextOverlayPortals: HtmlOverlayPortalTag[] = [];
         for (const portal of world.map.portals) {
           const pWorldX = portal.centerTx * CLUBHOUSE_TILE_SIZE;
-          const pWorldY =
-            (portal.centerTy + (portal.arrow === 'down' ? -0.9 : 1.1)) *
-            CLUBHOUSE_TILE_SIZE;
+          const pWorldY = getPortalLabelWorldY(portal);
           const pProj = worldToViewportPct(pWorldX, pWorldY, vp);
           if (!pProj.visible) continue;
           nextOverlayPortals.push({
@@ -1538,7 +1608,7 @@ export function ClubhouseCampusView({
 
   const zoneLabelMap: Record<ClubhouseZoneId, string> = {
     office: '감독실 · 전술실',
-    locker: '라커룸 · 메디컬',
+    locker: '라커룸 · 재활실',
     pitch: '야외 훈련장',
     academy: '유스 아카데미 구장',
   };
@@ -1586,7 +1656,7 @@ export function ClubhouseCampusView({
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
-                atmosphere.timeOfDay === 'night'
+                atmosphere.weather === 'rain' || atmosphere.timeOfDay === 'night'
                   ? 'border-sky-400/35 bg-sky-500/12 text-sky-200'
                   : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
               }`}
@@ -1594,17 +1664,17 @@ export function ClubhouseCampusView({
               {atmosphere.weather === 'rain' ? (
                 <>
                   <CloudRain className="h-3 w-3 shrink-0" />
-                  우중
+                  비
                 </>
               ) : atmosphere.timeOfDay === 'night' ? (
                 <>
                   <Moon className="h-3 w-3 shrink-0" />
-                  야간전
+                  밤
                 </>
               ) : (
                 <>
                   <Sun className="h-3 w-3 shrink-0" />
-                  오전
+                  낮
                 </>
               )}
             </span>
@@ -1622,7 +1692,7 @@ export function ClubhouseCampusView({
                     : 'text-slate-500'
                 }`}
               />
-              {encourageAvailable ? '격려 1/1' : '격려 0/1'}
+              {encourageAvailable ? '격려 가능' : '격려 완료'}
             </span>
           </div>
 
@@ -1638,22 +1708,23 @@ export function ClubhouseCampusView({
               }
               title={
                 cameraMode === 'follow_zoom'
-                  ? '전체 맵(640×320) 한눈에 보기'
-                  : '확대 추적 카메라로 전환'
+                  ? '지도 전체 보기'
+                  : '감독을 따라가며 보기'
               }
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+              className={`inline-flex h-7 pointer-coarse:h-9 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 cameraMode === 'follow_zoom'
                   ? 'border-sky-400/65 bg-sky-500/16 text-sky-100'
                   : 'border-line bg-canvas text-slate-200 hover:border-line-strong hover:text-white'
               }`}
             >
-              {cameraMode === 'follow_zoom' ? '🗺️ 전체 보기' : '🔍 확대 추적'}
+              {cameraMode === 'follow_zoom' ? '전체 보기' : '가까이 보기'}
             </button>
             <button
               type="button"
               onClick={() => setShowDpad((v) => !v)}
-              title="모바일 방향 패드 표시 전환"
-              className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+              title="방향 패드 켜기·끄기"
+              aria-label="방향 패드 켜기·끄기"
+              className={`inline-flex h-7 pointer-coarse:h-9 pointer-coarse:w-9 items-center justify-center gap-1 rounded border px-1.5 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 showDpad
                   ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-100'
                   : 'border-line bg-canvas text-slate-300 hover:text-white'
@@ -1666,7 +1737,7 @@ export function ClubhouseCampusView({
               onClick={handleToggleMute}
               title={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
               aria-label={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
+              className="inline-flex h-7 w-7 pointer-coarse:h-9 pointer-coarse:w-9 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
             >
               {sfxMuted ? (
                 <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -1686,7 +1757,7 @@ export function ClubhouseCampusView({
                 key={btn.id}
                 type="button"
                 onClick={() => handleWarpZone(btn.id)}
-                className={`inline-flex h-7 items-center justify-center rounded border px-1 sm:px-2.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 truncate ${
+                className={`inline-flex h-7 pointer-coarse:h-9 items-center justify-center rounded border px-1 sm:px-2.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 truncate ${
                   active
                     ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
                     : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
@@ -1757,7 +1828,7 @@ export function ClubhouseCampusView({
                   left: `${leftPct}%`,
                   top: `${topPct}%`,
                 }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                className="hit-40 pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <DoorOpen className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-emerald-300" />
                 <span>
@@ -1776,9 +1847,9 @@ export function ClubhouseCampusView({
                       left: `${tag.leftPct}%`,
                       top: `${tag.badgeTopPct}%`,
                     }}
-                    className={`absolute -translate-x-1/2 -translate-y-full px-1 py-px rounded text-[9px] sm:text-[10px] font-black leading-none shadow-sm ${
+                    className={`absolute -translate-x-1/2 -translate-y-full px-1 py-px rounded text-[11px] font-black leading-none ${
                       tag.badge === 'talk'
-                        ? 'border border-amber-300/80 bg-amber-400 text-slate-950 animate-bounce'
+                        ? 'border border-amber-300/80 bg-amber-400 text-slate-950'
                         : tag.badge === 'focus'
                           ? 'border border-violet-300/80 bg-violet-950/95 text-cyan-200'
                           : tag.badge === 'injured'
@@ -1803,9 +1874,9 @@ export function ClubhouseCampusView({
                       top: `${tag.topPct}%`,
                       borderLeftColor: tag.accentHex,
                     }}
-                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-[#080d16]/92 px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
+                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-canvas/92 px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
                   >
-                    <span className="text-slate-400 font-mono text-[8.5px] sm:text-[9.5px] mr-1">
+                    <span className="mr-1 text-slate-400">
                       {tag.pos}
                     </span>
                     <span>{tag.name}</span>
@@ -1829,9 +1900,9 @@ export function ClubhouseCampusView({
                   left: `${overlayTrigger.leftPct}%`,
                   top: `${overlayTrigger.topPct}%`,
                 }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
+                className="hit-40 pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
               >
-                <span className="rounded bg-emerald-400 px-1 text-[9px] font-black text-slate-950">
+                <span className="rounded bg-emerald-400 px-1 text-[10px] font-black text-slate-950 pointer-coarse:hidden">
                   E
                 </span>
                 <span>{overlayTrigger.label}</span>
@@ -1841,13 +1912,13 @@ export function ClubhouseCampusView({
 
           {/* Smooth Classic RPG Room Transition Black Fade */}
           <div
-            className="pointer-events-none absolute inset-0 bg-[#050810] transition-opacity duration-150"
+            className="pointer-events-none absolute inset-0 bg-[#050810] transition-opacity duration-150 motion-reduce:transition-none"
             style={{ opacity: fadeOpacity }}
           />
 
           {/* Compact Corner Hint (Desktop) */}
-          <div className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-[#080d16]/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-            <span>WASD · 눌러서 이동</span>
+          <div className="pointer-events-none hidden sm:pointer-fine:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-canvas/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+            <span>누르거나 WASD로 이동</span>
             <span className="text-slate-500">|</span>
             <span>E 확인</span>
           </div>
@@ -1906,14 +1977,14 @@ export function ClubhouseCampusView({
             </button>
           </div>
           <div className="flex flex-col items-end gap-1.5 min-w-0">
-            <span className="text-[11px] text-slate-400 truncate max-w-full">
-              {nearbyHint ? nearbyHint.label : '바닥/출구 탭으로 이동'}
+            <span className="text-[11px] text-slate-400 break-keep max-w-full">
+              {nearbyHint ? nearbyHint.label : '바닥이나 문을 누르면 이동합니다'}
             </span>
             <button
               type="button"
               disabled={!nearbyHint}
               onClick={handleTriggerNearest}
-              className="btn-primary h-10 px-4 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+              className="btn-primary h-10 px-4 text-xs font-extrabold whitespace-nowrap"
             >
               확인 / 대화
             </button>
@@ -1928,29 +1999,27 @@ export function ClubhouseCampusView({
             <button
               type="button"
               onClick={handleTriggerNearest}
-              className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
+              className="hit-40 inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
             >
-              <span className="truncate max-w-[180px] sm:max-w-[280px]">
+              <span>
                 {nearbyHint.label}
               </span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400 truncate">
-              선수·시설 선택 · 출구로 실내↔야외 이동
+            <span className="text-[11px] text-slate-400 break-keep">
+              선수나 시설을 눌러 보세요 · 문을 누르면 실내와 야외를 오갑니다
             </span>
           )}
         </div>
 
         <button
           type="button"
-          onClick={() =>
-            handleWarpZone(activeScene === 'indoor' ? 'pitch' : 'office')
-          }
-          className="btn-ghost h-7 px-2.5 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+          onClick={() => handleWarpZone(CLUBHOUSE_ZONE_DOORS[currentZone].to)}
+          className="btn-ghost h-7 pointer-coarse:h-9 px-2.5 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
         >
           <DoorOpen className="h-3.5 w-3.5 text-emerald-300" />
-          {activeScene === 'indoor' ? '야외 훈련장 나가기' : '본관 실내 들어가기'}
+          {CLUBHOUSE_ZONE_DOORS[currentZone].label}
         </button>
       </div>
 
@@ -1985,7 +2054,7 @@ export function ClubhouseCampusView({
                         nationality={activeNpc.player.nationality}
                         size="sm"
                       />
-                      <span className="modal-title truncate">
+                      <span className="modal-title min-w-0">
                         {activeNpc.player.name}
                       </span>
                       <span className="rounded border border-line-strong bg-raised px-1.5 py-px font-display text-[10.5px] font-extrabold text-slate-200 whitespace-nowrap">
@@ -2041,7 +2110,7 @@ export function ClubhouseCampusView({
                                 “{activeNpc.dialogue.encouragedReply}”
                               </p>
                               <p className="text-[11px] font-bold text-rose-300">
-                                ♥ 1:1 격려 완료 ·{' '}
+                                격려했습니다 ·{' '}
                                 {activeModal.rewardText ??
                                   activeNpc.dialogue.rewardPreview}
                               </p>
@@ -2061,7 +2130,7 @@ export function ClubhouseCampusView({
                         <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-emerald-300">
                           <span className="inline-flex items-center gap-1.5">
                             <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                            <span>감독의 대답 선택</span>
+                            <span>뭐라고 답할까요?</span>
                           </span>
                           <span className="hidden sm:inline font-mono text-[10px] font-semibold text-slate-400">
                             W/S · ↑↓ 이동 · Space 확인
@@ -2081,6 +2150,7 @@ export function ClubhouseCampusView({
                                       : prev,
                                   )
                                 }
+                                data-sfx="none"
                                 onClick={() => handleSelectDialogueChoice(choice.id)}
                                 className={`w-full text-left rounded-md border px-3 py-2 transition-colors cursor-pointer touch-manipulation flex items-start gap-2 ${
                                   isFocused
@@ -2096,7 +2166,7 @@ export function ClubhouseCampusView({
                                 >
                                   ▶
                                 </span>
-                                <span className="shrink-0 mt-0.5 rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                                <span className="shrink-0 mt-0.5 text-[10.5px] font-extrabold text-emerald-300 whitespace-nowrap">
                                   {choice.toneTag}
                                 </span>
                                 <span
@@ -2119,7 +2189,7 @@ export function ClubhouseCampusView({
                         <div className="ml-6 rounded-md border border-emerald-400/40 bg-emerald-500/12 px-3 py-2 text-xs sm:text-[12.5px] leading-relaxed text-emerald-100">
                           <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-300">
                             <span>감독</span>
-                            <span className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px">
+                            <span className="font-semibold text-emerald-300/80">
                               {selectedChoice.toneTag}
                             </span>
                           </div>
@@ -2171,9 +2241,9 @@ export function ClubhouseCampusView({
                             ].map(([lbl, v]) => (
                               <div
                                 key={String(lbl)}
-                                className="rounded border border-line bg-panel py-1"
+                                className="rounded bg-panel py-1"
                               >
-                                <div className="text-[9.5px] text-slate-400">
+                                <div className="text-[10px] text-slate-400">
                                   {lbl}
                                 </div>
                                 <div className="font-mono font-extrabold text-white">
@@ -2183,7 +2253,7 @@ export function ClubhouseCampusView({
                             ))}
                           </div>
                         ) : (
-                          <div className="grid grid-cols-8 gap-1 text-center tabular-nums">
+                          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 text-center tabular-nums">
                             {[
                               ['슈팅', attrs.sho],
                               ['패스', attrs.pas],
@@ -2196,9 +2266,9 @@ export function ClubhouseCampusView({
                             ].map(([lbl, v]) => (
                               <div
                                 key={String(lbl)}
-                                className="rounded border border-line bg-panel py-1"
+                                className="rounded bg-panel py-1"
                               >
-                                <div className="text-[9.5px] text-slate-400">
+                                <div className="text-[10px] text-slate-400">
                                   {lbl}
                                 </div>
                                 <div className="font-mono text-[11px] font-extrabold text-white">
@@ -2220,19 +2290,20 @@ export function ClubhouseCampusView({
                     )}
                   </div>
 
-                  <div className="modal-footer flex-wrap justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="modal-footer flex-wrap justify-between gap-2 max-sm:grid max-sm:grid-cols-2">
+                    <div className="flex flex-wrap items-center gap-1.5 max-sm:contents">
                       {!activeModal.justEncouraged && (
                         <button
                           type="button"
                           disabled={!encourageAvailable}
+                          data-sfx="none"
                           onClick={handleEncourageActiveNpc}
-                          className="btn-primary inline-flex min-h-8 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+                          className="btn-primary inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold whitespace-nowrap"
                         >
                           <Heart className="h-3.5 w-3.5 shrink-0" />
                           {encourageAvailable
-                            ? `1:1 격려 (${activeNpc.dialogue.rewardPreview})`
-                            : '이번 라운드 격려 완료'}
+                            ? `격려하기 (${activeNpc.dialogue.rewardPreview})`
+                            : '격려는 라운드에 한 번'}
                         </button>
                       )}
                       <button
@@ -2243,10 +2314,10 @@ export function ClubhouseCampusView({
                             showProfile: !activeModal.showProfile,
                           })
                         }
-                        className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
                         <User className="h-3.5 w-3.5 text-emerald-300" />
-                        {activeModal.showProfile ? '프로필 접기' : '프로필 요약'}
+                        {activeModal.showProfile ? '능력치 접기' : '능력치 보기'}
                       </button>
                       {!activeNpc.isAcademyYouth && onInspectPlayer && (
                         <button
@@ -2255,7 +2326,7 @@ export function ClubhouseCampusView({
                             setActiveModal(null);
                             onInspectPlayer(activeNpc.player.id);
                           }}
-                          className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                          className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                         >
                           상세 정보
                         </button>
@@ -2264,7 +2335,11 @@ export function ClubhouseCampusView({
                     <button
                       type="button"
                       onClick={() => setActiveModal(null)}
-                      className="btn-ghost min-h-8 px-3 py-1 text-xs font-bold whitespace-nowrap"
+                      className={`btn-ghost min-h-9 px-3 py-1 text-xs font-bold whitespace-nowrap ${
+                        Boolean(activeModal.justEncouraged) !== (activeNpc.isAcademyYouth || !onInspectPlayer)
+                          ? 'max-sm:col-span-2'
+                          : ''
+                      }`}
                     >
                       닫기
                       {(selectedChoice || activeModal.justEncouraged) && (
@@ -2292,10 +2367,10 @@ export function ClubhouseCampusView({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="modal-title truncate">
+                      <div className="modal-title">
                         {activeTrigger.label}
                       </div>
-                      <div className="text-[10.5px] text-slate-400 truncate">
+                      <div className="text-[10.5px] text-slate-400 break-keep">
                         {zoneLabelMap[activeTrigger.zone]} · {activeTrigger.subtitle}
                       </div>
                     </div>
@@ -2318,13 +2393,13 @@ export function ClubhouseCampusView({
                         <div className="rounded-md border border-line bg-canvas p-2">
                           <div className="text-[10px] text-slate-400">포메이션</div>
                           <div className="font-display text-sm font-black text-emerald-300">
-                            {state.formation}
+                            {formatFormationShort(state.formation)}
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2">
                           <div className="text-[10px] text-slate-400">팀 전술</div>
                           <div className="text-sm font-extrabold text-sky-300">
-                            {TACTICS[activeTactic].name}
+                            {TACTICS[activeTactic].shortName}
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2">
@@ -2336,7 +2411,7 @@ export function ClubhouseCampusView({
                       </div>
 
                       <div className="rounded-md border border-line bg-canvas p-2.5 flex items-center justify-between text-xs tabular-nums">
-                        <span className="text-slate-400 font-semibold">실효 전력</span>
+                        <span className="text-slate-400 font-semibold">지금 전력</span>
                         <span>
                           ATT <strong className="text-white">{formatDecimal1(ratings.effectiveAtt)}</strong> · MID{' '}
                           <strong className="text-white">{formatDecimal1(ratings.effectiveMid)}</strong> · DEF{' '}
@@ -2346,7 +2421,7 @@ export function ClubhouseCampusView({
 
                       <div className="space-y-1.5">
                         <div className="text-[11px] font-bold text-slate-400">
-                          배정된 선수 개별 역할 ({state.playerTactics?.individualRoles.length ?? 0}/3)
+                          맡긴 역할 ({state.playerTactics?.individualRoles.length ?? 0}/{MAX_INDIVIDUAL_ROLES})
                         </div>
                         {(state.playerTactics?.individualRoles.length ?? 0) > 0 ? (
                           <div className="space-y-1">
@@ -2377,7 +2452,7 @@ export function ClubhouseCampusView({
                           </div>
                         ) : (
                           <div className="rounded border border-line bg-canvas px-3 py-2 text-[11.5px] text-slate-400">
-                            아직 개별 역할이 지정되지 않았습니다.
+                            맡긴 역할이 없습니다. 전술 탭에서 정하세요.
                           </div>
                         )}
                       </div>
@@ -2389,7 +2464,7 @@ export function ClubhouseCampusView({
                     <div className="space-y-3">
                       <div className="flex items-center justify-between rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2">
                         <span className="font-bold text-amber-200">
-                          구단 공식 진열 트로피
+                          진열장 트로피
                         </span>
                         <span className="font-display text-sm font-black text-amber-300 tabular-nums">
                           {trophyCount}개
@@ -2404,10 +2479,10 @@ export function ClubhouseCampusView({
                             >
                               <PixelTrophySvg variant={t.variant} size={32} />
                               <div className="min-w-0">
-                                <div className="text-xs font-extrabold text-amber-200 truncate">
+                                <div className="text-xs font-extrabold text-amber-200 break-keep">
                                   {t.title}
                                 </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
+                                <div className="text-[10.5px] text-slate-400 break-keep">
                                   {t.recordSummary}
                                 </div>
                               </div>
@@ -2415,8 +2490,8 @@ export function ClubhouseCampusView({
                           ))}
                         </div>
                       ) : (
-                        <div className="rounded-md border border-line bg-canvas p-4 text-center text-xs text-slate-400">
-                          아직 진열된 우승 트로피가 없습니다. 리그·컵·UCL 우승 시 황금 트로피가 진열장에 전시됩니다.
+                        <div className="empty-state">
+                          진열장이 비어 있습니다. 첫 우승컵을 가져오세요.
                         </div>
                       )}
                     </div>
@@ -2427,12 +2502,12 @@ export function ClubhouseCampusView({
                     <div className="space-y-2.5">
                       <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3">
                         <div className="text-[10.5px] font-bold text-emerald-300">
-                          다음 경기 브리핑
+                          다음 경기
                         </div>
                         <div className="mt-1 text-sm font-extrabold text-white">
                           {nextMatchSummary
-                            ? `${nextMatchSummary.competitionLabel} ${nextMatchSummary.roundLabel} vs ${nextMatchSummary.opponentName} (${nextMatchSummary.isHome ? '홈' : '원정'})`
-                            : '시즌 마무리 정산 단계'}
+                            ? `${nextMatchSummary.competitionLabel} ${nextMatchSummary.roundLabel} vs ${nextMatchSummary.opponentName} (${nextMatchSummary.isNeutral ? '중립' : nextMatchSummary.isHome ? '홈' : '원정'})`
+                            : '남은 경기 없음 · 시즌 결산'}
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 tabular-nums">
@@ -2448,7 +2523,7 @@ export function ClubhouseCampusView({
                           </div>
                         </div>
                         <div className="rounded-md border border-line bg-canvas p-2.5">
-                          <div className="text-[10px] text-slate-400">보유 이적 자금</div>
+                          <div className="text-[10px] text-slate-400">이적 자금</div>
                           <div className="text-sm font-extrabold text-emerald-300">
                             €{season?.budgetState?.transferCashM ?? 0}M
                           </div>
@@ -2481,13 +2556,13 @@ export function ClubhouseCampusView({
                               </div>
                             </div>
                             <span className="rounded border border-rose-400/40 bg-rose-950/80 px-2 py-0.5 font-mono text-[11px] font-bold text-rose-200 tabular-nums">
-                              복귀 {n.injuryMatchesRemaining ?? 1}경기
+                              복귀까지 {n.injuryMatchesRemaining ?? 1}경기
                             </span>
                           </div>
                         ))
                       ) : (
                         <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-center font-bold text-emerald-200">
-                          현재 부상자 0명 — 스쿼드 전원 출격 가능합니다!
+                          부상자 없음 · 전원 출전 가능
                         </div>
                       )}
                     </div>
@@ -2498,7 +2573,7 @@ export function ClubhouseCampusView({
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-extrabold text-slate-200">
-                          야외 20초 아케이드 미니 드릴
+                          야외 20초 훈련
                         </span>
                         <span
                           className={`rounded border px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap tabular-nums ${
@@ -2508,8 +2583,8 @@ export function ClubhouseCampusView({
                           }`}
                         >
                           {drillRewardAvailable
-                            ? '보상 가능'
-                            : `다음 보상까지 ${drillCooldownRemaining}R · 연습 자유`}
+                            ? '보상 받을 수 있음'
+                            : `다음 보상까지 ${drillCooldownRemaining}라운드`}
                         </span>
                       </div>
 
@@ -2527,18 +2602,18 @@ export function ClubhouseCampusView({
                             <div className="flex items-center justify-between gap-1.5">
                               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-white whitespace-nowrap">
                                 <Zap className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                                원터치 론도 패스 (20초)
+                                원터치 론도 패스
                               </span>
                               <span className="font-mono text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                                 최고 {normalizedClubhouse.drillBestScores.rondo}
                               </span>
                             </div>
                             <p className="text-[10.5px] leading-snug text-slate-400">
-                              압박 수비를 피해 타깃 동료에게 원터치 패스 연결
+                              달려드는 수비를 따돌리고 동료에게 원터치 패스
                             </p>
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-300 group-hover:text-emerald-200 whitespace-nowrap">
-                            ⚡ 바로 시작
+                            바로 시작
                             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                           </span>
                         </button>
@@ -2556,30 +2631,30 @@ export function ClubhouseCampusView({
                             <div className="flex items-center justify-between gap-1.5">
                               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-white whitespace-nowrap">
                                 <Target className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                                타깃 크로스 &amp; 피니시 (20초)
+                                크로스 받아 마무리
                               </span>
                               <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums whitespace-nowrap">
                                 최고 {normalizedClubhouse.drillBestScores.target}
                               </span>
                             </div>
                             <p className="text-[10.5px] leading-snug text-slate-400">
-                              측면 크로스를 원터치 슈팅으로 구석 골드 타깃 명중
+                              크로스를 원터치로 골문 구석 금색 표적에 꽂기
                             </p>
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300 group-hover:text-amber-200 whitespace-nowrap">
-                            🎯 바로 시작
+                            바로 시작
                             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                           </span>
                         </button>
                       </div>
 
-                      <div className="rounded border border-line bg-canvas px-2.5 py-1.5 text-[10.5px] text-slate-400 leading-relaxed">
-                        연습은 무제한 자유 · 시즌 보상(역할 호흡·집중 육성·피로 완화·S 사기)은 B등급 이상 3라운드마다 1회 적용됩니다.
-                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        연습은 얼마든지 할 수 있습니다. 역할 호흡·집중 육성 보상은 B등급부터, 3라운드에 한 번입니다.
+                      </p>
 
                       <div className="space-y-1.5">
                         <div className="text-[11px] font-bold text-slate-400">
-                          야외 훈련장 핵심 집중 대상 ({focusedNpcs.length}명)
+                          집중 육성·역할을 맡은 선수 ({focusedNpcs.length}명)
                         </div>
                         {focusedNpcs.length > 0 ? (
                           <div className="space-y-1.5">
@@ -2594,14 +2669,14 @@ export function ClubhouseCampusView({
                                   className="rounded-md border border-line bg-canvas px-3 py-2 flex items-center justify-between gap-2"
                                 >
                                   <div className="min-w-0">
-                                    <div className="text-xs font-extrabold text-white truncate">
+                                    <div className="text-xs font-extrabold text-white break-keep">
                                       {n.player.name}{' '}
                                       <span className="text-slate-400 font-mono">
                                         OVR {n.player.ovr}
                                       </span>
                                     </div>
                                     <div className="text-[10.5px] text-sky-300">
-                                      {n.isFocused ? '⚡ 집중 육성' : ''}
+                                      {n.isFocused ? '집중 육성' : ''}
                                       {n.isFocused && n.assignedRoleLabel ? ' · ' : ''}
                                       {n.assignedRoleLabel
                                         ? `역할: ${n.assignedRoleLabel}`
@@ -2619,7 +2694,7 @@ export function ClubhouseCampusView({
                           </div>
                         ) : (
                           <div className="rounded-md border border-line bg-canvas p-3 text-xs text-slate-400">
-                            현재 지정된 집중 육성·개별 역할 선수가 없습니다.
+                            아직 없습니다. 훈련장 탭에서 정하세요.
                           </div>
                         )}
                       </div>
@@ -2647,7 +2722,7 @@ export function ClubhouseCampusView({
                               <NpcChibiPortrait appearance={app} size="sm" />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-extrabold text-white truncate">
+                                  <span className="text-xs font-extrabold text-white break-keep">
                                     {y.name}{' '}
                                     <span className="text-sky-300 font-mono">
                                       {y.mainPositions[0] ?? y.position} · OVR {y.ovr}
@@ -2657,7 +2732,7 @@ export function ClubhouseCampusView({
                                     {rep.starsText}
                                   </span>
                                 </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
+                                <div className="text-[10.5px] text-slate-400 break-keep">
                                   {rep.tierLabel} · {rep.comment}
                                 </div>
                               </div>
@@ -2665,8 +2740,8 @@ export function ClubhouseCampusView({
                           );
                         })
                       ) : (
-                        <div className="rounded-md border border-line bg-canvas p-3 text-center text-xs text-slate-400">
-                          현재 아카데미에 육성 중인 유스 원석이 없습니다.
+                        <div className="empty-state">
+                          아카데미가 비어 있습니다. 스카우트를 보내 유망주를 찾아보세요.
                         </div>
                       )}
                     </div>
@@ -2682,9 +2757,9 @@ export function ClubhouseCampusView({
                           setActiveModal(null);
                           onOpenTacticsTab();
                         }}
-                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
-                        전술 탭에서 편집
+                        전술 탭으로
                       </button>
                     )}
                     {activeTrigger.kind === 'trophy_cabinet' && (
@@ -2694,23 +2769,26 @@ export function ClubhouseCampusView({
                           setActiveModal(null);
                           onOpenTrophyCabinet();
                         }}
-                        className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
                         <Trophy className="h-3.5 w-3.5 text-amber-300" />
-                        전체 보관함 보기
+                        트로피 모두 보기
                       </button>
                     )}
-                    {onOpenClubOffice &&
-                      (activeTrigger.kind === 'manager_desk' || activeTrigger.kind === 'scout_desk') && (
+                    {onOpenPhone &&
+                      (activeTrigger.kind === 'manager_desk' ||
+                        (activeTrigger.kind === 'scout_desk' && Boolean(state.season?.clubBusiness))) && (
                         <button
                           type="button"
                           onClick={() => {
                             setActiveModal(null);
-                            onOpenClubOffice(activeTrigger.kind === 'scout_desk' ? 'youth' : 'sponsor');
+                            onOpenPhone(
+                              activeTrigger.kind === 'scout_desk' ? { tab: 'desk', desk: 'youth' } : { tab: 'messages' },
+                            );
                           }}
-                          className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                          className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                         >
-                          {activeTrigger.kind === 'scout_desk' ? '스카우트 · 매각' : '구단 업무'}
+                          {activeTrigger.kind === 'scout_desk' ? '스카우트 · 매각' : '핸드폰'}
                         </button>
                       )}
                     {activeTrigger.kind === 'manager_desk' && (
@@ -2720,9 +2798,9 @@ export function ClubhouseCampusView({
                           setActiveModal(null);
                           onOpenMatchTab();
                         }}
-                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
-                        경기장/일정 이동
+                        경기 탭으로
                       </button>
                     )}
                     {activeTrigger.kind === 'training_cones' && (
@@ -2732,9 +2810,9 @@ export function ClubhouseCampusView({
                           setActiveModal(null);
                           onOpenTrainingTab();
                         }}
-                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
-                        훈련장 탭에서 설정
+                        훈련장 탭으로
                       </button>
                     )}
                     {activeTrigger.kind === 'scout_desk' && (
@@ -2744,16 +2822,16 @@ export function ClubhouseCampusView({
                           setActiveModal(null);
                           onOpenAcademyTab();
                         }}
-                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost min-h-9 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                       >
-                        아카데미 콜업 관리
+                        아카데미 탭으로
                       </button>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="btn-primary min-h-8 px-4 py-1 text-xs font-extrabold whitespace-nowrap"
+                    className="btn-primary min-h-9 px-4 py-1 text-xs font-extrabold whitespace-nowrap"
                   >
                     확인
                     <span className="hidden sm:inline ml-1 font-mono text-[10px] opacity-80">

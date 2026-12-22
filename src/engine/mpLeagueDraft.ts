@@ -10,6 +10,7 @@ import type {
 } from '../types/mpLeague';
 import { MP_LEAGUE_DRAFT_PICKS } from '../types/mpLeague';
 import type { Player, Position, SubPosition } from '../types/player';
+import { computePlayerDraftCostM, DRAFT_BUDGET_CAP_M } from './budgetEngine';
 import { getLeagueById } from './dataLoader';
 import { DEFAULT_ROULETTE_LEGEND_RATE, spinClubRoulette } from './draftEngine';
 import { optimizeBestLineup } from './lineupOptimizer';
@@ -267,10 +268,38 @@ export function rollCandidates(
   return out;
 }
 
+/** €M an auto pick keeps back for every seat that is still empty after it. */
+export const AUTO_PICK_RESERVE_PER_SLOT_M = 28;
+
 /**
- * Timer-expiry / auto-draft pick: best OVR still free in the round's shared roulette,
- * placed on the manager's best fitting open slot. Falls back to a private spin only
- * if the shared roulette has nothing left.
+ * What one more player may cost while the other empty seats can still be filled inside the draft
+ * budget. Below zero means the money left cannot cover the empty seats any more.
+ */
+export function autoPickAllowanceM(
+  starters: (Player | null)[],
+  bench: (Player | null)[],
+): number {
+  const mine = [...starters, ...bench].filter((p): p is Player => p !== null);
+  const spent = mine.reduce((sum, p) => sum + computePlayerDraftCostM(p), 0);
+  const openAfter = Math.max(0, MP_LEAGUE_DRAFT_PICKS - mine.length - 1);
+  return DRAFT_BUDGET_CAP_M - spent - AUTO_PICK_RESERVE_PER_SLOT_M * openAfter;
+}
+
+/** True when handing the rest of the draft over to auto picks may end above the budget. */
+export function mayAutoDraftOverspend(
+  starters: (Player | null)[],
+  bench: (Player | null)[],
+): boolean {
+  const picked = [...starters, ...bench].filter((p) => p !== null).length;
+  if (picked >= MP_LEAGUE_DRAFT_PICKS) return false;
+  return autoPickAllowanceM(starters, bench) < AUTO_PICK_RESERVE_PER_SLOT_M;
+}
+
+/**
+ * Timer-expiry / auto-draft pick: best OVR still free in the round's shared roulette that the
+ * draft budget can carry, placed on the manager's best fitting open slot. When nobody fits the
+ * budget the cheapest one is taken. Falls back to a private spin only if the shared roulette has
+ * nothing left.
  */
 export function buildAutoPick(params: {
   formation: FormationId;
@@ -298,8 +327,17 @@ export function buildAutoPick(params: {
       params.takenIds,
     );
   }
-  // Prefer a candidate that fits one of my open slots; otherwise simply the best one
-  const ranked = [...pool].sort((a, b) => b.ovr - a.ovr);
+  // Best one inside the budget first; the rest wait behind, cheapest first
+  const allowance = autoPickAllowanceM(params.starters, params.bench);
+  const ranked = pool
+    .map((player) => ({ player, cost: computePlayerDraftCostM(player) }))
+    .sort((a, b) => {
+      const aFits = a.cost <= allowance;
+      const bFits = b.cost <= allowance;
+      if (aFits !== bFits) return aFits ? -1 : 1;
+      return aFits ? b.player.ovr - a.player.ovr : a.cost - b.cost;
+    })
+    .map((row) => row.player);
   for (const candidate of ranked) {
     const slot = chooseSlotForPlayer(
       params.formation,

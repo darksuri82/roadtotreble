@@ -3,6 +3,7 @@ import {
   computeCashLegendChanceBonus,
   computeCashOfferTp,
 } from '../../engine/budgetEngine';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 interface CashSweetenerControlProps {
   availableCashM: number;
@@ -27,10 +28,10 @@ export function CashSweetenerControl({
       <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-canvas px-3 py-2 text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
           <Coins className="w-3.5 h-3.5 text-slate-500" />
-          보유 이적 자금 €0M
+          이적 자금 €0M
         </span>
         <span className="text-[10px] text-slate-500 whitespace-nowrap">
-          현금 얹기 불가
+          얹을 현금이 없습니다
         </span>
       </div>
     );
@@ -60,7 +61,7 @@ export function CashSweetenerControl({
 
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-black tabular-nums text-emerald-300 whitespace-nowrap">
-            +€{safeVal}M
+            {formatSignedEuroM(safeVal)}
           </span>
           {safeVal > 0 && (
             <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-emerald-300 whitespace-nowrap">
@@ -77,7 +78,7 @@ export function CashSweetenerControl({
           type="button"
           disabled={disabled || safeVal <= 0}
           onClick={() => setClamped(safeVal - 5)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
           aria-label="5M 감소"
         >
           <Minus className="w-3 h-3" />
@@ -99,7 +100,7 @@ export function CashSweetenerControl({
           type="button"
           disabled={disabled || safeVal >= maxCash}
           onClick={() => setClamped(safeVal + 5)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
           aria-label="5M 증가"
         >
           <Plus className="w-3 h-3" />
@@ -110,7 +111,7 @@ export function CashSweetenerControl({
             type="button"
             disabled={disabled}
             onClick={() => setClamped(0)}
-            className="flex h-8 px-2 shrink-0 items-center justify-center gap-1 rounded-md border border-line-strong text-[10px] font-bold text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150 whitespace-nowrap"
+            className="flex h-9 px-2 shrink-0 items-center justify-center gap-1 rounded-md border border-line-strong text-[10px] font-bold text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150 whitespace-nowrap"
             title="현금 초기화"
           >
             <RotateCcw className="w-2.5 h-2.5" />
@@ -120,7 +121,7 @@ export function CashSweetenerControl({
       </div>
 
       <div className="text-[10px] text-slate-400 break-keep">
-        성사 시에만 차감 · 거절 시 보유 자금 유지
+        거래가 성사될 때만 빠집니다.
       </div>
     </div>
   );

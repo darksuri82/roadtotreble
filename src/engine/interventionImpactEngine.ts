@@ -7,7 +7,6 @@ import type {
   MatchEvent,
 } from '../types/league';
 import type { InterventionImpactItem } from '../types/tactics';
-import { josa } from '../utils/josa';
 import { ENCOURAGEMENT_ORDERS } from './liveMoraleEngine';
 
 /**
@@ -95,7 +94,7 @@ export function collectMatchInterventions(params: {
     .map((s) => ({
       minute: s.minute,
       kind: 'sub' as const,
-      label: `${josa(s.inPlayerName, '이/가')} 투입`,
+      label: `${s.inPlayerName} 투입`,
       playerId: s.inPlayerId,
       playerName: s.inPlayerName,
     }));

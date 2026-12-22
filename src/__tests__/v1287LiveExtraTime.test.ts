@@ -265,7 +265,7 @@ describe('v12.87 extra time is decided on the pitch', () => {
     expect(ht.fullMatchResult?.events.find((e) => e.type === 'fulltime' && e.minute >= 120)?.description).toContain('승리');
   }, 120_000);
 
-  it('7) the broadcast and the dream match play extra time live; multiplayer keeps the shared record', () => {
+  it('7) the broadcast and the dream match play extra time live; a friends\' match keeps the shared record but counts on from 90\'', () => {
     expect(broadcastSrc).toContain("((phase === 'extra_time' || phase === 'extra_time_2') && liveEtBase)");
     expect(broadcastSrc).toContain('buildLiveHalfOutcome(LIVE_PERIOD_END_MINUTE[liveResolveHalf]');
     expect(broadcastSrc).toContain('isInLivePeriod(ev, liveResolveHalf)');
@@ -273,7 +273,9 @@ describe('v12.87 extra time is decided on the pitch', () => {
     expect(dreamSrc).toContain('settleExtraTimeAfterPlay({');
     expect(dreamSrc).toContain('etBaseMetrics: { at90: livePeriodMetricsOf(');
     expect(dreamSrc).toContain('at105: livePeriodMetricsOf(et1Base)');
-    expect(multiplayerSrc).not.toContain('etBaseMetrics');
+    // v12.91 the shared record still decides a friends' match; the base only keeps the board from going back
+    expect(multiplayerSrc).toContain('etBaseMetrics');
+    expect(multiplayerSrc).not.toContain('settleExtraTimeAfterPlay');
   });
 
   it('9) the text stream: joining 2D during extra time picks up the counts it kicked off with, so it is decided live too', () => {

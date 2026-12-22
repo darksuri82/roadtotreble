@@ -27,6 +27,7 @@ import {
 } from './attributeEngine';
 import { evaluatePositionFit } from './positionEngine';
 import { STAFF_COACH_DEV_AWAKENING_MULT, STAFF_COACH_DEV_FOCUSED_TRAINING_MULT } from './staffCoachEngine';
+import { josa, josaOf } from '../utils/josa';
 
 /**
  * Permanent Potential Breakthrough (Awakening) Engine
@@ -114,6 +115,17 @@ export const FOCUSED_DEV_FULL_RESONANCE_TIER_MULT = 0.98;
 export const FOCUSED_DEV_BALANCED_PAIR_TIER_MULT = 0.45;
 /** 성골 유스 집중 육성 가속 `×1.30` (화면 표기 "훈련 +30%") — v12.43.0 전체 감속 후에도 일반 대비 비율 유지 */
 export const HOMEGROWN_FOCUSED_DEV_ACCEL_MULT = 1.3;
+export const HOMEGROWN_FOCUSED_DEV_ACCEL_PCT = Math.round((HOMEGROWN_FOCUSED_DEV_ACCEL_MULT - 1) * 100);
+/**
+ * v12.91.0: 화면에 적는 '꿈틀까지 걸리는 경기 수' (제자리 선발 65분 이상). 훈련장·가이드북·튜토리얼·유스 가이드가 모두 이 값을 쓴다.
+ * 위 배율 × `AWAKENING_PACE_MULT` 에서 나온 범위라, 배율을 바꾸면 함께 고친다(v1291Round2Words 가 대조한다).
+ */
+export const AWAKENING_PACE_MATCHES = {
+  full: '30~38',
+  pair: '66~89',
+  homegrownFull: '24~31',
+  homegrownPair: '47~65',
+} as const;
 
 /**
  * Returns connected synergy line count for a slot. Falls back to `neighborBonus`
@@ -171,14 +183,14 @@ export interface FocusedDevConditionSummary {
   canReachPremonition: boolean;
   /** Human-readable pace label for the Training Ground UI */
   paceLabel:
-    | '최상 (쾌속 육성)'
-    | '양호 (표준 육성)'
-    | '저속 (시너지 4선+ 권장)'
-    | '고OVR 난육성 (저속)'
-    | '초고난도 (극희박)'
-    | '스토리 공명 (쾌속)'
-    | '스토리 공명 (양호)'
-    | '스토리 공명 (시너지 필요)'
+    | '육성 아주 빠름'
+    | '육성 보통'
+    | '육성 느림 · 시너지 4선 권장'
+    | 'OVR이 높아 육성 느림'
+    | '육성 거의 안 됨'
+    | '스토리 공명 · 빠름'
+    | '스토리 공명 · 보통'
+    | '스토리 공명 · 시너지 부족'
     | '벤치 대기';
   paceTone: 'emerald' | 'sky' | 'amber' | 'slate';
 }
@@ -280,7 +292,7 @@ export function evaluateFocusedDevConditionStatus(params: {
         isStoryFocusResonance: true,
         metCoreCount,
         canReachPremonition,
-        paceLabel: '스토리 공명 (쾌속)',
+        paceLabel: '스토리 공명 · 빠름',
         paceTone: 'emerald',
       };
     }
@@ -298,7 +310,7 @@ export function evaluateFocusedDevConditionStatus(params: {
         isStoryFocusResonance: true,
         metCoreCount,
         canReachPremonition,
-        paceLabel: '스토리 공명 (양호)',
+        paceLabel: '스토리 공명 · 보통',
         paceTone: 'sky',
       };
     }
@@ -315,7 +327,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       isStoryFocusResonance: true,
       metCoreCount,
       canReachPremonition,
-      paceLabel: '스토리 공명 (시너지 필요)',
+      paceLabel: '스토리 공명 · 시너지 부족',
       paceTone: 'amber',
     };
   }
@@ -333,7 +345,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       isHighOvrHardMode: true,
       metCoreCount,
       canReachPremonition,
-      paceLabel: '초고난도 (극희박)',
+      paceLabel: '육성 거의 안 됨',
       paceTone: 'amber',
     };
   }
@@ -351,7 +363,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       isHighOvrHardMode: true,
       metCoreCount,
       canReachPremonition,
-      paceLabel: '고OVR 난육성 (저속)',
+      paceLabel: 'OVR이 높아 육성 느림',
       paceTone: 'amber',
     };
   }
@@ -369,7 +381,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       isHighOvrHardMode: false,
       metCoreCount,
       canReachPremonition,
-      paceLabel: '최상 (쾌속 육성)',
+      paceLabel: '육성 아주 빠름',
       paceTone: 'emerald',
     };
   }
@@ -386,7 +398,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       isHighOvrHardMode: false,
       metCoreCount,
       canReachPremonition,
-      paceLabel: '양호 (표준 육성)',
+      paceLabel: '육성 보통',
       paceTone: 'sky',
     };
   }
@@ -402,16 +414,16 @@ export function evaluateFocusedDevConditionStatus(params: {
     isHighOvrHardMode: false,
     metCoreCount,
     canReachPremonition,
-    paceLabel: '저속 (시너지 4선+ 권장)',
+    paceLabel: '육성 느림 · 시너지 4선 권장',
     paceTone: 'amber',
   };
 }
 
 export function buildPremonitionTriggerHint(position: Position): string {
   if (position === 'GK' || position === 'DF') {
-    return '강팀전 고평점 · MOM · 클린시트 활약 시 포텐 각성 폭발! (시너지 4선+ 권장)';
+    return '강팀전 높은 평점, MOM, 무실점 가운데 하나면 각성 기회가 옵니다. 시너지 4선 이상이면 더 잘 됩니다.';
   }
-  return '강팀전 고평점 · MOM · 연속 공격포인트 활약 시 포텐 각성 폭발! (시너지 4선+ 권장)';
+  return '강팀전 높은 평점, MOM, 연속 공격포인트 가운데 하나면 각성 기회가 옵니다. 시너지 4선 이상이면 더 잘 됩니다.';
 }
 
 export function getAwakeningTierRateMultiplier(baseOvr: number): number {
@@ -1637,10 +1649,10 @@ export function evaluatePostMatchAwakening(
               ? 0.09
               : 0.01;
         effectiveProb = clamp(rawProb, minFloor, 0.68);
-        if (isMom) decisivePremonitionReason = 'MOM 맹활약으로 잠재력 폭발';
-        else if (decisiveBigMatch) decisivePremonitionReason = '강팀전 고평점 활약으로 잠재력 폭발';
-        else if (consecutiveGA) decisivePremonitionReason = '연속 공격포인트로 잠재력 폭발';
-        else if (decisiveDefense) decisivePremonitionReason = '철벽 수비·무실점 활약으로 잠재력 폭발';
+        if (isMom) decisivePremonitionReason = 'MOM 활약';
+        else if (decisiveBigMatch) decisivePremonitionReason = '강팀전 활약';
+        else if (consecutiveGA) decisivePremonitionReason = '연속 공격포인트';
+        else if (decisiveDefense) decisivePremonitionReason = cleanSheet ? '무실점 경기' : '수비 활약';
       } else if (
         rating >= 7.2 &&
         positionPenalty === 0 &&
@@ -1681,32 +1693,31 @@ export function evaluatePostMatchAwakening(
       const reasonParts: string[] = [];
       if (decisivePremonitionReason) {
         reasonParts.push(decisivePremonitionReason);
-      } else if (goals >= 2) reasonParts.push(`${goals}골 맹활약`);
-      else if (goals >= 1 && assists >= 1) reasonParts.push(`${goals}골 ${assists}도움`);
-      else if (goals >= 1) reasonParts.push('결정적인 득점');
-      else if (assists >= 1) reasonParts.push('날카로운 어시스트');
+      } else if (goals >= 1 && assists >= 1) reasonParts.push(`${goals}골 ${assists}도움`);
+      else if (goals >= 1) reasonParts.push(`${goals}골`);
+      else if (assists >= 1) reasonParts.push(`${assists}도움`);
       else if (cleanSheet && (player.position === 'GK' || player.position === 'DF')) {
-        reasonParts.push('무실점 철벽 수비');
+        reasonParts.push('무실점 경기');
       }
       if (rating >= 8.0) reasonParts.push(`평점 ${rating.toFixed(1)}`);
-      if (mgrFit.isMatch) reasonParts.push('감독 전술과의 완벽한 호흡');
-      else if (hasFullSynergy) reasonParts.push('팀 동료들과의 끈끈한 시너지');
+      if (mgrFit.isMatch) reasonParts.push('감독 궁합');
+      else if (hasFullSynergy) reasonParts.push('팀 호흡');
       else if (
         formation &&
         positionPenalty === 0 &&
         !cond?.injury &&
         (cond?.consecutiveMatchesPlayed ?? 0) <= 5
       ) {
-        reasonParts.push('최적 포지션·컨디션 기용');
+        reasonParts.push('주포지션 출전');
       }
-      if (staffCoachId === 'sys_potential_dev') reasonParts.push('잠재력 육성 코치의 집중 지도');
-      const reasonLead =
-        reasonParts.length > 0
-          ? `${reasonParts.slice(0, 2).join('과 ')} 속에`
-          : '꾸준한 실전 활약 속에';
-      const jackpotPrefix =
-        finalRecord.ovrGain >= 9 ? '기적 같은 초대박 잠재력이' : '잠재력이 완전히';
-      const reason = `${reasonLead} ${jackpotPrefix} 만개했습니다! 기본 OVR이 영구적으로 ${finalRecord.originalOvr}에서 ${awakenedPlayer.ovr}(+${finalRecord.ovrGain})로 성장했습니다.`;
+      if (staffCoachId === 'sys_potential_dev') reasonParts.push('육성 코치의 지도');
+      const [firstPart = '꾸준한 출전', secondPart] = reasonParts;
+      const reasonLead = secondPart
+        ? `${josa(firstPart, '과/와')} ${josa(secondPart, '으로/로')}`
+        : josa(firstPart, '으로/로');
+      const rareGainNote =
+        finalRecord.ovrGain >= 9 ? ' 한 번에 이만큼 오르는 선수는 드뭅니다.' : '';
+      const reason = `${reasonLead} 각성했습니다. 기본 OVR이 ${finalRecord.originalOvr}에서 ${awakenedPlayer.ovr}(+${finalRecord.ovrGain})${josaOf(awakenedPlayer.ovr, '으로/로')} 올랐습니다.${rareGainNote}`;
 
       const alert: AwakeningAlertItem = {
         id: `awk-${competition}-r${round}-${player.id}`,
@@ -1714,6 +1725,7 @@ export function evaluatePostMatchAwakening(
         playerName: player.name,
         position: player.position,
         mainPosition: player.mainPositions[0] ?? (player.position === 'GK' ? 'GK' : 'CM'),
+        age: player.age,
         nationality: player.nationality,
         nationalityCode: player.nationalityCode,
         originalOvr: finalRecord.originalOvr,
@@ -1795,17 +1807,16 @@ export function evaluateDraftAwakeningPotential(
   const expectedGainText =
     range.min === range.max ? `+${range.min}` : `+${range.min}~+${range.max}`;
 
-  const tierMult = getAwakeningTierRateMultiplier(player.ovr);
   const reasons: string[] = [];
-  if (player.ovr <= 76) reasons.push(`숨은 원석(×${tierMult.toFixed(2)})`);
-  else if (player.ovr <= 79) reasons.push(`원석 구간(×${tierMult.toFixed(2)})`);
-  else if (player.ovr <= 81) reasons.push(`고잠재 구간(×${tierMult.toFixed(2)})`);
-  else reasons.push(`중위권 유망(×${tierMult.toFixed(2)})`);
+  if (player.ovr <= 76) reasons.push('숨은 원석');
+  else if (player.ovr <= 79) reasons.push('아주 높은 잠재력');
+  else if (player.ovr <= 81) reasons.push('높은 잠재력');
+  else reasons.push('잠재력 있음');
   if (mgrFit.isMatch) reasons.push('감독 궁합 ✓');
   if (expectedLinkCount >= AWAKENING_FULL_SYNERGY_MIN_LINES) {
-    reasons.push(`인접 ${expectedLinkCount}선 ✓`);
+    reasons.push(`시너지 ${expectedLinkCount}선 ✓`);
   } else if (expectedLinkCount >= 2) {
-    reasons.push(`인접 ${expectedLinkCount}선(4선+ 권장)`);
+    reasons.push(`시너지 ${expectedLinkCount}선 (4선 이상 권장)`);
   }
   if (posFit) reasons.push('주포지션 ✓');
 
@@ -1818,7 +1829,7 @@ export function evaluateDraftAwakeningPotential(
       level: 'high',
       shortLabel: '포텐↑',
       expectedGainText,
-      tooltip: `집중 육성 최상 원석 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
+      tooltip: `집중 육성 1순위, 각성하면 OVR ${expectedGainText} (${reasons.join(' · ')})`,
     };
   }
 
@@ -1832,7 +1843,7 @@ export function evaluateDraftAwakeningPotential(
       level: 'good',
       shortLabel: '육성',
       expectedGainText,
-      tooltip: `집중 육성 적합 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
+      tooltip: `집중 육성 추천, 각성하면 OVR ${expectedGainText} (${reasons.join(' · ')})`,
     };
   }
 
@@ -1877,14 +1888,14 @@ export function evaluateSquadAwakeningReadiness(params: {
     player.ovr <= 76
       ? '숨은 원석'
       : player.ovr <= 79
-        ? '최고 잠재력'
+        ? '아주 높은 잠재력'
         : player.ovr <= 81
           ? '높은 잠재력'
           : player.ovr <= 84
-            ? '유망 잠재력'
+            ? '잠재력 있음'
             : player.ovr <= 87
-              ? '고OVR 육성 어려움'
-              : '초고난도 육성';
+              ? 'OVR이 높아 육성 느림'
+              : '육성 거의 안 됨';
 
   return {
     eligible: true,
@@ -1894,7 +1905,7 @@ export function evaluateSquadAwakeningReadiness(params: {
     expectedGainText,
     checks: [
       { label: '감독 궁합', ok: mgrFit.isMatch },
-      { label: `시너지 연결 ${AWAKENING_FULL_SYNERGY_MIN_LINES}개+`, ok: synOk },
+      { label: `시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상`, ok: synOk },
       { label: '주포지션', ok: posOk },
       { label: '컨디션·사기', ok: moraleOk },
     ],

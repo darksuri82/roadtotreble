@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 export const TACTIC_NEXT_MATCH_NOTICE =
-  '전술 수정 완료 · 변경된 전술은 다음 경기부터 적용됩니다';
+  '전술을 바꿨습니다 · 다음 경기부터 씁니다';
 
 export interface SoloTacticEditSessionOptions {
   /** Stable string signature of formation + tactics + starter/bench lineup */

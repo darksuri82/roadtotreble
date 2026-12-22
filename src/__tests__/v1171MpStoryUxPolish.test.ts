@@ -90,7 +90,7 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
     // 360px mobile overflow guards across Multiplayer League & 1v1 Arena
     expect(mpLeagueDashboardSrc).toContain('overflow-x-clip');
     expect(mpLeagueSquadEditorSrc).toContain('flex-wrap');
-    expect(mpLeagueTransferModalSrc).toContain('판매불가');
+    expect(mpLeagueTransferModalSrc).toContain('판매 불가');
     expect(mpLeagueSnakeDraftSrc).toContain('whitespace-nowrap');
     expect(multiplayerLobbySrc).toContain('grid-cols-1 sm:grid-cols-2');
     expect(multiplayerArenaSrc).toContain('whitespace-nowrap');

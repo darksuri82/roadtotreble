@@ -699,10 +699,10 @@ describe('v12.56.0 release', () => {
     // v12.88 the tutorial keeps one line on it: results (cards included) are decided on the pitch
     expect(tutorialSrc).toContain('골 · 선방 · 카드는 미리 정해져 있지 않고');
     // guides: the cards from real fouls, the added time on the board, the chained run and the side steps
-    expect(systemGuideSrc).toContain('카드 · 추가 시간 · 종료 휘슬');
+    expect(systemGuideSrc).toContain('위험한 공격은 끝나야 휘슬이 울립니다');
     // v12.57.0: the strike and the chained run became curves (no 14 deg / DRI 84 line), the sprite count grew
-    expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
+    expect(systemGuideSrc).toContain('각이 열리면 때리고');
     expect(systemGuideSrc).not.toContain('각도가 14° 이상이면 바로 슈팅');
-    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
+    expect(systemGuideSrc).toContain('한 명을 제칠 때마다'); // v12.91: the guide states the rule, not the sprite count
   });
 });

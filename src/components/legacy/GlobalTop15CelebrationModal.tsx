@@ -14,14 +14,12 @@ interface GlobalTop15CelebrationModalProps {
 function getRankStyle(rank: number): {
   badgeClass: string;
   ringClass: string;
-  label: string;
 } {
   if (rank === 1) {
     return {
       badgeClass:
         'bg-amber-400 text-slate-950',
       ringClass: 'border-amber-400/50',
-      label: '일일 랭킹 1위',
     };
   }
   if (rank === 2) {
@@ -29,7 +27,6 @@ function getRankStyle(rank: number): {
       badgeClass:
         'bg-slate-300 text-slate-950',
       ringClass: 'border-slate-300/45',
-      label: '일일 랭킹 2위',
     };
   }
   if (rank === 3) {
@@ -37,14 +34,12 @@ function getRankStyle(rank: number): {
       badgeClass:
         'bg-amber-600 text-slate-950',
       ringClass: 'border-amber-500/45',
-      label: '일일 랭킹 3위',
     };
   }
   return {
     badgeClass:
       'border border-emerald-400/45 bg-emerald-500/12 text-emerald-200',
     ringClass: 'border-emerald-400/45',
-    label: `일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입`,
   };
 }
 
@@ -68,8 +63,8 @@ export function GlobalTop15CelebrationModal({
         className={`modal-panel modal-panel--ceremony modal-panel--gold relative flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden ${rankStyle.ringClass}`}
       >
         <div className="modal-header shrink-0">
-          <span className="hud-eyebrow uppercase tabular-nums">
-            Daily Ranking · TOP {GLOBAL_DAILY_TOP_LIMIT} (KST)
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+            일일 랭킹 TOP {GLOBAL_DAILY_TOP_LIMIT}
           </span>
           <button
             type="button"
@@ -83,15 +78,11 @@ export function GlobalTop15CelebrationModal({
 
         <div className="modal-scroll stagger-in flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-6 text-center space-y-5">
           {/* Rank Medallion */}
-          <div className="flex flex-col items-center gap-2.5">
-            <div
-              className={`sheen-sweep inline-flex h-20 w-20 items-center justify-center rounded-lg font-display text-3xl font-black tabular-nums ${rankStyle.badgeClass}`}
-            >
-              #{payload.rank}
-            </div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-extrabold text-amber-300 tabular-nums">
-              <span>{rankStyle.label}</span>
-            </div>
+          <div
+            className={`sheen-sweep mx-auto flex h-20 w-20 items-center justify-center rounded-lg font-display text-3xl font-black tabular-nums ${rankStyle.badgeClass}`}
+            aria-hidden="true"
+          >
+            {payload.rank}
           </div>
 
           <div className="space-y-1">
@@ -99,7 +90,7 @@ export function GlobalTop15CelebrationModal({
               id="global-top15-celebration-title"
               className="text-xl sm:text-2xl font-black text-white break-keep"
             >
-              오늘의 랭킹 #{payload.rank}위 등재!
+              일일 랭킹 {payload.rank}위에 올랐습니다
             </h2>
             <p className="text-xs font-semibold text-slate-300 break-keep">
               {payload.clubName} · {formatManagerTitle(payload.managerName)}
@@ -113,11 +104,11 @@ export function GlobalTop15CelebrationModal({
             </span>
             <div className="text-left">
               <div className="text-[10px] font-bold text-slate-400">
-                공식 시즌 스코어
+                시즌 점수
               </div>
-              <div className="font-mono text-2xl font-black text-white tabular-nums leading-tight">
-                {payload.totalScore.toLocaleString()}{' '}
-                <span className="text-xs font-bold text-amber-300">PTS</span>
+              <div className="font-display text-2xl font-black text-white tabular-nums leading-tight">
+                {payload.totalScore.toLocaleString()}
+                <span className="text-xs font-bold text-amber-300">점</span>
               </div>
             </div>
           </div>
@@ -128,7 +119,7 @@ export function GlobalTop15CelebrationModal({
               {payload.isTreble && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-100 whitespace-nowrap">
                   <Crown className="h-3 w-3" />
-                  트레블 달성
+                  트레블
                 </span>
               )}
               {payload.trophies.map((tr) => (
@@ -160,7 +151,7 @@ export function GlobalTop15CelebrationModal({
             onClick={onViewRankings}
             className="btn-primary w-full sm:w-auto px-5 py-2.5 text-xs sm:text-sm touch-manipulation"
           >
-            <span>글로벌 랭킹 보기</span>
+            <span>랭킹 보기</span>
           </button>
         </div>
       </div>

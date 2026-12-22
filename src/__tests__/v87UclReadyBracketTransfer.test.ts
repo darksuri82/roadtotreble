@@ -167,7 +167,7 @@ describe('v8.7 UCL 1st↔2nd leg prep consent, survivor-only ready & spoiler-fre
     expect(leg1ConsentState.flow).toEqual({
       kind: 'consent',
       key: 'ucl-consent-r16-leg1',
-      label: 'UCL 16강 토너먼트 1차전',
+      label: 'UCL 16강 1차전',
       requiredClubIds: [humans[0].clubId, humans[1].clubId],
       allEliminated: false,
     });
@@ -187,7 +187,7 @@ describe('v8.7 UCL 1st↔2nd leg prep consent, survivor-only ready & spoiler-fre
     expect(afterCast.flow).toEqual({
       kind: 'consent',
       key: 'ucl-consent-r16-leg2',
-      label: 'UCL 16강 토너먼트 2차전',
+      label: 'UCL 16강 2차전',
       requiredClubIds: [humans[0].clubId, humans[1].clubId],
       allEliminated: false,
     });

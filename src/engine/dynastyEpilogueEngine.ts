@@ -12,6 +12,7 @@ import {
   type PixelTrophyVariant,
 } from '../components/common/PixelTrophySvg';
 import type { DynastyEpilogueSceneId } from '../components/dynasty/PixelDynastyEpilogueSvg';
+import { formatFormationShort, formatFormationText } from '../data/formations';
 import type {
   DynastyBestXiSlot,
   DynastyEpilogueBetrayalFact,
@@ -25,6 +26,9 @@ import type { SeasonState } from '../types/game';
 import type { MatchResult } from '../types/league';
 import type { GlobalSquadSnapshotPlayer } from '../types/legacy';
 import type { Player } from '../types/player';
+import { formatManagerTitle } from '../utils/managerTitle';
+import { lookFromSquadRecords } from './playerArtIdentity';
+import type { AppearanceInputPlayer } from './playerAppearanceEngine';
 import { josa } from './teamStoryEngine';
 import { computeDynastySeasonSquadDiff } from './trophyCabinetEngine';
 
@@ -43,6 +47,8 @@ export interface DynastyEpilogueSceneParams {
   trophyCount: number;
   rivalColor?: string;
   seasonTrophyCounts: number[];
+  /** the players the caption names, in the order of the picture */
+  cast?: AppearanceInputPlayer[];
 }
 
 export interface DynastyEpilogueChapter {
@@ -119,8 +125,7 @@ function isYouthLike(p: { id: string; isYouthAcademy?: boolean }): boolean {
 }
 
 function managerLabel(name: string): string {
-  const trimmed = (name ?? '').trim();
-  return trimmed ? `${trimmed} 감독` : '감독';
+  return formatManagerTitle(name ?? '');
 }
 
 // =============================================================================
@@ -253,6 +258,10 @@ export function buildEpilogueBetrayalFacts(
 interface Candidate {
   chapter: DynastyEpilogueChapter;
   score: number;
+  /** What the chapter is about ('s2:league', 'player:…'). The epilogue never tells one of these twice. */
+  about?: readonly string[];
+  /** A competition the club won that season: a dynasty with a trophy shows at least one of these. */
+  won?: boolean;
 }
 
 const SCENE_ORDER: readonly DynastyEpilogueSceneId[] = [
@@ -284,6 +293,27 @@ const CLOSING_SCENES: ReadonlySet<DynastyEpilogueSceneId> = new Set([
   'dynasty_bittersweet_sunset',
 ]);
 
+/** Cabinet titles read as labels ("발롱도르 수상", "득점왕 (골든 부트)"); a sentence and a narrow chip need the plain name. */
+function awardWords(item: TrophyCabinetItem): { name: string; told: string } {
+  const shared = item.title.startsWith('공동 ') ? '공동 ' : '';
+  switch (item.variant) {
+    case 'ballon_dor':
+      return { name: '발롱도르', told: '발롱도르를 받은' };
+    case 'league_mvp':
+      return { name: '리그 MVP', told: '리그 MVP에 뽑힌' };
+    case 'best_defender':
+      return { name: '최우수 수비수', told: '최우수 수비수에 뽑힌' };
+    case 'golden_boot':
+      return { name: '득점왕', told: `${shared}득점왕에 오른` };
+    case 'playmaker':
+      return { name: '도움왕', told: `${shared}도움왕에 오른` };
+    case 'golden_glove':
+      return { name: '골든 글러브', told: `${shared}골든 글러브를 받은` };
+    default:
+      return { name: item.title, told: `${josa(item.title, '을/를')} 받은` };
+  }
+}
+
 export function isDynastyEpilogueClosingScene(id: DynastyEpilogueSceneId): boolean {
   return CLOSING_SCENES.has(id);
 }
@@ -307,7 +337,9 @@ export function buildDynastyEpilogueChapters(
   const totalTrophies = input.totalTrophies ?? leagueTitles + cupTitles + uclTitles;
   const hasLeagueThreepeat = input.hasLeagueThreepeat ?? leagueTitles === 3;
   const hasUclThreepeat = input.hasUclThreepeat ?? uclTitles === 3;
-  const cupName = snaps[0]?.cupName ?? '자국 컵';
+  const cupName = snaps[0]?.cupName ?? '국내 컵';
+  // Old archives only kept the total, so the per-competition split may not add up
+  const titleSplitKnown = leagueTitles + cupTitles + uclTitles === totalTrophies;
 
   const leagueVariant = getLeagueTrophyVariant(input.leagueId);
   const cupVariant = getDomesticCupTrophyVariant(input.leagueId);
@@ -337,7 +369,15 @@ export function buildDynastyEpilogueChapters(
     trophyCount: over.trophyCount ?? totalTrophies,
     seasonTrophyCounts,
     ...(over.rivalColor ? { rivalColor: over.rivalColor } : {}),
+    ...(over.cast?.length ? { cast: over.cast } : {}),
   });
+
+  const squadRecords = [
+    ...snaps.flatMap(squadOf),
+    ...[...(input.finalStarters ?? []), ...(input.finalBench ?? [])].filter((p) => Boolean(p)),
+  ];
+  const castOf = (...who: { id?: string; name: string }[]): AppearanceInputPlayer[] =>
+    who.flatMap((w) => lookFromSquadRecords(squadRecords, w) ?? []);
 
   const make = (
     sceneId: DynastyEpilogueSceneId,
@@ -359,14 +399,14 @@ export function buildDynastyEpilogueChapters(
   const s1 = snapBy(1);
   const genesis = make('dynasty_genesis', {
     seasonNumber: s1 ? 1 : undefined,
-    kicker: 'PROLOGUE · 시즌 1',
+    kicker: '프롤로그 · 시즌 1',
     title: pick(
       [
         '텅 빈 그라운드의 첫 아침',
         '전술판 앞에서 시작된 3년',
-        '첫 휘슬이 울리기 전의 고요',
-        '하얀 분필선 위의 첫 걸음',
-        '새 시대의 첫 장을 연 아침',
+        '첫 휘슬을 기다리던 아침',
+        '아직 발자국 없는 잔디',
+        '개막일 아침',
       ],
       `${seed}-gen-t`,
     ),
@@ -375,32 +415,32 @@ export function buildDynastyEpilogueChapters(
           [
             `개막일 아침, 아무도 없는 ${leagueName} 그라운드에서 ${josa(mgr, '은/는')} ${club}의 첫 전술판을 펼쳤다. ${
               s1.isLeagueChampion
-                ? `그리고 그 첫해, ${josa(club, '은/는')} 곧장 정상에 섰다.`
-                : `첫 시즌 성적표는 리그 ${s1.finalLeagueRank}위, ${s1.leagueRecord}.`
+                ? `그리고 그 첫해, ${josa(club, '은/는')} 우승컵을 들었다.`
+                : `첫 시즌 성적은 리그 ${s1.finalLeagueRank}위, ${s1.leagueRecord}.`
             }`,
-            `이슬이 채 마르지 않은 ${leagueName} 개막 아침, ${josa(mgr, '은/는')} ${club}의 3년 설계도를 처음으로 그려 넣었다. ${
+            `이슬이 마르지 않은 개막일 아침, ${josa(mgr, '은/는')} ${club}의 선발 명단을 다시 고쳐 적었다. ${
               s1.isLeagueChampion
-                ? `기대는 곧 현실이 되었고, ${josa(club, '은/는')} 첫 시즌부터 우승컵을 들어 올렸다.`
-                : `그 첫해의 끝은 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}), 긴 여정의 출발점이었다.`
+                ? `${josa(club, '은/는')} 첫 시즌부터 ${leagueName} 챔피언이 됐다.`
+                : `첫해는 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord})로 끝났다.`
             }`,
-            `텅 빈 관중석을 마주한 ${club}의 첫날. ${josa(mgr, '은/는')} ${s1.formation ?? '전술'} 구상을 끝내고 터치라인으로 나섰다. ${
+            `빈 관중석을 앞에 둔 ${club}의 첫날. ${josa(mgr, '은/는')} ${s1.formation ? formatFormationText(s1.formation) : '전술'} 구상을 마치고 터치라인으로 나갔다. ${
               s1.isLeagueChampion
-                ? `그렇게 ${josa(club, '은/는')} 개막 첫 시즌부터 리그를 제패했다.`
-                : `리그 ${s1.finalLeagueRank}위(${s1.leagueRecord})로 마친 첫해가 앞으로의 뼈대가 됐다.`
+                ? `${josa(club, '은/는')} 그 시즌에 곧바로 리그 정상에 올랐다.`
+                : `그해 순위표에서 찾은 자리는 ${s1.finalLeagueRank}위(${s1.leagueRecord})였다.`
             }`,
-            `${leagueName} 무대에 첫발을 내디딘 날, ${josa(mgr, '은/는')} ${club} 라커룸에 첫 지침을 건넸다. ${
+            `${leagueName} 첫 경기 날, ${josa(mgr, '은/는')} ${club} 라커룸에 짧은 지시 하나만 남겼다. ${
               s1.isLeagueChampion
-                ? `${josa(club, '은/는')} 데뷔 시즌부터 트로피로 그 물음표에 답했다.`
-                : `${s1.leagueRecord}, 리그 ${s1.finalLeagueRank}위 — 아직 미완성이었던 첫해의 기록이 남아 있다.`
+                ? `${josa(club, '은/는')} 그해 트로피로 답했다.`
+                : `첫해 기록은 ${s1.leagueRecord}, 리그 ${s1.finalLeagueRank}위였다.`
             }`,
           ],
           `${seed}-gen-c`,
         )
       : pick(
           [
-            `텅 빈 그라운드의 전술판 앞에서 ${josa(mgr, '은/는')} ${club}의 3년을 시작했다.`,
-            `아직 관중이 들어차지 않은 아침, ${josa(club, '와/과')} ${mgr}의 긴 여정이 막을 올렸다.`,
-            `한 장의 전술 노트와 함께 ${club}의 새로운 3년이 조용히 시작됐다.`,
+            `빈 그라운드의 전술판 앞에서 ${josa(mgr, '은/는')} ${club}의 3년을 시작했다.`,
+            `아직 관중이 들어오지 않은 아침, ${josa(club, '와/과')} ${mgr}의 3년이 시작됐다.`,
+            `전술 노트 한 권. ${club}의 3년은 거기서 출발했다.`,
           ],
           `${seed}-gen-c0`,
         ),
@@ -409,12 +449,12 @@ export function buildDynastyEpilogueChapters(
           { label: '시즌 1 리그', value: `${s1.finalLeagueRank}위`, tone: s1.isLeagueChampion ? 'gold' : 'slate' },
           { label: '전적', value: s1.leagueRecord, tone: 'slate' },
           s1.formation
-            ? { label: '포메이션', value: s1.formation, tone: 'emerald' }
+            ? { label: '포메이션', value: formatFormationShort(s1.formation), tone: 'emerald' }
             : { label: '승점', value: `${s1.leaguePoints}`, tone: 'emerald' },
         ]
       : [
           { label: '무대', value: leagueName, tone: 'emerald' },
-          { label: '여정', value: '3시즌', tone: 'slate' },
+          { label: '기간', value: '3시즌', tone: 'slate' },
         ],
   });
 
@@ -422,7 +462,7 @@ export function buildDynastyEpilogueChapters(
 
   // ── 2) BREAKOUT (awakening strictly attributed via awakenedSeasonNumber) ──
   {
-    type Awk = { name: string; orig: number; gain: number; season: DynastySeasonNumber; youth: boolean };
+    type Awk = { id: string; name: string; orig: number; gain: number; season: DynastySeasonNumber; youth: boolean };
     const bySeason = new Map<number, Map<string, Awk>>();
     const addAwk = (
       p: { id: string; name: string; isYouthAcademy?: boolean; awakening?: Player['awakening'] },
@@ -433,6 +473,7 @@ export function buildDynastyEpilogueChapters(
       const m = bySeason.get(sn) ?? new Map<string, Awk>();
       if (!m.has(p.id)) {
         m.set(p.id, {
+          id: p.id,
           name: p.name,
           orig: rec.originalOvr,
           gain: rec.ovrGain,
@@ -464,37 +505,38 @@ export function buildDynastyEpilogueChapters(
       const after = best.orig + best.gain;
       const tail =
         bestCount > 1
-          ? `그 시즌에만 ${bestCount}명이 한계를 넘었다.`
-          : '한계를 넘어선 순간이었다.';
+          ? `그 시즌 각성한 선수는 모두 ${bestCount}명이었다.`
+          : '코치들도 이만큼은 예상하지 못했다.';
       middle.push({
         score: 50 + best.gain * 3 + (best.youth ? 8 : 0) + bestCount * 2,
         chapter: make('dynasty_breakout', {
           seasonNumber: best.season,
-          kicker: `SEASON ${best.season} · 각성`,
+          kicker: `시즌 ${best.season} · 각성`,
           title: pick(
             [
               '조명 아래 깨어난 에이스',
-              '훈련장의 전설이 태어난 밤',
-              '천장을 부순 폭발의 순간',
-              '불 꺼지지 않은 훈련장의 기적',
-              '잠재력이 불꽃으로 터진 밤',
+              '훈련장에서 시작된 변화',
+              '시즌 도중 달라진 선수',
+              '훈련장 불이 가장 늦게 꺼지던 해',
+              '상대가 이름을 외우기 시작했다',
             ],
             `${seed}-bt`,
           ),
           caption: pick(
             [
-              `시즌 ${best.season}, 불 꺼지지 않은 훈련장에서 ${josa(best.name, '이/가')} 깨어났다. OVR ${best.orig}에서 ${after}까지, ${tail}`,
-              `시즌 ${best.season}의 밤, 묵묵히 땀을 쌓던 ${josa(best.name, '이/가')} 단숨에 OVR ${best.orig}→${after}(+${best.gain})로 도약했다. ${tail}`,
-              `${club} 훈련장의 야간 조명 아래, ${josa(best.name, '은/는')} 시즌 ${best.season} 완전히 다른 선수가 되어 돌아왔다. OVR ${best.orig}에서 ${after}로의 비약, ${tail}`,
-              `모두가 기다리던 순간이 시즌 ${best.season} 터졌다. ${josa(best.name, '이/가')} OVR ${best.orig}의 벽을 깨고 ${after}까지 치솟으며 팀의 축을 바꿔 놓았다.`,
+              `시즌 ${best.season}, 늦게까지 불이 켜진 훈련장에서 ${josa(best.name, '이/가')} 각성했다. OVR ${best.orig}에서 ${josa(`${after}`, '으로/로')} 올랐다. ${tail}`,
+              `시즌 ${best.season}, 말없이 훈련을 쌓던 ${best.name}의 OVR이 ${best.orig}에서 ${josa(`${after}`, '으로/로')} 뛰었다(+${best.gain}). ${tail}`,
+              `시즌 ${best.season}, ${josa(best.name, '은/는')} ${club} 훈련장에 늘 끝까지 남았다. OVR ${best.orig}에서 ${josa(`${after}`, '으로/로')} 올라서는 데 한 시즌이면 충분했다. ${tail}`,
+              `시즌 ${josa(`${best.season}`, '을/를')} 맞을 때 ${best.name}의 OVR은 ${best.orig}. 각성한 뒤에는 ${after}, 선발 명단에 가장 먼저 적히는 이름이 됐다.`,
             ],
             `${seed}-bc`,
           ),
           chips: [
             { label: '각성', value: `${best.orig}→${after}`, tone: 'ember' },
             { label: '상승폭', value: `+${best.gain}`, tone: 'gold' },
-            { label: `시즌 ${best.season} 각성`, value: `${bestCount}명`, tone: 'slate' },
+            { label: '그 시즌 각성', value: `${bestCount}명`, tone: 'slate' },
           ],
+          scene: { cast: castOf(best) },
         }),
       });
     }
@@ -536,20 +578,21 @@ export function buildDynastyEpilogueChapters(
       const agePrefix = y.age ? `${y.age}세 ` : '';
       const youthImpact =
         debutGoals + debutAssists > 0
-          ? `그 시즌 ${debutGoals}골 ${debutAssists}도움, 홈 관중은 새 이름을 외우기 시작했다.`
-          : '홈 관중은 기립 박수로 새 얼굴을 맞았다.';
+          ? `그 시즌 ${[debutGoals > 0 ? `${debutGoals}골` : '', debutAssists > 0 ? `${debutAssists}도움` : ''].filter(Boolean).join(' ')}, 홈 관중은 새 이름을 외우기 시작했다.`
+          : '홈 관중이 새 이름을 처음 부른 시즌이었다.';
       middle.push({
+        about: [`youth:${y.id}`],
         score: 48 + (y.awakened ? 12 : 0) + Math.min(debutGoals, 20) / 2 + (y.ovr >= 80 ? 4 : 0),
         chapter: make('dynasty_youth_star', {
           seasonNumber: y.debut as DynastySeasonNumber,
-          kicker: `SEASON ${y.debut} · 아카데미`,
+          kicker: `시즌 ${y.debut} · 아카데미`,
           title:
             y.age !== undefined && y.age <= 19
               ? pick(
                   [
                     `${y.age === 18 ? '열여덟' : `${y.age}세`}, 터널 끝의 첫걸음`,
-                    `${y.age}세 성골의 첫 데뷔전`,
-                    `유스 구장에서 1군 무대로`,
+                    `${y.age}세 유스의 첫 시즌`,
+                    '유스 구장에서 1군 무대로',
                   ],
                   `${seed}-yt-young`,
                 )
@@ -557,17 +600,17 @@ export function buildDynastyEpilogueChapters(
                   [
                     '아카데미가 키운 새 얼굴',
                     '터널 끝의 첫걸음',
-                    '구단의 미래가 그라운드를 밟다',
-                    '직접 길러낸 성골의 등장',
+                    '유스 구장에서 올라온 선수',
+                    '우리가 키운 선수',
                   ],
                   `${seed}-yt`,
                 ),
           caption: pick(
             [
               `${agePrefix}아카데미 출신 ${josa(y.name, '이/가')} 시즌 ${y.debut}, 처음으로 터널을 걸어 나왔다. ${youthImpact}`,
-              `시즌 ${y.debut}, ${club} 아카데미가 빚어낸 ${agePrefix}${josa(y.name, '이/가')} 1군 잔디를 밟았다. ${youthImpact}`,
-              `외부 영입보다 뜨거웠던 박수. ${agePrefix}성골 유스 ${josa(y.name, '이/가')} 시즌 ${y.debut} 1군에 합류했고, ${youthImpact}`,
-              `등번호를 부여받은 ${agePrefix}${josa(y.name, '은/는')} 시즌 ${y.debut} 당당히 선발 경쟁에 뛰어들었다. ${youthImpact}`,
+              `시즌 ${y.debut}, ${club} 아카데미에서 자란 ${agePrefix}${josa(y.name, '이/가')} 1군 잔디를 밟았다. ${youthImpact}`,
+              `돈을 들인 영입보다 박수가 컸다. ${agePrefix}유스 ${josa(y.name, '이/가')} 시즌 ${y.debut} 1군에 합류했다. ${youthImpact}`,
+              `등번호를 받은 ${agePrefix}${josa(y.name, '은/는')} 시즌 ${y.debut} 선발 경쟁에 뛰어들었다. ${youthImpact}`,
             ],
             `${seed}-yc`,
           ),
@@ -576,57 +619,87 @@ export function buildDynastyEpilogueChapters(
             { label: 'OVR', value: `${y.ovr}`, tone: y.awakened ? 'ember' : 'sky' },
             y.age
               ? { label: '나이', value: `${y.age}세`, tone: 'slate' }
-              : { label: '공격P', value: `${debutGoals + debutAssists}`, tone: 'slate' },
+              : { label: '공격 포인트', value: `${debutGoals + debutAssists}`, tone: 'slate' },
           ],
+          scene: { cast: castOf(y) },
         }),
       });
     }
   }
 
-  // ── 4) TITLE CLASH ──
+  // ── 4) TITLE CLASH (a title won by a distance has no rival to race: it is told at the cabinet) ──
   {
-    let bestCand: Candidate | null = null;
+    const runawayTitle = (s: DynastySeasonSnapshot): Candidate => {
+      const rivalPoints = s.epilogueFacts?.titleRivalPoints;
+      const gap = typeof rivalPoints === 'number' ? s.leaguePoints - rivalPoints : 0;
+      return {
+        about: [`s${s.seasonNumber}:league`],
+        won: true,
+        score: 52,
+        chapter: make('dynasty_trophy_hall', {
+          seasonNumber: s.seasonNumber,
+          kicker: `시즌 ${s.seasonNumber} · 리그 우승`,
+          title: pick(['진열장에 들어간 리그 트로피', '맨 윗줄에 적힌 이름', '리그 트로피가 온 날'], `${seed}-rt-${s.seasonNumber}`),
+          caption: `시즌 ${s.seasonNumber}, ${josa(club, '이/가')} ${leagueName}에서 우승했다. ${
+            gap > 0 && s.epilogueFacts?.titleRivalName
+              ? `2위 ${josa(s.epilogueFacts.titleRivalName, '와/과')} 승점 ${gap}점 차, 전적은 ${s.leagueRecord}.`
+              : `승점 ${s.leaguePoints}점, 전적은 ${s.leagueRecord}.`
+          } 트로피는 그 주에 구단 진열장으로 옮겨졌다.`,
+          chips: [
+            { label: '리그', value: '1위', tone: 'gold' },
+            { label: '승점', value: `${s.leaguePoints}`, tone: 'emerald' },
+            { label: '전적', value: s.leagueRecord, tone: 'slate' },
+          ],
+          scene: { trophyVariants: [leagueVariant], trophyCount: 1 },
+        }),
+      };
+    };
     for (const s of snaps) {
       if (s.finalLeagueRank > 2) continue;
       const f = s.epilogueFacts;
       if (f?.titleRivalName && typeof f.titleRivalPoints === 'number') {
         const gap = Math.abs(s.leaguePoints - f.titleRivalPoints);
-        if (gap > 12) continue;
+        if (gap > 12) {
+          if (s.isLeagueChampion) middle.push(runawayTitle(s));
+          continue;
+        }
         const h2h = (f.rivalH2HScores ?? []).slice(0, 2);
         const won = s.finalLeagueRank === 1;
         const gapText = gap === 0 ? '승점 동률' : `승점 ${gap}점 차`;
         const h2hStr = h2h.length > 0 ? `(${h2h.join(' · ')})` : '';
-        const cand: Candidate = {
+        middle.push({
+          about: [`s${s.seasonNumber}:league`],
+          won,
           score: 50 + Math.max(0, 10 - gap) * 2.5 + (won ? 4 : 0),
           chapter: make('dynasty_title_clash', {
             seasonNumber: s.seasonNumber,
-            kicker: `SEASON ${s.seasonNumber} · 우승 경쟁`,
+            kicker: `시즌 ${s.seasonNumber} · 우승 경쟁`,
             title: pick(
               [
-                '빗속의 승점 6점짜리 밤',
-                '플러드라이트 아래의 결투',
-                '숨 막혔던 정상 탈환전',
-                '마지막까지 흔들리지 않은 시선',
-                '우승의 향방을 가른 맞대결',
+                '비 내리던 승점 6점짜리 밤',
+                '조명탑 아래의 맞대결',
+                '끝까지 간 우승 경쟁',
+                '비에 젖은 순위표',
+                '순위표 위쪽의 두 팀',
               ],
               `${seed}-ct-${s.seasonNumber}`,
             ),
             caption: pick(
               [
-                `시즌 ${s.seasonNumber}, 빗속 조명 아래 ${josa(f.titleRivalName, '와/과')} 벌인 맞대결${josa(h2hStr, '은/는')} 우승 경쟁의 분수령이었다. ${
+                `시즌 ${s.seasonNumber} 우승 경쟁의 고비는 ${josa(f.titleRivalName, '와/과')} 벌인 맞대결이었다${h2hStr}. ${
                   won
-                    ? `최종 ${gapText}, 터치라인의 ${josa(mgr, '이/가')} 끝내 웃었다.`
-                    : `최종 ${gapText} 2위, 정상은 한 걸음 앞에서 멈췄다.`
+                    ? `최종 ${gapText}, 우승컵은 ${josa(club, '이/가')} 들었다.`
+                    : `최종 ${gapText} 2위, 한 계단이 모자랐다.`
                 }`,
-                `한 치도 물러설 수 없던 시즌 ${s.seasonNumber} 선두 싸움. ${josa(f.titleRivalName, '와/과')}의 격돌${josa(h2hStr, '이/가')} 리그의 공기를 바꿨고, ${
+                `${josa(f.titleRivalName, '와/과')} 선두를 다툰 시즌 ${s.seasonNumber}. ${h2h.length > 0 ? `맞대결은 ${h2h.join(', ')}. ` : ''}${
                   won
-                    ? `결국 ${gapText}로 ${josa(club, '이/가')} 왕좌를 거머쥐었다.`
-                    : `${gapText}의 간격을 끝내 넘지 못한 채 2위로 막을 내렸다.`
+                    ? `마지막 라운드가 끝났을 때 순위표 맨 위에는 ${josa(club, '이/가')} 있었다(${gapText}).`
+                    : `마지막 라운드가 끝났을 때 ${josa(club, '은/는')} 두 번째 줄에 있었다(${gapText}).`
                 }`,
-                `시즌 ${s.seasonNumber}, 매 라운드 숨통을 조여오던 ${josa(f.titleRivalName, '와/과')}의 경쟁${h2hStr}. ${
+                `시즌 ${s.seasonNumber}에는 경기가 끝날 때마다 ${f.titleRivalName}의 결과부터 물었다. ${
                   won
-                    ? `최종 ${gapText}의 승부 끝에 ${club}의 깃발이 가장 높이 꽂혔다.`
-                    : `${gapText} 차 준우승이라는 아쉬움이 다음 시즌의 불씨가 됐다.`
+                    ? `${gapText}, 그 버릇은 우승을 하고서야 없어졌다.`
+                    : `${gapText} 준우승, 아쉬움이 오래 남았다.`
                 }`,
               ],
               `${seed}-cc-${s.seasonNumber}`,
@@ -640,19 +713,19 @@ export function buildDynastyEpilogueChapters(
             ],
             scene: { rivalColor: f.titleRivalPrimaryColor },
           }),
-        };
-        if (!bestCand || cand.score > bestCand.score) bestCand = cand;
+        });
       } else if (s.finalLeagueRank === 2) {
-        const cand: Candidate = {
+        middle.push({
+          about: [`s${s.seasonNumber}:league`],
           score: 45,
           chapter: make('dynasty_title_clash', {
             seasonNumber: s.seasonNumber,
-            kicker: `SEASON ${s.seasonNumber} · 우승 경쟁`,
-            title: pick(['빗속의 마지막 레이스', '한 걸음 모자랐던 정상', '치열했던 2위의 기록'], `${seed}-c2-${s.seasonNumber}`),
+            kicker: `시즌 ${s.seasonNumber} · 우승 경쟁`,
+            title: pick(['빗속의 마지막 레이스', '한 계단 아래, 2위', '끝내 바뀌지 않은 1위'], `${seed}-c2-${s.seasonNumber}`),
             caption: pick(
               [
-                `시즌 ${s.seasonNumber}, 승점 ${s.leaguePoints}점을 쌓고도 리그 2위. 비 내리는 밤의 우승 경쟁은 한 계단 차이로 끝났다.`,
-                `시즌 ${s.seasonNumber} 내내 선두를 추격하며 승점 ${s.leaguePoints}점을 기록했지만, 마지막 계단을 넘기엔 간발의 차가 남았다.`,
+                `시즌 ${s.seasonNumber}, 승점 ${s.leaguePoints}점을 쌓고도 리그 2위였다. 비에 젖은 전광판에는 다른 팀의 우승 소식이 떴다.`,
+                `시즌 ${s.seasonNumber} 승점 ${s.leaguePoints}점, 최종 2위. 끝까지 따라갔지만 선두를 넘지는 못했다.`,
               ],
               `${seed}-c2c-${s.seasonNumber}`,
             ),
@@ -662,11 +735,11 @@ export function buildDynastyEpilogueChapters(
               { label: '전적', value: s.leagueRecord, tone: 'slate' },
             ],
           }),
-        };
-        if (!bestCand || cand.score > bestCand.score) bestCand = cand;
+        });
+      } else if (s.isLeagueChampion) {
+        middle.push(runawayTitle(s));
       }
     }
-    if (bestCand) middle.push(bestCand);
   }
 
   // ── 5) RIVAL BETRAYAL ──
@@ -681,27 +754,29 @@ export function buildDynastyEpilogueChapters(
     if (b) {
       const historyLead =
         b.appearancesWithUser > 0
-          ? `${club}에서 ${b.appearancesWithUser}경기 ${b.goalsWithUser}골을 함께한 `
+          ? b.goalsWithUser > 0
+            ? `${club}에서 ${b.appearancesWithUser}경기 ${b.goalsWithUser}골을 남긴 `
+            : `${club}에서 ${b.appearancesWithUser}경기를 뛴 `
           : `${josa(club, '을/를')} 떠난 `;
       middle.push({
         score: 50 + Math.max(0, b.ovr - 78) + (b.wonTrophyWithUser ? 8 : 0),
         chapter: make('dynasty_rival_betrayal', {
           seasonNumber: b.seasonNumber,
-          kicker: `SEASON ${b.seasonNumber} · 운명의 재회`,
+          kicker: `시즌 ${b.seasonNumber} · 라이벌 팀으로`,
           title: pick(
             [
               '둘로 갈라진 관중석',
               '옛 제자의 다른 유니폼',
-              '적으로 마주 선 어제의 동료',
-              '뜨거운 야유 속의 재회',
+              '상대 팀에 선 어제의 동료',
+              '바뀐 엠블럼',
             ],
             `${seed}-rb`,
           ),
           caption: pick(
             [
-              `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '이/가')} ${b.toClubName} 유니폼을 입었다. 운명의 재회 앞에서 관중석은 둘로 갈라졌다.`,
-              `한때 같은 엠블럼을 달았던 ${josa(b.playerName, '이/가')} 시즌 ${b.seasonNumber} ${josa(b.toClubName, '으로/로')} 향했다. 어제의 박수는 팽팽한 긴장으로 바뀌었다.`,
-              `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '은/는')} 경쟁 구단 ${b.toClubName}의 핵심으로 돌아왔다. 그라운드 위의 공기는 어느 때보다 날카로웠다.`,
+              `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '이/가')} ${b.toClubName} 유니폼을 입었다. 그 소식에 관중석은 둘로 갈라졌다.`,
+              `한때 같은 엠블럼을 달았던 ${josa(b.playerName, '이/가')} 시즌 ${b.seasonNumber} ${josa(b.toClubName, '으로/로')} 향했다. 라커룸에 남은 선수들은 다음 맞대결 날짜부터 찾아봤다.`,
+              `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '은/는')} ${b.toClubName} 선수가 됐다. 옛 응원가를 부르던 팬들은 할 말을 잃었다.`,
             ],
             `${seed}-rbc`,
           ),
@@ -712,7 +787,7 @@ export function buildDynastyEpilogueChapters(
               ? { label: '함께한 경기', value: `${b.appearancesWithUser}`, tone: 'sky' }
               : { label: '포지션', value: b.position, tone: 'sky' },
           ],
-          scene: { rivalColor: b.toClubPrimaryColor },
+          scene: { rivalColor: b.toClubPrimaryColor, cast: castOf({ name: b.playerName }) },
         }),
       });
     }
@@ -720,7 +795,6 @@ export function buildDynastyEpilogueChapters(
 
   // ── 6) CUP NIGHT ──
   {
-    let bestCand: Candidate | null = null;
     for (const s of snaps) {
       if (!s.cupWon) continue;
       const f = s.epilogueFacts;
@@ -732,27 +806,27 @@ export function buildDynastyEpilogueChapters(
         if (decided === 'penalties' && f?.cupFinalPenaltyScore) {
           caption = pick(
             [
-              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. 연장까지 ${sc}, 승부차기 ${f.cupFinalPenaltyScore} 끝에 마지막 킥이 그물을 흔들었다.`,
-              `120분 ${sc}의 혈투도 모자라 승부차기 ${f.cupFinalPenaltyScore}. 시즌 ${s.seasonNumber} ${s.cupName} 결승의 마지막 숨결에서 ${josa(club, '이/가')} 웃었다.`,
-              `시즌 ${s.seasonNumber}, ${josa(opp, '을/를')} 상대한 ${s.cupName} 결승은 11미터 지점에서 갈렸다(${sc}, PK ${f.cupFinalPenaltyScore}). 밤하늘 아래 컵이 치켜올려졌다.`,
+              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. 연장까지 ${sc}, 승부차기 ${f.cupFinalPenaltyScore}. 마지막 키커의 차례가 끝나자 벤치가 모두 뛰어나왔다.`,
+              `120분 동안 ${sc}, 승부차기 ${f.cupFinalPenaltyScore}. 시즌 ${s.seasonNumber} ${s.cupName} 결승은 ${josa(club, '이/가')} 가져갔다.`,
+              `시즌 ${s.seasonNumber}, ${josa(opp, '을/를')} 상대한 ${s.cupName} 결승은 11미터 지점에서 갈렸다(${sc}, PK ${f.cupFinalPenaltyScore}). 주장이 컵을 들자 종이꽃이 밤하늘로 날렸다.`,
             ],
             `${seed}-cnc-${s.seasonNumber}`,
           );
         } else if (decided === 'et') {
           caption = pick(
             [
-              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. 연장 혈투 끝에 ${sc}, 자정의 그라운드 위로 컵이 들어 올려졌다.`,
-              `정규 90분으로 끝나지 않았던 시즌 ${s.seasonNumber} ${s.cupName} 결승. 연장전 ${sc} 승리 뒤, ${club} 선수들이 한데 엉켜 포효했다.`,
-              `다리가 풀릴 듯한 연장전 끝 ${josa(opp, '을/를')} ${josa(sc, '으로/로')} 꺾은 시즌 ${s.seasonNumber}. ${s.cupName} 트로피는 끝까지 버틴 쪽의 몫이었다.`,
+              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. 연장 끝에 ${sc}, 자정이 가까워서야 컵을 들었다.`,
+              `90분으로 끝나지 않은 시즌 ${s.seasonNumber} ${s.cupName} 결승. 연장까지 뛰어 ${josa(sc, '으로/로')} 이긴 ${club} 선수들은 두 팔을 들고 관중석으로 달려갔다.`,
+              `다리가 풀리는 연장전 끝에 ${josa(opp, '을/를')} ${josa(sc, '으로/로')} 꺾은 시즌 ${s.seasonNumber}. ${josa(s.cupName, '은/는')} 끝까지 뛴 쪽이 가져갔다.`,
             ],
             `${seed}-cnc-${s.seasonNumber}`,
           );
         } else {
           caption = pick(
             [
-              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. ${sc} 승리와 함께 ${josa(s.cupName, '이/가')} ${club}의 품에 안겼다.`,
-              `단판 승부의 압박을 뚫고 ${josa(opp, '을/를')} ${josa(sc, '으로/로')} 제압했다. 시즌 ${s.seasonNumber} ${s.cupName}의 밤은 온통 ${club}의 색으로 물들었다.`,
-              `시즌 ${s.seasonNumber} ${s.cupName} 파이널, ${sc} 완승. 휘슬이 울리자 ${josa(mgr, '와/과')} 선수단은 트로피를 향해 달려갔다.`,
+              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. ${sc} 승리로 트로피가 ${club}에 왔다.`,
+              `한 경기로 끝나는 승부에서 ${josa(opp, '을/를')} ${josa(sc, '으로/로')} 이겼다. 시즌 ${s.seasonNumber} ${s.cupName} 결승의 밤, 관중석에는 ${club} 노래가 끊이지 않았다.`,
+              `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${sc} 승리. 휘슬이 울리자 ${josa(mgr, '와/과')} 선수단은 트로피를 향해 달려갔다.`,
             ],
             `${seed}-cnc-${s.seasonNumber}`,
           );
@@ -760,22 +834,24 @@ export function buildDynastyEpilogueChapters(
       } else {
         caption = pick(
           [
-            `시즌 ${s.seasonNumber}, ${s.cupName} 정상. 밤의 결승 무대에서 ${josa(club, '은/는')} 컵을 높이 들어 올렸다.`,
-            `단판 토너먼트의 모든 고비를 넘은 시즌 ${s.seasonNumber}. ${s.cupName} 트로피가 ${club} 진열장에 추가됐다.`,
+            `시즌 ${s.seasonNumber}, ${s.cupName} 우승. 마지막 상대까지 넘은 밤, ${josa(club, '은/는')} 컵을 높이 들었다.`,
+            `한 번 지면 끝나는 대회에서 끝까지 남은 시즌 ${s.seasonNumber}. ${s.cupName} 트로피가 ${club} 진열장에 들어갔다.`,
           ],
           `${seed}-cnc0-${s.seasonNumber}`,
         );
       }
-      const cand: Candidate = {
+      middle.push({
+        about: [`s${s.seasonNumber}:cup`],
+        won: true,
         score: 55 + (decided === 'penalties' ? 16 : decided === 'et' ? 10 : 0) + s.seasonNumber * 0.5,
         chapter: make('dynasty_cup_night', {
           seasonNumber: s.seasonNumber,
-          kicker: `SEASON ${s.seasonNumber} · 컵 파이널`,
+          kicker: `시즌 ${s.seasonNumber} · 컵 결승`,
           title:
             decided === 'penalties'
-              ? pick(['열한 걸음 끝의 컵', '승부차기 자정의 환호', '마지막 킥이 가른 결승'], `${seed}-cn-pk-${s.seasonNumber}`)
+              ? pick(['열한 걸음 끝의 컵', '승부차기로 가져온 컵', '마지막 키커까지 간 결승'], `${seed}-cn-pk-${s.seasonNumber}`)
               : pick(
-                  ['자정의 컵 파이널', '밤하늘 아래의 컵', '단판 승부의 환희', '결승 휘슬과 황금빛 컵'],
+                  ['자정 무렵의 컵 결승', '밤하늘 아래 든 컵', '한 경기로 끝난 승부', '결승 휘슬이 울린 뒤'],
                   `${seed}-cn-${s.seasonNumber}`,
                 ),
           caption,
@@ -790,10 +866,8 @@ export function buildDynastyEpilogueChapters(
           ],
           scene: { trophyVariants: [cupVariant], trophyCount: 1 },
         }),
-      };
-      if (!bestCand || cand.score > bestCand.score) bestCand = cand;
+      });
     }
-    if (bestCand) middle.push(bestCand);
   }
 
   // ── 7) REBUILD WINTER (farewell + new era) ──
@@ -818,27 +892,28 @@ export function buildDynastyEpilogueChapters(
       const ageLabel = v.age ? `${v.age}세 ` : '';
       const nextEraTail =
         newcomers > 0
-          ? `그 빈자리를 ${newcomers}명의 새 얼굴이 채우며 새 시대가 열렸다.`
-          : '한 시대가 저물고, 새로운 시대가 시작됐다.';
+          ? `다음 시즌 명단에는 새 이름 ${newcomers}명이 올라왔다.`
+          : '빈자리는 남은 선수들이 나눠 맡았다.';
       const cand: Candidate = {
+        about: [`leaver:${v.playerId}`],
         score: 44 + Math.max(0, (v.oldOvr ?? 78) - 78) + diff.retired.length * 2 + diff.youthPromoted.length * 2,
         chapter: make('dynasty_rebuild_winter', {
           seasonNumber: from,
-          kicker: `SEASON ${from} → ${diff.toSeason} · 세대교체`,
+          kicker: `시즌 ${from} → ${diff.toSeason} · 오프시즌`,
           title: pick(
             [
-              '눈 내린 작별, 새 시대의 시작',
-              '노을 속 마지막 박수',
-              '배턴이 넘어간 오프시즌',
-              '고별의 겨울, 다시 뛰는 심장',
+              '베테랑의 작별, 다음 세대의 시작',
+              '마지막 박수를 받은 날',
+              '이름표를 떼어 낸 오프시즌',
+              '마지막 인사, 다시 시작하는 팀',
             ],
             `${seed}-rw-${from}`,
           ),
           caption: pick(
             [
-              `${josa(`시즌 ${from}`, '이/가')} 끝난 겨울, ${ageLabel}베테랑 ${josa(v.playerName, '이/가')} 마지막 박수를 받으며 그라운드를 떠났다. ${nextEraTail}`,
-              `시즌 ${from}의 마침표와 함께 ${ageLabel}${josa(v.playerName, '이/가')} 라커룸을 비웠다. ${nextEraTail}`,
-              `오랜 헌신을 뒤로하고 ${josa(v.playerName, '이/가')} 작별을 고한 오프시즌. ${nextEraTail}`,
+              `${josa(`시즌 ${from}`, '이/가')} 끝나고 ${ageLabel}베테랑 ${josa(v.playerName, '이/가')} 박수를 받으며 그라운드를 떠났다. ${nextEraTail}`,
+              `시즌 ${josa(`${from}`, '을/를')} 끝으로 ${ageLabel}${josa(v.playerName, '이/가')} 라커룸을 비웠다. ${nextEraTail}`,
+              `${v.playerName}의 작별 인사는 짧았다. 짐을 싼 오프시즌, 동료들이 훈련장 문 앞까지 나왔다. ${nextEraTail}`,
             ],
             `${seed}-rwc-${from}`,
           ),
@@ -847,6 +922,7 @@ export function buildDynastyEpilogueChapters(
             { label: '떠난 선수', value: `${diff.retired.length + diff.departed.length}명`, tone: 'slate' },
             { label: '새 얼굴', value: `${newcomers}명`, tone: 'emerald' },
           ],
+          scene: { cast: castOf({ id: v.playerId, name: v.playerName }) },
         }),
       };
       if (!bestCand || cand.score > bestCand.score) bestCand = cand;
@@ -856,7 +932,6 @@ export function buildDynastyEpilogueChapters(
 
   // ── 8) UCL SUMMIT ──
   {
-    let bestCand: Candidate | null = null;
     let running = 0;
     for (const s of snaps) {
       if (!s.uclWon) continue;
@@ -871,29 +946,31 @@ export function buildDynastyEpilogueChapters(
           ? pick(
               [
                 `시즌 ${s.seasonNumber} 챔피언스리그 결승, 별이 쏟아지는 밤 ${josa(opp, '을/를')} ${scorePhrase} 꺾었다. ${club}의 ${ordinalKo(running)} 빅이어였다.`,
-                `유럽의 시선이 쏠린 시즌 ${s.seasonNumber} 결승 무대. ${josa(opp, '을/를')} ${scorePhrase} 넘어선 ${josa(club, '이/가')} ${ordinalKo(running)} 빅이어에 입을 맞췄다.`,
-                `시즌 ${s.seasonNumber}, 별들의 전쟁 마지막 밤. ${josa(opp, '와/과')}의 결승을 ${scorePhrase} 매듭지으며 ${josa(club, '은/는')} 유럽의 지붕에 섰다.`,
+                `시즌 ${s.seasonNumber} 챔피언스리그 결승 상대는 ${opp}. ${scorePhrase} 이긴 ${club} 선수들은 ${ordinalKo(running)} 빅이어에 차례로 입을 맞췄다.`,
+                `시즌 ${s.seasonNumber} 챔피언스리그 결승, ${josa(opp, '을/를')} ${scorePhrase} 이겼다. 그해 유럽 챔피언은 ${club}, 구단의 ${ordinalKo(running)} 빅이어였다.`,
               ],
               `${seed}-usc-${s.seasonNumber}`,
             )
           : pick(
               [
-                `시즌 ${s.seasonNumber}, 별이 쏟아지는 밤의 결승 무대. ${josa(club, '은/는')} ${ordinalKo(running)} 빅이어를 들어 올렸다.`,
-                `유럽 최강의 왕좌가 ${club}에게 돌아간 시즌 ${s.seasonNumber}. ${ordinalKo(running)} 빅이어가 밤하늘 아래 반짝였다.`,
+                `시즌 ${s.seasonNumber} 챔피언스리그 결승에서 ${josa(club, '은/는')} ${ordinalKo(running)} 빅이어를 들어 올렸다.`,
+                `시즌 ${s.seasonNumber}의 유럽 챔피언은 ${club}. ${ordinalKo(running)} 빅이어가 밤하늘 아래 반짝였다.`,
               ],
               `${seed}-usc0-${s.seasonNumber}`,
             );
-      const cand: Candidate = {
+      middle.push({
+        about: [`s${s.seasonNumber}:ucl`],
+        won: true,
         score: 78 + (pen ? 8 : 0) + (running === 1 ? 4 : 0) + s.seasonNumber * 0.5,
         chapter: make('dynasty_ucl_summit', {
           seasonNumber: s.seasonNumber,
-          kicker: `SEASON ${s.seasonNumber} · 유럽 정상`,
+          kicker: `시즌 ${s.seasonNumber} · 유럽 정상`,
           title: pick(
             [
-              '별빛 아래의 빅이어',
-              '유럽의 지붕에 선 밤',
-              '별들의 전쟁을 끝낸 휘슬',
-              '은빛 빅이어에 새긴 이름',
+              '빅이어를 든 밤',
+              '별이 뜬 결승 무대',
+              '유럽 결승의 마지막 휘슬',
+              '빅이어에 새긴 이름',
             ],
             `${seed}-us-${s.seasonNumber}`,
           ),
@@ -907,10 +984,8 @@ export function buildDynastyEpilogueChapters(
           ],
           scene: { trophyVariants: ['ucl'], trophyCount: uclTitles },
         }),
-      };
-      if (!bestCand || cand.score > bestCand.score) bestCand = cand;
+      });
     }
-    if (bestCand) middle.push(bestCand);
   }
 
   // ── 8b) IRON FORTRESS (unbeaten or <=2 losses dominant defensive campaign) ──
@@ -927,18 +1002,20 @@ export function buildDynastyEpilogueChapters(
         score: (unbeaten ? 74 : 54) + (2 - losses) * 5 + (s.isLeagueChampion ? 6 : 0),
         chapter: make('dynasty_iron_fortress', {
           seasonNumber: s.seasonNumber,
-          kicker: `SEASON ${s.seasonNumber} · 철벽 수비`,
+          kicker: `시즌 ${s.seasonNumber} · ${unbeaten ? '무패' : `단 ${losses}패`}`,
           title: unbeaten
-            ? pick(['단 한 번도 무너지지 않은 성벽', '무패의 철벽, 역사를 쓰다'], `${seed}-if-u-${s.seasonNumber}`)
-            : pick(['난공불락의 수비 성채', '최소 실점으로 쌓은 요새'], `${seed}-if-${s.seasonNumber}`),
+            ? pick(['끝까지 서 있던 성벽', '한 번도 지지 않은 시즌'], `${seed}-if-u-${s.seasonNumber}`)
+            : pick(['좀처럼 지지 않던 팀', '거의 지지 않은 시즌'], `${seed}-if-${s.seasonNumber}`),
           caption: unbeaten
-            ? `시즌 ${s.seasonNumber}, ${josa(club, '은/는')} ${s.leagueRecord}의 무패 행진으로 ${josa(leagueName, '을/를')} 가로질렀다. 어떤 공세도 골문 앞 철벽을 뚫지 못했다.`
-            : `시즌 ${s.seasonNumber}, 단 ${losses}패(${s.leagueRecord})만 허용한 ${club}의 수비 조직력은 ${leagueName} 전체를 압도했다.`,
+            ? `시즌 ${s.seasonNumber} ${leagueName}, ${josa(club, '은/는')} ${s.leagueRecord}. 마지막 라운드까지 이 팀을 이긴 상대는 없었다.`
+            : `시즌 ${s.seasonNumber}, ${josa(club, '이/가')} ${leagueName}에서 진 경기는 ${losses === 1 ? '한' : '두'} 번뿐이었다. 최종 전적은 ${s.leagueRecord}.`,
           chips: [
             { label: '시즌 전적', value: s.leagueRecord, tone: 'emerald' },
             { label: '승점', value: `${s.leaguePoints}`, tone: 'gold' },
             { label: unbeaten ? '기록' : '패배', value: unbeaten ? '무패' : `${losses}패`, tone: 'sky' },
           ],
+          // that season's own keeper and back line stand in front of the goal
+          scene: { cast: castOf(...(s.startersSnapshot ?? []).filter((p) => p.position === 'GK' || p.position === 'DF')) },
         }),
       };
       if (!bestFortress || cand.score > bestFortress.score) bestFortress = cand;
@@ -948,7 +1025,6 @@ export function buildDynastyEpilogueChapters(
 
   // ── 8c) LATE MIRACLE (extra-time / penalty final win or dramatic high-points surge) ──
   {
-    let bestMiracle: Candidate | null = null;
     for (const s of snaps) {
       const f = s.epilogueFacts;
       const isUclDrama = s.uclWon && (f?.uclFinalDecidedBy === 'et' || f?.uclFinalDecidedBy === 'penalties');
@@ -958,29 +1034,31 @@ export function buildDynastyEpilogueChapters(
       const sc = isUclDrama ? f?.uclFinalScore : f?.cupFinalScore;
       const pen = isUclDrama ? f?.uclFinalPenaltyScore : f?.cupFinalPenaltyScore;
       const stageLabel = isUclDrama ? '챔피언스리그 결승' : `${s.cupName} 결승`;
-      const cand: Candidate = {
+      middle.push({
+        about: [`s${s.seasonNumber}:${isUclDrama ? 'ucl' : 'cup'}`],
+        won: true,
         score: (isUclDrama ? 72 : 60) + (pen ? 6 : 0),
         chapter: make('dynasty_late_miracle', {
           seasonNumber: s.seasonNumber,
-          kicker: `SEASON ${s.seasonNumber} · 극장 승부`,
+          kicker: `시즌 ${s.seasonNumber} · 연장 승부`,
           title: pick(
-            ['추가시간이 멈춘 극장의 밤', '심장이 멎을 듯한 결승골', '끝까지 포기하지 않은 90+분'],
+            ['90분으로 끝나지 않은 결승', '연장까지 간 밤', '끝까지 남은 한 팀'],
             `${seed}-lm-${s.seasonNumber}`,
           ),
           caption: opp && sc
-            ? `시즌 ${s.seasonNumber} ${stageLabel}, ${josa(opp, '와/과')}의 혈투(${sc}${pen ? `, PK ${pen}` : ''})는 마지막 순간에 갈렸다. 종료 휘슬 직전 그물을 흔든 결정타가 밤을 폭발시켰다.`
-            : `시즌 ${s.seasonNumber} ${stageLabel}, 마지막 숨결까지 이어진 혈투 끝에 ${josa(club, '이/가')} 극장 승리를 완성했다.`,
+            ? pen
+              ? `시즌 ${s.seasonNumber} ${stageLabel}, ${josa(opp, '와/과')} ${josa(sc, '으로/로')} 비긴 뒤 승부차기 ${pen}. 마지막에 웃은 쪽은 ${club} 벤치였다.`
+              : `시즌 ${s.seasonNumber} ${stageLabel}, ${josa(opp, '와/과')} 연장까지 간 끝에 ${josa(sc, '으로/로')} 이겼다. 휘슬이 울리자 다리를 부여잡고 주저앉은 선수가 한둘이 아니었다.`
+            : `시즌 ${s.seasonNumber} ${stageLabel}, 연장까지 간 승부에서 ${josa(club, '이/가')} 이겼다.`,
           chips: [
             { label: '무대', value: isUclDrama ? 'UCL 결승' : s.cupName, tone: 'gold' },
-            sc ? { label: '스코어', value: sc, tone: 'ember' } : { label: '결과', value: '극장승', tone: 'ember' },
-            pen ? { label: '승부차기', value: pen, tone: 'sky' } : { label: '승부', value: '연장 혈투', tone: 'sky' },
+            sc ? { label: '스코어', value: sc, tone: 'ember' } : { label: '결과', value: '우승', tone: 'ember' },
+            pen ? { label: '승부차기', value: pen, tone: 'sky' } : { label: '승부', value: '연장전', tone: 'sky' },
           ],
           scene: { trophyVariants: [isUclDrama ? 'ucl' : cupVariant], trophyCount: 1 },
         }),
-      };
-      if (!bestMiracle || cand.score > bestMiracle.score) bestMiracle = cand;
+      });
     }
-    if (bestMiracle) middle.push(bestMiracle);
   }
 
   // ── 8d) BATON PASS (veteran departure + youth graduate stepping up in same transition) ──
@@ -997,17 +1075,24 @@ export function buildDynastyEpilogueChapters(
       const grad = diff.youthPromoted[0];
       if (!vet || !grad) continue;
       const cand: Candidate = {
+        about: [`leaver:${vet.playerId}`, `youth:${grad.playerId}`],
         score: 52 + diff.youthPromoted.length * 4,
         chapter: make('dynasty_baton_pass', {
           seasonNumber: diff.toSeason,
-          kicker: `SEASON ${diff.fromSeason} → ${diff.toSeason} · 바통 터치`,
-          title: pick(['주장 완장이 넘어간 황혼', '베테랑에서 성골로 이어진 계보', '세대를 잇는 그라운드의 악수'], `${seed}-bp-${diff.toSeason}`),
-          caption: `${josa(vet.playerName, '이/가')} 남긴 자리를 아카데미 출신 ${josa(grad.playerName, '이/가')} 이어받았다. 노을 진 센터서클에서 ${club}의 세대교체가 완성됐다.`,
+          kicker: `시즌 ${diff.fromSeason} → ${diff.toSeason} · 바통 터치`,
+          title: pick(['해 질 녘에 건넨 완장', '베테랑에서 유스로', '떠나는 선수, 올라온 선수'], `${seed}-bp-${diff.toSeason}`),
+          caption: `${josa(vet.playerName, '이/가')} 떠난 시즌, 아카데미에서 ${josa(grad.playerName, '이/가')} 올라왔다. 노을 진 센터서클에서 ${club}의 유니폼 하나가 주인을 바꿨다.`,
           chips: [
-            { label: '전임 주축', value: vet.playerName, tone: 'slate' },
-            { label: '성골 계승', value: grad.playerName, tone: 'emerald' },
+            { label: '떠난 선수', value: vet.playerName, tone: 'slate' },
+            { label: '올라온 유스', value: grad.playerName, tone: 'emerald' },
             { label: '유스 승격', value: `${diff.youthPromoted.length}명`, tone: 'sky' },
           ],
+          scene: {
+            cast: castOf(
+              { id: vet.playerId, name: vet.playerName },
+              { id: grad.playerId, name: grad.playerName },
+            ),
+          },
         }),
       };
       if (!bestBaton || cand.score > bestBaton.score) bestBaton = cand;
@@ -1023,19 +1108,24 @@ export function buildDynastyEpilogueChapters(
       const f = heartbreakSnap.epilogueFacts;
       const opp = isUcl ? f?.uclFinalOpponentName : f?.cupFinalOpponentName;
       const sc = isUcl ? f?.uclFinalScore : f?.cupFinalScore;
+      const pen = isUcl ? f?.uclFinalPenaltyScore : f?.cupFinalPenaltyScore;
+      const finalName = `${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승`;
       middle.push({
+        about: [`s${heartbreakSnap.seasonNumber}:${isUcl ? 'ucl' : 'cup'}`],
         score: isUcl ? 62 : 48,
         chapter: make('dynasty_rainy_final_tears', {
           seasonNumber: heartbreakSnap.seasonNumber,
-          kicker: `SEASON ${heartbreakSnap.seasonNumber} · 결승의 여운`,
-          title: pick(['빗속 결승, 은메달의 품격', '트로피 문턱에서 멈춘 밤', '고개 숙이지 않은 준우승'], `${seed}-rf-${heartbreakSnap.seasonNumber}`),
+          kicker: `시즌 ${heartbreakSnap.seasonNumber} · 준우승`,
+          title: pick(['빗속 결승, 은메달', '트로피 앞에서 멈춘 밤', '비에 젖은 시상대'], `${seed}-rf-${heartbreakSnap.seasonNumber}`),
           caption: opp && sc
-            ? `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승, ${josa(opp, '와/과')} 맞붙어 ${josa(sc, '으로/로')} 석패했다. 빗속에서도 끝까지 싸운 밤의 기억은 다음 도약의 불씨가 됐다.`
-            : `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승 준우승. 빗방울 속에서도 ${josa(club, '은/는')} 마지막 순간까지 품격을 잃지 않았다.`,
+            ? pen
+              ? `시즌 ${heartbreakSnap.seasonNumber} ${finalName}, ${josa(opp, '와/과')} ${josa(sc, '으로/로')} 비기고 승부차기 ${josa(pen, '으로/로')} 졌다. 비는 시상식이 끝날 때까지 그치지 않았다.`
+              : `시즌 ${heartbreakSnap.seasonNumber} ${finalName}, ${opp}에 ${josa(sc, '으로/로')} 졌다. 비는 시상식이 끝날 때까지 그치지 않았다.`
+            : `시즌 ${heartbreakSnap.seasonNumber} ${finalName}에서 졌다. ${club} 선수들은 비를 맞으며 상대가 컵을 드는 장면까지 지켜봤다.`,
           chips: [
             { label: '대회', value: isUcl ? 'UCL 결승' : heartbreakSnap.cupName, tone: 'sky' },
-            { label: '결과', value: sc ? `${sc} 준우승` : '준우승', tone: 'ember' },
-            { label: '시즌', value: `시즌 ${heartbreakSnap.seasonNumber}`, tone: 'slate' },
+            { label: '결과', value: sc ? `${sc}${pen ? ` (PK ${pen})` : ''} 준우승` : '준우승', tone: 'ember' },
+            { label: '리그', value: `${heartbreakSnap.finalLeagueRank}위`, tone: 'slate' },
           ],
         }),
       });
@@ -1048,19 +1138,28 @@ export function buildDynastyEpilogueChapters(
       individualItems.find((a) => a.variant === 'ballon_dor') ??
       individualItems.find((a) => a.variant === 'league_mvp') ??
       individualItems[0];
+    const award = awardWords(topAward);
     middle.push({
       score: 54 + individualItems.length * 4 + (topAward.variant === 'ballon_dor' ? 12 : 0),
       chapter: make('dynasty_golden_gala', {
         seasonNumber: topAward.seasonNumber,
-        kicker: `SEASON ${topAward.seasonNumber} · 골든 갈라`,
-        title: pick(['붉은 카펫 위 황금빛 수상', '개인 트로피가 빛난 시상식의 밤', '시대를 수놓은 최고의 별들'], `${seed}-gg`),
-        caption: `${topAward.recipientName ? `${josa(topAward.recipientName, '이/가')} ` : ''}${josa(topAward.title, '을/를')} 품에 안은 밤, ${josa(club, '은/는')} 3시즌 동안 모두 ${individualItems.length}개의 개인상을 휩쓸며 유럽을 매료시켰다.`,
+        kicker: `시즌 ${topAward.seasonNumber} · 시상식`,
+        title: pick(['레드카펫에 선 날', '개인상을 받은 밤', '시상식에서 불린 이름'], `${seed}-gg`),
+        caption: `${topAward.recipientName ? `${josa(topAward.recipientName, '이/가')} ` : ''}${award.told} 밤. ${
+          individualItems.length > 1
+            ? `3시즌 동안 ${josa(club, '이/가')} 가져온 개인상은 모두 ${individualItems.length}개였다.`
+            : `${josa(club, '이/가')} 3시즌 동안 받은 유일한 개인상이었다.`
+        }`,
         chips: [
-          { label: '대표 수상', value: topAward.title, tone: 'gold' },
+          { label: '대표 수상', value: award.name, tone: 'gold' },
           ...(topAward.recipientName ? [{ label: '수상자', value: topAward.recipientName, tone: 'emerald' as const }] : []),
           { label: '개인상 합계', value: `${individualItems.length}개`, tone: 'sky' },
         ],
-        scene: { trophyVariants: individualItems.slice(0, 3).map((a) => a.variant), trophyCount: individualItems.length },
+        scene: {
+          trophyVariants: individualItems.slice(0, 3).map((a) => a.variant),
+          trophyCount: individualItems.length,
+          cast: topAward.recipientName ? castOf({ name: topAward.recipientName }) : [],
+        },
       }),
     });
   }
@@ -1080,21 +1179,25 @@ export function buildDynastyEpilogueChapters(
   const trophyHall = (): DynastyEpilogueChapter => {
     const indText = individualItems.length > 0 ? `와 개인상 ${individualItems.length}개` : '';
     return make('dynasty_trophy_hall', {
-      kicker: 'EPILOGUE · 트로피 전당',
+      kicker: '에필로그 · 트로피함',
       title: pick(
         [
-          '황금빛 진열장의 3년',
-          '박물관에 놓인 시대',
-          '유리 너머로 빛나는 영광',
-          '트로피가 증명한 3시즌',
+          '진열장에 놓인 3년',
+          '박물관으로 간 트로피',
+          '트로피함에 불이 켜지면',
+          '트로피로 남은 3시즌',
         ],
         `${seed}-th`,
       ),
       caption: pick(
         [
-          `구단 박물관의 황금빛 진열장에 3년의 기록이 놓였다. 리그 ${leagueTitles}회, ${cupName} ${cupTitles}회, 챔피언스리그 ${uclTitles}회 — 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`,
-          `조명이 켜진 구단 트로피 룸에 ${club}의 황금기가 고스란히 쌓였다. 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 합계 ${totalTrophies}개의 우승컵${josa(indText, '이/가')} 시대를 증언한다.`,
-          `말보다 무거운 은빛과 황금빛 기록. ${mgr} 체제의 3년은 ${totalTrophies}개의 트로피${josa(indText, '으로/로')} 구단 역사에 영구 전시됐다.`,
+          titleSplitKnown
+            ? `구단 박물관 진열장에 3년의 기록이 놓였다. 리그 ${leagueTitles}회, ${cupName} ${cupTitles}회, 챔피언스리그 ${uclTitles}회. 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`
+            : `구단 박물관 진열장에 3년의 기록이 놓였다. 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`,
+          titleSplitKnown
+            ? `구단 트로피함에 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 모두 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`
+            : `구단 트로피함에 ${totalTrophies}개의 우승 ${josa(`트로피${indText}`, '이/가')} 나란히 놓였다.`,
+          `${josa(mgr, '와/과')} ${josa(club, '이/가')} 함께 보낸 3년은 트로피 ${josa(`${totalTrophies}개${indText}`, '으로/로')} 남았다.`,
         ],
         `${seed}-thc`,
       ),
@@ -1114,17 +1217,19 @@ export function buildDynastyEpilogueChapters(
   const wallOfFame = (): DynastyEpilogueChapter => {
     const xiCount = (input.dynastyBestXi ?? []).length;
     return make('dynasty_wall_of_fame', {
-      kicker: 'EPILOGUE · 명예의 벽',
+      kicker: '에필로그 · 명예의 벽',
       title: pick(
-        ['구장 복도에 걸린 레전드 유니폼', '영구 헌액된 황금 세대의 벽', '3시즌이 새겨진 명예의 회랑'],
+        ['구장 복도에 걸린 유니폼', '3시즌의 유니폼이 걸린 벽', '팬들이 걸음을 멈추는 벽'],
         `${seed}-wof`,
       ),
-      caption: `${club} 홈구장 명예의 벽에 3시즌의 유니폼과 기록이 나란히 걸렸다. 리그 순위 ${rankPath || bestRankText}, 우승 ${totalTrophies}회 — 팬들은 경기 날마다 이 벽 앞에서 걸음을 멈춘다.`,
+      caption: `${club} 홈구장 명예의 벽에 3시즌의 유니폼과 기록이 나란히 걸렸다. 리그 순위 ${rankPath || bestRankText}${totalTrophies > 0 ? `, 우승 ${totalTrophies}회` : ''}. 팬들은 경기 날마다 이 벽 앞에 멈춰 선다.`,
       chips: [
-        { label: '3시즌 우승', value: `${totalTrophies}개`, tone: 'gold' },
-        { label: '리그 여정', value: rankPath || bestRankText, tone: 'emerald' },
+        totalTrophies > 0
+          ? { label: '3시즌 우승', value: `${totalTrophies}개`, tone: 'gold' }
+          : { label: '최고 순위', value: bestRankText, tone: 'gold' },
+        { label: '리그 순위', value: rankPath || bestRankText, tone: 'emerald' },
         xiCount > 0
-          ? { label: '베스트 XI', value: `${xiCount}명`, tone: 'sky' }
+          ? { label: '베스트 11', value: `${xiCount}명`, tone: 'sky' }
           : { label: '3시즌 승점', value: `${pointsSum}`, tone: 'sky' },
       ],
       scene: { trophyVariants: clubVariants.slice(0, 3), trophyCount: totalTrophies },
@@ -1133,26 +1238,29 @@ export function buildDynastyEpilogueChapters(
 
   const parade = (): DynastyEpilogueChapter => {
     const feats: string[] = [];
-    if (hasLeagueThreepeat) feats.push(`${leagueName} 3연패`);
-    if (hasUclThreepeat) feats.push('챔피언스리그 3연패');
+    if (hasLeagueThreepeat) feats.push(`${leagueName} 3년 연속 우승`);
+    if (hasUclThreepeat) feats.push('챔피언스리그 3년 연속 우승');
     if (trebleCount > 0) feats.push(trebleCount > 1 ? `트레블 ${trebleCount}회` : '트레블');
-    const featText = feats.length > 0 ? feats.join('와 ').replace(/와 (?=[^와]*와 )/g, ', ') : `${totalTrophies}관왕`;
+    const featText =
+      feats.length > 0
+        ? feats.join('와 ').replace(/와 (?=[^와]*와 )/g, ', ')
+        : `3시즌 우승 ${totalTrophies}회`;
     return make('dynasty_threepeat_parade', {
-      kicker: 'EPILOGUE · 퍼레이드',
+      kicker: '에필로그 · 퍼레이드',
       title: pick(
         [
           '불꽃놀이 아래의 오픈톱 버스',
           '도시가 멈춘 밤',
-          '거리를 덮은 우승의 물결',
-          '왕조를 축복하는 카퍼레이드',
+          '거리로 나온 팬들',
+          '우승 버스가 지나간 거리',
         ],
         `${seed}-pp`,
       ),
       caption: pick(
         [
-          `3년의 마지막 밤, 오픈톱 버스가 불꽃놀이 아래 도시를 가로질렀다. ${featText}, ${josa(club, '은/는')} 모두 ${totalTrophies}개의 트로피를 싣고 팬들 앞에 섰다.`,
-          `도시 전체가 ${club}의 색으로 뒤덮였다. ${featText}의 대업을 이룬 ${josa(mgr, '와/과')} 선수단이 ${totalTrophies}개의 트로피와 함께 끝없는 환호 속을 지나갔다.`,
-          `폭죽이 밤하늘을 수놓던 마지막 행진. ${josa(featText, '으로/로')} 완성된 ${totalTrophies}개의 트로피가 오픈톱 버스 위에서 팬들과 눈을 맞췄다.`,
+          `3년의 마지막 밤, 오픈톱 버스가 불꽃놀이 아래 도시를 돌았다. ${featText}, 트로피 ${totalTrophies}개. ${josa(club, '은/는')} 3년 치 우승을 버스 한 대에 싣고 팬들 앞에 섰다.`,
+          `도시가 ${club}의 색으로 덮였다. ${featText} 기념 행진, ${josa(mgr, '와/과')} 선수단이 트로피 ${totalTrophies}개를 들고 팬들 사이를 지나갔다.`,
+          `불꽃놀이가 이어진 마지막 행진. ${featText}의 주인공들은 트로피 ${totalTrophies}개를 싣고 천천히 달렸다.`,
         ],
         `${seed}-ppc`,
       ),
@@ -1169,30 +1277,36 @@ export function buildDynastyEpilogueChapters(
 
   const monument = (): DynastyEpilogueChapter => {
     const pedestal =
-      snaps.length > 0
-        ? `받침대에는 리그 순위 ${rankPath}, 우승 트로피 ${totalTrophies}개의 3년이 새겨졌다.`
-        : `받침대에는 우승 트로피 ${totalTrophies}개의 3년이 새겨졌다.`;
+      totalTrophies > 0
+        ? snaps.length > 0
+          ? `받침대에는 리그 순위 ${rankPath}, 우승 트로피 ${totalTrophies}개가 새겨졌다.`
+          : `받침대에는 우승 트로피 ${totalTrophies}개가 새겨졌다.`
+        : snaps.length > 0
+          ? `받침대에는 세 시즌의 리그 순위 ${josa(rankPath, '이/가')} 새겨졌다.`
+          : '받침대에는 세 시즌의 날짜가 새겨졌다.';
     return make('dynasty_monument', {
-      kicker: 'EPILOGUE · 기념비',
+      kicker: '에필로그 · 기념비',
       title: pick(
         [
           '광장에 새겨진 3년',
           '경기장 앞의 기념비',
-          '청동으로 남은 왕조의 초상',
-          '영원히 기억될 이름',
+          '팬들이 사진을 찍는 자리',
+          '받침대에 새긴 이름',
         ],
         `${seed}-mn`,
       ),
       caption: pick(
         [
           `경기장 앞 광장에 ${club}의 문장과 ${mgr}의 실루엣을 새긴 기념비가 세워졌다. ${pedestal}`,
-          `세월이 흘러도 홈팬들이 발걸음을 멈출 곳. ${club} 광장 한가운데 ${mgr}의 3년을 기리는 기념비가 우뚝 섰다. ${pedestal}`,
-          `돌 위에 새긴 이름은 지워지지 않는다. ${josa(club, '을/를')} 정상으로 이끈 ${mgr}의 3년이 경기장 앞 광장에 남았다. ${pedestal}`,
+          `${club} 홈구장 앞 광장에 ${mgr}의 3년을 기리는 기념비가 섰다. 경기 날이면 팬들이 그 앞에서 사진을 찍는다. ${pedestal}`,
+          `${josa(club, '와/과')} ${mgr}, 두 이름을 나란히 새긴 돌이 경기장 앞 광장에 놓였다. ${pedestal}`,
         ],
         `${seed}-mnc`,
       ),
       chips: [
-        { label: '3시즌 우승', value: `${totalTrophies}개`, tone: 'gold' },
+        totalTrophies > 0 || snaps.length === 0
+          ? { label: '3시즌 우승', value: `${totalTrophies}개`, tone: 'gold' }
+          : { label: '3시즌 승점', value: `${pointsSum}`, tone: 'gold' },
         snaps.length > 0
           ? { label: '리그 순위', value: rankPath, tone: 'emerald' }
           : { label: '리그', value: `${leagueTitles}회`, tone: 'emerald' },
@@ -1204,81 +1318,80 @@ export function buildDynastyEpilogueChapters(
     });
   };
 
-  const nearMissSnap = snaps.find(
-    (s) =>
-      (s.finalLeagueRank === 2 && !s.isLeagueChampion) ||
-      s.uclResultLabel === '준우승' ||
-      s.cupResultLabel === '준우승',
-  );
-  const bittersweet = (asClosing: boolean): DynastyEpilogueChapter | null => {
-    if (asClosing || totalTrophies === 0) {
-      const zeroTail =
-        bestRank !== null
-          ? `리그 최고 ${bestRank}위의 기록은 이 경기장에 남았다.`
-          : '함께 버텨 낸 시간은 이 경기장에 남았다.';
-      return make('dynasty_bittersweet_sunset', {
-        kicker: 'EPILOGUE · 노을',
-        title: pick(
-          [
-            '노을 진 빈 관중석',
-            '해 질 녘의 뒷모습',
-            '트로피 너머에 남은 계절',
-            '고요한 경기장의 마지막 인사',
-          ],
-          `${seed}-bs`,
-        ),
-        caption:
-          totalTrophies === 0
-            ? pick(
-                [
-                  `해 질 녘, 텅 빈 관중석 앞에 ${josa(mgr, '이/가')} 홀로 섰다. 3시즌 동안 우승 트로피는 없었지만, ${zeroTail}`,
-                  `붉은 노을이 잔디를 덮은 마지막 저녁. 우승컵은 닿지 않았으나 ${josa(club, '와/과')} 함께한 3년, ${zeroTail}`,
-                  `빈 스탠드를 바라보며 3년을 되짚은 ${mgr}. 트로피 진열장은 비었어도, ${zeroTail}`,
-                ],
-                `${seed}-bsc0`,
-              )
-            : pick(
-                [
-                  `해 질 녘, 텅 빈 관중석 앞에 ${josa(mgr, '이/가')} 홀로 섰다. 놓친 정상들도 ${club}의 3년이었다.`,
-                  `빛났던 승리만큼 아팠던 패배도 선명하다. 노을 아래 ${josa(mgr, '은/는')} ${club}의 3년을 조용히 마무리했다.`,
-                  `마지막 휘슬 뒤 찾아온 고요. 손끝을 스친 우승까지 모두가 ${club}의 역사로 남았다.`,
-                ],
-                `${seed}-bsc1`,
-              ),
-        chips: [
-          { label: '최고 순위', value: `리그 ${bestRankText}`, tone: 'sky' },
-          { label: '준우승', value: `${runnerUps}회`, tone: 'ember' },
-          snaps.length > 0
-            ? { label: '3시즌 승점', value: `${pointsSum}`, tone: 'slate' }
-            : { label: '우승', value: `${totalTrophies}개`, tone: 'slate' },
-        ],
-      });
-    }
-    if (!nearMissSnap) return null;
-    const s = nearMissSnap;
-    const what =
-      s.uclResultLabel === '준우승'
-        ? '챔피언스리그 결승에서 멈춰 섰다'
-        : s.finalLeagueRank === 2
-          ? '리그 2위로 정상을 놓쳤다'
-          : `${s.cupName} 결승에서 고개를 숙였다`;
+  const bittersweet = (): DynastyEpilogueChapter => {
+    const zeroTail =
+      bestRank !== null
+        ? `리그 최고 성적은 ${bestRank}위였다.`
+        : '함께 버틴 3년이 남았다.';
     return make('dynasty_bittersweet_sunset', {
-      seasonNumber: s.seasonNumber,
-      kicker: `SEASON ${s.seasonNumber} · 노을`,
-      title: '해 질 녘의 뒷모습',
-      caption: `시즌 ${s.seasonNumber}, ${josa(club, '은/는')} ${what}. 텅 빈 관중석을 바라보는 ${mgr}의 등 뒤로 긴 그림자가 드리웠다.`,
+      kicker: '에필로그 · 노을',
+      title: pick(
+        [
+          '노을 진 빈 관중석',
+          '해 질 녘의 뒷모습',
+          '마지막 경기가 끝난 저녁',
+          '불이 꺼지는 경기장',
+        ],
+        `${seed}-bs`,
+      ),
+      caption:
+        totalTrophies === 0
+          ? pick(
+              [
+                `해 질 녘, 텅 빈 관중석 앞에 ${josa(mgr, '이/가')} 혼자 섰다. 3시즌 동안 우승 트로피는 없었다. ${zeroTail}`,
+                `노을이 잔디를 덮은 마지막 저녁. ${josa(club, '은/는')} 우승컵에 끝내 닿지 못했다. ${zeroTail}`,
+                `${josa(mgr, '은/는')} 빈 스탠드를 한참 바라봤다. 진열장은 비었지만 약속한 3년은 다 채웠다. ${zeroTail}`,
+              ],
+              `${seed}-bsc0`,
+            )
+          : pick(
+              [
+                `해 질 녘, 텅 빈 관중석 앞에 ${josa(mgr, '이/가')} 혼자 섰다. 들어 올린 우승컵도, 놓친 우승컵도 ${club}의 3년이었다.`,
+                `이긴 날만큼 진 날도 또렷했다. 노을 아래에서 ${josa(mgr, '은/는')} ${club}의 3년을 마무리했다.`,
+                `마지막 휘슬 뒤 경기장이 조용해졌다. ${josa(club, '은/는')} 트로피 ${totalTrophies}개로 3년을 마쳤다.`,
+              ],
+              `${seed}-bsc1`,
+            ),
       chips: [
-        { label: '리그', value: `${s.finalLeagueRank}위`, tone: 'slate' },
-        { label: '컵', value: s.cupResultLabel, tone: 'sky' },
-        { label: 'UCL', value: s.uclResultLabel, tone: 'ember' },
+        { label: '최고 순위', value: `리그 ${bestRankText}`, tone: 'sky' },
+        runnerUps > 0 || snaps.length === 0
+          ? { label: '준우승', value: `${runnerUps}회`, tone: 'ember' }
+          : { label: '리그 순위', value: rankPath, tone: 'ember' },
+        snaps.length > 0
+          ? { label: '3시즌 승점', value: `${pointsSum}`, tone: 'slate' }
+          : { label: '우승', value: `${totalTrophies}개`, tone: 'slate' },
       ],
     });
   };
 
+  /** One candidate for every title that slipped away; only one the other chapters have not told can be picked. */
+  const nearMisses = (): Candidate[] =>
+    snaps.flatMap((s) => {
+      const misses: { about: string; what: string }[] = [
+        ...(s.uclResultLabel === '준우승' ? [{ about: 'ucl', what: '챔피언스리그 결승에서 졌다' }] : []),
+        ...(s.finalLeagueRank === 2 && !s.isLeagueChampion ? [{ about: 'league', what: '리그를 2위로 마쳤다' }] : []),
+        ...(s.cupResultLabel === '준우승' ? [{ about: 'cup', what: `${s.cupName} 결승에서 졌다` }] : []),
+      ];
+      return misses.map(({ about, what }) => ({
+        about: [`s${s.seasonNumber}:${about}`],
+        score: 40 + runnerUps * 2,
+        chapter: make('dynasty_bittersweet_sunset', {
+          seasonNumber: s.seasonNumber,
+          kicker: `시즌 ${s.seasonNumber} · 놓친 우승`,
+          title: '해 질 녘의 뒷모습',
+          caption: `시즌 ${s.seasonNumber}, ${josa(club, '은/는')} ${what}. 빈 관중석 앞에 선 ${mgr}의 그림자가 길었다.`,
+          chips: [
+            { label: '리그', value: `${s.finalLeagueRank}위`, tone: 'slate' as const },
+            { label: '컵', value: s.cupResultLabel, tone: 'sky' as const },
+            { label: 'UCL', value: s.uclResultLabel, tone: 'ember' as const },
+          ],
+        }),
+      }));
+    });
+
   // ── Old / incomplete archive: safe short epilogue ──
   if (snaps.length === 0) {
-    const mid = totalTrophies > 0 ? trophyHall() : bittersweet(true);
-    return [genesis, ...(mid ? [mid] : []), monument()];
+    return [genesis, totalTrophies > 0 ? trophyHall() : bittersweet(), monument()];
   }
 
   const isLegendary =
@@ -1292,14 +1405,12 @@ export function buildDynastyEpilogueChapters(
   } else if (totalTrophies >= 1) {
     closing.push(stableHash(seed) % 2 === 0 ? monument() : wallOfFame());
   } else {
-    const bs = bittersweet(true);
-    if (bs) closing.push(bs);
+    closing.push(bittersweet());
   }
 
   // A near-miss sunset chapter can also appear mid-story for modest dynasties
   if (totalTrophies > 0 && totalTrophies <= 2) {
-    const bs = bittersweet(false);
-    if (bs) middle.push({ score: 40 + runnerUps * 2, chapter: bs });
+    middle.push(...nearMisses());
   }
 
   const usedScenes = new Set<DynastyEpilogueSceneId>([
@@ -1317,20 +1428,25 @@ export function buildDynastyEpilogueChapters(
       score: c.score + (stableHash(`${seed}-${c.chapter.sceneId}`) % 100) / 50,
     }));
   const chosen: DynastyEpilogueChapter[] = [];
+  const told = new Set<string>();
   const seasonUse = new Map<number, number>();
+  // The best title goes in first, so a near miss with a higher score cannot push every trophy out of the story
+  let titleDue = pool.some((c) => c.won);
   while (chosen.length < middleSlots && pool.length > 0) {
     let bi = 0;
     let bs = -Infinity;
     pool.forEach((c, i) => {
       const used = c.chapter.seasonNumber ? seasonUse.get(c.chapter.seasonNumber) ?? 0 : 0;
-      const eff = c.score - used * 10;
+      const eff = c.score - used * 10 + (titleDue && c.won ? 1000 : 0);
       if (eff > bs) {
         bs = eff;
         bi = i;
       }
     });
     const [taken] = pool.splice(bi, 1);
-    if (usedScenes.has(taken.chapter.sceneId)) continue;
+    if (usedScenes.has(taken.chapter.sceneId) || taken.about?.some((k) => told.has(k))) continue;
+    titleDue = false;
+    taken.about?.forEach((k) => told.add(k));
     usedScenes.add(taken.chapter.sceneId);
     chosen.push(taken.chapter);
     if (taken.chapter.seasonNumber) {
@@ -1353,7 +1469,7 @@ export function buildDynastyEpilogueChapters(
       () => (totalTrophies > 0 ? trophyHall() : null),
       () => wallOfFame(),
       () => monument(),
-      () => bittersweet(true),
+      () => bittersweet(),
     ];
     for (const f of fillers) {
       if (chapters.length >= 4) break;

@@ -63,6 +63,13 @@ function renderInline(raw: string): ReactNode[] {
   });
 }
 
+/** A note about the project's own checks (or one with nothing left once file names are out) says nothing to a player. */
+const CHECK_ONLY_LABEL = /^\*\*[^*]*(?:자체 점검|테스트)[^*]*\*\*/;
+function isPlayerFacingNote(raw: string): boolean {
+  const text = cleanPatchNoteText(raw);
+  return /[0-9A-Za-z가-힣]/.test(text) && !CHECK_ONLY_LABEL.test(text);
+}
+
 export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
   useBodyScrollLock(true);
   useModalEscape(onClose);
@@ -120,18 +127,22 @@ export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
       </p>
 
       <div className="mt-3 space-y-3">
-        {entry.sections.map((sec) => (
-          <div key={sec.category} className="border-l border-line-strong pl-3">
-            <div className="text-[11px] font-extrabold text-slate-200">
-              {renderInline(sec.category)}
+        {entry.sections.map((sec) => {
+          const items = sec.items.filter(isPlayerFacingNote);
+          if (items.length === 0) return null;
+          return (
+            <div key={sec.category} className="border-l border-line-strong pl-3">
+              <div className="text-[11px] font-extrabold text-slate-200">
+                {renderInline(sec.category)}
+              </div>
+              <ul className="mt-1 space-y-1 text-xs text-slate-400 leading-relaxed list-disc pl-4 marker:text-slate-600">
+                {items.map((item) => (
+                  <li key={item}>{renderInline(item)}</li>
+                ))}
+              </ul>
             </div>
-            <ul className="mt-1 space-y-1 text-xs text-slate-400 leading-relaxed list-disc pl-4 marker:text-slate-600">
-              {sec.items.map((item) => (
-                <li key={item}>{renderInline(item)}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </article>
   );

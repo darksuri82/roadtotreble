@@ -666,7 +666,7 @@ describe('v12.51 release', () => {
     // the guide tells about the red card, the walk-off, the line on the ball and the cross runs
     expect(systemGuideSrc).toContain('레드카드');
     expect(systemGuideSrc).toContain('터치라인 밖으로 걸어 나가');
-    expect(systemGuideSrc).toContain('수비 라인이 공 뒤로 올라섬');
+    expect(systemGuideSrc).toContain('수비 라인을 함께 올리고');
     expect(systemGuideSrc).toContain('니어포스트·파포스트·페널티 스폿');
   });
 });

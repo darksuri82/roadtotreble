@@ -1,6 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 let activeLockCount = 0;
+// Windows on screen now. Kept apart from the lock count: the reset on a phase change clears that one while a
+// window that opened with the new screen is still up.
+let openWindowCount = 0;
+const windowListeners = new Set<() => void>();
+const countWindow = (delta: 1 | -1) => {
+  openWindowCount += delta;
+  windowListeners.forEach((notify) => notify());
+};
 let savedScrollY = 0;
 let prevStyles: {
   bodyPosition: string;
@@ -134,10 +142,24 @@ export function useBodyScrollLock(locked = true): void {
   useEffect(() => {
     if (!locked) return;
     acquireBodyScrollLock();
+    countWindow(1);
     return () => {
+      countWindow(-1);
       releaseBodyScrollLock();
     };
   }, [locked]);
+}
+
+const subscribeWindows = (onChange: () => void) => {
+  windowListeners.add(onChange);
+  return () => {
+    windowListeners.delete(onChange);
+  };
+};
+
+/** v12.91.0 whether a window that holds the page still is open (every modal takes the lock above). */
+export function useIsModalOpen(): boolean {
+  return useSyncExternalStore(subscribeWindows, () => openWindowCount > 0, () => false);
 }
 
 /** Declarative scroll lock helper for inline conditional modals. */

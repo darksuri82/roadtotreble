@@ -80,13 +80,13 @@ export const UCL_KNOCKOUT_ORDER: UclKnockoutStage[] = [
 ];
 
 export const UCL_STAGE_LABELS: Record<UclPhaseStage, string> = {
-  special_transfer: '챔스 특별 이적시장',
-  league_phase: '스위스 리그 페이즈',
+  special_transfer: 'UCL 특별 이적시장',
+  league_phase: '리그 페이즈',
   playoff: '16강 플레이오프',
-  r16: '16강 토너먼트',
-  qf: '8강 토너먼트',
-  sf: '준결승',
-  final: '결승전',
+  r16: '16강',
+  qf: '8강',
+  sf: '4강',
+  final: '결승',
   completed: '대회 종료',
 };
 
@@ -1058,6 +1058,7 @@ export function getUserKnockoutFixtureInfo(
         round: 16,
         homeTeamId: tie.teamAId,
         awayTeamId: tie.teamBId,
+        neutralVenue: true,
         played: false,
       },
       isDecider: true,
@@ -1255,6 +1256,7 @@ export function advanceUclKnockoutLeg(params: {
     if (preResolved) {
       const res: MatchResult = {
         ...preResolved,
+        ...(isFinal ? { neutralVenue: true } : {}),
         competition: 'ucl',
         competitionLabel,
       };
@@ -1303,6 +1305,7 @@ export function advanceUclKnockoutLeg(params: {
       if (involvesUser && precomputedUserResult) {
         res = {
           ...precomputedUserResult,
+          neutralVenue: true,
           competition: 'ucl',
           competitionLabel,
         };
@@ -1324,6 +1327,7 @@ export function advanceUclKnockoutLeg(params: {
             round: 16,
             homeTeamId: tie.teamAId,
             awayTeamId: tie.teamBId,
+            neutralVenue: true,
             played: false,
           },
           homeClub,
@@ -1856,7 +1860,7 @@ export function getUserUclResultLabel(
   if (ucl.userEliminatedAt === 'r16') return '16강';
   if (ucl.userEliminatedAt === 'playoff') return '16강 플레이오프';
   if (ucl.userEliminatedAt === 'league_phase') return '리그 페이즈 탈락';
-  return ucl.completed ? '참가' : '진행 중';
+  return ucl.completed ? '탈락' : '진행 중';
 }
 
 export function didUserWinUcl(

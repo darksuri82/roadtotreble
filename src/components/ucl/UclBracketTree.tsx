@@ -117,12 +117,12 @@ function TieCard({
   fullWidth?: boolean;
   onSelectTie?: (tie: UclKnockoutTie) => void;
 }) {
-  const widthCls = fullWidth ? 'w-full' : 'w-[186px] sm:w-[206px]';
+  const widthCls = fullWidth ? 'w-full' : 'w-[186px] sm:w-[206px] xl:w-[232px]';
 
   if (!tie) {
     return (
       <div
-        className={`flex h-[58px] ${widthCls} items-center justify-center rounded-lg border border-dashed border-line px-2.5 text-[10px] sm:text-[11px] font-medium text-slate-600`}
+        className={`flex h-[58px] ${widthCls} items-center justify-center rounded-lg border border-dashed border-line px-2.5 text-[11px] font-medium text-slate-600`}
       >
         {placeholderLabel}
       </div>
@@ -158,21 +158,18 @@ function TieCard({
       : tie.aggTeamB + overlay.liveGoalsB
     : tie.aggTeamB;
 
-  const badge = isLive
-    ? null
-    : overlay?.penaltyScoreA !== undefined && overlay?.penaltyScoreB !== undefined
-      ? `PK ${overlay.penaltyScoreA}-${overlay.penaltyScoreB}`
-      : tie.decidedBy === 'penalties' &&
-          tie.penaltyScoreA !== undefined &&
-          tie.penaltyScoreB !== undefined
-        ? `PK ${tie.penaltyScoreA}-${tie.penaltyScoreB}`
-        : tie.decidedBy === 'away_goals'
-          ? '원정골'
-          : tie.decidedBy === 'et'
-            ? 'AET'
-            : tie.leg1 && !tie.leg2 && tie.stage !== 'final'
-              ? '1차전'
-              : null;
+  // How the tie was settled stands on the team lines, never on top of a score:
+  // "PK n" on both, "연장" / "원정골" on the winner's
+  const penA = overlay?.penaltyScoreA ?? (tie.decidedBy === 'penalties' ? tie.penaltyScoreA : undefined);
+  const penB = overlay?.penaltyScoreB ?? (tie.decidedBy === 'penalties' ? tie.penaltyScoreB : undefined);
+  const settledTag =
+    tie.decidedBy === 'away_goals' ? '원정골' : tie.decidedBy === 'et' ? '연장' : null;
+  const rowTag = (side: 'A' | 'B', won: boolean): string | null => {
+    if (isLive) return null;
+    if (penA !== undefined && penB !== undefined) return `PK ${side === 'A' ? penA : penB}`;
+    return won ? settledTag : null;
+  };
+  const onlyFirstLeg = Boolean(!isLive && tie.leg1 && !tie.leg2 && tie.stage !== 'final');
 
   const renderRow = (
     club: Club | undefined,
@@ -184,13 +181,14 @@ function TieCard({
     agg: number,
   ) => {
     const lost = Boolean(settledWinnerId && !won);
+    const tag = rowTag(side, won);
     return (
       <div
-        className={`flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] transition-opacity ${
+        className={`flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] ${
           won
             ? 'bg-slate-400/7 font-extrabold text-white'
             : lost
-              ? 'opacity-45 text-slate-500'
+              ? 'text-slate-400'
               : 'text-slate-300'
         }`}
       >
@@ -206,7 +204,7 @@ function TieCard({
             <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-600" />
           )}
           <span
-            className={`truncate ${
+            className={`min-w-0 break-keep leading-[1.1] ${
               isMe
                 ? 'font-extrabold text-emerald-300'
                 : participant
@@ -214,28 +212,29 @@ function TieCard({
                   : won
                     ? 'font-extrabold text-white'
                     : lost
-                      ? 'text-slate-500'
+                      ? 'text-slate-400'
                       : 'text-slate-300'
             }`}
           >
             {club?.name ?? teamId}
           </span>
           {isMe ? (
-            <span className="shrink-0 rounded border border-emerald-500/45 bg-emerald-500/15 px-1 py-px text-[8px] font-bold leading-none text-emerald-300">
-              MY
+            <span className="shrink-0 rounded border border-emerald-500/45 bg-emerald-500/15 px-1 py-px text-[11px] font-bold leading-none text-emerald-300 whitespace-nowrap">
+              내 팀
             </span>
           ) : participant ? (
-            <span className="shrink-0 rounded border border-sky-400/35 bg-sky-500/15 px-1 py-px text-[8px] font-bold leading-none text-sky-200">
+            <span className="shrink-0 rounded border border-sky-400/35 bg-sky-500/15 px-1 py-px text-[11px] font-bold leading-none text-sky-200">
               {Array.from(participant.nickname.trim()).slice(0, 3).join('')}
             </span>
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
-          {tie.stage !== 'final' && (tie.leg1 || overlay) && (
-            <span className="text-[9px] sm:text-[10px] font-semibold text-slate-400">
-              ({formatLegScores(tie, side, overlay)})
-            </span>
-          )}
+          <span className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[11px] leading-none font-semibold text-slate-400">
+            {tie.stage !== 'final' && (tie.leg1 || overlay) && (
+              <span>{onlyFirstLeg ? '1차전' : `(${formatLegScores(tie, side, overlay)})`}</span>
+            )}
+            {tag && <span className="font-bold text-sky-300">{tag}</span>}
+          </span>
           <span
             className={`min-w-[20px] sm:min-w-[22px] rounded px-1 py-0.5 text-center text-[11px] sm:text-xs font-black border ${
               isLive
@@ -244,7 +243,9 @@ function TieCard({
                   ? tie.stage === 'final'
                     ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
                     : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                  : 'border-line bg-canvas text-slate-300'
+                  : lost
+                    ? 'border-line bg-canvas text-slate-400'
+                    : 'border-line bg-canvas text-slate-300'
             }`}
           >
             {hasPlayed ? agg : '-'}
@@ -257,7 +258,7 @@ function TieCard({
   const inner = (
     <>
       {isLive && (
-        <div className="flex items-center justify-between gap-1 border-b border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-rose-200">
+        <div className="flex items-center justify-between gap-1 border-b border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-rose-200">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
             LIVE {overlay?.clockLabel}
@@ -265,13 +266,13 @@ function TieCard({
           {isFriendH2H && (
             <span className="inline-flex items-center gap-0.5 text-amber-300">
               <Swords className="h-2.5 w-2.5" />
-              H2H
+              맞대결
             </span>
           )}
         </div>
       )}
       {!isLive && isFriendH2H && (
-        <div className="flex items-center justify-end border-b border-amber-500/20 bg-amber-500/8 px-2 py-px text-[9px] font-bold text-amber-300">
+        <div className="flex items-center justify-end border-b border-amber-500/20 bg-amber-500/8 px-2 py-px text-[11px] font-bold text-amber-300">
           <span className="inline-flex items-center gap-0.5">
             <Swords className="h-2.5 w-2.5" />
             친구 맞대결
@@ -281,13 +282,7 @@ function TieCard({
 
       {renderRow(clubA, tie.teamAId, 'A', aIsMe, pA, aWon, displayAggA)}
 
-      <div className="relative h-px bg-slate-400/14">
-        {badge && (
-          <span className="absolute right-2 -top-2 rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-sky-300 ring-1 ring-line-strong">
-            {badge}
-          </span>
-        )}
-      </div>
+      <div className="h-px bg-slate-400/14" />
 
       {renderRow(clubB, tie.teamBId, 'B', bIsMe, pB, bWon, displayAggB)}
     </>
@@ -299,7 +294,7 @@ function TieCard({
       : involvesMe
         ? 'border-emerald-500/45 bg-raised'
         : involvesAnyHuman
-          ? 'border-sky-400/45 bg-[#0e1a2d]'
+          ? 'border-sky-400/45 bg-raised'
           : 'border-line bg-raised'
   } ${clickable ? 'hover:border-sky-400/70 hover:bg-hover cursor-pointer' : ''}`;
 
@@ -308,7 +303,7 @@ function TieCard({
       <button
         type="button"
         onClick={() => onSelectTie(tie)}
-        title="클릭하여 경기 상세 리포트 보기"
+        title="경기 상세 보기"
         className={cls}
       >
         {inner}
@@ -440,7 +435,7 @@ export function UclBracketTree({
           {title}
         </span>
         {isCurrent && (
-          <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-[9px] text-sky-200">
+          <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
             {anyLive && <Radio className="h-2.5 w-2.5 text-rose-400 animate-pulse" />}
             {stageId === 'final' ? '진행 중' : `${ucl.knockoutLeg}차전`}
           </span>
@@ -486,7 +481,7 @@ export function UclBracketTree({
                     setMobileViewMode('round');
                     setMobileStageChoice(st.id);
                   }}
-                  className={`relative -mb-px min-h-8 whitespace-nowrap border-b-2 px-1 py-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+                  className={`relative -mb-px min-h-9 whitespace-nowrap border-b-2 px-1 py-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                     active
                       ? 'border-sky-400 text-sky-100'
                       : isCurrent
@@ -509,13 +504,13 @@ export function UclBracketTree({
             onClick={() =>
               setMobileViewMode((m) => (m === 'round' ? 'tree' : 'round'))
             }
-            className={`shrink-0 min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+            className={`shrink-0 min-h-9 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
               mobileViewMode === 'tree'
                 ? 'border-amber-400/50 bg-amber-500/12 text-amber-200'
                 : 'border-line-strong text-slate-300'
             }`}
           >
-            {mobileViewMode === 'tree' ? '라운드별' : '전체 트리'}
+            {mobileViewMode === 'tree' ? '라운드별' : '전체 대진'}
           </button>
         </div>
 
@@ -533,12 +528,12 @@ export function UclBracketTree({
                 {ucl.stage === activeMobileStage && (
                   <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
                     {activeMobileStage === 'final'
-                      ? '결승 진행'
+                      ? '진행 중'
                       : `${ucl.knockoutLeg}차전`}
                   </span>
                 )}
               </div>
-              <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-500">
+              <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-500">
                 {activeMobileStage === 'final' ? '중립 구장 단판' : '2경기 합산'}
               </span>
             </div>
@@ -590,7 +585,7 @@ export function UclBracketTree({
           <div
             className={`rounded-lg border p-3.5 ${
               ucl.stage === 'playoff'
-                ? 'border-sky-400/45 bg-[#0c162b]'
+                ? 'border-sky-400/45 bg-ucl'
                 : 'border-line bg-panel'
             }`}
           >
@@ -606,7 +601,7 @@ export function UclBracketTree({
                   </span>
                 )}
               </div>
-              <span className="whitespace-nowrap text-[10px] text-slate-500">
+              <span className="whitespace-nowrap text-[11px] text-slate-500">
                 2경기 합산
               </span>
             </div>
@@ -614,7 +609,7 @@ export function UclBracketTree({
               {Array.from({ length: 8 }, (_, idx) => {
                 const tie = playoffTies[idx];
                 return (
-                  <div key={`po-${idx}`} className="flex justify-center">
+                  <div key={`po-${idx}`} className="flex min-w-0 justify-center">
                     <TieCard
                       tie={tie}
                       clubsById={clubsById}
@@ -622,6 +617,7 @@ export function UclBracketTree({
                       myClubId={myClubId}
                       participantByClub={participantByClub}
                       overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
+                      fullWidth
                       onSelectTie={onSelectTie}
                     />
                   </div>
@@ -636,16 +632,16 @@ export function UclBracketTree({
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h4 className="hud-title hud-title--gold text-xs">
-                UEFA 챔피언스리그 토너먼트 대진표 (16강 → 결승)
+                대진표
               </h4>
               {anyLive && (
-                <span className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-px text-[10px] font-bold text-rose-200">
+                <span className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-px text-[11px] font-bold text-rose-200">
                   <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
                   LIVE
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[11px] text-slate-500">
               2경기 합산 · 결승 단판
             </span>
           </div>
@@ -654,13 +650,13 @@ export function UclBracketTree({
             <div className="inline-flex min-w-[1060px] flex-col">
               {/* Column Headers */}
               <div className="mb-3 flex items-center border-b border-line pb-2 text-center text-[11px] font-bold">
-                <div className="w-[206px]">{stageHeader('r16', '16강')}</div>
+                <div className="w-[206px] xl:w-[232px]">{stageHeader('r16', '16강')}</div>
                 <div className="w-[30px]" />
-                <div className="w-[206px]">{stageHeader('qf', '8강')}</div>
+                <div className="w-[206px] xl:w-[232px]">{stageHeader('qf', '8강')}</div>
                 <div className="w-[30px]" />
-                <div className="w-[206px]">{stageHeader('sf', '4강')}</div>
+                <div className="w-[206px] xl:w-[232px]">{stageHeader('sf', '4강')}</div>
                 <div className="w-[30px]" />
-                <div className="w-[206px]">{stageHeader('final', '결승전')}</div>
+                <div className="w-[206px] xl:w-[232px]">{stageHeader('final', '결승')}</div>
                 <div className="w-[24px]" />
                 <div className="w-[144px] text-amber-300/80">우승</div>
               </div>
@@ -668,7 +664,7 @@ export function UclBracketTree({
               {/* Tree Grid */}
               <div className="flex items-center" style={{ height: TOTAL_H }}>
                 {/* R16 (8 ties) */}
-                <div className="flex h-full w-[206px] flex-col justify-around">
+                <div className="flex h-full w-[206px] xl:w-[232px] flex-col justify-around">
                   {Array.from({ length: 8 }, (_, idx) => {
                     const tie = r16Ties[idx];
                     return (
@@ -694,7 +690,7 @@ export function UclBracketTree({
                 <BracketConnectorSvg fromCount={8} active={ucl.stage === 'r16'} />
 
                 {/* QF (4 ties) */}
-                <div className="flex h-full w-[206px] flex-col justify-around">
+                <div className="flex h-full w-[206px] xl:w-[232px] flex-col justify-around">
                   {Array.from({ length: 4 }, (_, idx) => {
                     const tie = qfTies[idx];
                     return (
@@ -720,7 +716,7 @@ export function UclBracketTree({
                 <BracketConnectorSvg fromCount={4} active={ucl.stage === 'qf'} />
 
                 {/* SF (2 ties) */}
-                <div className="flex h-full w-[206px] flex-col justify-around">
+                <div className="flex h-full w-[206px] xl:w-[232px] flex-col justify-around">
                   {Array.from({ length: 2 }, (_, idx) => {
                     const tie = sfTies[idx];
                     return (
@@ -746,11 +742,11 @@ export function UclBracketTree({
                 <BracketConnectorSvg fromCount={2} active={ucl.stage === 'sf'} />
 
                 {/* FINAL (1 tie) */}
-                <div className="flex h-full w-[206px] items-center justify-center">
+                <div className="flex h-full w-[206px] xl:w-[232px] items-center justify-center">
                   <TieCard
                     tie={finalTie}
                     clubsById={clubsById}
-                    placeholderLabel="UCL 결승전 (단판)"
+                    placeholderLabel="결승"
                     myClubId={myClubId}
                     participantByClub={participantByClub}
                     overlay={finalTie ? liveTieOverlays?.[finalTie.id] : undefined}

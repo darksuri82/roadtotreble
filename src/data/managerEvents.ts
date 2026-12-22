@@ -30,6 +30,7 @@ import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
 import { josa } from '../utils/josa';
 import type { JosaPair } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
+import { playerFamilyName } from '../utils/playerShortName';
 
 export const ALL_MANAGER_EVENTS: ManagerEventTemplate[] = [
   ...PRESS_CONFERENCE_EVENTS,
@@ -86,6 +87,8 @@ export function interpolateEventText(
     rank: String(vars.rank),
     streak: String(Math.max(2, vars.streak)),
     playerName: vars.playerName ?? '핵심 선수',
+    // how a manager calls him across the pitch: the family name alone
+    playerCallName: vars.playerName ? playerFamilyName(vars.playerName) : '너',
     positionGroup: vars.positionGroup ?? '선수단',
   };
   // v12.88 "{managerName} 감독" with the default name "신임 감독" is not doubled
@@ -124,6 +127,12 @@ export interface ManagerEventSelectionInput {
   matchesSinceLastCommercialEvent?: number;
   dynastyUsedCommercialIds?: string[];
   matchesPlayed?: number;
+  /** v12.91 leaves out questions the last match or the next one does not bear out (rng draws stay the same) */
+  isAllowed?: (template: ManagerEventTemplate) => boolean;
+  /** v12.91 which wording of the chosen event fits (no rng draw) */
+  pickVariantId?: (template: ManagerEventTemplate, target: Player | undefined) => string | undefined;
+  /** v12.91 the match ahead, named under scenes that take place before it */
+  nextMatchLabel?: string;
   rng?: () => number;
 }
 
@@ -143,16 +152,16 @@ function getContextBadge(tpl: ManagerEventTemplate): string {
   }
   const scopeLabel =
     tpl.targetScope === 'player'
-      ? '개인 타겟'
+      ? '선수 개인'
       : tpl.targetScope === 'position_group'
         ? POSITION_GROUP_LABELS[tpl.positionGroup ?? 'FW']
         : '팀 전체';
-  const catLabel = tpl.category === 'press_conference' ? '기자회견' : '라커룸 연설';
+  const catLabel = tpl.category === 'press_conference' ? '기자회견' : '라커룸';
   return `${catLabel} · ${scopeLabel}`;
 }
 
 /**
- * Automatically selects the most atmospheric pixel-art scene among 14 press/locker + 8 commercial environments
+ * Automatically selects the most atmospheric pixel-art scene for an event
  * based on event category, explicit override, target scope, trigger context, speaker label, and competition.
  */
 export function resolveManagerEventSceneId(params: {
@@ -169,19 +178,23 @@ export function resolveManagerEventSceneId(params: {
   const id = template.id;
 
   // Explicit atmospheric scene keywords shared across press & locker events
-  if (sp.includes('우중') || id.includes('rainy')) {
+  if (sp.includes('빗속') || id.includes('rainy')) {
     return 'press_rainy_pitch';
   }
   if (sp.includes('버스') || id.includes('bus')) {
     return 'team_bus_away';
   }
-  if (sp.includes('비디오') || id.includes('video_room')) {
+  if (sp.includes('영상 분석실') || id.includes('video_room')) {
     return 'video_analysis_room';
   }
-  if (sp.includes('메디컬') || sp.includes('회복실') || id.includes('medical')) {
+  if (sp.includes('메디컬') || sp.includes('의무실') || id.includes('medical')) {
     return 'medical_rehab_room';
   }
-  if (sp.includes('보드진') || sp.includes('라운지') || id.includes('boardroom')) {
+  // the way back from an away match: a plane after a European trip, the bus after any other
+  if (id.includes('midseason_team_dinner')) {
+    return lastMatch && lastMatch.competition !== 'ucl' ? 'team_bus_away' : 'team_charter_lounge';
+  }
+  if (sp.includes('이사회') || sp.includes('라운지') || id.includes('boardroom')) {
     return 'club_boardroom';
   }
 
@@ -201,12 +214,6 @@ export function resolveManagerEventSceneId(params: {
     ) {
       return 'press_hostile_away';
     }
-    if (
-      tr === 'transfer_rumor' &&
-      (sp.includes('이적') || sp.includes('구단') || id.includes('market') || id.includes('contract'))
-    ) {
-      return 'club_boardroom';
-    }
     if (tr === 'unbeaten_run' || id.includes('trophy_corridor')) {
       return 'club_trophy_corridor';
     }
@@ -222,18 +229,20 @@ export function resolveManagerEventSceneId(params: {
     ) {
       return 'press_night_flash';
     }
+    // where the interview takes place comes from who is speaking, before what the next match is
+    if (sp.includes('경기 후') || sp.includes('믹스트존')) {
+      return 'press_mixed_zone';
+    }
     if (
       tr === 'cup_or_ucl' ||
       tr === 'big_match' ||
       tr === 'title_race' ||
       tr === 'player_big_game_ace' ||
-      isCupOrUclNext ||
-      lastMatch?.competition === 'ucl'
+      (isCupOrUclNext && sp.includes('사전 기자회견'))
     ) {
       return 'press_ucl_night';
     }
     if (
-      sp.includes('경기 후') ||
       sp.includes('방송사') ||
       tr === 'big_win' ||
       tr === 'comeback_win' ||
@@ -386,7 +395,7 @@ export function buildManagerEventMatchContext(params: {
     (lastMatch.competition === 'cup'
       ? '자국 컵'
       : lastMatch.competition === 'ucl'
-        ? `UCL ${lastMatch.round}R`
+        ? lastMatch.round > 8 ? 'UCL 토너먼트' : `UCL ${lastMatch.round}R`
         : `리그 ${lastMatch.round}R`);
 
   const allEvents = getAllMatchEvents(lastMatch);
@@ -482,10 +491,45 @@ export function buildManagerEventMatchContext(params: {
  * Picks a context-aware, non-repeating manager event when cooldown allows.
  * Guarantees no event template repeats within the same season.
  */
-/** A template about a young player only fits a target whose known age is under its cap. */
-function fitsTemplateTargetAge(template: ManagerEventTemplate, player: Player | undefined): boolean {
-  if (template.targetMaxAge === undefined) return true;
-  return typeof player?.age === 'number' && player.age <= template.targetMaxAge;
+/** A text about a young player, or about a role on the pitch, only fits a target of that age or position. */
+export function fitsManagerEventTarget(
+  template: Pick<ManagerEventTemplate, 'targetMaxAge' | 'targetPositions'>,
+  player: Player | undefined,
+): boolean {
+  if (
+    template.targetMaxAge !== undefined &&
+    !(typeof player?.age === 'number' && player.age <= template.targetMaxAge)
+  ) {
+    return false;
+  }
+  return !template.targetPositions || !player || template.targetPositions.includes(player.position);
+}
+
+/** The template in the wording that was chosen for this moment. An unknown id falls back to the default text. */
+export function applyManagerEventVariant(
+  template: ManagerEventTemplate,
+  variantId: string | undefined,
+): ManagerEventTemplate {
+  const variant = variantId ? template.variants?.find((v) => v.id === variantId) : undefined;
+  if (!variant) return template;
+  return {
+    ...template,
+    title: variant.title ?? template.title,
+    prompt: variant.prompt ?? template.prompt,
+    choices: template.choices.map((c) => {
+      const over = variant.choices?.[c.id];
+      if (!over) return c;
+      return {
+        ...c,
+        label: over.label ?? c.label,
+        quote: over.quote ?? c.quote,
+        successEffect: { ...c.successEffect, reactionText: over.reactionText ?? c.successEffect.reactionText },
+        ...(c.failEffect
+          ? { failEffect: { ...c.failEffect, reactionText: over.failReactionText ?? c.failEffect.reactionText } }
+          : {}),
+      };
+    }) as ManagerEventTemplate['choices'],
+  };
 }
 
 export function pickNextManagerEvent(
@@ -515,6 +559,9 @@ export function pickNextManagerEvent(
     matchesSinceLastCommercialEvent = 99,
     dynastyUsedCommercialIds = [],
     matchesPlayed = 10,
+    isAllowed,
+    pickVariantId,
+    nextMatchLabel,
     rng = Math.random,
   } = input;
 
@@ -530,7 +577,7 @@ export function pickNextManagerEvent(
   if (since < 2) return null;
 
   const usedSet = new Set(eventsState.usedEventIds);
-  const available = ALL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id));
+  const available = ALL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id) && (isAllowed?.(e) ?? true));
   if (available.length === 0) return null;
 
   // Detect active contextual triggers + best matching player for player-scoped triggers
@@ -771,7 +818,7 @@ export function pickNextManagerEvent(
     const sortedTriggers = [...triggerCandidates].sort((a, b) => b.priority - a.priority);
     for (const tc of sortedTriggers) {
       const matching = available.filter(
-        (e) => e.trigger === tc.trigger && fitsTemplateTargetAge(e, tc.player),
+        (e) => e.trigger === tc.trigger && fitsManagerEventTarget(e, tc.player),
       );
       if (matching.length > 0) {
         chosenTemplate = matching[Math.floor(rng() * matching.length)];
@@ -794,11 +841,70 @@ export function pickNextManagerEvent(
   // Ensure a concrete target player for player-scoped templates
   if (chosenTemplate.targetScope === 'player' && !targetPlayer) {
     const healthySquad = squad.filter((p) => !isPlayerUnavailable(conditionMap[p.id]));
-    const pickPool = healthySquad.length > 0 ? healthySquad : squad;
+    const template = chosenTemplate;
+    const fitting = healthySquad.filter((p) => fitsManagerEventTarget(template, p));
+    const pickPool = fitting.length > 0 ? fitting : healthySquad.length > 0 ? healthySquad : squad;
     // Prefer top OVR stars or starters
     const weighted = [...pickPool].sort((a, b) => b.ovr - a.ovr).slice(0, 8);
     targetPlayer = weighted[Math.floor(rng() * weighted.length)] ?? pickPool[0];
   }
+
+  return assembleManagerEvent({
+    template: chosenTemplate,
+    variantId: pickVariantId?.(chosenTemplate, targetPlayer),
+    nextMatchLabel,
+    targetPlayer,
+    streak: streakVal,
+    starters,
+    bench,
+    conditionMap,
+    teamName,
+    managerName,
+    nextOpponentName,
+    userRank,
+    isCupOrUclNext,
+    lastMatch,
+    lastMatchOpponentName,
+    lastMatchWasUserHome,
+  });
+}
+
+/** Fills a template for one moment of the season: names, tuned risk, scene and match card. */
+export function assembleManagerEvent(input: {
+  template: ManagerEventTemplate;
+  variantId?: string;
+  nextMatchLabel?: string;
+  targetPlayer?: Player;
+  streak: number;
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  conditionMap: PlayerConditionMap;
+  teamName: string;
+  managerName: string;
+  nextOpponentName?: string;
+  userRank: number;
+  isCupOrUclNext?: boolean;
+  lastMatch?: MatchResult | null;
+  lastMatchOpponentName?: string;
+  lastMatchWasUserHome?: boolean;
+}): ActiveManagerEvent {
+  const chosenTemplate = applyManagerEventVariant(input.template, input.variantId);
+  const {
+    targetPlayer,
+    streak: streakVal,
+    starters,
+    bench,
+    conditionMap,
+    teamName,
+    managerName,
+    nextOpponentName,
+    userRank,
+    isCupOrUclNext = false,
+    lastMatch = null,
+    lastMatchOpponentName,
+    lastMatchWasUserHome = true,
+  } = input;
+  const squad = getAllSquadPlayers(starters, bench);
 
   const vars: ManagerEventContextVars = {
     teamName,
@@ -888,6 +994,7 @@ export function pickNextManagerEvent(
     targetPlayerOvr: targetPlayer?.ovr,
     targetPlayerPosition: targetPlayer?.position,
     targetPlayerMainPosition: targetPlayer?.mainPositions[0],
+    targetPlayerAge: targetPlayer?.age,
     targetPlayerMorale: targetCond?.morale ?? 0,
     targetPlayerInjured: Boolean(targetCond && isPlayerActivelyInjured(targetCond)),
     title: interpolateEventText(chosenTemplate.title, vars),
@@ -896,7 +1003,33 @@ export function pickNextManagerEvent(
     prompt: interpolateEventText(chosenTemplate.prompt, vars),
     choices: interpolatedChoices,
     matchContext,
+    ...(input.nextMatchLabel && looksAheadToNextMatch(chosenTemplate) ? { nextMatchLabel: input.nextMatchLabel } : {}),
+    slumpedPlayers: squad.filter((p) => getPlayerCondition(conditionMap, p.id).morale <= SLUMP_MORALE).length,
   };
+}
+
+const PRE_MATCH_TRIGGERS: ReadonlySet<ManagerEventTriggerType> = new Set([
+  'big_match',
+  'cup_or_ucl',
+  'player_big_game_ace',
+]);
+
+/** The scene takes place before the next match (tunnel, bus, pre-match press), so that match is the one to name. */
+export function looksAheadToNextMatch(template: Pick<ManagerEventTemplate, 'trigger' | 'speakerLabel'>): boolean {
+  return PRE_MATCH_TRIGGERS.has(template.trigger) || /사전 기자회견|빅매치|경기 직전/.test(template.speakerLabel);
+}
+
+/** Words said on the way out: in the tunnel, on the team bus, in the dressing room with the match about to start. */
+export function isRightBeforeKickoff(event: Pick<ActiveManagerEvent, 'speakerLabel'>): boolean {
+  return /^(경기 직전|입장 터널|구단 버스)/.test(event.speakerLabel);
+}
+
+/** Low enough for the relief bonus of an answer. */
+const SLUMP_MORALE = -3;
+
+/** The result the manager's face follows. A scene before a match has none yet. */
+export function getSceneMatchOutcome(event: ActiveManagerEvent): ManagerEventMatchContext['outcome'] | undefined {
+  return event.nextMatchLabel ? undefined : event.matchContext?.outcome;
 }
 
 export function classifyChoiceRiskTier(
@@ -912,13 +1045,25 @@ export function classifyChoiceRiskTier(
   return 'safe';
 }
 
-function moraleNote(delta: number, isRiskSuccess: boolean, wasRisky: boolean): string {
-  if (delta >= 3) return wasRisky && isRiskSuccess ? '충격 각성!' : '사기 폭발!';
-  if (delta === 2) return wasRisky && isRiskSuccess ? '강력 각성!' : '사기 급상승';
-  if (delta === 1) return '사기 상승';
-  if (delta === -1) return '압박감 증가';
-  if (delta <= -2) return '역풍 · 멘탈 추락';
-  return '변동 없음';
+function moraleNote(
+  delta: number,
+  isRiskSuccess: boolean,
+  wasRisky: boolean,
+  intended: number,
+): string {
+  if (delta === 0) return intended > 0 ? '이미 높음' : intended < 0 ? '이미 바닥' : '그대로';
+  if (delta >= 3) return '크게 오름';
+  if (delta === 2) return wasRisky && isRiskSuccess ? '승부수 적중' : '많이 오름';
+  if (delta === 1) return '오름';
+  if (delta === -1) return '내려감';
+  return '크게 내려감';
+}
+
+/** Why the result is smaller than the card promised; nothing to say when it is the same or did not move at all. */
+function moraleLimit(delta: number, intended: number, isIndividual: boolean): { limit?: string } {
+  if (delta === 0 || Math.abs(delta) >= Math.abs(intended)) return {};
+  const reason = intended > 0 ? '이미 높음' : '이미 바닥';
+  return { limit: isIndividual ? reason : `일부는 ${reason}` };
 }
 
 function scaleChoiceDelta(
@@ -945,6 +1090,49 @@ function scaleChoiceDelta(
   // Safe choice: steady, low-return (+1 max positive)
   if (raw > 1) return 1;
   return raw;
+}
+
+export interface ManagerChoiceStake {
+  label: string;
+  /** morale steps (signed); a cash stake uses cashM instead */
+  delta?: number;
+  cashM?: number;
+}
+
+/** What a choice puts at stake, in the same steps the result applies (a capped player may move less). */
+export function previewChoiceStakes(
+  event: Pick<ActiveManagerEvent, 'category' | 'targetScope' | 'positionGroup' | 'slumpedPlayers'>,
+  choice: ManagerEventChoiceDef,
+): { win: ManagerChoiceStake[]; lose: ManagerChoiceStake[] } {
+  const tier = classifyChoiceRiskTier(choice);
+  const risky = tier !== 'safe' && typeof choice.successChance === 'number' && Boolean(choice.failEffect);
+  const read = (effect: ManagerEventChoiceDef['successEffect'], won: boolean): ManagerChoiceStake[] => {
+    const step = (raw: number | undefined, isIndividual: boolean) =>
+      event.category === 'commercial' ? (raw ?? 0) : scaleChoiceDelta(raw, tier, won, isIndividual);
+    const targetLabel =
+      event.targetScope === 'player'
+        ? '선수'
+        : event.targetScope === 'position_group' && event.positionGroup
+          ? POSITION_GROUP_LABELS[event.positionGroup]
+          : null;
+    const rows: ManagerChoiceStake[] = [];
+    const push = (label: string, delta: number) => {
+      if (delta !== 0) rows.push({ label: `${label} 사기`, delta });
+    };
+    if (targetLabel) push(targetLabel, step(effect.targetMoraleDelta, event.targetScope === 'player'));
+    push('팀', step(effect.teamMoraleDelta, false));
+    push('선발', step(effect.starterMoraleDelta, false));
+    push('벤치', step(effect.benchMoraleDelta, false));
+    if (effect.secondaryGroup) push(POSITION_GROUP_LABELS[effect.secondaryGroup], step(effect.secondaryGroupDelta, false));
+    // the relief only shows when somebody is there to be relieved
+    if (effect.frozenReliefBonus && event.slumpedPlayers) {
+      rows.push({ label: `침체 선수 ${event.slumpedPlayers}명 사기`, delta: effect.frozenReliefBonus });
+    }
+    if (effect.deferredCashDeltaM) rows.push({ label: '시즌 뒤 정산', cashM: effect.deferredCashDeltaM });
+    if (effect.ticketRevenueDeltaM) rows.push({ label: '티켓', cashM: effect.ticketRevenueDeltaM });
+    return rows;
+  };
+  return { win: read(choice.successEffect, true), lose: risky && choice.failEffect ? read(choice.failEffect, false) : [] };
 }
 
 /**
@@ -1009,15 +1197,33 @@ export function resolveManagerEventChoice(params: {
       if (!allowFire && prev.morale < 5 && next >= 5) {
         next = 4;
       }
+      // v12.91 a player already above the cap stays there: a second +1 of the same answer never adds on top
       const cap = options?.capAt ?? tierMaxPositiveCap;
-      if (prev.morale <= cap && next > cap) {
-        next = cap;
-      }
+      if (next > cap) next = Math.max(prev.morale, cap);
     }
     nextMap[playerId] = {
       ...prev,
       morale: next,
     };
+  };
+
+  /** Applies one effect to a group and reports what really moved (a capped player moves 0). */
+  const applyToGroup = (
+    players: readonly { id: string }[],
+    delta: number,
+    options?: { allowFireIgnition?: boolean; capAt?: number },
+  ): number => {
+    if (players.length === 0) return 0;
+    let moved = 0;
+    for (const p of players) {
+      const before = getPlayerCondition(nextMap, p.id).morale;
+      applyDeltaToPlayer(p.id, delta, options);
+      moved += getPlayerCondition(nextMap, p.id).morale - before;
+    }
+    const mean = moved / players.length;
+    if (mean === 0) return 0;
+    const rounded = Math.round(mean);
+    return rounded === 0 ? Math.sign(mean) : rounded;
   };
 
   const outcomes: ManagerEventOutcomeItem[] = [];
@@ -1036,27 +1242,27 @@ export function resolveManagerEventChoice(params: {
   );
   if (scaledTargetDelta !== 0) {
     if (event.targetScope === 'player' && event.targetPlayerId) {
-      applyDeltaToPlayer(event.targetPlayerId, scaledTargetDelta, {
+      const applied = applyToGroup([{ id: event.targetPlayerId }], scaledTargetDelta, {
         allowFireIgnition: riskTier === 'high' && riskSucceeded,
         capAt: riskTier === 'safe' ? 3 : tierMaxPositiveCap,
       });
       outcomes.push({
         label: event.targetPlayerName ?? '대상 선수',
-        delta: scaledTargetDelta,
-        note: moraleNote(scaledTargetDelta, riskSucceeded, wasRisky),
+        delta: applied,
+        note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
+        ...moraleLimit(applied, scaledTargetDelta, true),
       });
     } else if (event.targetScope === 'position_group' && event.positionGroup) {
-      for (const p of allPlayers) {
-        if (getPositionGroup(p.position) === event.positionGroup) {
-          applyDeltaToPlayer(p.id, scaledTargetDelta, {
-            allowFireIgnition: riskTier === 'high' && riskSucceeded,
-          });
-        }
-      }
+      const applied = applyToGroup(
+        allPlayers.filter((p) => getPositionGroup(p.position) === event.positionGroup),
+        scaledTargetDelta,
+        { allowFireIgnition: riskTier === 'high' && riskSucceeded },
+      );
       outcomes.push({
         label: POSITION_GROUP_LABELS[event.positionGroup],
-        delta: scaledTargetDelta,
-        note: moraleNote(scaledTargetDelta, riskSucceeded, wasRisky),
+        delta: applied,
+        note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
+        ...moraleLimit(applied, scaledTargetDelta, false),
       });
     }
   }
@@ -1064,83 +1270,74 @@ export function resolveManagerEventChoice(params: {
   // 2. Whole-team effect
   const scaledTeamDelta = rawDelta(effect.teamMoraleDelta, false);
   if (scaledTeamDelta !== 0) {
-    for (const p of allPlayers) {
-      applyDeltaToPlayer(p.id, scaledTeamDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
-    nextTeamMorale = clampMorale(nextTeamMorale + scaledTeamDelta);
+    const applied = applyToGroup(allPlayers, scaledTeamDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
+    const liftedTeamMorale = clampMorale(nextTeamMorale + scaledTeamDelta);
+    nextTeamMorale =
+      liftedTeamMorale > tierMaxPositiveCap
+        ? Math.min(liftedTeamMorale, Math.max(nextTeamMorale, tierMaxPositiveCap))
+        : liftedTeamMorale;
     outcomes.push({
-      label: '팀 전체',
-      delta: scaledTeamDelta,
-      note: moraleNote(scaledTeamDelta, riskSucceeded, wasRisky),
+      label: '팀',
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledTeamDelta),
+      ...moraleLimit(applied, scaledTeamDelta, false),
     });
   }
 
   // 3. Starter-only / Bench-only effects
   const scaledStarterDelta = rawDelta(effect.starterMoraleDelta, false);
   if (scaledStarterDelta !== 0) {
-    for (const p of starterPlayers) {
-      applyDeltaToPlayer(p.id, scaledStarterDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
+    const applied = applyToGroup(starterPlayers, scaledStarterDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
     outcomes.push({
-      label: '선발 11인',
-      delta: scaledStarterDelta,
-      note: moraleNote(scaledStarterDelta, riskSucceeded, wasRisky),
+      label: '선발',
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledStarterDelta),
+      ...moraleLimit(applied, scaledStarterDelta, false),
     });
   }
 
   const scaledBenchDelta = rawDelta(effect.benchMoraleDelta, false);
   if (scaledBenchDelta !== 0) {
-    for (const p of benchPlayers) {
-      applyDeltaToPlayer(p.id, scaledBenchDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
+    const applied = applyToGroup(benchPlayers, scaledBenchDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
     outcomes.push({
-      label: '벤치 멤버',
-      delta: scaledBenchDelta,
-      note: moraleNote(scaledBenchDelta, riskSucceeded, wasRisky),
+      label: '벤치',
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledBenchDelta),
+      ...moraleLimit(applied, scaledBenchDelta, false),
     });
   }
 
   // 4. Secondary position-group bonus
   const scaledSecDelta = rawDelta(effect.secondaryGroupDelta, false);
   if (effect.secondaryGroup && scaledSecDelta !== 0) {
-    for (const p of allPlayers) {
-      if (getPositionGroup(p.position) === effect.secondaryGroup) {
-        applyDeltaToPlayer(p.id, scaledSecDelta, {
-          allowFireIgnition: riskTier === 'high' && riskSucceeded,
-        });
-      }
-    }
+    const applied = applyToGroup(
+      allPlayers.filter((p) => getPositionGroup(p.position) === effect.secondaryGroup),
+      scaledSecDelta,
+      { allowFireIgnition: riskTier === 'high' && riskSucceeded },
+    );
     outcomes.push({
       label: POSITION_GROUP_LABELS[effect.secondaryGroup],
-      delta: scaledSecDelta,
-      note: moraleNote(scaledSecDelta, riskSucceeded, wasRisky),
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledSecDelta),
+      ...moraleLimit(applied, scaledSecDelta, false),
     });
   }
 
   // 5. Frozen morale relief bonus
   if (effect.frozenReliefBonus && effect.frozenReliefBonus > 0) {
-    let relievedCount = 0;
-    for (const p of allPlayers) {
-      const prev = getPlayerCondition(conditionMap, p.id);
-      if (prev.morale <= -3) {
-        applyDeltaToPlayer(p.id, effect.frozenReliefBonus, {
-          allowFireIgnition: false,
-          capAt: 0,
-        });
-        relievedCount += 1;
-      }
-    }
-    if (relievedCount > 0) {
+    const slumped = allPlayers.filter((p) => getPlayerCondition(conditionMap, p.id).morale <= SLUMP_MORALE);
+    if (slumped.length > 0) {
+      const applied = applyToGroup(slumped, effect.frozenReliefBonus, { allowFireIgnition: false, capAt: 0 });
       outcomes.push({
-        label: `침체 선수 ${relievedCount}명`,
-        delta: effect.frozenReliefBonus,
-        note: '빙결 집중 회복',
+        label: `침체 선수 ${slumped.length}명`,
+        delta: applied,
+        note: applied === 0 ? '이미 풀림' : '침체 회복',
       });
     }
   }
@@ -1152,6 +1349,7 @@ export function resolveManagerEventChoice(params: {
       eventTitle: event.title,
       category: event.category,
       sceneId: event.sceneId,
+      matchOutcome: getSceneMatchOutcome(event),
       chosenLabel: choice.label,
       chosenQuote: choice.quote,
       wasRisky,
@@ -1169,11 +1367,14 @@ export function resolveManagerEventChoice(params: {
         : {}),
       ...(effect.newsTone ? { commercialNewsTone: effect.newsTone } : {}),
       target: {
+        templateId: event.templateId,
         targetScope: event.targetScope,
         ...(event.positionGroup ? { positionGroup: event.positionGroup } : {}),
         ...(event.targetScope === 'player' && event.targetPlayerName
           ? {
               targetPlayerName: event.targetPlayerName,
+              ...(event.targetPlayerId ? { targetPlayerId: event.targetPlayerId } : {}),
+              ...(typeof event.targetPlayerAge === 'number' ? { targetPlayerAge: event.targetPlayerAge } : {}),
               ...(event.targetPlayerNationality ? { targetPlayerNationality: event.targetPlayerNationality } : {}),
               ...(event.targetPlayerNationalityCode
                 ? { targetPlayerNationalityCode: event.targetPlayerNationalityCode }

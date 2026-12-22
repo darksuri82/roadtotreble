@@ -40,6 +40,7 @@ import type {
   SubPosition,
 } from '../../../types/player';
 import { ManagerTraitBadgeCard } from '../../common/ManagerTraitBadgeCard';
+import { InjuryCoverLine } from '../../common/InjuryCoverLine';
 import { PitchBoard } from '../../common/PitchBoard';
 import type { SlotRef } from '../../common/PitchBoard';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
@@ -48,6 +49,8 @@ import { TrainingGroundTab } from '../../league/TrainingGroundTab';
 import { TwoTapConfirmButton } from '../../common/TwoTapConfirmButton';
 import { PlayerTacticsPanel } from '../../tactics/PlayerTacticsPanel';
 import { TeamStylePanel } from '../../tactics/TeamStylePanel';
+import { formatDecimal1 } from '../../../utils/numberFormat';
+import { starterAverageOvr } from '../../../utils/teamOvr';
 
 interface MpLeagueSquadEditorProps {
   squad: MpSquadInput;
@@ -263,7 +266,7 @@ export function MpLeagueSquadEditor({
               {chemistry.chemistryOvrBonus.toFixed(1)})
             </span>
             <span className="text-[10px] font-semibold text-sky-300/80 whitespace-nowrap">
-              다음 경기부터 적용
+              다음 경기부터 씁니다
             </span>
             {tacticalExposure &&
               tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD && (
@@ -274,7 +277,7 @@ export function MpLeagueSquadEditor({
                       : 'border-amber-400/40 bg-amber-500/12 text-amber-200'
                   }`}
                 >
-                  노출도 {tacticalExposure.exposureScore}/100
+                  전술 노출도 {tacticalExposure.exposureScore}/100
                 </span>
               )}
           </div>
@@ -291,7 +294,7 @@ export function MpLeagueSquadEditor({
               id="mpl-save-squad-btn"
               type="button"
               onClick={handleSave}
-              className="min-h-8 btn-primary gap-1 px-3 sm:px-3.5 py-1.5 text-xs"
+              className="min-h-9 btn-primary gap-1 px-3 sm:px-3.5 py-1.5 text-xs"
             >
               <Check className="w-3.5 h-3.5" />
               저장
@@ -359,7 +362,7 @@ export function MpLeagueSquadEditor({
               {effectiveFocusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
             </span>
             {premonitionPlayerIds.length > 0 && (
-              <span className="rounded bg-violet-500/25 border border-violet-400/50 px-1 py-px text-[9.5px] font-black text-cyan-200">
+              <span className="rounded bg-violet-500/25 border border-violet-400/50 px-1 py-px text-[10px] font-black text-cyan-200">
                 ⚡꿈틀
               </span>
             )}
@@ -455,7 +458,7 @@ export function MpLeagueSquadEditor({
                       setStarters(opt.starters);
                       setBench(opt.bench);
                     }}
-                    className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
+                    className="min-h-9 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
                   >
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
@@ -473,7 +476,7 @@ export function MpLeagueSquadEditor({
                         );
                         setFormation(f.id);
                       }}
-                      className={`min-h-8 rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                      className={`min-h-9 rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                         formation === f.id
                           ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                           : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -494,9 +497,9 @@ export function MpLeagueSquadEditor({
                         <button
                           key={t.id}
                           type="button"
-                          title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
+                          title={isMgrPreferred ? `${t.shortName} · 감독 추천 전술` : t.shortName}
                           onClick={() => setTactic(t.id)}
-                          className={`min-h-8 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                          className={`relative min-h-9 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                             tactic === t.id
                               ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                               : isMgrPreferred
@@ -505,7 +508,7 @@ export function MpLeagueSquadEditor({
                           }`}
                         >
                           {isMgrPreferred && (
-                            <span className="text-amber-300 mr-0.5">★</span>
+                            <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[10px] leading-none text-amber-300">★</span>
                           )}
                           {t.shortName}
                         </button>
@@ -520,12 +523,20 @@ export function MpLeagueSquadEditor({
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    {selected ? '교체할 선수 선택' : '선택·드래그 교환 · ⓘ 상세'}
+                    {selected ? '바꿀 선수를 누르세요' : '선수를 누르거나 끌어서 자리를 바꿉니다'}
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
-                    OVR {Math.round(ratings.ovr)}
+                    선발 OVR {formatDecimal1(starterAverageOvr(starters))}
                   </span>
                 </div>
+
+                <InjuryCoverLine
+                  formation={formation}
+                  starters={starters}
+                  bench={bench}
+                  managerTraitId={managerTraitId}
+                  conditionMap={conditions}
+                />
 
                 <PitchBoard
                   formation={formation}

@@ -728,6 +728,6 @@ describe('v12.78.0 release', () => {
     for (const label of ['격려', '사기', '평점', '코치', '75', '1:1 비교', '프리킥', '다이빙', '감독·효과']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('감독 지휘 · 격려와 사기 · 2탭 벤치');
+    expect(systemGuideSrc).toContain('한 번 더 누르면 교체합니다');
   });
 });

@@ -147,8 +147,8 @@ describe('v12.66 no 을(를) left on screen', () => {
 
 describe('v12.66 news accuracy', () => {
   it('calls a win a late winner only when the goals from the 85th minute turned the result', () => {
-    expect(newsEngineSrc).toContain('lateUserGoalCount > 0 &&');
-    expect(newsEngineSrc).toContain('uGoals - lateUserGoalCount <= oGoals');
+    // v12.91.0: one shared helper returns the goal that put us ahead for good (own goals are told apart)
+    expect(newsEngineSrc).toContain('late[goalsAgainst - (goalsFor - late.length)]');
     expect(newsEngineSrc).toMatch(/ev\.type === 'goal' && ev\.teamId === USER_CLUB_ID && ev\.minute >= 85/);
   });
 });
@@ -183,7 +183,7 @@ describe('v12.66 community posts match the result', () => {
   it('the tactics column waits three rounds unless the warning level rises, and varies its lines', () => {
     expect(newsEngineSrc).toContain('const tacticsExpTopicKey = `tactics-exp-${exposure.tier}-${formation}-${activeTactic}`;');
     expect(newsEngineSrc).toContain('!recentNewsTopicKeys.has(tacticsExpTopicKey)');
-    expect(newsEngineSrc).toContain('pick(bodies, `${genKey}-tac-b`)');
+    expect(newsEngineSrc).toContain("pickLine('tcb', bodies, `${genKey}-tac-b`)");
   });
 });
 
@@ -202,7 +202,7 @@ describe('v12.66 guide numbers come from the game', () => {
     expect(tutorialSrc).not.toContain('★ N/11');
     expect(ffpNoticeSrc).not.toContain('€20M');
     expect(injuryGuideSrc).toContain('{FFP_TIER2_LOSS_MORALE_EXTRA}단계');
-    expect(roleGuideSrc).toContain('{ROLE_MASTERY_MIN_MATCHES}G+');
+    expect(roleGuideSrc).toContain('{ROLE_MASTERY_MIN_MATCHES}경기 이상');
     expect(trainingSrc).toContain('코치 가속 ×{STAFF_COACH_DEV_FOCUSED_TRAINING_MULT}');
     const summary = getPhilosophyTargetSummary();
     for (const t of MANAGER_TRAIT_LIST) {
@@ -244,8 +244,9 @@ describe('v12.66 patch notes as the player reads them', () => {
         const shown = cleanPatchNoteText(text);
         expect(shown, note.version).not.toMatch(/\bAI\b|봇|컴퓨터/);
         expect(shown, note.version).not.toMatch(/[A-Za-z0-9_]\.(?:tsx?|json|sql)\b/);
-        expect(shown, note.version).not.toMatch(/(?:데이터|회귀 테스트)(?:을|과|이|은|으로)(?=[\s,.·)]|$)/);
-        expect(shown, note.version).not.toMatch(/(?:화면|엔진)(?:를|와|가|는)(?=[\s,.·)]|$)/);
+        expect(shown, note.version).not.toMatch(/회귀 테스트/);
+        expect(shown, note.version).not.toMatch(/(?:데이터|선수·구단 정보)(?:을|과|이|은|으로)(?=[\s,.·)]|$)/);
+        expect(shown, note.version).not.toMatch(/(?:화면|엔진|자체 점검)(?:를|와|가|는)(?=[\s,.·)]|$)/);
       }
     }
   });
@@ -253,7 +254,7 @@ describe('v12.66 patch notes as the player reads them', () => {
   it('rewrites the words in place and keeps the particle right', () => {
     expect(cleanPatchNoteText('AI 구단 간 이적을 정비했습니다')).toBe('상대 구단 간 이적을 정비했습니다');
     expect(cleanPatchNoteText('`seasonEngine.ts`를 고쳤습니다')).toBe('엔진을 고쳤습니다');
-    expect(cleanPatchNoteText('`clubs.ts`과 `players.ts`을 맞췄습니다')).toBe('데이터와 데이터를 맞췄습니다');
+    expect(cleanPatchNoteText('`clubs.ts`과 `players.ts`을 맞췄습니다')).toBe('선수·구단 정보를 맞췄습니다');
     expect(cleanPatchNoteText('판정 강화 (`a.ts` · `b.tsx` 신설)')).toBe('판정 강화');
     expect(cleanPatchNoteText('봇과 컴퓨터')).toBe('상대와 상대');
   });
@@ -287,6 +288,6 @@ describe('v12.66.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['조사', '극장골', '패치노트']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('읽기 쉬운 기록');
+    expect(systemGuideSrc).toContain('다른 구단끼리의 이적도 실제 명단에 남습니다');
   });
 });

@@ -929,10 +929,10 @@ describe('v12.57.0 release', () => {
     // the audit is told as it was: the v12.56 lines were real, 95.7% was a counting error
     expect(note).toContain('실제 코드의 고정 조건');
     expect(note).toContain('집계');
-    // guides: the curves, the sound toggle, the grounds, the goal and the sprite count
-    expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
-    expect(systemGuideSrc).toContain('패스 성공률 · 사운드 · 구장 · 카메라');
-    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
+    // guides: when a player shoots, the sound toggle and the camera views
+    expect(systemGuideSrc).toContain('각이 열리면 때리고');
+    expect(systemGuideSrc).toContain('중계 화면의 스피커 버튼으로 끄고 켭니다');
+    expect(systemGuideSrc).toContain('광각 TV, 액션 줌, 전술 바둑알'); // v12.91: the guide states the rule, not the sprite count
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

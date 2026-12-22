@@ -19,8 +19,8 @@ export function GeneratedPlayerChip({
   if (!isFictionalDepthPlayer(player)) return null;
   return (
     <span
-      className="shrink-0 rounded border border-slate-500/40 px-1 py-px text-[9px] font-bold leading-none text-slate-400"
-      title="실존 명단을 채우기 위한 가상 선수"
+      className="shrink-0 rounded border border-slate-500/40 px-1 py-px text-[10px] font-bold leading-none text-slate-400"
+      title="실제 선수가 아닌 가상 선수"
     >
       가상
     </span>

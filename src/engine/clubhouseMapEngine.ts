@@ -293,7 +293,7 @@ export function applyClubhouseEncouragement(
       result: {
         applied: true,
         rewardType: 'academy_motivation',
-        rewardLabel: '유스 사기 고취 · 훈련 집중도 상승',
+        rewardLabel: '오늘 격려 완료',
       },
     };
   }
@@ -328,13 +328,13 @@ export function applyClubhouseEncouragement(
   }
 
   const nextCond = { ...prevCond };
-  let rewardLabel = '최고 사기 유지 · 컨디션 안정';
+  let rewardLabel = '이미 사기 최고 · 더 오를 수치 없음';
   if (nextCond.consecutiveMatchesPlayed > 0) {
     nextCond.consecutiveMatchesPlayed = Math.max(
       0,
       nextCond.consecutiveMatchesPlayed - 1,
     );
-    rewardLabel = '체력·컨디션 회복 (연전 피로 완화)';
+    rewardLabel = '연전 피로 1경기만큼 회복';
   } else if (
     nextCond.injury &&
     nextCond.injury.matchesRemaining === 0 &&
@@ -347,16 +347,16 @@ export function applyClubhouseEncouragement(
         nextCond.injury.recoveryMatchesRemaining - 1,
       ),
     };
-    rewardLabel = '복귀 컨디션 회복 (-1경기)';
+    rewardLabel = '컨디션 회복 1경기 단축';
   } else if (nextCond.recentGoalDrought > 0) {
     nextCond.recentGoalDrought = Math.max(0, nextCond.recentGoalDrought - 1);
-    rewardLabel = '컨디션 안정 (득점 부담 완화)';
+    rewardLabel = '무득점 부담 완화';
   } else if (nextCond.consecutiveBenchMatches > 0) {
     nextCond.consecutiveBenchMatches = Math.max(
       0,
       nextCond.consecutiveBenchMatches - 1,
     );
-    rewardLabel = '벤치 컨디션 안정화';
+    rewardLabel = '벤치 대기 부담 완화';
   }
   condMap[playerId] = nextCond;
 
@@ -458,8 +458,8 @@ export function applyClubhouseDrillResult(
         cooldownRemainingAfter: rem,
         rewardLines: [
           isNewBest
-            ? `연습 세션 완료 · 최고 기록 갱신 (${safeScore}점)`
-            : '연습 세션 완료 (보상 쿨다운 중)',
+            ? `최고 기록 갱신 (${safeScore}점) · 보상은 ${rem}라운드 뒤에 다시`
+            : `연습 완료 · 보상은 ${rem}라운드 뒤에 다시`,
         ],
       },
     };
@@ -484,7 +484,7 @@ export function applyClubhouseDrillResult(
         isNewBest,
         cooldownRemainingAfter: 0,
         rewardLines: [
-          'C등급 연습 완료 · 보상 쿨다운 미소모 (B등급 이상 재도전 가능)',
+          'C등급 · 보상 없음. B등급부터 보상을 받습니다.',
         ],
       },
     };
@@ -663,7 +663,7 @@ export function applyClubhouseDrillResult(
     }
     if (fatigueRelievedPlayerNames.length > 0) {
       rewardLines.push(
-        `연전 피로 완화 (-1경기): ${fatigueRelievedPlayerNames.join(', ')}`,
+        `연전 피로 1경기만큼 회복: ${fatigueRelievedPlayerNames.join(', ')}`,
       );
     }
   }
@@ -682,12 +682,12 @@ export function applyClubhouseDrillResult(
       };
       rewardLines.push(`팀 사기 +${teamMoraleDelta} (현재 ${nextMorale > 0 ? `+${nextMorale}` : nextMorale})`);
     } else {
-      rewardLines.push('팀 사기 최고치(+5) 유지');
+      rewardLines.push('팀 사기는 이미 최고(+5)');
     }
   }
 
   if (rewardLines.length === 0) {
-    rewardLines.push('훈련 세션 완료 · 팀 컨디션 및 훈련 리듬 점검');
+    rewardLines.push('훈련 완료 · 이번에 오른 수치 없음');
   }
 
   const nextClubhouse: ClubhouseState = {
@@ -776,7 +776,7 @@ function createSharedZones(): Record<ClubhouseZoneId, ClubhouseZoneRect> {
     locker: {
       id: 'locker',
       sceneId: 'indoor',
-      name: '라커룸 · 메디컬',
+      name: '라커룸 · 재활실',
       shortName: '라커룸',
       minTx: 21,
       maxTx: 38,
@@ -978,7 +978,7 @@ function buildIndoorSceneMap(
       interactTx: 12,
       interactTy: 4,
       label: '구단 트로피 진열장',
-      subtitle: '획득한 우승 트로피 · 개인 수상 기록',
+      subtitle: '우승 트로피 · 개인상 기록',
     },
     {
       id: 'trig_manager_desk',
@@ -990,7 +990,7 @@ function buildIndoorSceneMap(
       interactTx: 10,
       interactTy: 12,
       label: '감독 집무실 책상',
-      subtitle: '다음 경기 브리핑 · 구단 현황 요약',
+      subtitle: '다음 경기 · 구단 현황',
     },
     {
       id: 'trig_medical_station',
@@ -1001,8 +1001,8 @@ function buildIndoorSceneMap(
       ty: 4,
       interactTx: 34,
       interactTy: 6,
-      label: '메디컬 리햅 스테이션',
-      subtitle: '부상자 치료 현황 · 복귀 일정 점검',
+      label: '재활실',
+      subtitle: '부상 선수와 복귀 일정',
     },
   ];
 
@@ -1183,14 +1183,16 @@ function buildOutdoorSceneMap(
       if (tx <= 20) {
         const light = Math.floor(tx / 2) % 2 === 0;
         let tile: GroundTileId = light ? 'grass_light' : 'grass_dark';
-        if (tx === 3 && ty === 6) tile = 'grass_line_tl';
-        else if (tx === 18 && ty === 6) tile = 'grass_line_tr';
-        else if (tx === 3 && ty === 17) tile = 'grass_line_bl';
-        else if (tx === 18 && ty === 17) tile = 'grass_line_br';
+        if (tx === 3 && ty === 6) tile = 'grass_goal_tl';
+        else if (tx === 18 && ty === 6) tile = 'grass_goal_tr';
+        else if (tx === 3 && ty === 17) tile = 'grass_goal_bl';
+        else if (tx === 18 && ty === 17) tile = 'grass_goal_br';
+        else if (tx === 10 && ty === 6) tile = 'grass_line_t_top';
+        else if (tx === 10 && ty === 17) tile = 'grass_line_t_bottom';
         else if ((ty === 6 || ty === 17) && tx > 3 && tx < 18)
           tile = 'grass_line_h';
         else if ((tx === 3 || tx === 18) && ty > 6 && ty < 17)
-          tile = 'grass_line_v';
+          tile = tx === 3 ? 'grass_goal_v_l' : 'grass_goal_v_r';
         else if (tx === 10 && ty > 6 && ty < 17)
           tile = ty === 11 ? 'grass_spot' : 'grass_line_v';
         setTile(tx, ty, tile, false);
@@ -1198,13 +1200,13 @@ function buildOutdoorSceneMap(
         const light = Math.floor((tx - 22) / 2) % 2 === 0;
         let tile: GroundTileId = light ? 'academy_light' : 'academy_dark';
         if (tx === 23 && ty === 7) tile = 'grass_line_tl';
-        else if (tx === 36 && ty === 7) tile = 'grass_line_tr';
+        else if (tx === 36 && ty === 7) tile = 'grass_goal_tr';
         else if (tx === 23 && ty === 17) tile = 'grass_line_bl';
-        else if (tx === 36 && ty === 17) tile = 'grass_line_br';
+        else if (tx === 36 && ty === 17) tile = 'grass_goal_br';
         else if ((ty === 7 || ty === 17) && tx > 23 && tx < 36)
           tile = 'grass_line_h';
         else if ((tx === 23 || tx === 36) && ty > 7 && ty < 17)
-          tile = 'grass_line_v';
+          tile = tx === 23 ? 'grass_line_v' : 'grass_goal_v_r';
         setTile(tx, ty, tile, false);
       }
     }
@@ -1284,8 +1286,8 @@ function buildOutdoorSceneMap(
       ty: 7,
       interactTx: 8,
       interactTy: 8,
-      label: '야외 훈련 코치 콘',
-      subtitle: '20초 미니 드릴 · 집중 육성 · 역할 훈련',
+      label: '훈련장 콘',
+      subtitle: '20초 훈련 · 집중 육성 · 역할 훈련',
     },
     {
       id: 'trig_scout_desk',
@@ -1296,8 +1298,8 @@ function buildOutdoorSceneMap(
       ty: 6,
       interactTx: 24,
       interactTy: 8,
-      label: '유스 스카우트 데스크',
-      subtitle: '성골 유스 원석 리포트 · 육성 현황',
+      label: '유스 스카우트 책상',
+      subtitle: '성골 유스 리포트 · 육성 현황',
     },
   ];
 
@@ -1472,6 +1474,14 @@ export function buildClubhouseCampusMap(
   const bundle = buildClubhouseSceneBundle();
   return sceneId === 'outdoor' ? bundle.outdoor : bundle.indoor;
 }
+
+/** Where the door of each room leads: the same place as the sign over it. */
+export const CLUBHOUSE_ZONE_DOORS: Record<ClubhouseZoneId, { to: ClubhouseZoneId; label: string }> = {
+  office: { to: 'pitch', label: '야외 훈련장으로' },
+  locker: { to: 'academy', label: '유스 구장으로' },
+  pitch: { to: 'office', label: '본관 감독실로' },
+  academy: { to: 'locker', label: '본관 라커룸으로' },
+};
 
 export function getZoneAtTile(
   map: ClubhouseMapData,
@@ -1708,10 +1718,12 @@ export function generateNpcDialogueForPlayer(params: {
 
   const currentRound = getClubhouseEffectiveRound(state);
   const rewardPreview = isAcademyYouth
-    ? '유스 사기 고취 · 훈련 집중도 상승'
+    ? '오르는 수치 없음'
     : morale < 5
-      ? '선택 선수 사기 +1'
-      : '체력·컨디션 회복 (피로 완화)';
+      ? '사기 +1'
+      : (state.season?.playerConditions?.[player.id]?.consecutiveMatchesPlayed ?? 0) > 0
+        ? '연전 피로 1경기만큼 회복'
+        : '사기 이미 최고';
 
   const strength = getTopStrengthMeta(player);
   const mainPos = player.mainPositions[0] ?? player.position;
@@ -1722,14 +1734,14 @@ export function generateNpcDialogueForPlayer(params: {
       npcId: `npc_${player.id}`,
       playerId: player.id,
       hasExclamation,
-      moodTag: `재활 치료 중 (${rem}경기 남음)`,
-      headline: `${player.name} · 메디컬 룸`,
+      moodTag: `재활 중 (${rem}경기 남음)`,
+      headline: `${player.name} · 재활실`,
       lines: [
-        `감독님, ${injuryLabel ?? '부상'} 재활 치료를 일정대로 차근차근 밟고 있습니다.`,
-        `앞으로 ${rem}경기만 더 조심해서 회복하면 다시 ${mainPos} 자리로 무사히 복귀하겠습니다.`,
+        `감독님, ${injuryLabel ?? '부상'} 재활은 일정대로 가고 있습니다.`,
+        `${rem}경기만 더 쉬면 됩니다. ${mainPos} 자리 비워 두시면 금방 돌아가겠습니다.`,
       ],
       encouragedReply:
-        '직접 메디컬 룸까지 찾아와 격려해 주셔서 큰 힘이 됩니다! 조급해하지 않고 완벽히 나아서 돌아오겠습니다.',
+        '재활실까지 와 주실 줄은 몰랐습니다. 서두르지 않고 다 나아서 돌아가겠습니다.',
       rewardPreview,
     };
   }
@@ -1743,11 +1755,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: `성골 유스 · ${report.tierLabel}`,
       headline: `${player.name} · 유스 아카데미`,
       lines: [
-        `감독님, 안녕하세요! ${mainPos} 기본기랑 ${strength.label} 감각을 조금이라도 더 끌어올리려고 매일 반복 훈련 중입니다.`,
-        '아직 부족한 점이 많지만 선배들 플레이 보면서 열심히 배우겠습니다!',
+        `감독님, 안녕하세요! 요즘은 ${mainPos} 기본기랑 ${strength.label} 훈련을 매일 하고 있습니다.`,
+        '아직 모자란 게 많아요. 선배들 뛰는 걸 보면서 배우고 있습니다.',
       ],
       encouragedReply:
-        '감독님이 유스 구장까지 직접 와서 봐주시니 정말 힘이 납니다! 오늘 마무리 훈련 한 세트 더 하고 가겠습니다!',
+        '유스 구장까지 와 주셔서 감사합니다! 오늘은 한 세트 더 하고 가겠습니다.',
       rewardPreview,
     };
   }
@@ -1757,14 +1769,16 @@ export function generateNpcDialogueForPlayer(params: {
       npcId: `npc_${player.id}`,
       playerId: player.id,
       hasExclamation,
-      moodTag: '이달의 선수 (POTM 핫스트릭)',
-      headline: `${player.name} · 절정의 컨디션`,
+      moodTag: '이달의 선수',
+      headline: `${player.name} · ${mainPos}`,
       lines: [
-        '이달의 선수 수상 덕분인지 요즘 공을 잡을 때 마음이 한결 편하고 감각도 좋습니다.',
-        `${appearances > 0 ? `지금까지 ${goals}골 ${assists}도움` : '최근 좋은 흐름'}을 팀 승리로 계속 이어가 보겠습니다.`,
+        '이달의 선수를 받고 나니 공을 잡을 때 마음이 편합니다.',
+        appearances > 0 && goals + assists > 0
+          ? `지금 ${goals}골 ${assists}도움인데, 여기서 멈추고 싶지 않습니다.`
+          : '이 흐름을 다음 경기까지 끌고 가고 싶습니다.',
       ],
       encouragedReply:
-        '믿고 맡겨주신 덕분입니다, 감독님! 들뜨지 않고 다음 라운드도 집중하겠습니다!',
+        '감독님이 믿고 써 주신 덕분입니다. 들뜨지 않고 다음 경기 준비하겠습니다.',
       rewardPreview,
     };
   }
@@ -1775,28 +1789,28 @@ export function generateNpcDialogueForPlayer(params: {
     const hasRealGrowth = currentRound >= 3 && devProg >= 1.4;
     const roleText = assignedRoleLabel
       ? fam >= 75
-        ? `'${assignedRoleLabel}' 전술 역할 호흡이 ${fam}%까지 올라와서 경기 중 위치 잡기가 훨씬 편해졌습니다.`
-        : `'${assignedRoleLabel}' 역할을 새로 익히는 중입니다(익숙도 ${fam}%). 훈련 때 동선부터 차근차근 몸에 붙이고 있어요.`
+        ? `'${assignedRoleLabel}' 역할은 이제 몸에 익었습니다(호흡 ${fam}%). 어디에 서야 할지 고민이 줄었어요.`
+        : `'${assignedRoleLabel}' 역할은 아직 익히는 중입니다(호흡 ${fam}%). 움직임부터 하나씩 맞춰 보고 있어요.`
       : hasRealGrowth
-        ? `집중 육성을 꾸준히 소화하다 보니 ${mainPos} 자리에서 판단하는 속도가 조금씩 나아지는 느낌입니다.`
-        : `집중 육성 대상으로 뽑아주셔서 감사합니다, 감독님. 이제 막 시작 단계라 ${mainPos} 기본기랑 ${strength.label}부터 하나씩 다져가겠습니다.`;
+        ? `따로 훈련한 보람이 있습니다. ${mainPos} 자리에서 판단이 조금 빨라졌어요.`
+        : `집중 육성에 뽑아 주셔서 감사합니다. ${mainPos} 기본기랑 ${strength.label}부터 해 보겠습니다.`;
     return {
       npcId: `npc_${player.id}`,
       playerId: player.id,
       hasExclamation,
       moodTag:
         roleTag === 'focused'
-          ? '⚡ 집중 육성 중'
+          ? '집중 육성 중'
           : `전술 역할 · ${assignedRoleLabel ?? '핵심'}`,
-      headline: `${player.name} · 야외 훈련 구장`,
+      headline: `${player.name} · 야외 훈련장`,
       lines: [
         roleText,
         hasRealGrowth
-          ? '서두르지 않고 매 라운드 조금씩 더 단단해지겠습니다.'
-          : '아직은 적응하고 배우는 중이지만 훈련장에서 누구보다 열심히 뛰겠습니다!',
+          ? '서두르지 않고 하나씩 늘려 가겠습니다.'
+          : '아직 배우는 중이라 훈련장에 제일 먼저 나오고 있습니다.',
       ],
       encouragedReply:
-        '감독님이 직접 짚어주시니 방향이 훨씬 선명해졌습니다! 차근차근 성장해서 보답하겠습니다!',
+        '짚어 주신 대로 해 보겠습니다. 뭘 고쳐야 할지 이제 알겠어요.',
       rewardPreview,
     };
   }
@@ -1809,11 +1823,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: `최근 ${consecutiveBenchMatches}경기 벤치 대기`,
       headline: `${player.name} · 라커룸`,
       lines: [
-        `최근 ${consecutiveBenchMatches}경기 벤치에서 경기 흐름을 유심히 지켜보고 있었습니다.`,
-        '언제든 교체로 들어가면 팀에 보탬이 될 수 있게 몸 상태는 꾸준히 유지 중입니다.',
+        `${consecutiveBenchMatches}경기째 벤치에서 보고 있습니다. 솔직히 뛰고 싶습니다.`,
+        '몸은 만들어 뒀으니 언제든 불러 주세요.',
       ],
       encouragedReply:
-        '잊지 않고 챙겨주셔서 감사합니다, 감독님. 기회 주실 때 후회 없이 뛰겠습니다!',
+        '잊지 않고 계셨군요. 기회 주시면 후회 없이 뛰겠습니다.',
       rewardPreview,
     };
   }
@@ -1823,14 +1837,14 @@ export function generateNpcDialogueForPlayer(params: {
       npcId: `npc_${player.id}`,
       playerId: player.id,
       hasExclamation,
-      moodTag: '사기 침체 · 면담 필요',
+      moodTag: '사기가 낮음 · 면담 필요',
       headline: `${player.name} · 라커룸`,
       lines: [
-        '솔직히 최근 제 플레이가 마음에 들지 않아서 조금 답답한 마음이 있었습니다.',
-        '기본기부터 다시 점검하면서 차분히 컨디션을 끌어올려 보겠습니다.',
+        '요즘 제 플레이가 마음에 안 들어서 좀 답답했습니다.',
+        '기본기부터 다시 해 보려고요.',
       ],
       encouragedReply:
-        '감독님이 먼저 말 걸어주시니 마음이 한결 가벼워졌습니다. 다음 경기는 달라진 모습 보여드리겠습니다!',
+        '먼저 말 걸어 주셔서 마음이 좀 가벼워졌습니다. 다음 경기는 다를 겁니다.',
       rewardPreview,
     };
   }
@@ -1842,11 +1856,11 @@ export function generateNpcDialogueForPlayer(params: {
     moodTag: morale >= 2 ? '사기 좋음' : `${mainPos} 컨디션 양호`,
     headline: `${player.name} · ${mainPos}`,
     lines: [
-      `감독님, 오늘도 훈련장 분위기가 괜찮네요. ${mainPos} 자리에서 제 몫을 다할 수 있게 잘 준비하겠습니다.`,
-      '몸 상태도 나쁘지 않아서 다음 경기 준비에 집중하고 있습니다.',
+      `감독님, 오늘 훈련 분위기 괜찮았습니다. ${mainPos} 자리는 걱정 안 하셔도 됩니다.`,
+      '몸도 나쁘지 않아요. 다음 경기만 보고 있습니다.',
     ],
     encouragedReply:
-      '직접 격려해 주셔서 감사합니다, 감독님! 오늘 훈련 마무리까지 집중해서 해내겠습니다!',
+      '감사합니다, 감독님. 남은 훈련도 잘 마치겠습니다.',
     rewardPreview,
   };
 }
@@ -2257,6 +2271,14 @@ export function createClubhouseWorld(state: GameState): ClubhouseWorld {
     weather: atm.weather,
     timeOfDay: atm.timeOfDay,
   };
+}
+
+/**
+ * Where a door sign hangs. Outside it is over the door, inside it is on the door itself: never on the
+ * walkway in front of it, which is where the manager arrives and stands.
+ */
+export function getPortalLabelWorldY(portal: Pick<ClubhousePortal, 'centerTy' | 'arrow'>): number {
+  return Math.round((portal.centerTy + (portal.arrow === 'down' ? 0.7 : -1.05)) * CLUBHOUSE_TILE_SIZE);
 }
 
 /** Transitions the active scene cleanly through a portal (`indoor <-> outdoor`). */
@@ -2688,7 +2710,7 @@ export function stepClubhouseWorld(
           const spanX = Math.max(1, b.maxTx - b.minTx + 1);
           const spanY = Math.max(1, b.maxTy - b.minTy + 1);
           const tx = b.minTx + (seed % spanX);
-          const ty = b.minTy + ((seed >> 4) % spanY);
+          const ty = b.minTy + ((seed >>> 4) % spanY);
           if (isTileWalkable(map, tx, ty)) {
             const p = tileToPixelCenter(tx, ty);
             npc.targetX = p.x;

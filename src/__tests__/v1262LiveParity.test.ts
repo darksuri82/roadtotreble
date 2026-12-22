@@ -207,7 +207,8 @@ describe('v12.62 save lines sit on the shooting side', () => {
     expect(broadcastSrc).toContain('displayTeamIdForEvent(ev, halftime.homeTeamId, halftime.awayTeamId)');
     expect(displayTeamIdForEvent({ type: 'save', teamId: 'h' }, 'h', 'a')).toBe('a');
     expect(displayTeamIdForEvent({ type: 'goal', teamId: 'h' }, 'h', 'a')).toBe('h');
-    expect(scoreboardSrc).toContain("e.type === 'save'\n            ? e.teamId === result.homeTeamId");
+    // v12.91 the scoreboard feed reads the same helper
+    expect(scoreboardSrc).toContain('displayTeamIdForEvent(e, result.homeTeamId, result.awayTeamId)');
   });
 });
 
@@ -232,6 +233,6 @@ describe('v12.62.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['공격', '찬스', '시드', '선방']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('라이브 공격 · 결과 고정');
+    expect(systemGuideSrc).toContain('결과를 새로 뽑지 않습니다');
   });
 });

@@ -20,7 +20,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "천재적 왼발 드리블과 창의성으로 경기를 바꾸는 크랙",
+    "scoutNote": "둘이 막아서도 먼 포스트로 감아 차는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -57,7 +57,7 @@
       "line_breaker",
       "inverted_winger"
     ],
-    "scoutNote": "초인적 스프린트와 침투로 수비라인을 찢는 슈퍼스타",
+    "scoutNote": "왼쪽에서 출발해 첫발에 수비를 떼어 놓는 골잡이",
     "isLegend": false,
     "attrs": {
       "sho": 97,
@@ -93,7 +93,7 @@
       "complete_forward",
       "playmaker_10"
     ],
-    "scoutNote": "득점과 2선 패스 연계를 모두 지배하는 완벽한 9번",
+    "scoutNote": "내려와 패스를 뿌리고 다시 박스로 들어가는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 97,
@@ -129,7 +129,7 @@
       "poacher",
       "line_breaker"
     ],
-    "scoutNote": "압도적 피지컬과 원터치 마무리로 골을 양산하는 괴물",
+    "scoutNote": "크로스마다 몸을 먼저 넣고 한 번에 차 넣는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 97,
@@ -166,7 +166,7 @@
       "deep_playmaker",
       "ball_winner"
     ],
-    "scoutNote": "공수 전환과 템포를 완벽히 통제하는 발롱도르급 앵커",
+    "scoutNote": "수비 앞에서 받아 템포를 정하는 2024 발롱도르 수상자",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -203,7 +203,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "정교한 왼발 킥과 하프스페이스 창의성의 측면 마법사",
+    "scoutNote": "뛰어드는 동료 앞에 감아 넣어 주는 왼발 패스",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -242,7 +242,7 @@
       "deep_playmaker",
       "playmaker_10"
     ],
-    "scoutNote": "천재적 볼 간수와 패스 템포 조율의 바르사 두뇌",
+    "scoutNote": "압박을 등지고 받아 그대로 돌아서는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 78,
@@ -281,7 +281,7 @@
       "box_to_box",
       "playmaker_10"
     ],
-    "scoutNote": "박스 침투와 클러치 득점을 겸비한 차세대 올라운더",
+    "scoutNote": "중원에서 출발해 박스에 마지막으로 도착하는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 89,
@@ -320,7 +320,7 @@
       "deep_playmaker",
       "playmaker_10"
     ],
-    "scoutNote": "정교한 탈압박과 패스 전개로 중원을 장악하는 지휘관",
+    "scoutNote": "센터백 앞에서 받아 직접 몰고 나가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -359,7 +359,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "양발 드리블과 폭발적 스피드로 1대1을 파괴하는 에이스",
+    "scoutNote": "양발을 다 써 어느 쪽으로 갈지 모르는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -394,7 +394,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "동물적 반사신경과 압도적 피지컬의 맨시티 수문장",
+    "scoutNote": "들어갈 것 같던 슈팅도 긴 팔로 쳐 내는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -437,7 +437,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "완벽한 침착성과 커버 스피드를 갖춘 월드클래스 CB",
+    "scoutNote": "서두르지 않고 따라가 공만 빼내는 발 빠른 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 54,
@@ -472,7 +472,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "강력한 공중볼과 세트피스 헤더의 아스널 철벽 수비수",
+    "scoutNote": "코너킥마다 수비를 떼어 내고 노리는 헤더골",
     "isLegend": false,
     "attrs": {
       "sho": 63,
@@ -509,7 +509,7 @@
       "ball_winner",
       "box_to_box"
     ],
-    "scoutNote": "넓은 커버 범위와 강력한 인터셉트의 철강 미드필더",
+    "scoutNote": "넓게 뛰며 끊고 코너킥까지 올리는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -549,7 +549,7 @@
       "inverted_winger",
       "classic_winger"
     ],
-    "scoutNote": "일관된 드리블과 컷인 슈팅의 아스널 에이스",
+    "scoutNote": "안으로 접기도 바깥으로 빠지기도 하는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -584,7 +584,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "압도적 리치와 1대1 선방으로 골문을 봉쇄하는 거벽",
+    "scoutNote": "긴 다리를 쭉 뻗어 골문 구석을 지우는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -628,7 +628,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "폭발적 가속력과 화려한 돌파로 수비를 무너뜨리는 크랙",
+    "scoutNote": "공을 툭 밀어 놓고 속도로 풀백을 지나치는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -667,7 +667,7 @@
       "attacking_wingback",
       "box_to_box"
     ],
-    "scoutNote": "최고 수준의 스피드로 우측면 전체를 지배하는 공격 윙백",
+    "scoutNote": "오른쪽 끝에서 끝까지 뛰고 박스에도 들어가는 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -706,7 +706,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "예측 불가 드리블과 양발 슈팅의 측면 파괴자",
+    "scoutNote": "왼쪽에서 멈췄다 한 번 더 치고 나가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -743,7 +743,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "좁은 공간 드리블로 수비 3명을 제치는 뮌헨 보석",
+    "scoutNote": "좁은 데서 방향을 두 번 바꿔 빠져나가는 드리블",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -782,7 +782,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "마법 같은 터치와 공간 창조력의 천재 플레이메이커",
+    "scoutNote": "수비 사이에서 받아 먼저 돌아서는 플레이메이커",
     "isLegend": false,
     "attrs": {
       "sho": 84,
@@ -853,7 +853,7 @@
       "sweeper_keeper",
       "shot_stopper"
     ],
-    "scoutNote": "높은 라인 커버와 정확한 롱패스의 현대형 골키퍼",
+    "scoutNote": "크로스를 잡자마자 길게 뿌려 여는 역습",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -896,7 +896,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "첼시을 이끄는 월드클래스 CAM/RW 핵심 자원",
+    "scoutNote": "첼시를 이끄는 월드클래스 CAM/RW 핵심 자원",
     "isLegend": false,
     "attrs": {
       "sho": 89,
@@ -938,7 +938,7 @@
       "box_to_box",
       "ball_winner"
     ],
-    "scoutNote": "초인적 활동량과 대포알 중거리 슛의 멀티 엔진",
+    "scoutNote": "중원과 오른쪽을 오가며 중거리를 쏘는 살림꾼",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -974,7 +974,7 @@
       "complete_forward",
       "line_breaker"
     ],
-    "scoutNote": "왕성한 압박과 다재다능한 마무리 능력의 거미",
+    "scoutNote": "골키퍼까지 쫓아가고 중거리도 때리는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 91,
@@ -1012,7 +1012,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "폭발적 오버래핑과 대인 방어를 겸비한 최정상 좌측 윙백",
+    "scoutNote": "상대 윙어를 1대1로 막고 곧장 올라가는 왼쪽 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 73,
@@ -1049,7 +1049,7 @@
       "box_to_box",
       "ball_winner"
     ],
-    "scoutNote": "엄청난 활동량과 볼 탈취, 탈압박의 천재 미드필더",
+    "scoutNote": "작은 키로도 뛰어올라 공중볼까지 따내는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 77,
@@ -1085,7 +1085,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "저돌적 압박과 탁월한 박스 안 마무리의 인테르 캡틴",
+    "scoutNote": "수비 앞을 끊어 들어가 먼저 때리는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 93,
@@ -1157,7 +1157,7 @@
       "sweeper_keeper",
       "shot_stopper"
     ],
-    "scoutNote": "1대1 선방과 정확한 빌드업을 겸비한 완성형 키퍼",
+    "scoutNote": "뛰쳐나와 공격수 발밑의 공을 덮치는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 41,
@@ -1200,7 +1200,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "압도적 제공권과 라인 통솔력을 지닌 리버풀 수비 사령관",
+    "scoutNote": "반대편 윙어 발밑까지 가는 대각선 롱패스",
     "isLegend": false,
     "attrs": {
       "sho": 62,
@@ -1238,7 +1238,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "맨체스터 유나이티드을 이끄는 월드클래스 CAM/CDM 핵심 자원",
+    "scoutNote": "맨체스터 유나이티드를 이끄는 월드클래스 CAM/CDM 핵심 자원",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -1274,7 +1274,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "예리한 스루패스와 전방 압박 지휘의 아스널 캡틴",
+    "scoutNote": "손짓으로 압박을 부르고 왼발로 찔러 주는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -1311,7 +1311,7 @@
       "ball_winner",
       "box_to_box"
     ],
-    "scoutNote": "왕성한 활동량과 태클로 중원을 쓸어담는 볼위너",
+    "scoutNote": "상대가 받기도 전에 뛰어나가 가로채는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -1353,7 +1353,7 @@
       "line_breaker",
       "inverted_winger"
     ],
-    "scoutNote": "폭발적 침투와 압박, 클러치 득점력의 바르사 에이스",
+    "scoutNote": "앞에서 압박하다 크로스에 맞춰 뛰어드는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 89,
@@ -1388,7 +1388,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "철벽 같은 안정감과 1대1 선방의 라리가 최고 수문장",
+    "scoutNote": "먼저 쓰러지지 않고 끝까지 기다리는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -1437,7 +1437,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "화려한 개인기와 과감한 돌파의 차세대 월드클래스 크랙",
+    "scoutNote": "상체로 속이고 과감하게 치고 들어가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -1472,7 +1472,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "세계 최고 수준의 왼발 전진 패스와 오버래핑의 빌드업 CB",
+    "scoutNote": "수비수인데 왼쪽 깊이 올라가 올리는 크로스",
     "isLegend": false,
     "attrs": {
       "sho": 61,
@@ -1509,7 +1509,7 @@
       "box_to_box",
       "deep_playmaker"
     ],
-    "scoutNote": "끝없는 활동량과 정교한 패스 감각의 아주리 중원 핵",
+    "scoutNote": "중원에서 수비 뒤로 한 번에 띄워 주는 패스",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -1545,7 +1545,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "압도적 스피드와 피지컬로 높은 라인을 커버하는 CB",
+    "scoutNote": "높은 라인 뒤를 달려서 메우는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -1584,7 +1584,7 @@
       "attacking_wingback",
       "box_to_box"
     ],
-    "scoutNote": "세계 최정상급 스피드로 공수 전환을 지배하는 윙백",
+    "scoutNote": "올라갔다가도 달려 돌아와 막는 왼쪽 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 72,
@@ -1621,7 +1621,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "집요한 드리블 돌파와 전방 압박의 뮌헨 좌측 에이스",
+    "scoutNote": "뺏기면 바로 되찾으러 달려드는 왼쪽 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -1657,7 +1657,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "날카로운 왼발 빌드업과 과감한 태클의 도르트문트 축",
+    "scoutNote": "상대 중원을 건너 공격수에게 바로 가는 왼발 롱패스",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -1772,7 +1772,7 @@
       "deep_playmaker",
       "box_to_box"
     ],
-    "scoutNote": "탁월한 탈압박과 중거리 킥의 리버풀 중원 핵심",
+    "scoutNote": "받자마자 돌려 놓고 때리는 중거리 슛",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -1811,7 +1811,7 @@
       "line_breaker",
       "inverted_winger"
     ],
-    "scoutNote": "긴 보폭의 폭발적 드리블로 측면을 가르는 파리 생제르맹 윙어",
+    "scoutNote": "긴 보폭으로 측면을 몰고 가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -1847,7 +1847,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "강력한 수비 리더십과 대인 방어의 맨시티 수비 축",
+    "scoutNote": "쉬지 않고 소리치며 라인을 맞추는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 62,
@@ -1886,7 +1886,7 @@
       "ball_playing_cb",
       "attacking_wingback"
     ],
-    "scoutNote": "공격 가담과 센터백 수비력을 겸비한 멀티 수비수",
+    "scoutNote": "왼쪽 풀백으로 서서 박스까지 올라가 넣는 골",
     "isLegend": false,
     "attrs": {
       "sho": 72,
@@ -1926,7 +1926,7 @@
       "deep_playmaker",
       "box_to_box"
     ],
-    "scoutNote": "날카로운 전진 롱패스로 경기를 조율하는 첼시 미드필더",
+    "scoutNote": "수비 머리 위로 길게 넘겨 주는 오른발",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -1966,7 +1966,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "좁은 공간 터치와 하프스페이스 슈팅이 탁월한 테크니션",
+    "scoutNote": "박스 모서리에서 안으로 접어 때리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -2040,7 +2040,7 @@
       "complete_forward",
       "line_breaker"
     ],
-    "scoutNote": "폭발적 피지컬 돌파와 결정력의 아스널 최전방 주포",
+    "scoutNote": "수비를 몸으로 밀고 들어가 때리는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -2077,7 +2077,7 @@
       "box_to_box",
       "deep_playmaker"
     ],
-    "scoutNote": "왕성한 활동량과 정확한 전환 패스의 뉴캐슬 엔진",
+    "scoutNote": "공을 뺏자마자 앞으로 내달리는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 74,
@@ -2113,7 +2113,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "레알 마드리드을 이끄는 월드클래스 RB 핵심 자원",
+    "scoutNote": "레알 마드리드를 이끄는 월드클래스 RB 핵심 자원",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -2149,7 +2149,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "아틀레틱 빌바오을 이끄는 월드클래스 LW 핵심 자원",
+    "scoutNote": "아틀레틱 빌바오를 이끄는 월드클래스 LW 핵심 자원",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -2185,7 +2185,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "강력한 1대1 수비와 커버 스피드의 왼발 센터백",
+    "scoutNote": "왼쪽 풀백이 비운 자리까지 달려가 메우는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 63,
@@ -2220,7 +2220,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "압도적 대인 수비와 제공권의 세리에 최고 파이터 CB",
+    "scoutNote": "공격수를 돌아서지 못하게 붙는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 61,
@@ -2260,7 +2260,7 @@
       "attacking_wingback",
       "classic_winger"
     ],
-    "scoutNote": "면도날 같은 왼발 크로스와 슈팅의 쓰리백 윙백 정석",
+    "scoutNote": "크로스도 발리도 강하게 때리는 왼발 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -2331,7 +2331,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "침착한 탈압박과 패스 정확도의 뮌헨 주전 수미",
+    "scoutNote": "압박이 와도 앞을 보고 패스하는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -2366,7 +2366,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "분데스리가 최고 수준의 반사신경과 1대1 선방력",
+    "scoutNote": "낮게 깔린 슈팅에도 빨리 내려가는 손",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -2409,7 +2409,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "안정적 위치 선정과 빌드업의 맨시티 부주장 CB",
+    "scoutNote": "덤비지 않고 패스 길에 먼저 서 있는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -2449,7 +2449,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "양발 자유자재의 드리블과 천재적 킬패스의 아티스트",
+    "scoutNote": "양발로 끌고 가다 수비 사이로 찔러 주는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -2490,7 +2490,7 @@
       "ball_playing_cb",
       "attacking_wingback"
     ],
-    "scoutNote": "양쪽 풀백과 센터백을 완벽히 소화하는 전술 수비수",
+    "scoutNote": "양쪽 풀백과 센터백을 모두 보는 수비수",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -2568,7 +2568,7 @@
       "deep_playmaker",
       "ball_winner"
     ],
-    "scoutNote": "지적인 위치 선정과 빌드업의 아스널 후방 사령관",
+    "scoutNote": "센터백에게 받아 첫 패스를 앞으로 내는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 67,
@@ -2603,7 +2603,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "큰 경기와 PK에서 빛나는 월드컵 챔피언 골키퍼",
+    "scoutNote": "승부차기에서 키커를 흔들어 놓는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -2650,7 +2650,7 @@
       "box_to_box",
       "playmaker_10"
     ],
-    "scoutNote": "강력한 볼 운반과 결정력으로 첼시를 이끄는 에이스",
+    "scoutNote": "몸으로 버티며 중앙을 몰고 가는 공격형 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 78,
@@ -2728,7 +2728,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "나이를 잊은 침착성과 날카로운 전진 패스의 빌드업 CB",
+    "scoutNote": "압박하는 공격수 사이를 낮게 가르는 전진 패스",
     "isLegend": false,
     "attrs": {
       "sho": 62,
@@ -2765,7 +2765,7 @@
       "ball_playing_cb",
       "attacking_wingback"
     ],
-    "scoutNote": "견고한 1대1 수비와 오버래핑의 철강 풀백",
+    "scoutNote": "센터백처럼 막고 박스 앞까지 올라가 때리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -2804,7 +2804,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "하프스페이스 침투와 감각적 원터치 연계의 10번",
+    "scoutNote": "박스 안에서 한 번 접고 바로 때리는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -2879,7 +2879,7 @@
       "attacking_wingback",
       "ball_winner"
     ],
-    "scoutNote": "집요한 대인 방어와 오버래핑의 스페인 주전 좌풀백",
+    "scoutNote": "상대 윙어가 등지면 바로 달라붙는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 67,
@@ -2914,7 +2914,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "강력한 스피드와 피지컬로 뒷공간을 지우는 레알 센터백",
+    "scoutNote": "뒷공간 경주에서 먼저 도착하는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 59,
@@ -2951,7 +2951,7 @@
       "ball_winner",
       "deep_playmaker"
     ],
-    "scoutNote": "압도적 피지컬과 공중볼 장악력의 수비형 미드필더",
+    "scoutNote": "수비 앞에서 공중볼과 몸싸움을 맡는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 74,
@@ -2991,7 +2991,7 @@
       "box_to_box",
       "playmaker_10"
     ],
-    "scoutNote": "지치지 않는 압박과 정교한 볼 간수의 레알 만능키",
+    "scoutNote": "공을 뺏기면 곧장 쫓아가 되찾는 왼발 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 74,
@@ -3027,7 +3027,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "거침없는 전진 수비와 대인 마크의 아틀레티코 투지파 CB",
+    "scoutNote": "뒷걸음질보다 앞으로 나가 태클하는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 59,
@@ -3062,7 +3062,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "스페인 국가대표 주전, 뛰어난 1대1 선방 능력",
+    "scoutNote": "압박이 와도 서두르지 않고 발로 내주는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -3179,7 +3179,7 @@
       "sweeper_keeper",
       "shot_stopper"
     ],
-    "scoutNote": "민첩한 반사신경과 정확한 롱킥의 프랑스 주전 키퍼",
+    "scoutNote": "공격수를 단번에 골문 앞으로 보내는 골킥",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -3267,7 +3267,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "화려한 드리블과 과감한 슈팅의 유벤투스 10번",
+    "scoutNote": "왼쪽 모서리에서 먼 포스트로 감는 오른발 슛",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -3303,7 +3303,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "탁월한 연계와 높은 골 결정력의 도르트문트 해결사",
+    "scoutNote": "수비를 등지고 버티다 반 박자 빨리 차는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -3338,7 +3338,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "엄청난 선방력을 자랑하는 리버풀의 차세대 대형 수문장",
+    "scoutNote": "큰 몸과 긴 팔로 골문을 가리는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -3382,7 +3382,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "강력한 피지컬과 스피드로 1대1을 제압하는 파이터 CB",
+    "scoutNote": "빠른 윙어에게도 몸부터 붙이는 수비수",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -3421,7 +3421,7 @@
       "inverted_winger",
       "complete_forward"
     ],
-    "scoutNote": "강력한 오른발 컷인 슈팅과 연계의 좌측 공격수",
+    "scoutNote": "왼쪽에서 한 번 접고 강하게 때리는 장신 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -3457,7 +3457,7 @@
       "line_breaker",
       "complete_forward"
     ],
-    "scoutNote": "유연한 드리블과 침투로 리버풀 공격을 다변화하는 9번",
+    "scoutNote": "긴 다리로 수비를 제치고 직접 몰고 가는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 89,
@@ -3494,7 +3494,7 @@
       "box_to_box",
       "deep_playmaker"
     ],
-    "scoutNote": "왕성한 활동량과 탈압박의 맨시티 초대형 영입 미드필더",
+    "scoutNote": "경합에서 따낸 공을 직접 몰고 가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 72,
@@ -3571,7 +3571,7 @@
       "line_breaker",
       "classic_winger"
     ],
-    "scoutNote": "양발 슈팅과 폭발적 피지컬의 맨시티 측면 돌파수",
+    "scoutNote": "몸으로 버티며 양발로 때리는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -3608,7 +3608,7 @@
     "playstyles": [
       "classic_winger"
     ],
-    "scoutNote": "화려한 드리블과 중거리 슈팅으로 맨유 공격을 이끄는 크랙",
+    "scoutNote": "중앙까지 내려와 받고 박스 밖에서 때리는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 78,
@@ -3647,7 +3647,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "강력한 왼발과 역습 돌파의 맨유 우측 에이스",
+    "scoutNote": "오른쪽에서 달려 들어와 깔아 차는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -3683,7 +3683,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "침착한 1대1 수비와 안정적 전개의 아스널 센터백",
+    "scoutNote": "1대1에서 먼저 발을 내밀지 않는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 59,
@@ -3796,7 +3796,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "부드러운 발재간으로 수비 사이를 누비는 아스널 크랙",
+    "scoutNote": "멈춘 듯하다 수비 둘 사이로 빠지는 드리블",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -3835,7 +3835,7 @@
       "complete_forward",
       "playmaker_10"
     ],
-    "scoutNote": "제공권과 공간 침투, 전방 압박을 수행하는 멀티 공격수",
+    "scoutNote": "중원까지 내려왔다 박스로 뛰어드는 장신 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -3909,7 +3909,7 @@
       "complete_forward",
       "playmaker_10"
     ],
-    "scoutNote": "연계와 드리블, PK 결정력을 갖춘 첼시 9번",
+    "scoutNote": "서두르지 않고 한 번 더 제치고 차는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -3946,7 +3946,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "리그 최정상급 스프린트로 높은 라인을 지키는 센터백",
+    "scoutNote": "먼저 출발한 공격수도 따라잡는 빠른 발",
     "isLegend": false,
     "attrs": {
       "sho": 61,
@@ -4021,7 +4021,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "초고속 드리블로 좌측면을 열어젖히는 공격 풀백",
+    "scoutNote": "왼쪽 터치라인을 전력으로 치고 올라가는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -4098,7 +4098,7 @@
       "line_breaker",
       "classic_winger"
     ],
-    "scoutNote": "폭발적 스피드와 직선 돌파가 돋보이는 바르사 윙어",
+    "scoutNote": "공을 앞으로 치고 곧장 달리는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -4174,7 +4174,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "마법 같은 왼발 킥과 창의성의 레알 차세대 10번",
+    "scoutNote": "박스 앞에서 감아 차고 찔러 주는 왼발잡이",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -4214,7 +4214,7 @@
       "box_to_box",
       "ball_winner"
     ],
-    "scoutNote": "유연한 탈압박과 왕성한 태클의 멀티 미드필더",
+    "scoutNote": "태클로 뺏고 왼쪽 풀백 자리까지 메우는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -4288,7 +4288,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "양쪽 윙과 중앙을 오가며 결정적 골을 터뜨리는 테크니션",
+    "scoutNote": "양쪽 윙 어디서든 안으로 들어와 낮게 차는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -4327,7 +4327,7 @@
       "attacking_wingback",
       "deep_playmaker"
     ],
-    "scoutNote": "치명적인 왼발 프리킥과 크로스의 공격형 윙백",
+    "scoutNote": "골문 구석을 보고 차는 왼발 프리킥",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -4403,7 +4403,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "라리가 최상위권 키패스와 세트피스 킥력의 찬스메이커",
+    "scoutNote": "프리킥으로 동료 머리를 찾는 오른발",
     "isLegend": false,
     "attrs": {
       "sho": 84,
@@ -4480,7 +4480,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "날카로운 드리블과 큰 경기 결정력의 아틀레티코 크랙",
+    "scoutNote": "왼쪽에서 접고 들어와 양발로 때리는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 89,
@@ -4517,7 +4517,7 @@
       "box_to_box",
       "ball_winner"
     ],
-    "scoutNote": "강력한 드리블 탈압박과 태클의 역동적 미드필더",
+    "scoutNote": "수비를 매단 채 앞으로 치고 나오는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 72,
@@ -4556,7 +4556,7 @@
     "playstyles": [
       "box_to_box"
     ],
-    "scoutNote": "강력한 피지컬과 2선 침투 헤더가 위력적인 나폴리 에이스",
+    "scoutNote": "늦게 박스로 뛰어들어 머리로 넣는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -4593,7 +4593,7 @@
       "playmaker_10",
       "deep_playmaker"
     ],
-    "scoutNote": "세계 최고 수준의 킬패스와 얼리 크로스의 나폴리 마에스트로",
+    "scoutNote": "달리는 공격수 앞에 먼저 떨어지는 패스",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -4702,7 +4702,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "우아한 왼발 기술과 창의적 패스의 세리에 최고 영건",
+    "scoutNote": "큰 키로 등지고 받아 왼발로 돌아서는 10번",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -4778,7 +4778,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "강력한 피지컬과 안정적 라인 통솔의 뮌헨 주전 CB",
+    "scoutNote": "큰 몸으로 문전에서 공격수를 밀어내는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -4885,7 +4885,7 @@
       "line_breaker",
       "complete_forward"
     ],
-    "scoutNote": "장신임에도 폭발적 스피드와 대포알 슈팅을 겸비한 맨유 9번",
+    "scoutNote": "큰 키로 뒷공간을 뛰고 강하게 때리는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -4957,7 +4957,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "강력한 제공권과 파포스트 침투의 공격형 윙백",
+    "scoutNote": "반대편 크로스에 뒤쪽 포스트로 뛰어드는 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -4992,7 +4992,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "뛰어난 점프력과 회복 스피드의 브라질 대표 센터백",
+    "scoutNote": "공격수보다 머리 하나 위로 뛰어오르는 점프",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -5027,7 +5027,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "압도적 대인 마크와 투지로 상대 에이스를 봉쇄하는 CB",
+    "scoutNote": "상대 에이스에게 붙어 끝까지 따라다니는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -5063,7 +5063,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "왕성한 압박과 양발 마무리로 밀란 레코드 이적을 기록한 9번",
+    "scoutNote": "왼발 오른발 가리지 않고 바로 때리는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -5099,7 +5099,7 @@
       "line_breaker",
       "complete_forward"
     ],
-    "scoutNote": "폭발적 스프린트와 왼발 결정력의 나폴리 9번",
+    "scoutNote": "전력으로 뛴 뒤에도 왼발로 낮게 차 넣는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -5136,7 +5136,7 @@
       "complete_forward",
       "playmaker_10"
     ],
-    "scoutNote": "장신임에도 유연한 발밑과 연계가 돋보이는 독일 공격수",
+    "scoutNote": "큰 키보다 발재간으로 수비를 벗기는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -5208,7 +5208,7 @@
       "sweeper_keeper",
       "shot_stopper"
     ],
-    "scoutNote": "스위퍼 키퍼의 교과서, 넓은 커버와 빌드업의 전설",
+    "scoutNote": "롱패스가 넘어오면 머리로도 걷어 내는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -5330,7 +5330,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "압도적 스피드와 대인 경합으로 공격수를 지우는 괴물 CB",
+    "scoutNote": "앞으로 튀어 나가 끊고 뒷공간도 따라잡는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -5438,7 +5438,7 @@
       "shot_stopper",
       "sweeper_keeper"
     ],
-    "scoutNote": "정확한 롱킥과 선방 쇼의 잉글랜드 주전 키퍼",
+    "scoutNote": "상대 진영까지 한 번에 가는 왼발 킥",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -5635,7 +5635,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "정교한 왼발 킥과 탈압박, 창의적 패스의 테크니션",
+    "scoutNote": "압박을 벗겨 내고 반대편까지 열어 주는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 92,
@@ -5674,7 +5674,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "영리한 침투와 양발 결정력의 밀란 공격 핵심",
+    "scoutNote": "수비 사이로 들어가 어느 발로든 차는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -5745,7 +5745,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "침착한 전진 빌드업과 라인 리딩의 인테르 신입 센터백",
+    "scoutNote": "중원으로 한 칸 올라가 패스를 돌리는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -6343,7 +6343,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "화려한 개인기로 좁은 공간을 여는 에버턴 측면 자원",
+    "scoutNote": "수비 사이에 갇혀도 발끝으로 빠져나오는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -6422,7 +6422,7 @@
       "box_to_box",
       "ball_winner"
     ],
-    "scoutNote": "왕성한 압박과 2선 침투 득점의 브라질 신성",
+    "scoutNote": "상대 진영에서 뺏어 박스까지 가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 67,
@@ -6460,7 +6460,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "침착한 템포 조율과 중거리 슈팅의 미드필더",
+    "scoutNote": "박스 밖에서 구석을 노리는 오른발 중거리",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -6767,7 +6767,7 @@
       "deep_playmaker",
       "ball_winner"
     ],
-    "scoutNote": "완벽한 경기 템포 조율과 리더십의 선덜랜드 사령관",
+    "scoutNote": "왼발로 좌우를 크게 갈라 주는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -7221,7 +7221,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "우아한 왼발 터치와 창의적 전개의 모나코 에이스",
+    "scoutNote": "왼발로 천천히 끌며 패스 길을 찾는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 77,
@@ -7296,7 +7296,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "천재적 왼발 감아차기와 창의적 패스의 로마 보석",
+    "scoutNote": "등지고 받아 돌면서 감아 차는 왼발 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -7369,7 +7369,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "동물적 발 선방과 반사신경으로 돌아온 베테랑 수문장",
+    "scoutNote": "손보다 먼저 나가는 발 선방",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -7447,7 +7447,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "침착한 전진 패스와 넓은 수비 범위의 쓰리백 핵심",
+    "scoutNote": "스리백에서 중원까지 공을 몰고 올라가는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 59,
@@ -8232,7 +8232,7 @@
       "inverted_winger",
       "classic_winger"
     ],
-    "scoutNote": "날카로운 1대1 돌파로 우측면을 흔드는 왼발잡이 윙어",
+    "scoutNote": "공을 잡으면 곧장 풀백에게 달려드는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -8272,7 +8272,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "컷인 슈팅과 전방 압박이 뛰어난 아스널의 새 17번",
+    "scoutNote": "직접 때릴지 빼 줄지 끝까지 보고 고르는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -8568,7 +8568,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "큰 신장과 스피드를 겸비한 잉글랜드 유망주 CB",
+    "scoutNote": "뒤로 흐른 공까지 긴 다리로 건드리는 왼발 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -8720,7 +8720,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "공격적 오버래핑과 중거리 킥이 위협적인 풀백",
+    "scoutNote": "박스 밖에서 오른발로 강하게 때리는 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -8759,7 +8759,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "민첩한 턴과 창의적 전진 드리블의 토트넘 7번",
+    "scoutNote": "받자마자 돌아서서 앞으로 몰고 가는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -8796,7 +8796,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "강력한 밸런스와 1대1 돌파의 토트넘 드리블러",
+    "scoutNote": "부딪혀도 넘어지지 않고 그대로 뚫고 가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -8945,7 +8945,7 @@
       "attacking_wingback",
       "stopper_cb"
     ],
-    "scoutNote": "풍부한 큰 경기 경험과 리더십의 베테랑 우풀백",
+    "scoutNote": "1대1에서 물러서지 않고 헤더도 노리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 66,
@@ -9126,7 +9126,7 @@
       "deep_playmaker",
       "playmaker_10"
     ],
-    "scoutNote": "AC 밀란 중원의 마에스트로로 2026-27시즌 세리에A 롱패스 성공 1위를 기록 중인 월드클래스 베테랑",
+    "scoutNote": "아웃프런트로 수비를 돌려세우는 패스",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -9424,7 +9424,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "날카로운 컷인 드리블과 파울 유도의 라치오 주장",
+    "scoutNote": "파고들다 수비 발을 끌어내 파울을 얻는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -9459,7 +9459,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "눈부신 선방으로 골문을 지키는 이탈리아 대표 키퍼",
+    "scoutNote": "튀어나온 공까지 다시 일어나 막는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 41,
@@ -9869,7 +9869,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "폭발적 드리블로 분데스리가를 놀라게 한 쾰른 신성",
+    "scoutNote": "하프라인 근처부터 혼자 몰고 들어가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -10555,7 +10555,7 @@
       "line_breaker",
       "poacher"
     ],
-    "scoutNote": "저돌적 돌파와 강력한 슈팅의 신예 스트라이커",
+    "scoutNote": "긴 패스를 쫓아 수비와 몸싸움하며 뛰는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -10784,7 +10784,7 @@
       "line_breaker",
       "classic_winger"
     ],
-    "scoutNote": "번개 같은 역습 스피드로 측면을 뚫는 뉴캐슬 윙어",
+    "scoutNote": "역습이면 하프라인부터 끝까지 달리는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 75,
@@ -10894,7 +10894,7 @@
       "attacking_wingback",
       "box_to_box"
     ],
-    "scoutNote": "윙어 수준의 돌파력과 득점력을 지닌 리버풀 초고속 풀백",
+    "scoutNote": "골키퍼 앞까지 전력으로 뛰어 슈팅하는 윙백",
     "isLegend": false,
     "attrs": {
       "sho": 64,
@@ -11189,7 +11189,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "왕성한 전방 압박과 문전 마무리의 본머스 9번",
+    "scoutNote": "수비수에게 먼저 달려들어 실수를 끌어내는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 91,
@@ -12179,7 +12179,7 @@
       "line_breaker",
       "inverted_winger"
     ],
-    "scoutNote": "압도적 스피드로 플릭 전술의 역습을 끝내는 측면 탄환",
+    "scoutNote": "공만 앞으로 떨어지면 수비를 앞지르는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -12503,7 +12503,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "아틀레티코 마드리드의 주장으로 높은 패스 성공률과 경기 조율 능력을 유지하는 핵심 미드필더",
+    "scoutNote": "쉬운 패스로 경기 속도를 맞추는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -12615,7 +12615,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "영리한 침투로 앙제 공격을 이끄는 주포",
+    "scoutNote": "골문 앞 빈자리로 먼저 뛰어드는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -12651,7 +12651,7 @@
       "shot_stopper",
       "sweeper_keeper"
     ],
-    "scoutNote": "리그1 최고 선방률을 자랑하는 PSG 주전 수문장",
+    "scoutNote": "잡은 공을 빠르게 굴려 주는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -12733,7 +12733,7 @@
       "deep_playmaker",
       "box_to_box"
     ],
-    "scoutNote": "우아한 왼발 패스와 경기 템포 조절의 스페인 대표 CM",
+    "scoutNote": "천천히 끌고 가다 박스 앞에서 때리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -13061,7 +13061,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "큰 신장과 유연한 기술로 하프스페이스를 여는 2선",
+    "scoutNote": "최전방에서 받아 옆으로 흘려 주는 장신 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -13357,7 +13357,7 @@
       "line_breaker",
       "poacher"
     ],
-    "scoutNote": "폭발적 피지컬과 침투로 부활한 피오렌티나 주포",
+    "scoutNote": "뒤에서 붙는 수비를 힘으로 떼어 내는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -13465,7 +13465,7 @@
       "inverted_winger",
       "line_breaker"
     ],
-    "scoutNote": "현란한 1대1 드리블과 가속력의 라이프치히 에이스",
+    "scoutNote": "작은 터치로 수비를 묶고 확 튀어 나가는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -13611,7 +13611,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "엘버스베르크 사상 첫 1부 승격을 이끈 에이스 9번",
+    "scoutNote": "수비와 미드필더 사이로 내려와 이어 주는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -13648,7 +13648,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "영리한 연계와 박스 안 마무리의 독일 대표 공격수",
+    "scoutNote": "센터백 사이에 끼어들어 발부터 갖다 대는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -14138,7 +14138,7 @@
       "line_breaker",
       "poacher"
     ],
-    "scoutNote": "폭발적 침투와 박스 안 마무리의 뉴캐슬 주포",
+    "scoutNote": "키는 작아도 문전에서 먼저 공에 닿는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 87,
@@ -14435,7 +14435,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "날카로운 왼발 전진 패스와 투지의 맨유 수비 핵심",
+    "scoutNote": "작은 키로도 먼저 덤비는 왼발 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 53,
@@ -14843,7 +14843,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "예리한 키패스와 탈압박의 브렌트포드 플레이메이커",
+    "scoutNote": "빈 곳에서 받아 첫 터치에 찔러 주는 10번",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -15405,7 +15405,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "강인한 몸싸움과 박스 안 마무리의 팰리스 주포",
+    "scoutNote": "센터백과 부딪치며 골문 앞에 서는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -15514,7 +15514,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "포스트플레이와 전방 압박에 능한 최전방 공격수",
+    "scoutNote": "공을 지켜 주고 뺏기면 먼저 쫓아가는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 92,
@@ -15766,7 +15766,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "공중볼과 안정적 위치 선정의 유로 우승 주전 CB",
+    "scoutNote": "크로스가 올라오면 먼저 머리를 대는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 52,
@@ -15802,7 +15802,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "꾸준한 득점력과 양발 마무리의 유벤투스 최전방",
+    "scoutNote": "수비 시야 밖에서 움직여 짧게 차 넣는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -15838,7 +15838,7 @@
       "box_to_box",
       "playmaker_10"
     ],
-    "scoutNote": "큰 신장과 박스 침투 득점력이 돋보이는 2선 공격수",
+    "scoutNote": "스트라이커보다 먼저 박스에 들어가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -16208,7 +16208,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "민첩한 드리블로 측면을 여는 입스위치 에이스",
+    "scoutNote": "낮은 자세로 방향을 확 바꾸는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -16278,7 +16278,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "거친 대인 수비와 코너킥 헤더가 강한 로마 수비수",
+    "scoutNote": "90분 내내 공격수와 어깨를 부딪치는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -16394,7 +16394,7 @@
       "stopper_cb",
       "ball_playing_cb"
     ],
-    "scoutNote": "철벽 같은 1대1 마크로 나폴리 수비를 세운 차세대 CB",
+    "scoutNote": "돌아 나가는 공격수를 놓치지 않는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -16501,7 +16501,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "과감한 중거리와 저돌적 돌파의 레체 주포",
+    "scoutNote": "멀리서든 좁은 각이든 일단 때리는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -16689,7 +16689,7 @@
       "line_breaker",
       "complete_forward"
     ],
-    "scoutNote": "긴 보폭의 뒷공간 침투와 연계의 유벤투스 공격수",
+    "scoutNote": "측면으로 빠져나와 수비를 끌고 다니는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -17205,7 +17205,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "정교한 왼발과 헤더 마무리의 레버쿠젠 클러치 9번",
+    "scoutNote": "멀리서도 골키퍼 머리 위를 노리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -19017,7 +19017,7 @@
       "playmaker_10",
       "classic_winger"
     ],
-    "scoutNote": "정교한 볼 소유와 파울 유도로 맨체스터 시티 공격에 힘을 보태는 윙어",
+    "scoutNote": "공을 오래 끌어 수비 둘을 붙여 놓는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -19599,7 +19599,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "왕성한 활동량과 날카로운 크로스의 측면 엔진",
+    "scoutNote": "지치지 않고 왼쪽을 오르내리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 62,
@@ -19855,7 +19855,7 @@
       "complete_forward",
       "line_breaker"
     ],
-    "scoutNote": "왕성한 압박과 유연한 연계의 바르사 멀티 공격수",
+    "scoutNote": "측면까지 나와 압박하고 연결하는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -19893,7 +19893,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "과감한 1대1 드리블로 승격을 이끈 데포르티보 에이스",
+    "scoutNote": "수비가 몰려도 드리블로 맞붙는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -20224,7 +20224,7 @@
       "complete_forward",
       "playmaker_10"
     ],
-    "scoutNote": "영리한 침투와 침착한 결정력의 소시에다드 주장",
+    "scoutNote": "가까운 포스트로 잘라 들어가는 왼발 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -20264,7 +20264,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "긴 보폭의 전진 드리블이 돋보이는 발렌시아 영건",
+    "scoutNote": "중원에서 출발해 박스까지 혼자 치고 가는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 88,
@@ -20532,7 +20532,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "탄탄한 대인 수비와 집중력의 빌바오 핵심 센터백",
+    "scoutNote": "공격수보다 한 발 앞에서 공을 끊는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -20611,7 +20611,7 @@
       "ball_winner",
       "box_to_box"
     ],
-    "scoutNote": "긴 다리의 태클과 전진 드리블의 모나코 주장",
+    "scoutNote": "걷어 낸 공을 성큼성큼 몰고 가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -21013,7 +21013,7 @@
       "line_breaker",
       "poacher"
     ],
-    "scoutNote": "수비 뒷공간을 순식간에 파고드는 리옹 스피드 9번",
+    "scoutNote": "발이 빨라 긴 공 하나면 슈팅까지 가는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 86,
@@ -21594,7 +21594,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "2m 장신을 활용한 압도적 공중볼 헤더 타겟맨",
+    "scoutNote": "2미터 키로 수비 머리 위에서 따내는 헤더",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -21819,7 +21819,7 @@
       "attacking_wingback",
       "deep_playmaker"
     ],
-    "scoutNote": "양쪽 측면과 중앙을 넘나드는 현대적 멀티 풀백",
+    "scoutNote": "측면에서 출발해 중원으로 들어와 패스하는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 61,
@@ -22753,7 +22753,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "공격 가담과 크로스가 뛰어난 독일 대표 좌측 풀백",
+    "scoutNote": "측면에만 있지 않고 안쪽까지 들어와 때리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 63,
@@ -22903,7 +22903,7 @@
       "box_to_box",
       "playmaker_10"
     ],
-    "scoutNote": "헌신적 압박과 영리한 2선 침투의 마인츠 핵심",
+    "scoutNote": "압박하다가도 박스로 들어가 머리를 대는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -23086,7 +23086,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "안정적 라인 리딩과 빌드업의 프랑크푸르트 수비 축",
+    "scoutNote": "수비형 미드필더도 볼 만큼 패스가 편한 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 55,
@@ -23567,7 +23567,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "맨체스터 시티의 베테랑 골키퍼로 안정적인 선방과 빌드업 지원 능력 보유",
+    "scoutNote": "발밑이 편해 뒤에서 짧게 풀어 주는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -23723,7 +23723,7 @@
       "classic_winger",
       "inverted_winger"
     ],
-    "scoutNote": "섬세한 터치와 1대1 돌파의 드리블 스페셜리스트",
+    "scoutNote": "수비 무게가 쏠리는 순간 바깥으로 빠지는 드리블",
     "isLegend": false,
     "attrs": {
       "sho": 73,
@@ -25274,7 +25274,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "민첩한 드리블과 왼발 컷인의 소시에다드 에이스",
+    "scoutNote": "수비를 세워 두고 작은 보폭으로 파고드는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -25648,7 +25648,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "거대한 체구와 강력한 왼발 슈팅의 타겟 스트라이커",
+    "scoutNote": "역습 때 큰 걸음으로 달려 때리는 장신 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -25975,7 +25975,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "공격적 돌파와 날카로운 크로스의 브라질 대표 풀백",
+    "scoutNote": "크로스만 올리지 않고 직접 치고 들어가는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 62,
@@ -26049,7 +26049,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "감각적 문전 마무리로 모나코에 완전 정착한 공격수",
+    "scoutNote": "골문 앞에서 한 번에 차 넣는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 72,
@@ -26768,7 +26768,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "강인한 대인 수비와 빌드업의 마르세유 수비 리더",
+    "scoutNote": "공격수를 앞에 두고도 패스할 곳을 고르는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 54,
@@ -26881,7 +26881,7 @@
       "attacking_wingback",
       "stopper_cb"
     ],
-    "scoutNote": "꾸준한 공수 밸런스와 리더십의 나폴리 주장",
+    "scoutNote": "스리백에도 서고 안쪽에서 패스도 돌리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 63,
@@ -27136,7 +27136,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "강력한 포스트플레이와 왼발 마무리의 타겟맨",
+    "scoutNote": "등지고 버티다 돌아서 때리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 90,
@@ -27171,7 +27171,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "강력한 왼발 감아차기가 주무기인 볼로냐 에이스",
+    "scoutNote": "골문이 보이면 패스보다 슛을 고르는 왼발 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 85,
@@ -27316,7 +27316,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "압도적 1대1 대인 마크로 상대 주포를 묶는 센터백",
+    "scoutNote": "하프라인 너머까지 공격수를 쫓아 나가는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 53,
@@ -27608,7 +27608,7 @@
       "shot_stopper",
       "sweeper_keeper"
     ],
-    "scoutNote": "민첩한 반사신경으로 슈퍼세이브를 연발하는 수문장",
+    "scoutNote": "코앞 헤더도 손끝으로 걷어 내는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -27653,7 +27653,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "강력한 왼발 중거리와 전술적 활동량의 멀티 미드필더",
+    "scoutNote": "센터백 자리에서도 멀리서 때리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 50,
@@ -29072,7 +29072,7 @@
       "inverted_winger",
       "classic_winger"
     ],
-    "scoutNote": "성실한 압박과 날카로운 왼발 컷인의 프라이부르크 핵심",
+    "scoutNote": "골문 앞으로 흐른 공에 힘껏 때리는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 78,
@@ -29226,7 +29226,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "날카로운 왼발 패스와 세트피스에 능한 아스널 미드필더",
+    "scoutNote": "빈 곳을 먼저 보고 띄워 주는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -30379,7 +30379,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "토트넘 홋스퍼 왼쪽 측면을 왕복하며 날카로운 크로스와 높은 활동량을 제공하는 베테랑 풀백",
+    "scoutNote": "수비와 골키퍼 사이로 낮고 빠르게 보내는 크로스",
     "isLegend": false,
     "attrs": {
       "sho": 63,
@@ -30419,7 +30419,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "강인한 피지컬과 창의적 패스의 토트넘 공격 핵심",
+    "scoutNote": "등으로 수비를 막고 몰고 가다 내주는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -30798,7 +30798,7 @@
       "attacking_wingback",
       "deep_playmaker"
     ],
-    "scoutNote": "인버티드 빌드업과 아웃프런트 크로스의 창의적 풀백",
+    "scoutNote": "오른발 바깥으로 감아 올리는 크로스",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -31859,7 +31859,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "동물적 선방 능력으로 평가받는 프랑스 대표 수문장",
+    "scoutNote": "페널티킥 방향을 잘 읽는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 42,
@@ -32088,7 +32088,7 @@
     "playstyles": [
       "box_to_box"
     ],
-    "scoutNote": "풍부한 경험과 중거리 슈팅의 리옹 중원 핵심",
+    "scoutNote": "박스 앞까지 올라가 직접 때리는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 75,
@@ -32559,7 +32559,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "꾸준히 두 자릿수 득점을 노리는 박스 안 골잡이",
+    "scoutNote": "크로스에 방향만 바꿔 대는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -34586,7 +34586,7 @@
       "box_to_box",
       "inverted_winger"
     ],
-    "scoutNote": "왕성한 전방 압박과 기동력의 멀티 2선 자원",
+    "scoutNote": "수비 뒤 빈 곳으로 자꾸 파고드는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 75,
@@ -36165,7 +36165,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "꾸준한 클린시트를 기록하는 안정적 골키퍼",
+    "scoutNote": "골문 구석으로 몸을 길게 날리는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -38127,7 +38127,7 @@
       "inverted_winger",
       "playmaker_10"
     ],
-    "scoutNote": "정교한 왼발 감아차기와 킥력의 사수올로 상징",
+    "scoutNote": "페널티킥과 프리킥을 도맡는 왼발잡이",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -38241,7 +38241,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "현란한 1대1 드리블과 왼발 감아차기의 측면 크랙",
+    "scoutNote": "오른쪽에서 접고 또 접다 감아 차는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 70,
@@ -38318,7 +38318,7 @@
       "playmaker_10",
       "inverted_winger"
     ],
-    "scoutNote": "개인 기량과 결정력으로 오세르를 이끄는 에이스",
+    "scoutNote": "혼자 풀어내고 마무리까지 하는 공격형 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -39505,7 +39505,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "강력한 제공권과 박스 안 존재감의 타겟 스트라이커",
+    "scoutNote": "뒤쪽 포스트에서 크로스를 기다리는 장신 9번",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -39800,7 +39800,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "안정적 선방으로 노팅엄 골문을 지키는 수문장",
+    "scoutNote": "골문 위쪽 슈팅을 손끝으로 넘기는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -40841,7 +40841,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "예리한 왼발 패스와 중거리 슈팅의 창의적 미드필더",
+    "scoutNote": "왼발로 끌고 올라가다 짧게 찔러 주는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -41099,7 +41099,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "비야레알 수비 라인의 핵심으로 정확한 패스 전개와 뛰어난 태클 타이밍을 갖춘 센터백",
+    "scoutNote": "오른쪽 측면까지 나가 1대1로 막는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 56,
@@ -41207,7 +41207,7 @@
       "poacher",
       "line_breaker"
     ],
-    "scoutNote": "영리한 움직임으로 득점을 올리는 베테랑 골잡이",
+    "scoutNote": "박스 근처를 옮겨 다니다 틈이 나면 차는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -43896,7 +43896,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "RB 라이프치히의 주장으로 최다 출전과 클리어링을 책임지는 공중볼 최강 센터백",
+    "scoutNote": "상대 박스에서도 따내는 코너킥 헤더",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -44817,7 +44817,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "뉴캐슬 유나이티드 수비의 장신 핵심으로 압도적 제공권과 멀티 수비 능력을 보유한 잉글랜드 대표",
+    "scoutNote": "긴 공을 머리로 따내고 풀백도 보는 장신 수비수",
     "isLegend": false,
     "attrs": {
       "sho": 51,
@@ -44852,7 +44852,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "뉴캐슬 유나이티드의 클리어링과 롱패스 전개를 책임지는 스위스 출신 베테랑 센터백",
+    "scoutNote": "앞이 비면 수비수인데도 때리는 중거리 슛",
     "isLegend": false,
     "attrs": {
       "sho": 52,
@@ -44923,7 +44923,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "브라이튼 수비 라인을 지휘하고 정확한 후방 빌드업을 주도하는 베테랑 주장 센터백",
+    "scoutNote": "상대 압박을 끌어들인 뒤 패스로 빠져나가는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 55,
@@ -46330,7 +46330,7 @@
       "line_breaker",
       "poacher"
     ],
-    "scoutNote": "빠른 역습 침투로 득점하는 에스파뇰 캡틴",
+    "scoutNote": "역습 때 가장 먼저 골문 앞에 닿는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 75,
@@ -46657,7 +46657,7 @@
     "playstyles": [
       "ball_winner"
     ],
-    "scoutNote": "LOSC 릴의 주장으로 왕성한 수비 가담과 중원 장악력을 발휘하는 베테랑 수비형 미드필더",
+    "scoutNote": "상대가 등지고 받는 순간 달려드는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 64,
@@ -46878,7 +46878,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "RC 랑스 공격의 창조자이자 2026-27시즌 리그1 빅찬스 창출 선두를 달리는 왼발 테크니션",
+    "scoutNote": "왼발 하나로 패스도 프리킥도 해결하는 2선",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -47433,7 +47433,7 @@
       "attacking_wingback",
       "stopper_cb"
     ],
-    "scoutNote": "투지 넘치는 수비와 오버래핑의 월드컵 우승 풀백",
+    "scoutNote": "작은 키로도 공중볼 경합에 뛰어드는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -47796,7 +47796,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "안정적 선방과 깔끔한 1대1 방어의 나폴리 키퍼",
+    "scoutNote": "긴 팔로 낮은 구석까지 닿는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -49303,7 +49303,7 @@
       "playmaker_10",
       "classic_winger"
     ],
-    "scoutNote": "분데스리가 최정상급 프리킥과 크로스의 세트피스 장인",
+    "scoutNote": "박스 밖에서 골문으로 감아 차는 프리킥",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -49339,7 +49339,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "SV 엘버스베르크 측면에서 돌파와 득점력을 보여주는 미국 대표 윙어",
+    "scoutNote": "속도를 붙여 안쪽으로 몰고 들어오는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 74,
@@ -49487,7 +49487,7 @@
     "playstyles": [
       "classic_winger"
     ],
-    "scoutNote": "노련한 위치 선정과 정교한 슈팅의 호펜하임 에이스",
+    "scoutNote": "수비 사이 빈자리에서 받아 바로 차는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -50298,7 +50298,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "높은 제공권과 순도 높은 박스 안 결정력",
+    "scoutNote": "골문 앞에 있다가 온 공을 바로 넣는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -50453,7 +50453,7 @@
       "deep_playmaker",
       "playmaker_10"
     ],
-    "scoutNote": "브라이튼의 중원을 지휘하며 2026-27시즌 최다 기회 창출과 득점·도움을 이끄는 핵심 플레이메이커",
+    "scoutNote": "코너킥도 프리킥도 맡는 오른발",
     "isLegend": false,
     "attrs": {
       "sho": 79,
@@ -51332,7 +51332,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "화려한 탈압박과 볼 컨트롤로 베티스를 지휘하는 10번",
+    "scoutNote": "공을 발바닥으로 굴리며 압박을 벗기는 10번",
     "isLegend": false,
     "attrs": {
       "sho": 66,
@@ -51587,7 +51587,7 @@
     "playstyles": [
       "complete_forward"
     ],
-    "scoutNote": "비야레알 최전방에서 결정력과 연계 플레이를 겸비한 베테랑 왼발 스트라이커",
+    "scoutNote": "박스 앞에서 툭 밀어 넣는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -51921,7 +51921,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "아틀레틱 빌바오 중원에서 정확한 짧은 패스와 압박 탈출을 주도하는 미드필더",
+    "scoutNote": "짧은 패스로 압박을 빠져나가는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 61,
@@ -52183,7 +52183,7 @@
       "poacher",
       "complete_forward"
     ],
-    "scoutNote": "강력한 헤더와 박스 안 위치 선정의 오사수나 주포",
+    "scoutNote": "두 센터백 사이에서 크로스를 따내는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -52330,7 +52330,7 @@
       "ball_playing_cb",
       "stopper_cb"
     ],
-    "scoutNote": "AS 모나코 수비의 핵심으로 93%대 패스 정확도와 공중볼 지배력을 보여주는 베테랑 센터백",
+    "scoutNote": "빠르지 않아도 자리로 먼저 막는 센터백",
     "isLegend": false,
     "attrs": {
       "sho": 58,
@@ -54232,7 +54232,7 @@
     "playstyles": [
       "ball_playing_cb"
     ],
-    "scoutNote": "노련한 왼발 빌드업과 라인 조율의 베테랑 수비수",
+    "scoutNote": "왼쪽 풀백과 센터백을 오가는 왼발 수비수",
     "isLegend": false,
     "attrs": {
       "sho": 46,
@@ -56760,7 +56760,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "아틀레틱 빌바오 왼쪽 수비를 책임지며 공수 밸런스와 투지를 불어넣는 베테랑 풀백",
+    "scoutNote": "상대 윙어와 어깨싸움을 피하지 않는 왼쪽 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 60,
@@ -56837,7 +56837,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "아틀레틱 빌바오 최다 공격포인트를 기록하며 양 측면을 흔드는 핵심 공격 자원",
+    "scoutNote": "양쪽 측면을 바꿔 가며 뛰는 윙어",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -58003,7 +58003,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "압도적 제공권으로 세컨드볼을 따내는 타겟맨",
+    "scoutNote": "높은 공을 동료 앞에 떨어뜨리는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 80,
@@ -59120,7 +59120,7 @@
       "line_breaker",
       "complete_forward"
     ],
-    "scoutNote": "부지런한 침투와 연계로 토리노 공격을 이끄는 9번",
+    "scoutNote": "부지런히 뛰어 동료에게 자리를 내주는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 77,
@@ -61245,7 +61245,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "성실한 압박과 왼발 킥이 날카로운 라요 에이스",
+    "scoutNote": "프리킥을 골문 쪽으로 붙이는 왼발",
     "isLegend": false,
     "attrs": {
       "sho": 66,
@@ -61688,7 +61688,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "비야레알에서 0점대 실점률을 기록하며 안정감을 불어넣는 헝가리 베테랑 골키퍼",
+    "scoutNote": "큰 동작 없이 자리로 막는 헝가리 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -62472,7 +62472,7 @@
     "playstyles": [
       "sweeper_keeper"
     ],
-    "scoutNote": "AS 모나코의 골문을 지키며 2026-27시즌 리그1 최상위권 기대실점 방어력을 보여주는 베테랑 GK",
+    "scoutNote": "수비에게 계속 말을 걸며 줄을 맞추는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -63473,7 +63473,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "파리 FC 골문을 지키며 2026-27시즌 리그1 상위권 클린시트와 최소 실점을 이끄는 베테랑 골키퍼",
+    "scoutNote": "문전 혼전에서 몸부터 던지는 골키퍼",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -66982,7 +66982,7 @@
       "playmaker_10",
       "complete_forward"
     ],
-    "scoutNote": "셀타 비고의 영원한 상징이자 여전히 날카로운 왼발 킥과 연계로 팀을 이끄는 베테랑 주장",
+    "scoutNote": "내려와 공격을 풀고 직접 넣기도 하는 왼발 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -67951,7 +67951,7 @@
       "complete_forward",
       "poacher"
     ],
-    "scoutNote": "LOSC 릴 최전방에서 뛰어난 포스트 플레이와 헤더 결정력을 발휘하는 베테랑 타깃맨",
+    "scoutNote": "등지고 받아 원터치로 내주는 9번",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -71930,7 +71930,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "라싱 산탄데르의 라리가 승격을 이끈 왼발잡이 타깃형 스트라이커",
+    "scoutNote": "센터백과 정면으로 맞붙는 타깃형 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -73882,7 +73882,7 @@
     "playstyles": [
       "sweeper_keeper"
     ],
-    "scoutNote": "올랭피크 마르세유의 주전 골키퍼로 2026-27시즌 리그1 최상위권 선방률과 공중볼 장악력을 과시",
+    "scoutNote": "올랭피크 마르세유 소속 GK 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -74072,7 +74072,7 @@
     "playstyles": [
       "complete_forward"
     ],
-    "scoutNote": "유연한 드리블과 침투로 몬차 공격을 이끄는 공격수",
+    "scoutNote": "짧게 받아 몸을 돌리며 빠져나가는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -76371,7 +76371,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "헌신적 전방 압박과 크로스의 랑스 베테랑",
+    "scoutNote": "수비수가 공을 잡으면 먼저 달려드는 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -80622,7 +80622,7 @@
     "playstyles": [
       "shot_stopper"
     ],
-    "scoutNote": "올랭피크 마르세유 백업 골키퍼 · 라리가와 리그1 경험 풍부",
+    "scoutNote": "올랭피크 마르세유 소속 GK 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 40,
@@ -80665,7 +80665,7 @@
     "playstyles": [
       "ball_winner"
     ],
-    "scoutNote": "앙제 SCO 중원 수비형 미드필더 · 피지컬 경합과 중원 커팅",
+    "scoutNote": "앙제 SCO 소속 CDM/CM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 55,
@@ -80704,7 +80704,7 @@
     "playstyles": [
       "box_to_box"
     ],
-    "scoutNote": "앙제 SCO 베테랑 멀티 미드필더 · 헌신적인 공수 연결고리",
+    "scoutNote": "앙제 SCO 소속 CM/LM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -80739,7 +80739,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "말라가 최전방 백업 스트라이커 · 포스트 플레이와 세컨드 볼 슈팅",
+    "scoutNote": "말라가 소속 ST 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -80809,7 +80809,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "파르마 중앙 수비 로테이션 핵심 · 제공권 경합과 침착한 커버",
+    "scoutNote": "파르마 소속 CB 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 47,
@@ -80846,7 +80846,7 @@
     "playstyles": [
       "stopper_cb"
     ],
-    "scoutNote": "마인츠 05 스리백 핵심 수비수 · 투지 넘치는 태클과 대인 방어",
+    "scoutNote": "마인츠 05 소속 CB 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 48,
@@ -80885,7 +80885,7 @@
       "deep_playmaker",
       "box_to_box"
     ],
-    "scoutNote": "첼시 중원에 경험과 리더십을 더하며 2026-27시즌 높은 평점과 공수 조율을 보여주는 베테랑 미드필더",
+    "scoutNote": "동료에게 소리치며 자리를 잡아 주는 미드필더",
     "isLegend": false,
     "attrs": {
       "sho": 72,

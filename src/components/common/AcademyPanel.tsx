@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Flame,
   GraduationCap,
-  HelpCircle,
   Lock,
   Sparkles,
   TrendingUp,
@@ -17,6 +16,14 @@ import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_MAX_GAIN,
+  AWAKENING_MIN_GAIN,
+  AWAKENING_PACE_MATCHES,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
+} from '../../engine/awakeningEngine';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
 import {
@@ -33,6 +40,7 @@ import type { Player, Position } from '../../types/player';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelAcademyBannerSvg } from './PixelAcademyBannerSvg';
 import { PixelYouthPortraitSvg } from './PixelYouthPortraitSvg';
+import { breakthroughLabel } from '../../utils/breakthroughLabel';
 
 interface AcademyPanelProps {
   clubName: string;
@@ -65,7 +73,7 @@ function CompactStatChip({
   return (
     <div className="rounded border border-line bg-canvas px-2 py-1.5 space-y-1">
       <div className="flex items-baseline justify-between gap-1 tabular-nums">
-        <span className="text-[9.5px] font-bold tracking-wide text-slate-400">
+        <span className="text-[10px] font-bold tracking-wide text-slate-400">
           {label}
         </span>
         <span
@@ -115,6 +123,9 @@ export function AcademyPanel({
   const clubSecondaryColor = state.userClub?.secondaryColor || '#f8fafc';
   const managerAvatar = state.manager?.avatar;
   const winterRound = state.season?.totalRounds === 34 ? 17 : 19;
+  const isStoryRun = Boolean(state.storyMode);
+  // A story run ends with its season, and season 3 has no summer after it
+  const hasNextIntake = !isStoryRun && (state.season?.seasonNumber ?? 1) < 3;
 
   const totalSquadCount = useMemo(
     () => countSquadPlayers(starters, bench),
@@ -145,7 +156,8 @@ export function AcademyPanel({
     const inSeasonEvents = filterInSeasonAcademyEvents(
       academyGrowthEvents,
       currentSeasonNumber,
-    );
+      // v12.91.0: at his ceiling the report can end where it began; that is no growth to show
+    ).filter((e) => e.newOvr > e.oldOvr);
     if (inSeasonEvents.length === 0) return null;
     const breakthrough = inSeasonEvents.find((e) => e.isBreakthrough);
     return breakthrough ?? inSeasonEvents[0] ?? null;
@@ -155,7 +167,7 @@ export function AcademyPanel({
     if (editLocked) return;
     if (!needsRelease) {
       onCallUpYouth(youth.id);
-      setNoticeText(`${youth.name} 선수가 무료(€0)로 1군 스쿼드에 합류했습니다.`);
+      setNoticeText(`${youth.name}, 1군 합류 (€0)`);
       return;
     }
     setSwapTargetYouth(youth);
@@ -167,7 +179,9 @@ export function AcademyPanel({
     const rel = squadList.find((x) => x.player.id === selectedReleaseId)?.player;
     onCallUpYouth(swapTargetYouth.id, selectedReleaseId);
     setNoticeText(
-      `${swapTargetYouth.name} 콜업 완료 (€0)${rel ? ` · ${rel.name} 선수 FA 시장 이동` : ''}`,
+      `${swapTargetYouth.name}, 1군 합류 (€0)${
+        rel ? ` · ${rel.name} ${isStoryRun ? 'FA 시장 이동' : '방출'}` : ''
+      }`,
     );
     setSwapTargetYouth(null);
     setSelectedReleaseId(null);
@@ -186,7 +200,7 @@ export function AcademyPanel({
           role="tab"
           aria-selected={activeView === 'board'}
           onClick={() => setActiveView('board')}
-          className={`flex min-h-8 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+          className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
             activeView === 'board'
               ? 'border-emerald-400/40 bg-raised text-white'
               : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -194,7 +208,7 @@ export function AcademyPanel({
         >
           <GraduationCap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>스카우트 보드</span>
-          <span className="rounded bg-emerald-500/18 px-1 py-px text-[9.5px] font-black text-emerald-300 tabular-nums">
+          <span className="rounded bg-emerald-500/18 px-1 py-px text-[10px] font-black text-emerald-300 tabular-nums">
             {academyYouth.length}/{ACADEMY_MAX_SLOTS}
           </span>
         </button>
@@ -204,13 +218,12 @@ export function AcademyPanel({
           role="tab"
           aria-selected={activeView === 'guide'}
           onClick={() => setActiveView('guide')}
-          className={`flex min-h-8 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+          className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
             activeView === 'guide'
               ? 'border-slate-200/45 bg-raised text-white'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <HelpCircle className="w-3.5 h-3.5 text-slate-200 shrink-0" />
           <span>? 유스 가이드</span>
         </button>
       </div>
@@ -219,230 +232,220 @@ export function AcademyPanel({
         <div className="space-y-2.5">
           {/* Guide Top Summary Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
-            <div className="min-w-0">
-              <h3 className="text-xs sm:text-[13px] font-black text-white">
-                성골 유스 시스템 완전 가이드
-              </h3>
-              <p className="mt-0.5 text-[10.5px] text-slate-400">
-                입단 · 특전 · 백금선 시너지 · 실전/빠른 각성 성장 규칙 요약
-              </p>
-            </div>
+            <h3 className="min-w-0 text-xs sm:text-[13px] font-black text-white">
+              성골 유스 안내
+            </h3>
             <button
               type="button"
               onClick={() => setActiveView('board')}
-              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap shrink-0"
+              className="btn-ghost min-h-9 px-2.5 text-[11px] whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               스카우트 보드
             </button>
           </div>
 
-          {/* 4 Apple-Grade Scannable Guide Cards */}
+          {/* 4 guide cards */}
           <div className="@container">
             <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-2.5">
               {/* Card 1: 입단 & 무료 콜업 */}
-              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
-                <div className="absolute inset-x-0 top-0 h-[2px] bg-emerald-400/75" />
-                <div className="flex items-center justify-between gap-2 pt-0.5">
+              <section className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
                       01
                     </span>
                     <h4 className="text-xs font-black text-white truncate">
-                      입단 &amp; 상시 무료 콜업
+                      입단과 무료 콜업
                     </h4>
                   </div>
-                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
-                    €0 콜업
-                  </span>
                 </div>
 
                 <div className="space-y-1.5 text-[11px] leading-snug text-slate-300 tabular-nums">
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="font-extrabold text-slate-100">
-                      매 시즌 개막 3명 입단 (17~19세 · FW/MF/DF)
+                      개막 때 17~19세 유망주 3명
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
-                      초기 <strong className="text-slate-200">OVR 74~80</strong> 원석 입단(극희귀 세대급 천재 포함) · 진짜 잠재력 상한은 비공개이며,{' '}
-                      <strong className="text-emerald-300">1군 실전 출전(0→5→12경기)</strong>이 쌓일수록 스카우트 추정 범위가 정밀해집니다. 영구 각성은 잠재력 한계치에서 제외되어 <strong className="text-rose-300">한계 돌파</strong>로 누적됩니다.
+                      입단 때 <strong className="text-slate-200">OVR 74~80</strong>. 잠재력은 숨겨져 있고, 1군에서{' '}
+                      <strong className="text-emerald-300">5경기 · 12경기</strong>를 뛸 때마다 스카우트 평가가 정확해집니다. 각성으로 오른 OVR은 잠재력 한계에 걸리지 않습니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="font-extrabold text-slate-100">
-                      전술 맞춤 &amp; 우리 스쿼드 국적 연동
+                      감독 취향과 팀 국적
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
-                      감독 궁합 <strong className="text-amber-200">약 70%</strong>(1~2명+ 확정) · 멀티 포지션{' '}
-                      <strong className="text-sky-200">약 75%</strong>(2명+ 확정) · 우리 팀 다수 국적 1~2명 자동 반영.
+                      감독 궁합 <strong className="text-amber-200">약 70%</strong>(최소 1명) · 멀티 포지션{' '}
+                      <strong className="text-sky-200">약 75%</strong>(최소 2명) · 내 팀에 많은 국적 1~2명
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="font-extrabold text-slate-100">
-                      언제든 €0 즉시 1군 콜업
+                      콜업은 언제든 무료
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
-                      15명 이하면 무방출 즉시 합류, 16명 정원 시 1군 1명 교체 방출(FA 시장 이동 · 유일 GK/임대 보호). 오프시즌마다 빈 슬롯 자동 3명 보충.
+                      15명 이하면 바로 합류합니다. 16명이면 1군 한 명을 내보내야 합니다(하나뿐인 GK · 임대 선수 제외). 빈자리는 오프시즌마다 3명까지 채워집니다.
                     </p>
                   </div>
                 </div>
               </section>
 
               {/* Card 2: 성골 유스 핵심 특전 */}
-              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
-                <div className="absolute inset-x-0 top-0 h-[2px] bg-sky-400/75" />
-                <div className="flex items-center justify-between gap-2 pt-0.5">
+              <section className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] font-black text-sky-300 tabular-nums shrink-0">
                       02
                     </span>
                     <h4 className="text-xs font-black text-white truncate">
-                      성골 유스 4대 핵심 특전
+                      성골 유스 특전 4가지
                     </h4>
                   </div>
-                  <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap shrink-0">
-                    상시 적용
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px] leading-snug">
                   <div className="rounded-md border border-line bg-canvas p-2">
-                    <div className="font-black text-emerald-300">① 즉시 적응 (0경기)</div>
+                    <div className="font-black text-emerald-300">① 적응기 없음</div>
                     <p className="mt-0.5 text-slate-400">
-                      외부 영입 3경기 적응기 페널티(-1 OVR · 시너지 절반) 100% 면제.
+                      영입 선수가 겪는 3경기 적응기(OVR -1 · 시너지 절반)가 없습니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas p-2">
-                    <div className="font-black text-sky-300">② 훈련장 +30% · 빠른 각성</div>
+                    <div className="font-black text-sky-300">② 훈련 30% 빠름</div>
                     <p className="mt-0.5 text-slate-400">
-                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(3박자 약 24~31경기 · 2박자 약 47~65경기, 육성 코치 +15% 중첩).
+                      훈련장 집중 육성이 <strong className="text-sky-200">30%</strong> 빨리 쌓입니다. 육성 코치가 있으면 15% 더 빠릅니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas p-2">
-                    <div className="font-black text-amber-300">③ 유지비 · 재계약 면제 (84↓ 무료 · 85+ 50% 우대)</div>
+                    <div className="font-black text-amber-300">③ 유지비 · 재계약 할인</div>
                     <p className="mt-0.5 text-slate-400">
-                      <strong className="text-amber-200">OVR 84 이하 무료(€0)</strong> · <strong className="text-emerald-200">OVR 85+ 월드클래스 도약 시 성골 50% 우대</strong> 적용.
+                      OVR 84 이하는 <strong className="text-amber-200">무료</strong>, 85부터는 <strong className="text-emerald-200">절반만</strong> 냅니다.
                     </p>
                   </div>
-                  <div className="rounded-md border border-slate-200/25 bg-canvas p-2">
-                    <div className="font-black text-slate-100">④ 전용 성골 유대 (백금선)</div>
+                  <div className="rounded-md border border-line bg-canvas p-2">
+                    <div className="font-black text-slate-100">④ 성골 유대 (백금선)</div>
                     <p className="mt-0.5 text-slate-400">
-                      전략적 3조건 중 1개 충족 시 구단 시너지급 플래티넘 백금선 연결.
+                      아래 03번 조건 중 하나를 맞추면 구단선과 같은 힘의 백금선이 이어집니다.
                     </p>
                   </div>
                 </div>
               </section>
 
               {/* Card 3: 성골 유대 (백금선) 발동 조건 */}
-              <section className="relative overflow-hidden rounded-lg border border-slate-200/30 bg-panel p-3 space-y-2.5">
-                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-slate-300 via-white to-slate-300" />
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <section className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] font-black text-slate-200 tabular-nums shrink-0">
                       03
                     </span>
                     <h4 className="text-xs font-black text-white truncate">
-                      성골 유대 (플래티넘 백금선)
+                      성골 유대 (백금선)
                     </h4>
                   </div>
                   {/* Platinum Line Live Preview Chip */}
-                  <span className="inline-flex items-center gap-1.5 rounded border border-slate-200/40 bg-[#141d2b] px-2 py-0.5 text-[9.5px] font-black text-slate-100 whitespace-nowrap shrink-0">
+                  <span className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-canvas px-2 py-0.5 text-[10px] font-black text-slate-100 whitespace-nowrap shrink-0">
                     <span className="relative inline-flex items-center">
                       <span className="h-[4px] w-5 rounded-full bg-[#E2E8F0]/35" />
                       <span className="absolute inset-x-0 h-[2px] rounded-full bg-[#F1F5F9]" />
                     </span>
-                    ● 성골 · 구단급
+                    성골
                   </span>
                 </div>
 
                 <p className="text-[10.5px] leading-relaxed text-slate-300">
-                  전 구단이 없는 대신, 아래 <strong className="text-white">3가지 중 1개 이상</strong>을 만족하는 옆 동료와 백금색{' '}
-                  <strong className="text-slate-100">성골 유대</strong> 선(구단 시너지급)이 연결됩니다.
+                  아래 세 가지 중 <strong className="text-white">하나만 맞아도</strong> 백금선이 이어집니다. 구단선과 같은 힘입니다.
                 </p>
 
                 <div className="space-y-1.5 text-[10.5px] leading-snug tabular-nums">
                   <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
                     <Users className="w-3.5 h-3.5 text-slate-100 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-black text-slate-100">① 아카데미 동기</span>
-                      <span className="text-slate-400">
-                        {' '}— 인접한 두 선수 모두 성골 유스 (초록 구단선과 중복 없이 백금선 단독 적용)
-                      </span>
+                      <div className="font-black text-slate-100">① 아카데미 동기</div>
+                      <div className="text-slate-400">
+                        이웃한 두 선수가 모두 성골 유스일 때. 초록 구단선 대신 백금선이 이어집니다.
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-black text-amber-200">② 감독 철학 동조</span>
-                      <span className="text-slate-400">
-                        {' '}— 유스와 인접 동료 <strong className="text-slate-200">둘 다</strong> 현재 감독과 <strong className="text-amber-200">★ 감독 궁합</strong> 일치
-                      </span>
+                      <div className="font-black text-amber-200">② 같은 감독 궁합</div>
+                      <div className="text-slate-400">
+                        유스와 옆 동료가 <strong className="text-slate-200">둘 다</strong> <strong className="text-amber-200">★ 감독 궁합</strong>일 때
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
                     <TrendingUp className="w-3.5 h-3.5 text-sky-300 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-black text-sky-200">③ 베테랑 멘토링</span>
-                      <span className="text-slate-400">
-                        {' '}— 인접 동료가 <strong className="text-white">만 29세 이상 &amp; OVR 86 이상</strong> 월드클래스 베테랑 (두 조건 모두 충족 필수)
-                      </span>
+                      <div className="font-black text-sky-200">③ 베테랑 멘토링</div>
+                      <div className="text-slate-400">
+                        옆 동료가 <strong className="text-white">29세 이상</strong>이고 <strong className="text-white">OVR 86 이상</strong>일 때
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded border border-slate-200/15 bg-canvas/80 px-2.5 py-1.5 text-[10px] text-slate-300">
-                  국적 · 스타일 · 엘리트 시너지와 별도로 중첩되어 고케미 배치가 가능합니다.
-                </div>
+                <p className="text-[10.5px] text-slate-400">
+                  국적 · 스타일 · 엘리트 선과 따로 더해집니다.
+                </p>
               </section>
 
-              {/* Card 4: 2트랙 성장 & 빠른 각성 가이드 */}
-              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
-                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-violet-400 to-cyan-400" />
-                <div className="flex items-center justify-between gap-2 pt-0.5">
+              {/* Card 4: 성장과 각성 */}
+              <section className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] font-black text-amber-300 tabular-nums shrink-0">
                       04
                     </span>
                     <h4 className="text-xs font-black text-white truncate">
-                      2트랙 성장 &amp; 빠른 각성 가이드
+                      성장과 각성
                     </h4>
                   </div>
-                  <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-black text-violet-200 whitespace-nowrap shrink-0">
-                    실전 + 각성
-                  </span>
                 </div>
 
                 <div className="space-y-1.5 text-[10.5px] leading-snug tabular-nums">
-                  <div className="rounded-md border border-emerald-500/25 bg-canvas px-2.5 py-2">
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="font-black text-emerald-300">
-                      트랙 A · 1군 실전 확정 성장 (각성과 별개)
+                      1군에서 뛰면 큽니다
                     </div>
                     <p className="mt-0.5 text-slate-300">
-                      선발 <strong className="text-white">+1.0</strong> · 교체 <strong className="text-white">+0.6</strong> · 평점 7.2+/공격포인트{' '}
-                      <strong className="text-white">+0.4</strong> 누적{' '}
-                      <strong className="text-emerald-300">6.5 EXP마다 즉시 OVR +1</strong> (시즌 최대 +4) + 오프시즌 주전·훈련{' '}
-                      <strong className="text-emerald-200">+5~+8</strong>(로테이션 +3~+5 · 벤치 +2~+3).
+                      경험치는 선발 <strong className="text-white">1.0</strong>, 교체 <strong className="text-white">0.6</strong>이고, 평점 7.2 이상이거나 골 · 도움이 있으면{' '}
+                      <strong className="text-white">0.4</strong>를 더 받습니다. <strong className="text-emerald-300">6.5를 채울 때마다 OVR +1</strong>(한 시즌 최대 +4).
+                    </p>
+                    <p className="mt-1 text-slate-400">
+                      오프시즌에는 훈련까지 받은 주전 <strong className="text-emerald-200">+4~+8</strong>, 로테이션 +3~+5, 벤치 +2~+3.
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-violet-400/30 bg-canvas px-2.5 py-2">
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="flex items-center gap-1 font-black text-violet-200">
                       <Flame className="w-3 h-3 text-orange-400 shrink-0" />
-                      빠른 포텐 각성 (훈련장 &amp; 실전)
+                      훈련장에서는 일반 선수보다 {HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}% 빠릅니다
                     </div>
                     <p className="mt-0.5 text-slate-300">
-                      훈련장 배치 시 <strong className="text-sky-200">일반 대비 +30% 가속</strong>(육성 코치 +15% 중첩).{' '}
-                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong> 3박자 충족 시 약 <strong className="text-orange-300">24~31경기</strong> 만에{' '}
-                      <strong className="text-orange-300">⚡꿈틀 → 영구 각성(+2~+10)</strong> 도달!
+                      조건 셋은{' '}
+                      <strong className="text-white">
+                        시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상 · OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하 · ★ 감독 궁합
+                      </strong>
+                      입니다. 제자리 선발로 65분 이상 뛰면서 다 맞추면 ⚡꿈틀까지 약{' '}
+                      <strong className="text-orange-300">{AWAKENING_PACE_MATCHES.homegrownFull}경기</strong>, 둘이면{' '}
+                      {AWAKENING_PACE_MATCHES.homegrownPair}경기입니다. 각성하면 OVR이{' '}
+                      <strong className="text-orange-300">
+                        +{AWAKENING_MIN_GAIN}~+{AWAKENING_MAX_GAIN}
+                      </strong>{' '}
+                      오릅니다.
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-amber-400/25 bg-canvas px-2.5 py-2">
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
                     <div className="font-black text-amber-200">
-                      트랙 B · 아카데미 잔류 자동 성장
+                      아카데미에 남겨도 큽니다
                     </div>
                     <p className="mt-0.5 text-slate-300">
-                      1군 자리가 없어도 <strong className="text-white">{winterRound}R 반환점(+0~+1 · 9% 폭주 +3~+4)</strong> &amp;{' '}
-                      <strong className="text-white">오프시즌(+1~+2 · 11% 역대급 폭발 +4~+6)</strong> 자동 성장 및 초신성 급부상 발동.
+                      {winterRound}R 반환점에 <strong className="text-white">+0~+1</strong>(9%는 +3~+4), 오프시즌에{' '}
+                      <strong className="text-white">+1~+2</strong>(11%는 +4~+6)
                     </p>
                   </div>
                 </div>
@@ -474,15 +477,15 @@ export function AcademyPanel({
             >
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
-                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${
+                  className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap shrink-0 ${
                     latestReportEvent.isBreakthrough
                       ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
                       : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
                   }`}
                 >
                   {latestReportEvent.isBreakthrough
-                    ? `★ ${latestReportEvent.breakthroughTag ?? '초신성 급부상'}`
-                    : '아카데미 성장 리포트'}
+                    ? `★ ${breakthroughLabel(latestReportEvent.breakthroughTag)}`
+                    : '성장'}
                 </span>
                 <span className="min-w-0 font-semibold line-clamp-2 break-keep">
                   {latestReportEvent.headline}
@@ -497,7 +500,7 @@ export function AcademyPanel({
                       : 'text-emerald-300'
                   }
                 >
-                  ▲+{latestReportEvent.ovrDelta}
+                  +{latestReportEvent.ovrDelta}
                 </span>
               </span>
             </div>
@@ -511,13 +514,10 @@ export function AcademyPanel({
 
           {/* Youth Prospect Cards Grid (Container-Query Responsive: sleek dossiers in split panel, 2~3 cols when wide) */}
           {academyYouth.length === 0 ? (
-            <div className="empty-state rounded-lg border border-line bg-canvas py-7 px-4 text-center">
-              <div className="text-xs font-extrabold text-slate-200">
-                현재 아카데미 대기 유망주를 모두 1군으로 콜업했습니다
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400">
-                다음 오프시즌 진입 시 신규 17~19세 성골 유망주 3명이 자동으로 입단합니다.
-              </p>
+            <div className="empty-state">
+              {hasNextIntake
+                ? '아카데미가 비어 있습니다. 다음 오프시즌에 17~19세 유망주 3명이 새로 들어옵니다.'
+                : '아카데미가 비어 있습니다.'}
             </div>
           ) : (
         <div className="@container">
@@ -548,22 +548,13 @@ export function AcademyPanel({
               return (
                 <article
                   key={youth.id}
-                  className={`relative flex flex-col justify-between overflow-hidden rounded-lg border bg-panel p-3 transition-colors duration-150 ${
+                  className={`flex flex-col justify-between overflow-hidden rounded-lg border bg-panel p-3 transition-colors duration-150 ${
                     isBreakthrough
-                      ? 'border-amber-400/55 bg-gradient-to-b from-amber-500/[0.04] to-transparent'
+                      ? 'border-amber-400/55'
                       : 'border-line hover:border-line-strong'
                   }`}
                 >
-                  {/* Top subtle hairline accent */}
-                  <div
-                    className={`absolute inset-x-0 top-0 h-[2px] ${
-                      isBreakthrough
-                        ? 'bg-gradient-to-r from-amber-400 via-emerald-400 to-amber-300'
-                        : 'bg-emerald-500/45'
-                    }`}
-                  />
-
-                  <div className="space-y-2.5 pt-0.5">
+                  <div className="space-y-2.5">
                     {/* Card Top: Pixel Portrait + Scouting Identity + Heavy OVR / Delta */}
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -571,7 +562,7 @@ export function AcademyPanel({
                           type="button"
                           onClick={() => onInspectPlayer?.(youth)}
                           aria-label={`${youth.name} 상세 정보`}
-                          className={`shrink-0 overflow-hidden rounded-md border bg-[#070d18] p-0.5 transition-colors duration-150 cursor-pointer ${
+                          className={`shrink-0 overflow-hidden rounded-md border bg-canvas p-0.5 transition-colors duration-150 cursor-pointer ${
                             isBreakthrough
                               ? 'border-amber-400/60 hover:border-amber-300'
                               : 'border-line-strong/80 hover:border-emerald-400/50'
@@ -579,6 +570,7 @@ export function AcademyPanel({
                         >
                           <PixelYouthPortraitSvg
                             playerId={youth.id}
+                            player={youth}
                             nationalityCode={youth.nationalityCode}
                             position={youth.position}
                             clubPrimaryColor={clubPrimaryColor}
@@ -592,7 +584,7 @@ export function AcademyPanel({
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1">
                             <span
-                              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
+                              className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
                             >
                               {allPositionsLabel}
                             </span>
@@ -608,18 +600,18 @@ export function AcademyPanel({
                               <span
                                 title={
                                   traitName
-                                    ? `${traitName} 감독 궁합 일치 (+1 OVR)`
-                                    : '감독 궁합 일치 (+1 OVR)'
+                                    ? `${traitName} 감독 궁합 (OVR +1)`
+                                    : '감독 궁합 (OVR +1)'
                                 }
-                                className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap"
+                                className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap"
                               >
                                 ★ 감독 궁합
                               </span>
                             )}
                             {youth.youthIqProdigy && (
                               <span
-                                title="축구 도사 잠재: 어린 나이부터 판단·침착(IQ)이 높게 출발"
-                                className="rounded border border-sky-400/45 bg-sky-500/[0.12] px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap"
+                                title="축구 도사: 어려도 판단과 침착성(IQ)이 높습니다"
+                                className="rounded border border-sky-400/45 bg-sky-500/[0.12] px-1.5 py-px text-[10px] font-black text-sky-200 whitespace-nowrap"
                               >
                                 IQ 축구 도사
                               </span>
@@ -629,7 +621,7 @@ export function AcademyPanel({
                           <button
                             type="button"
                             onClick={() => onInspectPlayer?.(youth)}
-                            className="block max-w-full text-left cursor-pointer group"
+                            className="block max-w-full text-left cursor-pointer group pointer-coarse:min-h-9"
                           >
                             <div className="text-sm font-black text-white truncate underline-offset-2 group-hover:underline">
                               {youth.name}
@@ -637,9 +629,9 @@ export function AcademyPanel({
                           </button>
 
                           {isBreakthrough ? (
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                               <Sparkles className="w-2.5 h-2.5 text-amber-300 shrink-0" />
-                              {youth.academyBreakthroughTag}
+                              {breakthroughLabel(youth.academyBreakthroughTag)}
                             </span>
                           ) : (
                             <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold whitespace-nowrap">
@@ -672,10 +664,10 @@ export function AcademyPanel({
                             <span>{initialOvr}</span>
                             <ArrowRight className="w-2.5 h-2.5 opacity-70" />
                             <span>{youth.ovr}</span>
-                            <span>▲+{totalGrowth}</span>
+                            <span>(+{totalGrowth})</span>
                           </div>
                         ) : (
-                          <div className="mt-1 text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
+                          <div className="mt-1 text-[10px] font-bold text-slate-500 whitespace-nowrap">
                             OVR
                           </div>
                         )}
@@ -689,7 +681,7 @@ export function AcademyPanel({
                       >
                         {scout.badgeText}
                       </span>
-                      <span className="text-[9.5px] font-semibold text-slate-500 whitespace-nowrap tabular-nums">
+                      <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap tabular-nums">
                         {scout.stageLabel}
                       </span>
                     </div>
@@ -729,13 +721,13 @@ export function AcademyPanel({
                   {/* Card Footer: Perk Summary Left + Refined Dark Emerald Line Button Right */}
                   <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line/80 pt-2.5">
                     <span className="text-[10.5px] font-semibold text-slate-400 truncate">
-                      무료 콜업 · 즉시 적응
+                      적응기 없이 바로 출전
                     </span>
                     <button
                       type="button"
                       disabled={editLocked}
                       onClick={() => handleCallUpClick(youth)}
-                      className={`inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-150 whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-150 whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         isBreakthrough
                           ? 'border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-300/70 hover:bg-amber-500/20 hover:text-amber-100'
                           : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300 hover:border-emerald-400/65 hover:bg-emerald-500/20 hover:text-emerald-200'
@@ -773,27 +765,28 @@ export function AcademyPanel({
           <div className="modal-panel flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden break-keep">
             <div className="modal-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="shrink-0 overflow-hidden rounded-md border border-emerald-500/35 bg-[#070d18] p-0.5">
+                <div className="shrink-0 overflow-hidden rounded-md border border-emerald-500/35 bg-canvas p-0.5">
                   <PixelYouthPortraitSvg
                     playerId={swapTargetYouth.id}
+                    player={swapTargetYouth}
                     nationalityCode={swapTargetYouth.nationalityCode}
                     position={swapTargetYouth.position}
                     clubPrimaryColor={clubPrimaryColor}
                     clubSecondaryColor={clubSecondaryColor}
                     isBreakthrough={Boolean(swapTargetYouth.academyBreakthroughTag)}
-                    size={48}
+                    size={56}
                     className="rounded-[3px]"
                   />
                 </div>
                 <div className="min-w-0">
                   <h3 id="academy-swap-modal-title" className="modal-title text-sm sm:text-base">
-                    1군 콜업 교체 대상 선택
+                    내보낼 선수 고르기
                   </h3>
                   <p className="mt-0.5 text-[11px] text-slate-400">
                     <strong className="text-emerald-300">
                       {swapTargetYouth.name} ({swapTargetYouth.mainPositions[0] ?? swapTargetYouth.position} · OVR {swapTargetYouth.ovr})
                     </strong>{' '}
-                    선수를 €0으로 콜업합니다. 교체할 1군 선수 1명을 선택하세요.
+                    콜업 · 스쿼드가 16명이라 한 명을 내보내야 합니다.
                   </p>
                 </div>
               </div>
@@ -840,7 +833,7 @@ export function AcademyPanel({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${
+                        className={`rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${
                           isStarter
                             ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                             : 'border-line text-slate-400'
@@ -849,7 +842,7 @@ export function AcademyPanel({
                         {roleLabel}
                       </span>
                       <span
-                        className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[player.position]}`}
+                        className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${POS_BADGE_CLASS[player.position]}`}
                       >
                         {player.mainPositions[0] ?? player.position}
                       </span>
@@ -865,7 +858,7 @@ export function AcademyPanel({
                       {isSoleGkLocked && (
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                           <Lock className="w-3 h-3" />
-                          유일 GK
+                          하나뿐인 GK
                         </span>
                       )}
                       {isLoanLocked && (
@@ -885,7 +878,9 @@ export function AcademyPanel({
 
             <div className="modal-footer flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[11px] font-semibold text-amber-200/90">
-                방출되는 선수는 즉시 FA 시장으로 이동합니다.
+                {isStoryRun
+                  ? '내보낸 선수는 FA 시장으로 갑니다.'
+                  : '내보낸 선수는 다른 구단으로 떠나고, 다음 시즌이 끝날 때까지 다시 데려올 수 없습니다.'}
               </p>
               <div className="flex items-center justify-end gap-2 shrink-0">
                 <button
@@ -901,10 +896,11 @@ export function AcademyPanel({
                 <button
                   type="button"
                   disabled={!selectedReleaseId}
+                  data-sfx="confirm"
                   onClick={handleConfirmSwapCallUp}
                   className="btn-primary min-h-9 px-4 text-xs whitespace-nowrap"
                 >
-                  교체 콜업 확정 (€0)
+                  내보내고 콜업
                 </button>
               </div>
             </div>

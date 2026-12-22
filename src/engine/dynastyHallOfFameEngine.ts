@@ -24,6 +24,7 @@ import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getLineForSubPosition, isCompatibleSubPosition } from './positionEngine';
 import { projectStatsMapForClub } from './standingsEngine';
+import { goalAssistText } from '../utils/goalAssistText';
 import { josa } from '../utils/josa';
 
 export const DYNASTY_TOP3_MIN_APPS = 40;
@@ -519,14 +520,14 @@ function accumulateMatchClutchImpacts(params: {
     if (pr.assists >= 1) {
       rawPts += Math.min(4, pr.assists * 2);
       if (!momentTag && pr.assists >= 2) {
-        momentTag = `${pr.assists}도움 맹활약`;
+        momentTag = `${pr.assists}도움`;
       }
     }
 
     const isMom = match.momPlayerId === pr.playerId && userWonMatch;
     if (isMom) {
       rawPts += 3.5;
-      if (!momentTag && isFinalOrSemi) momentTag = 'MOM 지배';
+      if (!momentTag && isFinalOrSemi) momentTag = 'MOM 활약';
     }
 
     if (
@@ -537,12 +538,12 @@ function accumulateMatchClutchImpacts(params: {
     ) {
       rawPts += pr.rating >= 7.8 ? 4.5 : 3;
       if (!momentTag && pr.position === 'GK') momentTag = '무실점 선방';
-      else if (!momentTag) momentTag = '무실점 수호';
+      else if (!momentTag) momentTag = '무실점 수비';
     }
 
     if (pr.rating >= 8.6 && isFinalOrSemi) {
       rawPts += 2.5;
-      if (!momentTag) momentTag = `평점 ${pr.rating.toFixed(1)} 지배`;
+      if (!momentTag) momentTag = `평점 ${pr.rating.toFixed(1)}`;
     }
 
     if (rawPts <= 0) continue;
@@ -2397,9 +2398,9 @@ function isConsecutiveSeasons(seasons: number[]): boolean {
 
 function formatRepeatAwardLabel(base: string, seasons: number[]): string {
   const unique = Array.from(new Set(seasons)).sort((a, b) => a - b);
-  if (unique.length >= 3) return `${base} 3연패`;
+  if (unique.length >= 3) return `${base} 3년 연속`;
   if (unique.length === 2) {
-    return isConsecutiveSeasons(unique) ? `${base} 2연패` : `${base} ×2`;
+    return isConsecutiveSeasons(unique) ? `${base} 2년 연속` : `${base} ×2`;
   }
   return base;
 }
@@ -2571,11 +2572,12 @@ function collectPlayerTop3AwardProfile(
     honors.push({
       key: 'clutch_flame',
       iconKind: 'clutch_flame',
-      label: topClutchHighlight.includes('결승')
-        ? '결승의 사나이'
+      // the stage, not the goal: "컵 4강 극장 결승골" is not a final
+      label: /(?:UCL|컵) 결승 /.test(topClutchHighlight)
+        ? '결승전 활약'
         : topClutchHighlight.includes('역전')
-          ? '역전 클러치'
-          : '빅매치 해결사',
+          ? '역전골'
+          : '큰 경기 활약',
       count: 1,
       tone: 'crimson',
     });
@@ -2613,6 +2615,8 @@ function buildTop3HeadlineReason(
 ): string {
   const { record, score } = scored;
   const ratingStr = record.avgRating.toFixed(2);
+  const gaText = goalAssistText(record.goals, record.assists);
+  const appsText = `${record.apps}경기${record.goals + record.assists > 0 ? ` ${gaText}` : ''}`;
   const seed = `${record.playerId}:${rank}:${record.apps}:${record.goals}:${record.assists}`;
   const ballonCount = new Set(profile.ballonSeasons).size;
   const bootCount = new Set(profile.bootSeasons).size;
@@ -2627,8 +2631,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'homegrown_ballon',
       text: pickVariant(seed, [
-        `어린 시절 OVR ${record.initialOvr}의 유스로 첫 발을 떼어, 마침내 발롱도르를 품에 안고 왕조의 역사를 새로 쓴 구단 최고의 성골 전설.`,
-        `아카데미 훈련장에서부터 함께 자라 ${record.apps}경기의 땀방울 끝에 발롱도르까지 거머쥔, 구단이 영원히 노래할 살아있는 성골 신화.`,
+        `OVR ${record.initialOvr} 유스로 시작해 발롱도르까지 갔다. 이 구단이 직접 키운 성골이다.`,
+        `아카데미에서 올라온 성골, ${record.apps}경기를 뛰고 발롱도르를 받았다. 홈 팬들은 이 이름을 가장 크게 부른다.`,
       ]),
     });
   }
@@ -2639,16 +2643,16 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'ballon_multi',
       text: pickVariant(seed, [
-        `${ballonTitle}에 빛나는 통산 ${record.goals}골 ${record.assists}도움 — 이 시대의 축구 그 자체를 지배하며 황금기를 연 왕조의 절대 황제.`,
-        `세계 정상의 왕좌를 ${ballonCount}번이나 지켜낸 불세출의 에이스, 이름 하나만으로 상대 수비진을 얼어붙게 만든 시대의 지배자.`,
+        `${ballonTitle}. 통산 ${gaText}, 이제 그의 소개에 긴 말은 필요 없다.`,
+        `발롱도르만 ${ballonCount}번. 원정 경기장에서도 그의 이름이 적힌 유니폼이 보였다.`,
       ]),
     });
   } else if (ballonCount === 1) {
     candidates.push({
       archetype: 'ballon_single',
       text: pickVariant(seed, [
-        `왕조의 정점에서 발롱도르를 들어 올리며 ${record.goals}골 ${record.assists}도움·평점 ${josa(ratingStr, '으로/로')} 유럽 전역을 평정한 황금빛 아이콘.`,
-        `매 시즌 결정적인 무대마다 클래스를 증명하며 마침내 발롱도르까지 거머쥔, 이 왕조를 상징하는 대체 불가의 슈퍼스타.`,
+        `${gaText}, 평점 ${ratingStr}. 발롱도르 시상식에서 마지막에 불린 이름이다.`,
+        `발롱도르를 받고 돌아온 다음 날에도 훈련장에 먼저 나와 있었다.`,
       ]),
     });
   }
@@ -2661,19 +2665,19 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'clutch_hero',
       text: pickVariant(seed, [
-        `가장 큰 무대일수록 더 차갑게 빛났다 — ${josa(profile.topClutchHighlight, '으로/로')} 왕조의 운명을 뒤집어놓은 빅매치의 절대 해결사.`,
-        `벼랑 끝 승부처에서 ${josa(profile.topClutchHighlight, '을/를')} 터뜨리며 팬들의 심장을 멎게 만든 강심장, 평생 회자될 큰 경기의 사나이.`,
+        `${profile.topClutchHighlight}. 큰 경기일수록 더 잘 보이던 선수다.`,
+        `팬들은 아직도 그날을 이야기한다. ${profile.topClutchHighlight}.`,
       ]),
     });
   }
 
-  // 4) 득점왕 연패 / 90골+ 골 폭격기
+  // 4) 득점왕 3년 연속 / 90골+ 골 폭격기
   if (bootCount >= 3) {
     candidates.push({
       archetype: 'boot_threepeat',
       text: pickVariant(seed, [
-        `득점왕 3연패에 빛나는 통산 ${record.goals}골의 괴물 폭격기 — 골문 앞에서는 자비조차 허용하지 않은 왕조 최강의 포식자.`,
-        `세 시즌 연속 득점왕을 독식하며 ${record.goals}번이나 골망을 흔든 파괴자, 왕조의 모든 우승은 그의 발끝에서 완성됐다.`,
+        `득점왕 3년 연속, 통산 ${record.goals}골. 세 시즌 내내 막을 방법을 찾은 팀이 없었다.`,
+        `세 시즌 연속 득점왕. 골키퍼들은 그의 슛 방향을 ${record.goals}번 놓쳤다.`,
       ]),
     });
   } else if (bootCount >= 2 || record.goals >= 90 || (profile.isDynastyBoot && record.goals >= 65)) {
@@ -2684,8 +2688,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'goal_monster',
       text: pickVariant(seed, [
-        `${josa(bootPhrase, '으로/로')} 상대 골문을 폭격하며 ${record.apps}경기 동안 쉼 없이 골망을 찢어놓은, 상대에겐 재앙이었던 왕조의 득점 기계.`,
-        `${record.goals}골 ${record.assists}도움·평점 ${ratingStr}의 압도적 결정력으로 매 시즌 승점을 쓸어 담은, 왕조 최전방의 무자비한 사냥꾼.`,
+        `${bootPhrase}. ${record.apps}경기 내내, 골이 필요하면 벤치의 시선이 먼저 그에게 갔다.`,
+        `${gaText}, 평점 ${ratingStr}. 득점 순위표 위쪽에는 늘 그의 이름이 있었다.`,
       ]),
     });
   }
@@ -2695,8 +2699,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'homegrown_rise',
       text: pickVariant(seed, [
-        `유스 시절 OVR ${record.initialOvr}에서 OVR ${record.finalOvr}까지 폭풍 성장, ${record.apps}경기 내내 구단의 자부심을 온몸으로 증명한 성골 에이스.`,
-        `어릴 때부터 감독과 호흡을 맞추며 ${record.goals}골 ${record.assists}도움을 새긴, 어떤 이적료로도 살 수 없는 우리 구단의 심장.`,
+        `유스 시절 OVR ${record.initialOvr}에서 시작해 ${josa(`${record.finalOvr}`, '으로/로')} 컸다. 그사이 ${record.apps}경기를 이 팀에서 뛰었다.`,
+        `이 구단 아카데미에서 자라 ${josa(gaText, '을/를')} 남겼다. 이적료는 한 푼도 들지 않았다.`,
       ]),
     });
   }
@@ -2706,8 +2710,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'underdog_growth',
       text: pickVariant(seed, [
-        `OVR ${record.initialOvr}의 숨은 원석에서 OVR ${record.finalOvr}의 특급 주역으로 대반전, ${record.apps}경기 내내 편견을 실력으로 박살 낸 언더독 신화.`,
-        `누구도 주목하지 않던 OVR ${record.initialOvr} 출발에서 +${record.ovrGrowth} 폭풍 성장을 이뤄내며 왕조의 핵심 기둥으로 우뚝 선 기적의 주인공.`,
+        `OVR ${record.initialOvr}에서 ${record.finalOvr}까지. ${record.apps}경기를 뛰는 동안 그를 후보라 부르는 사람이 없어졌다.`,
+        `첫 시즌 OVR은 ${record.initialOvr}. 그 뒤로 +${record.ovrGrowth} 올랐고, 이제 그 숫자를 기억하는 사람은 많지 않다.`,
       ]),
     });
   }
@@ -2727,8 +2731,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'playmaker_maestro',
       text: pickVariant(seed, [
-        `${pmTitle}통산 ${record.assists}개의 킬패스로 그라운드를 설계한 천재 마에스트로, 동료의 발끝에 우승 트로피를 배달한 왕조의 두뇌.`,
-        `${record.goals}골 ${record.assists}도움·평점 ${josa(ratingStr, '으로/로')} 공격의 모든 길을 열어젖히며 팀의 축구를 예술로 승화시킨 지휘자.`,
+        `${pmTitle}통산 도움 ${record.assists}개. 골 장면을 되감아 보면 그의 패스가 있었다.`,
+        `${gaText}, 평점 ${ratingStr}. 공격은 대개 그의 발에서 시작됐다.`,
       ]),
     });
   }
@@ -2739,8 +2743,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'league_mvp_ruler',
       text: pickVariant(seed, [
-        `${mvpTitle}에 빛나는 압도적 클래스를 ${record.apps}경기 평점 ${josa(ratingStr, '으로/로')} 증명하며 매 라운드 경기의 차원을 바꾼 지배자.`,
-        `리그 최고의 선수에게 주어지는 ${josa(mvpTitle, '을/를')} 품고 ${record.goals}골 ${record.assists}도움으로 왕조의 격을 한 단계 끌어올린 핵심 에이스.`,
+        `${mvpTitle}. 시즌이 끝나고 투표용지에 가장 많이 적힌 이름이었다.`,
+        `${josa(mvpTitle, '을/를')} 받은 시즌을 포함해 ${josa(gaText, '을/를')} 남겼다.`,
       ]),
     });
   }
@@ -2750,16 +2754,18 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'gk_guardian',
       text: pickVariant(seed, [
-        `통산 ${record.cleanSheets}번의 무실점과 눈부신 슈퍼세이브로 위기마다 팀을 구해낸 최후의 보루, 골문을 지키는 것만으로 우승을 부른 수호신.`,
-        `${record.apps}경기 평점 ${ratingStr}·${record.cleanSheets}클린시트로 상대 공격수들에게 절망을 안긴, 왕조 최후방을 잠근 철벽 골키퍼.`,
+        `무실점 ${record.cleanSheets}경기. 골문 걱정을 하는 사람은 없었다.`,
+        `${record.apps}경기 평균 평점 ${ratingStr}, 무실점 ${record.cleanSheets}번. 마지막에는 늘 그의 장갑이 있었다.`,
       ]),
     });
   } else if (record.position === 'DF') {
     candidates.push({
       archetype: 'df_fortress',
       text: pickVariant(seed, [
-        `${record.cleanSheets}번의 무실점과 평점 ${josa(ratingStr, '으로/로')} 상대 에이스를 통째로 지워버린 수비의 사령관, 왕조 우승을 떠받친 철의 방패.`,
-        `${record.apps}경기 ${record.cleanSheets}클린시트에 ${record.goals}골 ${record.assists}도움까지 더해 공수 양면에서 상대를 압도한 완벽한 수비 지휘관.`,
+        `무실점 ${record.cleanSheets}번, 평점 ${ratingStr}. 상대 에이스는 대개 그가 맡았다.`,
+        record.goals > 0
+          ? `${record.apps}경기 무실점 ${record.cleanSheets}번에 ${gaText}. 막고, 올라가서 넣기까지 했다.`
+          : `${record.apps}경기에서 무실점 ${record.cleanSheets}번. 공격수들이 가장 만나기 싫어한 수비수였다.`,
       ]),
     });
   }
@@ -2769,8 +2775,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'short_stint_impact',
       text: pickVariant(seed, [
-        `단 ${seasonsLen}시즌 만에 ${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr} — 합류와 동시에 팀의 체급을 바꾼 파괴적 임팩트.`,
-        `늦게 합류했어도 존재감만큼은 3년 그 이상, ${record.apps}경기 동안 폭풍 같은 활약으로 왕조의 마지막 퍼즐을 완성한 특급 승부사.`,
+        `${seasonsLen}시즌만 뛰고도 ${josa(gaText, '을/를')} 남겼다. 유니폼은 첫 달에 다 팔렸다.`,
+        `함께한 시간은 짧았지만 ${record.apps}경기면 충분했다. 팬들은 그의 이름을 금방 외웠다.`,
       ]),
     });
   }
@@ -2780,8 +2786,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'rating_perfectionist',
       text: pickVariant(seed, [
-        `3시즌 통산 평점 ${ratingStr}이라는 경이로운 기복 제로의 완성도 — 매 경기 팀의 기준점을 끌어올린 왕조 최고의 퍼포머.`,
-        `${record.apps}경기 평균 평점 ${josa(ratingStr, '으로/로')} 흔들림 없는 지배력을 과시하며 왕조의 전성기를 견인한 완벽주의 에이스.`,
+        `통산 평균 평점 ${ratingStr}. 못한 경기를 찾기가 더 어려웠다.`,
+        `${record.apps}경기 평균 평점 ${ratingStr}. 시즌이 바뀌어도 경기력은 그대로였다.`,
       ]),
     });
   }
@@ -2791,8 +2797,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'franchise_soul',
       text: pickVariant(seed, [
-        `왕조의 첫 휘슬부터 마지막 트로피 세리머니까지 ${record.apps}경기를 묵묵히 지킨 원클럽맨, 평점 ${josa(ratingStr, '으로/로')} 시대를 관통한 구단의 영혼.`,
-        `3시즌 단 한 번의 흔들림도 없이 ${record.apps}경기 ${record.goals}골 ${record.assists}도움을 바치며 황금기를 온몸으로 써 내려간 프랜차이즈 레전드.`,
+        `첫 경기부터 마지막 경기까지 세 시즌 ${record.apps}경기. 늘 이 팀에 있었다.`,
+        `세 시즌 ${appsText}. 팀을 옮기지 않고 끝까지 뛰었다.`,
       ]),
     });
   }
@@ -2801,14 +2807,14 @@ function buildTop3HeadlineReason(
   const fallbackPool =
     rank === 1
       ? [
-          `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr} — 화려함과 꾸준함을 모두 쥐고 3시즌 왕조의 정점에 선 절대적 MVP.`,
+          `${appsText}, 평점 ${ratingStr}. 세 시즌을 이야기할 때 가장 먼저 나오는 이름이다.`,
         ]
       : rank === 2
         ? [
-            `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}, 팀이 흔들릴 때마다 가장 먼저 해답을 꺼내 보인 왕조의 핵심 기둥.`,
+            `${appsText}, 평점 ${ratingStr}. 경기가 안 풀리면 다들 그를 찾았다.`,
           ]
         : [
-            `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}, 빛나는 순간마다 어김없이 이름을 새긴 왕조 승부처의 주역.`,
+            `${appsText}, 평점 ${ratingStr}. 주연이 아닌 날에도 제 몫은 했다.`,
           ];
   candidates.push({
     archetype: `fallback_${rank}`,
@@ -2918,8 +2924,8 @@ export function selectDynastyAwards(
     qualified50.length > 0
       ? '50경기+ 기준'
       : qualified30.length > 0
-        ? '30경기+ 기준 (50경기 미만 폴백)'
-        : '출전 기준 완화';
+        ? '30경기+ 기준'
+        : '출전 기준 없음';
   const ratingCandidate =
     [...ratingPool].sort((a, b) => {
       if (Math.abs(b.record.avgRating - a.record.avgRating) > 0.0001) {
@@ -2962,8 +2968,8 @@ export function selectDynastyAwards(
     gk25.length > 0
       ? 'GK 25경기+ 기준'
       : gkAny.length > 0
-        ? 'GK 포지션 우선'
-        : '수비 클린시트 폴백';
+        ? '골키퍼 기준'
+        : '무실점 경기 기준';
   const gloveCandidate =
     [...glovePool].sort((a, b) => {
       if (b.record.cleanSheets !== a.record.cleanSheets) {

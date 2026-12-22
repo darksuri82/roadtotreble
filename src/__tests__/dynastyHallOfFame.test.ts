@@ -28,7 +28,7 @@ import {
   selectDynastyFranchiseStars,
   selectDynastyTop3,
 } from '../engine/dynastyHallOfFameEngine';
-import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { calculateChemistry } from '../engine/chemistryEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import {
@@ -1165,7 +1165,7 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
 
     // Era Classic names must display real player surname/name, NEVER '(90s)' or '(80s)'
     const maldiniFmt = formatPitchCardName('파올로 말디니 (90s)', '90s');
-    expect(maldiniFmt.displayName).toBe('파올로 말디니');
+    expect(maldiniFmt.displayName).toBe('말디니');
     expect(maldiniFmt.eraTag).toBe('90s');
 
     const rijkaardFmt = formatPitchCardName('프랑크 레이카르트 (80s)', '80s');
@@ -1173,7 +1173,7 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(rijkaardFmt.eraTag).toBe('80s');
 
     const vdvFmt = formatPitchCardName('미키 판 더 펜');
-    expect(vdvFmt.displayName).toBe('더 펜');
+    expect(vdvFmt.displayName).toBe('판 더 펜');
     expect(vdvFmt.eraTag).toBeNull();
   });
 
@@ -1553,17 +1553,8 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
       st.season!.defaultTactic,
       st.manager.traitId,
     );
-    const ratings = calculateTeamRatings(
-      st.formation,
-      validStarters,
-      chem.total,
-      st.manager.traitId,
-      chem.slotSynergies,
-      st.season!.defaultTactic,
-    );
     const hofEntry = buildDynastyHallOfFameEntryFromState({
       state: st,
-      ratings,
       chemistry: chem,
     });
     expect(hofEntry).not.toBeNull();
@@ -2965,8 +2956,8 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
 
     // 1) Pixel honor badges accurately reflect Ballon d'Or, Golden Boot 3-peat, Playmaker & UCL Final clutch
     expect(bianchi.honors.some((h) => h.iconKind === 'ballon_dor' && h.label === '발롱도르')).toBe(true);
-    expect(haaland.honors.some((h) => h.iconKind === 'golden_boot' && h.label === '득점왕 3연패')).toBe(true);
-    expect(yamal.honors.some((h) => h.iconKind === 'clutch_flame' && h.label === '결승의 사나이')).toBe(true);
+    expect(haaland.honors.some((h) => h.iconKind === 'golden_boot' && h.label === '득점왕 3년 연속')).toBe(true);
+    expect(yamal.honors.some((h) => h.iconKind === 'clutch_flame' && h.label === '결승전 활약')).toBe(true);
     expect(yamal.honors.some((h) => h.iconKind === 'playmaker_king')).toBe(true);
 
     // 2) Hype epitaphs are tailored, slightly longer (~35+ chars), distinct across all 3, and clean

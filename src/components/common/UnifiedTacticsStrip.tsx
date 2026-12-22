@@ -14,8 +14,8 @@ interface UnifiedTacticsStripProps {
 const ZONE_ROLE_DESC: Record<TacticalZoneId, string> = {
   midfield: '점유율·중앙 전개',
   flanks: '크로스·측면 침투',
-  transition: '역습 vs 뒷공간',
-  box: '박스 화력·공중볼',
+  transition: '역습·뒷공간',
+  box: '문전 결정력·공중볼',
   pressing: '전방 압박·탈압박',
 };
 
@@ -44,6 +44,20 @@ export function UnifiedTacticsStrip({
           >
             완성도 {p.tacticalFit}%
           </span>
+          <button
+            type="button"
+            onClick={() => setHelpOpen((prev) => !prev)}
+            aria-label="전술 지표 안내 열기"
+            aria-expanded={helpOpen}
+            title="완성도와 구역 우열 안내"
+            className={`hit-40 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
+              helpOpen
+                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -62,24 +76,10 @@ export function UnifiedTacticsStrip({
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${cls}`}
               >
                 <span>{z.shortLabel}</span>
-                <span className="text-[9px]">{arrow}</span>
+                <span className="text-[10px]">{arrow}</span>
               </span>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setHelpOpen((prev) => !prev)}
-            aria-label="전술 지표 안내 열기"
-            aria-expanded={helpOpen}
-            title="완성도 · 5대 구역 지표 안내"
-            className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
-              helpOpen
-                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ export function UnifiedTacticsStrip({
         <div className="rounded-lg border border-line-strong bg-panel px-3 py-2.5 text-[11px] text-slate-300 space-y-2 break-keep">
           <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold text-slate-100 text-[11px]">
-              통합 전술 지표 안내
+              전술 완성도와 구역 우열
             </span>
             <button
               type="button"
@@ -108,11 +108,10 @@ export function UnifiedTacticsStrip({
               <span className="text-slate-500 tabular-nums">
                 (구조 {p.structureFit} · 선수 {p.personnelFit} · 감독 {p.managerFit})
               </span>{' '}
-              — 포메이션×전술(35%) · 선발 능력치/스타일(45%) · 감독 궁합(20%) 합산.
-              전술 버튼 아래 <span className="text-slate-200 font-bold">%</span>는
-              현재 포메이션·선발 기준 각 전술의 완성도입니다.
+              지금 포메이션과 선발로 이 전술을 얼마나 잘 해내는지 보여 줍니다. 비중은 포메이션 35%,
+              선발 45%, 감독 궁합 20%입니다. 전술 버튼 아래 숫자는 그 전술을 골랐을 때의 완성도입니다.
             </div>
-            <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
+            <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
               {matchup.zones.map((z) => {
                 const arrow =
                   z.status === 'up' ? '▲' : z.status === 'down' ? '▼' : '▬';
@@ -125,9 +124,9 @@ export function UnifiedTacticsStrip({
                 return (
                   <div
                     key={`help-${z.id}`}
-                    className="flex items-center justify-between gap-1.5 text-[10px]"
+                    className="text-[11px]"
                   >
-                    <span className="truncate">
+                    <span className="block">
                       <span className={`font-extrabold ${statusColor}`}>
                         {z.shortLabel} {arrow}
                       </span>{' '}
@@ -135,8 +134,12 @@ export function UnifiedTacticsStrip({
                         {ZONE_ROLE_DESC[z.id]}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[9px] text-slate-500 tabular-nums">
-                      {z.detail}
+                    <span className="flex flex-wrap gap-x-2.5 text-slate-400 tabular-nums">
+                      {z.detail.split(' · ').map((part) => (
+                        <span key={part} className="whitespace-nowrap">
+                          {part}
+                        </span>
+                      ))}
                     </span>
                   </div>
                 );
@@ -144,8 +147,7 @@ export function UnifiedTacticsStrip({
             </div>
             {isHalftime && (
               <div className="pt-1 border-t border-line text-[10px] text-amber-300/90">
-                ※ 전반 상대 전술 기준 예상이며, 후반 시작 시 상대 감독도 전술·포메이션을
-                변경할 수 있습니다.
+                전반 기준 예상입니다. 후반에는 상대가 전술을 바꿀 수 있습니다.
               </div>
             )}
             <div className="pt-1.5 border-t border-line flex justify-end">
@@ -155,10 +157,10 @@ export function UnifiedTacticsStrip({
                   setHelpOpen(false);
                   openSystemGuide('tactics');
                 }}
-                className="btn-ghost min-h-[28px] px-2 py-1 text-[10px] transition-colors duration-150"
+                className="btn-ghost min-h-8 px-2.5 py-1 text-[10px]"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
-                가이드북 · 통합 전술·포메이션 →
+                가이드북에서 보기
               </button>
             </div>
           </div>

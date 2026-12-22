@@ -292,7 +292,7 @@ describe('v12.74 action silhouettes (render only)', () => {
     for (const label of ['엘라스티코', '라 크로케타', '마르세유', '트래핑', '볼 마스터리', '슬라이딩', '블록', '어깨', '3단계', '발 미끄러짐']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('전 동작 실루엣 · 터치 멈춤 · 유니폼 명암');
+    expect(systemGuideSrc).toContain('어깨싸움과 공중볼은 피지컬(PHY)이 가릅니다');
     for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
   });
 });

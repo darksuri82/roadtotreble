@@ -644,13 +644,13 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
     expect(sharedSrc).toContain('현재 내 포메이션');
     expect(sharedSrc).toContain('원본 포메이션으로 돌아가기');
     // v12.88 touch-neutral copy
-    expect(sharedSrc).toContain('피치에서 내 선수를 고르면 교체 프리뷰');
+    expect(sharedSrc).toContain('피치에서 내 선수를 고르면 교체 미리보기');
 
     // Pillar 3: 4th tab [스쿼드 · 전술] & winter close confirmation modal
     expect(transferSrc).toContain('MarketSquadTacticsTab');
     expect(transferSrc).toContain('스쿼드 · 전술');
     expect(transferSrc).toContain('겨울 이적시장 마감 확인');
-    expect(transferSrc).toContain('이번 시장 영입 · 재매각 불가');
+    expect(transferSrc).toContain('이번 시장 영입 · 다시 팔 수 없음');
 
     // Pillar 5: FA modal locker-room fallout badge
     expect(faSrc).toContain('라커룸 불화 · 계약 해지');

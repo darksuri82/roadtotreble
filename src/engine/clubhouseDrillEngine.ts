@@ -1308,7 +1308,7 @@ function updateRondoNpcs(
               totalPts += 50;
               pushFloatingText(
                 world,
-                `⚡ 원터치 퍼펙트 (+50)`,
+                `원터치 +${totalPts}`,
                 npc.x,
                 npc.y - 24,
                 'amber',
@@ -1423,7 +1423,7 @@ function updateRondoNpcs(
           spawnSparks(world, ball.x, ball.y, ball.z, 0, -1, '#fb7185', 10);
           pushFloatingText(
             world,
-            '가로채기! 콤보 초기화',
+            '뺏겼다!',
             npc.x,
             npc.y - 22,
             'rose',
@@ -1496,7 +1496,7 @@ function updateTargetDrillEntities(
         world.respawnTimer = TARGET_RESPAWN_DELAY_SECONDS;
         missedOrBlocked = true;
         spawnSparks(world, mq.x, mq.y, 8, -1, 0, '#fb923c', 10);
-        pushFloatingText(world, '마네킹 차단!', mq.x - 16, mq.y - 20, 'rose', 0.85);
+        pushFloatingText(world, '마네킹에 막혔다!', mq.x - 16, mq.y - 20, 'rose', 0.85);
       }
     }
   }
@@ -1538,7 +1538,7 @@ function updateTargetDrillEntities(
         spawnGoldFireworks(world, TARGET_GOAL_X + 4, ball.y);
         pushFloatingText(
           world,
-          `🎯 구석 완벽 명중! +${gained}`,
+          `구석 골! +${gained}`,
           TARGET_GOAL_X - 58,
           ball.y - 16,
           'amber',
@@ -1548,7 +1548,7 @@ function updateTargetDrillEntities(
         spawnSparks(world, TARGET_GOAL_X + 2, ball.y, ball.z, -1, 0, '#34d399', 12);
         pushFloatingText(
           world,
-          `⚽ 골! +${gained}`,
+          `골! +${gained}`,
           TARGET_GOAL_X - 42,
           ball.y - 14,
           'emerald',
@@ -1651,7 +1651,7 @@ export function stepClubhouseDrillWorld(
         def2.active = true;
         pushFloatingText(
           world,
-          '🔥 압박 수비 추가 투입!',
+          '수비가 한 명 더 붙습니다',
           RONDO_CENTER_X,
           56,
           'amber',
@@ -1664,7 +1664,7 @@ export function stepClubhouseDrillWorld(
         mq2.active = true;
         pushFloatingText(
           world,
-          '🔥 수비 마네킹 추가!',
+          '마네킹이 하나 더 섭니다',
           320,
           64,
           'amber',
@@ -1758,7 +1758,7 @@ export function stepClubhouseDrillWorld(
         missedOrBlocked = true;
         pushFloatingText(
           world,
-          '라인 아웃! 콤보 초기화',
+          '라인 밖으로 나갔다!',
           clamp(ball.x, 80, DRILL_WIDTH - 80),
           clamp(ball.y, 56, DRILL_HEIGHT - 36),
           'rose',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import eventModalSrc from '../components/common/ManagerEventModal.tsx?raw';
+import choiceCardsSrc from '../components/common/ManagerChoiceCards.tsx?raw';
+import coachToggleSrc from '../components/league/CoachVariationToggle.tsx?raw';
 import fastSimSrc from '../components/league/FastSimModal.tsx?raw';
 import tacticsRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
@@ -224,13 +225,16 @@ describe('v12.63 skipped matches are varied by the assistant', () => {
   });
 
   it('the UI exposes the switch, the counter chance for every manager and the event odds', () => {
-    expect(fastSimSrc).toContain('role="switch"');
-    expect(fastSimSrc).toContain('코치 변주');
+    // v12.91 one switch, in the 연속 스킵 window and beside 1경기 스킵
+    expect(fastSimSrc).toContain('<CoachVariationToggle />');
+    expect(seasonDashboardSrc).toContain('<CoachVariationToggle />');
+    expect(coachToggleSrc).toContain('role="switch"');
+    expect(coachToggleSrc).toContain('코치 변주');
     expect(fastSimSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(tacticsRoomSrc).toContain('estimateCounterSwitchChance({');
     expect(tacticsRoomSrc).not.toContain('oppManager.ovr >= 85 && (');
     expect(seasonDashboardSrc).not.toContain('tId === season.defaultTactic ? null : tId');
-    expect(eventModalSrc).toContain('성공 {Math.round(choice.successChance * 100)}%');
+    expect(choiceCardsSrc).toContain('성공 {Math.round(choice.successChance * 100)}%');
   });
 });
 
@@ -255,7 +259,7 @@ describe('v12.63.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['곡선', '코치 변주', '성공 확률', '%']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('계단 없이 이어지는 곡선입니다');
-    expect(systemGuideSrc).toContain('counterSwitchRange(88)');
+    expect(systemGuideSrc).toContain('타격이 조금씩 커져');
+    expect(systemGuideSrc).toContain('buildGuideCounterRows()');
   });
 });

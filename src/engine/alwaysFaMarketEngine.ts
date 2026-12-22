@@ -19,6 +19,7 @@ import {
   dedupeRosterPools,
   FLUID_MAX_SQUAD_SIZE,
   insertPlayerIntoFluidSquad,
+  isFreshFaRelease,
   isSoleClubGoalkeeper,
   preparePlayerForFreeAgent,
   recordAcquiredInCurrentWindow,
@@ -69,7 +70,10 @@ export interface AlwaysFaListing {
   player: Player;
   signingBonusM: number;
   isEmergencyFree: boolean;
+  /** let go by a club at some point: keeps the released player's price, however long ago it was */
   isRecentlyReleased: boolean;
+  /** v12.91.0: let go within the last few rounds. Only these are shown as '최근 방출'. */
+  isFreshRelease: boolean;
   isRareVeteran: boolean;
   isDramaShock?: boolean;
   dramaOriginClubName?: string;
@@ -762,6 +766,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
       signingBonusM,
       isEmergencyFree,
       isRecentlyReleased,
+      isFreshRelease: isRecentlyReleased && isFreshFaRelease(season, p.id),
       isRareVeteran,
       ...(dramaMeta
         ? {
@@ -776,7 +781,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
         : {}),
     };
     if (isDramaShock) dramaItems.push(item);
-    else if (isRecentlyReleased) releasedItems.push(item);
+    else if (item.isFreshRelease) releasedItems.push(item);
     else generalItems.push(item);
   }
 
@@ -792,11 +797,8 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     return b.player.ovr - a.player.ovr;
   });
 
-  // Sort general listings: rare veteran & higher OVR first, emergency €0 cleanly accessible
-  generalItems.sort((a, b) => {
-    if (a.isRareVeteran !== b.isRareVeteran) return a.isRareVeteran ? -1 : 1;
-    return b.player.ovr - a.player.ovr;
-  });
+  // Sort general listings by OVR: the rare veterans (80-81) land above the rest, released stars above them
+  generalItems.sort((a, b) => b.player.ovr - a.player.ovr);
 
   return [...cappedDramaItems, ...releasedItems, ...generalItems];
 }
@@ -830,7 +832,7 @@ export function executeAlwaysFaSigning(
       signedPlayer: null,
       releasedPlayer: null,
       signingBonusM: 0,
-      error: '시즌 정보를 찾을 수 없습니다.',
+      error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.',
     };
   }
 
@@ -842,7 +844,7 @@ export function executeAlwaysFaSigning(
       signedPlayer: null,
       releasedPlayer: null,
       signingBonusM: 0,
-      error: `시즌당 상시 FA 영입 한도(${MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명)를 모두 사용했습니다.`,
+      error: `FA 영입은 한 시즌 ${MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명까지입니다. 이번 시즌 몫은 다 썼습니다.`,
     };
   }
 
@@ -854,7 +856,7 @@ export function executeAlwaysFaSigning(
       signedPlayer: null,
       releasedPlayer: null,
       signingBonusM: 0,
-      error: 'FA 시장에서 해당 선수를 찾을 수 없습니다.',
+      error: '이 선수는 이미 FA 시장을 떠났습니다. 다른 선수를 골라 주세요.',
     };
   }
 
@@ -866,7 +868,7 @@ export function executeAlwaysFaSigning(
       signedPlayer: null,
       releasedPlayer: null,
       signingBonusM: bonusM,
-      error: `보유 예산(€${availableCash}M)이 부족합니다. (필요 계약금: €${bonusM}M)`,
+      error: `이적 자금이 모자랍니다. 계약금 €${bonusM}M, 보유 €${availableCash}M.`,
     };
   }
 
@@ -885,7 +887,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '16명 스쿼드 상태에서는 방출할 기존 1군 선수 1명을 선택해야 합니다.',
+        error: '스쿼드 16명이 꽉 찼습니다. 내보낼 선수 1명을 골라 주세요.',
       };
     }
 
@@ -899,7 +901,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '방출 대상 선수를 스쿼드에서 찾을 수 없습니다.',
+        error: '내보낼 선수가 스쿼드에 없습니다. 다시 골라 주세요.',
       };
     }
     if (targetRelease.isLoanedIn) {
@@ -908,7 +910,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '6개월 단기 임대 선수는 교체 방출할 수 없습니다.',
+        error: '임대로 온 선수는 내보낼 수 없습니다.',
       };
     }
     const gkCount = countSquadGoalkeepers(nextStarters, nextBench);
@@ -922,7 +924,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '팀의 유일한 골키퍼(GK)는 방출할 수 없습니다.',
+        error: '하나뿐인 골키퍼는 내보낼 수 없습니다.',
       };
     }
 
@@ -949,7 +951,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '선수 방출 처리에 실패했습니다.',
+        error: '선수를 내보내지 못했습니다. 다시 골라 주세요.',
       };
     }
     nextStarters = removed.starters;
@@ -978,6 +980,7 @@ export function executeAlwaysFaSigning(
       nextBench,
       signedPlayer,
       FLUID_MAX_SQUAD_SIZE,
+      state.formation,
     );
     if (!inserted.inserted) {
       return {
@@ -985,7 +988,7 @@ export function executeAlwaysFaSigning(
         signedPlayer: null,
         releasedPlayer: null,
         signingBonusM: bonusM,
-        error: '스쿼드에 빈 슬롯이 없습니다.',
+        error: '스쿼드에 빈자리가 없습니다.',
       };
     }
     nextStarters = inserted.starters;

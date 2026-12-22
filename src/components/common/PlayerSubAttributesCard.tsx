@@ -15,9 +15,9 @@ interface PlayerSubAttributesCardProps {
 }
 
 const ATTR_TOOLTIPS: Record<string, string> = {
-  IQ: 'IQ(판단·침착): 선택지 판단과 판단 속도, 압박 속 침착성 (시야·패스 범위는 PAS)',
-  PAC: 'PAC(속도): 가속·최고 속도 — 침투·추격·역습',
-  PHY: 'PHY(피지컬): 힘·몸싸움·밸런스·점프 — 어깨 경합·볼 지키기·공중 경합',
+  IQ: 'IQ: 판단의 질과 속도, 압박 속 침착함. 시야와 패스 범위는 PAS에 들어갑니다.',
+  PAC: 'PAC: 가속과 최고 속도. 침투, 추격, 역습에 쓰입니다.',
+  PHY: 'PHY: 힘, 밸런스, 점프. 몸싸움과 볼 지키기, 공중볼 경합에 쓰입니다.',
 };
 
 function statTextColor(val: number): string {
@@ -85,10 +85,10 @@ export function PlayerSubAttributesCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
           <Radar className="h-3.5 w-3.5 text-emerald-400" />
-          <span>세부 능력치 프로필</span>
+          <span>세부 능력치</span>
           {effectiveOvr !== undefined && effectiveOvr !== player.ovr && (
             <span className="text-[10px] font-semibold text-slate-400">
-              (실효 OVR {effectiveOvr} 반영)
+              (실효 OVR {effectiveOvr} 기준)
             </span>
           )}
         </div>

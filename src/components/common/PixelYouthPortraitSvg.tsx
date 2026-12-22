@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import type { Position } from '../../types/player';
-import { shadeHex } from '../../engine/clubhousePixelAtlas';
 import { bakeClubhousePlayerFrameGrid } from '../../engine/pitchPixelSprites';
 import { SD_SPRITE_CELL } from '../../engine/pitchSdSpriteRig';
-import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
-import { guardClubKitContrast } from './PixelManagerAvatar';
+import { resolvePlayerAppearance, type AppearanceInputPlayer } from '../../engine/playerAppearanceEngine';
 
 export type YouthHairStyleId =
   | 'textured_crop'
@@ -114,8 +112,8 @@ function pickFromSeed(seed: number, salt: number, mod: number): number {
 }
 
 /**
- * Resolves 100% deterministic visual traits for a homegrown youth prospect from
- * `playerId` and `nationalityCode` so card portraits and pitch sprites match seamlessly.
+ * Deterministic trait set from `playerId` and `nationalityCode`. No picture is drawn from it any more: the
+ * portrait and the academy banner both use the prospect's own match look (resolvePlayerAppearance).
  */
 export function resolveYouthPortraitTraits(
   playerId: string,
@@ -182,41 +180,33 @@ interface PixelRect {
 
 const YOUTH_BUST_CACHE = new Map<string, readonly (string | null)[]>();
 const YOUTH_BUST_CACHE_MAX = 64;
-/** Academy prospects are 15~18: no beard and no grey (the age only shapes those generated traits). */
+/** A summary card may know only id, nation and position. Prospects are 15~18: no beard and no grey. */
 const YOUTH_APPEARANCE_AGE = 17;
 
 /**
- * v12.38.1: a 28x28 bust cropped from the pitch rig's front walk frame - the exact head the prospect
- * has in matches and as a clubhouse academy NPC (academy tracksuit tint, GK gold kit).
+ * v12.38.1: a 28x28 bust cropped from the pitch rig's front walk frame - the exact head and kit the
+ * prospect has in matches and in the clubhouse. The club's colours go in as they are: the sprite works
+ * out the keeper's shirt from them once.
  */
 function resolveYouthRigBust(
-  playerId: string,
-  nationalityCode: string | undefined,
-  position: Position,
+  player: AppearanceInputPlayer,
   clubPrimaryColor: string,
   clubSecondaryColor: string,
 ): readonly (string | null)[] {
-  const key = `${playerId}|${nationalityCode ?? ''}|${position}|${clubPrimaryColor}|${clubSecondaryColor}`;
+  const appearance = resolvePlayerAppearance(player);
+  const look = `${appearance.height}${appearance.skin},${appearance.hairStyle},${appearance.hairColor},${appearance.eyeStyle},${appearance.beardStyle ?? 'none'}`;
+  const key = `${player.id}|${look}|${player.position}|${clubPrimaryColor}|${clubSecondaryColor}`;
   const cached = YOUTH_BUST_CACHE.get(key);
   if (cached) return cached;
   const W = 28;
   const H = 28;
-  const appearance = resolvePlayerAppearance({
-    id: playerId,
-    nationalityCode: nationalityCode ?? '',
-    position,
-    age: YOUTH_APPEARANCE_AGE,
-  });
-  const kit = guardClubKitContrast(clubPrimaryColor || '#10b981', clubSecondaryColor || '#f8fafc');
-  const isGk = position === 'GK';
   const grid = bakeClubhousePlayerFrameGrid(
     {
       appearance,
-      kitPrimary: isGk ? '#eab308' : shadeHex(kit.primary, 0.88),
-      kitSecondary: isGk ? '#1e293b' : '#38bdf8',
-      kitShorts: isGk ? '#1e293b' : '#172030',
-      isGk,
-      playerId,
+      kitPrimary: clubPrimaryColor || '#10b981',
+      kitSecondary: clubSecondaryColor || '#f8fafc',
+      isGk: player.position === 'GK',
+      playerId: player.id,
     },
     'front',
     0,
@@ -257,16 +247,12 @@ function resolveYouthRigBust(
 
 /** Builds a crisp 28x28 native-grid pixel portrait packed into horizontal runs. */
 function buildYouthPortraitRects({
-  playerId,
-  nationalityCode,
-  position,
+  player,
   clubPrimaryColor,
   clubSecondaryColor,
   isBreakthrough,
 }: {
-  playerId: string;
-  nationalityCode: string | undefined;
-  position: Position;
+  player: AppearanceInputPlayer;
   clubPrimaryColor: string;
   clubSecondaryColor: string;
   isBreakthrough: boolean;
@@ -292,11 +278,11 @@ function buildYouthPortraitRects({
   };
 
   // =========================================================================
-  // 1) DARK NAVY SCOUTING STUDIO BACKDROP + BAYER DITHERING
+  // 1) NAVY SCOUTING STUDIO BACKDROP + BAYER DITHERING (light enough for dark hair and dark skin)
   // =========================================================================
-  const bgTop = isBreakthrough ? '#12131d' : '#080e1a';
-  const bgMid = isBreakthrough ? '#161b26' : '#0b1424';
-  const bgBot = isBreakthrough ? '#142229' : '#0f1c30';
+  const bgTop = isBreakthrough ? '#2b2c3e' : '#1f3049';
+  const bgMid = isBreakthrough ? '#333950' : '#273c59';
+  const bgBot = isBreakthrough ? '#30505a' : '#2f4868';
 
   rect(0, 0, W, 10, bgTop);
   rect(0, 10, W, 9, bgMid);
@@ -311,7 +297,7 @@ function buildYouthPortraitRects({
   }
 
   // Soft ambient studio back-glow behind upper shoulders
-  const glowColor = isBreakthrough ? '#273124' : '#13253e';
+  const glowColor = isBreakthrough ? '#5a5a3c' : '#3a5a80';
   rect(7, 13, 14, 9, glowColor);
   rect(9, 11, 10, 2, glowColor);
 
@@ -327,7 +313,7 @@ function buildYouthPortraitRects({
   // 2) v12.38.1 PITCH-RIG BUST: the prospect's real match / clubhouse head (same hair, skin, eyes
   //    and academy kit as on the pitch), cropped 1:1 from the front walk frame
   // =========================================================================
-  const bust = resolveYouthRigBust(playerId, nationalityCode, position, clubPrimaryColor, clubSecondaryColor);
+  const bust = resolveYouthRigBust(player, clubPrimaryColor, clubSecondaryColor);
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const c = bust[y * W + x];
@@ -375,7 +361,7 @@ function buildYouthPortraitRects({
     px(4, 4, gold);
   } else {
     // Clean dark-navy scouting card corners with subtle emerald corner pixels
-    const corner = '#1e324a';
+    const corner = '#4a6a90';
     const accent = '#10b981';
     rect(0, 0, 4, 1, corner);
     rect(0, 0, 1, 4, corner);
@@ -412,13 +398,15 @@ function buildYouthPortraitRects({
 
 export interface PixelYouthPortraitSvgProps {
   playerId: string;
+  /** the prospect himself: his age and main position shape a generated look as well */
+  player?: AppearanceInputPlayer;
   nationalityCode?: string;
   position: Position;
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
   isBreakthrough?: boolean;
-  /** Integer display size in CSS px (default 56 = exact 2x of 28x28 native grid) */
-  size?: 48 | 56;
+  /** CSS px, a whole multiple of the 28x28 grid so every dot has the same size (56 = 2x) */
+  size?: 56 | 84;
   className?: string;
 }
 
@@ -429,6 +417,7 @@ export interface PixelYouthPortraitSvgProps {
  */
 export function PixelYouthPortraitSvg({
   playerId,
+  player,
   nationalityCode,
   position,
   clubPrimaryColor = '#10b981',
@@ -439,14 +428,18 @@ export function PixelYouthPortraitSvg({
 }: PixelYouthPortraitSvgProps) {
   const rects = useMemo(() => {
     return buildYouthPortraitRects({
-      playerId,
-      nationalityCode,
-      position,
+      player: player ?? {
+        id: playerId,
+        nationalityCode: nationalityCode ?? '',
+        position,
+        age: YOUTH_APPEARANCE_AGE,
+      },
       clubPrimaryColor,
       clubSecondaryColor,
       isBreakthrough,
     });
   }, [
+    player,
     playerId,
     nationalityCode,
     position,

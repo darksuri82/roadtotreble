@@ -376,8 +376,8 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
   });
 
   it('7. role guide UI: one-click entry, scroll lock, 90dvh, no blur/zoom, no meta words; guides keep their anchors', () => {
-    expect(playerTacticsPanelSrc).toContain('📖 역할·상성 가이드');
-    expect(rolePickerSrc).toContain('📖 역할·상성 가이드');
+    expect(playerTacticsPanelSrc).toContain('역할·상성 가이드');
+    expect(rolePickerSrc).toContain('역할·상성 가이드');
     expect(playerTacticsPanelSrc).toContain('<PlayerRoleGuideModal');
     expect(rolePickerSrc).toContain('<PlayerRoleGuideModal');
     expect(guideModalSrc).toContain('useBodyScrollLock');

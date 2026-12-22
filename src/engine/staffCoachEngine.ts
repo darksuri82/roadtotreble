@@ -65,7 +65,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '압박 A·M·D +1.5',
-    effectSummary: '게겐프레싱 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
+    effectSummary: '압박 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#f97316',
     tacticId: 'gegenpressing',
     avatar: {
@@ -85,7 +85,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '역습 A·M·D +1.5',
-    effectSummary: '선수비 후역습 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
+    effectSummary: '역습 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#94a3b8',
     tacticId: 'counter',
     avatar: {
@@ -105,7 +105,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '측면 A·M·D +1.5',
-    effectSummary: '측면 공략 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
+    effectSummary: '측면 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#22c55e',
     tacticId: 'wingplay',
     avatar: {
@@ -147,7 +147,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'line',
     categoryLabel: '라인 강화',
     shortBadge: '상시 A +2.0',
-    effectSummary: '전술 무관 상시 팀 공격력(A) +2.0 강화',
+    effectSummary: '어떤 전술이든 팀 공격력(A) +2.0',
     accentColor: '#fb7185',
     avatar: {
       gender: 'male',
@@ -166,7 +166,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'line',
     categoryLabel: '라인 강화',
     shortBadge: '상시 M +2.0',
-    effectSummary: '전술 무관 상시 팀 중원력(M) +2.0 강화',
+    effectSummary: '어떤 전술이든 팀 중원력(M) +2.0',
     accentColor: '#34d399',
     avatar: {
       gender: 'male',
@@ -185,7 +185,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'line',
     categoryLabel: '라인 강화',
     shortBadge: '상시 D +2.0',
-    effectSummary: '전술 무관 상시 팀 수비력(D) +2.0 강화',
+    effectSummary: '어떤 전술이든 팀 수비력(D) +2.0',
     accentColor: '#60a5fa',
     avatar: {
       gender: 'male',
@@ -204,9 +204,9 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     name: '헨릭 반 데르 베르크',
     roleTitle: '전술 완성도 코치',
     category: 'system',
-    categoryLabel: '시스템 보너스',
+    categoryLabel: '팀 운영',
     shortBadge: '파훼 -45% · 상성 +18%',
-    effectSummary: '반복 전술 파훼 누적 45% 완화 + 5구역 전술 상성 우위 18% 상시 강화',
+    effectSummary: '같은 전술을 반복해도 덜 읽힘(누적 45% 감소), 전술 상성 우위 18% 강화',
     accentColor: '#2dd4bf',
     avatar: {
       gender: 'male',
@@ -223,9 +223,9 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     name: '클레르 뒤퐁',
     roleTitle: '라커룸 · 케미 코치',
     category: 'system',
-    categoryLabel: '시스템 보너스',
+    categoryLabel: '팀 운영',
     shortBadge: '팀 케미 +8 · 사기 방어',
-    effectSummary: '팀 케미 상시 +8 상승(최대 100) + 패배 시 사기 하락 1단계 방어',
+    effectSummary: '팀 케미 +8(최대 100), 져도 사기가 한 단계 덜 떨어짐',
     accentColor: '#fbbf24',
     avatar: {
       gender: 'female',
@@ -242,9 +242,9 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     name: '다비데 페라리',
     roleTitle: '슈퍼서브 · 피지컬 코치',
     category: 'system',
-    categoryLabel: '시스템 보너스',
+    categoryLabel: '팀 운영',
     shortBadge: '65\'+ 체력 -25% · 교체 +3',
-    effectSummary: '후반 65분 이후 팀 체력 소모 25% 완화 + 교체 벤치 선수 OVR 상시 +3.0',
+    effectSummary: '65분부터 팀 체력 소모 25% 감소, 교체로 들어간 선수 OVR +3.0',
     accentColor: '#f472b6',
     avatar: {
       gender: 'male',
@@ -261,9 +261,9 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     name: '엘레나 모랄레스',
     roleTitle: '잠재력 육성 코치',
     category: 'system',
-    categoryLabel: '시스템 보너스',
+    categoryLabel: '팀 운영',
     shortBadge: 'OVR≤84 +1.5 · 각성 +35%',
-    effectSummary: '기본 OVR 84 이하 선수 상시 OVR +1.5 + 포텐 각성 확률 +35%(레전드 제외)',
+    effectSummary: '기본 OVR 84 이하 선수 OVR +1.5, 각성 확률 +35%(시대별 클래식 제외)',
     accentColor: '#fb923c',
     avatar: {
       gender: 'female',
@@ -282,7 +282,7 @@ export const STAFF_COACH_LIST: StaffCoachProfile[] = Object.values(STAFF_COACHES
 export const STAFF_COACH_CATEGORY_LABELS: Record<StaffCoachCategory, string> = {
   tactic: '전술 특화',
   line: '라인 강화',
-  system: '시스템 보너스',
+  system: '팀 운영',
 };
 
 export function getStaffCoachById(
@@ -411,7 +411,7 @@ export function evaluateStaffCoachEffect(
       attDelta: isMatch ? STAFF_COACH_TACTIC_OVR_LIFT : 0,
       midDelta: isMatch ? STAFF_COACH_TACTIC_OVR_LIFT : 0,
       defDelta: isMatch ? STAFF_COACH_TACTIC_OVR_LIFT : 0,
-      statusChip: isMatch ? '발동 중 · A·M·D +1.5' : `대기 (${coach.shortBadge})`,
+      statusChip: isMatch ? '적용 중 · A·M·D +1.5' : `대기 (${coach.shortBadge})`,
     };
   }
 

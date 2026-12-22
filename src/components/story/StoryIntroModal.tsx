@@ -17,7 +17,7 @@ export function StoryIntroModal({
   meta,
   onProceed,
   onClose,
-  proceedLabel = '전술실로 입장',
+  proceedLabel = '전술실로',
 }: StoryIntroModalProps) {
   useBodyScrollLock(true);
   const slides = meta.introSlides;
@@ -80,8 +80,8 @@ export function StoryIntroModal({
               <div className="hud-eyebrow mb-0.5 pl-2.5 font-mono text-amber-300/80">
                 <span className="whitespace-nowrap">{meta.seasonLabel} STORY</span>
               </div>
-              <h2 className="modal-title modal-title--gold truncate text-[13px] sm:text-[15px]">
-                {meta.clubName} — 《{meta.title}》
+              <h2 className="modal-title modal-title--gold break-keep leading-tight text-[13px] sm:text-[15px]">
+                {meta.clubName} 《{meta.title}》
               </h2>
             </div>
           </div>
@@ -90,7 +90,7 @@ export function StoryIntroModal({
             <button
               type="button"
               onClick={onProceed}
-              className="btn-ghost h-8 gap-1 px-2 sm:px-2.5 text-[11px] text-slate-300 hover:text-white"
+              className="btn-ghost h-9 gap-1 px-2.5 text-[11px] text-slate-300 hover:text-white"
             >
               <FastForward className="h-3 w-3" />
               건너뛰기
@@ -117,7 +117,7 @@ export function StoryIntroModal({
                 key={slide.id}
                 type="button"
                 onClick={() => setSlideIdx(idx)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'border-amber-400/60 bg-amber-500/12 text-amber-200'
                     : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
@@ -142,20 +142,19 @@ export function StoryIntroModal({
           <div className="overflow-hidden rounded-md border border-line-strong bg-canvas p-1">
             <StoryPixelSceneSvg
               backdrop={current.backdrop}
+              homeGround={current.neutralVenue ? 'neutral' : slides[0].backdrop}
               characters={current.characters}
-              accentColor={meta.accentColor}
+              clubPrimary={meta.clubProfile.primaryColor}
+              clubSecondary={meta.clubProfile.secondaryColor}
+              managerAvatar={meta.managerAvatar}
+              trophy={current.trophy}
             />
           </div>
 
           {/* Literary Narrative Block */}
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="hud-eyebrow font-mono text-amber-300/80 whitespace-nowrap">
-                {current.eraTag}
-              </span>
-              <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                {slideIdx + 1} / {slides.length}
-              </span>
+            <div className="hud-eyebrow whitespace-normal break-keep leading-snug font-mono text-amber-300/80">
+              {current.eraTag}
             </div>
 
             <h3
@@ -178,9 +177,9 @@ export function StoryIntroModal({
                 style={{ wordBreak: 'keep-all' }}
               >
                 {current.quote}
-                {/* v12.72.0: 화자·출처가 없는 대사는 실제 발언이 아니라 각색임을 밝힌다 */}
-                {!/\s—\s/.test(current.quote) && (
-                  <span className="mt-0.5 block text-[10px] not-italic font-semibold text-slate-500">
+                {/* A credit after the closing quote mark (” — 이름, 연도) means a real quotation. Every other line is written for the story and says so. */}
+                {!/”\s*—\s/.test(current.quote) && (
+                  <span className="mt-0.5 block text-[11px] not-italic font-semibold text-slate-500">
                     각색 대사
                   </span>
                 )}
@@ -195,7 +194,7 @@ export function StoryIntroModal({
             type="button"
             disabled={isFirst}
             onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
-            className="btn-ghost gap-1 px-3 py-2 text-xs"
+            className="btn-ghost min-h-9 gap-1 px-3 py-2 text-xs"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             이전
@@ -218,7 +217,7 @@ export function StoryIntroModal({
             <button
               type="button"
               onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-              className="btn-ghost border-amber-400/50 bg-raised hover:bg-hover px-4 py-2 text-xs text-amber-200"
+              className="btn-ghost min-h-9 border-amber-400/50 bg-raised hover:bg-hover px-4 py-2 text-xs text-amber-200"
             >
               다음 장면
               <ArrowRight className="h-3.5 w-3.5" />
@@ -228,7 +227,7 @@ export function StoryIntroModal({
               id="story-intro-proceed-btn"
               type="button"
               onClick={onProceed}
-              className="btn-primary px-4 py-2 text-xs sm:text-sm"
+              className="btn-primary min-h-9 px-4 py-2 text-xs sm:text-sm"
             >
               <span>{proceedLabel}</span>
               <ArrowRight className="h-4 w-4" />

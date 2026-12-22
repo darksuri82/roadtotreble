@@ -53,7 +53,7 @@ import {
 import {
   RPG_DEFAULT_CAMERA_MODE,
   computeRpgCameraViewport,
-  resolveRpgFollowViewSize,
+  resolveMatchdayFollowViewSize,
   screenToWorld,
   worldToViewportPct,
   type RpgCameraMode,
@@ -62,6 +62,8 @@ import {
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
+import { squadCardNames } from '../../utils/playerShortName';
 import type { BigMatchSpotlightInfo, ChemistryResult, FormationId, ManagerTraitId, StaffCoachId, TacticalHistoryEntry } from '../../types/game';
 import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
@@ -271,12 +273,15 @@ export function MatchdayLockerTunnelView({
   const enteringPitchRef = useRef<boolean>(false);
   const enterTimerRef = useRef<number | null>(null);
 
-  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile 320x240)
+  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile as tall as the room)
   const [cameraMode, setCameraMode] = useState<RpgCameraMode>(RPG_DEFAULT_CAMERA_MODE);
   const cameraModeRef = useRef<RpgCameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
   const [followView, setFollowView] = useState(() =>
-    resolveRpgFollowViewSize(typeof window !== 'undefined' ? window.innerWidth : undefined),
+    resolveMatchdayFollowViewSize(
+      typeof window !== 'undefined' ? window.innerWidth : undefined,
+      typeof window !== 'undefined' ? window.innerHeight : undefined,
+    ),
   );
   const followViewRef = useRef(followView);
   useEffect(() => {
@@ -285,8 +290,8 @@ export function MatchdayLockerTunnelView({
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onResize = () => {
-      const next = resolveRpgFollowViewSize(window.innerWidth);
-      setFollowView((prev) => (prev.isDesktop === next.isDesktop ? prev : next));
+      const next = resolveMatchdayFollowViewSize(window.innerWidth, window.innerHeight);
+      setFollowView((prev) => (prev.viewW === next.viewW && prev.viewH === next.viewH ? prev : next));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -390,10 +395,14 @@ export function MatchdayLockerTunnelView({
   ]);
 
   // Keep world updated on squad/tactic edits without resetting manager position or camera
-  // v12.76: createMatchdayRoomWorld only reads userClub, starters and season.playerConditions from
+  // v12.76: createMatchdayRoomWorld only reads the squad, its shape and season.playerConditions from
   // the game state, so tactic / style / role edits no longer rebuild the room
   const worldUserClub = state.userClub;
   const worldStarters = state.starters;
+  // v12.91 who covers for a man who is out depends on these three
+  const worldBench = state.bench;
+  const worldFormation = state.formation;
+  const worldTraitId = state.manager.traitId;
   const worldPlayerConditions = state.season?.playerConditions;
   useEffect(() => {
     npcSheetsRef.current.clear();
@@ -426,11 +435,14 @@ export function MatchdayLockerTunnelView({
     };
     setCurrentZone('locker_room');
     setActiveBubble(null);
-    // v12.76: the world reads `state` only through the three world* fields listed below
+    // v12.76: the world reads `state` only through the world* fields listed below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     worldUserClub,
     worldStarters,
+    worldBench,
+    worldFormation,
+    worldTraitId,
     worldPlayerConditions,
     opponent,
     opponentRoster,
@@ -540,6 +552,7 @@ export function MatchdayLockerTunnelView({
               player: npc.player,
               clubPrimary: npc.clubPrimary,
               clubSecondary: npc.clubSecondary,
+              clubShorts: npc.clubShorts,
               roleTag: npc.isSpotlightRival ? 'star' : 'starter',
               isAcademyYouth: false,
               matchdayKit: true,
@@ -678,6 +691,7 @@ export function MatchdayLockerTunnelView({
                 player: npc.player,
                 clubPrimary: npc.clubPrimary,
                 clubSecondary: npc.clubSecondary,
+                clubShorts: npc.clubShorts,
                 roleTag: npc.isSpotlightRival ? 'star' : 'starter',
                 isAcademyYouth: false,
                 matchdayKit: true,
@@ -785,6 +799,7 @@ export function MatchdayLockerTunnelView({
         tagSyncAccum = 0;
         lastSyncWorld = world;
         lastSyncVp = vp;
+        const cardName = squadCardNames(world.npcs.filter((n) => n.player).map((n) => n.name));
         const nextNpcTags: ProjectedNpcTag[] = world.npcs.map((n) => {
           const headOffset = getCharacterHeadTopOffset(
             n.player ? resolvePlayerAppearance(n.player).height : 'M',
@@ -792,7 +807,7 @@ export function MatchdayLockerTunnelView({
           const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
           return {
             id: n.id,
-            name: n.name,
+            name: n.player ? cardName(n.name) : n.name,
             role: n.role,
             leftPct: quantizeTagPct(p.leftPct),
             topPct: quantizeTagPct(p.topPct),
@@ -800,10 +815,6 @@ export function MatchdayLockerTunnelView({
             isSpotlightRival: n.isSpotlightRival,
           };
         });
-        if (!lastNpcTags || !sameNpcTags(lastNpcTags, nextNpcTags)) {
-          lastNpcTags = nextNpcTags;
-          setNpcTags(nextNpcTags);
-        }
         const nextTriggerTags: ProjectedTriggerTag[] = world.map.layers.triggers.map((t) => {
           const anchor = computeMatchdayTriggerTagAnchor(world.map, t);
           const p = worldToViewportPct(anchor.worldX, anchor.worldY, vp);
@@ -816,6 +827,53 @@ export function MatchdayLockerTunnelView({
             anchorBelow: anchor.anchorBelow,
           };
         });
+        // Name tags never cover each other, a face or a board button: a blocked one moves up or under the feet
+        const tagScaleX = canvas.clientWidth / 100;
+        const tagScaleY = canvas.clientHeight / 100;
+        const buttonRects = nextTriggerTags
+          .filter((t) => t.visible)
+          .map((t) => {
+            const half = nameTagWidth(t.label, 16) / 2;
+            const y = t.topPct * tagScaleY;
+            return {
+              left: t.leftPct * tagScaleX - half,
+              right: t.leftPct * tagScaleX + half,
+              top: t.anchorBelow ? y : y - 21,
+              bottom: t.anchorBelow ? y + 21 : y,
+            };
+          });
+        const bodyPx = (h: number) => (h / vp.viewH) * 100 * tagScaleY;
+        const shownNpcs = nextNpcTags.filter((t) => t.visible);
+        const faces = shownNpcs.map((t) => ({
+          left: t.leftPct * tagScaleX - bodyPx(7),
+          right: t.leftPct * tagScaleX + bodyPx(7),
+          top: t.topPct * tagScaleY + bodyPx(4),
+          bottom: t.topPct * tagScaleY + bodyPx(18),
+        }));
+        const tagOffsets = placeNameTags(
+          shownNpcs
+            .map((t, i) => ({
+              id: t.id,
+              cx: t.leftPct * tagScaleX,
+              top: t.topPct * tagScaleY - NAME_TAG_HEIGHT,
+              width: nameTagWidth(`${t.isSpotlightRival ? '★ ' : ''}${t.name}`, 10),
+              offsets: [0, bodyPx(40) + NAME_TAG_HEIGHT, -(NAME_TAG_HEIGHT + 1), bodyPx(40) + 2 * NAME_TAG_HEIGHT + 1],
+              ownFace: faces[i],
+              first: t.isSpotlightRival || t.role === 'opponent_manager',
+            }))
+            .sort((a, b) => Number(b.first) - Number(a.first)),
+          buttonRects,
+          faces,
+        );
+        for (const t of shownNpcs) {
+          const move = tagOffsets.get(t.id) ?? null;
+          if (move === null) t.visible = false;
+          else if (move !== 0) t.topPct = quantizeTagPct(t.topPct + move / tagScaleY);
+        }
+        if (!lastNpcTags || !sameNpcTags(lastNpcTags, nextNpcTags)) {
+          lastNpcTags = nextNpcTags;
+          setNpcTags(nextNpcTags);
+        }
         if (!lastTriggerTags || !sameTriggerTags(lastTriggerTags, nextTriggerTags)) {
           lastTriggerTags = nextTriggerTags;
           setTriggerTags(nextTriggerTags);
@@ -829,10 +887,10 @@ export function MatchdayLockerTunnelView({
             const trig = world.map.layers.triggers.find(
               (t) => t.id === near.triggerId,
             );
-            label = trig ? trig.label : '시설 상호작용';
+            label = trig ? trig.label : '살펴보기';
           } else {
             const npc = world.npcs.find((n) => n.id === near.npcId);
-            label = npc ? `💬 ${npc.name} 대화` : '대화하기';
+            label = npc ? `${npc.name}에게 말 걸기` : '말 걸기';
           }
           setNearbyPrompt((prev) =>
             prev &&
@@ -1163,7 +1221,7 @@ export function MatchdayLockerTunnelView({
           className="btn-primary flex-1 min-w-[200px] gap-2 px-4 py-3 text-sm cursor-pointer"
         >
           <Play className="h-4 w-4 fill-current" />
-          바로 2D 킥오프
+          바로 킥오프
         </button>
         <button
           type="button"
@@ -1197,25 +1255,20 @@ export function MatchdayLockerTunnelView({
   }, [canvasWidth]);
 
   const venueBadgeLabel = isFinal
-    ? '결승 중립 스타디움'
+    ? '중립 구장'
     : isHome
-      ? '홈 스타디움 대기실'
-      : '원정 스타디움 터널';
-
-  const headerTrimGradient = isFinal
-    ? `linear-gradient(90deg, ${userKit.primary}, #eab308, ${oppKit.primary})`
-    : isHome
-      ? `linear-gradient(90deg, ${userKit.primary}, ${userKit.trim}, ${userKit.primary})`
-      : `linear-gradient(90deg, ${userKit.primary}, ${oppKit.primary})`;
+      ? '홈 대기실'
+      : '원정 대기실';
 
   return (
     <div
       id="matchday-locker-tunnel-overlay"
+      data-sfx-scope="off"
       className="fixed inset-0 z-[62] flex flex-col bg-[#05080f] text-slate-100 h-[100dvh] overflow-hidden"
       style={{ wordBreak: 'keep-all' }}
       role="dialog"
       aria-modal="true"
-      aria-label="매치데이 대기실 및 스타디움 터널"
+      aria-label="경기 전 대기실과 터널"
     >
       <ModalBodyLock active />
 
@@ -1223,7 +1276,7 @@ export function MatchdayLockerTunnelView({
       <div
         aria-hidden="true"
         className="h-0.5 w-full shrink-0"
-        style={{ background: headerTrimGradient }}
+        style={{ backgroundColor: userKit.primary }}
       />
 
       {/* Top Sticky Action Bar: Always offers 1-click Tactics & Instant 2D Kickoff + Walk-in Mode */}
@@ -1264,7 +1317,7 @@ export function MatchdayLockerTunnelView({
               id="matchday-open-tactics-btn"
               type="button"
               onClick={openTacticsOverlay}
-              className="btn-ghost min-h-8 gap-1 border-sky-400/45 px-2.5 py-1 text-[11px] font-extrabold text-sky-100 hover:bg-sky-500/15 whitespace-nowrap cursor-pointer"
+              className="btn-ghost min-h-9 gap-1 border-sky-400/45 px-2.5 py-1 text-[11px] font-extrabold text-sky-100 hover:bg-sky-500/15 whitespace-nowrap cursor-pointer"
             >
               <ClipboardList className="h-3.5 w-3.5 text-sky-300 shrink-0" />
               전술실 열기
@@ -1273,16 +1326,16 @@ export function MatchdayLockerTunnelView({
               id="matchday-instant-kickoff-btn"
               type="button"
               onClick={triggerKickoffWalkIn}
-              className="btn-primary min-h-8 gap-1 px-3 py-1 text-[11px] font-black whitespace-nowrap cursor-pointer"
+              className="btn-primary min-h-9 gap-1 px-3 py-1 text-[11px] font-black whitespace-nowrap cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-              바로 2D 킥오프
+              바로 킥오프
             </button>
             <button
               type="button"
               onClick={handleCameraToggle}
-              className="btn-ghost min-h-8 gap-1 px-2 py-1 text-[10.5px] font-bold text-slate-200 whitespace-nowrap cursor-pointer"
-              title="카메라 시점 전환"
+              className="btn-ghost min-h-9 gap-1 px-2 py-1 text-[10.5px] font-bold text-slate-200 whitespace-nowrap cursor-pointer"
+              title="지도 전체 보기 · 가까이 보기"
             >
               {cameraMode === 'follow_zoom' ? (
                 <>
@@ -1293,16 +1346,16 @@ export function MatchdayLockerTunnelView({
               ) : (
                 <>
                   <ZoomIn className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                  <span className="hidden sm:inline">확대 추적</span>
-                  <span className="sm:hidden">확대</span>
+                  <span className="hidden sm:inline">가까이 보기</span>
+                  <span className="sm:hidden">가까이</span>
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={() => setShowDpad((v) => !v)}
-              aria-label="모바일 방향 패드 토글"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded border cursor-pointer ${
+              aria-label="방향 패드 켜기·끄기"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded border transition-colors cursor-pointer ${
                 showDpad
                   ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                   : 'border-line bg-canvas text-slate-400 hover:text-white'
@@ -1314,7 +1367,7 @@ export function MatchdayLockerTunnelView({
               type="button"
               onClick={handleToggleMute}
               aria-label={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white cursor-pointer"
             >
               {sfxMuted ? (
                 <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -1338,16 +1391,16 @@ export function MatchdayLockerTunnelView({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
           <div className="flex flex-wrap items-center gap-1.5 text-slate-400">
             <span className="font-bold text-slate-200">
-              {currentZone === 'locker_room' ? '라커룸 · 선수 격려 · 전술 보드' : '스타디움 터널 · 오른쪽 출구 = 킥오프'}
+              {currentZone === 'locker_room' ? '라커룸 · 선수와 전술 보드' : '터널 · 오른쪽 끝이 그라운드'}
             </span>
             <span className="hidden sm:inline text-slate-500">·</span>
             <span className="hidden sm:inline">
-              눌러서 이동 또는 WASD / 방향키
+              누르거나 WASD·방향키로 이동
             </span>
           </div>
           <div className="flex items-center gap-1 whitespace-nowrap">
             <span className="text-slate-500 font-semibold hidden sm:inline">
-              대기실 입장 설정:
+              경기 전 대기실
             </span>
             {WALKIN_MODES.map((m) => (
               <button
@@ -1355,7 +1408,7 @@ export function MatchdayLockerTunnelView({
                 type="button"
                 onClick={() => handleChangeWalkinMode(m.id)}
                 aria-pressed={walkinMode === m.id}
-                className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap pointer-coarse:min-h-8 ${
+                className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap pointer-coarse:min-h-9 ${
                   walkinMode === m.id
                     ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                     : 'border-line bg-canvas text-slate-400 hover:text-slate-200'
@@ -1372,13 +1425,18 @@ export function MatchdayLockerTunnelView({
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-0 sm:p-3 overflow-y-auto">
         <div className="w-full max-w-5xl px-2.5 sm:px-0">
           <div
-            className={`relative -mx-2.5 sm:mx-0 overflow-hidden rounded-none sm:rounded-xl border-y sm:border border-line-strong bg-[#070b12] ${
+            className={`relative -mx-2.5 sm:mx-0 overflow-hidden rounded-none sm:rounded-xl border-y sm:border border-line-strong bg-canvas ${
               cameraMode === 'follow_zoom'
                 ? followView.isDesktop
                   ? 'aspect-[15/8] min-h-[200px]'
-                  : 'aspect-[4/3] min-h-[270px] sm:max-h-[70dvh]'
+                  : 'min-h-[270px]'
                 : 'aspect-[2/1] min-h-[200px]'
             }`}
+            style={
+              cameraMode === 'follow_zoom' && !followView.isDesktop
+                ? { aspectRatio: `${followView.viewW} / ${followView.viewH}` }
+                : undefined
+            }
           >
             <canvas
               ref={canvasRef}
@@ -1410,9 +1468,9 @@ export function MatchdayLockerTunnelView({
                         left: `${trig.leftPct}%`,
                         top: `${trig.topPct}%`,
                       }}
-                      className={`pointer-events-auto absolute -translate-x-1/2 ${
+                      className={`hit-40 pointer-events-auto absolute -translate-x-1/2 ${
                         trig.anchorBelow ? 'translate-y-0' : '-translate-y-full'
-                      } rounded border px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
+                      } rounded border px-1.5 py-0.5 text-[11px] font-black leading-4 whitespace-nowrap cursor-pointer ${
                         trig.id === 'pitch_exit'
                           ? 'border-emerald-300/80 bg-[#052e16]/90 text-emerald-200'
                           : trig.id === 'trophy_plinth'
@@ -1434,7 +1492,7 @@ export function MatchdayLockerTunnelView({
                         left: `${tag.leftPct}%`,
                         top: `${tag.topPct}%`,
                       }}
-                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1 py-px text-[8.5px] sm:text-[9.5px] font-bold leading-none whitespace-nowrap ${
+                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1 py-px text-[11px] font-bold leading-none whitespace-nowrap ${
                         tag.isSpotlightRival
                           ? 'border-amber-300/80 bg-[#271806]/90 text-amber-200'
                           : tag.role === 'opponent_manager'
@@ -1463,10 +1521,10 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer pointer-coarse:min-h-9"
               >
                 <ClipboardList className="h-3 w-3 shrink-0" />
-                전술 보드로
+                전술 보드 앞으로
               </button>
               <button
                 type="button"
@@ -1478,9 +1536,9 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer pointer-coarse:min-h-9"
               >
-                터널 출구로 걸어가기
+                그라운드로 나가기
                 <ArrowRight className="h-3 w-3 shrink-0" />
               </button>
             </div>
@@ -1502,11 +1560,11 @@ export function MatchdayLockerTunnelView({
                     if (npc) handleNpcInteract(npc);
                   }
                 }}
-                className="pointer-events-auto absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-400/75 bg-[#061812]/95 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-100 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
+                className="pointer-events-auto absolute bottom-2 right-2 inline-flex min-h-8 items-center gap-1.5 rounded-md border border-emerald-400/75 bg-[#061812]/95 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-100 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
               >
                 <MessageCircle className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                 <span>{nearbyPrompt.label}</span>
-                <kbd className="hidden sm:inline-flex items-center rounded border border-emerald-400/45 bg-black/50 px-1 py-px font-mono text-[9px] font-bold text-emerald-200">
+                <kbd className="hidden sm:inline-flex items-center rounded bg-black/50 px-1 py-px font-mono text-[10px] font-bold text-emerald-200">
                   Space
                 </kbd>
               </button>
@@ -1576,9 +1634,7 @@ export function MatchdayLockerTunnelView({
               <div
                 aria-hidden="true"
                 className="h-0.5 w-full"
-                style={{
-                  background: `linear-gradient(90deg, ${npcKit.primary}, ${npcKit.trim})`,
-                }}
+                style={{ backgroundColor: npcKit.primary }}
               />
               <div className="p-3.5 space-y-2.5">
                 <div className="flex items-start gap-3">
@@ -1615,19 +1671,20 @@ export function MatchdayLockerTunnelView({
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-line/60">
                   <span className="hidden sm:inline font-mono text-[10px] font-semibold text-slate-400">
-                    Space / Enter로 확인하고 넘기기
+                    Space 또는 Enter로 넘기기
                   </span>
                   <button
                     id="matchday-bubble-confirm-btn"
                     type="button"
+                    data-sfx="none"
                     onClick={() => {
                       clubhouseSfx.playInteract();
                       setActiveBubble(null);
                     }}
-                    className="btn-primary ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+                    className="btn-primary ml-auto inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold cursor-pointer"
                   >
                     확인
-                    <kbd className="hidden sm:inline-flex items-center rounded border border-white/25 bg-black/30 px-1 py-px font-mono text-[9.5px]">
+                    <kbd className="hidden sm:inline-flex items-center rounded bg-black/30 px-1 py-px font-mono text-[10px]">
                       Space
                     </kbd>
                   </button>
@@ -1650,9 +1707,9 @@ export function MatchdayLockerTunnelView({
           >
             <div className="flex items-center gap-2 text-amber-300 font-black text-sm">
               <Sparkles className="h-4 w-4 shrink-0" />
-              <span>{competitionLabel} 우승 트로피 단상</span>
+              <span>{competitionLabel} 우승 트로피</span>
             </div>
-            <div className="rounded-lg border border-amber-400/30 bg-canvas py-4 px-3 flex flex-col items-center gap-2.5">
+            <div className="rounded-lg bg-canvas py-4 px-3 flex flex-col items-center gap-2.5">
               <PixelTrophySvg variant={finalTrophyVariant} size={96} animate />
               <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
                 <span className="inline-flex items-center gap-1.5 text-white">
@@ -1675,14 +1732,13 @@ export function MatchdayLockerTunnelView({
               </div>
             </div>
             <p className="text-xs text-slate-200 leading-relaxed break-keep">
-              양 팀 선수단이 입장하는 터널 한가운데에 영광의 우승 트로피가 놓여 있습니다.
-              90분의 진검승부 끝에 이 트로피를 들어 올릴 팀은 오늘 밤 결정됩니다.
+              두 팀이 지나갈 터널 한가운데, 우승컵이 놓여 있습니다. 손을 댈 수 있는 건 이긴 팀뿐입니다.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setTrophyNoticeOpen(false)}
-                className="btn-ghost px-3 py-1.5 text-xs cursor-pointer"
+                className="btn-ghost min-h-9 px-3 py-1.5 text-xs cursor-pointer"
               >
                 닫기
                 <span className="hidden sm:inline ml-1 font-mono text-[10px] text-slate-400">
@@ -1691,14 +1747,15 @@ export function MatchdayLockerTunnelView({
               </button>
               <button
                 type="button"
+                data-sfx="none"
                 onClick={() => {
                   setTrophyNoticeOpen(false);
                   triggerKickoffWalkIn();
                 }}
-                className="btn-primary px-3 py-1.5 text-xs cursor-pointer"
+                className="btn-primary min-h-9 px-3 py-1.5 text-xs cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-                피치로 입장
+                그라운드로 나가기
               </button>
             </div>
           </div>
@@ -1711,21 +1768,21 @@ export function MatchdayLockerTunnelView({
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs sm:text-sm font-black text-white">
               <ClipboardList className="h-4 w-4 shrink-0 text-sky-300" />
-              <span className="min-w-0 truncate">작전 전술실 · vs {opponent.name}</span>
+              <span className="min-w-0 truncate">전술실 · vs {opponent.name}</span>
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={triggerKickoffWalkIn}
-                className="btn-primary min-h-8 gap-1 px-3 py-1 text-xs cursor-pointer whitespace-nowrap"
+                className="btn-primary min-h-9 gap-1 px-3 py-1 text-xs cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                바로 2D 킥오프
+                바로 킥오프
               </button>
               <button
                 type="button"
                 onClick={() => setTacticsOpen(false)}
-                className="btn-ghost min-h-8 px-2.5 py-1 text-xs cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-9 px-2.5 py-1 text-xs cursor-pointer whitespace-nowrap"
               >
                 대기실로
               </button>
@@ -1749,6 +1806,7 @@ export function MatchdayLockerTunnelView({
               managerTraitId={managerTraitId}
               tacticalHistory={tacticalHistory}
               staffCoachId={staffCoachId}
+              conditionByPlayerId={worldPlayerConditions}
               missionHighlightPlayerIds={missionHighlightPlayerIds}
               playerTactics={playerTactics}
               roleFamiliarity={roleFamiliarity}
@@ -1777,14 +1835,14 @@ export function MatchdayLockerTunnelView({
       {enteringFade && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#03070e] transition-opacity duration-200"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#03070e] transition-opacity duration-200 motion-reduce:transition-none"
         >
           <div className="text-center space-y-1.5">
             <div className="text-base sm:text-lg font-black text-emerald-300">
-              STADIUM KICKOFF
+              킥오프
             </div>
             <div className="text-xs text-slate-300 font-bold">
-              선수단이 피치 위로 입장합니다...
+              양 팀이 그라운드로 나갑니다
             </div>
           </div>
         </div>

@@ -11,6 +11,7 @@ import {
   getDomesticCupTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 const UCL_KO_STAGES: UclKnockoutStage[] = ['playoff', 'r16', 'qf', 'sf', 'final'];
@@ -98,7 +99,7 @@ export const SideUclStandings = memo(function SideUclStandings({
           <button
             type="button"
             onClick={() => setMode('focus')}
-            className={`min-h-8 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`min-h-9 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'focus'
                 ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
@@ -109,7 +110,7 @@ export const SideUclStandings = memo(function SideUclStandings({
           <button
             type="button"
             onClick={() => setMode('all')}
-            className={`min-h-8 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`min-h-9 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'all'
                 ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
@@ -121,7 +122,7 @@ export const SideUclStandings = memo(function SideUclStandings({
       </div>
 
       {/* Cutline legend */}
-      <div className="flex items-center justify-between border-b border-line px-2.5 py-1 text-[9px] text-slate-400">
+      <div className="flex items-center justify-between border-b border-line px-2.5 py-1 text-[10px] text-slate-400">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -138,13 +139,13 @@ export const SideUclStandings = memo(function SideUclStandings({
         </div>
       </div>
 
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[9px] font-bold text-slate-500">
+      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[10px] font-bold text-slate-500">
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
-        <span className="text-center text-emerald-400/80">승</span>
+        <span className="text-center text-emerald-400">승</span>
         <span className="text-center">무</span>
-        <span className="text-center text-rose-400/80">패</span>
+        <span className="text-center text-rose-400">패</span>
         <span className="text-center">득실</span>
         <span className="text-center text-slate-300">승점</span>
       </div>
@@ -162,7 +163,7 @@ export const SideUclStandings = memo(function SideUclStandings({
         return (
           <div key={r.teamId}>
             {showGap && (
-              <div className="border-b border-line bg-[#080f1d] py-0.5 text-center text-[9px] font-bold text-slate-600">
+              <div className="border-b border-line bg-canvas py-0.5 text-center text-[10px] font-bold text-slate-600">
                 ···
               </div>
             )}
@@ -192,7 +193,7 @@ export const SideUclStandings = memo(function SideUclStandings({
                   />
                 ) : (
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/30"
                     style={{ backgroundColor: r.primaryColor }}
                   />
                 )}
@@ -200,15 +201,15 @@ export const SideUclStandings = memo(function SideUclStandings({
                   {r.teamName}
                 </span>
                 {isMine && (
-                  <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[7px] font-black leading-tight text-emerald-300">
-                    MY
+                  <span className="shrink-0 rounded border border-emerald-400/50 px-1 text-[10px] font-black leading-tight text-emerald-300 whitespace-nowrap">
+                    내 팀
                   </span>
                 )}
               </span>
               <span className="text-center text-slate-500">{r.played}</span>
               <span className="text-center font-semibold text-emerald-300/90">{r.won}</span>
               <span className="text-center text-slate-400">{r.drawn}</span>
-              <span className="text-center text-rose-300/80">{r.lost}</span>
+              <span className="text-center text-rose-300">{r.lost}</span>
               <span className="text-center text-slate-400">
                 {r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}
               </span>
@@ -263,7 +264,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
     ucl.stage === 'completed'
       ? 'UCL 토너먼트 완료'
       : activeStage === 'final'
-        ? 'UCL 결승전'
+        ? 'UCL 결승'
         : `${UCL_STAGE_LABELS[activeStage]} · ${ucl.knockoutLeg}차전`;
 
   return (
@@ -275,7 +276,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
         <button
           type="button"
           onClick={onOpenBracket}
-          className="min-h-8 btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
+          className="min-h-9 btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
         >
           대진표
           <ChevronRight className="w-2.5 h-2.5" />
@@ -284,7 +285,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
 
       <div className="p-2 space-y-1.5">
         {ties.length === 0 ? (
-          <div className="empty-state py-4 text-[11px]">대진 편성 대기 중</div>
+          <div className="empty-state py-4 text-[11px]">아직 대진이 없습니다</div>
         ) : (
           ties.map((tie) => {
             const clubA = clubsById[tie.teamAId];
@@ -304,7 +305,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                     ? 'border-emerald-500/45 bg-emerald-500/10'
                     : involvesHuman
                       ? 'border-sky-500/35 bg-sky-500/8'
-                      : 'border-line bg-[#080f1d]'
+                      : 'border-line bg-canvas'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -319,7 +320,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   >
                     {clubA?.shortName ?? tie.teamAId}
                   </span>
-                  <span className="rounded bg-[#0d172c] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
                     {hasPlayed ? `${tie.aggTeamA} : ${tie.aggTeamB}` : 'vs'}
                   </span>
                   <span
@@ -335,7 +336,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   </span>
                 </div>
                 {pk && (
-                  <div className="mt-0.5 text-center text-[9px] font-bold text-amber-300">
+                  <div className="mt-0.5 text-center text-[10px] font-bold text-amber-300">
                     PK {pk.homePenGoals}:{pk.awayPenGoals}
                   </div>
                 )}
@@ -413,19 +414,19 @@ export function MpCupChampionPopup({
                 />
               )}
               <h3 className="min-w-0 text-lg font-black text-white break-keep">
-                {champHuman ? champHuman.profile.name : champClub?.name ?? champId}
+                {champHuman ? clubNameBesideManager(champHuman.profile.name, champHuman.nickname) : champClub?.name ?? champId}
               </h3>
             </div>
             {champHuman && (
               <div className="text-xs font-bold text-amber-300">
-                {formatManagerTitle(champHuman.nickname)} {isMe ? '· 우승 축하합니다!' : '우승'}
+                {formatManagerTitle(champHuman.nickname)} {isMe ? '· 우승을 축하합니다' : '우승'}
               </div>
             )}
           </div>
 
           {finalRes && (
             <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
-              <div className="text-[10px] text-slate-500 mb-1">결승전 최종 스코어</div>
+              <div className="text-[10px] text-slate-500 mb-1">결승 결과</div>
               <div className="flex items-center justify-center gap-2">
                 <span className="min-w-0 truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
                 <span className="shrink-0 font-mono text-sm font-black text-amber-300 whitespace-nowrap">
@@ -440,7 +441,7 @@ export function MpCupChampionPopup({
               )}
               {runnerUpHuman && (
                 <div className="mt-1.5 border-t border-line pt-1.5 text-[11px] text-slate-300 break-keep">
-                  {runnerUpHuman.profile.name} 준우승 · {formatManagerTitle(runnerUpHuman.nickname)}
+                  {clubNameBesideManager(runnerUpHuman.profile.name, runnerUpHuman.nickname)} 준우승 · {formatManagerTitle(runnerUpHuman.nickname)}
                 </div>
               )}
             </div>

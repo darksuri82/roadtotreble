@@ -57,6 +57,9 @@ export interface InjuryReturnNotification {
   playerId: string;
   playerName: string;
   slotLabel?: string;
+  /** v12.91 'cover': the player was out and `coverName` started for him (null: nobody could, he played hurt) */
+  kind?: 'returned' | 'cover';
+  coverName?: string | null;
 }
 
 export type ManagerEventCategory =
@@ -130,6 +133,14 @@ export interface ManagerEventChoiceDef {
   failEffect?: ManagerEventChoiceEffect;
 }
 
+/** Another wording of the same event for a moment the default text does not fit. Only what differs is written. */
+export interface ManagerEventTextVariant {
+  id: string;
+  title?: string;
+  prompt?: string;
+  choices?: Record<string, { label?: string; quote?: string; reactionText?: string; failReactionText?: string }>;
+}
+
 export interface ManagerEventTemplate {
   id: string;
   category: ManagerEventCategory;
@@ -138,6 +149,10 @@ export interface ManagerEventTemplate {
   trigger: ManagerEventTriggerType;
   /** Player-scoped templates written about a young player: only a target this age or younger fits. */
   targetMaxAge?: number;
+  /** Player-scoped templates that take a role for granted: only a target in one of these positions fits. */
+  targetPositions?: readonly Position[];
+  /** Other wordings; `resolveManagerEventVariantId` in managerEventGuards decides which one fits. */
+  variants?: readonly ManagerEventTextVariant[];
   /** v11.4.0: Explicit pixel scene override (used by commercial/sponsor scenarios) */
   sceneIdOverride?: ManagerEventSceneId;
   title: string;
@@ -228,6 +243,8 @@ export interface ActiveManagerEvent {
   targetPlayerOvr?: number;
   targetPlayerPosition?: Position;
   targetPlayerMainPosition?: SubPosition;
+  /** with the id and position it decides how the player looks in the scene */
+  targetPlayerAge?: number;
   targetPlayerMorale?: number;
   targetPlayerInjured?: boolean;
   title: string;
@@ -236,18 +253,26 @@ export interface ActiveManagerEvent {
   prompt: string;
   choices: ManagerEventChoiceDef[];
   matchContext?: ManagerEventMatchContext | null;
+  /** the match a scene looks ahead to, for scenes that take place before it ("UCL 16강 2차전 첼시전") */
+  nextMatchLabel?: string;
+  /** players low enough for the relief some answers bring (missing in older saves: not counted) */
+  slumpedPlayers?: number;
 }
 
 export interface ManagerEventOutcomeItem {
   label: string;
   delta: number;
   note: string;
+  /** why it moved less than the card said: someone was already at the bottom, or too high for this answer */
+  limit?: string;
 }
 
 export interface ManagerEventResolution {
   eventTitle: string;
   category: ManagerEventCategory;
   sceneId?: ManagerEventSceneId;
+  /** result of the match the scene followed: the manager keeps the same face after the answer */
+  matchOutcome?: ManagerEventMatchContext['outcome'];
   chosenLabel: string;
   chosenQuote: string;
   wasRisky: boolean;
@@ -266,13 +291,18 @@ export interface ManagerEventResolution {
     ActiveManagerEvent,
     | 'targetScope'
     | 'positionGroup'
+    | 'targetPlayerId'
+    | 'targetPlayerAge'
     | 'targetPlayerName'
     | 'targetPlayerNationality'
     | 'targetPlayerNationalityCode'
     | 'targetPlayerOvr'
     | 'targetPlayerPosition'
     | 'targetPlayerMainPosition'
-  >;
+  > & {
+    /** v12.91 the picture stays the same after the answer (missing in older saves) */
+    templateId?: string;
+  };
 }
 
 export interface ManagerEventsState {
@@ -285,4 +315,8 @@ export interface ManagerEventsState {
   recentLossStreak: number;
   recentCleanSheetStreak: number;
   recentUnbeatenStreak: number;
+  /** v12.91 face-to-face scenes shown this season */
+  popupsThisSeason?: number;
+  /** v12.91 events met in earlier seasons (or other story scenarios): unseen ones come first */
+  seenBeforeIds?: string[];
 }

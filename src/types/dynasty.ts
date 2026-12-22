@@ -176,6 +176,8 @@ export interface OffseasonFinanceSummary {
   boardReview?: import('./clubBusiness').BoardReviewResult;
   /** upkeep paid by the owner (€M, already taken off `finalSquadUpkeepM`) */
   upkeepSupportM?: number;
+  /** v12.91 unpaid deficit brought in from last season, cleared first by this settlement */
+  debtBeforeM?: number;
   /** deficit nobody could pay: next season's income clears it first */
   debtCarriedM?: number;
 }
@@ -365,6 +367,14 @@ export interface PendingTransferHijack {
   detail: string;
 }
 
+export interface SummerBargainListing {
+  playerId: string;
+  clubId: string;
+  /** 20..30, off the market value */
+  discountPct: number;
+  bargainReason: string;
+}
+
 export interface OffseasonWizardState {
   targetSeasonNumber: 2 | 3;
   step: OffseasonStep;
@@ -400,6 +410,10 @@ export interface OffseasonWizardState {
   bosmanPool?: SummerBosmanTarget[];
   /** v11.2.0: Relegated / bottom-3 clubs buyout clause targets (2~3 aces) */
   buyoutTargets?: RelegationBuyoutTarget[];
+  /** v12.91.0: the players the late-season news said would be sold cheaply this summer, at the discount it named */
+  summerBargains?: SummerBargainListing[];
+  /** v12.91.0: winter loans that ended this summer, told once in step 1 */
+  loanReturns?: Array<{ playerId: string; playerName: string; clubName: string }>;
   summerAttemptedPlayerIds: string[];
   summerSignedPlayerIds: string[];
   summerLastMessage: string | null;
@@ -806,6 +820,8 @@ export interface CommunityBoardPost {
   /** Deduplication keys to prevent repeating the same topic/phrasing in recent rounds */
   topicKey?: string;
   templateId?: string;
+  /** v12.91.0: round text of a Champions League entry ('UCL 16강'); `round` is only the internal step there */
+  roundLabel?: string;
 }
 
 export interface SeasonNewsItem {
@@ -825,6 +841,8 @@ export interface SeasonNewsItem {
   comments?: NewsCommunityComment[];
   topicKey?: string;
   templateId?: string;
+  /** v12.91.0: see `CommunityBoardPost.roundLabel` */
+  roundLabel?: string;
 }
 
 export interface SeasonNewsFeedState {
@@ -837,6 +855,10 @@ export interface SeasonNewsFeedState {
   usedTemplateIds?: string[];
   /** v11.5.0: Transfer / rival-move news keys already published this season (never re-published) */
   publishedTransferNewsKeys?: string[];
+  /** v12.91.0: every other once-a-season story and post already told (hashed topic keys, capped) */
+  toldStoryKeys?: string[];
+  /** v12.91.0: fixed article lines by last use, oldest first (`slot.index`, capped) */
+  recentLineKeys?: string[];
 }
 
 export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';

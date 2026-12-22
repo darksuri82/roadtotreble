@@ -330,7 +330,7 @@ export function generateClubRotationPlayer(params: {
     def,
     stamina,
     playstyles: generatedPlaystyles,
-    scoutNote: `${club.name} 명단 보강용 가상 선수`,
+    scoutNote: `${club.name} 소속 가상 선수`,
     isLegend: false,
     isGenerated: true,
   };

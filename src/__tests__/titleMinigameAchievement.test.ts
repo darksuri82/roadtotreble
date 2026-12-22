@@ -269,7 +269,7 @@ describe('Title Banner 1v1 Minigame & 100-Goal Easter Egg Achievement', () => {
     expect(titleMinigameCanvasSrc).toContain('cancelAnimationFrame');
     expect(titleMinigameCanvasSrc).toContain('removeEventListener');
     expect(titleMinigameCanvasSrc).toContain('isEditableElement');
-    expect(titleMinigameCanvasSrc).toContain('getManagerAvatarRects');
+    expect(titleMinigameCanvasSrc).toContain('getManagerAvatarHiResRects');
     expect(titleMinigameCanvasSrc).toContain("imageRendering: 'pixelated'");
     expect(titleMinigameCanvasSrc).not.toContain('backdrop-blur');
     expect(titleMinigameCanvasSrc).not.toMatch(/\bzoom\s*:/);

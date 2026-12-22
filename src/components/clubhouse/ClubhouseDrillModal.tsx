@@ -46,6 +46,7 @@ import {
   type DrillNpcActor,
 } from '../../engine/clubhouseDrillEngine';
 import {
+  DRILL_REWARD_COOLDOWN_ROUNDS,
   applyClubhouseDrillResult,
   canClaimDrillReward,
   getClubhouseEffectiveRound,
@@ -1343,10 +1344,11 @@ export function ClubhouseDrillModal({
   return (
     <div
       className="modal-backdrop fixed inset-0 z-[65] flex items-center justify-center p-0 sm:p-4"
+      data-sfx-scope="off"
       role="dialog"
       aria-modal="true"
       aria-label={
-        drillKind === 'rondo' ? '원터치 론도 패스 드릴' : '타깃 크로스 & 피니시 드릴'
+        drillKind === 'rondo' ? '원터치 론도 패스 훈련' : '크로스 받아 마무리 훈련'
       }
       onClick={(e) => {
         if (e.target === e.currentTarget && hud.finished) onClose();
@@ -1367,7 +1369,7 @@ export function ClubhouseDrillModal({
               ) : (
                 <Target className="h-3.5 w-3.5 shrink-0 text-amber-300" />
               )}
-              {drillKind === 'rondo' ? '원터치 론도 패스' : '타깃 크로스 & 피니시'}
+              {drillKind === 'rondo' ? '원터치 론도 패스' : '크로스 받아 마무리'}
             </span>
             <span
               className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
@@ -1376,7 +1378,7 @@ export function ClubhouseDrillModal({
                   : 'border-line bg-canvas text-slate-400'
               }`}
             >
-              {rewardReadyNow ? '보상 가능 (B↑)' : `연습 · 다음 보상 ${cooldownRemNow}R`}
+              {rewardReadyNow ? 'B등급부터 보상' : `연습 · 보상까지 ${cooldownRemNow}라운드`}
             </span>
           </div>
 
@@ -1385,7 +1387,7 @@ export function ClubhouseDrillModal({
               type="button"
               onClick={handleToggleMute}
               aria-label={sfxMuted ? '효과음 켜기' : '효과음 끄기'}
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white cursor-pointer touch-manipulation"
+              className="hit-40 inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-canvas text-slate-300 hover:text-white cursor-pointer touch-manipulation"
             >
               {sfxMuted ? (
                 <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -1477,7 +1479,7 @@ export function ClubhouseDrillModal({
               title={`A등급 ${thresholds.A}점`}
             />
           </div>
-          <div className="flex items-center justify-between text-[9.5px] font-mono text-slate-500 tabular-nums">
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 tabular-nums">
             <span>C</span>
             <span>B {thresholds.B}</span>
             <span>A {thresholds.A}</span>
@@ -1486,7 +1488,7 @@ export function ClubhouseDrillModal({
         </div>
 
         {/* Main 100dvh Flex Body: Full-bleed Pixel Canvas on Mobile + Gamepad Deck */}
-        <div className="flex-1 min-h-0 flex flex-col justify-between sm:block overflow-y-auto p-0 sm:p-3 space-y-1 sm:space-y-2.5 bg-[#070b12]">
+        <div className="flex-1 min-h-0 flex flex-col justify-between sm:block overflow-y-auto p-0 sm:p-3 space-y-1 sm:space-y-2.5 bg-canvas">
           <div className="relative mx-auto w-full overflow-hidden rounded-none sm:rounded-lg border-y sm:border border-line-strong bg-[#0a130e]">
             <div
               className="relative w-full"
@@ -1547,12 +1549,12 @@ export function ClubhouseDrillModal({
                         left: `${tag.leftPct}%`,
                         top: `${tag.topPct}%`,
                       }}
-                      className={`absolute -translate-x-1/2 rounded px-1 py-px text-[8.5px] sm:text-[9.5px] font-bold leading-none whitespace-nowrap border ${
+                      className={`absolute -translate-x-1/2 rounded px-1 py-px text-[9.5px] sm:text-[10px] font-bold leading-none whitespace-nowrap border ${
                         tag.isTarget
                           ? 'border-emerald-300/80 bg-[#052e16]/90 text-emerald-200'
                           : tag.isDefender
                             ? 'border-amber-400/70 bg-[#2a1a05]/88 text-amber-200'
-                            : 'border-slate-500/35 bg-[#080d16]/80 text-slate-200'
+                            : 'border-slate-500/35 bg-canvas/80 text-slate-200'
                       }`}
                     >
                       {tag.name}
@@ -1567,7 +1569,7 @@ export function ClubhouseDrillModal({
                         top: `${ft.topPct}%`,
                         opacity: ft.opacity,
                       }}
-                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1.5 py-0.5 text-[10px] sm:text-[11px] font-black leading-none whitespace-nowrap shadow-sm ${
+                      className={`absolute -translate-x-1/2 -translate-y-full rounded border px-1.5 py-0.5 text-[10px] sm:text-[11px] font-black leading-none whitespace-nowrap ${
                         ft.color === 'amber'
                           ? 'border-amber-300/80 bg-[#1f1606]/95 text-amber-200'
                           : ft.color === 'rose'
@@ -1590,12 +1592,12 @@ export function ClubhouseDrillModal({
                             hud.countdown > 0 ? 'pop-in text-2xl sm:text-3xl' : 'text-base sm:text-lg'
                           }`}
                         >
-                          {hud.countdown > 0 ? hud.countdown : 'START!'}
+                          {hud.countdown > 0 ? hud.countdown : '시작!'}
                         </div>
                         <div className="text-[10px] sm:text-[11px] font-bold text-slate-200">
                           {drillKind === 'rondo'
-                            ? '초록 링 동료에게 원터치 패스!'
-                            : '크로스를 받아 구석 골드 타깃 슈팅!'}
+                            ? '초록 링 동료에게 원터치 패스'
+                            : '크로스를 받아 구석 금색 표적에 슈팅'}
                         </div>
                       </div>
                     </div>
@@ -1605,7 +1607,7 @@ export function ClubhouseDrillModal({
 
               {/* End-of-Drill Result Overlay */}
               {hud.finished && resultSummary && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#060a12]/90 p-3">
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-canvas/90 p-3">
                   <div className="w-full max-w-md rounded-lg border border-line-strong bg-panel p-3.5 sm:p-4 space-y-2.5 overflow-y-auto max-h-full">
                     <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
                       <div className="flex items-center gap-2.5">
@@ -1622,7 +1624,7 @@ export function ClubhouseDrillModal({
                             {resultSummary.isNewBest && (
                               <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-px text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
                                 <Award className="h-3 w-3 shrink-0" />
-                                신기록!
+                                신기록
                               </span>
                             )}
                           </div>
@@ -1633,7 +1635,7 @@ export function ClubhouseDrillModal({
                         </div>
                       </div>
                       <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
-                        20초 드릴 완료
+                        20초 끝
                       </span>
                     </div>
 
@@ -1642,43 +1644,43 @@ export function ClubhouseDrillModal({
                       <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
                         {drillKind === 'rondo' ? (
                           <>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">패스 성공</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">패스 성공</div>
                               <div className="font-mono text-xs font-black text-emerald-300">
                                 {finalStats.passesCompleted}회
                               </div>
                             </div>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">원터치</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">원터치</div>
                               <div className="font-mono text-xs font-black text-amber-300">
                                 {finalStats.oneTouchPerfects}회
                               </div>
                             </div>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">최대 콤보</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">최다 연속</div>
                               <div className="font-mono text-xs font-black text-sky-300">
-                                {finalStats.maxCombo}연속
+                                {finalStats.maxCombo}회
                               </div>
                             </div>
                           </>
                         ) : (
                           <>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">총 득점</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">득점</div>
                               <div className="font-mono text-xs font-black text-emerald-300">
                                 {finalStats.goalsScored}골
                               </div>
                             </div>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">골드 명중</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">금색 표적</div>
                               <div className="font-mono text-xs font-black text-amber-300">
                                 {finalStats.goldHits}회
                               </div>
                             </div>
-                            <div className="rounded border border-line bg-canvas py-1.5">
-                              <div className="text-[9.5px] text-slate-400">최대 콤보</div>
+                            <div className="rounded bg-canvas py-1.5">
+                              <div className="text-[10px] text-slate-400">최다 연속</div>
                               <div className="font-mono text-xs font-black text-sky-300">
-                                {finalStats.maxCombo}연속
+                                {finalStats.maxCombo}회
                               </div>
                             </div>
                           </>
@@ -1697,10 +1699,10 @@ export function ClubhouseDrillModal({
                       <div className="font-extrabold text-[10.5px] flex items-center justify-between gap-2">
                         <span>
                           {resultSummary.applied
-                            ? '훈련 보상 적용 완료 (3라운드 쿨다운)'
+                            ? `훈련 보상 반영 · ${DRILL_REWARD_COOLDOWN_ROUNDS}라운드 뒤 다시`
                             : resultSummary.reason === 'grade_too_low'
-                              ? '연습 세션 · 보상 쿨다운 미소모'
-                              : `연습 세션 완료 · 다음 보상까지 ${resultSummary.cooldownRemainingAfter}R`}
+                              ? '등급 미달 · 보상 기회는 그대로'
+                              : `연습 끝 · 다음 보상까지 ${resultSummary.cooldownRemainingAfter}라운드`}
                         </span>
                       </div>
                       {resultSummary.rewardLines.map((line, i) => (
@@ -1714,7 +1716,7 @@ export function ClubhouseDrillModal({
                       <button
                         type="button"
                         onClick={handleRetry}
-                        className="btn-ghost inline-flex min-h-8 items-center gap-1 px-3 py-1 text-xs font-bold whitespace-nowrap"
+                        className="btn-ghost inline-flex min-h-9 items-center gap-1 px-3 py-1 text-xs font-bold whitespace-nowrap"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                         다시 도전
@@ -1722,7 +1724,7 @@ export function ClubhouseDrillModal({
                       <button
                         type="button"
                         onClick={onClose}
-                        className="btn-primary min-h-8 px-3.5 py-1 text-xs font-extrabold whitespace-nowrap"
+                        className="btn-primary min-h-9 px-3.5 py-1 text-xs font-extrabold whitespace-nowrap"
                       >
                         훈련장으로 돌아가기
                       </button>
@@ -1772,7 +1774,7 @@ export function ClubhouseDrillModal({
                 className="relative flex h-[152px] w-[152px] shrink-0 items-center justify-center touch-none select-none"
               >
                 <div
-                  className="relative flex h-[116px] w-[116px] items-center justify-center rounded-full border border-line-strong bg-[#060a12] shadow-[inset_0_2px_8px_rgba(0,0,0,0.88)]"
+                  className="relative flex h-[116px] w-[116px] items-center justify-center rounded-full border border-line-strong bg-canvas"
                   style={{
                     transform: `translate(${padBaseOffset.x}px, ${padBaseOffset.y}px)`,
                   }}
@@ -1787,7 +1789,7 @@ export function ClubhouseDrillModal({
                   />
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-1.5 text-[8px] leading-none ${
+                    className={`pointer-events-none absolute top-1.5 text-[10px] leading-none ${
                       padDir & 1 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
@@ -1795,7 +1797,7 @@ export function ClubhouseDrillModal({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute bottom-1.5 text-[8px] leading-none ${
+                    className={`pointer-events-none absolute bottom-1.5 text-[10px] leading-none ${
                       padDir & 2 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
@@ -1803,7 +1805,7 @@ export function ClubhouseDrillModal({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute left-1.5 text-[8px] leading-none ${
+                    className={`pointer-events-none absolute left-1.5 text-[10px] leading-none ${
                       padDir & 4 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
@@ -1811,7 +1813,7 @@ export function ClubhouseDrillModal({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute right-1.5 text-[8px] leading-none ${
+                    className={`pointer-events-none absolute right-1.5 text-[10px] leading-none ${
                       padDir & 8 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
@@ -1820,7 +1822,7 @@ export function ClubhouseDrillModal({
                   <div
                     ref={attachPadKnob}
                     aria-hidden="true"
-                    className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400/70 bg-gradient-to-b from-[#1e314a] to-[#0e1726] shadow-md"
+                    className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400/70 bg-raised"
                     style={{ transform: 'translate(0px, 0px)' }}
                   >
                     <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
@@ -1832,8 +1834,8 @@ export function ClubhouseDrillModal({
               <div className="hidden sm:flex min-w-0 flex-1 flex-col items-center justify-center text-center gap-1 px-1">
                 <div className="text-xs font-bold text-slate-200 leading-tight">
                   {drillKind === 'rondo'
-                    ? '초록 타깃 동료에게 원터치 패스'
-                    : '크로스를 받아 구석 골드 타깃 슈팅'}
+                    ? '초록 링 동료에게 원터치 패스'
+                    : '크로스를 받아 구석 금색 표적에 슈팅'}
                 </div>
                 <div className="text-[10.5px] text-slate-400 font-mono">
                   WASD / 방향키 이동 · Space / E 킥
@@ -1843,7 +1845,7 @@ export function ClubhouseDrillModal({
               {/* Mobile Compact Action Hint between Stick & Kick */}
               <div className="flex sm:hidden min-w-0 flex-1 flex-col items-center justify-center text-center gap-1 px-0.5">
                 <span
-                  className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap ${
+                  className={`rounded-full border px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
                     hud.ballInKickRange
                       ? 'border-emerald-300/80 bg-emerald-500/20 text-emerald-200'
                       : 'border-line bg-canvas text-slate-400'
@@ -1851,21 +1853,21 @@ export function ClubhouseDrillModal({
                 >
                   {hud.ballInKickRange
                     ? drillKind === 'rondo'
-                      ? '⚡ 패스 찬스!'
-                      : '🎯 슈팅 찬스!'
-                    : '드리블 추격'}
+                      ? '지금 패스'
+                      : '지금 슈팅'
+                    : '공을 쫓는 중'}
                 </span>
-                <span className="text-[9px] text-slate-400 leading-tight break-keep">
-                  {drillKind === 'rondo' ? '방향 맞추고 킥' : '상하 조준 킥'}
+                <span className="text-[10px] text-slate-400 leading-tight break-keep">
+                  {drillKind === 'rondo' ? '방향 맞추고 킥' : '위아래로 겨누고 킥'}
                 </span>
               </div>
 
               {/* Right: Oversized 96x96 Circular PASS / SHOOT Button with Independent Multi-Touch pointerId */}
               <div
-                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 bg-[#060a12] p-1.5 transition-colors touch-none select-none ${
+                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 bg-canvas p-1.5 transition-colors touch-none select-none ${
                   hud.ballInKickRange
-                    ? 'border-emerald-300 shadow-[0_0_16px_rgba(52,211,153,0.55)]'
-                    : 'border-line-strong shadow-[inset_0_2px_8px_rgba(0,0,0,0.88)]'
+                    ? 'border-emerald-300'
+                    : 'border-line-strong'
                 }`}
               >
                 <button
@@ -1888,17 +1890,14 @@ export function ClubhouseDrillModal({
                   onClick={(e) => {
                     e.currentTarget.blur();
                   }}
-                  className={`flex h-full w-full flex-col items-center justify-center rounded-full border bg-gradient-to-b active:translate-y-px cursor-pointer touch-none select-none whitespace-nowrap ${
+                  className={`flex h-full w-full flex-col items-center justify-center rounded-full border active:translate-y-px cursor-pointer touch-none select-none whitespace-nowrap ${
                     hud.ballInKickRange
-                      ? 'border-amber-300/90 from-emerald-500/45 to-emerald-700/35 animate-pulse'
-                      : 'border-emerald-400/65 from-emerald-500/28 to-emerald-700/18 active:from-emerald-500/50 active:to-emerald-600/35'
+                      ? 'border-amber-300/90 bg-emerald-500/45'
+                      : 'border-emerald-400/65 bg-emerald-500/20 active:bg-emerald-500/45'
                   }`}
                 >
-                  <span className="font-display text-[15px] font-black leading-none tracking-[0.1em] text-emerald-100">
-                    {drillKind === 'rondo' ? 'PASS' : 'SHOOT'}
-                  </span>
-                  <span className="mt-1 font-mono text-[8.5px] font-bold leading-none tracking-[0.14em] text-emerald-200/85">
-                    KICK
+                  <span className="text-base font-black leading-none text-emerald-100">
+                    {drillKind === 'rondo' ? '패스' : '슛'}
                   </span>
                 </button>
               </div>

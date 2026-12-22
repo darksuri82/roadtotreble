@@ -43,7 +43,7 @@ const PODIUM_LINES: Record<3 | 4, Partial<Record<PodiumRank, PodiumLine[]>>> = {
   3: {
     1: [
       () => '트로피는 내 겁니다!',
-      () => '이게 바로 클래스죠',
+      () => '이 맛에 우승하죠',
       ({ down }) => `${down}, 잘 보고 배워요`,
       () => '1위 자리 공기 좋네요',
       () => '다들 수고, 우승은 나',

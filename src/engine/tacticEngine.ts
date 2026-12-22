@@ -1,10 +1,10 @@
-import { FORMATIONS } from '../data/formations';
-import { PLAYSTYLES } from '../data/playstyles';
+import { FORMATIONS, formatFormationText } from '../data/formations';
 import type { FormationId, ManagerTraitId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
 import { evaluatePositionFit } from './positionEngine';
 import { josa, josaOf } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 
 export interface TacticMeta {
   id: TacticId;
@@ -21,35 +21,35 @@ export const TACTICS: Record<TacticId, TacticMeta> = {
     id: 'possession',
     name: '점유율',
     shortName: '점유율',
-    description: '짧은 패스와 빌드업으로 공을 소유하며 상대 수비 균열을 노립니다.',
-    strongAgainst: '측면 공략',
-    weakAgainst: '게겐프레싱',
+    description: '짧은 패스로 공을 오래 쥐고 상대 수비에 틈이 나기를 기다립니다.',
+    strongAgainst: '측면',
+    weakAgainst: '압박',
     possessionMod: 5.5,
   },
   gegenpressing: {
     id: 'gegenpressing',
     name: '게겐프레싱',
     shortName: '압박',
-    description: '높은 라인에서 전방 압박으로 볼을 탈취해 즉시 공격으로 전환합니다.',
+    description: '라인을 올려 앞에서 공을 뺏고, 그 자리에서 곧장 공격합니다.',
     strongAgainst: '점유율',
-    weakAgainst: '선수비 후역습',
+    weakAgainst: '역습',
     possessionMod: 1.5,
   },
   counter: {
     id: 'counter',
     name: '선수비 후역습',
     shortName: '역습',
-    description: '낮은 블록으로 공간을 잠근 뒤 빠른 뒷공간 침투로 일격을 가합니다.',
-    strongAgainst: '게겐프레싱',
-    weakAgainst: '측면 공략',
+    description: '내려서서 버티다가 공을 뺏으면 뒷공간으로 빠르게 찌릅니다.',
+    strongAgainst: '압박',
+    weakAgainst: '측면',
     possessionMod: -5.5,
   },
   wingplay: {
     id: 'wingplay',
     name: '측면 공략',
     shortName: '측면',
-    description: '윙어와 윙백의 오버래핑·크로스로 밀집 수비를 측면에서 흔듭니다.',
-    strongAgainst: '선수비 후역습',
+    description: '윙어와 윙백이 바깥을 넓게 쓰고 크로스로 박스를 두드립니다.',
+    strongAgainst: '역습',
     weakAgainst: '점유율',
     possessionMod: -0.5,
   },
@@ -57,8 +57,8 @@ export const TACTICS: Record<TacticId, TacticMeta> = {
     id: 'balanced',
     name: '밸런스',
     shortName: '밸런스',
-    description: '공수 간격을 안정적으로 유지하며 뚜렷한 약점을 노출하지 않는 기본형입니다.',
-    strongAgainst: '없음 (안정적 무상성)',
+    description: '앞뒤 간격을 지키는 기본형입니다. 뚜렷한 약점이 없습니다.',
+    strongAgainst: '없음 (어느 전술에도 밀리지 않음)',
     weakAgainst: '없음 (뚜렷한 약점 없음)',
     possessionMod: 0,
   },
@@ -146,7 +146,7 @@ export function getTacticMatchupReason(
     return '낮게 내려앉은 밀집 수비가 측면 오버래핑과 반복 크로스에 흔들립니다.';
   }
   if (myTactic === 'wingplay' && oppTactic === 'counter') {
-    return '양 측면 폭을 넓혀 상대의 중앙 밀집 로우블록을 효과적으로 분산시킵니다.';
+    return '양 측면을 넓게 써서 가운데로 몰린 상대 수비를 벌립니다.';
   }
   if (myTactic === 'wingplay' && oppTactic === 'possession') {
     return '상대가 공을 오래 소유해 측면 돌파와 크로스 시도 횟수가 줄어듭니다.';
@@ -164,7 +164,7 @@ export function evaluateTacticMatchup(
     return {
       delta,
       verdict: 'advantage',
-      label: `${TACTICS[myTactic].name} > ${TACTICS[oppTactic].name} (상성 우위 +${delta.toFixed(1)})`,
+      label: `${TACTICS[myTactic].shortName} > ${TACTICS[oppTactic].shortName} (상성 우위 +${delta.toFixed(1)})`,
       reason,
     };
   }
@@ -172,7 +172,7 @@ export function evaluateTacticMatchup(
     return {
       delta,
       verdict: 'slight_advantage',
-      label: `${TACTICS[myTactic].name} > ${TACTICS[oppTactic].name} (약우위 +${delta.toFixed(1)})`,
+      label: `${TACTICS[myTactic].shortName} > ${TACTICS[oppTactic].shortName} (조금 우위 +${delta.toFixed(1)})`,
       reason,
     };
   }
@@ -180,7 +180,7 @@ export function evaluateTacticMatchup(
     return {
       delta,
       verdict: 'disadvantage',
-      label: `${TACTICS[myTactic].name} < ${TACTICS[oppTactic].name} (상성 열세 ${delta.toFixed(1)})`,
+      label: `${TACTICS[myTactic].shortName} < ${TACTICS[oppTactic].shortName} (상성 열위 ${delta.toFixed(1)})`,
       reason,
     };
   }
@@ -188,7 +188,7 @@ export function evaluateTacticMatchup(
     return {
       delta,
       verdict: 'slight_disadvantage',
-      label: `${TACTICS[myTactic].name} < ${TACTICS[oppTactic].name} (약열세 ${delta.toFixed(1)})`,
+      label: `${TACTICS[myTactic].shortName} < ${TACTICS[oppTactic].shortName} (조금 열위 ${delta.toFixed(1)})`,
       reason,
     };
   }
@@ -336,6 +336,8 @@ export function evaluateFormationMatchup(
   oppFormation: FormationId,
 ): FormationMatchupResult {
   const delta = FORMATION_MATRIX[myFormation]?.[oppFormation] ?? 0;
+  const my = formatFormationText(myFormation);
+  const opp = formatFormationText(oppFormation);
 
   let possessionDelta = 0;
   if (
@@ -359,8 +361,8 @@ export function evaluateFormationMatchup(
       delta,
       possessionDelta,
       verdict: 'advantage',
-      label: `${myFormation} vs ${oppFormation} (우세)`,
-      reason: `${myFormation} 구조가 상대 ${oppFormation}의 빈 공간을 효과적으로 공략합니다.`,
+      label: `${my} vs ${opp} (우위)`,
+      reason: `${my} 대형으로 상대 ${opp}의 빈 공간을 파고듭니다.`,
     };
   }
   if (delta > 0) {
@@ -368,8 +370,8 @@ export function evaluateFormationMatchup(
       delta,
       possessionDelta,
       verdict: 'slight_advantage',
-      label: `${myFormation} vs ${oppFormation} (소폭 우세)`,
-      reason: `${myFormation} 배치가 상대 ${oppFormation} 상대로 소폭 유리한 간격을 만듭니다.`,
+      label: `${my} vs ${opp} (조금 우위)`,
+      reason: `${my} 배치가 상대 ${opp} 상대로 소폭 유리한 간격을 만듭니다.`,
     };
   }
   if (delta <= -0.8) {
@@ -377,8 +379,8 @@ export function evaluateFormationMatchup(
       delta,
       possessionDelta,
       verdict: 'disadvantage',
-      label: `${myFormation} vs ${oppFormation} (취약)`,
-      reason: `상대 ${oppFormation}의 수적 우위 구간에 공간이 열릴 수 있습니다.`,
+      label: `${my} vs ${opp} (열위)`,
+      reason: `상대 ${opp}의 수적 우위 구간에 공간이 열릴 수 있습니다.`,
     };
   }
   if (delta < 0) {
@@ -386,16 +388,16 @@ export function evaluateFormationMatchup(
       delta,
       possessionDelta,
       verdict: 'slight_disadvantage',
-      label: `${myFormation} vs ${oppFormation} (소폭 열세)`,
-      reason: `상대 ${oppFormation}에 대해 중원·측면 간격이 다소 불리합니다.`,
+      label: `${my} vs ${opp} (조금 열위)`,
+      reason: `상대 ${opp} 앞에서는 중원과 측면 간격이 벌어집니다.`,
     };
   }
   return {
     delta: 0,
     possessionDelta,
     verdict: 'neutral',
-    label: `${myFormation} vs ${oppFormation} (호각)`,
-    reason: `${josa(myFormation, '와/과')} ${oppFormation}의 구조적 균형은 대등합니다.`,
+    label: `${my} vs ${opp} (비슷함)`,
+    reason: `${josa(my, '와/과')} ${opp}의 구조적 균형은 대등합니다.`,
   };
 }
 
@@ -440,21 +442,144 @@ export function getBestCounterFormation(oppFormation: FormationId): FormationId 
   }
 }
 
+/** v12.91 what the first half looked like from our side: chances (xG) first, then the shot count. */
+export type HalftimeFlow =
+  | 'dominant'
+  | 'better'
+  | 'even'
+  | 'worse'
+  | 'dominated'
+  /** many more shots than they had, but the chances were level / theirs */
+  | 'shots_only'
+  | 'shots_wasted'
+  /** far fewer shots than they had, but the chances were level / ours */
+  | 'few_shots'
+  | 'few_but_better';
+
+/** Gaps as the board shows them: xG in tenths (it prints one decimal), and a shot count nobody would call level. */
+const FLOW_XG_EDGE = 3;
+const FLOW_XG_CLEAR = 6;
+const FLOW_SHOT_GAP = 4;
+const xgTenths = (xg: number): number => Math.round(Number(xg.toFixed(1)) * 10);
+
+export function readHalftimeFlow(p: {
+  userXg: number;
+  oppXg: number;
+  userShots?: number;
+  oppShots?: number;
+}): HalftimeFlow {
+  const xg = xgTenths(p.userXg) - xgTenths(p.oppXg);
+  const shots = (p.userShots ?? 0) - (p.oppShots ?? 0);
+  if (shots >= FLOW_SHOT_GAP) {
+    if (xg <= -FLOW_XG_EDGE) return 'shots_wasted';
+    if (xg < FLOW_XG_EDGE) return 'shots_only';
+    return 'dominant';
+  }
+  if (shots <= -FLOW_SHOT_GAP) {
+    if (xg >= FLOW_XG_EDGE) return 'few_but_better';
+    if (xg > -FLOW_XG_EDGE) return 'few_shots';
+    return 'dominated';
+  }
+  if (xg >= FLOW_XG_CLEAR) return 'dominant';
+  if (xg >= FLOW_XG_EDGE) return 'better';
+  if (xg <= -FLOW_XG_CLEAR) return 'dominated';
+  if (xg <= -FLOW_XG_EDGE) return 'worse';
+  return 'even';
+}
+
+/** The half told in one sentence that never argues with the board above it (score · 점유 · xG · 슈팅). */
+function halftimeFlowLine(p: {
+  flow: HalftimeFlow;
+  userXg: number;
+  oppXg: number;
+  userShots?: number;
+  oppShots?: number;
+  userPossession?: number;
+}): string {
+  const shots = `${p.userShots ?? 0}:${p.oppShots ?? 0}`;
+  const xg = `${p.userXg.toFixed(1)}:${p.oppXg.toFixed(1)}`;
+  const possession = p.userPossession ?? 50;
+  switch (p.flow) {
+    case 'dominant':
+      return possession <= 43
+        ? '공은 상대가 오래 잡았지만 기회는 우리가 훨씬 많았습니다.'
+        : '전반은 우리가 몰아붙였습니다.';
+    case 'better':
+      return '기회는 우리가 조금 더 만들었습니다.';
+    case 'worse':
+      return '기회는 상대가 조금 더 만들었습니다.';
+    case 'dominated':
+      return possession >= 57
+        ? '공은 우리가 오래 잡았지만 기회는 상대가 훨씬 많았습니다.'
+        : '전반 내용은 상대에게 밀렸습니다.';
+    case 'shots_only':
+      return `슈팅은 ${josa(shots, '으로/로')} 많았지만 xG는 ${josa(xg, '으로/로')} 비슷했습니다.`;
+    case 'shots_wasted':
+      return `슈팅은 ${josa(shots, '으로/로')} 많았지만 좋은 기회는 상대가 더 잡았습니다.`;
+    case 'few_shots':
+      return `슈팅은 ${josa(shots, '으로/로')} 적었지만 xG는 ${josa(xg, '으로/로')} 비슷했습니다.`;
+    case 'few_but_better':
+      return `슈팅은 ${josa(shots, '으로/로')} 적었지만 좋은 기회는 우리가 더 잡았습니다.`;
+    default:
+      return '팽팽한 전반이었습니다.';
+  }
+}
+
+/** A second leg is told twice: tonight's score, then the tie's. `edge` > 0 when the tie is ours as it stands. */
+function secondLegScoreLine(p: {
+  userGoals: number;
+  oppGoals: number;
+  userAgg: number;
+  oppAgg: number;
+  edge: number;
+}): string {
+  const night = `${p.userGoals}:${p.oppGoals}`;
+  const agg = `${p.userAgg}:${p.oppAgg}`;
+  const nightTo = josa(night, '으로/로');
+  const aggTo = josa(agg, '으로/로');
+  const nightDiff = p.userGoals - p.oppGoals;
+  if (p.userAgg === p.oppAgg && p.edge !== 0) {
+    return `오늘 ${night}, 합산 ${agg} 동점인데 원정 골에서 ${p.edge > 0 ? '앞서' : '뒤져'} 있습니다.`;
+  }
+  if (p.edge > 0) {
+    if (nightDiff < 0) return `오늘은 ${nightTo} 뒤지지만 합산 ${aggTo} 앞서 있습니다.`;
+    if (nightDiff === 0) return `오늘은 ${night}, 합산은 ${aggTo} 앞서 있습니다.`;
+    return `오늘 ${night}, 합산 ${aggTo} 앞서 있습니다.`;
+  }
+  if (p.edge < 0) {
+    if (nightDiff > 0) return `오늘은 ${nightTo} 앞서지만 합산 ${aggTo} 아직 뒤져 있습니다.`;
+    if (nightDiff === 0) return `오늘은 ${night}, 합산은 ${aggTo} 뒤져 있습니다.`;
+    return `오늘 ${night}, 합산 ${aggTo} 뒤져 있습니다.`;
+  }
+  if (nightDiff > 0) return `오늘 ${nightTo} 앞서 합산 ${agg} 동점을 만들었습니다.`;
+  if (nightDiff < 0) return `오늘 ${nightTo} 뒤져 합산 ${agg} 동점이 됐습니다.`;
+  return `오늘 ${night}, 합산 ${aggTo} 아직 동점입니다.`;
+}
+
 /**
  * Generates realistic Assistant Coach halftime analysis based on 1st-half data.
  * Introduces real-world tactical uncertainty: the coach analyzes the 1st-half setup and
  * highlights a plausible adjustment, explicitly accounting for the fact that the opposing
  * manager may also counter-adjust at halftime (never a guaranteed 100% script).
+ * v12.91 what he says of the half comes from the board (score, xG, shots, possession); a zone is only
+ * named when the board does not say the opposite. In a second leg tonight's score and the tie's are told
+ * apart, and the advice follows the tie.
  */
 export function buildHalftimeTacticalHint(params: {
   userTactic: TacticId;
   oppTactic: TacticId;
   userFormation: FormationId;
   oppFormation: FormationId;
+  /** tonight's goals */
   userGoals: number;
   oppGoals: number;
   userXg: number;
   oppXg: number;
+  userShots?: number;
+  oppShots?: number;
+  userPossession?: number;
+  /** second leg only: the first leg's goals, and who the away-goals rule puts ahead when the tie is level */
+  firstLeg?: { userGoals: number; oppGoals: number; awayGoalEdge?: number };
   oppManagerName?: string;
   oppManagerOvr?: number;
   weakestZoneLabel?: string;
@@ -469,6 +594,8 @@ export function buildHalftimeTacticalHint(params: {
     oppGoals,
     userXg,
     oppXg,
+    userPossession = 50,
+    firstLeg,
     oppManagerName,
     oppManagerOvr = 82,
     weakestZoneLabel,
@@ -477,68 +604,114 @@ export function buildHalftimeTacticalHint(params: {
 
   const recommendedTactic = getBestCounterTactic(oppTactic);
   const recommendedFormation = getBestCounterFormation(oppFormation);
-  const mgrTag = oppManagerName ? `${oppManagerName} 감독` : '상대 벤치';
+  const mgrTag = oppManagerName ? formatManagerTitle(oppManagerName) : '상대 벤치';
   const counterWarning =
     oppManagerOvr >= 88
-      ? ` 다만 ${mgrTag}(OVR ${oppManagerOvr})도 하프타임에 역으로 전술을 비틀 가능성이 높습니다.`
-      : oppManagerOvr >= 82
-        ? ` 단, ${mgrTag} 역시 후반 대응에 나설 수 있어 유동적인 판단이 필요합니다.`
+      ? ` ${mgrTag}(OVR ${oppManagerOvr})도 후반에 전술을 바꿔 올 공산이 큽니다.`
+      : oppManagerOvr >= 82 && !firstLeg
+        ? ` ${mgrTag}도 후반에 손을 쓸 수 있습니다.`
         : '';
 
   // v12.88 a recommendation he already plays is a "keep", never a "switch to"
   const sameTactic = recommendedTactic === userTactic;
   const sameFormation = recommendedFormation === userFormation;
-  const tacticTag = `[${TACTICS[recommendedTactic].name}]`;
-  const tacticTopic = josaOf(TACTICS[recommendedTactic].name, '은/는');
-  const switchPhrase =
+  // the names on the buttons he is asked to press (압박 · 역습 …)
+  const tacticName = TACTICS[recommendedTactic].shortName;
+  const tacticTag = `[${tacticName}]`;
+  const tacticTopic = josaOf(tacticName, '은/는');
+  const tacticTo = josaOf(tacticName, '으로/로');
+  const formationTo = josa(formatFormationText(recommendedFormation), '으로/로');
+  const oppShape = `${formatFormationText(oppFormation)} ${TACTICS[oppTactic].shortName}`;
+  const advice =
     sameTactic && sameFormation
-      ? `지금의 ${tacticTag}·${userFormation} 유지`
+      ? `지금의 ${tacticTag}·${josa(formatFormationText(userFormation), '을/를')} 유지하는 편이 좋습니다.`
       : sameTactic
-        ? `${tacticTag}${tacticTopic} 유지하고 ${recommendedFormation} 전환`
+        ? `${tacticTag}${tacticTopic} 유지하고 포메이션만 ${formationTo} 바꿔 볼 만합니다.`
         : sameFormation
-          ? `${tacticTag} 전환`
-          : `${tacticTag} 또는 ${recommendedFormation} 전환`;
+          ? `전술을 ${tacticTag}${tacticTo} 바꿔 볼 만합니다.`
+          : `전술은 ${tacticTag}, 포메이션은 ${formatFormationText(recommendedFormation)} 쪽이 맞습니다.`;
 
-  if (userGoals < oppGoals && userXg >= oppXg - 0.15) {
-    return {
-      hint: `전반 내용(xG ${userXg.toFixed(2)} vs ${oppXg.toFixed(2)})은 밀리지 않았습니다. ${
-        sameTactic ? `${tacticTag}${tacticTopic} 그대로 두고 공격 조커 투입이` : `공격 조커 투입이나 ${tacticTag} 전환이`
-      } 유력한 선택지입니다.${counterWarning}`,
-      recommendedTactic,
-      recommendedFormation,
-    };
+  const nightDiff = userGoals - oppGoals;
+  const userAgg = userGoals + (firstLeg?.userGoals ?? 0);
+  const oppAgg = oppGoals + (firstLeg?.oppGoals ?? 0);
+  const awayGoalEdge = Math.sign(firstLeg?.awayGoalEdge ?? 0);
+  // the match as it has to be won: the tie in a second leg (level = the away goals, when they count)
+  const edge = userAgg !== oppAgg ? userAgg - oppAgg : awayGoalEdge;
+
+  const flow = readHalftimeFlow(params);
+  const flowLine = halftimeFlowLine({ ...params, flow });
+  const onTop = flow === 'dominant' || flow === 'better' || flow === 'few_but_better';
+  const under = flow === 'dominated' || flow === 'worse' || flow === 'shots_wasted';
+  // a zone that argues with the possession on the board stays unnamed
+  const weakZone = weakestZoneLabel?.startsWith('중원') && userPossession >= 53 ? undefined : weakestZoneLabel;
+  const strongZone = strongestZoneLabel?.startsWith('중원') && userPossession <= 47 ? undefined : strongestZoneLabel;
+
+  let read: string;
+  if (firstLeg) {
+    const scoreLine = secondLegScoreLine({ userGoals, oppGoals, userAgg, oppAgg, edge });
+    read = `${scoreLine} ${flow === 'even' ? '전반 내용은 팽팽했습니다.' : flowLine}`;
+  } else if (nightDiff > 0) {
+    if (strongZone && (onTop || flow === 'even')) read = `${strongZone}에서 앞서며 리드를 잡았습니다.`;
+    else if (onTop) read = '내용에서도 앞선 리드입니다.';
+    else if (flow === 'even') read = '팽팽한 전반이었지만 리드는 우리가 잡았습니다.';
+    else if (under) read = `앞서 있지만 ${flow === 'worse' ? '기회는 상대가 조금 더 만들었습니다' : '내용은 상대가 나았습니다'}.`;
+    else read = `앞서 있습니다. ${flowLine}`;
+  } else if (nightDiff < 0) {
+    if (onTop) read = `${flowLine} 그런데 점수는 뒤져 있습니다.`;
+    else if (flow === 'even') read = `전반 내용(xG ${userXg.toFixed(1)}:${oppXg.toFixed(1)})은 밀리지 않았습니다.`;
+    else if (under && weakZone && flow !== 'shots_wasted') read = `${weakZone}에서 밀렸습니다.`;
+    else read = flowLine;
+  } else if (flow === 'dominant') {
+    read = `${flowLine} ${userGoals === 0 ? '골만 없었습니다.' : '그런데도 동점입니다.'}`;
+  } else if (flow === 'even') {
+    read = weakZone ? `팽팽한 전반이었습니다. ${weakZone}에서는 조금 밀렸습니다.` : flowLine;
+  } else if (flow === 'worse' && weakZone) {
+    read = `${weakZone}에서 조금 밀렸습니다.`;
+  } else if (flow === 'dominated') {
+    read = `${flowLine} ${userGoals === 0 ? '실점이 없는 게 다행입니다.' : '동점으로 버텼습니다.'}`;
+  } else {
+    read = flowLine;
   }
 
-  if (userGoals < oppGoals) {
-    const zoneNote = weakestZoneLabel ? `${weakestZoneLabel} 열세가 뚜렷했습니다. ` : '';
-    return {
-      hint: `${zoneNote}전반 상대(${oppFormation}·${TACTICS[oppTactic].name}) 기준으로는 ${switchPhrase}${josaOf(switchPhrase, '이/가')} 해법으로 보입니다.${counterWarning}`,
-      recommendedTactic,
-      recommendedFormation,
-    };
+  if (edge < 0) {
+    const need = Math.max(1, -edge);
+    const chase =
+      need >= 3
+        ? `${need}골을 따라가야 합니다. 공격 조커를 일찍 넣고 ${
+            sameTactic ? `${tacticTag}${tacticTopic} 그대로 가세요.` : `전술은 ${tacticTag}${tacticTo} 바꾸세요.`
+          }`
+        : under
+          ? `상대가 ${josa(oppShape, '으로/로')} 나왔으니 ${advice}`
+          : sameTactic
+            ? `${tacticTag}${tacticTopic} 그대로 두고 공격 조커를 넣으세요.`
+            : onTop
+              ? `흐름은 좋으니 공격 조커를 넣으세요. 상성만 보면 ${tacticTag}${josaOf(tacticName, '이/가')} 낫습니다.`
+              : `공격 조커를 넣거나 전술을 ${tacticTag}${tacticTo} 바꾸면 따라잡을 만합니다.`;
+    return { hint: `${read} ${chase}${counterWarning}`, recommendedTactic, recommendedFormation };
   }
 
-  if (userGoals > oppGoals) {
-    const keepNote = strongestZoneLabel ? `${strongestZoneLabel} 우위를 바탕으로 ` : '';
+  if (edge > 0) {
+    // the same pick the tactic buttons mark: two goals up he is told to sit back, and a counter is kept
+    const leadTactic: TacticId = edge >= 2 || userTactic === 'counter' ? 'counter' : recommendedTactic;
+    const leadName = TACTICS[leadTactic].shortName;
     return {
-      hint: `${keepNote}리드를 잡았습니다. 상대가 공격적으로 나올 가능성이 높으니 ${
-        userTactic === 'counter' || sameTactic
-          ? `지금의 [${TACTICS[userTactic].name}] 유지나`
-          : `[${TACTICS[recommendedTactic].name}] 또는`
-      } 수비 안정형 전환을 검토해 보세요.${counterWarning}`,
-      recommendedTactic: userGoals - oppGoals >= 2 ? 'counter' : recommendedTactic,
+      hint: `${read} 상대가 올라올 테니 ${
+        leadTactic === userTactic
+          ? `지금의 [${leadName}]${josaOf(leadName, '을/를')} 유지하거나`
+          : `[${leadName}]${josaOf(leadName, '으로/로')} 바꾸거나`
+      } 수비를 두텁게 하세요.${counterWarning}`,
+      recommendedTactic: leadTactic,
       recommendedFormation: oppManagerOvr >= 85 ? '3-5-2-dm' : userFormation,
     };
   }
 
-  const zoneNote = weakestZoneLabel
-    ? `전반 ${weakestZoneLabel} 구간에서 부담이 있었습니다. `
-    : '전반 흐름이 팽팽합니다. ';
-  return {
-    hint: `${zoneNote}상대 전반 형태(${oppFormation}·${TACTICS[oppTactic].name})를 겨냥한 ${switchPhrase}${josaOf(switchPhrase, '이/가')} 유력해 보입니다.${counterWarning}`,
-    recommendedTactic,
-    recommendedFormation,
-  };
+  // level: a half we were on top of is not torn up; the matchup pick is named as what it is
+  const next = onTop
+    ? sameTactic
+      ? `지금의 ${tacticTag}${josaOf(tacticName, '을/를')} 그대로 밀고 가세요.`
+      : `지금 전술로 밀고 가도 됩니다. 상성만 보면 ${tacticTag}${josaOf(tacticName, '이/가')} 낫습니다.`
+    : `상대는 ${oppShape}입니다. ${advice}`;
+  return { hint: `${read} ${next}${counterWarning}`, recommendedTactic, recommendedFormation };
 }
 
 /**
@@ -554,38 +727,38 @@ export const STYLE_VS_OPP_TACTIC: Record<
   Partial<Record<PlaystyleId, { att?: number; mid?: number; def?: number; label: string }>>
 > = {
   counter: {
-    playmaker_10: { att: 0.28, mid: 0.32, label: '밀집 수비 해체(플레이메이커)' },
-    deep_playmaker: { mid: 0.28, att: 0.12, label: '로우블록 공략 배급(딥라잉)' },
-    poacher: { att: 0.34, label: '박스 안 원터치 결정력(포처)' },
-    complete_forward: { att: 0.30, label: '공중볼·타겟맨(완성형 FW)' },
-    inverted_winger: { att: 0.28, mid: 0.12, label: '박스 밖 컷인·중거리(크랙)' },
-    attacking_wingback: { att: 0.16, mid: 0.12, label: '측면 수적 우위(오버래핑)' },
+    playmaker_10: { att: 0.28, mid: 0.32, label: '밀집 수비 뚫기' },
+    deep_playmaker: { mid: 0.28, att: 0.12, label: '전진 패스' },
+    poacher: { att: 0.34, label: '박스 안 마무리' },
+    complete_forward: { att: 0.30, label: '공중볼' },
+    inverted_winger: { att: 0.28, mid: 0.12, label: '박스 밖 중거리 슛' },
+    attacking_wingback: { att: 0.16, mid: 0.12, label: '측면 오버래핑' },
   },
   gegenpressing: {
-    line_breaker: { att: 0.38, label: '높은 라인 뒷공간 침투(라인브레이커)' },
-    classic_winger: { att: 0.28, mid: 0.12, label: '측면 스피드 배후 돌파(클래식 윙어)' },
-    deep_playmaker: { mid: 0.34, def: 0.16, label: '후방 탈압박 전환(딥라잉)' },
-    ball_playing_cb: { def: 0.32, mid: 0.20, label: '압박 탈출 빌드업(빌드업 CB)' },
-    sweeper_keeper: { def: 0.24, mid: 0.12, label: '압박 회피 롱킥(스위퍼 GK)' },
+    line_breaker: { att: 0.38, label: '뒷공간 침투' },
+    classic_winger: { att: 0.28, mid: 0.12, label: '측면 돌파' },
+    deep_playmaker: { mid: 0.34, def: 0.16, label: '압박 벗기기' },
+    ball_playing_cb: { def: 0.32, mid: 0.20, label: '압박 속 빌드업' },
+    sweeper_keeper: { def: 0.24, mid: 0.12, label: '롱킥' },
   },
   possession: {
-    box_to_box: { mid: 0.34, def: 0.22, label: '왕성한 압박·활동량(박스투박스)' },
-    ball_winner: { mid: 0.32, def: 0.30, label: '패스 길목 차단(볼위너)' },
-    inverted_winger: { att: 0.28, label: '역습 한 방 컷인(인버티드 크랙)' },
-    line_breaker: { att: 0.32, label: '점유율 배후 고속 역습(라인브레이커)' },
-    classic_winger: { att: 0.24, label: '측면 역습 스피드스터(클래식 윙어)' },
+    box_to_box: { mid: 0.34, def: 0.22, label: '중원 압박' },
+    ball_winner: { mid: 0.32, def: 0.30, label: '패스 길목 차단' },
+    inverted_winger: { att: 0.28, label: '안으로 접고 들어가는 역습' },
+    line_breaker: { att: 0.32, label: '뒷공간 역습' },
+    classic_winger: { att: 0.24, label: '측면 역습' },
   },
   wingplay: {
-    stopper_cb: { def: 0.38, label: '제공권·대인방어 장악(파이터 CB)' },
-    ball_playing_cb: { def: 0.22, label: '측면 커버·라인 조율(빌드업 CB)' },
-    shot_stopper: { def: 0.36, label: '크로스·근거리 헤더 선방(선방형 GK)' },
-    sweeper_keeper: { def: 0.28, label: '공중 크로스 장악력(스위퍼 GK)' },
-    ball_winner: { def: 0.24, mid: 0.14, label: '측면 컷백·하프스페이스 차단(볼위너)' },
+    stopper_cb: { def: 0.38, label: '공중볼과 대인 수비' },
+    ball_playing_cb: { def: 0.22, label: '측면 커버' },
+    shot_stopper: { def: 0.36, label: '가까운 거리 선방' },
+    sweeper_keeper: { def: 0.28, label: '크로스 처리' },
+    ball_winner: { def: 0.24, mid: 0.14, label: '컷백 차단' },
   },
   balanced: {
-    complete_forward: { att: 0.20, label: '올라운드 공격(완성형 FW)' },
-    box_to_box: { mid: 0.20, def: 0.10, label: '공수 밸런스(박스투박스)' },
-    playmaker_10: { att: 0.16, mid: 0.18, label: '찬스 메이킹(플레이메이커)' },
+    complete_forward: { att: 0.20, label: '연계와 마무리' },
+    box_to_box: { mid: 0.20, def: 0.10, label: '공수 왕복' },
+    playmaker_10: { att: 0.16, mid: 0.18, label: '찬스 만들기' },
   },
 };
 
@@ -634,7 +807,7 @@ export function getPlayerStyleMatchupScore(params: {
         defScore += 0.24;
         midScore += 0.1;
         isScoreStateFit = true;
-        reasons.push('리드 굳히기 수비·활동량 가산');
+        reasons.push('리드 지키기');
       }
       if ((player.stamina ?? 78) >= 84 && player.position !== 'GK') {
         defScore += 0.1;
@@ -656,7 +829,7 @@ export function getPlayerStyleMatchupScore(params: {
         attScore += 0.28;
         midScore += 0.08;
         isScoreStateFit = true;
-        reasons.push('추격전 공격 조커 가산');
+        reasons.push('추격용 공격');
       }
     }
   }
@@ -787,6 +960,18 @@ function estimateFirstHalfStarterRating(
   return Math.round(Math.max(5.0, Math.min(9.5, rating)) * 10) / 10;
 }
 
+/** v12.91 a forward, or a midfielder who plays off the front (10 / wide): the men who chase a goal. */
+export function isAttackingResource(p: Pick<Player, 'position' | 'mainPositions'>): boolean {
+  if (p.position === 'FW') return true;
+  const main = p.mainPositions?.[0];
+  return p.position === 'MF' && (main === 'CAM' || main === 'LM' || main === 'RM' || main === 'LW' || main === 'RW');
+}
+
+/** A goalkeeper, a defender or a holding midfielder: taking one off opens the back. */
+function isHoldingResource(p: Pick<Player, 'position' | 'mainPositions'>): boolean {
+  return p.position === 'DF' || p.position === 'GK' || p.mainPositions?.[0] === 'CDM';
+}
+
 function buildCoachRecommendationReason(params: {
   outPlayer: Player;
   inPlayer: Player;
@@ -795,6 +980,10 @@ function buildCoachRecommendationReason(params: {
   oppTactic: TacticId;
   scoreDiff: number;
   styleReasons: string[];
+  /** 0 = the first card on screen; the next card does not repeat the same opening line */
+  order: number;
+  /** second leg: the lead is the tie's, tonight's score may say something else */
+  onAggregate: boolean;
 }): { badge: string; reason: string } {
   const {
     outPlayer,
@@ -804,84 +993,86 @@ function buildCoachRecommendationReason(params: {
     oppTactic,
     scoreDiff,
     styleReasons,
+    order,
+    onAggregate,
   } = params;
 
-  const inPrimaryStyle = inPlayer.playstyles[0]
-    ? PLAYSTYLES[inPlayer.playstyles[0]]?.name
-    : null;
-  const fatigueNote =
+  const hasStyle = (styles: string[]) => inPlayer.playstyles.some((ps) => styles.includes(ps));
+  const inObj = josa(inPlayer.name, '을/를');
+  // The same briefing also runs before extra time, so the notes never say 전반/후반
+  const outNote =
     outStaminaPct <= 68
       ? `체력이 떨어진 ${outPlayer.name}(${outStaminaPct}%)`
       : outRating <= 6.2
-        ? `전반 영향력이 아쉬웠던 ${outPlayer.name}(평점 ${outRating.toFixed(1)})`
-        : `${outPlayer.name}(${outStaminaPct}%)`;
+        ? `오늘 조용했던 ${outPlayer.name}(평점 ${outRating.toFixed(1)})`
+        : `${outPlayer.name}(체력 ${outStaminaPct}%)`;
+  const compose = (lead: string, goal: string) =>
+    order === 0
+      ? `${lead} ${outNote} 대신 ${inObj} 넣어 ${goal}`
+      : `${outNote} 대신 ${inObj} 넣는 것도 방법입니다.`;
 
   if (
     oppTactic === 'gegenpressing' &&
-    inPlayer.playstyles.some((ps) =>
-      ['line_breaker', 'classic_winger', 'deep_playmaker', 'ball_playing_cb'].includes(ps),
-    )
+    hasStyle(['line_breaker', 'classic_winger', 'deep_playmaker', 'ball_playing_cb'])
   ) {
-    return {
-      badge: '뒷공간·탈압박 상성',
-      reason: `상대 게겐프레싱 라인이 높습니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '신선한'} ${josa(inPlayer.name, '을/를')} 투입해 배후 공간과 탈압박을 노리세요.`,
-    };
+    return hasStyle(['line_breaker', 'classic_winger'])
+      ? { badge: '뒷공간 공략', reason: compose('상대 라인이 높습니다.', '뒷공간을 노리세요.') }
+      : { badge: '압박 벗기기', reason: compose('상대가 앞에서부터 달려듭니다.', '압박을 벗겨 내세요.') };
   }
 
+  // a side that is behind comes out: it never "sits deep" while we lead
   if (
     oppTactic === 'counter' &&
-    inPlayer.playstyles.some((ps) =>
-      ['playmaker_10', 'deep_playmaker', 'poacher', 'complete_forward', 'inverted_winger'].includes(ps),
-    )
+    scoreDiff <= 0 &&
+    hasStyle(['playmaker_10', 'deep_playmaker', 'poacher', 'complete_forward', 'inverted_winger'])
   ) {
     return {
-      badge: '로우블록 해체',
-      reason: `상대가 깊게 내려앉은 선수비 후역습입니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '공격형'} ${josa(inPlayer.name, '을/를')} 투입해 좁은 공간과 박스 안을 공략하세요.`,
+      badge: '밀집 수비 뚫기',
+      reason: compose('상대가 내려앉았습니다.', '박스 앞을 흔드세요.'),
     };
   }
 
   if (
     oppTactic === 'possession' &&
-    inPlayer.playstyles.some((ps) =>
-      ['box_to_box', 'ball_winner', 'inverted_winger', 'line_breaker'].includes(ps),
-    )
+    hasStyle(['box_to_box', 'ball_winner', 'inverted_winger', 'line_breaker'])
   ) {
-    return {
-      badge: '압박·역습 카운터',
-      reason: `상대 점유율 축구를 끊어야 합니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '활동량 좋은'} ${josa(inPlayer.name, '을/를')} 투입해 중원 압박과 역습 속도를 끌어올리세요.`,
-    };
+    return hasStyle(['box_to_box', 'ball_winner'])
+      ? { badge: '중원 압박', reason: compose('상대는 공을 오래 쥐는 팀입니다.', '중원에서 끊으세요.') }
+      : { badge: '역습 카드', reason: compose('상대는 공을 오래 쥐는 팀입니다.', '뺏는 순간 치고 나가세요.') };
   }
 
   if (
     oppTactic === 'wingplay' &&
-    inPlayer.playstyles.some((ps) =>
-      ['stopper_cb', 'ball_playing_cb', 'ball_winner', 'shot_stopper'].includes(ps),
-    )
+    hasStyle(['stopper_cb', 'ball_playing_cb', 'ball_winner', 'shot_stopper'])
   ) {
     return {
-      badge: '측면·크로스 방어',
-      reason: `상대 측면 공략과 크로스가 거셉니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '수비 안정형'} ${josa(inPlayer.name, '으로/로')} 공중볼과 대인 수비를 보강하세요.`,
+      badge: '크로스 수비',
+      reason: compose('상대가 측면에서 계속 올립니다.', '크로스를 막으세요.'),
     };
   }
 
-  if (scoreDiff < 0) {
-    return {
-      badge: '후반 추격 조커',
-      reason: `스코어를 뒤집어야 하는 추격 상황입니다! ${fatigueNote} 대신 신선한 ${inPrimaryStyle ?? '공격 조커'} ${inPlayer.name}(체력 100%)${josaOf(inPlayer.name, '을/를')} 투입해 득점 찬스를 늘리세요.`,
-    };
+  if (scoreDiff < 0 && isAttackingResource(inPlayer) && inPlayer.att > outPlayer.att) {
+    return { badge: '추격 카드', reason: compose('골이 급합니다.', '공격에 힘을 실으세요.') };
   }
 
   if (scoreDiff > 0) {
     return {
-      badge: '리드 굳히기',
-      reason: `전반 리드를 끝까지 지켜야 합니다. ${fatigueNote} 대신 활동량과 안정감이 좋은 ${inPlayer.name}(체력 100%)${josaOf(inPlayer.name, '을/를')} 투입해 후반 실점을 차단하세요.`,
+      badge: '리드 지키기',
+      reason: compose(
+        onAggregate ? '합산 리드를 지켜야 합니다.' : '이 리드를 지켜야 합니다.',
+        isAttackingResource(inPlayer)
+          ? '앞에서 시간을 버세요.'
+          : isHoldingResource(inPlayer)
+            ? '뒤를 단단히 하세요.'
+            : '중원을 지키세요.',
+      ),
     };
   }
 
-  const extra = styleReasons[0] ? ` (${styleReasons[0]})` : '';
+  const strength = styleReasons[0] ? ` ${styleReasons[0]}에 강합니다.` : '';
   return {
-    badge: '체력·활력 보강',
-    reason: `후반 승부처를 앞두고 ${fatigueNote} 대신 체력 100%의 ${inPlayer.name}${extra}${josaOf(inPlayer.name, '을/를')} 투입하면 후반 경기력이 상승합니다.`,
+    badge: outStaminaPct <= 76 || scoreDiff < 0 ? '체력 보강' : '분위기 전환',
+    reason: `${outNote} 대신 ${order === 0 ? `쌩쌩한 ${inObj} 넣을 때입니다` : `${inObj} 넣는 것도 방법입니다`}.${strength}`,
   };
 }
 
@@ -894,8 +1085,13 @@ export function buildHalftimeCoachRecommendations(params: {
   bench: (Player | null)[];
   formation: FormationId;
   oppTactic: TacticId;
+  /** tonight's goals */
   userGoals: number;
   oppGoals: number;
+  /** second leg only: how far ahead we are in the tie (tonight's score is not what has to be won) */
+  tieEdge?: number;
+  /** men already sent off: nobody comes on for them */
+  sentOffIds?: ReadonlySet<string>;
   staminaByPlayerId: Record<string, number>;
   firstHalfEvents: MatchEvent[];
   disabledBenchIds: Set<string>;
@@ -909,6 +1105,8 @@ export function buildHalftimeCoachRecommendations(params: {
     oppTactic,
     userGoals,
     oppGoals,
+    tieEdge,
+    sentOffIds,
     staminaByPlayerId,
     firstHalfEvents,
     disabledBenchIds,
@@ -917,7 +1115,7 @@ export function buildHalftimeCoachRecommendations(params: {
   } = params;
 
   const slots = FORMATIONS[formation].slots;
-  const scoreDiff = userGoals - oppGoals;
+  const scoreDiff = tieEdge ?? userGoals - oppGoals;
 
   interface CandidatePair {
     starterIndex: number;
@@ -929,6 +1127,8 @@ export function buildHalftimeCoachRecommendations(params: {
     slotLabel: string;
     priorityScore: number;
     styleReasons: string[];
+    /** we are behind and he brings more attack than the man he replaces */
+    chaser: boolean;
   }
 
   const candidates: CandidatePair[] = [];
@@ -936,7 +1136,7 @@ export function buildHalftimeCoachRecommendations(params: {
   for (let sIdx = 0; sIdx < starters.length; sIdx += 1) {
     const outP = starters[sIdx];
     const slot = slots[sIdx];
-    if (!outP || !slot) continue;
+    if (!outP || !slot || sentOffIds?.has(outP.id)) continue;
     // Normally avoid recommending GK swap unless GK is severely mismatched or fatigued
     const isGkSlot = slot.subPosition === 'GK';
 
@@ -974,6 +1174,10 @@ export function buildHalftimeCoachRecommendations(params: {
         slot.alternateSubPositions,
       );
       if (inFit.fit === 'severe') continue;
+      // v12.91 chasing a goal nobody takes an attacker off for a holder, protecting a lead nobody opens the back
+      const inAttacks = isAttackingResource(inP);
+      if (scoreDiff < 0 && isAttackingResource(outP) && !inAttacks) continue;
+      if (scoreDiff > 0 && isHoldingResource(outP) && !isHoldingResource(inP)) continue;
 
       const inMatch = getPlayerStyleMatchupScore({
         player: inP,
@@ -1008,8 +1212,11 @@ export function buildHalftimeCoachRecommendations(params: {
         scoreRoleBonus +
         gkDiscourage;
 
-      if (priorityScore > 2.0) {
+      // behind, an attacker is kept as an option even when the plain sums say "leave it"
+      const chaser = scoreDiff < 0 && inAttacks && inP.att >= outP.att;
+      if (priorityScore > 2.0 || chaser) {
         candidates.push({
+          chaser,
           starterIndex: sIdx,
           benchIndex: bIdx,
           outPlayer: outP,
@@ -1026,15 +1233,22 @@ export function buildHalftimeCoachRecommendations(params: {
 
   candidates.sort((a, b) => b.priorityScore - a.priorityScore);
 
-  const picked: HalftimeSubRecommendation[] = [];
-  const usedStarters = new Set<number>();
-  const usedBench = new Set<number>();
-
+  const chosen: CandidatePair[] = [];
+  const free = (cand: CandidatePair, others: readonly CandidatePair[]) =>
+    others.every((c) => c.starterIndex !== cand.starterIndex && c.benchIndex !== cand.benchIndex);
   for (const cand of candidates) {
-    if (picked.length >= maxRecommendations) break;
-    if (usedStarters.has(cand.starterIndex) || usedBench.has(cand.benchIndex)) continue;
-    usedStarters.add(cand.starterIndex);
-    usedBench.add(cand.benchIndex);
+    if (chosen.length >= maxRecommendations) break;
+    if (cand.priorityScore > 2.0 && free(cand, chosen)) chosen.push(cand);
+  }
+  // v12.91 behind, one of the cards is always a man who can score (when the bench has one)
+  if (scoreDiff < 0 && maxRecommendations > 0 && !chosen.some((c) => c.chaser)) {
+    const kept = chosen.slice(0, maxRecommendations - 1);
+    const chaser = candidates.find((c) => c.chaser && free(c, kept));
+    if (chaser) chosen.splice(0, chosen.length, ...kept, chaser);
+  }
+
+  const picked: HalftimeSubRecommendation[] = [];
+  for (const cand of chosen) {
 
     const { badge, reason } = buildCoachRecommendationReason({
       outPlayer: cand.outPlayer,
@@ -1044,6 +1258,8 @@ export function buildHalftimeCoachRecommendations(params: {
       oppTactic,
       scoreDiff,
       styleReasons: cand.styleReasons,
+      order: picked.length,
+      onAggregate: tieEdge !== undefined,
     });
 
     picked.push({
@@ -1070,7 +1286,8 @@ export interface ExtraTimeCoachBriefing {
   summaryLine: string;
   adviceLines: string[];
   exhaustedPlayers: { name: string; staminaPct: number }[];
-  recommendedPkKickers: { name: string; att: number; ovr: number }[];
+  /** `onBench`: he has to come on first (only named while a change is left) */
+  recommendedPkKickers: { name: string; att: number; ovr: number; onBench?: boolean }[];
   recommendations: HalftimeSubRecommendation[];
 }
 
@@ -1088,6 +1305,9 @@ export function buildExtraTimeCoachBriefing(params: {
   oppTactic: TacticId;
   userAggGoals: number;
   oppAggGoals: number;
+  /** second leg only: tonight's goals, and how far ahead we are in the tie (away goals count when the rule is on) */
+  secondLeg?: { userGoals: number; oppGoals: number; edge: number };
+  sentOffIds?: ReadonlySet<string>;
   staminaByPlayerId: Record<string, number>;
   eventsSoFar: MatchEvent[];
   disabledBenchIds: Set<string>;
@@ -1102,6 +1322,8 @@ export function buildExtraTimeCoachBriefing(params: {
     oppTactic,
     userAggGoals,
     oppAggGoals,
+    secondLeg,
+    sentOffIds,
     staminaByPlayerId,
     eventsSoFar,
     disabledBenchIds,
@@ -1109,7 +1331,8 @@ export function buildExtraTimeCoachBriefing(params: {
     managerTraitId,
   } = params;
 
-  const filledStarters = starters.filter((p): p is Player => p !== null);
+  // a man sent off neither tires nor takes a kick
+  const filledStarters = starters.filter((p): p is Player => p !== null && !sentOffIds?.has(p.id));
   const exhaustedPlayers = filledStarters
     .filter((p) => p.position !== 'GK' && (staminaByPlayerId[p.id] ?? 60) < 52)
     .map((p) => ({
@@ -1122,7 +1345,7 @@ export function buildExtraTimeCoachBriefing(params: {
     (p): p is Player => p !== null && !disabledBenchIds.has(p.id),
   );
   const pkScore = (p: Player) => p.att * 0.65 + p.ovr * 0.35;
-  const topBenchPkKickers = availableBench
+  const topBenchPkKickers = (subsRemaining > 0 ? availableBench : [])
     .filter((p) => p.position !== 'GK')
     .sort((a, b) => pkScore(b) - pkScore(a))
     .slice(0, 2);
@@ -1134,10 +1357,11 @@ export function buildExtraTimeCoachBriefing(params: {
   const benchPkUpgrade =
     topBenchPkKickers[0] && pkScore(topBenchPkKickers[0]) > fifthOnPitchScore ? topBenchPkKickers[0] : null;
 
+  const benchKickerIds = new Set(topBenchPkKickers.map((p) => p.id));
   const recommendedPkKickers = [...onPitchPkKickers, ...topBenchPkKickers]
     .sort((a, b) => pkScore(b) - pkScore(a))
     .slice(0, 5)
-    .map((p) => ({ name: p.name, att: p.att, ovr: p.ovr }));
+    .map((p) => ({ name: p.name, att: p.att, ovr: p.ovr, ...(benchKickerIds.has(p.id) ? { onBench: true } : {}) }));
 
   const recommendations =
     subsRemaining > 0
@@ -1146,8 +1370,10 @@ export function buildExtraTimeCoachBriefing(params: {
           bench,
           formation,
           oppTactic,
-          userGoals: userAggGoals,
-          oppGoals: oppAggGoals,
+          userGoals: secondLeg?.userGoals ?? userAggGoals,
+          oppGoals: secondLeg?.oppGoals ?? oppAggGoals,
+          tieEdge: secondLeg?.edge,
+          sentOffIds,
           staminaByPlayerId,
           firstHalfEvents: eventsSoFar,
           disabledBenchIds,
@@ -1159,11 +1385,13 @@ export function buildExtraTimeCoachBriefing(params: {
   const adviceLines: string[] = [];
   if (stage === 'before_et1') {
     adviceLines.push(
-      `연장전 특별 규정으로 교체 카드가 +1장 추가되어 총 6명까지 교체할 수 있습니다. (현재 잔여 ${subsRemaining}장)`,
+      `연장에는 교체 카드가 한 장 더 생겨 모두 6명까지 바꿀 수 있습니다. (남은 카드 ${subsRemaining}장)`,
     );
   } else {
     adviceLines.push(
-      `연장 후반 15분만 남았습니다! 잔여 교체 ${subsRemaining}장을 활용해 승부를 결정짓거나 승부차기를 대비하세요.`,
+      subsRemaining > 0
+        ? `이제 마지막 15분입니다. 교체 카드는 ${subsRemaining}장 남았습니다.`
+        : '이제 마지막 15분입니다. 교체 카드는 다 썼습니다.',
     );
   }
 
@@ -1173,45 +1401,54 @@ export function buildExtraTimeCoachBriefing(params: {
       .map((e) => `${e.name}(${e.staminaPct}%)`)
       .join(', ');
     adviceLines.push(
-      `체력 방전 위험: ${names}의 활동량이 급격히 떨어져 실점 빌미가 될 수 있습니다. 벤치의 신선한 자원으로 교체를 권장합니다.`,
+      `${josa(names, '은/는')} 다리가 풀렸습니다. ${subsRemaining > 0 ? '먼저 바꿔 주세요.' : '무리하게 뛰게 하지 마세요.'}`,
     );
   } else {
     adviceLines.push(
-      '현재 그라운드 선수단의 체력이 비교적 안정적입니다. 상대의 피로 누적을 공략할 조커 투입을 노려보세요.',
+      subsRemaining > 0
+        ? '아직 다들 버틸 만합니다. 카드는 승부를 걸 때 쓰세요.'
+        : '아직 다들 버틸 만합니다.',
     );
   }
 
-  const scoreDiff = userAggGoals - oppAggGoals;
+  const scoreDiff = secondLeg?.edge ?? userAggGoals - oppAggGoals;
+  const tag = secondLeg ? '합산 ' : '';
   if (scoreDiff === 0) {
     const pkBenchTip =
       benchPkUpgrade && subsRemaining > 0
-        ? ` 벤치의 ${benchPkUpgrade.name}(ATT ${benchPkUpgrade.att}) 투입도 승부차기 대비에 유리합니다.`
+        ? ` 벤치의 ${benchPkUpgrade.name}(ATT ${benchPkUpgrade.att})도 믿을 만한 키커입니다.`
         : '';
     adviceLines.push(
-      `승부차기 대비: 현재 동점입니다. 120분 종료 시 그라운드 위 선수들이 키커로 나서므로 결정력이 높은 자원을 유지하세요.${pkBenchTip}`,
+      `이대로면 승부차기입니다. 끝까지 뛴 선수가 차니까 결정력 좋은 선수를 남겨 두세요.${pkBenchTip}`,
     );
   } else if (scoreDiff > 0) {
     adviceLines.push(
-      '리드 수성: 연장 후반 리드를 지키기 위해 수비·활동량 자원과 [선수비 후역습] 또는 [밸런스] 전환을 고려하세요.',
+      `${tag}리드만 지키면 됩니다. [${TACTICS.counter.shortName}]이나 [${TACTICS.balanced.shortName}]로 내려서도 좋습니다.`,
     );
   } else {
     adviceLines.push(
-      '총공세 필요: 한 골이 절실합니다! 체력이 신선한 공격수·윙어 조커를 투입하고 공격적 전술로 전환하세요.',
+      subsRemaining > 0
+        ? '골이 필요합니다. 쌩쌩한 공격수를 넣고 라인을 올리세요.'
+        : '골이 필요합니다. 라인을 올리세요.',
     );
   }
 
   const summaryLine = [
     stage === 'before_et1' ? `교체 +1장 · 잔여 ${subsRemaining}장` : `마지막 15분 · 잔여 교체 ${subsRemaining}장`,
-    scoreDiff === 0 ? '동점 · 승부차기 대비' : scoreDiff > 0 ? '리드 수성' : '한 골 추격',
-    exhaustedPlayers.length > 0 ? `체력 방전 ${exhaustedPlayers.length}명` : null,
+    scoreDiff === 0
+      ? `${tag}동점 · 승부차기 대비`
+      : scoreDiff > 0
+        ? `${tag}리드 지키기`
+        : `${tag}${-scoreDiff}골 차 추격`,
+    exhaustedPlayers.length > 0 ? `지친 선수 ${exhaustedPlayers.length}명` : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
   const headline =
     stage === 'before_et1'
-      ? '연장전(91\'~120\') 돌입 · 수석코치 긴급 브리핑'
-      : '연장 하프타임(105\') · 마지막 15분 & PK 대비 브리핑';
+      ? '연장(91\'~120\') 준비 · 수석코치 브리핑'
+      : '연장 하프타임(105\') · 수석코치 브리핑';
 
   return {
     headline,

@@ -97,9 +97,9 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
     >
       {/* Header */}
       <div
-        className={`flex items-center justify-between gap-2 border-b px-2.5 py-1.5 text-[10px] ${
+        className={`flex items-center justify-between gap-2 border-b px-2.5 py-1.5 text-[11px] ${
           isUcl
-            ? 'border-sky-500/20 bg-[#08101f]'
+            ? 'border-sky-500/20 bg-canvas'
             : 'border-line bg-canvas'
         }`}
       >
@@ -117,7 +117,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             {title}
           </span>
           {roundLabel && (
-            <span className="shrink-0 font-mono text-[9px] font-bold text-slate-400 tabular-nums">
+            <span className="shrink-0 font-mono text-[11px] font-bold text-slate-400 tabular-nums">
               {roundLabel}
             </span>
           )}
@@ -128,15 +128,15 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={onOpenFullModal}
-              className="inline-flex min-h-6 items-center px-1 text-[10px] font-bold text-sky-400 hover:text-sky-300 transition-colors duration-150 cursor-pointer whitespace-nowrap pointer-coarse:min-h-7"
+              className="inline-flex min-h-8 items-center px-1.5 text-[11px] font-bold text-sky-400 hover:text-sky-300 transition-colors duration-150 cursor-pointer whitespace-nowrap pointer-coarse:min-h-9"
             >
-              크게 보기↗
+              크게 보기
             </button>
           )}
           <div
-            className={`inline-flex rounded-md border p-0.5 text-[10px] ${
+            className={`inline-flex rounded-md border p-0.5 text-[11px] ${
               isUcl
-                ? 'border-sky-500/25 bg-[#0c162b]'
+                ? 'border-sky-500/25 bg-canvas'
                 : 'border-line bg-canvas'
             }`}
           >
@@ -144,7 +144,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               type="button"
               onClick={() => setMode('focus')}
               aria-pressed={mode === 'focus'}
-              className={`inline-flex min-h-5 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-7 ${
+              className={`inline-flex min-h-7 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-9 ${
                 mode === 'focus'
                   ? isUcl
                     ? 'bg-sky-500/25 text-sky-200'
@@ -158,7 +158,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               type="button"
               onClick={() => setMode('all')}
               aria-pressed={mode === 'all'}
-              className={`inline-flex min-h-5 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-7 ${
+              className={`inline-flex min-h-7 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-9 ${
                 mode === 'all'
                   ? isUcl
                     ? 'bg-sky-500/25 text-sky-200'
@@ -174,21 +174,21 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
 
       {/* Cutline Legend */}
       <div
-        className={`flex items-center justify-between border-b px-2.5 py-1 text-[9px] text-slate-400 ${
+        className={`flex items-center justify-between border-b px-2.5 py-1 text-[11px] tabular-nums text-slate-400 ${
           isUcl
-            ? 'border-line bg-[#091120]'
+            ? 'border-line bg-canvas'
             : 'border-line bg-canvas'
         }`}
       >
         {isUcl ? (
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               1~8 16강
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              9~24 PO
+              9~24 플레이오프
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
@@ -196,10 +196,10 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             </span>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-              UCL (1~{uclSpots})
+              1~{uclSpots} UCL
             </span>
             {relegationSpots > 0 && (
               <span className="inline-flex items-center gap-1">
@@ -212,13 +212,13 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
       </div>
 
       {/* Table Columns: # | 구단 | 경 | 승 | 무 | 패 | 득실 | 승점 */}
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[9px] font-bold text-slate-500">
+      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[11px] font-bold text-slate-500">
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
-        <span className="text-center text-emerald-400/80">승</span>
+        <span className="text-center text-emerald-400">승</span>
         <span className="text-center">무</span>
-        <span className="text-center text-rose-400/80">패</span>
+        <span className="text-center text-rose-400">패</span>
         <span className="text-center">득실</span>
         <span className="text-center text-slate-300">승점</span>
       </div>
@@ -235,7 +235,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             : idx < uclSpots
               ? 'text-sky-300'
               : relegationSpots > 0 && idx >= relegationStart
-                ? 'text-rose-300/85'
+                ? 'text-rose-300'
                 : 'text-slate-500';
           const cutBorder = isUcl
             ? idx === 7
@@ -254,7 +254,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               <span className={`font-mono font-bold ${rankCls}`}>{idx + 1}</span>
               <span className="flex items-center gap-1 min-w-0">
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/30"
                   style={{ backgroundColor: r.primaryColor }}
                 />
                 <span
@@ -265,8 +265,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                   {r.teamName}
                 </span>
                 {isMine && (
-                  <span className="shrink-0 rounded bg-emerald-400 px-1 text-[8.5px] font-black leading-tight text-slate-950">
-                    MY
+                  <span className="shrink-0 rounded bg-emerald-400 px-1 text-[11px] font-black leading-tight text-slate-950 whitespace-nowrap">
+                    내 팀
                   </span>
                 )}
               </span>
@@ -275,7 +275,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                 {r.won}
               </span>
               <span className="text-center text-slate-400">{r.drawn}</span>
-              <span className="text-center text-rose-300/80">{r.lost}</span>
+              <span className="text-center text-rose-300">{r.lost}</span>
               <span className="text-center text-slate-400">
                 {r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}
               </span>
@@ -287,8 +287,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <div key={r.teamId}>
               {showGap && (
                 <div
-                  className={`border-b border-line py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600 ${
-                    isUcl ? 'bg-[#080f1d]' : 'bg-canvas'
+                  className={`border-b border-line py-0.5 text-center text-[11px] font-bold tracking-widest text-slate-600 ${
+                    isUcl ? 'bg-canvas' : 'bg-canvas'
                   }`}
                 >
                   ···
@@ -298,7 +298,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                 <button
                   type="button"
                   onClick={() => onSelectClub(r.teamId)}
-                  className={`grid w-full grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 px-2 py-[3.5px] text-left text-[10px] tabular-nums transition-colors cursor-pointer ${
+                  className={`grid w-full grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 px-2 py-[3.5px] text-left text-[11px] tabular-nums transition-colors cursor-pointer pointer-coarse:min-h-9 ${
                     isMine
                       ? 'bg-emerald-500/16 hover:bg-emerald-500/22'
                       : 'hover:bg-hover/40'
@@ -308,7 +308,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                 </button>
               ) : (
                 <div
-                  className={`grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 px-2 py-[3.5px] text-[10px] tabular-nums ${
+                  className={`grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 px-2 py-[3.5px] text-[11px] tabular-nums ${
                     isMine ? 'bg-emerald-500/16' : ''
                   } ${cutBorder}`}
                 >

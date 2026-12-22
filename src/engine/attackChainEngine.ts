@@ -668,180 +668,188 @@ export function formatAttackChainDescription(params: {
     isJoker = false,
   } = params;
 
-  const jokerPrefix = isJoker ? '🔥 교체 투입 조커! ' : '';
+  const jokerPrefix = isJoker ? '교체 카드가 통했습니다! ' : '';
   const assistTag = assistName ? ` (도움: ${assistName})` : '';
   const gkLabel = gkName ? `${gkName} 골키퍼` : '상대 골키퍼';
   const defLabel = contestDefenderName ? `${contestDefenderName}` : '상대 수비수';
 
-  const pkDirKr =
-    pkDirection === 'left'
-      ? '좌측 하단'
-      : pkDirection === 'right'
-        ? '우측 구석'
-        : '정면 파넨카';
+  const pkAimKr =
+    pkDirection === 'left' ? '왼쪽 아래로' : pkDirection === 'right' ? '오른쪽 구석으로' : '한가운데로';
   const reboundSourceKr =
     reboundOrigin === 'woodwork'
-      ? '골대를 맞고 튕겨 나온 볼을'
+      ? '골대를 맞고 나온 공을'
       : reboundOrigin === 'blocked'
-        ? '수비수 몸에 맞고 흐른 세컨드볼을'
-        : '골키퍼 선방 후 튕겨 나온 리바운드 볼을';
+        ? '수비 맞고 흐른 공을'
+        : '골키퍼가 쳐낸 공을';
+  // A rebound goal names the first shooter when someone else finished it off
+  const reboundLeadKr =
+    secondaryShooterName && secondaryShooterName !== scorerName
+      ? reboundOrigin === 'woodwork'
+        ? `${secondaryShooterName}의 슛이 골대를 맞고 나오자`
+        : reboundOrigin === 'blocked'
+          ? `${secondaryShooterName}의 슛이 수비 맞고 흐르자`
+          : `${secondaryShooterName}의 슛을 골키퍼가 쳐내자`
+      : reboundSourceKr;
   const angleNote =
     shotAngle === 'acute_left' || shotAngle === 'acute_right'
-      ? '예리한 측면 예각 슈팅으로'
+      ? '좁은 각에서'
       : shotAngle === 'far_post'
-        ? '반대편 파포스트로 감아 차며'
+        ? '먼 쪽 구석으로 감아 차'
         : shotAngle === 'near_post'
-          ? '니어포스트 빈틈을 찌르며'
-          : '강력한 슈팅으로';
+          ? '가까운 쪽 구석을 찔러'
+          : '강하게 때려';
+  const crossFinishNoun = finishType === 'volley' ? '발리' : '헤더';
 
   if (outcome === 'var_offside') {
-    return `📺 VAR 판독! ${josa(scorerName, '이/가')} 골망을 흔들었으나 부심의 기가 올라갔습니다 — 오프사이드로 득점 취소!`;
+    return `${josa(scorerName, '이/가')} 골망을 흔들었지만 부심의 깃발이 올라갔습니다. VAR 확인 결과 오프사이드, 득점 취소입니다.`;
   }
 
   // GOAL descriptions enriched with attackRoute & finishType
   if (outcome === 'goal') {
     if (attackRoute === 'solo_dribble') {
-      return `${jokerPrefix}🔥 원맨 드리블 쇼! ${josa(scorerName, '이/가')} 폭발적인 드리블로 수비 ${dribbleBeatCount}명을 연달아 벗겨낸 뒤 ${angleNote} 원맨골을 터뜨립니다!${assistTag}`;
+      return `${jokerPrefix}골! ${josa(scorerName, '이/가')} 혼자 수비 ${dribbleBeatCount}명을 제치고 ${angleNote} 마무리합니다!${assistTag}`;
     }
     if (attackRoute === 'long_range_cannon') {
-      return `${jokerPrefix}🚀 중거리 원더골! 페널티 아크 정면에서 ${josa(scorerName, '이/가')} 때린 대포알 중거리 슛이 골문 상단 구석에 그대로 꽂힙니다!${assistTag}`;
+      return `${jokerPrefix}중거리 골! ${josa(scorerName, '이/가')} 멀리서 때린 슛이 골문 구석에 꽂힙니다!${assistTag}`;
     }
     if (attackRoute === 'tiki_taka_triangle') {
-      return `${jokerPrefix}골! 정교한 티키타카 삼각형 원투패스로 수비 블록을 허문 뒤, ${assistName ? `${assistName}의 패스를 받은 ` : ''}${josa(scorerName, '이/가')} 논스톱 슈팅으로 마무리합니다!${assistTag}`;
+      return `${jokerPrefix}골! 짧은 원투패스로 수비를 벗겨내고 ${josa(scorerName, '이/가')} 바로 차 넣습니다!${assistTag}`;
     }
     if (attackRoute === 'low_block_counter') {
-      return `${jokerPrefix}⚡ 전광석화 역습! 견고한 수비 블록에서 공을 끊어낸 직후 뒷공간 롱패스, 폭발적으로 질주한 ${josa(scorerName, '이/가')} ${angleNote} 골망을 가릅니다!${assistTag}`;
+      return `${jokerPrefix}역습 골! 공을 끊자마자 뒷공간으로 롱패스, 달려 들어간 ${josa(scorerName, '이/가')} ${angleNote} 골망을 가릅니다!${assistTag}`;
     }
     if (attackRoute === 'gegenpress_steal') {
-      return `${jokerPrefix}골! 강한 게겐프레싱 압박 트랩으로 상대 빌드업을 끊어낸 직후 속공, ${josa(scorerName, '이/가')} ${angleNote} 마무리합니다!${assistTag}`;
+      return `${jokerPrefix}골! 상대 진영에서 공을 뺏어 곧장 속공, ${josa(scorerName, '이/가')} ${angleNote} 골로 연결합니다!${assistTag}`;
     }
 
     switch (pattern) {
       case 'wing_cross_header':
         if (finishType === 'volley') {
-          return `${jokerPrefix}골! ${assistName ? `${assistName}의 날카로운 얼리 크로스를 ` : '측면 크로스를 '}${josa(scorerName, '이/가')} 환상적인 논스톱 발리슛으로 연결해 골망을 흔듭니다!${assistTag}`;
+          return `${jokerPrefix}골! ${assistName ? `${assistName}의 이른 크로스를` : '측면 크로스를'} ${josa(scorerName, '이/가')} 발리로 그대로 때려 넣습니다!`;
         }
-        return `${jokerPrefix}골! ${assistName ? `${assistName}의 예리한 크로스! ` : '측면 크로스를 '}${josa(scorerName, '이/가')} ${defLabel}와의 공중볼 경합을 이겨내고 타점 높은 헤더로 꽂아 넣습니다!${assistTag}`;
+        return `${jokerPrefix}골! ${assistName ? `${assistName}의 크로스` : '측면에서 올라온 크로스'}, ${josa(scorerName, '이/가')} ${josa(defLabel, '을/를')} 이겨내고 머리로 꽂아 넣습니다!`;
       case 'cutback_finish':
-        return `${jokerPrefix}골! 엔드라인 깊숙이 파고든 ${assistName ? `${assistName}의 정교한 컷백! ` : '낮은 컷백을 '}문전 6야드 박스로 쇄도한 ${josa(scorerName, '이/가')} 논스톱 근거리 슛으로 꽂아 넣습니다!${assistTag}`;
+        return `${jokerPrefix}골! ${assistName ? `${josa(assistName, '이/가')} 엔드라인까지 파고들어 내준 컷백` : '엔드라인에서 낮게 깔린 컷백'}, ${josa(scorerName, '이/가')} 문전에서 밀어 넣습니다!`;
       case 'through_ball_1v1':
         if (finishType === 'chip_1v1') {
-          return `${jokerPrefix}골! ${assistName ? `${assistName}의 송곳 같은 스루패스! ` : '수비 뒷공간을 허문 스루패스, '}${josa(scorerName, '이/가')} 각을 좁혀 나오는 키퍼 키를 넘기는 감각적인 칩슛으로 마무리합니다!${assistTag}`;
+          return `${jokerPrefix}골! ${assistName ? `${assistName}의 스루패스` : '수비 뒤로 빠진 스루패스'}, ${josa(scorerName, '이/가')} 달려 나온 키퍼 머리 위로 띄워 넣습니다!`;
         }
-        return `${jokerPrefix}골! ${assistName ? `${assistName}의 대지를 가르는 킬패스, ` : '수비 뒷공간을 허문 스루패스, '}${josa(scorerName, '이/가')} 1대1 찬스를 침착하게 성공시킵니다!${assistTag}`;
+        return `${jokerPrefix}골! ${assistName ? `${assistName}의 킬패스` : '수비 뒤로 빠진 스루패스'}, ${josa(scorerName, '이/가')} 1대1에서 침착하게 넣습니다!`;
       case 'cut_inside_curler':
-        return `${jokerPrefix}골! 측면에서 안쪽으로 치고 들어온 ${scorerName}의 환상적인 파포스트 궤적 감아차기 골!${assistTag}`;
+        return `${jokerPrefix}골! ${josa(scorerName, '이/가')} 측면에서 치고 들어와 먼 쪽 구석으로 감아 넣습니다!${assistTag}`;
       case 'corner_kick':
-        return `${jokerPrefix}골! ${assistName ? `${josa(assistName, '이/가')} 올린 코너킥! ` : '코너킥 문전 혼전 상황에서 '}${josa(scorerName, '이/가')} 골문 앞 경합을 이겨내고 골망을 흔듭니다!${assistTag}`;
+        return `${jokerPrefix}골! ${assistName ? `${josa(assistName, '이/가')} 올린 코너킥` : '코너킥 혼전'}, ${josa(scorerName, '이/가')} ${finishType === 'header' ? '머리로 받아 넣습니다' : finishType === 'volley' ? '발리로 때려 넣습니다' : '골문 앞에서 밀어 넣습니다'}!`;
       case 'direct_free_kick':
-        return `${jokerPrefix}골! ${scorerName}의 그림 같은 직접 프리킥! 수비벽을 넘어 상단 사각지대에 정확히 꽂힙니다!`;
+        return `${jokerPrefix}골! ${scorerName}의 프리킥이 수비벽을 넘어 구석에 꽂힙니다!`;
       case 'high_press_counter':
-        return `${jokerPrefix}골! 전방 압박으로 볼을 탈취한 직후 고속 역습, ${josa(scorerName, '이/가')} ${angleNote} 마무리합니다!${assistTag}`;
+        return `${jokerPrefix}골! 앞에서 공을 뺏어 빠르게 치고 나간 역습, ${josa(scorerName, '이/가')} ${angleNote} 마무리합니다!${assistTag}`;
       case 'u_buildup_switch':
-        return `${jokerPrefix}골! 후방 U자 빌드업 후 반대편 측면으로 찔러준 대각선 전환 패스! ${josa(scorerName, '이/가')} ${angleNote} 골망을 가릅니다!${assistTag}`;
-      case 'rebound_finish':
+        return `${jokerPrefix}골! 뒤에서 돌리다 반대편으로 길게 넘긴 패스, ${josa(scorerName, '이/가')} ${angleNote} 그물을 흔듭니다!${assistTag}`;
+      case 'rebound_finish': {
+        const nod = finishType === 'header' ? '머리로 ' : '';
         if (reboundOrigin === 'blocked') {
-          return `${jokerPrefix}골! 문전 우당탕탕 혼전! ${secondaryShooterName ? `${secondaryShooterName}의 슈팅이 ` : ''}${reboundSourceKr} 골문 바로 앞 ${josa(scorerName, '이/가')} 끝까지 집념으로 밀어 넣습니다!`;
+          return `${jokerPrefix}골! 문전 우당탕탕 혼전! ${reboundLeadKr} ${josa(scorerName, '이/가')} 끝까지 달려들어 ${nod}밀어 넣습니다!`;
         }
-        return `${jokerPrefix}골! 세컨찬스! ${secondaryShooterName ? `${secondaryShooterName}의 슈팅이 ` : ''}${reboundSourceKr} 6야드 박스로 번개처럼 쇄도한 ${josa(scorerName, '이/가')} 밀어 넣습니다!`;
+        return `${jokerPrefix}골! ${reboundLeadKr} ${josa(scorerName, '이/가')} 먼저 달려들어 ${nod}밀어 넣습니다!`;
+      }
       case 'penalty_kick':
-        return `${jokerPrefix}🎯 PK 골! 박스 안 돌파 과정에서 얻어낸 페널티킥을 ${josa(scorerName, '이/가')} ${pkDirKr} 코스로 침착하게 꽂아 넣습니다!`;
+        return `${jokerPrefix}페널티킥 골! ${josa(scorerName, '이/가')} ${pkAimKr} 침착하게 차 넣습니다!`;
     }
   }
 
   if (outcome === 'save') {
     if (attackRoute === 'solo_dribble') {
-      return `수비 ${dribbleBeatCount}명을 제치고 들어간 ${scorerName}의 원맨 돌파 슈팅! ${josa(gkLabel, '이/가')} 끝까지 각도를 좁혀 슈퍼 세이브로 막아냅니다!`;
+      return `수비 ${dribbleBeatCount}명을 제친 ${scorerName}의 슛, ${josa(gkLabel, '이/가')} 각을 좁혀 막아냅니다!`;
     }
     if (attackRoute === 'long_range_cannon') {
-      return `${scorerName}의 위협적인 중거리 대포알 슈팅을 ${josa(gkLabel, '이/가')} 몸을 날려 손끝으로 쳐냅니다!`;
+      return `${scorerName}의 중거리 슛을 ${josa(gkLabel, '이/가')} 손끝으로 쳐냅니다!`;
     }
     switch (pattern) {
       case 'wing_cross_header':
-        return `측면 크로스에 이은 ${scorerName}의 결정적 헤더를 ${josa(gkLabel, '이/가')} 몸을 날려 쳐냅니다!`;
+        return `측면 크로스를 받은 ${scorerName}의 ${crossFinishNoun}, ${josa(gkLabel, '이/가')} 몸을 날려 쳐냅니다!`;
       case 'cutback_finish':
-        return `날카로운 컷백 후 ${scorerName}의 문전 근거리 논스톱 슈팅! ${gkLabel}의 동물적인 반사신경 슈퍼 세이브!`;
+        return `컷백을 받은 ${scorerName}의 문전 슛, ${josa(gkLabel, '이/가')} 반사적으로 막아냅니다!`;
       case 'through_ball_1v1':
-        return `1대1 결정적 기회! ${scorerName}의 슈팅을 ${josa(gkLabel, '이/가')} 각도를 좁히며 막아냅니다!`;
+        return `1대1 기회! ${scorerName}의 슛을 ${josa(gkLabel, '이/가')} 달려 나와 막아냅니다!`;
       case 'cut_inside_curler':
-        return `${scorerName}의 위협적인 감아차기 중거리 슛을 ${josa(gkLabel, '이/가')} 손끝으로 쳐냅니다!`;
+        return `감아 찬 ${scorerName}의 슛, ${gkLabel}의 손끝에 걸립니다!`;
       case 'corner_kick':
-        return `코너킥 문전 혼전에서 이어진 ${scorerName}의 근거리 슈팅을 ${josa(gkLabel, '이/가')} 극적으로 쳐냅니다!`;
+        return `코너킥 혼전, ${scorerName}의 슛을 ${josa(gkLabel, '이/가')} 간신히 쳐냅니다!`;
       case 'direct_free_kick':
-        return `${scorerName}의 수비벽을 넘긴 프리킥! ${josa(gkLabel, '이/가')} 몸을 던져 막아냅니다!`;
+        return `${scorerName}의 프리킥이 수비벽을 넘겼지만 ${josa(gkLabel, '이/가')} 몸을 던져 쳐냅니다!`;
       case 'high_press_counter':
-        return `전방 압박 탈취 후 고속 역습 슈팅! ${gkLabel}의 결정적 선방으로 실점을 막습니다!`;
+        return `앞에서 공을 뺏은 역습! ${scorerName}의 슛은 ${gkLabel}에게 막힙니다!`;
       case 'u_buildup_switch':
-        return `반대전환 롱패스 후 ${scorerName}의 측면 예각 슈팅! ${josa(gkLabel, '이/가')} 니어포스트를 틀어막습니다!`;
+        return `반대편으로 길게 넘어온 패스, ${scorerName}의 슛을 ${josa(gkLabel, '이/가')} 막아섭니다!`;
       case 'rebound_finish':
-        return `문전 혼전 속 ${reboundSourceKr} 노린 ${scorerName}의 2차 세컨찬스 슈팅까지 ${josa(gkLabel, '이/가')} 연속 슈퍼세이브로 막아냅니다!`;
+        return `문전 혼전! ${reboundSourceKr} ${josa(scorerName, '이/가')} 다시 때렸지만 ${josa(gkLabel, '이/가')} 막아냅니다!`;
       case 'penalty_kick':
-        return `🧤 PK 선방!! ${scorerName}의 ${pkDirKr} 페널티킥을 ${josa(gkLabel, '이/가')} 방향을 완벽히 읽고 몸을 날려 막아냅니다!`;
+        return `페널티킥 선방! ${pkAimKr} 찬 ${scorerName}의 킥을 ${josa(gkLabel, '이/가')} 읽고 막아냅니다!`;
     }
   }
 
   if (outcome === 'woodwork') {
     if (attackRoute === 'solo_dribble') {
-      return `💥 아깝습니다! 수비진을 단독 드리블로 허문 ${scorerName}의 피니시가 골포스트를 강타하고 튕겨 나옵니다!`;
+      return `수비를 혼자 뚫은 ${scorerName}의 슛이 골대를 맞고 나옵니다!`;
     }
     if (attackRoute === 'long_range_cannon') {
-      return `💥 ${scorerName}의 대포알 중거리 슛이 크로스바를 강타하며 경기장이 술렁입니다!`;
+      return `${scorerName}의 중거리 슛이 크로스바를 때립니다!`;
     }
     switch (pattern) {
       case 'direct_free_kick':
-        return `💥 ${scorerName}의 직접 프리킥이 크로스바를 강타하고 튕겨 나옵니다!`;
+        return `${scorerName}의 프리킥이 크로스바를 맞고 나옵니다!`;
       case 'cut_inside_curler':
-        return `💥 ${scorerName}의 감아차기 슈팅이 파포스트를 때리고 나갑니다!`;
+        return `감아 찬 ${scorerName}의 슛, 먼 쪽 골대를 때립니다!`;
       case 'corner_kick':
-        return `💥 코너킥에서 ${scorerName}의 헤더가 골대를 맞고 튕겨 나옵니다!`;
+        return `코너킥에서 나온 ${scorerName}의 ${crossFinishNoun}, 골대를 맞습니다!`;
       case 'u_buildup_switch':
-        return `💥 반대전환 롱패스를 이어받은 ${scorerName}의 예각 슈팅이 골포스트를 강타합니다!`;
+        return `반대편에서 받은 ${scorerName}의 슛, 골대를 맞고 나갑니다!`;
       case 'penalty_kick':
-        return `💥 PK 실축! ${scorerName}의 페널티킥이 골대를 강타하고 튕겨 나옵니다!`;
+        return `페널티킥 실축! ${scorerName}의 킥이 골대를 맞고 나옵니다!`;
       default:
-        return `💥 ${scorerName}의 결정적 슈팅이 골대를 강타합니다! 아쉽게 득점 무산!`;
+        return `${scorerName}의 슛이 골대를 때립니다. 아쉽습니다!`;
     }
   }
 
   if (outcome === 'blocked') {
     if (attackRoute === 'solo_dribble') {
-      return `🛡️ ${josa(scorerName, '이/가')} 단독 드리블로 박스 안까지 파고들었으나, ${josa(defLabel, '이/가')} 완벽한 타이밍의 태클로 슈팅을 저지합니다!`;
+      return `박스 안까지 파고든 ${josa(scorerName, '을/를')} ${josa(defLabel, '이/가')} 태클로 막아섭니다!`;
     }
     switch (pattern) {
       case 'cutback_finish':
-        return `🛡️ 엔드라인 컷백 후 ${scorerName}의 슈팅을 ${josa(defLabel, '이/가')} 온몸을 던져 육탄 방어합니다!`;
+        return `컷백을 받은 ${scorerName}의 슛, ${josa(defLabel, '이/가')} 몸을 던져 막아냅니다!`;
       case 'corner_kick':
-        return `🛡️ 코너킥 세컨드볼 슈팅이 밀집한 수비벽(${defLabel})에 맞고 굴절됩니다!`;
+        return `코너킥에서 흘러나온 공을 ${josa(scorerName, '이/가')} 때렸지만 수비 맞고 꺾입니다!`;
       case 'high_press_counter':
-        return `🛡️ 고속 역습 상황에서 ${scorerName}의 슈팅을 끝까지 추격한 ${josa(defLabel, '이/가')} 슬라이딩 태클로 막아냅니다!`;
+        return `역습 끝 ${scorerName}의 슛, 끝까지 쫓아온 ${josa(defLabel, '이/가')} 슬라이딩으로 걷어냅니다!`;
       case 'u_buildup_switch':
-        return `🛡️ 대각선 반대전환 후 ${scorerName}의 슈팅을 ${josa(defLabel, '이/가')} 결정적 블록으로 막아냅니다!`;
+        return `반대편에서 때린 ${scorerName}의 슛을 ${josa(defLabel, '이/가')} 가로막습니다!`;
       default:
-        return `🛡️ ${scorerName}의 강력한 슈팅을 ${josa(defLabel, '이/가')} 결정적인 태클로 차단합니다!`;
+        return `${scorerName}의 슛을 ${josa(defLabel, '이/가')} 태클로 끊어냅니다!`;
     }
   }
 
   // near_miss
   if (attackRoute === 'solo_dribble') {
-    return `화려한 개인 드리블로 수비 ${dribbleBeatCount}명을 벗겨낸 ${scorerName}의 슈팅이 골포스트 옆을 간발의 차로 스칩니다!`;
+    return `수비 ${dribbleBeatCount}명을 제친 ${scorerName}의 슛이 골대 옆으로 살짝 벗어납니다!`;
   }
   switch (pattern) {
     case 'wing_cross_header':
-      return `측면 크로스에 맞춘 ${scorerName}의 헤더가 골문 위로 살짝 넘어갑니다!`;
+      return `측면 크로스에 맞춘 ${scorerName}의 ${crossFinishNoun}, 골문 위로 살짝 넘어갑니다!`;
     case 'through_ball_1v1':
-      return `완벽한 스루패스 1대1 찬스! ${scorerName}의 슈팅이 골포스트 옆을 아슬아슬하게 스칩니다!`;
+      return `1대1 기회! ${scorerName}의 슛이 골대 옆을 스칩니다!`;
     case 'direct_free_kick':
-      return `${scorerName}의 예리한 프리킥이 골문 구석을 간발의 차로 벗어납니다!`;
+      return `${scorerName}의 프리킥이 골문 구석을 살짝 비껴갑니다!`;
     case 'cut_inside_curler':
-      return `컷인 후 날린 ${scorerName}의 감아차기가 골대를 살짝 빗나갑니다!`;
+      return `안으로 접고 감아 찬 ${scorerName}의 슛, 조금 많이 휘었습니다!`;
     case 'u_buildup_switch':
-      return `화려한 반대전환에 이은 ${scorerName}의 파포스트 슈팅이 아쉽게 빗나갑니다!`;
+      return `반대편에서 받은 ${scorerName}의 슛이 먼 쪽으로 빗나갑니다!`;
     case 'rebound_finish':
-      return `${reboundSourceKr} 노린 ${scorerName}의 2차 슈팅이 크로스바 위로 살짝 뜹니다!`;
+      return `${reboundSourceKr} ${josa(scorerName, '이/가')} 다시 때렸지만 크로스바를 넘깁니다!`;
     case 'penalty_kick':
-      return `😱 PK 실축! ${scorerName}의 페널티킥이 골문 옆으로 빗나갑니다!`;
+      return `페널티킥 실축! ${scorerName}의 킥이 골문 옆으로 나갑니다!`;
     default:
-      return `${scorerName}의 회심의 슈팅이 골문을 간발의 차로 벗어납니다!`;
+      return `${scorerName}의 슛이 골문을 살짝 벗어납니다!`;
   }
 }
 

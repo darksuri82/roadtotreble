@@ -1,4 +1,5 @@
 import { Maximize2, ShieldCheck, X } from 'lucide-react';
+import { SwipeTable } from '../common/SwipeTable';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   backfillDynastyPlayerLedger,
@@ -37,6 +38,8 @@ import { JerseySvg } from '../common/JerseySvg';
 import {
   DynastyBestXiPitch,
   DynastyPlayerBreakdownCard,
+  formatDynastyStreakText,
+  getDynastyGrowthLabel,
   getDynastyStatusBadge,
 } from './DynastyBestXiPitch';
 import {
@@ -51,9 +54,9 @@ type RecordSortKey = 'apps' | 'goals' | 'assists' | 'avgRating' | 'cleanSheets' 
 type RecordPosFilter = 'ALL' | Position;
 
 const HOF_TABS: ReadonlyArray<{ id: DynastyHallOfFameTabId; label: string }> = [
-  { id: 'honors', label: '🏆 왕조 영예' },
-  { id: 'best_xi', label: '⚜️ 왕조 베스트 XI' },
-  { id: 'records', label: '📊 전체 누적 기록실' },
+  { id: 'honors', label: '선수 시상' },
+  { id: 'best_xi', label: '베스트 11' },
+  { id: 'records', label: '전체 기록' },
 ];
 
 export interface DynastyHallOfFameViewProps {
@@ -143,10 +146,10 @@ function PodiumCard({
       : 'crown_bronze';
 
   const frameClass = isFirst
-    ? 'border-2 border-amber-300/80 bg-gradient-to-b from-amber-500/16 via-panel to-canvas shadow-lg'
+    ? 'border border-amber-300/70 bg-amber-500/[0.07]'
     : isSecond
-      ? 'border border-slate-300/50 bg-gradient-to-b from-slate-300/10 via-panel to-canvas'
-      : 'border border-orange-400/45 bg-gradient-to-b from-orange-500/10 via-panel to-canvas';
+      ? 'border border-slate-300/40 bg-canvas'
+      : 'border border-orange-400/40 bg-canvas';
 
   const rankBadgeClass = isFirst
     ? 'bg-amber-400 text-slate-950'
@@ -190,7 +193,7 @@ function PodiumCard({
             </span>
           </div>
           <span
-            className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${statusMeta.cls}`}
+            className={`rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${statusMeta.cls}`}
           >
             {statusMeta.label}
           </span>
@@ -209,7 +212,7 @@ function PodiumCard({
             <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
               {record.primaryPosition}
             </span>
-            <h4 className="truncate text-sm sm:text-base font-black text-white">
+            <h4 className="break-keep leading-snug text-sm sm:text-base font-black text-white">
               {record.name}
             </h4>
           </div>
@@ -240,7 +243,7 @@ function PodiumCard({
             )}
             {score.growthBadge && (
               <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-extrabold text-amber-200 whitespace-nowrap">
-                {score.growthBadge}
+                {getDynastyGrowthLabel(score.growthBadge)}
               </span>
             )}
           </div>
@@ -266,9 +269,9 @@ function PodiumCard({
                   <PixelDynastyAwardIcon
                     kind={honor.iconKind}
                     size={15}
-                    title={honor.label}
+                    title={formatDynastyStreakText(honor.label)}
                   />
-                  <span>{honor.label}</span>
+                  <span>{formatDynastyStreakText(honor.label)}</span>
                 </span>
               );
             })}
@@ -279,7 +282,7 @@ function PodiumCard({
         <p
           className={`rounded-r border-l-2 px-2.5 py-1.5 text-[11px] font-semibold leading-relaxed ${quoteAccentClass}`}
         >
-          {headlineReason}
+          {formatDynastyStreakText(headlineReason)}
         </p>
 
         {/* Full 3-Year Stats Grid */}
@@ -292,7 +295,7 @@ function PodiumCard({
             { label: '평점', val: formatDecimal2(record.avgRating), highlight: true },
           ].map((s) => (
             <div key={s.label} className="bg-canvas px-1 py-1.5">
-              <div className="text-[9px] text-slate-400">{s.label}</div>
+              <div className="text-[10px] text-slate-400">{s.label}</div>
               <div
                 className={`mt-0.5 text-[11px] sm:text-xs font-black ${
                   s.highlight ? 'text-amber-300' : 'text-white'
@@ -315,10 +318,8 @@ function PodiumCard({
               : 'bg-orange-500/12 text-orange-200 border border-orange-400/30'
         }`}
       >
-        <span>{rank}위 단상</span>
-        <span>
-          {record.seasonsPresent.map((s) => `S${s}`).join('·')} · 상세 보기 →
-        </span>
+        <span>시즌 {record.seasonsPresent.join(', ')}</span>
+        <span>시즌별 기록 →</span>
       </div>
     </button>
   );
@@ -340,7 +341,7 @@ function AwardCard({
           <PixelDynastyAwardIcon kind={iconKind} size={22} />
           <span>{fallbackTitle}</span>
         </div>
-        <div className="mt-2">해당 부문 수상 기록이 없습니다.</div>
+        <div className="mt-2">기록 없음</div>
       </div>
     );
   }
@@ -358,7 +359,7 @@ function AwardCard({
             <span className="text-[11px] font-extrabold text-amber-300 whitespace-nowrap">
               {award.title}
             </span>
-            <span className="rounded border border-line bg-panel px-1.5 py-px text-[9.5px] font-bold text-slate-300 whitespace-nowrap">
+            <span className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-bold text-slate-300 whitespace-nowrap">
               {award.qualificationLabel}
             </span>
           </div>
@@ -370,28 +371,28 @@ function AwardCard({
                 size="xs"
               />
             )}
-            <span className="rounded bg-raised px-1 py-px text-[9.5px] font-black text-slate-200 whitespace-nowrap">
+            <span className="rounded bg-raised px-1 py-px text-[10px] font-black text-slate-200 whitespace-nowrap">
               {award.record.primaryPosition}
             </span>
-            <span className="truncate text-sm font-black text-white">
+            <span className="break-keep leading-snug text-sm font-black text-white">
               {award.record.name}
             </span>
             {award.record.statusAtEnd !== 'active' && (
               <span
-                className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap ${statusMeta.cls}`}
+                className={`rounded border px-1 py-px text-[10px] font-bold whitespace-nowrap ${statusMeta.cls}`}
               >
                 {statusMeta.label}
               </span>
             )}
           </div>
-          <div className="text-[10.5px] text-slate-400 tabular-nums truncate">
+          <div className="text-[10.5px] text-slate-400 tabular-nums break-keep">
             {award.secondarySummary}
           </div>
         </div>
       </div>
 
       <div className="text-right shrink-0 tabular-nums">
-        <div className="text-[9.5px] font-bold text-slate-400">
+        <div className="text-[10px] font-bold text-slate-400">
           {award.primaryMetricLabel}
         </div>
         <div className="font-display text-xl sm:text-2xl font-black text-amber-300 leading-none">
@@ -577,46 +578,46 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums whitespace-nowrap">
-                    {props.rank ? `#${props.rank} · ` : ''}
+                    {props.rank ? `${props.rank}위 · ` : ''}
                     {props.grade}
                   </span>
-                  <h3 className="truncate text-sm sm:text-lg font-black text-white">
+                  <h3 className="break-keep leading-snug text-sm sm:text-lg font-black text-white">
                     {props.clubProfile.name} 왕조 명예의 전당
                   </h3>
                   {props.clubTier && <ClubTierBadge tier={props.clubTier} />}
                   {props.previousRule && <PreviousRuleBadge />}
-                  {props.hasLeagueThreepeat && (
-                    <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
-                      리그 쓰리핏
-                    </span>
-                  )}
-                  {props.hasUclThreepeat && (
-                    <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
-                      UCL 쓰리핏
-                    </span>
-                  )}
                 </div>
-                <p className="mt-0.5 text-xs text-slate-400 truncate">
-                  {formatManagerTitle(props.managerName)} · {props.leagueKoreanName} · S1–S3 완주 (선수{' '}
-                  {report.allRecords.length}명 기록)
+                <p className="mt-0.5 text-xs text-slate-400 break-keep">
+                  {formatManagerTitle(props.managerName)} · {props.leagueKoreanName} · 거쳐 간 선수{' '}
+                  {report.allRecords.length}명
                 </p>
+                {(props.hasLeagueThreepeat || props.hasUclThreepeat) && (
+                  <p className="mt-0.5 text-[11px] font-bold text-emerald-300">
+                    {[
+                      props.hasLeagueThreepeat ? '리그 3년 연속 우승' : '',
+                      props.hasUclThreepeat ? 'UCL 3년 연속 우승' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <div className="text-right tabular-nums">
                 <div className="text-[10px] font-bold text-amber-300/80">
-                  왕조 종합 점수
+                  왕조 점수
                 </div>
                 <div className="font-display text-xl sm:text-2xl font-black text-amber-300 leading-none">
-                  {props.dynastyScore.toLocaleString()} PTS
+                  {props.dynastyScore.toLocaleString()}점
                 </div>
               </div>
               {props.onExpandModal && (
                 <button
                   type="button"
                   onClick={props.onExpandModal}
-                  className="btn-ghost min-h-[32px] px-2.5 py-1.5 text-xs border-amber-400/35 text-amber-200 hover:bg-amber-500/10"
+                  className="btn-ghost min-h-9 px-2.5 py-1.5 text-xs border-amber-400/35 text-amber-200 hover:bg-amber-500/10"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   <span>크게 보기</span>
@@ -627,45 +628,38 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           </div>
 
           {/* 3-Season Summary Chips */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-md border border-line bg-line text-center tabular-nums">
-            <div className="bg-canvas px-2.5 py-2">
-              <div className="text-[10px] text-slate-400">구단명 · 무대</div>
-              <div className="mt-0.5 truncate text-xs sm:text-sm font-black text-white">
-                {props.clubProfile.name}
-              </div>
-              <div className="text-[9.5px] text-slate-400 truncate">
-                {props.leagueKoreanName} 3시즌
-              </div>
-            </div>
-            <div className="bg-canvas px-2.5 py-2">
-              <div className="text-[10px] text-slate-400">3시즌 통합 전적</div>
+          <div className="grid grid-cols-[1.2fr_1.1fr_0.9fr] gap-px overflow-hidden rounded-md border border-line bg-line text-center tabular-nums break-keep sm:grid-cols-3">
+            <div className="bg-canvas px-1 py-2 sm:px-2.5">
+              <div className="text-[10px] text-slate-400">3시즌 전적</div>
               <div className="mt-0.5 text-xs sm:text-sm font-black text-emerald-300 whitespace-nowrap">
                 {aggRecord.won}승 {aggRecord.drawn}무 {aggRecord.lost}패
               </div>
-              <div className="text-[9.5px] text-slate-400 whitespace-nowrap">
+              <div className="text-[10px] text-slate-400 whitespace-nowrap">
                 총 {aggRecord.played}경기
               </div>
             </div>
-            <div className="bg-canvas px-2.5 py-2">
-              <div className="text-[10px] text-slate-400">총 우승 횟수</div>
+            <div className="bg-canvas px-1 py-2 sm:px-2.5">
+              <div className="text-[10px] text-slate-400">우승 트로피</div>
               <div className="mt-0.5 text-xs sm:text-sm font-black text-amber-300 whitespace-nowrap">
-                {props.totalTrophies}관왕
+                {props.totalTrophies}개
               </div>
-              <div className="text-[9.5px] text-slate-400 whitespace-nowrap">
+              <div className="text-[10px] text-slate-400">
                 리그 {props.leagueTitles} · 컵 {props.cupTitles} · UCL {props.uclTitles}
               </div>
             </div>
-            <div className="bg-canvas px-2.5 py-2">
-              <div className="text-[10px] text-slate-400">총 득점 / 실점</div>
+            <div className="bg-canvas px-1 py-2 sm:px-2.5">
+              <div className="text-[10px] text-slate-400">
+                {aggRecord.hasGoalsData ? '득점 / 실점' : '트레블'}
+              </div>
               <div className="mt-0.5 text-xs sm:text-sm font-black text-sky-300 whitespace-nowrap">
                 {aggRecord.hasGoalsData
-                  ? `${aggRecord.gf}득점 / ${aggRecord.ga}실점`
-                  : `트레블 ${props.trebleCount}회`}
+                  ? `${aggRecord.gf} / ${aggRecord.ga}`
+                  : `${props.trebleCount}회`}
               </div>
-              <div className="text-[9.5px] text-slate-400 whitespace-nowrap">
+              <div className="text-[10px] text-slate-400 whitespace-nowrap">
                 {aggRecord.hasGoalsData
                   ? `득실 ${formatSignedInt(aggRecord.gf - aggRecord.ga, '0')}`
-                  : '공식전 누적'}
+                  : '리그·컵·UCL'}
               </div>
             </div>
           </div>
@@ -711,12 +705,9 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   왕조 최고의 선수 TOP 3
                 </h4>
                 <p className="text-[11px] text-slate-400">
-                  출전 볼륨 · 평균 평점 · 공수 기여 · 언더독 성장 서사 종합 선정 (카드를 누르면 시즌별 기록)
+                  평점, 출전, 골과 도움, 무실점으로 뽑습니다. 카드를 누르면 시즌별 기록이 나옵니다.
                 </p>
               </div>
-              <span className="hud-chip border-amber-400/35 bg-amber-500/10 text-amber-200 whitespace-nowrap">
-                퍼포먼스 중심 선정
-              </span>
             </div>
 
             {report.top3Players.length > 0 ? (
@@ -736,7 +727,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
               </div>
             ) : (
               <div className="empty-state py-6">
-                선정 가능한 공식전 누적 기록이 아직 없습니다.
+                아직 뽑을 만한 출전 기록이 없습니다.
               </div>
             )}
 
@@ -756,10 +747,10 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           <section className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="hud-title hud-title--gold text-xs sm:text-sm">
-                왕조 4대 개인 기록상
+                개인 기록상
               </h4>
               <span className="text-[11px] text-slate-400">
-                리그 · 자국 컵 · UCL 3시즌 공식전 통합
+                리그, 컵, UCL 3시즌 합산
               </span>
             </div>
 
@@ -794,10 +785,10 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                 <PixelDynastyAwardIcon kind="franchise_shield" size={22} />
                 <div>
                   <h4 className="hud-title text-xs sm:text-sm text-emerald-200">
-                    프랜차이즈 스타 (3시즌 원클럽맨)
+                    프랜차이즈 스타
                   </h4>
                   <p className="text-[11px] text-slate-400">
-                    시즌 1~3 전 시즌 재적 · 단 한 번의 이적/방출/이탈도 없었던 구단의 심장
+                    시즌 1부터 3까지 한 번도 팀을 떠나지 않은 선수들
                   </p>
                 </div>
               </div>
@@ -826,26 +817,24 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                               size="xs"
                             />
                           )}
-                          <span className="rounded bg-raised px-1 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap">
+                          <span className="rounded bg-raised px-1 py-px text-[10px] font-black text-emerald-200 whitespace-nowrap">
                             {record.primaryPosition}
                           </span>
-                          <span className="truncate text-xs font-extrabold text-white">
+                          <span className="break-keep text-xs font-extrabold text-white">
                             {record.name}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
-                          <span className="font-bold text-emerald-300">S1–S3 개근</span>
-                          <span>·</span>
                           <span>{record.apps}경기</span>
                           <span>·</span>
                           <span>
                             {isGkDef
-                              ? `${record.cleanSheets}CS · ${record.goals}G`
-                              : `${record.goals + record.assists}공격P (${record.goals}G ${record.assists}A)`}
+                              ? `무실점 ${record.cleanSheets}경기`
+                              : `${record.goals}골 ${record.assists}도움`}
                           </span>
                           {score.growthBadge && (
                             <span className="text-amber-300 font-bold">
-                              · {score.growthBadge}
+                              · {getDynastyGrowthLabel(score.growthBadge)}
                             </span>
                           )}
                         </div>
@@ -854,7 +843,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                         <div className="font-display text-sm font-black text-amber-300">
                           ★{formatDecimal2(record.avgRating)}
                         </div>
-                        <div className="text-[9.5px] text-slate-400">
+                        <div className="text-[10px] text-slate-400">
                           OVR {record.initialOvr}→{record.finalOvr}
                         </div>
                       </div>
@@ -864,7 +853,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
               </div>
             ) : (
               <div className="empty-state py-5">
-                시즌 1부터 3까지 한 번도 팀을 떠나지 않고 뛴 프랜차이즈 스타가 없습니다.
+                3시즌을 모두 함께한 선수가 없습니다.
               </div>
             )}
           </section>
@@ -884,10 +873,10 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="hud-title text-xs sm:text-sm">
-                전체 누적 기록실 ({report.allRecords.length}명)
+                전체 기록 ({report.allRecords.length}명)
               </h4>
               <p className="text-[11px] text-slate-400">
-                현재 스쿼드 및 도중 이적·방출·임대 종료·은퇴 선수({departedCount}명) 전원 통합 기록 · 행을 누르면 시즌별 상세
+                {departedCount > 0 ? `떠난 선수 ${departedCount}명까지 모두 담았습니다 · ` : ''}행을 누르면 시즌별 기록
               </p>
             </div>
 
@@ -895,7 +884,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
               type="button"
               onClick={() => setFranchiseOnly((v) => !v)}
               aria-pressed={franchiseOnly}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 franchiseOnly
                   ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-200'
                   : 'border-line bg-canvas text-slate-300 hover:text-white'
@@ -922,7 +911,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   key={pos}
                   type="button"
                   onClick={() => setPosFilter(pos)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold cursor-pointer whitespace-nowrap ${
+                  className={`min-h-8 rounded-md px-2.5 py-1 text-[11px] font-extrabold cursor-pointer whitespace-nowrap ${
                     posFilter === pos
                       ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
                       : 'bg-canvas text-slate-400 border border-line hover:text-white'
@@ -941,14 +930,14 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   ['assists', '도움순'],
                   ['avgRating', '평점순'],
                   ['cleanSheets', '클린시트순'],
-                  ['ovrGrowth', '성장폭순'],
+                  ['ovrGrowth', '성장순'],
                 ] as [RecordSortKey, string][]
               ).map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setSortKey(key)}
-                  className={`rounded-md px-2 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap ${
+                  className={`min-h-8 rounded-md px-2 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap ${
                     sortKey === key
                       ? 'bg-amber-400/20 text-amber-200 border border-amber-400/45'
                       : 'bg-canvas text-slate-400 border border-line hover:text-slate-200'
@@ -962,21 +951,21 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
 
           {filteredRecords.length === 0 ? (
             <div className="empty-state py-6">
-              선택한 조건에 해당하는 선수 기록이 없습니다.
+              조건에 맞는 선수가 없습니다.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-line bg-canvas">
+            <SwipeTable className="rounded-md border border-line bg-canvas">
               <table className="w-full text-left text-[11px] sm:text-xs tabular-nums">
                 <thead>
                   <tr className="border-b border-line bg-panel text-[10px] text-slate-400">
                     <th className="px-2.5 py-2 font-bold whitespace-nowrap">선수</th>
-                    <th className="px-2 py-2 text-center font-bold whitespace-nowrap">재적</th>
+                    <th className="px-2 py-2 text-center font-bold whitespace-nowrap">시즌</th>
                     <th className="px-2 py-2 text-right font-bold whitespace-nowrap">출전</th>
                     <th className="px-2 py-2 text-right font-bold whitespace-nowrap">골</th>
                     <th className="px-2 py-2 text-right font-bold whitespace-nowrap">도움</th>
                     <th className="px-2 py-2 text-right font-bold whitespace-nowrap">CS</th>
                     <th className="px-2 py-2 text-right font-bold whitespace-nowrap">평점</th>
-                    <th className="px-2.5 py-2 text-right font-bold whitespace-nowrap">OVR 성장</th>
+                    <th className="px-2.5 py-2 text-right font-bold whitespace-nowrap">OVR</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -1004,25 +993,25 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                                   size="xs"
                                 />
                               )}
-                              <span className="rounded bg-raised px-1 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                              <span className="rounded bg-raised px-1 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                                 {record.primaryPosition}
                               </span>
                               <span className="font-extrabold text-white whitespace-nowrap">
                                 {record.name}
                               </span>
                               <span
-                                className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap ${statusMeta.cls}`}
+                                className={`rounded border px-1 py-px text-[10px] font-bold whitespace-nowrap ${statusMeta.cls}`}
                               >
                                 {statusMeta.label}
                               </span>
                               {score.isStrictFranchise && (
-                                <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1 py-px text-[9px] font-extrabold text-emerald-200 whitespace-nowrap">
+                                <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1 py-px text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
                                   프랜차이즈
                                 </span>
                               )}
                               {score.growthBadge && (
-                                <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
-                                  {score.growthBadge}
+                                <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                                  {getDynastyGrowthLabel(score.growthBadge)}
                                 </span>
                               )}
                             </div>
@@ -1032,7 +1021,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                           </td>
                           <td className="px-2 py-2 text-right font-bold text-white whitespace-nowrap">
                             {record.apps}
-                            <span className="ml-0.5 text-[9.5px] font-normal text-slate-500">
+                            <span className="ml-0.5 text-[10px] font-normal text-slate-500">
                               ({record.starts})
                             </span>
                           </td>
@@ -1088,7 +1077,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </SwipeTable>
           )}
         </section>
       )}
@@ -1124,8 +1113,8 @@ export function DynastyHallOfFameModal({
       >
         <div className="modal-header shrink-0">
           <div className="min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">
-              {viewProps.clubProfile.name} — 3시즌 왕조 명예의 전당
+            <h2 className="modal-title modal-title--gold">
+              {viewProps.clubProfile.name} 왕조 명예의 전당
             </h2>
           </div>
           <button

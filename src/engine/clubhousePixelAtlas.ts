@@ -499,6 +499,28 @@ function paintTurf(
   }
 }
 
+type ChalkStroke = readonly [x: number, y: number, w: number, h: number, horizontal: boolean];
+
+/** Chalk of every line tile, in 32px atlas units. Strokes run to the tile edge wherever the next tile carries on. */
+const CHALK_STROKES = {
+  grass_line_h: [[0, 14, 32, 3, true]],
+  grass_line_v: [[14, 0, 3, 32, false]],
+  grass_line_tl: [[14, 14, 18, 3, true], [14, 14, 3, 18, false]],
+  grass_line_tr: [[0, 14, 17, 3, true], [14, 14, 3, 18, false]],
+  grass_line_bl: [[14, 14, 18, 3, true], [14, 0, 3, 17, false]],
+  grass_line_br: [[0, 14, 17, 3, true], [14, 0, 3, 17, false]],
+  grass_line_t_top: [[0, 14, 32, 3, true], [14, 14, 3, 18, false]],
+  grass_line_t_bottom: [[0, 14, 32, 3, true], [14, 0, 3, 17, false]],
+  grass_goal_v_l: [[0, 0, 3, 32, false]],
+  grass_goal_tl: [[0, 14, 32, 3, true], [0, 14, 3, 18, false]],
+  grass_goal_bl: [[0, 14, 32, 3, true], [0, 0, 3, 17, false]],
+  grass_goal_v_r: [[29, 0, 3, 32, false]],
+  grass_goal_tr: [[0, 14, 32, 3, true], [29, 14, 3, 18, false]],
+  grass_goal_br: [[0, 14, 32, 3, true], [29, 0, 3, 17, false]],
+  // the halfway line runs through the centre spot
+  grass_spot: [[14, 0, 3, 32, false], [13, 13, 5, 5, true]],
+} as const satisfies Partial<Record<GroundTileId, readonly ChalkStroke[]>>;
+
 function paintChalk(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -933,6 +955,14 @@ function paintHiResGroundTile(
     case 'grass_line_tr':
     case 'grass_line_bl':
     case 'grass_line_br':
+    case 'grass_line_t_top':
+    case 'grass_line_t_bottom':
+    case 'grass_goal_v_l':
+    case 'grass_goal_tl':
+    case 'grass_goal_bl':
+    case 'grass_goal_v_r':
+    case 'grass_goal_tr':
+    case 'grass_goal_br':
     case 'grass_spot': {
       const stripe = resolveGrassStripe(tx);
       const tone =
@@ -946,25 +976,7 @@ function paintHiResGroundTile(
               : 'pitch_dark'
         ];
       paintTurf(ctx, tone, tx, ty);
-      if (tileId === 'grass_line_h') {
-        paintChalk(ctx, 0, 14, 32, 3, true, tone.shade);
-      } else if (tileId === 'grass_line_v') {
-        paintChalk(ctx, 14, 0, 3, 32, false, tone.shade);
-      } else if (tileId === 'grass_line_tl') {
-        paintChalk(ctx, 14, 14, 18, 3, true, tone.shade);
-        paintChalk(ctx, 14, 14, 3, 18, false, tone.shade);
-      } else if (tileId === 'grass_line_tr') {
-        paintChalk(ctx, 0, 14, 17, 3, true, tone.shade);
-        paintChalk(ctx, 14, 14, 3, 18, false, tone.shade);
-      } else if (tileId === 'grass_line_bl') {
-        paintChalk(ctx, 14, 14, 18, 3, true, tone.shade);
-        paintChalk(ctx, 14, 0, 3, 17, false, tone.shade);
-      } else if (tileId === 'grass_line_br') {
-        paintChalk(ctx, 0, 14, 17, 3, true, tone.shade);
-        paintChalk(ctx, 14, 0, 3, 17, false, tone.shade);
-      } else {
-        paintChalk(ctx, 14, 14, 4, 4, true, tone.shade);
-      }
+      for (const [x, y, w, h, horizontal] of CHALK_STROKES[tileId]) paintChalk(ctx, x, y, w, h, horizontal, tone.shade);
       break;
     }
     case 'fence_h': {
@@ -1114,6 +1126,14 @@ function resolveGroundBakeKey(tileId: GroundTileId, tx: number, ty: number): str
     case 'grass_line_tr':
     case 'grass_line_bl':
     case 'grass_line_br':
+    case 'grass_line_t_top':
+    case 'grass_line_t_bottom':
+    case 'grass_goal_v_l':
+    case 'grass_goal_tl':
+    case 'grass_goal_bl':
+    case 'grass_goal_v_r':
+    case 'grass_goal_tr':
+    case 'grass_goal_br':
     case 'grass_spot': {
       const s = resolveGrassStripe(tx);
       return `${tileId}@${s.academy ? 'a' : 'p'}${s.light ? 'L' : 'D'}${tx & 3},${ty & 3}`;
@@ -1832,26 +1852,30 @@ function drawStaticPropToCtx(
     }
 
     case 'lounge_sofa': {
-      // 48x24 executive leather 3-seater couch with club accent throw pillow
-      px(ctx, 2, 19, w - 4, 4, 'rgba(15, 18, 26, 0.34)');
+      // 48x16 leather 3-seater: the whole couch, feet included, fits its one-tile footprint
+      px(ctx, 1, 14, w - 2, 2, 'rgba(15, 18, 26, 0.34)');
+      px(ctx, 4, 13, 2, 2, '#10141c');
+      px(ctx, w - 6, 13, 2, 2, '#10141c');
       // Backrest
-      px(ctx, 2, 3, w - 4, 10, '#1e2430');
-      px(ctx, 4, 4, w - 8, 7, '#313c4f');
-      px(ctx, 5, 4, w - 10, 2, '#475569');
-      // 3 Seat cushions
-      px(ctx, 4, 11, w - 8, 8, '#263042');
-      px(ctx, 5, 12, 11, 6, '#39465e');
-      px(ctx, 18, 12, 12, 6, '#39465e');
-      px(ctx, 32, 12, 11, 6, '#39465e');
+      px(ctx, 2, 0, w - 4, 8, '#1e2430');
+      px(ctx, 4, 1, w - 8, 5, '#313c4f');
+      px(ctx, 5, 1, w - 10, 1, '#475569');
+      // 3 seat cushions over the front board
+      px(ctx, 3, 6, w - 6, 8, '#1e2430');
+      px(ctx, 5, 7, 12, 4, '#39465e');
+      px(ctx, 18, 7, 12, 4, '#39465e');
+      px(ctx, 31, 7, 12, 4, '#39465e');
+      for (const cx of [5, 18, 31]) px(ctx, cx, 7, 12, 1, '#465571');
+      px(ctx, 5, 12, w - 10, 1, '#2a3446');
       // Armrests
-      px(ctx, 1, 8, 4, 11, '#1e2430');
-      px(ctx, 2, 9, 2, 9, '#3d4b63');
-      px(ctx, w - 5, 8, 4, 11, '#1e2430');
-      px(ctx, w - 4, 9, 2, 9, '#3d4b63');
+      px(ctx, 1, 4, 4, 10, '#1e2430');
+      px(ctx, 2, 5, 2, 8, '#3d4b63');
+      px(ctx, w - 5, 4, 4, 10, '#1e2430');
+      px(ctx, w - 4, 5, 2, 8, '#3d4b63');
       // Club accent throw pillow
-      px(ctx, 7, 8, 6, 5, kit.primary);
-      px(ctx, 8, 9, 4, 3, clubLight);
-      px(ctx, 9, 10, 2, 1, kit.trim);
+      px(ctx, 7, 3, 6, 5, kit.primary);
+      px(ctx, 8, 4, 4, 3, clubLight);
+      px(ctx, 9, 5, 2, 1, kit.trim);
       break;
     }
 

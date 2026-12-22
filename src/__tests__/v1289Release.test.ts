@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import officeSrc from '../components/club/ClubOfficeModal.tsx?raw';
+import officeSrc from '../components/club/ClubOfficePanels.tsx?raw';
+import phoneSheetSrc from '../components/phone/ManagerPhoneSheet.tsx?raw';
 import priceTalkSrc from '../components/club/PriceTalkPanel.tsx?raw';
 import guideTierSrc from '../components/guide/GuideClubTierSection.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
@@ -55,21 +56,21 @@ describe('v12.89.0 release', () => {
     }
     expect(systemGuideSrc).toContain('<GuideClubTierSection />');
     expect(tutorialSrc).toContain('<ClubTierVisual />');
-    expect(tierPickerSrc).toContain('글로벌 랭킹 공식 등재');
+    expect(tierPickerSrc).toContain('글로벌 랭킹 등록 가능');
     expect(tierPickerSrc).toContain('TIER_RANKING_NOTICE');
     // outdated wording: players the user let go no longer show up as free agents
     for (const src of [seasonDashboardSrc, uclDashboardSrc]) expect(src).not.toContain('방출 선수 즉시 노출');
   });
 
   it('new screens follow the house style', () => {
-    for (const src of [officeSrc, priceTalkSrc, guideTierSrc, tierPickerSrc, whatsNewSrc, tutorialSrc]) {
+    for (const src of [officeSrc, phoneSheetSrc, priceTalkSrc, guideTierSrc, tierPickerSrc, whatsNewSrc, tutorialSrc]) {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toContain('transition-all');
       expect(src).not.toMatch(/zoom:/);
       expect(src).not.toMatch(/>[^<{]*(\bAI\b|봇|컴퓨터)[^<{]*</);
     }
-    expect(officeSrc).toContain('modal-backdrop');
-    expect(officeSrc).toContain('modal-panel');
-    expect(officeSrc).toContain('aria-label="닫기"');
+    // v12.91 the club office is a tab of the phone, which opens in the shared sheet (close button, focus trap)
+    expect(phoneSheetSrc).toContain('<BottomSheet');
+    expect(phoneSheetSrc).toContain('<ClubOfficePanels');
   });
 });

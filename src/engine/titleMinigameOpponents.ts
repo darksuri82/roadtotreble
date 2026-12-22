@@ -90,7 +90,7 @@ export function pickRandomHofOpponent(
     const fallback = pickRivalProfile(options?.userPrimaryColor);
     return {
       id: 'hof-fallback',
-      name: '명전 감독',
+      name: '역대 감독',
       clubName: '명예의 전당',
       avatar: fallback.avatar,
       primaryColor: fallback.primaryColor,

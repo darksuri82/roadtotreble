@@ -9,12 +9,15 @@ import {
   Swords,
   X,
 } from 'lucide-react';
+import { SwipeTable } from '../../common/SwipeTable';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
 import { Fragment, useMemo, useState } from 'react';
 import { FORMATIONS } from '../../../data/formations';
 import { computeSquadPlayerAnalytics } from '../../../engine/analyticsEngine';
 import { buildAiClubRoster, getLeagueById } from '../../../engine/dataLoader';
+import { getUserCupResultLabel } from '../../../engine/cupEngine';
 import { hydrateMpSquadWithAwakenings } from '../../../engine/mpLeagueEngine';
+import { buildCupViewForClub } from '../../../engine/mpLeagueScore';
 import { formatMainPositions } from '../../../engine/positionEngine';
 import { getPlayerAllStintsTotal } from '../../../engine/standingsEngine';
 import type { DomesticCupState } from '../../../types/cup';
@@ -50,7 +53,18 @@ import {
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
+import {
+  PITCH_CARD_CLASS,
+  PITCH_NODE_CLASS,
+  PITCH_OVR_CLASS,
+  PitchCardExtraLine,
+  PitchCardFoot,
+  PitchCardName,
+  PitchCardScore,
+} from '../../common/PitchCard';
 import { PlayerNameButton } from '../../common/PlayerNameButton';
+import { pitchCardPoint, pitchMinHeightClass } from '../../../utils/pitchCardLayout';
+import { squadCardNames } from '../../../utils/playerShortName';
 import {
   type TeamArchiveHonorBadge,
   TeamSeasonArchiveTab,
@@ -58,6 +72,7 @@ import {
 import { CupBracketView } from '../../league/CupBracketView';
 import { getLeagueTrophyDisplayName } from '../../league/LeagueFinaleBannerModal';
 import { StandingsTable } from '../../league/StandingsTable';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueSeasonSummaryProps {
@@ -95,6 +110,19 @@ type SquadSortKey =
   | 'mom'
   | 'rating';
 
+const SQUAD_SORT_LABEL: Record<SquadSortKey, string> = {
+  lineup: '라인업',
+  apps: '출전',
+  mins: '출전 시간',
+  goals: '골',
+  assists: '도움',
+  ga: '공격포인트',
+  xg: 'xG',
+  cs: '클린시트',
+  mom: 'MOM',
+  rating: '평점',
+};
+
 type MpSquadRow = Omit<SquadPlayerAnalyticsRow, 'stamina'> & {
   stamina: number | null;
   lineupIndex: number;
@@ -117,7 +145,7 @@ function friendBadgeLabel(human: MpLeagueHuman): string {
 
 function FriendBadge({ label }: { label: string }) {
   return (
-    <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[8px] font-black leading-none text-sky-200">
+    <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[11px] font-black leading-none text-sky-200">
       {label}
     </span>
   );
@@ -161,6 +189,7 @@ export function MpBestXiPitchCard({
   onSelectPlayer?: (stats: PlayerSeasonStats) => void;
 }) {
   const slots = FORMATIONS['4-3-3'].slots;
+  const cardName = squadCardNames(entries.map((e) => e.stats.playerName));
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -168,11 +197,12 @@ export function MpBestXiPitchCard({
           {title}
         </div>
         <span className="text-[11px] text-emerald-300 tabular-nums">
-          {accentLabel ?? 'MY 배지 = 우리 팀 선수'}
+          {accentLabel ?? '초록은 내 팀, 파랑은 친구 팀'}
         </span>
       </div>
 
-      <div className="pitch-surface relative aspect-[4/4.6] w-full overflow-hidden rounded-lg border border-line">
+      <div className="isolate @container w-full">
+      <div className={`pitch-surface relative aspect-[4/4.6] w-full overflow-hidden rounded-lg border border-line ${pitchMinHeightClass(1)}`}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -215,76 +245,66 @@ export function MpBestXiPitchCard({
           const friendLabel = isMine
             ? undefined
             : own.friendLabelByClub[entry.stats.teamId];
+          const point = pitchCardPoint('4-3-3', entry.slotIndex);
           return (
             <div
               key={`${entry.slotIndex}-${entry.stats.playerId}`}
-              style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
+              title={`${entry.stats.playerName} (${entry.stats.teamName})`}
+              style={{ left: `${point.x}%`, top: `${point.y}%` }}
+              className={PITCH_NODE_CLASS}
             >
               <div
-                className={`flex flex-col items-center rounded-lg px-2 py-1 min-w-[72px] sm:min-w-[84px] text-center shadow-lg ${
+                className={`${PITCH_CARD_CLASS} ${
                   isMine
-                    ? 'bg-emerald-950/95 border-2 border-emerald-400'
+                    ? 'bg-emerald-950/95 border border-emerald-400 ring-1 ring-emerald-400'
                     : friendLabel
-                      ? 'bg-sky-950/95 border-2 border-sky-400'
+                      ? 'bg-sky-950/95 border border-sky-400 ring-1 ring-sky-400'
                       : 'bg-raised/95 border border-slate-600/80'
                 }`}
               >
-                <div className="flex items-center gap-1 leading-none">
+                <PitchCardScore>
                   <span
-                    className={`font-display text-sm font-bold ${
-                      isMine
-                        ? 'text-emerald-300'
-                        : friendLabel
-                          ? 'text-sky-300'
-                          : 'text-amber-300'
+                    className={`${PITCH_OVR_CLASS} ${
+                      isMine ? 'text-emerald-300' : friendLabel ? 'text-sky-300' : 'text-amber-300'
                     }`}
                   >
                     {entry.stats.avgRating.toFixed(1)}
                   </span>
                   <span
-                    className="h-1.5 w-1.5 rounded-full"
+                    className="my-1 h-1.5 w-1.5 rounded-full ring-1 ring-white/30"
                     style={{ backgroundColor: entry.stats.teamPrimaryColor }}
                   />
-                  <span className="text-[9px] font-bold text-slate-300">
-                    {entry.stats.teamShortName}
-                  </span>
-                  {isMine && (
-                    <span className="rounded bg-emerald-400 px-1 text-[7px] font-black text-slate-950">
-                      MY
-                    </span>
-                  )}
-                  {friendLabel && (
-                    <span className="rounded bg-sky-400 px-1 text-[7px] font-black text-slate-950">
-                      {friendLabel}
-                    </span>
-                  )}
-                </div>
-                {onSelectPlayer ? (
-                  <PlayerNameButton
-                    onClick={() => onSelectPlayer(entry.stats)}
-                    className="mt-0.5 max-w-[84px] text-[10px] font-bold text-white text-center"
+                  <span
+                    className={`text-[11px] font-bold leading-[15px] ${
+                      isMine ? 'text-emerald-200' : friendLabel ? 'text-sky-200' : 'text-slate-300'
+                    }`}
                   >
-                    {entry.stats.playerName}
-                  </PlayerNameButton>
-                ) : (
-                  <span className="mt-0.5 max-w-[84px] truncate text-[10px] font-bold text-white">
-                    {entry.stats.playerName}
+                    {isMine ? '내 팀' : (friendLabel ?? entry.stats.teamShortName)}
                   </span>
+                </PitchCardScore>
+                <PitchCardName name={entry.stats.playerName} label={cardName(entry.stats.playerName)} />
+                <PitchCardExtraLine>
+                  <span className="text-slate-400">
+                    {entry.stats.position === 'GK' ||
+                    entry.stats.position === 'DF'
+                      ? `${entry.stats.cleanSheets}CS · ${entry.stats.goals}G`
+                      : `${entry.stats.goals}G ${entry.stats.assists}A`}
+                  </span>
+                </PitchCardExtraLine>
+                <PitchCardFoot label={entry.slotLabel} />
+                {onSelectPlayer && (
+                  <button
+                    type="button"
+                    aria-label={`${entry.stats.playerName} 기록 보기`}
+                    onClick={() => onSelectPlayer(entry.stats)}
+                    className="absolute inset-0 rounded-lg cursor-pointer transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                  />
                 )}
-                <span className="text-[9px] text-slate-400">
-                  {entry.stats.position === 'GK' ||
-                  entry.stats.position === 'DF'
-                    ? `${entry.stats.cleanSheets}CS · ${entry.stats.goals}G`
-                    : `${entry.stats.goals}G ${entry.stats.assists}A`}
-                </span>
               </div>
-              <span className="mt-0.5 rounded bg-canvas/85 px-1.5 text-[9px] font-bold text-slate-300">
-                {entry.slotLabel}
-              </span>
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );
@@ -326,7 +346,7 @@ function FriendHeroCard({
             }
           : undefined
       }
-      title={onClick ? `${human.nickname} (${human.profile.name}) 포메이션 보기` : undefined}
+      title={onClick ? `${human.nickname} (${clubNameBesideManager(human.profile.name, human.nickname)}) 포메이션 보기` : undefined}
       className={`min-w-0 rounded-lg border p-3 sm:p-4 space-y-2 transition-colors duration-150 ${
         onClick ? 'cursor-pointer hover:border-line-strong' : ''
       } ${
@@ -374,25 +394,25 @@ function FriendHeroCard({
               {rank ? `#${rank}` : '-'}
             </span>
             {isMe && (
-              <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[9px] font-black leading-none text-emerald-300">
-                MY
+              <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[11px] font-black leading-none text-emerald-300 whitespace-nowrap">
+                내 팀
               </span>
             )}
             {uclStatus === 'qualified' && (
-              <span className="hud-chip shrink-0 text-[9px] border-sky-400/40 bg-sky-500/12 text-sky-200">
+              <span className="hud-chip shrink-0 border-sky-400/40 bg-sky-500/12 text-sky-200">
                 UCL 진출
               </span>
             )}
             {uclStatus === 'missed' && (
-              <span className="hud-chip shrink-0 text-[9px] text-slate-500">
+              <span className="hud-chip shrink-0 text-slate-500">
                 UCL 미진출
               </span>
             )}
           </div>
-          <div className="truncate text-xs font-bold text-white">
-            {human.profile.name}
+          <div className="break-keep text-xs font-bold leading-tight text-white">
+            {clubNameBesideManager(human.profile.name, human.nickname)}
           </div>
-          <div className="truncate text-[11px] text-slate-400">
+          <div className="break-keep text-[11px] text-slate-400">
             {formatManagerTitle(human.nickname)}
           </div>
         </div>
@@ -401,7 +421,7 @@ function FriendHeroCard({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
         {row && (
           <span className="font-bold text-emerald-300">
-            {row.points}점 ({row.won}승 {row.drawn}무 {row.lost}패 · 득실{' '}
+            {row.points}점 ({row.won}승 {row.drawn}무 {row.lost}패 · 득실{'\u00A0'}
             {row.goalDifference >= 0
               ? `+${row.goalDifference}`
               : row.goalDifference}
@@ -409,7 +429,7 @@ function FriendHeroCard({
           </span>
         )}
         {h2h && h2h.played > 0 && (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[10px] font-bold text-slate-300">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[11px] font-bold text-slate-300">
             <Swords className="w-3 h-3 text-amber-300" />
             맞대결 {h2h.won}승 {h2h.drawn}무 {h2h.lost}패
           </span>
@@ -459,14 +479,14 @@ function LeagueRecordsTab({
           <div className="w-full rounded-lg border border-amber-400/35 bg-raised p-5 text-left">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                  <Crown className="w-3 h-3" />
-                  {leagueName} 올해의 선수 (리그 MVP)
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 break-keep">
+                  <Crown className="w-3 h-3 shrink-0" />
+                  {leagueName} 올해의 선수
                 </span>
                 <div className="mt-1.5">
                   <PlayerNameButton
                     onClick={() => onInspectStats(poty)}
-                    className="font-display text-2xl font-bold text-white"
+                    className="font-display text-2xl font-bold leading-tight text-white"
                   >
                     {poty.playerName}
                   </PlayerNameButton>
@@ -479,7 +499,7 @@ function LeagueRecordsTab({
               <div className="flex items-center gap-3 shrink-0">
                 <PixelTrophySvg variant="league_mvp" size={38} />
                 <div className="text-right">
-                  <div className="text-[10px] text-amber-300">평균 평점</div>
+                  <div className="text-[11px] text-amber-300">평균 평점</div>
                   <div className="font-display text-3xl font-bold text-amber-300">
                     {poty.avgRating.toFixed(2)}
                   </div>
@@ -524,10 +544,10 @@ function LeagueRecordsTab({
           <div className="overflow-hidden rounded-lg border border-line bg-canvas">
             <table className="w-full text-left text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-line text-[10px] text-slate-400">
+                <tr className="border-b border-line text-[11px] text-slate-400">
                   <th className="py-2 px-2.5 w-8 text-center">#</th>
                   <th className="py-2 px-2">선수 (소속팀)</th>
-                  <th className="py-2 px-2 text-center">포지션</th>
+                  <th className="py-2 px-2 text-center whitespace-nowrap">포지션</th>
                   <th className="py-2 px-2.5 text-right text-white">기록</th>
                 </tr>
               </thead>
@@ -593,7 +613,7 @@ function LeagueRecordsTab({
           <MpBestXiPitchCard
             title={`${leagueName} 시즌 베스트 11 (4-3-3)`}
             entries={awards.bestXi}
-            accentLabel={`우리 팀 선정: ${mineInXi}명 · 친구 팀 ${friendsInXi}명`}
+            accentLabel={`내 팀 ${mineInXi}명 · 친구 팀 ${friendsInXi}명`}
             own={own}
             onSelectPlayer={onInspectStats}
           />
@@ -611,7 +631,10 @@ function extractTransferStintMeta(st: PlayerSeasonStats | undefined): {
   if (!st) return { isTransferredIn: false, prevClubLabels: [] };
   const stintValues = st.clubStints ? Object.values(st.clubStints) : [];
   const otherStints = stintValues.filter((s) => s.teamId !== st.teamId);
+  // a club with its own stint is already named by its short name
+  const stintIds = new Set(otherStints.map((s) => s.teamId));
   const transferPrevClubs = (st.transferHistory ?? [])
+    .filter((tr) => !stintIds.has(tr.fromClubId))
     .map((tr) => tr.fromClubName || tr.fromClubId)
     .filter((label) => Boolean(label) && label !== st.teamName && label !== st.teamShortName);
   const prevClubLabels = Array.from(
@@ -631,13 +654,15 @@ function extractTransferStintMeta(st: PlayerSeasonStats | undefined): {
     ? `이전 구단: ${prevClubLabels.join(', ')} · 시즌 전체 ${tot.appearances}경기 ${tot.goals}골 ${tot.assists}도움`
     : prevClubLabels.length > 0
       ? `이전 구단: ${prevClubLabels.join(', ')}`
-      : '시즌 중 영입 (구단 기록 분리)';
+      : '시즌 중 영입';
   return { isTransferredIn: true, prevClubLabels, allStintsSummary };
 }
 
-function buildSquadRows(
+/** Rows for one friend's squad tab. `clubId` picks that club's own stint out of each player's record. */
+export function buildSquadRows(
   stats: PlayerSeasonStats[],
   squad: MpSquadInput | undefined,
+  clubId: string,
 ): MpSquadRow[] {
   const statsById: Record<string, PlayerSeasonStats> = {};
   for (const st of stats) statsById[st.playerId] = st;
@@ -656,6 +681,7 @@ function buildSquadRows(
       starters: squad.starters,
       bench: squad.bench,
       allPlayerStats: statsById,
+      clubId,
     });
     base.forEach((row, i) => {
       if (seen.has(row.playerId)) return;
@@ -723,7 +749,7 @@ export function MpFriendSquadTab({
   stats,
   squad,
   leagueName = '리그',
-  milestoneLabel = '정규리그 종료 시점 스쿼드',
+  milestoneLabel = '리그가 끝난 시점의 스쿼드',
   staffCoachId = null,
   budgetState = null,
   cupResultLabel = null,
@@ -752,7 +778,7 @@ export function MpFriendSquadTab({
   onOpenFormation?: () => void;
 }) {
   const [sortKey, setSortKey] = useState<SquadSortKey>('lineup');
-  const squadRows = buildSquadRows(stats, squad);
+  const squadRows = buildSquadRows(stats, squad, human.clubId);
 
   const sortedSquad = [...squadRows].sort((a, b) => {
     switch (sortKey) {
@@ -824,15 +850,15 @@ export function MpFriendSquadTab({
 
       {!squad && (
         <div className="hud-title flex min-w-0 text-sm">
-          <span className="min-w-0 truncate">
-            {human.profile.name} ({formatManagerTitle(human.nickname)})
+          <span className="min-w-0 break-keep">
+            {clubNameBesideManager(human.profile.name, human.nickname)} ({formatManagerTitle(human.nickname)})
           </span>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
         <div className="rounded-lg border border-line bg-raised p-4">
-          <div className="text-[11px] text-slate-400">정규 리그 순위 · 승점</div>
+          <div className="text-[11px] text-slate-400">리그 순위 · 승점</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-display text-2xl font-bold text-amber-300">
               {rank ? `${rank}위` : '-'}
@@ -852,8 +878,8 @@ export function MpFriendSquadTab({
         <div className="rounded-lg border border-line bg-raised p-4">
           <div className="text-[11px] text-slate-400">득점 · 실점 · 득실</div>
           {row ? (
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-white">
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-2xl font-bold leading-tight text-white whitespace-nowrap">
                 {row.goalsFor} : {row.goalsAgainst}
               </span>
               <span
@@ -879,11 +905,11 @@ export function MpFriendSquadTab({
             <span className="font-display text-2xl font-bold text-emerald-300">
               {topScorer ? topScorer.goals : 0}
             </span>
-            <span className="min-w-0 truncate text-xs text-slate-400">
+            <span className="min-w-0 break-keep text-xs leading-tight text-slate-400">
               {topScorer && topScorer.goals > 0 ? topScorer.playerName : '-'}
             </span>
           </div>
-          <div className="mt-1 truncate text-[11px] text-slate-400">
+          <div className="mt-1 break-keep text-[11px] text-slate-400">
             도움{' '}
             <strong className="text-sky-300">
               {topAssister ? topAssister.assists : 0}
@@ -901,7 +927,7 @@ export function MpFriendSquadTab({
               {topRated ? topRated.avgRating.toFixed(2) : '-'}
             </span>
           </div>
-          <div className="mt-1 truncate text-[11px] text-slate-400">
+          <div className="mt-1 break-keep text-[11px] text-slate-400">
             {topRated ? topRated.playerName : '-'}
           </div>
         </div>
@@ -909,15 +935,15 @@ export function MpFriendSquadTab({
 
       <div className="rounded-lg border border-line bg-raised p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate text-sm font-extrabold text-white">
-            {human.profile.name} 선수단 {squadRows.length}명 시즌 세부 기록
+          <h3 className="min-w-0 break-keep text-sm font-extrabold text-white">
+            {human.profile.name} 선수단 {squadRows.length}명 시즌 기록
           </h3>
           <div className="flex items-center gap-2 shrink-0">
             {onOpenFormation && (
               <button
                 type="button"
                 onClick={onOpenFormation}
-                className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"
+                className="min-h-9 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"
               >
                 <LayoutGrid className="w-3 h-3" />
                 포메이션 보기
@@ -926,28 +952,23 @@ export function MpFriendSquadTab({
             <button
               type="button"
               onClick={() => setSortKey('lineup')}
-              className="min-h-8 inline-flex items-center gap-1 whitespace-nowrap py-1.5 text-[11px] text-slate-500 transition-colors duration-150 hover:text-white cursor-pointer"
+              className="min-h-9 inline-flex items-center gap-1 whitespace-nowrap py-1.5 text-[11px] text-slate-500 transition-colors duration-150 hover:text-white cursor-pointer"
             >
               <ArrowUpDown className="w-3 h-3" />
-              정렬: {sortKey === 'lineup' ? '라인업' : sortKey.toUpperCase()}
+              정렬: {SQUAD_SORT_LABEL[sortKey]}
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
+        <SwipeTable className="rounded-lg border border-line bg-canvas">
           <table className="w-full min-w-[720px] text-left text-xs tabular-nums">
             <thead>
               <tr className="border-b border-line text-[11px] text-slate-400">
                 <th className="py-2.5 px-3">선수</th>
                 <th className="py-2.5 px-2 text-center">주 출전 포지션</th>
-                <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('apps')} className="hover:text-white cursor-pointer">
-                    출전(선발/교체)
-                  </button>
-                </th>
-                <th className="py-2.5 px-2 text-center">
-                  <button type="button" onClick={() => setSortKey('mins')} className="hover:text-white cursor-pointer">
-                    출전시간
+                <th className="py-2.5 px-3 text-center text-white whitespace-nowrap">
+                  <button type="button" onClick={() => setSortKey('rating')} className="hover:text-emerald-300 cursor-pointer">
+                    평균 평점
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
@@ -958,6 +979,16 @@ export function MpFriendSquadTab({
                 <th className="py-2.5 px-2 text-center">
                   <button type="button" onClick={() => setSortKey('assists')} className="hover:text-white cursor-pointer">
                     도움
+                  </button>
+                </th>
+                <th className="py-2.5 px-2 text-center">
+                  <button type="button" onClick={() => setSortKey('apps')} className="hover:text-white cursor-pointer">
+                    출전(선발/교체)
+                  </button>
+                </th>
+                <th className="py-2.5 px-2 text-center">
+                  <button type="button" onClick={() => setSortKey('mins')} className="hover:text-white cursor-pointer">
+                    출전 시간
                   </button>
                 </th>
                 <th className="py-2.5 px-2 text-center">
@@ -980,18 +1011,13 @@ export function MpFriendSquadTab({
                     MOM
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center text-white">
-                  <button type="button" onClick={() => setSortKey('rating')} className="hover:text-emerald-300 cursor-pointer">
-                    평균 평점
-                  </button>
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {sortedSquad.length === 0 && (
                 <tr>
                   <td colSpan={11} className="py-6 text-center text-slate-500">
-                    기록 없음
+                    아직 기록이 없습니다
                   </td>
                 </tr>
               )}
@@ -1010,7 +1036,7 @@ export function MpFriendSquadTab({
                       <tr className="bg-canvas/50">
                         <td
                           colSpan={11}
-                          className="py-1 px-3 text-[10px] font-bold text-slate-500"
+                          className="py-1 px-3 text-[11px] font-bold text-slate-500"
                         >
                           {groupLabel}
                         </td>
@@ -1038,7 +1064,7 @@ export function MpFriendSquadTab({
                             const meta = getClassicEraMeta(r.classicEra);
                             return (
                               <span
-                                className={`inline-flex items-center rounded px-1 py-px text-[9px] font-black leading-none shrink-0 ${meta.inlineChipClass}`}
+                                className={`inline-flex items-center rounded px-1 py-px text-[11px] font-black leading-none shrink-0 ${meta.inlineChipClass}`}
                               >
                                 {meta.shortLabel}
                               </span>
@@ -1048,7 +1074,7 @@ export function MpFriendSquadTab({
                             <Diamond className="w-3 h-3 text-cyan-300 shrink-0" />
                           )}
                           {(r.awakeningGain ?? 0) > 0 && (
-                            <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/20 px-1 py-px text-[9px] font-black leading-none text-rose-200 shrink-0">
+                            <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/20 px-1 py-px text-[11px] font-black leading-none text-rose-200 shrink-0">
                               <Flame className="w-2.5 h-2.5 text-orange-400" />
                               +{r.awakeningGain}
                             </span>
@@ -1056,19 +1082,21 @@ export function MpFriendSquadTab({
                           {r.isTransferredIn && (
                             <span
                               title={r.allStintsSummary}
-                              className="inline-flex items-center rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[9px] font-black leading-none text-sky-200 shrink-0 whitespace-nowrap"
+                              className="inline-flex items-center rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[11px] font-black leading-none text-sky-200 shrink-0 whitespace-nowrap"
                             >
                               이적생
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[11px] text-slate-500">
                           OVR {r.ovr}
                           {(r.awakeningGain ?? 0) > 0 ? (
                             <span className="text-rose-300 font-bold"> (각성)</span>
                           ) : null}
                           {r.stamina !== null ? ` · STA ${r.stamina}` : ''} ·{' '}
-                          {formatMainPositions({ mainPositions: r.mainPositions })}
+                          <span className="whitespace-nowrap">
+                            {formatMainPositions({ mainPositions: r.mainPositions })}
+                          </span>
                           {r.prevClubLabels && r.prevClubLabels.length > 0 && (
                             <span className="text-sky-300/85">
                               {' '}· 전 {r.prevClubLabels.join(', ')}
@@ -1077,24 +1105,27 @@ export function MpFriendSquadTab({
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-center">
-                        <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                        <span className="rounded bg-raised px-1.5 py-0.5 text-[11px] font-bold text-slate-200">
                           {r.primaryDeployedPosition}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2 text-center text-slate-300">
-                        <strong className="text-white">{r.appearances}</strong>{' '}
-                        <span className="text-[10px] text-slate-500">
-                          ({r.starts}/{r.subAppearances})
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 text-center text-slate-300">
-                        {r.minutesPlayed.toLocaleString()}분
+                      <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
+                        {r.appearances > 0 ? r.avgRating.toFixed(2) : '-'}
                       </td>
                       <td className="py-2.5 px-2 text-center font-bold text-white">
                         {r.goals}
                       </td>
                       <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                         {r.assists}
+                      </td>
+                      <td className="py-2.5 px-2 text-center text-slate-300 whitespace-nowrap">
+                        <strong className="text-white">{r.appearances}</strong>{' '}
+                        <span className="text-[11px] text-slate-500">
+                          ({r.starts}/{r.subAppearances})
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2 text-center text-slate-300 whitespace-nowrap">
+                        {r.minutesPlayed.toLocaleString()}분
                       </td>
                       <td className="py-2.5 px-2 text-center font-bold text-emerald-300">
                         {r.goalContributions}
@@ -1110,16 +1141,13 @@ export function MpFriendSquadTab({
                       <td className="py-2.5 px-2 text-center font-bold text-amber-300">
                         {r.momCount}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
-                        {r.appearances > 0 ? r.avgRating.toFixed(2) : '-'}
-                      </td>
                     </tr>
                   </Fragment>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        </SwipeTable>
       </div>
     </div>
   );
@@ -1272,8 +1300,8 @@ export function MpLeagueSeasonSummary({
                     />
                     <span className="truncate">컵 우승 {cupName}</span>
                     {cupChampionId && cupChampionId === myClubId && (
-                      <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[8px] font-black leading-none text-emerald-300">
-                        MY
+                      <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[11px] font-black leading-none text-emerald-300 whitespace-nowrap">
+                        내 팀
                       </span>
                     )}
                     {cupChampionId && friendLabelByClub[cupChampionId] && (
@@ -1294,7 +1322,7 @@ export function MpLeagueSeasonSummary({
                 acked ? (
                   <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-[11px] font-bold text-slate-400">
                     <Hourglass className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-                    <span className="shrink-0">다른 감독 대기 중</span>
+                    <span className="shrink-0">{waitingNames.length > 0 ? '기다리는 중' : '곧 넘어갑니다'}</span>
                     {waitingNames.length > 0 && (
                       <span className="truncate text-sky-300">
                         {waitingNames.join(', ')}
@@ -1364,10 +1392,10 @@ export function MpLeagueSeasonSummary({
                 </div>
                 <div className="space-y-1.5 min-w-0">
                   <div className="hud-eyebrow">
-                    UEFA CHAMPIONS LEAGUE · 36팀 진입
+                    UEFA CHAMPIONS LEAGUE
                   </div>
                   <h2 className="text-base sm:text-lg font-extrabold text-white break-keep">
-                    챔피언스리그 진출 확정 ({qualifiedHumans.length}명)
+                    챔피언스리그 진출 {qualifiedHumans.length}명
                   </h2>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {qualifiedHumans.map((h) => (
@@ -1382,7 +1410,7 @@ export function MpLeagueSeasonSummary({
                           size={18}
                         />
                         {h.nickname}
-                        <span className="font-mono text-[10px] text-sky-300 tabular-nums">
+                        <span className="font-mono text-[11px] text-sky-300 tabular-nums">
                           #{rankByClub[h.clubId]}
                         </span>
                       </span>
@@ -1395,7 +1423,7 @@ export function MpLeagueSeasonSummary({
                 {acked ? (
                   <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-line px-4 py-2.5 text-xs font-bold text-slate-400">
                     <Hourglass className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-                    <span>대기 중</span>
+                    <span>{waitingNames.length > 0 ? '기다리는 중' : '곧 넘어갑니다'}</span>
                     {waitingNames.length > 0 && (
                       <span className="text-sky-300">{waitingNames.join(', ')}</span>
                     )}
@@ -1406,7 +1434,7 @@ export function MpLeagueSeasonSummary({
                     onClick={onContinue}
                     className="btn-primary w-full md:w-auto gap-2 px-5 py-2.5 text-sm"
                   >
-                    챔피언스리그 진입
+                    챔피언스리그로
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
@@ -1430,8 +1458,8 @@ export function MpLeagueSeasonSummary({
             >
               <span className="max-w-[9rem] truncate">{label}</span>
               {id === `club:${myClubId}` && (
-                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[8px] font-black leading-none text-emerald-300">
-                  MY
+                <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-0.5 text-[11px] font-black leading-none text-emerald-300 whitespace-nowrap">
+                  내 팀
                 </span>
               )}
             </button>
@@ -1488,11 +1516,16 @@ export function MpLeagueSeasonSummary({
               stats={summary.squadStats[squadHuman.clubId] ?? []}
               squad={hydratedSquads[squadHuman.clubId]}
               leagueName={leagueName}
-              milestoneLabel="정규리그 종료 시점 스쿼드"
+              milestoneLabel="리그가 끝난 시점의 스쿼드"
               staffCoachId={hMeta?.staffCoach?.hiredCoachId ?? null}
               budgetState={hMeta?.budget ?? null}
               cupResultLabel={
-                cupChampionId === squadHuman.clubId ? '우승' : cup ? '참가' : null
+                cup
+                  ? getUserCupResultLabel(
+                      buildCupViewForClub(cup, squadHuman.clubId),
+                      squadHuman.clubId,
+                    )
+                  : null
               }
               honors={honors}
               h2hSummary={

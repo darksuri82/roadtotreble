@@ -20,6 +20,7 @@ import type {
   StoryUclR16Prepared,
 } from '../types/storyMode';
 import { getPlayerAttributes } from './attributeEngine';
+import { mergeSeenEventIds } from './conditionEngine';
 import { didUserWinCup } from './cupEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
@@ -145,7 +146,7 @@ export function buildStoryPlayerFromSeed(
     def: seed.ovr,
     stamina: seed.sta,
     playstyles: [...seed.styles],
-    scoutNote: seed.note ?? `${clubName} 핵심 자원`,
+    scoutNote: seed.note ?? `${clubName} 소속`,
     isLegend: false,
     ...(explicitAttrs ? { attrs: explicitAttrs } : {}),
   };
@@ -453,7 +454,7 @@ export function evaluateStoryChecklist(params: {
   const rankLabel = notStarted ? '개막 전' : `${userRank}위`;
   const standingNow = notStarted
     ? '개막 전'
-    : `${leagueFinished ? '최종' : '현재'} ${userRank}위 · ${userRow?.points ?? 0}점`;
+    : `${leagueFinished ? '최종 ' : ''}${userRank}위 · ${userRow?.points ?? 0}점`;
   const wonLeague = leagueFinished && userRank === 1;
   const wonCup = didUserWinCup(season.cup, USER_CLUB_ID);
   const cupFinished = Boolean(season.cup?.completed);
@@ -463,6 +464,13 @@ export function evaluateStoryChecklist(params: {
   const uclFinished = Boolean(season.ucl?.completed);
   const uclUserEliminated =
     Boolean(season.ucl?.userEliminatedAt) || (uclFinished && !wonUcl);
+  const uclLabel = wonUcl
+    ? '우승'
+    : uclUserEliminated
+      ? '탈락'
+      : season.ucl
+        ? '진행 중'
+        : '시작 전';
 
   const awakenedMap = season.awakenedPlayers ?? {};
   const allUserPlayers = [...starters, ...bench].filter(
@@ -532,10 +540,10 @@ export function evaluateStoryChecklist(params: {
           : 'in_progress',
       progressText:
         wonLeague && wonCup
-          ? 'EPL·FA컵 더블 달성!'
+          ? 'EPL·FA 컵 더블'
           : pts >= 85
-            ? `리그 승점 ${pts}점 (85+ 달성)`
-            : `승점 ${pts}/85 · FA컵 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'}`,
+            ? `리그 승점 ${pts}점`
+            : `승점 ${pts}/85 · FA 컵 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'}`,
     });
   } else if (storyMode.scenarioId === '0708_manutd') {
     // 1) League + UCL Double
@@ -548,7 +556,7 @@ export function evaluateStoryChecklist(params: {
         : star1Failed
           ? 'failed'
           : 'in_progress',
-      progressText: `EPL ${wonLeague ? '우승' : rankLabel} · UCL ${wonUcl ? '우승' : uclUserEliminated ? '탈락' : season.ucl ? '토너먼트 진행' : '16강 대기'}`,
+      progressText: `EPL ${wonLeague ? '우승' : rankLabel} · UCL ${uclLabel}`,
     });
 
     // 2) Park Ji-sung Awakening + All-competition 20+ G+A (v12.72.0: 15, once quick select stopped benching him, was a given)
@@ -569,7 +577,7 @@ export function evaluateStoryChecklist(params: {
         : seasonTotallyDone
           ? 'failed'
           : 'in_progress',
-      progressText: `박지성 각성 ${parkAwakened ? '완료' : '미달성'} · 공격P ${parkContrib.total}/${STORY_STAR_RULES.parkTotalGa} (${parkContrib.goals}골 ${parkContrib.assists}도움)`,
+      progressText: `박지성 각성 ${parkAwakened ? '완료' : '전'} · 공격포인트 ${parkContrib.total}/${STORY_STAR_RULES.parkTotalGa} (${parkContrib.goals}골 ${parkContrib.assists}도움)`,
     });
 
     // 3) Park Ji-sung selected to the season Best XI (globalAwards.worldBestXi, domestic + cup + UCL pool)
@@ -579,8 +587,8 @@ export function evaluateStoryChecklist(params: {
     let star3Status: StoryChecklistEvalItem['status'] = 'in_progress';
     let star3Text =
       parkAvgRating > 0
-        ? `시즌 진행 중 (박지성 평균 평점 ${parkAvgRating.toFixed(2)} · 공격P ${parkContrib.total})`
-        : '시즌 베스트 XI 결산 대기 중';
+        ? `박지성 평균 평점 ${parkAvgRating.toFixed(2)} · 공격포인트 ${parkContrib.total}`
+        : '시즌 결산 때 발표';
 
     if (worldBestXi && worldBestXi.length > 0) {
       const inWorldBestXi = worldBestXi.some(
@@ -588,10 +596,10 @@ export function evaluateStoryChecklist(params: {
       );
       if (inWorldBestXi) {
         star3Status = 'achieved';
-        star3Text = `박지성 시즌 베스트 XI 선정 달성! (공격P ${parkContrib.total})`;
+        star3Text = `박지성 시즌 베스트 11 선정 (공격포인트 ${parkContrib.total})`;
       } else {
         star3Status = 'failed';
-        star3Text = `시즌 베스트 XI 미선정 (평균 평점 ${parkAvgRating.toFixed(2)} · 공격P ${parkContrib.total})`;
+        star3Text = `시즌 베스트 11 탈락 (평균 평점 ${parkAvgRating.toFixed(2)} · 공격포인트 ${parkContrib.total})`;
       }
     }
 
@@ -628,7 +636,7 @@ export function evaluateStoryChecklist(params: {
           : leagueFinished
             ? 'failed'
             : 'in_progress',
-      progressText: `DESK 리그 공격P ${deskTotal}/${STORY_STAR_RULES.deskLeagueGa}`,
+      progressText: `DESK 리그 공격포인트 ${deskTotal}/${STORY_STAR_RULES.deskLeagueGa}`,
     });
 
     // 3) 18-19 UCL + (EPL or FA Cup) Double/Treble
@@ -641,7 +649,7 @@ export function evaluateStoryChecklist(params: {
         : cannotDouble
           ? 'failed'
           : 'in_progress',
-      progressText: `UCL ${wonUcl ? '우승' : uclUserEliminated ? '탈락' : '진행/대기'} · 국내 ${wonLeague || wonCup ? '트로피 확보' : leagueFinished && (cupFinished || cupUserEliminated) ? '무관' : '도전 중'}`,
+      progressText: `UCL ${uclLabel} · 국내 ${wonLeague || wonCup ? '우승' : leagueFinished && (cupFinished || cupUserEliminated) ? '무관' : '도전 중'}`,
     });
   } else if (storyMode.scenarioId === '0304_arsenal') {
     const losses = userRow?.lost ?? 0;
@@ -684,8 +692,8 @@ export function evaluateStoryChecklist(params: {
             ? 'failed'
             : 'in_progress',
       progressText: unbeatenLeagueTitle
-        ? '38경기 무패 우승 달성!'
-        : `리그 ${losses}패 · UCL ${wonUcl ? '우승' : uclUserEliminated ? '탈락' : '진행/대기'}`,
+        ? '38경기 무패 우승'
+        : `리그 ${losses}패 · UCL ${uclLabel}`,
     });
   } else if (storyMode.scenarioId === '2324_leverkusen') {
     // 1) Bundesliga Title
@@ -717,7 +725,7 @@ export function evaluateStoryChecklist(params: {
         : leagueFinished
           ? 'failed'
           : 'in_progress',
-      progressText: `핵심 3인방 각성 ${levAwakenedCount}/${STORY_STAR_RULES.leverkusenTrioAwakenMin} · 비르츠 리그 공격P ${wirtzGa}/${STORY_STAR_RULES.wirtzLeagueGa}`,
+      progressText: `3인방 각성 ${levAwakenedCount}/${STORY_STAR_RULES.leverkusenTrioAwakenMin} · 비르츠 리그 공격포인트 ${wirtzGa}/${STORY_STAR_RULES.wirtzLeagueGa}`,
     });
 
     // 3) Unbeaten Bundesliga Title OR Bundesliga + DFB-Pokal Double
@@ -735,9 +743,9 @@ export function evaluateStoryChecklist(params: {
           ? 'failed'
           : 'in_progress',
       progressText: unbeatenLeague
-        ? '분데스리가 34경기 무패 우승 달성!'
+        ? '34경기 무패 우승'
         : domesticDouble
-          ? '분데스리가 · DFB-포칼 더블 달성!'
+          ? '분데스리가·DFB-포칼 더블'
           : `리그 ${losses}패 · 포칼 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'}`,
     });
   } else if (storyMode.scenarioId === '0910_inter') {
@@ -772,7 +780,7 @@ export function evaluateStoryChecklist(params: {
         : leagueFinished
           ? 'failed'
           : 'in_progress',
-      progressText: `트리오 리그 공격P ${trioGa}/${STORY_STAR_RULES.interTrioLeagueGa} · 밀리토 ${militoGoals}/${STORY_STAR_RULES.militoLeagueGoals}골`,
+      progressText: `트리오 리그 공격포인트 ${trioGa}/${STORY_STAR_RULES.interTrioLeagueGa} · 밀리토 ${militoGoals}/${STORY_STAR_RULES.militoLeagueGoals}골`,
     });
 
     // 3) Historic Italian Treble (Serie A + Coppa Italia + 09-10 UCL)
@@ -785,7 +793,7 @@ export function evaluateStoryChecklist(params: {
         : cannotTreble
           ? 'failed'
           : 'in_progress',
-      progressText: `리그 ${wonLeague ? '우승' : rankLabel} · 코파 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'} · UCL ${wonUcl ? '우승' : uclUserEliminated ? '탈락' : '진행/대기'}`,
+      progressText: `리그 ${wonLeague ? '우승' : rankLabel} · 코파 ${wonCup ? '우승' : cupUserEliminated ? '탈락' : '진행 중'} · UCL ${uclLabel}`,
     });
   } else {
     // 1314_atletico
@@ -821,7 +829,7 @@ export function evaluateStoryChecklist(params: {
           : cannotWinLeague || uclUserEliminated
             ? 'failed'
             : 'in_progress',
-      progressText: `라리가 ${wonLeague ? '우승' : rankLabel} · UCL ${wonUcl ? '우승' : uclUserEliminated ? '탈락' : '진행/대기'}`,
+      progressText: `라리가 ${wonLeague ? '우승' : rankLabel} · UCL ${uclLabel}`,
     });
   }
 
@@ -868,6 +876,14 @@ export function saveStoryCodex(codex: StoryCodexStorage): void {
   }
 }
 
+/** Adds the events of the running scenario to the record every scenario shares. */
+export function rememberStoryEventIds(eventIds: readonly string[]): void {
+  const codex = loadStoryCodex();
+  const known = new Set(codex.seenEventIds ?? []);
+  if (eventIds.every((id) => known.has(id))) return;
+  saveStoryCodex({ ...codex, seenEventIds: mergeSeenEventIds(codex.seenEventIds, eventIds) });
+}
+
 export function recordStoryCompletionInCodex(params: {
   codex: StoryCodexStorage;
   summary: StoryChecklistSummary;
@@ -898,6 +914,7 @@ export function recordStoryCompletionInCodex(params: {
   };
 
   const nextCodex: StoryCodexStorage = {
+    ...codex,
     version: 1,
     records: {
       ...codex.records,

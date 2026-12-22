@@ -11,6 +11,7 @@ export type JosaPair =
   | '과/와'
   | '으로/로'
   | '이라/라'
+  | '이면/면'
   | '이에요/예요';
 
 type BatchimKind = 'none' | 'rieul' | 'other';
@@ -72,6 +73,8 @@ export function josaOf(word: string | number, pair: JosaPair): string {
       return kind === 'other' ? '으로' : '로';
     case '이라/라':
       return hasBatchim ? '이라' : '라';
+    case '이면/면':
+      return hasBatchim ? '이면' : '면';
     case '이에요/예요':
       return hasBatchim ? '이에요' : '예요';
   }

@@ -109,30 +109,34 @@ export function DynastyEpilogueModal({
         {/* Header: epilogue label + chapter indicator */}
         <div className="modal-header shrink-0">
           <div className="min-w-0">
-            <div className="modal-title modal-title--gold truncate">
+            <div className="modal-title modal-title--gold">
               {clubName}의 3년
             </div>
-            <div className="hud-eyebrow mt-0.5 pl-2.5 text-amber-300/75 tabular-nums">
-              DYNASTY EPILOGUE · {safeIndex + 1}/{total}
+            <div className="mt-0.5 pl-2.5 text-[10.5px] font-semibold text-amber-300/75 tabular-nums">
+              에필로그 {safeIndex + 1}/{total}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
-            <div className="flex items-center gap-1" aria-label="챕터">
+            <div className="flex items-center" aria-label="챕터">
               {chapters.map((c, i) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setIndex(i)}
-                  className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
-                    i === safeIndex
-                      ? 'w-5 bg-amber-400'
-                      : i < safeIndex
-                        ? 'w-2.5 bg-amber-400/45 hover:bg-amber-300/70'
-                        : 'w-2.5 bg-hover hover:bg-slate-500'
-                  }`}
+                  className="group flex h-9 cursor-pointer items-center justify-center px-1"
                   aria-label={`${i + 1}막`}
                   aria-current={i === safeIndex ? 'step' : undefined}
-                />
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-[width,background-color] duration-200 ${
+                      i === safeIndex
+                        ? 'w-5 bg-amber-400'
+                        : i < safeIndex
+                          ? 'w-2.5 bg-amber-400/45 group-hover:bg-amber-300/70'
+                          : 'w-2.5 bg-hover group-hover:bg-slate-500'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
             <button
@@ -163,11 +167,12 @@ export function DynastyEpilogueModal({
               trophyCount={chapter.scene.trophyCount}
               rivalColor={chapter.scene.rivalColor}
               seasonTrophyCounts={chapter.scene.seasonTrophyCounts}
+              cast={chapter.scene.cast}
             />
           </div>
           <div key={chapter.id} className="stagger-in p-4 space-y-3">
             <div className="space-y-1.5">
-              <div className="hud-eyebrow text-amber-300/75 whitespace-nowrap truncate">
+              <div className="truncate text-[10.5px] font-semibold text-amber-300/80">
                 {chapter.kicker}
               </div>
               <h2 className="text-base sm:text-lg font-black text-white leading-snug break-keep">
@@ -191,7 +196,7 @@ export function DynastyEpilogueModal({
                     {chip.label}
                   </div>
                   <div
-                    className={`mt-0.5 text-xs sm:text-sm font-black whitespace-nowrap truncate ${CHIP_TONE[chip.tone].value}`}
+                    className={`mt-0.5 text-xs sm:text-sm font-black break-keep ${CHIP_TONE[chip.tone].value}`}
                   >
                     {chip.value}
                   </div>
@@ -206,16 +211,16 @@ export function DynastyEpilogueModal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-8 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-9 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
           >
-            에필로그 건너뛰기
+            건너뛰기
           </button>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={safeIndex === 0}
-              className="btn-ghost gap-0.5 px-3 py-2 text-xs"
+              className="btn-ghost min-h-9 gap-0.5 px-3 py-2 text-xs"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               이전
@@ -223,9 +228,9 @@ export function DynastyEpilogueModal({
             <button
               type="button"
               onClick={() => (isLast ? onClose() : setIndex(safeIndex + 1))}
-              className="inline-flex items-center gap-0.5 rounded-lg bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-9 items-center gap-0.5 rounded-lg bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
             >
-              {isLast ? '에필로그 닫기' : '다음'}
+              {isLast ? '닫기' : '다음'}
               {!isLast && <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           </div>

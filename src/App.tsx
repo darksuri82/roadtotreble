@@ -2,13 +2,17 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { AwakeningCelebrationModal } from './components/common/AwakeningCelebrationModal';
 import { AwakeningPremonitionModal } from './components/common/AwakeningPremonitionModal';
+import { ChunkRecoveryScreen } from './components/common/ChunkRecovery';
 import { FfpOpeningNoticeModal } from './components/common/FfpOpeningNoticeModal';
 import { HeaderNav } from './components/common/HeaderNav';
 import { InjuryAlertModal } from './components/common/InjuryAlertModal';
 import { InjuryReturnToast } from './components/common/InjuryReturnToast';
+import { type ChunkRecoveryProps, recoverChunk } from './components/common/lazyChunk';
 import { ManagerEventModal } from './components/common/ManagerEventModal';
 import { RolePlaystyleUnlockToast } from './components/common/RolePlaystyleUnlockToast';
 import { SaveStatusToast } from './components/common/SaveStatusToast';
+import { ScreenVeil } from './components/common/ScreenVeil';
+import { ScreenSkeleton, type ScreenSkeletonShape } from './components/common/Skeletons';
 import { StaffCoachHireModal } from './components/common/StaffCoachHireModal';
 import { TacticalAdaptationModal } from './components/common/TacticalAdaptationModal';
 import { DraftScreen } from './components/draft/DraftScreen';
@@ -25,32 +29,53 @@ import { FormationSelect } from './components/setup/FormationSelect';
 import { ManagerRouletteScreen } from './components/setup/ManagerRouletteScreen';
 import { TitleScreen } from './components/setup/TitleScreen';
 import { UclDashboard } from './components/ucl/UclDashboard';
+import { getLeagueById } from './engine/dataLoader';
 import { resetBodyScrollOnPhaseChange } from './hooks/useBodyScrollLock';
 import { useGlobalModalA11y } from './hooks/useGlobalModalA11y';
 import { GameProvider, useGame } from './store/GameContext';
+import { describeMatchStage } from './utils/matchStage';
+
+/** v12.91 a screen file that did not arrive: a card in its place, with the header and the save intact. */
+function ScreenRecovery({ status, onRetry }: ChunkRecoveryProps<object>) {
+  const { multiplayerOpen, dreamMatchOpen, closeMultiplayer, closeDreamMatch, returnToTitle } = useGame();
+  if (status === 'opening') return <ScreenLoadingFallback />;
+  return (
+    <ChunkRecoveryScreen
+      busy={status === 'retrying'}
+      onRetry={onRetry}
+      onLeave={multiplayerOpen ? closeMultiplayer : dreamMatchOpen ? closeDreamMatch : returnToTitle}
+    />
+  );
+}
 
 // v12.68.0: multiplayer, dream match and story screens load on first open, not at start-up.
 const MultiplayerArena = lazy(() =>
-  import('./components/multiplayer/MultiplayerArena').then((m) => ({ default: m.MultiplayerArena })),
+  recoverChunk(
+    () => import('./components/multiplayer/MultiplayerArena').then((m) => ({ default: m.MultiplayerArena })),
+    ScreenRecovery,
+  ),
 );
 const DreamMatchArena = lazy(() =>
-  import('./components/dream/DreamMatchArena').then((m) => ({ default: m.DreamMatchArena })),
+  recoverChunk(
+    () => import('./components/dream/DreamMatchArena').then((m) => ({ default: m.DreamMatchArena })),
+    ScreenRecovery,
+  ),
 );
 const StoryModeHub = lazy(() =>
-  import('./components/story/StoryModeHub').then((m) => ({ default: m.StoryModeHub })),
+  recoverChunk(
+    () => import('./components/story/StoryModeHub').then((m) => ({ default: m.StoryModeHub })),
+    ScreenRecovery,
+  ),
 );
 const StorySetupScreen = lazy(() =>
-  import('./components/story/StorySetupScreen').then((m) => ({ default: m.StorySetupScreen })),
+  recoverChunk(
+    () => import('./components/story/StorySetupScreen').then((m) => ({ default: m.StorySetupScreen })),
+    ScreenRecovery,
+  ),
 );
 
-function ScreenLoadingFallback() {
-  return (
-    <div className="mx-auto w-full max-w-3xl space-y-2.5 px-4 pt-8" aria-busy="true" aria-label="불러오는 중">
-      <div className="skeleton-line w-2/5" />
-      <div className="skeleton-line w-4/5" />
-      <div className="skeleton-line w-3/5" />
-    </div>
-  );
+function ScreenLoadingFallback({ shape }: { shape?: ScreenSkeletonShape }) {
+  return <ScreenSkeleton shape={shape} />;
 }
 
 function GameRouter() {
@@ -90,6 +115,11 @@ function GameRouter() {
     resetBodyScrollOnPhaseChange();
   }, [state.phase]);
 
+  // v12.91 multiplayer and dream match open over the same phase: they also start (and hand back) at the top
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [multiplayerOpen, dreamMatchOpen]);
+
   const isPlayableSeason =
     !dreamMatchOpen &&
     !multiplayerOpen &&
@@ -112,6 +142,11 @@ function GameRouter() {
       state.season?.budgetState &&
       state.season.budgetState.ffpTier >= 1,
   );
+  const matchStageContext = {
+    leagueName: state.season ? getLeagueById(state.season.leagueId).koreanName : null,
+    cup: state.season?.cup,
+    uclCompleted: state.season?.ucl?.completed,
+  };
   const pendingAwakeningAlert =
     activeBlockingModal === 'awakening_celebration'
       ? (state.season?.pendingAwakeningAlerts?.[0] ?? null)
@@ -154,13 +189,16 @@ function GameRouter() {
   return (
     <div className="min-h-dvh w-full max-w-full overflow-x-clip flex flex-col">
       <HeaderNav />
+      <ScreenVeil
+        sceneKey={multiplayerOpen ? 'multiplayer' : dreamMatchOpen ? 'dream' : state.phase}
+      />
       <main className="flex-1 w-full max-w-full pb-10">
         {multiplayerOpen ? (
-          <Suspense fallback={<ScreenLoadingFallback />}>
+          <Suspense fallback={<ScreenLoadingFallback shape="lobby" />}>
             <MultiplayerArena />
           </Suspense>
         ) : dreamMatchOpen ? (
-          <Suspense fallback={<ScreenLoadingFallback />}>
+          <Suspense fallback={<ScreenLoadingFallback shape="versus" />}>
             <DreamMatchArena />
           </Suspense>
         ) : (
@@ -172,7 +210,7 @@ function GameRouter() {
               </Suspense>
             )}
             {state.phase === 'story_setup' && (
-              <Suspense fallback={<ScreenLoadingFallback />}>
+              <Suspense fallback={<ScreenLoadingFallback shape="pitch" />}>
                 <StorySetupScreen />
               </Suspense>
             )}
@@ -188,7 +226,7 @@ function GameRouter() {
         )}
       </main>
       <LegacyHubModal />
-      <AchievementToast />
+      <AchievementToast waiting={injuryReturnToasts.length > 0 || rolePlaystyleToasts.length > 0} />
       <SaveStatusToast open={saveFailed} onDismiss={dismissSaveFailed} />
       <InjuryReturnToast
         toasts={injuryReturnToasts}
@@ -221,6 +259,8 @@ function GameRouter() {
         <AwakeningCelebrationModal
           key={`awakening-${pendingAwakeningAlert.playerId}-${pendingAwakeningAlert.round}`}
           alert={pendingAwakeningAlert}
+          stageLabel={describeMatchStage(pendingAwakeningAlert, matchStageContext)}
+          carriesOver={!state.storyMode}
           onDismiss={dismissAwakeningAlert}
           club={state.userClub}
         />
@@ -229,6 +269,7 @@ function GameRouter() {
         <AwakeningPremonitionModal
           key={`premonition-${pendingPremonitionAlert.playerId}-${pendingPremonitionAlert.round}`}
           alert={pendingPremonitionAlert}
+          stageLabel={describeMatchStage(pendingPremonitionAlert, matchStageContext)}
           onDismiss={dismissPremonitionAlert}
         />
       )}
@@ -263,6 +304,7 @@ function GameRouter() {
           managerAvatar={state.manager.avatar}
           managerName={state.manager.name}
           userClub={state.userClub}
+          hasHeadCoach={Boolean(state.season?.staffCoach?.hiredCoachId)}
           onSelectChoice={resolveManagerEvent}
           onDismissResolution={dismissManagerEventResolution}
         />

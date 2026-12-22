@@ -13,9 +13,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '4-3-3',
     name: '4-3-3 공격형',
     shortTag: '측면·압박 밸런스',
-    description: '양 측면 윙어와 3인 미드필드가 균형을 이루는 현대 축구 표준 포메이션',
-    strengthSummary: '측면 공격·압박 밸런스 우수 (3-5-2 윙백 배후·4-2-3-1 측면 압박에 강점)',
-    weaknessSummary: '3-5-2의 두터운 중앙(3미들+투톱) 상대로 중원 점유율 압박, 3-4-2-1 하프스페이스에 주의',
+    description: '양쪽 윙어와 미드필더 셋으로 공수 균형을 맞추는 가장 흔한 포메이션',
+    strengthSummary: '측면 공격도 압박도 빠지지 않음 (3-5-2 윙백 뒤, 4-2-3-1 측면 공략)',
+    weaknessSummary: '3-4-2-1의 공격형 미드필더 둘이 하프스페이스로 파고들면 막기 어려움',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LB', subPosition: 'LB', position: 'DF', x: 15, y: 72 },
@@ -40,9 +40,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '4-4-2',
     name: '4-4-2 클래식',
     shortTag: '두 줄 수비·투톱',
-    description: '견고한 두 줄 수비와 투톱 스트라이커의 직선적 박스 타격 포메이션',
-    strengthSummary: '투톱 직선 공격·두 줄 수비 견고 (3-4-3·3-4-2-1 쓰리백 배후/박스 공략에 강점)',
-    weaknessSummary: '4-2-3-1·3-5-2 등 3미들 이상 포메이션 상대로 중원 수적 열세',
+    description: '두 줄로 막고, 공을 뺏으면 투톱에게 바로 붙이는 포메이션',
+    strengthSummary: '두 줄 수비와 투톱의 빠른 마무리 (3-4-3·3-4-2-1 스리백 뒤 공략)',
+    weaknessSummary: '미드필더가 셋 이상인 4-2-3-1·3-5-2에 중원 숫자가 밀림',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LB', subPosition: 'LB', position: 'DF', x: 15, y: 72 },
@@ -67,9 +67,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '4-2-3-1',
     name: '4-2-3-1 밸런스',
     shortTag: '공수 균형·10번',
-    description: '더블 볼란치와 공격형 미드필더(CAM)가 공수 연결고리를 책임지는 포메이션',
-    strengthSummary: '공수 균형·CAM 찬스 메이킹 우수 (4-4-2 중원 압도·3-4-3 빠른 역습에 강점)',
-    weaknessSummary: '4-3-3·3-4-3의 강한 측면·전방 압박 시 더블 볼란치 배후 공간 노출 위험',
+    description: '더블 볼란치가 뒤를 받치고 10번(CAM)이 공격을 푸는 포메이션',
+    strengthSummary: '공수 균형과 CAM의 찬스 메이킹 (4-4-2 중원, 3-4-3 뒷공간 공략)',
+    weaknessSummary: '4-3-3이 앞에서 압박하면 더블 볼란치 뒤가 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LB', subPosition: 'LB', position: 'DF', x: 15, y: 73 },
@@ -92,11 +92,11 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
   },
   '3-5-2': {
     id: '3-5-2',
-    name: '3-5-2 쓰리백',
+    name: '3-5-2 스리백',
     shortTag: '중원 우위·투톱',
-    description: '3인 중앙 수비와 5인 미드필드, 투톱으로 중원과 박스를 동시 장악',
-    strengthSummary: '중원 수적 우위·투톱 파괴력 (4-4-2·3-4-2-1 상대로 중앙·박스 공략 우위)',
-    weaknessSummary: '4-3-3·3-4-3의 양 측면 윙어+풀백 협공에 윙백 배후 공간 취약',
+    description: '센터백 셋, 미드필더 다섯, 투톱. 중원 숫자로 앞서는 포메이션',
+    strengthSummary: '중원 숫자 우위와 투톱 (4-4-2·3-4-2-1 중앙 공략)',
+    weaknessSummary: '4-3-3의 윙어와 풀백, 3-4-3의 윙어와 윙백이 함께 올라오면 윙백 뒤가 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'CB', subPosition: 'CB', position: 'DF', x: 24, y: 75 },
@@ -120,10 +120,10 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
   '3-4-3': {
     id: '3-4-3',
     name: '3-4-3 측면 압박',
-    shortTag: '측면 화력 극대화',
-    description: '전방 쓰리톱과 양 윙백이 측면을 이중 포위하는 공격적 쓰리백',
-    strengthSummary: '전방 3톱+양 윙백의 압도적 측면 수적 우위 및 화력 (3-5-2·4-2-3-1 측면 공략)',
-    weaknessSummary: '4-4-2·4-2-3-1의 빠른 역습 시 3백 뒷공간 및 중앙 수적 열세 리스크',
+    shortTag: '측면 숫자 우위',
+    description: '스리톱과 양 윙백이 양쪽 측면을 두 겹으로 덮는 공격적인 스리백',
+    strengthSummary: '스리톱과 양 윙백으로 측면 숫자에서 앞섬 (3-5-2 측면 공략)',
+    weaknessSummary: '4-4-2·4-2-3-1의 빠른 역습에 스리백 뒤와 중앙이 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'CB', subPosition: 'CB', position: 'DF', x: 24, y: 75 },
@@ -149,9 +149,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '3-4-2-1',
     name: '3-4-2-1 하프스페이스',
     shortTag: '더블 CAM·빌드업',
-    description: '두 명의 공격형 미드필더가 하프스페이스를 점령하는 현대적 쓰리백',
-    strengthSummary: '하프스페이스(더블 CAM) 점령과 빌드업 안정성 (중앙 전개·포켓 활용 우위)',
-    weaknessSummary: '투톱의 직접적인 박스 타격·크로스 공세 시 수비 밀집 대응 필요',
+    description: '공격형 미드필더 둘이 하프스페이스에서 공을 받는 스리백',
+    strengthSummary: '더블 CAM의 하프스페이스 공략과 안정적인 빌드업',
+    weaknessSummary: '투톱이 박스로 바로 들어오거나 크로스를 올리면 막기 어려움',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'CB', subPosition: 'CB', position: 'DF', x: 24, y: 76 },
@@ -177,9 +177,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '4-4-2-diamond',
     name: '4-4-2 다이아몬드',
     shortTag: '중앙 밀집·하프스페이스',
-    description: '중앙 4인 다이아몬드와 투톱으로 중원·하프스페이스를 지배하고 풀백이 폭을 넓히는 포메이션',
-    strengthSummary: '중앙 4인 다이아몬드 중원 장악력·하프스페이스 삼각 연계·투톱 파괴력',
-    weaknessSummary: '정통 윙어 부재로 풀백 오버래핑 의존도가 높고 측면 역습 공간 노출 리스크',
+    description: '미드필더 넷이 중앙에 다이아몬드로 서고, 폭은 풀백이 맡는 포메이션',
+    strengthSummary: '중앙 숫자 우위·하프스페이스 삼각 패스·투톱',
+    weaknessSummary: '윙어가 없어 폭은 풀백 몫, 측면 역습에 약함',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LB', subPosition: 'LB', position: 'DF', x: 14, y: 71 },
@@ -203,10 +203,10 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
   '3-3-3-1': {
     id: '3-3-3-1',
     name: '3-3-3-1',
-    shortTag: '초공격·전방 압박',
-    description: '비엘사식 초공격 전방 압박과 3열 수적 우위로 상대를 질식시키는 하이리스크 포메이션',
-    strengthSummary: '전방 압박·중원 및 2선 수적 우위 극대화·강력한 하프스페이스 점령',
-    weaknessSummary: '극단적으로 높은 수비 라인과 3백 배후 뒷공간 노출 리스크 큼',
+    shortTag: '공격·전방 압박',
+    description: '비엘사가 즐겨 쓴, 앞쪽에 숫자를 몰아넣고 압박하는 포메이션',
+    strengthSummary: '전방 압박·중원과 2선 숫자 우위·하프스페이스 공략',
+    weaknessSummary: '라인이 아주 높아 스리백 뒷공간이 크게 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LCB', subPosition: 'CB', position: 'DF', x: 24, y: 76 },
@@ -231,9 +231,9 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
     id: '3-5-2-dm',
     name: '3-5-2 DM',
     shortTag: '더블 볼란치·역습',
-    description: '쓰리백 앞 더블 볼란치로 수비 안정감을 확보하고 윙백 전환과 투톱 연계로 타격하는 포메이션',
-    strengthSummary: '쓰리백+더블 볼란치 철벽 중앙 수비·안정적 윙백 전환·CAM-투톱 삼각 연계',
-    weaknessSummary: '점유율 주도 시 전진 인원 부족 가능·상대 하이프레스 시 빌드업 답답함 주의',
+    description: '스리백 앞에 더블 볼란치를 세우고 윙백과 투톱으로 공격하는 포메이션',
+    strengthSummary: '두꺼운 중앙 수비·윙백 전환·CAM과 투톱의 연계',
+    weaknessSummary: '공을 오래 쥐면 앞에 숫자가 모자라고, 강한 압박에 빌드업이 막힘',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LCB', subPosition: 'CB', position: 'DF', x: 24, y: 76 },
@@ -257,10 +257,10 @@ export const FORMATIONS: Record<FormationId, FormationConfig> = {
   '3-2-4-1': {
     id: '3-2-4-1',
     name: '3-2-4-1',
-    shortTag: '박스 미드필드·현대 점유',
-    description: '쓰리백 위 더블 피벗(2 CDM)과 2명의 공미(2 CAM)가 중앙 박스 미드필드를 형성하고 양 윙어와 원톱이 폭을 벌리는 현대 최상위 점유 전형',
-    strengthSummary: '2 CDM+2 CAM 박스 미드필드 중앙 장악·양 윙어 터치라인 폭 확보·하프스페이스 침투 극대화',
-    weaknessSummary: '양 윙어가 높은 위치에 머물러 전환 수비 시 쓰리백 측면 뒷공간 노출 위험 존재',
+    shortTag: '박스 미드필드·점유',
+    description: 'CDM 둘과 CAM 둘이 중앙에 네모를 만들고 양 윙어가 폭을 벌리는 점유형',
+    strengthSummary: '중앙 네 명의 숫자 우위·양 윙어의 폭·하프스페이스 침투',
+    weaknessSummary: '윙어가 높이 서 있어 공을 잃으면 스리백 옆이 빔',
     slots: [
       { index: 0, label: 'GK', subPosition: 'GK', position: 'GK', x: 50, y: 90 },
       { index: 1, label: 'LCB', subPosition: 'CB', position: 'DF', x: 24, y: 76 },
@@ -302,4 +302,16 @@ export function formatFormationShort(id: FormationId | string): string {
   if (id === '4-4-2-diamond') return '4-4-2◇';
   if (id === '3-5-2-dm') return '3-5-2 DM';
   return id;
+}
+
+/** How a formation reads inside a sentence: the ◇ mark is for chips, prose spells it out. */
+export function formatFormationText(id: FormationId | string): string {
+  return id === '4-4-2-diamond' ? '4-4-2 다이아몬드' : formatFormationShort(id);
+}
+
+/** Sentences stored by an older version still carry the raw ids ('4-4-2-diamond'): the screen reads them in words. */
+export function readFormationText(text: string): string {
+  return text
+    .replace(/4-4-2-diamond/g, formatFormationText('4-4-2-diamond'))
+    .replace(/3-5-2-dm/g, formatFormationText('3-5-2-dm'));
 }

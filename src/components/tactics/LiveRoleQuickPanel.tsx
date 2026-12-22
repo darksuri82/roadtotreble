@@ -8,6 +8,7 @@ import {
   type PlayerIndividualRoleAssignment,
   type PlayerRoleId,
 } from '../../types/tactics';
+import { squadCardNames } from '../../utils/playerShortName';
 import {
   getGradeBadgeClasses,
   getSortedRoleCandidatesForStarter,
@@ -62,6 +63,7 @@ function LiveRoleQuickPanelInner({
     return out;
   }, [starters, formation, individualRoles]);
 
+  const cardName = squadCardNames(entries.map((e) => e.player.name));
   const open = entries.find((e) => e.player.id === openPlayerId) ?? null;
   const candidates = useMemo(() => {
     if (!open) return [];
@@ -94,24 +96,25 @@ function LiveRoleQuickPanelInner({
               aria-selected={isOpen}
               disabled={disabled}
               onClick={() => setOpenPlayerId(isOpen ? null : e.player.id)}
-              className={`flex min-h-10 w-[4.6rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+              title={e.player.name}
+              className={`flex min-h-12 min-w-[4.6rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                 isOpen
                   ? 'border-sky-400/60 bg-sky-500/10'
                   : 'border-line bg-panel hover:border-line-strong'
               }`}
             >
-              <span className="max-w-full truncate text-[10px] font-bold leading-none text-slate-100">
-                <span className="mr-0.5 text-slate-500">{e.slotLabel}</span>
-                {e.player.name}
+              <span className="text-[11px] font-bold leading-none text-slate-400">{e.slotLabel}</span>
+              <span className="whitespace-nowrap text-[11px] font-bold leading-[14px] text-slate-100">
+                {cardName(e.player.name)}
               </span>
               {def ? (
                 <span
-                  className={`max-w-full truncate rounded border px-1 text-[9px] font-black leading-[13px] ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
+                  className={`max-w-full truncate rounded border px-1 text-[10px] font-black leading-[14px] ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
                 >
                   {ROLE_CHIP_SHORT_LABELS[def.id]}
                 </span>
               ) : (
-                <span className="text-[9px] leading-[13px] text-slate-500">기본</span>
+                <span className="text-[10px] leading-[14px] text-slate-500">기본</span>
               )}
             </button>
           );
@@ -137,7 +140,7 @@ function LiveRoleQuickPanelInner({
                   onAssignRole(open.player.id, null);
                   setOpenPlayerId(null);
                 }}
-                className="min-h-9 rounded-md border border-line-strong px-2 text-[10.5px] font-bold text-slate-300 transition-colors hover:text-white cursor-pointer disabled:opacity-50"
+                className="min-h-9 rounded-md border border-line-strong px-2 text-[11px] font-bold text-slate-300 transition-colors hover:text-white cursor-pointer disabled:opacity-50"
               >
                 기본 역할로
               </button>
@@ -164,9 +167,9 @@ function LiveRoleQuickPanelInner({
                         : 'border-line text-slate-200 hover:border-line-strong'
                   }`}
                 >
-                  <span className="min-w-0 truncate text-[10.5px] font-bold">{cand.definition.name}</span>
+                  <span className="min-w-0 truncate text-[11px] font-bold">{cand.definition.name}</span>
                   <span
-                    className={`shrink-0 rounded border px-1 text-[9px] font-black leading-[13px] ${getGradeBadgeClasses(cand.suitability.grade)}`}
+                    className={`shrink-0 rounded border px-1 text-[10px] font-black leading-[14px] ${getGradeBadgeClasses(cand.suitability.grade)}`}
                   >
                     {cand.suitability.grade}
                   </span>
@@ -175,7 +178,7 @@ function LiveRoleQuickPanelInner({
             })}
           </div>
           {slotsFull && !open.roleId && (
-            <p className="mt-1 text-[10px] text-amber-300/90">역할은 최대 {MAX_INDIVIDUAL_ROLES}명까지 지정할 수 있습니다.</p>
+            <p className="mt-1 text-[10px] text-amber-300/90">역할은 {MAX_INDIVIDUAL_ROLES}명까지</p>
           )}
         </div>
       )}

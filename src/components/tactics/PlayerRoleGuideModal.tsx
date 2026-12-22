@@ -28,6 +28,7 @@ import {
   ROLE_GUIDE_COMBOS,
   ROLE_GUIDE_FILTERS,
   ROLE_GUIDE_USE_CASE,
+  roleTradeoffLine,
   type RoleGuideFilter,
 } from './playerRoleGuideData';
 import {
@@ -94,7 +95,7 @@ function RoleCatalogCard({ roleId }: { roleId: PlayerRoleId }) {
       {/* ① name · chip · position · stamina */}
       <div className="flex items-center gap-1.5 min-w-0">
         <RoleChip roleId={roleId} />
-        <span className="min-w-0 truncate font-extrabold text-white">{def.name}</span>
+        <span className="min-w-0 break-keep font-extrabold leading-tight text-white">{def.name}</span>
         <span className="shrink-0 font-mono text-[10px] text-slate-500">
           {def.allowedSubPositions.join('·')}
         </span>
@@ -165,11 +166,11 @@ function RoleCatalogCard({ roleId }: { roleId: PlayerRoleId }) {
             </span>
           ))}
           {threats.length === 0 && edges.length === 0 && (
-            <span className="text-[10px] text-slate-500">고정 상성 없음</span>
+            <span className="text-[10px] text-slate-500">물고 물리는 역할 없음</span>
           )}
         </div>
       </div>
-      <p className="pl-[3.125rem] text-[10px] leading-snug text-slate-500">{def.oopTradeoff}</p>
+      <p className="pl-[3.125rem] text-[10px] leading-snug text-slate-500">대가: {roleTradeoffLine(def.oopTradeoff)}</p>
 
       {/* ⑤ recommended combos */}
       <div className="flex items-start gap-1.5">
@@ -202,7 +203,7 @@ function CatalogTab() {
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`min-h-7 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-9 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
               filter === f.id
                 ? 'border-sky-400/55 bg-sky-500/15 text-sky-100'
                 : 'border-line bg-canvas text-slate-400 hover:text-slate-200'
@@ -217,7 +218,7 @@ function CatalogTab() {
           </button>
         ))}
         <span className="ml-auto text-[10px] text-slate-500 whitespace-nowrap">
-          <span className="text-rose-300">▼</span> 상성 열세 · <span className="text-emerald-300">▲</span> 상성 우위
+          <span className="text-rose-300">▼</span> 불리 · <span className="text-emerald-300">▲</span> 유리
         </span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -243,12 +244,12 @@ function CountersTab() {
             className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5 text-[11px]"
           >
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
-              <div className="flex min-w-0 items-center gap-1.5 rounded border border-rose-400/30 bg-rose-500/8 px-2 py-1.5 font-extrabold text-rose-200">
+              <div className="flex min-w-0 items-center gap-1.5 rounded bg-rose-500/10 px-2 py-1.5 font-extrabold text-rose-200">
                 <Swords className="w-3.5 h-3.5 shrink-0 text-rose-300" />
                 <span className="min-w-0 leading-snug">{entry.threat}</span>
               </div>
               <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-              <div className="flex min-w-0 flex-wrap items-center gap-1 rounded border border-emerald-400/30 bg-emerald-500/8 px-2 py-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1 rounded bg-emerald-500/8 px-2 py-1.5">
                 {entry.answer.map((r) => (
                   <RoleChip key={r} roleId={r} full />
                 ))}
@@ -318,7 +319,7 @@ function StepsTab() {
       <StepCard
         step={1}
         icon={<Sparkles className="w-3.5 h-3.5 text-amber-300" />}
-        title="팀 중심축 공격 3 · 수비 2 (최대 1명)"
+        title="팀 중심축 한 명 (공격 3 · 수비 2)"
       >
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-3">
           {FOCAL_MODE_OPTIONS.map((m) => {
@@ -326,9 +327,7 @@ function StepsTab() {
             return (
               <div
                 key={m.id}
-                className={`rounded border px-2 py-1.5 ${
-                  def ? 'border-sky-400/25 bg-sky-500/5' : 'border-amber-400/25 bg-amber-500/5'
-                }`}
+                className={`rounded px-2 py-1.5 ${def ? 'bg-sky-500/8' : 'bg-amber-500/8'}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className={`inline-flex items-center gap-1 font-bold ${def ? 'text-sky-100' : 'text-amber-100'}`}>
@@ -349,48 +348,48 @@ function StepsTab() {
           })}
         </div>
         <p className="leading-snug text-slate-400">
-          체력 소모 공격 <strong className="text-rose-300">+{focalStaminaPct}%</strong> · 라인 지휘{' '}
+          체력을 더 씁니다. 공격 <strong className="text-rose-300">+{focalStaminaPct}%</strong> · 라인 지휘{' '}
           <strong className="text-rose-300">+{lineStaminaPct}%</strong> · 방파제{' '}
-          <strong className="text-rose-300">+{breakStaminaPct}%</strong>. 라인 지휘는 선발 GK도 맡을 수
-          있습니다. 상대 감독 OVR {AI_ACE_MARK_MIN_OVR}+는 공격 중심축을{' '}
-          <strong className="text-rose-300">전담 마크</strong>(중심축 득점 지분 ↓ · 2옵션 득점 기회 ↑)합니다.
+          <strong className="text-rose-300">+{breakStaminaPct}%</strong>. 라인 지휘는 선발 골키퍼도 맡습니다. 감독 OVR{' '}
+          {AI_ACE_MARK_MIN_OVR} 이상인 팀은 공격 중심축에게{' '}
+          <strong className="text-rose-300">전담 마크</strong>를 붙입니다. 그만큼 다른 공격수에게 기회가 갑니다.
         </p>
       </StepCard>
 
       <StepCard
         step={2}
         icon={<Shield className="w-3.5 h-3.5 text-emerald-300" />}
-        title="전술 · 포메이션 · 역할 3중 공명"
+        title="전술과 포메이션, 역할이 맞을 때"
       >
         <p className="leading-snug text-slate-400">
-          팀 전술과 포메이션 구조에 역할이 맞물리면 <strong className="text-emerald-300">공명 보너스</strong>, 어긋나면
-          대칭 <strong className="text-rose-300">불협화음 페널티</strong>. 역할은 최대 {MAX_INDIVIDUAL_ROLES}명, 새 역할은{' '}
-          <strong className="text-sky-300">호흡 75% → 선발 3경기 100%</strong>.
+          팀 전술과 포메이션에 맞는 역할이면 <strong className="text-emerald-300">보너스</strong>, 어긋나면 그만큼{' '}
+          <strong className="text-rose-300">깎입니다</strong>. 역할은 {MAX_INDIVIDUAL_ROLES}명까지. 새 역할은{' '}
+          <strong className="text-sky-300">호흡 75%</strong>에서 시작해 선발 3경기면 100%입니다.
         </p>
       </StepCard>
 
       <StepCard
         step={3}
         icon={<Repeat className="w-3.5 h-3.5 text-rose-300" />}
-        title={`${FOCAL_STREAK_READ_THRESHOLD}연속 중심축 집중 견제`}
+        title={`${FOCAL_STREAK_READ_THRESHOLD}경기 연속이면 읽힌다`}
       >
         <p className="leading-snug text-slate-400">
-          같은 선수를 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 중심축으로 쓰면 상대
-          감독(OVR {FOCAL_STREAK_READ_MIN_OVR}+)이 동선을 읽어 중심축 효과가{' '}
-          <strong className="text-rose-300">35~65% 감소</strong>합니다. 중심축 선수를 바꾸면 연속 기록이 초기화됩니다.
+          같은 선수를 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 중심축으로 쓰면 감독 OVR{' '}
+          {FOCAL_STREAK_READ_MIN_OVR} 이상인 팀이 움직임을 읽습니다. 중심축 효과가{' '}
+          <strong className="text-rose-300">35~65%</strong> 줄고, 다른 선수로 바꾸면 처음부터 다시 셉니다.
         </p>
       </StepCard>
 
       <StepCard
         step={4}
         icon={<TrendingUp className="w-3.5 h-3.5 text-sky-300" />}
-        title="역할 성장 & 스타일 해금"
+        title="역할로 크는 능력치와 스타일"
       >
         <p className="leading-snug text-slate-400">
-          역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(유망주·전성기 도약·늦게 핀 꽃). GK 역할은{' '}
-          <strong className="text-violet-200">KIC·POS·IQ / REF·DIV·HAN</strong> 골키퍼 능력치로 성장합니다.{' '}
-          <strong className="text-amber-200">{ROLE_MASTERY_MIN_MATCHES}G+ · 숙련 · 평균 {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}+</strong> 게이트를 통과하면 역할 고유 플레이스타일
-          1개를 해금합니다.
+          맡은 역할로 뛰면 그 역할의 핵심 능력치가 오릅니다. 완성형 선수는 더 오르지 않습니다. 골키퍼 역할은{' '}
+          <strong className="text-violet-200">KIC·POS·IQ</strong>나 <strong className="text-violet-200">REF·DIV·HAN</strong>이 오릅니다.{' '}
+          <strong className="text-amber-200">{ROLE_MASTERY_MIN_MATCHES}경기 이상 뛰며 평균 평점 {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}</strong>을 지키고
+          활약을 쌓으면 그 역할의 플레이스타일 하나를 얻습니다.
         </p>
       </StepCard>
     </div>
@@ -431,13 +430,13 @@ function PlayerRoleGuideModalInner({
         </div>
 
         <div className="shrink-0 border-b border-line bg-canvas px-3 py-2">
-          <div className="grid grid-cols-3 gap-1 rounded-md border border-line bg-panel p-1 text-[11px]">
+          <div className="grid grid-cols-3 gap-1 rounded-md bg-panel p-1 text-[11px]">
             {GUIDE_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`min-h-8 min-w-0 truncate rounded px-1.5 py-1 font-bold transition-colors cursor-pointer ${
+                className={`min-h-9 min-w-0 truncate rounded px-1.5 py-1 font-bold transition-colors cursor-pointer ${
                   tab === t.id ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >

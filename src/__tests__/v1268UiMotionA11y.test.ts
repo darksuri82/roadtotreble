@@ -107,7 +107,7 @@ describe('v12.68.0 motion and focus', () => {
 
   it('gives compact controls an enlarged tap area without changing layout (v12.76: touch only, no spill onto neighbours)', () => {
     expect(indexCss).toMatch(/\.modal-close::after \{[^}]*width: 2\.25rem;[^}]*height: 2\.25rem;/);
-    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 32px\)/);
+    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 36px\)/);
     expect(indexCss).toMatch(/@media \(pointer: coarse\) \{\s*\.hit-40::after/);
     expect(COMPONENT_SOURCES['../components/common/InfoHelpButton.tsx']).toContain('hit-40 inline-flex');
   });
@@ -199,7 +199,7 @@ describe('v12.68.0 transfer screen', () => {
 
   it('filters "within my budget" by the worst counter-offer and counts used/limit everywhere', () => {
     expect(transferModalSrc).toContain('getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget');
-    expect(transferModalSrc).toContain('예산 이내 · 역제안 포함');
+    expect(transferModalSrc).toContain('내 자금으로 가능 · 역제안 포함');
     expect(transferModalSrc).not.toContain('남은 영입');
     expect(transferModalSrc).toContain('{winterUsedAcquisitions}/{tm.maxAttempts}건');
     expect(transferModalSrc).toContain('{loansSignedCount}/{ffpPolicy.maxLoans}건');
@@ -224,7 +224,7 @@ describe('v12.68.0 match screen and rules on hint text', () => {
     expect(liveBroadcastSrc).toContain('파훼 · {TACTICS[activePreMatchCounter.originalTactic]');
     expect(liveBroadcastSrc).toContain('aria-expanded={counterChipOpen}');
     expect(liveBroadcastSrc).not.toContain('<span className="truncate">{activePreMatchCounter.headline}</span>');
-    expect(systemGuideSrc).toContain('파훼 칩</strong>(누르면 상세)');
+    expect(systemGuideSrc).toContain('파훼 칩</strong>이 뜹니다');
   });
 
   it('starts the second half at the top of the broadcast', () => {
@@ -280,6 +280,6 @@ describe('v12.68.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['역제안', 'Esc', '파훼']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('역제안까지 계산한 예산');
+    expect(systemGuideSrc).toContain('역제안까지 계산한 자금');
   });
 });

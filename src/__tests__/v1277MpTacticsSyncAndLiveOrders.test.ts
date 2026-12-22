@@ -657,7 +657,7 @@ describe('v12.77 re-audit — what the second review found', () => {
     expect(multiplayerArenaSrc).toContain("prev === 'halftime' || prev === 'extra_time_break' || prev === 'extra_time_ht' ? null : prev");
     // The rematch waits for the guest's ack (sent again if lost), at most a fixed time
     expect(multiplayerArenaSrc).toContain('MP_REMATCH_ACK_WAIT_MS');
-    expect(multiplayerArenaSrc).toContain('sendAck(attempt + 1)');
+    expect(multiplayerArenaSrc).toContain('startReportSave({ roomId: room.id, matchId: matchState.matchId, playerId, ack: ackSub, finished })');
   });
 
   it('22) orders are timed by the slower-looking screen: background time pushes them later, a reload keeps them for the break', () => {

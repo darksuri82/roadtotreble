@@ -14,6 +14,7 @@ import { BOTTLENECK_THRESHOLD } from '../../engine/playerRoleTacticsEngine';
 import { getPrimaryPosition } from '../../engine/positionEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
+import { roleTradeoffLine } from './playerRoleGuideData';
 import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
 import type { FormationId, ManagerTraitId } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
@@ -99,7 +100,7 @@ function RoleCandidateCard({
             </span>
             {staminaPctDelta !== 0 && (
               <span
-                className={`rounded border px-1.5 py-px text-[9.5px] font-bold tabular-nums whitespace-nowrap ${
+                className={`rounded border px-1.5 py-px text-[10px] font-bold tabular-nums whitespace-nowrap ${
                   staminaPctDelta > 0
                     ? staminaPctDelta >= 14
                       ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
@@ -119,7 +120,7 @@ function RoleCandidateCard({
                 key={ks.key}
                 title={
                   ks.isWeak
-                    ? `핵심 능력치 ${BOTTLENECK_THRESHOLD} 미만 — 결함 페널티 적용`
+                    ? `핵심 능력치가 ${BOTTLENECK_THRESHOLD}보다 낮아 역할 효율이 떨어집니다`
                     : `핵심 능력치 ${ks.label} ${ks.value}`
                 }
                 className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold tabular-nums whitespace-nowrap ${
@@ -137,14 +138,14 @@ function RoleCandidateCard({
             ))}
 
             {matchedAffinity.length > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-500/12 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
                 <Sparkles className="w-2.5 h-2.5 shrink-0" />
                 {PLAYSTYLES[matchedAffinity[0]]?.shortName ?? matchedAffinity[0]} +5
               </span>
             )}
             {matchedAffinity.length === 0 && matchedConflict.length > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-px text-[9.5px] font-bold text-rose-200 whitespace-nowrap">
-                스타일 상충 -3
+              <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-px text-[10px] font-bold text-rose-200 whitespace-nowrap">
+                스타일 안 맞음 -3
               </span>
             )}
           </div>
@@ -154,7 +155,7 @@ function RoleCandidateCard({
           type="button"
           disabled={disabled}
           onClick={onSelect}
-          className={`shrink-0 inline-flex min-h-8 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`shrink-0 inline-flex min-h-9 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
             isCurrent
               ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100 hover:bg-rose-500/20 hover:border-rose-400/50 hover:text-rose-200'
               : 'border-emerald-500/45 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/22 hover:text-white'
@@ -163,10 +164,10 @@ function RoleCandidateCard({
           {isCurrent ? (
             <>
               <Check className="w-3 h-3" />
-              적용 중
+              맡는 중
             </>
           ) : (
-            '배정'
+            '맡기기'
           )}
         </button>
       </div>
@@ -174,16 +175,12 @@ function RoleCandidateCard({
       {/* IP Gain & OOP Tradeoff 2-Line Breakdown */}
       <div className="space-y-1 border-t border-line pt-1.5 text-[10.5px] leading-snug break-keep">
         <div className="flex items-start gap-1.5">
-          <span className="mt-0.5 shrink-0 rounded bg-emerald-500/15 px-1 py-px font-mono text-[9px] font-black text-emerald-300">
-            IP
-          </span>
+          <span className="w-9 shrink-0 text-[10px] font-bold leading-[1.45] text-emerald-300">움직임</span>
           <span className="text-slate-200">{definition.ipSummary}</span>
         </div>
         <div className="flex items-start gap-1.5">
-          <span className="mt-0.5 shrink-0 rounded bg-amber-500/15 px-1 py-px font-mono text-[9px] font-black text-amber-300">
-            OOP
-          </span>
-          <span className="text-slate-400">{definition.oopTradeoff}</span>
+          <span className="w-9 shrink-0 text-[10px] font-bold leading-[1.45] text-amber-300">대가</span>
+          <span className="text-slate-400">{roleTradeoffLine(definition.oopTradeoff)}</span>
         </div>
       </div>
 
@@ -282,19 +279,19 @@ function RolePickerModalInner({
         <div className="modal-header shrink-0">
           <div className="min-w-0">
             <h2 className="modal-title">
-              개별 역할 지시 배정 ({individualRoles.length}/{MAX_INDIVIDUAL_ROLES})
+              개별 역할 ({individualRoles.length}/{MAX_INDIVIDUAL_ROLES})
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              선발 선수를 고르면 배치 포지션에 맞는 역할이 적합도 순으로 정렬됩니다.
+              선발 선수를 고르면 어울리는 역할부터 보여 줍니다.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
+              className="btn-ghost min-h-9 gap-1 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
             >
-              📖 역할·상성 가이드
+              역할·상성 가이드
             </button>
             <button
               type="button"
@@ -311,7 +308,7 @@ function RolePickerModalInner({
         <div className="shrink-0 border-b border-line bg-canvas px-3 py-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-[10.5px]">
             <span className="font-bold text-slate-400 whitespace-nowrap">
-              선발 선수 선택
+              선발 선수
             </span>
             {activeEntry?.assignedRoleId && (
               <button
@@ -319,10 +316,10 @@ function RolePickerModalInner({
                 onClick={() => {
                   onAssignRole(activeEntry.player.id, null);
                 }}
-                className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-9 items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-rose-200 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3 h-3" />
-                현재 역할 해제
+                역할 해제
               </button>
             )}
           </div>
@@ -340,7 +337,7 @@ function RolePickerModalInner({
                     setSelectedPlayerId(entry.player.id);
                     setShowOtherRoles(false);
                   }}
-                  className={`shrink-0 flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`shrink-0 flex min-h-9 items-center gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors cursor-pointer whitespace-nowrap ${
                     isSelected
                       ? 'border-emerald-400/65 bg-emerald-500/15 text-white'
                       : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
@@ -349,12 +346,12 @@ function RolePickerModalInner({
                   <span className="font-mono text-[10px] font-extrabold text-slate-400">
                     {entry.slotLabel}
                   </span>
-                  <span className="text-[11px] font-bold max-w-[84px] truncate">
+                  <span className="text-[11px] font-bold">
                     {entry.player.name}
                   </span>
                   {roleDef && (
                     <span
-                      className={`rounded border px-1 py-px text-[9px] font-extrabold ${ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]}`}
+                      className={`rounded border px-1 py-px text-[10px] font-extrabold ${ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]}`}
                     >
                       {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
                     </span>
@@ -386,7 +383,7 @@ function RolePickerModalInner({
                   {activeEntry.player.playstyles.map((ps) => (
                     <span
                       key={ps}
-                      className="rounded border border-line bg-panel px-1.5 py-px text-[9.5px] font-semibold text-slate-300 whitespace-nowrap"
+                      className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-semibold text-slate-300 whitespace-nowrap"
                     >
                       {PLAYSTYLES[ps]?.shortName ?? ps}
                     </span>
@@ -398,7 +395,7 @@ function RolePickerModalInner({
               {isSlotsFullForSelected && (
                 <div className="rounded-lg border border-amber-400/45 bg-amber-950/30 px-3 py-2 text-[11px] text-amber-200 space-y-1.5">
                   <div className="font-bold">
-                    개별 역할은 최대 {MAX_INDIVIDUAL_ROLES}명까지 배정할 수 있습니다. 기존 역할을 해제하면 이 선수에게 배정할 수 있습니다.
+                    역할은 {MAX_INDIVIDUAL_ROLES}명까지입니다. 아래에서 하나를 풀면 이 선수에게 줄 수 있습니다.
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {individualRoles.map((r) => {
@@ -414,7 +411,7 @@ function RolePickerModalInner({
                           key={r.playerId}
                           type="button"
                           onClick={() => onAssignRole(r.playerId, null)}
-                          className="inline-flex items-center gap-1 rounded border border-rose-400/40 bg-rose-500/12 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/22 cursor-pointer whitespace-nowrap"
+                          className="inline-flex min-h-9 items-center gap-1 rounded border border-rose-400/40 bg-rose-500/12 px-2.5 py-0.5 text-[10.5px] font-bold text-rose-200 hover:bg-rose-500/22 cursor-pointer whitespace-nowrap"
                         >
                           <span>
                             {benchMatch ? '[벤치] ' : ''}
@@ -432,10 +429,10 @@ function RolePickerModalInner({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="hud-title text-[11.5px]">
-                    {activeEntry.subPosition} 권장 역할 ({recommended.length}종 · 적합도순)
+                    {activeEntry.subPosition}에 어울리는 역할 {recommended.length}종
                   </span>
                   <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                    핵심 스탯 {BOTTLENECK_THRESHOLD}↓ 결함 경고
+                    빨간 능력치는 {BOTTLENECK_THRESHOLD} 미만
                   </span>
                 </div>
 
@@ -467,8 +464,8 @@ function RolePickerModalInner({
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-line bg-canvas p-3 text-xs text-slate-400">
-                    현재 포지션에 직접 권장되는 역할이 없습니다. 아래에서 타 포지션 역할을 확인할 수 있습니다.
+                  <div className="empty-state">
+                    이 자리에 맞는 역할이 없습니다 · 아래 다른 포지션 역할을 보세요
                   </div>
                 )}
               </div>
@@ -479,10 +476,10 @@ function RolePickerModalInner({
                   <button
                     type="button"
                     onClick={() => setShowOtherRoles((prev) => !prev)}
-                    className="w-full flex items-center justify-between rounded-md border border-line bg-canvas px-3 py-2 text-[11px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer"
+                    className="w-full flex min-h-9 items-center justify-between rounded-md border border-line bg-canvas px-3 py-2 text-[11px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer"
                   >
                     <span>
-                      타 포지션 역할 ({others.length}종 · 포지션 상한 페널티 적용)
+                      다른 포지션 역할 {others.length}종 · 자리가 안 맞으면 효율이 떨어짐
                     </span>
                     {showOtherRoles ? (
                       <ChevronUp className="w-3.5 h-3.5 shrink-0" />
@@ -523,7 +520,7 @@ function RolePickerModalInner({
             </>
           ) : (
             <div className="empty-state">
-              선발 선수가 배치된 뒤 개별 역할을 지정할 수 있습니다.
+              선발을 채우면 역할을 줄 수 있습니다.
             </div>
           )}
         </div>

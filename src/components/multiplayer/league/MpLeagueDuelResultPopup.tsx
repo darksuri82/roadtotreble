@@ -7,6 +7,7 @@ import {
   getLeagueTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { clubNameBesideManager } from '../../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueDuelResultPopupProps {
@@ -35,11 +36,11 @@ interface DuelLineCtx {
 type DuelLine = (ctx: DuelLineCtx) => string;
 
 const WINNER_LINES: DuelLine[] = [
-  () => '최종 승자는 저입니다!',
+  () => '이번 시즌은 제가 이겼습니다!',
   ({ club }) => `${club}, 정상에 섰습니다!`,
   () => '시즌 내내 한 수 위였죠',
   () => '트로피는 제가 챙겨 갑니다',
-  () => '이것이 명장의 클래스죠',
+  () => '이 맛에 감독 하죠',
   () => '둘 중 하나는 웃어야죠, 저요!',
 ];
 
@@ -75,7 +76,7 @@ function lineSeed(row: MpFriendRankRow): number {
 function MeChip() {
   return (
     <span className="hud-chip shrink-0 border-sky-400/45 bg-sky-500/12 text-sky-200">
-      나
+      내 팀
     </span>
   );
 }
@@ -107,7 +108,7 @@ export function MpLeagueDuelResultPopup({
   const ctx: DuelLineCtx = {
     winner: winnerNick,
     loser: loserNick,
-    club: winner?.profile.name ?? '우리 팀',
+    club: winner?.profile.name ?? '내 팀',
     diff,
   };
   const cheerLine = WINNER_LINES[lineSeed(winRow) % WINNER_LINES.length](ctx);
@@ -194,8 +195,8 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iWon && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
-                {winner?.profile.name ?? '-'}
+              <div className="max-w-full break-keep text-[10px] font-bold leading-tight text-amber-300/85">
+                {winner ? clubNameBesideManager(winner.profile.name, winner.nickname) : '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
                 {winRow.total.toLocaleString()}
@@ -205,7 +206,7 @@ export function MpLeagueDuelResultPopup({
 
             {/* Gap */}
             <div className="flex min-w-0 flex-col items-center self-center px-1">
-              <span className="text-[9px] font-bold text-slate-500 whitespace-nowrap">점수 차</span>
+              <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">점수 차</span>
               <span className="font-mono text-base sm:text-lg font-black tabular-nums text-emerald-300 whitespace-nowrap">
                 +{diff.toLocaleString()}
               </span>
@@ -233,8 +234,8 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iLost && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-slate-500">
-                {loser?.profile.name ?? '-'}
+              <div className="max-w-full break-keep text-[10px] font-bold leading-tight text-slate-500">
+                {loser ? clubNameBesideManager(loser.profile.name, loser.nickname) : '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-slate-300">
                 {loseRow.total.toLocaleString()}
@@ -248,7 +249,7 @@ export function MpLeagueDuelResultPopup({
               {cheerLine}
             </div>
             <div className="min-w-0 rounded-md border border-line bg-canvas px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
-              <div className="truncate text-[9px] font-bold text-amber-300/80">
+              <div className="truncate text-[10px] font-bold text-amber-300/80">
                 {winnerNick} →
               </div>
               {teaseLine}

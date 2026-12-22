@@ -2,7 +2,7 @@ import type { LiveFocusId } from '../../types/league';
 
 /** v12.60.0 live touchline focus (one click, one at a time): pictogram + a two-word caption. */
 export const LIVE_FOCUS_UI: readonly { id: LiveFocusId; label: string; title: string }[] = [
-  { id: 'hold', label: '점유', title: '템포를 늦추고 짧게 돌리며 볼을 지킵니다 (체력 절약 · 공격 기회 감소)' },
+  { id: 'hold', label: '점유', title: '템포를 늦추고 짧게 돌리며 공을 지킵니다 (체력을 아끼지만 공격 기회가 줄어듦)' },
   { id: 'flank_top', label: '위 측면', title: '화면 위쪽 측면으로 공을 보내고 그쪽에 숫자를 늘립니다' },
   { id: 'flank_bottom', label: '아래 측면', title: '화면 아래쪽 측면으로 공을 보내고 그쪽에 숫자를 늘립니다' },
   { id: 'behind', label: '뒷공간', title: '상대 라인 뒤로 바로 찔러 넣습니다 (성공률 낮음 · 역습 허용)' },

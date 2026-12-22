@@ -37,7 +37,7 @@ export function MonthlyAwardModal({
         {/* Header */}
         <div className="modal-header border-b border-amber-400/20 px-4 py-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-300/90 tabular-nums whitespace-nowrap">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300/90 tabular-nums whitespace-nowrap">
               <Trophy className="w-3.5 h-3.5 shrink-0" />
               <span>{league.koreanName}</span>
               <span className="text-slate-600">·</span>
@@ -47,7 +47,7 @@ export function MonthlyAwardModal({
               id="monthly-award-modal-title"
               className="modal-title modal-title--gold mt-0.5 text-base sm:text-lg"
             >
-              이달의 선수 &amp; 이달의 감독
+              이달의 선수 · 감독
             </h2>
           </div>
           <button
@@ -67,12 +67,12 @@ export function MonthlyAwardModal({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-300 whitespace-nowrap">
                 <Award className="w-3.5 h-3.5 shrink-0" />
-                이달의 선수 (POTM)
+                이달의 선수
               </span>
               {potm.isUserPlayer ? (
                 <span className="inline-flex items-center gap-1 rounded border border-amber-400/55 bg-amber-500/18 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
                   <Flame className="w-3 h-3 text-amber-300 shrink-0" />
-                  3경기 핫스트릭 · 실효 OVR +1
+                  3경기 동안 OVR +1
                 </span>
               ) : (
                 <span className="rounded border border-line bg-panel px-1.5 py-0.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
@@ -98,7 +98,7 @@ export function MonthlyAwardModal({
                 <div className="mt-0.5 text-[11px] font-semibold text-slate-400 truncate">
                   {potm.teamName}
                   {potm.isUserPlayer && (
-                    <span className="ml-1.5 text-emerald-300 font-bold">우리 팀</span>
+                    <span className="ml-1.5 text-emerald-300 font-bold">내 팀</span>
                   )}
                 </div>
               </div>
@@ -107,34 +107,34 @@ export function MonthlyAwardModal({
                 <div className="font-display text-2xl font-black text-amber-300 leading-none">
                   {potm.intervalAvgRating.toFixed(2)}
                 </div>
-                <div className="mt-0.5 text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
-                  구간 평점
+                <div className="mt-0.5 text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                  평균 평점
                 </div>
               </div>
             </div>
 
             {/* Interval Stats Strip */}
             <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
-              <div className="rounded border border-line bg-panel px-1.5 py-1.5">
-                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">출전</div>
+              <div className="rounded bg-panel px-1.5 py-1.5">
+                <div className="text-[10px] text-slate-500 whitespace-nowrap">출전</div>
                 <div className="text-xs font-black text-white">{potm.intervalApps}경기</div>
               </div>
-              <div className="rounded border border-line bg-panel px-1.5 py-1.5">
-                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">
+              <div className="rounded bg-panel px-1.5 py-1.5">
+                <div className="text-[10px] text-slate-500 whitespace-nowrap">
                   {isDefOrGk ? '무실점' : '득점'}
                 </div>
                 <div className="text-xs font-black text-emerald-300">
                   {isDefOrGk ? potm.intervalCleanSheets : potm.intervalGoals}
                 </div>
               </div>
-              <div className="rounded border border-line bg-panel px-1.5 py-1.5">
-                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">도움</div>
+              <div className="rounded bg-panel px-1.5 py-1.5">
+                <div className="text-[10px] text-slate-500 whitespace-nowrap">도움</div>
                 <div className="text-xs font-black text-sky-300">
                   {potm.intervalAssists}
                 </div>
               </div>
-              <div className="rounded border border-line bg-panel px-1.5 py-1.5">
-                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">경기 MVP</div>
+              <div className="rounded bg-panel px-1.5 py-1.5">
+                <div className="text-[10px] text-slate-500 whitespace-nowrap">MOM</div>
                 <div className="text-xs font-black text-amber-300">
                   {potm.intervalMom}회
                 </div>
@@ -145,13 +145,13 @@ export function MonthlyAwardModal({
             {potmNominees.length > 1 && (
               <div className="border-t border-line pt-2 space-y-1">
                 <div className="text-[10px] font-bold text-slate-500">
-                  구간 후보 TOP 3
+                  후보 TOP 3
                 </div>
                 <div className="space-y-1">
                   {potmNominees.map((cand, idx) => (
                     <div
                       key={cand.playerId}
-                      className="flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                      className="text-[11px] tabular-nums"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
@@ -162,30 +162,33 @@ export function MonthlyAwardModal({
                           {idx + 1}
                         </span>
                         <span
-                          className="h-2 w-2 rounded-full shrink-0"
+                          className="h-2 w-2 rounded-full shrink-0 ring-1 ring-white/30"
                           style={{ backgroundColor: cand.teamPrimaryColor }}
                         />
                         <span
-                          className={`truncate font-bold ${
+                          className={`min-w-0 truncate font-bold ${
                             cand.isUserPlayer ? 'text-emerald-300' : 'text-slate-200'
                           }`}
                         >
                           {cand.playerName}
                         </span>
-                        <span className="text-[10px] text-slate-500 truncate">
-                          ({cand.teamShortName})
+                        <span className="shrink-0 text-[10px] text-slate-500 whitespace-nowrap">
+                          {cand.teamShortName}
                         </span>
                       </div>
-                      <span className="shrink-0 text-[10.5px] text-slate-300 whitespace-nowrap">
-                        {cand.intervalGoals}골 {cand.intervalAssists}도움 ·{' '}
-                        <strong className="text-amber-200">
-                          {cand.intervalAvgRating.toFixed(2)}
-                        </strong>
-                        {/* v12.88 the order is by score (MVP awards + team points count), show it */}
-                        <span className="ml-1 rounded border border-line bg-panel px-1 text-[10px] text-slate-400">
-                          MVP {cand.intervalMom} · {Math.round(cand.score)}점
+                      {/* v12.91.0 the record sits on its own line, so a long name is never cut on a phone */}
+                      <div className="flex items-center justify-between gap-2 pl-[22px] text-[10.5px] text-slate-300 whitespace-nowrap">
+                        <span>
+                          {cand.intervalGoals}골 {cand.intervalAssists}도움 · 평점{' '}
+                          <strong className="text-amber-200">
+                            {cand.intervalAvgRating.toFixed(2)}
+                          </strong>
                         </span>
-                      </span>
+                        {/* v12.88 the order is by score (MOM awards + team points count), show it */}
+                        <span className="rounded bg-panel px-1 text-[10px] text-slate-400">
+                          MOM {cand.intervalMom} · {Math.round(cand.score)}점
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -201,7 +204,7 @@ export function MonthlyAwardModal({
               </span>
               {motm.isUserTeam && (
                 <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                  우리 팀 수상 · 팀 사기 +1
+                  내 팀 수상 · 팀 사기 +1
                 </span>
               )}
             </div>

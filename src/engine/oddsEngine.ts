@@ -23,7 +23,7 @@ const UCL_DOMESTIC_LEAGUE_SHORT: Record<LeagueId, string> = {
   laliga: '라리가',
   seriea: '세리에',
   bundesliga: '분데스',
-  ligue1: '리그1',
+  ligue1: '리그 1',
 };
 
 function clamp(v: number, min: number, max: number): number {
@@ -169,10 +169,15 @@ export function buildDomesticRecordsFromSeason(
  * Formats a TitleOddsEntry's exact historical snapshot record for UI display,
  * with safe fallback for pre-v12.6.0 legacy saves missing wins/draws/losses/goalDiff.
  */
-/** v12.88 snapshots saved before the 경기당 wording carry 'PPG 2.34'; read them in the new form. */
+/**
+ * How a stored league record reads on the screen. v12.88: older snapshots carry 'PPG 2.34'. v12.91: the bare
+ * goal difference at the end ('… · +62') says what it is, and its number never drops to the next line alone.
+ */
 export function normalizeLegacyDomesticSummary<T extends string | undefined>(text: T): T {
   if (!text) return text;
-  return text.replace(/PPG (\d+(?:\.\d+)?)/g, '경기당 $1점') as T;
+  return text
+    .replace(/PPG (\d+(?:\.\d+)?)/g, '경기당 $1점')
+    .replace(/ · ([+-]?\d+)$/, ' · 득실\u00A0$1') as T;
 }
 
 export function formatTitleEntryRecordText(
@@ -198,7 +203,7 @@ export function formatTitleEntryRecordText(
           ? `+${entry.goalDiff}`
           : `${entry.goalDiff}`
         : null;
-    return `${entry.rank}위 · ${entry.wins}승 ${entry.draws}무 ${entry.losses}패 · 승점 ${entry.points}${gd !== null ? ` · ${gd}` : ''}`;
+    return `${entry.rank}위 · ${entry.wins}승 ${entry.draws}무 ${entry.losses}패 · 승점 ${entry.points}${gd !== null ? ` · 득실\u00A0${gd}` : ''}`;
   }
   return `${entry.rank}위 · 승점 ${entry.points}`;
 }
@@ -226,7 +231,7 @@ export function formatMvpEntryRecordText(
         : '';
     if (entry.position === 'GK') {
       const cs = entry.cleanSheets ?? 0;
-      return `${matchPrefix}${cs}CS · 평점 ${formatDecimal2(entry.avgRating)}`;
+      return `${matchPrefix}클린시트 ${cs}회 · 평점 ${formatDecimal2(entry.avgRating)}`;
     }
     return `${matchPrefix}${entry.goals}골 ${entry.assists}도움 · 평점 ${formatDecimal2(entry.avgRating)}`;
   }
@@ -453,6 +458,9 @@ export function computeTitleOddsSnapshot(
       a.rank - b.rank,
   );
 
+  const userIdx = allEntries.findIndex((e) => e.isUser);
+  if (userIdx >= 0) allEntries[userIdx] = { ...allEntries[userIdx], oddsRank: userIdx + 1 };
+
   const picked = allEntries.slice(0, Math.max(4, topCount));
   if (!picked.some((e) => e.isUser)) {
     const userEntry = allEntries.find((e) => e.isUser);
@@ -479,6 +487,18 @@ export function computeTitleOddsSnapshot(
  * for a few rounds keeps its points instead of breaking into pieces.
  */
 export const ODDS_GRAPH_TRACK_MAX = 10;
+
+/**
+ * Writes the real place of my best player into the priced list. Players outside the priced pool are
+ * numbered by their place among every candidate (`rankedIds`, best first).
+ */
+function markUserOddsRank(entries: MvpOddsEntry[], rankedIds: readonly string[]): void {
+  const idx = entries.findIndex((e) => e.isUserPlayer);
+  if (idx < 0) return;
+  // a player from outside the pool is added to its end by hand, so his place comes from the full list
+  const place = rankedIds.indexOf(entries[idx].playerId);
+  entries[idx] = { ...entries[idx], oddsRank: place >= entries.length - 1 ? place + 1 : idx + 1 };
+}
 
 /**
  * v12.59.0 the previous snapshot's contenders that are not in this one's top list, best first, up to
@@ -786,6 +806,10 @@ export function computeMvpOddsSnapshot(
       b.avgRating - a.avgRating,
   );
 
+  markUserOddsRank(
+    entries,
+    candidates.map((c) => c.playerId),
+  );
   const picked = entries.slice(0, Math.max(5, topCount));
   if (!picked.some((e) => e.isUserPlayer)) {
     const bestUser = entries.find((e) => e.isUserPlayer);
@@ -815,6 +839,17 @@ export interface UclOddsStepInfo {
   step: number;
   label: string;
   maxSteps: number;
+}
+
+/** "MD4" / "우승확정" (labels kept in saves) the way the rest of the game writes them. */
+export function formatOddsStepLabel(label: string): string {
+  return label.replace(/^MD(\d+)$/, '$1R').replace('우승확정', '우승 확정');
+}
+
+/** One line under the odds window's title: "챔피언스리그 · 4R 기준". */
+export function formatUclOddsSubtitle(competitionName: string, step: UclOddsStepInfo): string {
+  if (step.step >= step.maxSteps) return `${competitionName} · 대회 종료`;
+  return `${competitionName} · ${step.step === 0 ? `${step.label} 전` : `${formatOddsStepLabel(step.label)} 기준`}`;
 }
 
 export function getUclOddsStepInfo(ucl: UclTournamentState): UclOddsStepInfo {
@@ -988,7 +1023,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: 1,
           leg1AggDiff: 0,
-          stageLabel: 'PO 탈락',
+          stageLabel: '플레이오프 탈락',
           shortTag: 'UCL PO',
         });
       } else {
@@ -999,7 +1034,7 @@ function resolveUclClubStatuses(
           stageDepth: 0,
           leg1AggDiff: 0,
           stageLabel: '리그 페이즈 탈락',
-          shortTag: 'UCL LP 탈락',
+          shortTag: 'UCL 탈락',
         });
       }
       continue;
@@ -1025,8 +1060,8 @@ function resolveUclClubStatuses(
         stageLabel:
           md === 0
             ? md0Label
-            : `MD${md} · ${w}승 ${d}무 ${l}패 · ${lpRank}위`,
-        shortTag: md === 0 ? 'UCL 진출' : `UCL MD${md}`,
+            : `${md}라운드 · ${w}승 ${d}무 ${l}패 · ${lpRank}위`,
+        shortTag: md === 0 ? 'UCL 진출' : `UCL ${md}라운드`,
       });
       continue;
     }
@@ -1039,7 +1074,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: 2,
           leg1AggDiff: 0,
-          stageLabel: `16강 직행 · LP ${lpRank}위`,
+          stageLabel: `16강 직행 · 리그 페이즈 ${lpRank}위`,
           shortTag: 'UCL 16강 직행',
         });
       } else if (poTeams.has(cid)) {
@@ -1051,8 +1086,8 @@ function resolveUclClubStatuses(
           stageDepth: 1,
           leg1AggDiff: l1 ? l1.my - l1.opp : 0,
           stageLabel: l1
-            ? `PO 1차전 ${l1.my}-${l1.opp}`
-            : `플레이오프 · LP ${lpRank}위`,
+            ? `플레이오프 1차전 ${l1.my}-${l1.opp}`
+            : `플레이오프 · 리그 페이즈 ${lpRank}위`,
           shortTag: 'UCL PO',
         });
       } else {
@@ -1063,7 +1098,7 @@ function resolveUclClubStatuses(
           stageDepth: 0,
           leg1AggDiff: 0,
           stageLabel: `리그 페이즈 탈락 (${lpRank}위)`,
-          shortTag: 'UCL LP 탈락',
+          shortTag: 'UCL 탈락',
         });
       }
       continue;
@@ -1088,7 +1123,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: poTeams.has(cid) ? 1 : 0,
           leg1AggDiff: 0,
-          stageLabel: poTeams.has(cid) ? 'PO 탈락' : '리그 페이즈 탈락',
+          stageLabel: poTeams.has(cid) ? '플레이오프 탈락' : '리그 페이즈 탈락',
           shortTag: 'UCL 탈락',
         });
       }
@@ -1531,6 +1566,9 @@ export function computeUclTitleOddsSnapshot(
       a.rank - b.rank,
   );
 
+  const userIdx = allEntries.findIndex((e) => e.isUser);
+  if (userIdx >= 0) allEntries[userIdx] = { ...allEntries[userIdx], oddsRank: userIdx + 1 };
+
   const picked = allEntries.slice(0, Math.max(5, topCount));
   if (
     ucl.userParticipated !== false &&
@@ -1869,7 +1907,7 @@ export function computeBallonDorOddsSnapshot(
     const uclTag = uclSt?.shortTag ?? '';
     const statPart =
       m.position === 'GK'
-        ? `시즌 ${m.appearances}경기 · ${m.cleanSheets}CS · 평점 ${formatDecimal2(avgRating)}`
+        ? `시즌 ${m.appearances}경기 · 클린시트 ${m.cleanSheets}회 · 평점 ${formatDecimal2(avgRating)}`
         : `시즌 ${m.appearances}경기 · ${m.goals}골 ${m.assists}도움`;
     const stageLabel = uclTag ? `${statPart} · ${uclTag}` : statPart;
 
@@ -1938,6 +1976,10 @@ export function computeBallonDorOddsSnapshot(
       b.avgRating - a.avgRating,
   );
 
+  markUserOddsRank(
+    entries,
+    scored.map((c) => c.m.playerId),
+  );
   const picked = entries.slice(0, Math.max(5, topCount));
   if (!picked.some((e) => e.isUserPlayer)) {
     const bestUser = entries.find((e) => e.isUserPlayer);
@@ -1958,6 +2000,14 @@ export function computeBallonDorOddsSnapshot(
   };
 }
 
+/**
+ * Number to print beside a row of the odds list. The list is the top five plus my own entry, so a row
+ * past the fifth only has a number when its real place was saved.
+ */
+export function resolveOddsListRank(entry: { oddsRank?: number }, listIndex: number): number | null {
+  return entry.oddsRank ?? (listIndex < 5 ? listIndex + 1 : null);
+}
+
 /** Appends or updates a round snapshot in a chronologically ordered odds history array. */
 export function upsertOddsSnapshot<T extends { round: number }>(
   history: readonly T[] | undefined,
@@ -1972,6 +2022,15 @@ export function upsertOddsSnapshot<T extends { round: number }>(
     base.sort((a, b) => a.round - b.round);
   }
   return base;
+}
+
+/** My club's place in the title odds on opening day (the kickoff briefing's number). Undefined in old saves. */
+export function resolveOpeningExpectedRank(
+  history: readonly TitleOddsSnapshot[] | undefined,
+): number | undefined {
+  const opening = history?.[0];
+  if (!opening || opening.round !== 0) return undefined;
+  return opening.entries.find((e) => e.isUser)?.oddsRank;
 }
 
 /**

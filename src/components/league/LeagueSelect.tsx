@@ -1,12 +1,14 @@
 import { ArrowLeftRight, ArrowRight, Zap } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { FORMATION_LIST } from '../../data/formations';
+import { FORMATION_LIST, formatFormationShort } from '../../data/formations';
 import { getBoardTarget } from '../../engine/clubTierEngine';
 import { getWeakestClub, LEAGUES } from '../../engine/dataLoader';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -64,10 +66,10 @@ export function LeagueSelect() {
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white break-keep">
-            도전할 유럽 5대 리그를 선택하세요
+            어느 리그에서 뛸까요?
           </h1>
           <p className="mt-1 text-sm text-slate-400 break-keep">
-            전력 최하위 구단을 대체해 편입 · 리그 TOP 4는 챔피언스리그 진출 · 시작 전 포메이션(10종)·기본 전술(5종)·선발 교체 가능
+            전력이 가장 낮은 구단 자리에 들어갑니다. 4위 안에 들면 챔피언스리그입니다. 포메이션(10종)과 전술, 선발은 여기서 바꿔도 됩니다.
           </p>
         </div>
 
@@ -75,27 +77,27 @@ export function LeagueSelect() {
           <ActiveProfileChip />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs tabular-nums whitespace-nowrap">
           <div>
-            <span className="text-slate-400">OVR</span>{' '}
+            <span className="text-slate-400">선발 OVR</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.ovr}
+              {formatDecimal1(starterAverageOvr(state.starters))}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">ATT</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.att}
+              {formatDecimal1(ratings.effectiveAtt)}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">MID</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.mid}
+              {formatDecimal1(ratings.effectiveMid)}
             </strong>
           </div>
           <div>
             <span className="text-slate-400">DEF</span>{' '}
             <strong className="font-display text-base text-white">
-              {ratings.def}
+              {formatDecimal1(ratings.effectiveDef)}
             </strong>
           </div>
           <span className="h-4 w-px bg-line-strong" />
@@ -147,26 +149,20 @@ export function LeagueSelect() {
                         </span>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 tabular-nums">
-                        <span>
+                        <span className="whitespace-nowrap">
                           {league.clubs.length}팀 · {league.totalRounds}R
                         </span>
-                        <span>·</span>
-                        <span>평균 전력 {avgRating}</span>
-                        <span>·</span>
-                        <span>
-                          겨울 이적시장{' '}
-                          {league.totalRounds <= 34 ? '17R' : '19R'}
+                        <span className="whitespace-nowrap">· 평균 전력 {avgRating}</span>
+                        <span className="whitespace-nowrap">
+                          · 겨울 이적시장 {league.totalRounds <= 34 ? '17R' : '19R'}
                         </span>
                         {state.clubTier && (
-                          <>
-                            <span>·</span>
-                            <span>
-                              이사회 목표{' '}
-                              <strong className="text-amber-200">
-                                {getBoardTarget(state.clubTier, league.id).label}
-                              </strong>
-                            </span>
-                          </>
+                          <span className="whitespace-nowrap">
+                            · 이사회 목표{' '}
+                            <strong className="text-amber-200">
+                              {getBoardTarget(state.clubTier, league.id).label}
+                            </strong>
+                          </span>
                         )}
                       </div>
                     </div>
@@ -200,6 +196,7 @@ export function LeagueSelect() {
             <button
               id="confirm-league-btn"
               type="button"
+              data-sfx="confirm"
               onClick={() => selectLeague(selectedLeague)}
               className="btn-primary whitespace-nowrap w-full sm:w-auto gap-2 px-6 py-3 text-sm"
             >
@@ -216,7 +213,7 @@ export function LeagueSelect() {
           <div className="rounded-lg border border-line bg-panel p-3 space-y-3">
             <div>
               <div className="mb-1.5 text-[11px] font-bold text-slate-400">
-                포메이션 즉시 전환
+                포메이션
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                 {FORMATION_LIST.map((f) => (
@@ -224,17 +221,13 @@ export function LeagueSelect() {
                     key={f.id}
                     type="button"
                     onClick={() => changeFormation(f.id)}
-                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
+                    className={`min-h-9 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
                       state.formation === f.id
                         ? 'border-sky-400/55 bg-sky-500/12 text-white'
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                     }`}
                   >
-                    {f.id === '4-4-2-diamond'
-                      ? '4-4-2◇'
-                      : f.id === '3-5-2-dm'
-                        ? '3-5-2 DM'
-                        : f.id}
+                    {formatFormationShort(f.id)}
                   </button>
                 ))}
               </div>
@@ -242,7 +235,7 @@ export function LeagueSelect() {
 
             <div>
               <div className="mb-1.5 text-[11px] font-bold text-slate-400">
-                시즌 기본 전술 (5종)
+                기본 전술
               </div>
               <div className="grid grid-cols-5 gap-1">
                 {TACTIC_LIST.map((t) => (
@@ -250,7 +243,7 @@ export function LeagueSelect() {
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-h-9 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       state.defaultTactic === t.id
                         ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
@@ -266,13 +259,13 @@ export function LeagueSelect() {
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
               <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
-              눌러서 선발·벤치 자유 교체
+              두 선수를 차례로 누르면 자리가 바뀝니다
             </span>
             {swapSelection && (
               <button
                 type="button"
                 onClick={() => setSwapSelection(null)}
-                className="font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
+                className="inline-flex min-h-9 items-center px-2 font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
               >
                 선택 취소
               </button>
@@ -289,6 +282,7 @@ export function LeagueSelect() {
             onSlotClick={handleSlotClick}
             showBench
             showChemBreakdown
+            compact
           />
         </div>
       </div>

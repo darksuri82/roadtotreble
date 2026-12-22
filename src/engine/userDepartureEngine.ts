@@ -33,6 +33,19 @@ export function getQuarantinedUserDepartedIds(
   return ids;
 }
 
+/**
+ * v12.91.0: players a full AI squad keeps when it has to let somebody go: whoever just left the user's
+ * club, and the bargains the news already announced (one cut here turned up in the free-agent market
+ * while the news still promised him at a discount).
+ */
+export function getAiSquadKeepIds(
+  season: (DepartureSeason & Pick<SeasonState, 'upcomingTransferHints'>) | null | undefined,
+): Set<string> {
+  const ids = getQuarantinedUserDepartedIds(season);
+  for (const hint of season?.upcomingTransferHints?.seededBargains ?? []) ids.add(hint.playerId);
+  return ids;
+}
+
 export function recordUserDeparture(season: SeasonState, playerId: string): SeasonState {
   const seasonNumber = season.seasonNumber ?? 1;
   if (season.userDepartedSeasonById?.[playerId] === seasonNumber) return season;

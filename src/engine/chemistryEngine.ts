@@ -560,7 +560,7 @@ export function calculateChemistry(
       const detail = linkTags.length > 0 ? ` (${linkTags.join('·')})` : '';
       playerReasons.push(
         isAdapting
-          ? `연결 ${lineCount}선 → +${neighborBonus} (적응기 절반${detail})`
+          ? `연결 ${lineCount}선 → +${neighborBonus} (팀 적응 중 절반${detail})`
           : `연결 ${lineCount}선 → +${neighborBonus}${detail}`,
       );
     }
@@ -570,7 +570,7 @@ export function calculateChemistry(
     if (playerReasons.length > 0) reasons.push(...playerReasons);
     if (managerReason) reasons.push(managerReason);
     if (isAdapting) {
-      reasons.push(`신규 영입 적응기 (${adaptationRemaining}경기 남음 · 실효 ${adaptationPenalty})`);
+      reasons.push(`팀 적응 중 ${adaptationPenalty} (${adaptationRemaining}경기 남음)`);
     }
 
     const fit = evaluatePositionFit(

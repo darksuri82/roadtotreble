@@ -1,4 +1,4 @@
-import { Award, Crown, X } from 'lucide-react';
+import { Award, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -14,6 +14,7 @@ import {
   PixelTrophySvg,
 } from '../common/PixelTrophySvg';
 import { formatManagerTitle } from '../../utils/managerTitle';
+import { formatTieSummary } from './uclTieVerdict';
 
 export type UclMilestoneStage = 'r16' | 'qf' | 'sf' | 'final' | 'champion';
 
@@ -34,34 +35,29 @@ interface UclMilestoneModalProps {
 const STAGE_META: Record<
   Exclude<UclMilestoneStage, 'champion'>,
   {
-    badge: string;
     title: string;
     line: string;
     prevTieStage: 'playoff' | 'r16' | 'qf' | 'sf';
   }
 > = {
   r16: {
-    badge: 'ROUND OF 16',
     title: '챔피언스리그 16강 진출',
-    line: '유럽 최강 16개 구단의 토너먼트 무대가 시작됩니다.',
+    line: '홈과 원정 두 경기 합산으로 8강에 갈 팀을 가립니다.',
     prevTieStage: 'playoff',
   },
   qf: {
-    badge: 'QUARTER-FINALS',
     title: '챔피언스리그 8강 진출',
-    line: '이제 빅이어까지 단 세 관문 남았습니다.',
+    line: '8강, 4강, 결승. 세 팀을 더 넘으면 빅이어입니다.',
     prevTieStage: 'r16',
   },
   sf: {
-    badge: 'SEMI-FINALS',
     title: '챔피언스리그 4강 진출',
-    line: '결승으로 향하는 마지막 두 경기가 기다립니다.',
+    line: '홈과 원정, 두 경기 뒤에 결승이 있습니다.',
     prevTieStage: 'qf',
   },
   final: {
-    badge: 'THE FINAL',
     title: '챔피언스리그 결승 진출',
-    line: '유럽 정상까지 단 한 경기, 결승 무대로 향합니다.',
+    line: '남은 건 한 경기입니다.',
     prevTieStage: 'sf',
   },
 };
@@ -87,60 +83,6 @@ function findUserTie(
       (t) => t.teamAId === USER_CLUB_ID || t.teamBId === USER_CLUB_ID,
     ) ?? null
   );
-}
-
-function formatTieSummary(
-  tie: UclKnockoutTie,
-  clubsById: Record<string, Club>,
-  userShortName: string,
-): { oppName: string; scoreText: string } {
-  const isUserA = tie.teamAId === USER_CLUB_ID;
-  const oppId = isUserA ? tie.teamBId : tie.teamAId;
-  const oppClub = clubsById[oppId];
-  const oppName = oppClub?.name ?? oppId;
-
-  if (tie.stage === 'final' && tie.leg1) {
-    const m = tie.leg1;
-    const isHome = m.homeTeamId === USER_CLUB_ID;
-    const ug = isHome ? m.homeGoals : m.awayGoals;
-    const og = isHome ? m.awayGoals : m.homeGoals;
-    const pen = m.extraTime?.penalties;
-    if (pen) {
-      const up = isHome ? pen.homePenGoals : pen.awayPenGoals;
-      const op = isHome ? pen.awayPenGoals : pen.homePenGoals;
-      return {
-        oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (PK ${up}-${op})`,
-      };
-    }
-    if (m.extraTime) {
-      return {
-        oppName,
-        scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName} (연장 승)`,
-      };
-    }
-    return {
-      oppName,
-      scoreText: `${userShortName} ${ug} : ${og} ${oppClub?.shortName ?? oppName}`,
-    };
-  }
-
-  const uAgg = isUserA ? tie.aggTeamA : tie.aggTeamB;
-  const oAgg = isUserA ? tie.aggTeamB : tie.aggTeamA;
-  const deciderPen = tie.leg2?.extraTime?.penalties;
-  if (deciderPen && tie.leg2) {
-    const isHomeLeg2 = tie.leg2.homeTeamId === USER_CLUB_ID;
-    const up = isHomeLeg2 ? deciderPen.homePenGoals : deciderPen.awayPenGoals;
-    const op = isHomeLeg2 ? deciderPen.awayPenGoals : deciderPen.homePenGoals;
-    return {
-      oppName,
-      scoreText: `합산 ${uAgg} : ${oAgg} (PK ${up}-${op})`,
-    };
-  }
-  return {
-    oppName,
-    scoreText: `합산 ${uAgg} : ${oAgg}`,
-  };
 }
 
 export function UclMilestoneModal({
@@ -220,29 +162,21 @@ export function UclMilestoneModal({
           </button>
 
           <div className="stagger-in relative space-y-5">
-            {/* Top Honors Pill */}
-            <div className="flex flex-col items-center justify-center gap-2 px-7">
+            <div className="px-7">
               <span className="hud-eyebrow text-amber-300/90">
-                UEFA CHAMPIONS LEAGUE WINNERS
+                UEFA CHAMPIONS LEAGUE
               </span>
-              {isTreble && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-                  <Crown className="h-3.5 w-3.5 text-amber-300" />
-                  TREBLE ACHIEVED · 트레블 달성
-                </span>
-              )}
             </div>
 
             <div>
               <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white break-keep">
-                {isTreble
-                  ? `${userClub.name}, 역사적 트레블 완성!`
-                  : `${userClub.name}, 유럽 정상 정복!`}
+                {userClub.name},{' '}
+                <span className="whitespace-nowrap">{isTreble ? '트레블' : '유럽 챔피언'}</span>
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-300 break-keep">
                 {isTreble
-                  ? '리그 · 자국 컵 · 챔피언스리그 3관왕을 모두 들어올렸습니다.'
-                  : '빅이어 트로피를 들어올리며 유럽 최강 구단에 등극했습니다.'}
+                  ? '리그, 컵, 챔피언스리그를 한 시즌에 모두 들어 올렸습니다.'
+                  : '빅이어를 들어 올렸습니다.'}
               </p>
             </div>
 
@@ -253,61 +187,53 @@ export function UclMilestoneModal({
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] p-1.5 sm:p-3">
                     <PixelTrophySvg variant={leagueTrophy} size={64} animate />
                   </div>
-                  <span className="hud-eyebrow mt-1.5">
-                    LEAGUE
-                  </span>
+                  <span className="mt-1.5 text-[11px] font-bold text-slate-400">리그</span>
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="sheen-sweep rounded-lg border border-amber-400/45 bg-amber-500/[0.08] px-1.5 py-3 sm:px-6 sm:py-4">
                     <PixelTrophySvg variant="ucl" size={116} animate />
                   </div>
-                  <span className="hud-eyebrow mt-1.5 text-amber-300/90">
-                    BIG EARS
-                  </span>
+                  <span className="mt-1.5 text-[11px] font-bold text-amber-300/90">챔피언스리그</span>
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05] p-1.5 sm:p-3">
                     <PixelTrophySvg variant={cupTrophy} size={64} animate />
                   </div>
-                  <span className="hud-eyebrow mt-1.5">
-                    CUP
-                  </span>
+                  <span className="mt-1.5 text-[11px] font-bold text-slate-400">컵</span>
                 </div>
               </div>
             ) : (
-              <div className="flex items-end justify-center gap-2 sm:gap-6 pt-1">
-                <div className="flex min-w-0 flex-col items-center">
-                  <div className="rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
-                    <PixelManagerAvatar
-                      avatar={managerAvatar}
-                      clubPrimaryColor={userClub.primaryColor}
-                      clubSecondaryColor={userClub.secondaryColor}
-                      size={66}
-                    />
-                  </div>
-                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
-                    {formatManagerTitle(managerName)}
-                  </span>
+              /* names sit in a row of their own, so a two-line club name does not lift its box */
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end justify-center justify-items-center gap-x-1 gap-y-1.5 pt-1 sm:grid-cols-[104px_auto_104px] sm:gap-x-3">
+                <div className="rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
+                  <PixelManagerAvatar
+                    avatar={managerAvatar}
+                    clubPrimaryColor={userClub.primaryColor}
+                    clubSecondaryColor={userClub.secondaryColor}
+                    size={66}
+                  />
                 </div>
 
-                <div className="sheen-sweep shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/[0.06] px-1.5 py-3 sm:px-6 sm:py-4">
+                <div className="sheen-sweep rounded-lg border border-amber-400/40 bg-amber-500/[0.06] px-1.5 py-3 sm:px-6 sm:py-4">
                   <PixelTrophySvg variant="ucl" size={120} animate />
                 </div>
 
-                <div className="flex min-w-0 flex-col items-center">
-                  <div className="flex h-[94px] w-[72px] sm:w-[84px] items-center justify-center rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
-                    <JerseySvg
-                      primaryColor={userClub.primaryColor}
-                      secondaryColor={userClub.secondaryColor}
-                      pattern={userClub.pattern}
-                      label={userClub.shortName}
-                      size={58}
-                    />
-                  </div>
-                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-sky-200">
-                    {userClub.name}
-                  </span>
+                <div className="flex h-[94px] w-[72px] sm:w-[84px] items-center justify-center rounded-lg border border-line bg-raised p-1.5 sm:p-2.5">
+                  <JerseySvg
+                    primaryColor={userClub.primaryColor}
+                    secondaryColor={userClub.secondaryColor}
+                    pattern={userClub.pattern}
+                    label={userClub.shortName}
+                    size={58}
+                  />
                 </div>
+
+                <span className="max-w-full self-start break-keep wrap-break-word text-[11px] font-bold leading-snug text-slate-300">
+                  {formatManagerTitle(managerName)}
+                </span>
+                <span className="col-start-3 max-w-full self-start break-keep wrap-break-word text-[11px] font-bold leading-snug text-sky-200">
+                  {userClub.name}
+                </span>
               </div>
             )}
 
@@ -315,26 +241,31 @@ export function UclMilestoneModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
               {finalRecap && (
                 <div className="min-w-0 rounded-lg border border-line bg-canvas px-4 py-3">
-                  <div className="truncate text-[10px] font-semibold text-slate-500">
-                    결승전 결과 · vs {finalRecap.oppName}
+                  <div className="break-keep text-[11px] font-semibold text-slate-400">
+                    결승 · vs {finalRecap.oppName}
                   </div>
-                  <div className="mt-1 font-display text-lg font-bold text-amber-300 tabular-nums break-keep">
+                  <div className="mt-1 whitespace-nowrap font-display text-lg font-bold text-amber-300 tabular-nums">
                     {finalRecap.scoreText}
                   </div>
+                  {finalRecap.decidedText && (
+                    <div className="whitespace-nowrap text-xs font-bold text-amber-200/90 tabular-nums">
+                      {finalRecap.decidedText}
+                    </div>
+                  )}
                 </div>
               )}
 
               {mvpPlayer && (
                 <div className="min-w-0 rounded-lg border border-line bg-canvas px-4 py-3">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-300">
                     <Award className="h-3.5 w-3.5" />
-                    대회 MVP
+                    내 팀 최고 활약
                   </div>
-                  <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-extrabold text-white">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="break-keep text-sm font-extrabold text-white">
                       {mvpPlayer.playerName}
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-emerald-300 tabular-nums shrink-0">
+                    <span className="whitespace-nowrap text-[11px] font-mono font-bold text-emerald-300 tabular-nums">
                       {mvpPlayer.goals}골 {mvpPlayer.assists}도움 · ★
                       {mvpPlayer.avgRating.toFixed(2)}
                     </span>
@@ -354,13 +285,13 @@ export function UclMilestoneModal({
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-black text-slate-950 hover:bg-amber-300 cursor-pointer transition-colors duration-150 break-keep"
                 >
-                  시즌 최종 결산 · 명예의 전당 확인 →
+                  시즌 결산 보기
                 </button>
               )}
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-ghost px-4 py-3 text-xs"
+                className="btn-ghost min-h-11 px-4 py-3 text-xs"
               >
                 대회 기록 보기
               </button>
@@ -405,12 +336,6 @@ export function UclMilestoneModal({
         </button>
 
         <div className="stagger-in relative space-y-4">
-          <div
-            className={`hud-eyebrow ${milestone === 'final' ? 'text-amber-300/90' : 'text-sky-300/90'}`}
-          >
-            UCL · {meta.badge}
-          </div>
-
           <div className="flex flex-col items-center gap-2">
             <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-line bg-raised">
               <JerseySvg
@@ -428,20 +353,25 @@ export function UclMilestoneModal({
 
           {directR16FromLeaguePhase ? (
             <div className="rounded-lg border border-line bg-canvas px-4 py-2.5 text-xs font-bold text-emerald-300 tabular-nums break-keep">
-              스위스 리그 페이즈 {ucl.userLeaguePhaseRank ?? '-'}위 · 16강 직행 확정
+              리그 페이즈 {ucl.userLeaguePhaseRank ?? '-'}위로 16강 직행
             </div>
           ) : prevRecap ? (
             <div className="rounded-lg border border-line bg-canvas px-4 py-2.5 space-y-0.5">
-              <div className="truncate text-[10px] font-semibold text-slate-500">
+              <div className="break-keep text-[11px] font-semibold text-slate-400">
                 vs {prevRecap.oppName}
               </div>
               <div
-                className={`font-display text-base font-bold tabular-nums ${
+                className={`whitespace-nowrap font-display text-base font-bold tabular-nums ${
                   milestone === 'final' ? 'text-amber-300' : 'text-sky-200'
                 }`}
               >
                 {prevRecap.scoreText}
               </div>
+              {prevRecap.decidedText && (
+                <div className="whitespace-nowrap text-xs font-bold text-slate-300 tabular-nums">
+                  {prevRecap.decidedText}
+                </div>
+              )}
             </div>
           ) : null}
 
@@ -450,9 +380,9 @@ export function UclMilestoneModal({
           <button
             type="button"
             onClick={onClose}
-            className="btn-primary w-full px-4 py-2.5 text-xs"
+            className="btn-primary min-h-11 w-full px-4 py-2.5 text-sm"
           >
-            다음 라운드 준비 →
+            확인
           </button>
         </div>
       </div>

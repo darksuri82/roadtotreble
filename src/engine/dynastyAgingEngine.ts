@@ -147,6 +147,25 @@ function classifySeasonPerformance(
   return { tier: 'average', avgRating: rating, appearances: app };
 }
 
+/**
+ * v12.91 What a homegrown youth's season really looked like: starts and substitute games are told apart,
+ * so 29 games off the bench never read as a first-team starter. Text only; the growth itself is unchanged.
+ */
+export function homegrownGrowthReason(apps: number, starts: number, ovrDelta: number): string {
+  const role =
+    starts >= 12 && starts * 2 >= apps
+      ? '1군 주전으로 뛰며'
+      : starts > 0 && starts * 3 >= apps && apps >= 6
+        ? '선발과 교체를 오가며'
+        : apps >= 6
+          ? '교체로 꾸준히 뛰며'
+          : apps > 0
+            ? '1군 훈련을 함께하고 몇 경기 뛰며'
+            : '1군 훈련을 함께하며';
+  if (ovrDelta <= 0) return '성골 유스 · 이미 잠재력까지 다 자람';
+  return `성골 유스 · ${role} ${ovrDelta >= 5 ? '크게 ' : ''}성장 (+${ovrDelta} OVR)`;
+}
+
 function isLongLivedProfile(player: Player): boolean {
   if (player.position === 'GK') return true;
   if (
@@ -359,7 +378,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
         oldStamina,
         newStamina: oldStamina,
         retired: false,
-        reason: '시대별 클래식 특별 계약 대상',
+        reason: '시대별 클래식 · 나이 들지 않음',
       },
     };
   }
@@ -394,7 +413,6 @@ export function evaluatePlayerOffseasonEvolution(params: {
 
     const inSeasonGain = player.youthInSeasonOvrGain ?? 0;
     let rawGain: number;
-    let growthReason: string;
     if (isStarterAndTrained) {
       if (inSeasonGain >= 3) {
         // Already grew +3..+5 in-season via real match exp -> strong +4..+6 offseason leap
@@ -406,13 +424,10 @@ export function evaluatePlayerOffseasonEvolution(params: {
           ? 6 + Math.floor(rng() * 3) // +6..+8
           : 5 + Math.floor(rng() * 4); // +5..+8
       }
-      growthReason = `성골 유스 1군 주전·훈련 폭풍 성장`;
     } else if (isRotation) {
       rawGain = 3 + Math.floor(rng() * 3); // +3..+5
-      growthReason = `성골 유스 1군 로테이션 도약`;
     } else {
       rawGain = 2 + Math.floor(rng() * 2); // +2..+3
-      growthReason = `성골 유스 1군 동행 성장`;
     }
 
     // v12.15.1: Respect true potentialCap (up to 95 Yamal tier) AND exclude Awakening gain (limit-break up to 99)
@@ -450,7 +465,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
         newStamina: updated.stamina,
         retired: false,
         fromPremonition: hadPremonitionUnawakened || undefined,
-        reason: `${growthReason} (+${actualDelta} OVR)`,
+        reason: homegrownGrowthReason(apps, starts, actualDelta),
       },
     };
   }
@@ -501,7 +516,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
         newStamina: updated.stamina,
         retired: false,
         fromPremonition: true,
-        reason: `직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr} 스텝업)`,
+        reason: `지난 시즌 ⚡꿈틀 훈련 효과 (+${updated.ovr - oldOvr})`,
       },
     };
   }
@@ -542,8 +557,8 @@ export function evaluatePlayerOffseasonEvolution(params: {
           retired: true,
           reason:
             perf.tier === 'elite' || perf.tier === 'strong'
-              ? `${newAge}세 현역 은퇴 (박수 속에 커리어 마무리)`
-              : `${newAge}세 현역 은퇴`,
+              ? '현역 은퇴 · 마지막 시즌까지 활약'
+              : '현역 은퇴',
         },
       };
     }
@@ -584,9 +599,9 @@ export function evaluatePlayerOffseasonEvolution(params: {
           reason:
             updated.ovr > oldOvr
               ? newAge >= 32
-                ? `${newAge}세 늦게 핀 꽃 · 직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr})`
-                : `직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr} 스텝업)`
-              : `직전 시즌 ⚡꿈틀 훈련으로 ${newAge}세 노화 방어 (OVR 유지)`,
+                ? `늦게 핀 꽃 · 지난 시즌 ⚡꿈틀 훈련 효과 (+${updated.ovr - oldOvr})`
+                : `지난 시즌 ⚡꿈틀 훈련 효과 (+${updated.ovr - oldOvr})`
+              : '지난 시즌 ⚡꿈틀 훈련 덕에 기량 유지',
         },
       };
     }
@@ -597,7 +612,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
   let lateBloom = false;
   let staminaDelta = 0;
   let phyDelta = 0;
-  let reason = '전력 유지';
+  let reason = '기량 유지';
 
   if (newAge <= 21) {
     // Youth high-growth window (17..21) — heavily amplified by actual playing time & form
@@ -606,25 +621,25 @@ export function evaluatePlayerOffseasonEvolution(params: {
       ovrDelta = Math.min(Math.max(2, headroom + 1), raw);
       staminaDelta = 2 + Math.floor(rng() * 2);
       phyDelta = ovrDelta;
-      reason = `초신성 시즌 대활약 (${perf.avgRating.toFixed(2)}) 폭풍 성장`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 어린 나이에 주전급 활약으로 크게 성장`;
     } else if (perf.tier === 'strong') {
       const raw = newAge <= 19 ? 3 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * 2); // +3..+4 or +2..+3
       ovrDelta = Math.min(Math.max(1, headroom), raw);
       staminaDelta = 2;
       phyDelta = ovrDelta;
-      reason = `주전 활약 (${perf.avgRating.toFixed(2)}) 유망주 성장`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 꾸준히 뛰며 성장`;
     } else if (perf.tier === 'average') {
       const raw = 1 + (headroom >= 5 && rng() < 0.65 ? 1 : 0) + (newAge <= 19 && headroom >= 7 && rng() < 0.4 ? 1 : 0);
       ovrDelta = Math.min(headroom, raw);
       staminaDelta = 1;
       phyDelta = Math.max(1, ovrDelta);
-      reason = ovrDelta >= 2 ? '유망주 자연 성장' : '소폭 성장';
+      reason = ovrDelta >= 2 ? '나이에 맞는 성장' : ovrDelta > 0 ? '조금 성장' : '기량 유지';
     } else {
       // benched or poor: still tiny chance +1 if very young with huge headroom, otherwise stalled
       ovrDelta = headroom >= 6 && perf.tier === 'benched' && rng() < 0.45 ? 1 : 0;
       staminaDelta = 0;
       phyDelta = ovrDelta;
-      reason = perf.tier === 'poor' ? '직전 시즌 부진으로 성장 정체' : '출전 기회 부족으로 성장 지연';
+      reason = perf.tier === 'poor' ? '지난 시즌 부진으로 성장 정체' : '출전이 적어 성장이 더딤';
     }
   } else if (newAge <= 25) {
     // Developing window (22..25)
@@ -633,43 +648,43 @@ export function evaluatePlayerOffseasonEvolution(params: {
       ovrDelta = Math.min(Math.max(1, headroom + 1), raw);
       staminaDelta = 1;
       phyDelta = ovrDelta;
-      reason = `커리어 하이 시즌 (${perf.avgRating.toFixed(2)}) 도약`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 한 단계 올라선 시즌`;
     } else if (perf.tier === 'strong') {
       ovrDelta = headroom > 0 ? Math.min(headroom, 1 + (headroom >= 4 && rng() < 0.35 ? 1 : 0)) : rng() < 0.35 ? 1 : 0;
       staminaDelta = 1;
       phyDelta = ovrDelta;
-      reason = ovrDelta > 0 ? '꾸준한 활약으로 상승세' : '전력 유지';
+      reason = ovrDelta > 0 ? '꾸준히 활약하며 성장' : '기량 유지';
     } else if (perf.tier === 'average') {
       ovrDelta = headroom >= 3 && rng() < 0.45 ? 1 : 0;
       phyDelta = ovrDelta;
-      reason = ovrDelta > 0 ? '완만한 성장' : '전력 유지';
+      reason = ovrDelta > 0 ? '조금 성장' : '기량 유지';
     } else if (perf.tier === 'poor') {
       ovrDelta = rng() < 0.55 ? -1 : 0;
       phyDelta = ovrDelta;
-      reason = ovrDelta < 0 ? '직전 시즌 극심한 부진 (-1)' : '성장 정체';
+      reason = ovrDelta < 0 ? '지난 시즌 부진으로 하락' : '성장 정체';
     } else {
       ovrDelta = 0;
-      reason = '출전 부족으로 제자리';
+      reason = '출전이 적어 제자리';
     }
   } else if (newAge <= 29) {
     // Prime window (26..29)
     if (perf.tier === 'elite' && oldOvr <= 91 && rng() < 0.65) {
       ovrDelta = 1;
       phyDelta = 1;
-      reason = `전성기 절정 폼 (${perf.avgRating.toFixed(2)}) +1`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 전성기에 한 번 더 성장`;
     } else if (perf.tier === 'poor' && rng() < 0.6) {
       ovrDelta = -1;
       staminaDelta = -1;
       phyDelta = -1;
-      reason = `직전 시즌 부진 (${perf.avgRating.toFixed(2)}) 폼 저하`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 지난 시즌 부진으로 하락`;
     } else if (hadSevereInjury && rng() < 0.55) {
       ovrDelta = -1;
       staminaDelta = -2;
       phyDelta = -2;
-      reason = '장기 부상 여파로 소폭 하락';
+      reason = '장기 부상 여파로 하락';
     } else {
       ovrDelta = 0;
-      reason = '전성기 기량 유지';
+      reason = '전성기 나이 · 기량 유지';
     }
   } else if (newAge <= 31) {
     // Veteran Defense Zone (30..31): high form defends decline completely!
@@ -681,30 +696,30 @@ export function evaluatePlayerOffseasonEvolution(params: {
       phyDelta = defendProfile ? 0 : -1;
       reason =
         ovrDelta > 0
-          ? `노련미 절정 (${perf.avgRating.toFixed(2)}) 깜짝 반등`
-          : `고평점(${perf.avgRating.toFixed(2)}) 활약으로 에이징 완전 방어`;
+          ? `평점 ${perf.avgRating.toFixed(2)}, 서른 줄에 다시 성장`
+          : `평점 ${perf.avgRating.toFixed(2)}, 서른 줄에도 기량 유지`;
     } else if (perf.tier === 'strong') {
       ovrDelta = 0;
       staminaDelta = defendProfile ? -1 : -2;
       phyDelta = defendProfile ? 0 : -1;
-      reason = `꾸준한 활약(${perf.avgRating.toFixed(2)})으로 OVR 유지`;
+      reason = `평점 ${perf.avgRating.toFixed(2)}, 꾸준히 뛰며 기량 유지`;
     } else if (perf.tier === 'average') {
       ovrDelta = defendProfile ? (rng() < 0.35 ? -1 : 0) : rng() < 0.7 ? -1 : 0;
       staminaDelta = defendProfile ? -2 : -3;
       phyDelta = defendProfile ? -1 : -2;
-      reason = ovrDelta < 0 ? '30대 진입 · 체력/속도 소폭 하락' : '기량 유지 (체력 소폭 감소)';
+      reason = ovrDelta < 0 ? '30대에 들어 스태미나와 속도 하락' : '기량 유지 · 스태미나는 조금 하락';
     } else {
       // poor or benched
       ovrDelta = -(1 + (rng() < 0.5 ? 1 : 0));
       staminaDelta = -4;
       phyDelta = -3;
-      reason = '직전 시즌 부진 + 에이징 겹침';
+      reason = '지난 시즌 부진에 나이까지 겹침';
     }
     if (hadSevereInjury) {
       ovrDelta -= 1;
       staminaDelta -= 2;
       phyDelta -= 2;
-      reason = '30대 장기 부상 여파';
+      reason = '장기 부상 여파';
     }
   } else if (newAge <= 34) {
     // Active Aging Zone (32..34): form still dramatically separates graceful aging vs sharp drop
@@ -719,30 +734,31 @@ export function evaluatePlayerOffseasonEvolution(params: {
       phyDelta = ovrDelta > 0 ? 0 : -1;
       reason =
         ovrDelta > 0
-          ? `${newAge}세 늦게 핀 꽃 (${perf.avgRating.toFixed(2)}) +1`
+          ? `평점 ${perf.avgRating.toFixed(2)}, 늦게 핀 꽃`
           : ovrDelta === 0
-            ? `클래스 입증 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
-            : `맹활약 (${perf.avgRating.toFixed(2)})으로 노화 최소화`;
+            ? `평점 ${perf.avgRating.toFixed(2)}, 나이에도 기량 유지`
+            : `평점 ${perf.avgRating.toFixed(2)}, 잘 뛰었지만 나이만큼 하락`;
     } else if (perf.tier === 'strong') {
       ovrDelta = rng() < (longLived ? 0.3 : 0.15) ? 0 : -1;
       staminaDelta = -(2 + (rng() < 0.5 ? 1 : 0));
       phyDelta = -2;
-      reason = `양호한 시즌 (${perf.avgRating.toFixed(2)}) · 완만한 에이징`;
+      reason = ovrDelta === 0 ? '제 몫을 하며 기량 유지' : '제 몫은 했지만 나이만큼 하락';
     } else if (perf.tier === 'average') {
       ovrDelta = -(1 + (newAge >= 33 && rng() < 0.65 ? 1 : 0));
       staminaDelta = -(3 + Math.floor(rng() * 3));
       phyDelta = -(2 + Math.floor(rng() * 2));
-      reason = `${newAge}세 에이징 커브 진행`;
+      reason = '나이에 따른 하락';
     } else {
       ovrDelta = -(2 + (rng() < 0.5 ? 1 : 0));
       staminaDelta = -(5 + Math.floor(rng() * 2));
       phyDelta = -(4 + Math.floor(rng() * 2));
-      reason = `${newAge}세 부진·출전 저조로 급격한 에이징`;
+      reason = '부진과 출전 부족으로 크게 하락';
     }
     if (hadSevereInjury) {
       ovrDelta -= 1;
       staminaDelta -= 2;
       phyDelta -= 2;
+      reason = '장기 부상 여파';
     }
   } else {
     // Twilight Zone (35+): strong performance mitigates drop; poor form triggers steep decline
@@ -754,34 +770,35 @@ export function evaluatePlayerOffseasonEvolution(params: {
       phyDelta = -2;
       reason =
         ovrDelta === 0
-          ? `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
-          : `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 대폭 억제`;
+          ? `평점 ${perf.avgRating.toFixed(2)}, ${newAge}세에도 기량 유지`
+          : `평점 ${perf.avgRating.toFixed(2)}, 나이에 비해 덜 하락`;
     } else if (perf.tier === 'strong') {
       ovrDelta = rng() < 0.12 ? 0 : -2;
       staminaDelta = -4;
       phyDelta = -3;
-      reason = ovrDelta === 0 ? `${newAge}세 노련한 활약 · 기량 유지` : `${newAge}세 노련한 활약 · 완만한 하락`;
+      reason = ovrDelta === 0 ? '제 몫을 하며 기량 유지' : '제 몫은 했지만 나이만큼 하락';
     } else if (perf.tier === 'average') {
       ovrDelta = -(2 + (rng() < 0.6 ? 1 : 0));
       staminaDelta = -(5 + Math.floor(rng() * 3));
       phyDelta = -(4 + Math.floor(rng() * 3));
-      reason = `${newAge}세 황혼기 체력·기량 하락`;
+      reason = '나이에 따른 스태미나와 기량 하락';
     } else {
       ovrDelta = -(3 + (rng() < 0.5 ? 1 : 0));
       staminaDelta = -(6 + Math.floor(rng() * 3));
       phyDelta = -(5 + Math.floor(rng() * 3));
-      reason = `${newAge}세 급격한 노화`;
+      reason = '부진과 출전 부족으로 크게 하락';
     }
     if (hadSevereInjury) {
       ovrDelta -= 1;
       staminaDelta -= 2;
+      reason = '장기 부상 여파';
     }
   }
 
   if (maxGrowthDelta !== undefined && ovrDelta > maxGrowthDelta) {
     ovrDelta = maxGrowthDelta;
     phyDelta = Math.min(phyDelta, maxGrowthDelta);
-    reason = '유망주 자연 성장';
+    reason = '나이에 맞는 성장';
   }
 
   // Flag players approaching certain retirement next season
@@ -991,6 +1008,8 @@ export function runOffseasonWorldEvolution(params: {
   storyCrisisLog?: SeasonStoryCrisisLog;
   existingRetiredIds?: string[];
   seasonNumberCompleted: 1 | 2;
+  /** v12.91.0: players the news has promised for this summer's market — no AI club may take them first */
+  pinnedPlayerIds?: ReadonlySet<string>;
   rng?: () => number;
 }): {
   nextUserStarters: (Player | null)[];
@@ -1229,7 +1248,7 @@ export function runOffseasonWorldEvolution(params: {
             newStamina: boosted.stamina,
             retired: false,
             isAiBreakout: true,
-            reason: `직전 시즌 맹활약 · 폭풍 성장 (+${boosted.ovr - breakoutPick.oldOvr})`,
+            reason: `지난 시즌 활약으로 크게 성장 (+${boosted.ovr - breakoutPick.oldOvr})`,
           });
         }
       }
@@ -1308,7 +1327,9 @@ export function runOffseasonWorldEvolution(params: {
 
     // Identify weakest starter slot on buyer
     const starters11 = buyerRoster.slice(0, 11);
-    const weakest = [...starters11].sort((a, b) => a.ovr - b.ovr)[0];
+    const weakest = starters11
+      .filter((p) => !params.pinnedPlayerIds?.has(p.id))
+      .sort((a, b) => a.ovr - b.ovr)[0];
     if (!weakest) continue;
 
     const needPos = weakest.position;
@@ -1335,6 +1356,7 @@ export function runOffseasonWorldEvolution(params: {
         (p) =>
           !p.isLegend &&
           !movedPlayerIds.has(p.id) &&
+          !params.pinnedPlayerIds?.has(p.id) &&
           !isPlayerRetiringLocked(p) &&
           p.position === needPos &&
           p.ovr >= minTargetOvr &&

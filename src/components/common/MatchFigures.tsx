@@ -1,0 +1,111 @@
+import {
+  getMatchSpriteArt,
+  MATCH_SPRITE_CENTER_X,
+  MATCH_SPRITE_FOOT_Y,
+  type MatchSpriteArtInput,
+} from '../../engine/matchSpriteArt';
+import type { ManagerAvatarConfig } from '../../types/game';
+import { getManagerAvatarArt, type ManagerExpressionId, type ManagerPoseId } from './PixelManagerAvatar';
+
+const SHADOW = '#04070d';
+
+/** One sprite pixel stays a whole or half unit of the scene, so the dots keep an even size. */
+type FigureScale = 0.5 | 1 | 1.5 | 2;
+
+export interface MatchPlayerFigureProps extends MatchSpriteArtInput {
+  /** middle of the figure */
+  x: number;
+  /** the ground he stands on */
+  footY: number;
+  flip?: boolean;
+  scale?: FigureScale;
+  shadow?: boolean;
+}
+
+/** A player inside a scene SVG: a frame of his match sprite, dot for dot. */
+export function MatchPlayerFigure({
+  x,
+  footY,
+  flip = false,
+  scale = 1,
+  shadow = true,
+  ...sprite
+}: MatchPlayerFigureProps) {
+  const { paths } = getMatchSpriteArt(sprite);
+  const left = x - MATCH_SPRITE_CENTER_X * scale;
+  const top = footY - MATCH_SPRITE_FOOT_Y * scale;
+  return (
+    <g data-match-player={sprite.player.id}>
+      {shadow && (
+        <rect x={x - 12 * scale} y={footY - scale} width={24 * scale} height={2 * scale} fill={SHADOW} opacity={0.55} />
+      )}
+      <g
+        transform={
+          flip
+            ? `translate(${left + 2 * MATCH_SPRITE_CENTER_X * scale} ${top}) scale(${-scale} ${scale})`
+            : `translate(${left} ${top}) scale(${scale})`
+        }
+      >
+        {paths.map((p) => (
+          <path key={p.fill} d={p.d} fill={p.fill} />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+/** The soles sit on this row of the 48x58 head-to-toe crop. */
+const MANAGER_CENTER_X = 24;
+const MANAGER_FOOT_Y = 58;
+
+export interface ManagerFigureProps {
+  x: number;
+  footY: number;
+  avatar?: Partial<ManagerAvatarConfig> | null;
+  clubPrimaryColor?: string;
+  clubSecondaryColor?: string;
+  expression?: ManagerExpressionId;
+  pose?: ManagerPoseId;
+  facing?: 'front' | 'back';
+  scale?: FigureScale;
+  shadow?: boolean;
+  /** recolours every dot (a bronze statue, a rim of light behind him) */
+  tint?: (fill: string) => string;
+}
+
+/** The manager inside a scene SVG: the same head coach as the avatar chips, dot for dot. */
+export function ManagerFigure({
+  x,
+  footY,
+  avatar,
+  clubPrimaryColor,
+  clubSecondaryColor,
+  expression,
+  pose,
+  facing = 'front',
+  scale = 1,
+  shadow = true,
+  tint,
+}: ManagerFigureProps) {
+  const { paths } = getManagerAvatarArt({
+    avatar,
+    clubPrimaryColor,
+    clubSecondaryColor,
+    expression,
+    pose,
+    facing,
+    crop: 'full',
+  });
+  return (
+    <g data-manager-figure={facing}>
+      {shadow && (
+        <rect x={x - 11 * scale} y={footY - scale} width={22 * scale} height={2 * scale} fill={SHADOW} opacity={0.55} />
+      )}
+      <g transform={`translate(${x - MANAGER_CENTER_X * scale} ${footY - MANAGER_FOOT_Y * scale}) scale(${scale})`}>
+        {paths.map((p) => (
+          <path key={p.fill} d={p.d} fill={tint ? tint(p.fill) : p.fill} />
+        ))}
+      </g>
+    </g>
+  );
+}

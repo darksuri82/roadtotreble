@@ -39,12 +39,14 @@ describe('v12.86.0 release', () => {
       expect(note).toContain(w);
     }
 
-    const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.86.0"'), whatsNewSrc.indexOf("activeTab === 'v12850'"));
-    expect(sheet.length).toBeGreaterThan(500);
-    expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(sheet).toContain('경기장에서 일어난 대로');
+    if (isInReleaseWindow('v12.86.0')) {
+      const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.86.0"'), whatsNewSrc.indexOf("activeTab === 'v12850'"));
+      expect(sheet.length).toBeGreaterThan(500);
+      expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
+      expect(sheet).toContain('경기장에서 일어난 대로');
+    }
 
-    expect(systemGuideSrc).toContain('결과는 경기장에서 · 중간 합류 · 드림 매치');
+    expect(systemGuideSrc).toContain('화면에서 본 그대로 스코어와 기록에 남습니다');
     expect(systemGuideSrc).not.toContain('남은 찬스 수는 지금까지 만든 기대 득점과 공격당 효율로 정해집니다');
     for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {
       expect(src).not.toContain('backdrop-blur');

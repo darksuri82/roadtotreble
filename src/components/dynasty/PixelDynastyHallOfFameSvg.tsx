@@ -1,10 +1,8 @@
 import { useId, useMemo } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import type { LeagueId } from '../../types/league';
-import {
-  getManagerAvatarRects,
-  guardClubKitContrast,
-} from '../common/PixelManagerAvatar';
+import { ManagerFigure } from '../common/MatchFigures';
+import { guardClubKitContrast } from '../common/PixelManagerAvatar';
 import {
   getDomesticCupTrophyVariant,
   getLeagueTrophyVariant,
@@ -472,16 +470,6 @@ export function DynastyHallOfFameBannerSvg({
   const beamId = `hof-beam-${uid}`;
 
   const guardedKit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
-  const managerSprite = useMemo(
-    () =>
-      getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor,
-        clubSecondaryColor,
-      }),
-    [managerAvatar, clubPrimaryColor, clubSecondaryColor],
-  );
-
   const trophyVariants = useMemo<PixelTrophyVariant[]>(() => {
     const out: PixelTrophyVariant[] = [];
     const lgVar = getLeagueTrophyVariant(leagueId);
@@ -499,7 +487,7 @@ export function DynastyHallOfFameBannerSvg({
     <svg
       viewBox="0 0 320 116"
       role="img"
-      aria-label="왕조 명예의 전당 피날레 도트 배너 — 야간 스타디움, 커스텀 감독, 우승 트로피 진열대, 금빛 월계수 및 축포"
+      aria-label="밤의 경기장, 우승 트로피 진열대 옆에 선 감독"
       shapeRendering="crispEdges"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >
@@ -614,18 +602,13 @@ export function DynastyHallOfFameBannerSvg({
       <rect x={33} y={42} width={20} height={10} fill={clubPrimaryColor} />
       <rect x={33} y={45} width={20} height={4} fill={guardedKit.secondary} />
 
-      <g transform="translate(56 42) scale(1.6)">
-        {managerSprite.rects.map((r, idx) => (
-          <rect
-            key={`mgr-${idx}`}
-            x={r.x}
-            y={r.y}
-            width={r.w}
-            height={1}
-            fill={r.fill}
-          />
-        ))}
-      </g>
+      <ManagerFigure
+        x={78}
+        footY={101}
+        avatar={managerAvatar}
+        clubPrimaryColor={clubPrimaryColor}
+        clubSecondaryColor={clubSecondaryColor}
+      />
 
       {/* Golden Laurel Arch & Trophy Display Shelf */}
       <rect x={118} y={84} width={178} height={12} fill="#0f172a" />

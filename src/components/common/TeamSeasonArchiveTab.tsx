@@ -1,5 +1,6 @@
 import {
   Award,
+  Coins,
   Crown,
   Flame,
   Medal,
@@ -15,13 +16,16 @@ import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { formatFormationShort } from '../../data/formations';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_SCORE_PENALTY_PCT,
   FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
+  FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_SCORE_PENALTY_PCT,
   FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
+  UNCAPPED_BUDGET_M,
 } from '../../engine/budgetEngine';
 import {
   calculateChemistry,
@@ -201,7 +205,7 @@ export function TeamSeasonArchiveTab({
 
   const managerTrait = managerTraitId ? MANAGER_TRAITS[managerTraitId] : null;
   const staffCoach = staffCoachId ? STAFF_COACHES[staffCoachId] : null;
-  const tacticName = TACTICS[tactic]?.name ?? tactic;
+  const tacticName = TACTICS[tactic]?.shortName ?? tactic;
 
   const { awakenedList, priorAwakenedList } = useMemo(() => {
     const idSet = thisSeasonAwakenedIds ? new Set(thisSeasonAwakenedIds) : null;
@@ -244,31 +248,49 @@ export function TeamSeasonArchiveTab({
     return sorted[0] ?? null;
   }, [teamStats]);
 
+  // Solo and multiplayer enforce FFP differently: one winter window against three numbered windows.
   const ffpBadge = useMemo(() => {
     if (!budgetState) return null;
     if (budgetState.ffpTier === 2) {
       return {
         label: `FFP 2단계 (+${budgetState.excessPct}%)`,
-        sub: `1·3차 동결/2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
-        cls: 'border-rose-500/45 bg-rose-500/15 text-rose-200',
+        sub: `${
+          isolateFromGameContext
+            ? `영입은 2차에 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회만`
+            : '겨울 현금 영입 불가'
+        } · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
+        cls: 'bg-rose-500/15 text-rose-200',
         icon: <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />,
       };
     }
     if (budgetState.ffpTier === 1) {
       return {
         label: `FFP 1단계 (+${budgetState.excessPct}%)`,
-        sub: `1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
-        cls: 'border-amber-400/45 bg-amber-500/15 text-amber-200',
+        sub: `${
+          isolateFromGameContext
+            ? `이적시장마다 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`
+            : `겨울 영입 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`
+        } · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
+        cls: 'bg-amber-500/15 text-amber-200',
         icon: <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
+      };
+    }
+    // story mode has no draft budget at all: only the money left for the winter market is real
+    if (budgetState.capM >= UNCAPPED_BUDGET_M) {
+      return {
+        label: `남은 이적 자금 €${budgetState.transferCashM}M`,
+        sub: null,
+        cls: 'bg-emerald-500/10 text-emerald-200',
+        icon: <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
       };
     }
     return {
       label: `예산 준수 (€${budgetState.initialSpentM}M / €${budgetState.capM}M)`,
-      sub: `잔여 자금 €${budgetState.transferCashM}M`,
-      cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
+      sub: `남은 이적 자금 €${budgetState.transferCashM}M`,
+      cls: 'bg-emerald-500/10 text-emerald-200',
       icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
     };
-  }, [budgetState]);
+  }, [budgetState, isolateFromGameContext]);
 
   return (
     <div className="space-y-4">
@@ -290,7 +312,7 @@ export function TeamSeasonArchiveTab({
                   {milestoneLabel}
                 </span>
                 <span className="hud-chip">
-                  {formation} · {tacticName}
+                  {formatFormationShort(formation)} · {tacticName}
                 </span>
               </div>
               <h2 className="mt-1 truncate text-base sm:text-xl font-black text-white">
@@ -333,7 +355,7 @@ export function TeamSeasonArchiveTab({
                   title={`선발 11인 기본 평균 OVR ${starterBaseAvg.toFixed(1)} · 전체 ${allSquadPlayers.length}인 스쿼드 평균 ${squadBaseAvg.toFixed(1)}`}
                   className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"
                 >
-                  <span className="text-slate-400">총 OVR</span>
+                  <span className="text-slate-400">선발 OVR</span>
                   <strong className="font-display text-sm text-slate-100">
                     {starterBaseAvg.toFixed(1)}
                   </strong>
@@ -396,7 +418,7 @@ export function TeamSeasonArchiveTab({
                   감독
                 </span>
                 {managerEffect && managerEffect.targetCount > 0 && (
-                  <span className="rounded bg-amber-500/15 px-1.5 py-px text-[9.5px] font-black text-amber-300 tabular-nums whitespace-nowrap">
+                  <span className="rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-black text-amber-300 tabular-nums whitespace-nowrap">
                     ★ {Math.min(managerEffect.matchedCount, managerEffect.targetCount)}/
                     {managerEffect.targetCount}
                   </span>
@@ -426,7 +448,7 @@ export function TeamSeasonArchiveTab({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-sky-300 whitespace-nowrap">
-                      수석 코치 · {staffCoach.categoryLabel}
+                      수석코치 · {staffCoach.categoryLabel}
                     </span>
                   </div>
                   <div className="truncate text-xs font-extrabold text-white">
@@ -443,8 +465,8 @@ export function TeamSeasonArchiveTab({
                   <UserCheck className="w-4 h-4 text-slate-600" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-slate-500">수석 코치</div>
-                  <div className="text-xs font-semibold text-slate-400">미선임</div>
+                  <div className="text-[10px] font-bold text-slate-500">수석코치</div>
+                  <div className="text-xs font-semibold text-slate-400">없음</div>
                 </div>
               </div>
             )}
@@ -457,21 +479,23 @@ export function TeamSeasonArchiveTab({
                 <div className="flex items-center gap-1.5">
                   {ffpBadge.icon}
                   <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                    재정 · FFP 상태
+                    재정
                   </span>
                 </div>
                 <div
-                  className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap tabular-nums ${ffpBadge.cls}`}
+                  className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap tabular-nums ${ffpBadge.cls}`}
                 >
                   {ffpBadge.label}
                 </div>
-                <div className="truncate text-[10.5px] text-slate-400">
-                  {ffpBadge.sub}
-                </div>
+                {ffpBadge.sub && (
+                  <div className="text-[10.5px] text-slate-400 break-keep">
+                    {ffpBadge.sub}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-1">
-                <div className="text-[10px] font-bold text-slate-500">재정 · FFP 상태</div>
+                <div className="text-[10px] font-bold text-slate-500">재정</div>
                 <div className="text-xs font-semibold text-slate-400">기록 없음</div>
               </div>
             )}
@@ -534,7 +558,7 @@ export function TeamSeasonArchiveTab({
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          스쿼드 · 시즌 지표
+          스쿼드 · 기록
         </button>
         <button
           type="button"
@@ -617,7 +641,7 @@ export function TeamSeasonArchiveTab({
             showBench
             showChemLegend
             compact
-            headerLabel={`${club.shortName} 최종 스쿼드 (${formation})`}
+            headerLabel={`${club.shortName} 최종 스쿼드`}
             onInspectPlayer={onInspectPlayer}
           />
         </div>
@@ -628,11 +652,11 @@ export function TeamSeasonArchiveTab({
           <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="hud-title hud-title--gold text-sm">
-                시즌 성적 요약
+                시즌 성적
               </h3>
               {seasonScore && (
                 <span className="rounded-md border border-amber-400/40 bg-amber-500/12 px-2 py-0.5 text-[11px] font-black text-amber-200 tabular-nums whitespace-nowrap">
-                  {seasonScore.totalScore.toLocaleString()} PTS · {seasonScore.grade}
+                  {seasonScore.totalScore.toLocaleString()}점 · {seasonScore.grade}
                 </span>
               )}
             </div>
@@ -645,8 +669,10 @@ export function TeamSeasonArchiveTab({
                 </div>
                 {standingRow && (
                   <div className="mt-0.5 text-[11px] font-semibold text-emerald-300">
-                    {standingRow.points}점 ({standingRow.won}승 {standingRow.drawn}무{' '}
-                    {standingRow.lost}패)
+                    <span className="whitespace-nowrap">{standingRow.points}점</span>{' '}
+                    <span className="whitespace-nowrap">
+                      ({standingRow.won}승 {standingRow.drawn}무 {standingRow.lost}패)
+                    </span>
                   </div>
                 )}
               </div>
@@ -692,7 +718,7 @@ export function TeamSeasonArchiveTab({
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center gap-1 text-[11px] font-bold text-slate-400">
                   <Award className="w-3.5 h-3.5 text-amber-300" />
-                  획득 트로피 · 주요 명예
+                  트로피 · 수상
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {honors.map((h) => {
@@ -715,7 +741,7 @@ export function TeamSeasonArchiveTab({
           {/* Team Leaders Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
             <h3 className="hud-title text-sm">
-              팀 내 주요 부문 리더
+              팀 내 최다 기록
             </h3>
             <div className="space-y-2 text-xs tabular-nums">
               {[
@@ -726,7 +752,7 @@ export function TeamSeasonArchiveTab({
                       ? ` · 시즌 총 ${tot.goals}골`
                       : '';
                   return {
-                    title: '팀 최다 득점',
+                    title: '득점',
                     stat: topScorer,
                     value: topScorer ? `${topScorer.goals}골` : '-',
                     sub: topScorer
@@ -742,7 +768,7 @@ export function TeamSeasonArchiveTab({
                       ? ` · 시즌 총 ${tot.assists}도움`
                       : '';
                   return {
-                    title: '팀 최다 도움',
+                    title: '도움',
                     stat: topAssister,
                     value: topAssister ? `${topAssister.assists}도움` : '-',
                     sub: topAssister
@@ -758,7 +784,7 @@ export function TeamSeasonArchiveTab({
                       ? ` · 시즌 총 ${tot.appearances}경기`
                       : '';
                   return {
-                    title: '팀 최고 평점',
+                    title: '평점',
                     stat: topRated,
                     value: topRated ? topRated.avgRating.toFixed(2) : '-',
                     sub: topRated
@@ -780,7 +806,7 @@ export function TeamSeasonArchiveTab({
                       <button
                         type="button"
                         onClick={() => onInspectStats?.(item.stat!)}
-                        className="truncate text-left text-xs font-extrabold text-white hover:text-emerald-300 transition-colors duration-150 cursor-pointer"
+                        className="tap-pad -my-1 truncate py-1 text-left text-xs font-extrabold text-white hover:text-emerald-300 transition-colors duration-150 cursor-pointer"
                       >
                         {item.stat.playerName}
                       </button>
@@ -805,7 +831,7 @@ export function TeamSeasonArchiveTab({
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="hud-title hud-title--crimson text-sm">
-                이번 시즌 포텐 각성 선수
+                이번 시즌 각성
               </h3>
               <span className="hud-chip border-rose-500/35 bg-rose-500/12 text-rose-200">
                 {awakenedList.length}명
@@ -829,17 +855,16 @@ export function TeamSeasonArchiveTab({
                           <span className="truncate text-xs font-black text-white">
                             {p.name}
                           </span>
-                          <span className="rounded bg-raised px-1.5 py-px text-[9.5px] font-bold text-slate-300">
+                          <span className="rounded bg-raised px-1.5 py-px text-[10px] font-bold text-slate-300">
                             {p.mainPositions[0] ?? p.position}
                           </span>
                         </div>
                         <div className="text-[10px] text-rose-200/80">
                           {awk.competition === 'ucl'
-                            ? 'UCL'
+                            ? 'UCL에서 각성'
                             : awk.competition === 'cup'
-                              ? '컵'
-                              : `${awk.round}R`}{' '}
-                          영구 포텐 폭발
+                              ? '컵에서 각성'
+                              : `${awk.round}R에 각성`}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
@@ -849,7 +874,7 @@ export function TeamSeasonArchiveTab({
                         <span className="font-display text-base font-black text-white">
                           {afterOvr}
                         </span>
-                        <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                        <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
                           +{awk.ovrGain}
                         </span>
                       </div>
@@ -858,15 +883,13 @@ export function TeamSeasonArchiveTab({
                 })}
               </div>
             ) : (
-              <div className="empty-state py-4">
-                <span>이번 시즌에는 영구 포텐 각성이 발생하지 않았습니다.</span>
-              </div>
+              <div className="empty-state py-4">스쿼드에 이번 시즌 각성한 선수가 없습니다.</div>
             )}
 
             {priorAwakenedList.length > 0 && (
               <div className="border-t border-line pt-2.5 space-y-1.5">
                 <div className="text-[10.5px] font-bold text-slate-400">
-                  이전 시즌 각성 보유 ({priorAwakenedList.length}명)
+                  이전 시즌 각성 ({priorAwakenedList.length}명)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {priorAwakenedList.map((p) => {
@@ -877,13 +900,13 @@ export function TeamSeasonArchiveTab({
                         key={p.id}
                         type="button"
                         onClick={() => onInspectPlayer?.(p)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-panel px-2 py-1 text-[10.5px] font-bold text-slate-200 hover:border-rose-400/50 cursor-pointer tabular-nums"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-rose-500/25 bg-panel px-2 py-1 text-[10.5px] font-bold text-slate-200 hover:border-rose-400/50 cursor-pointer tabular-nums"
                       >
                         <Flame className="w-3 h-3 text-rose-400 shrink-0" />
                         <span>{p.name}</span>
                         <span className="text-slate-400">
                           ({awk.originalOvr}→{afterOvr} +{awk.ovrGain}
-                          {p.ovr !== afterOvr ? ` · 현재 ${p.ovr}` : ''})
+                          {p.ovr !== afterOvr ? ` · 지금 ${p.ovr}` : ''})
                         </span>
                       </button>
                     );

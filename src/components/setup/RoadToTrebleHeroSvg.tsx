@@ -1089,7 +1089,7 @@ export function RoadToTrebleHeroSvg({
     <svg
       viewBox="0 0 280 108"
       role="img"
-      aria-label="출발선 감독에서 대리석·황금 계단 길을 따라 리그 트로피, 자국 컵 트로피, 챔피언스리그 빅이어와 정상 위 고트(GOAT)로 이어지는 트레블 로드 픽셀 일러스트"
+      aria-label="감독이 리그, 자국 컵, 챔피언스리그 트로피가 놓인 계단 앞에 선 그림"
       shapeRendering="crispEdges"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >

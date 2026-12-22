@@ -262,7 +262,7 @@ function buildHistoricalEntry(spec: RawHistoricalTeamSpec): HistoricalTeamEntry 
           stats: makeDummyStat(spec.ballonDorWinnerName, 300),
           ballonScore: 220,
           trophies: [],
-          reason: '역대급 시즌',
+          reason: '시즌 최우수 선수',
         }
       : null,
     ballonDorTop5: [],
@@ -311,6 +311,7 @@ function buildHistoricalEntry(spec: RawHistoricalTeamSpec): HistoricalTeamEntry 
     chemistry: chemResult.total,
     avgSynergyOvrBonus,
     managerSynergyCount,
+    managerTraitId: spec.managerTraitId,
     managerRating: spec.managerRating,
     tacticalFit,
     awards: syntheticAwards,
@@ -380,7 +381,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '한지 플릭',
     managerTraitId: 'gegenpress_guru',
     managerRating: 95,
-    managerStyleNote: '초고강도 하이 라인과 전방 3인 압박 트랩으로 유럽을 초토화한 게겐프레싱의 정점.',
+    managerStyleNote: '높은 라인과 전방 세 명의 압박으로 상대 빌드업부터 끊었다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -390,7 +391,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '19-20 바이에른 뮌헨',
-      shortName: 'FCB',
+      shortName: 'BAY',
       primaryColor: '#dc052d',
       secondaryColor: '#ffffff',
       pattern: 'solid',
@@ -415,7 +416,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclPerfectWin: true,
     uclUnbeatenWin: true,
     summaryNote:
-      '분데스리가 100득점 + DFB-포칼 + 사상 초유의 UCL 11전 전승 우승으로 트레블을 완성한 압박 축구의 정점.',
+      '분데스리가 100골, DFB-포칼, UCL 11전 전승. 8강에서 바르셀로나를 8-2로 이긴 그 팀이다.',
     ballonDorWinnerName: '로베르트 레반도프스키 (FIFA 올해의 선수)',
     worldBestXiCount: 4,
     leagueMvpName: '로베르트 레반도프스키',
@@ -434,7 +435,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '유프 하인케스',
     managerTraitId: 'wing_bomber',
     managerRating: 96,
-    managerStyleNote: '로베리 양 측면 폭격과 완벽한 공수 밸런스로 독일 최초 트레블을 완성한 대명장.',
+    managerStyleNote: '로벤과 리베리를 양쪽에 세우고, 슈바인슈타이거와 하비 마르티네스가 뒤를 받쳤다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -444,7 +445,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '12-13 바이에른 뮌헨',
-      shortName: 'FCB',
+      shortName: 'BAY',
       primaryColor: '#dc052d',
       secondaryColor: '#f5f5f5',
       pattern: 'solid',
@@ -467,7 +468,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '분데스리가 34R 91점·단 1패·18실점이라는 압도적 기록과 로베리 좌우 윙어 듀오로 독일 구단 최초 트레블 달성.',
+      '34경기 승점 91점, 1패, 18실점. 4강에서 바르셀로나를 합산 7-0으로 누르고 독일 구단 첫 트레블을 이뤘다.',
     worldBestXiCount: 3,
     leagueMvpName: '프랑크 리베리',
     leagueBestXiCount: 6,
@@ -484,7 +485,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '루이스 엔리케',
     managerTraitId: 'galactico_manager',
     managerRating: 95,
-    managerStyleNote: '티키타카 점유율에 MSN 삼각 편대의 초고속 직선 역습을 결합한 완성형 공격 축구.',
+    managerStyleNote: '점유 축구에 빠른 역습을 섞어 앞의 셋에게 넓은 공간을 줬다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -494,7 +495,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '14-15 FC 바르셀로나',
-      shortName: 'FCB',
+      shortName: 'BAR',
       primaryColor: '#a50044',
       secondaryColor: '#004d98',
       pattern: 'stripes',
@@ -517,7 +518,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '메시·수아레스·네이마르(MSN) 트리오가 합작 122골을 폭발시키며 라리가 94점·코파 델 레이·UCL을 석권.',
+      '메시·수아레스·네이마르 셋이 122골. 라리가 94점, 코파 델 레이, UCL을 모두 들었다.',
     ballonDorWinnerName: '리오넬 메시',
     worldBestXiCount: 4,
     leagueMvpName: '리오넬 메시',
@@ -536,7 +537,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '펩 과르디올라',
     managerTraitId: 'tiki_taka',
     managerRating: 98,
-    managerStyleNote: '현대 축구의 패러다임을 영원히 바꾼 포지셔널 플레이·펄스 나인·티키타카의 창시자.',
+    managerStyleNote: '베르나베우 원정에서 메시를 가짜 9번으로 세워 6-2로 이겼다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -546,7 +547,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '08-09 FC 바르셀로나',
-      shortName: 'FCB',
+      shortName: 'BAR',
       primaryColor: '#a50044',
       secondaryColor: '#004d98',
       pattern: 'stripes',
@@ -569,7 +570,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '펩 과르디올라 데뷔 시즌에 티키타카 점유율 축구로 라리가 105득점·코파 델 레이·UCL을 모두 제패하며 6관왕의 서막을 염.',
+      '과르디올라의 1군 첫 시즌에 라리가 105골, 코파 델 레이, UCL. 그해 말까지 트로피 여섯 개를 모았다.',
     ballonDorWinnerName: '리오넬 메시',
     worldBestXiCount: 4,
     leagueMvpName: '리오넬 메시',
@@ -588,7 +589,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '펩 과르디올라',
     managerTraitId: 'tiki_taka',
     managerRating: 98,
-    managerStyleNote: '존 스톤스 하이브리드 3-2-4-1 박스 미드필드로 유럽 최초 개인 2회 트레블을 달성한 전술 천재.',
+    managerStyleNote: '센터백 스톤스를 중원으로 올린 3-2-4-1. 과르디올라 개인으로는 두 번째 트레블이다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -615,14 +616,14 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 5,
     goalsFor: 94,
     goalsAgainst: 33,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'winner',
     cupResultLabel: '우승',
     uclOutcome: 'winner',
     uclResultLabel: '무패 우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '존 스톤스의 센터백-볼란치 하이브리드 전술과 홀란(EPL 36골)·더 브라위너·로드리의 조합으로 구단 최초 트레블 완성.',
+      '홀란이 리그에서만 36골. 로드리의 결승골로 구단 첫 UCL과 첫 트레블을 함께 들었다.',
     worldBestXiCount: 5,
     leagueMvpName: '엘링 홀란',
     leagueBestXiCount: 5,
@@ -635,12 +636,12 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
   {
     id: 'hist-0910-inter',
     seasonLabel: '09-10',
-    displayName: '09-10 인터 밀란',
+    displayName: '09-10 인테르 밀란',
     nickname: '이탈리아 최초 트레블 · 무리뉴 실리 축구',
     managerName: '조제 무리뉴',
     managerTraitId: 'catenaccio',
     managerRating: 96,
-    managerStyleNote: '극한의 수비 조직력과 면도날 역습, 선수단 멘탈 장악으로 빅매치를 집어삼킨 스페셜 원.',
+    managerStyleNote: '수비를 단단히 세우고 역습은 짧게. 캄프 누 원정은 열 명으로 버텼다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'warm',
@@ -649,7 +650,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
       outfit: 'navy_coat',
     },
     userClub: {
-      name: '09-10 인터 밀란',
+      name: '09-10 인테르 밀란',
       shortName: 'INT',
       primaryColor: '#010e80',
       secondaryColor: '#0a0a0a',
@@ -673,7 +674,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '철벽 수비와 면도날 역습으로 바르셀로나와 바이에른을 차례로 꺾고 이탈리아 클럽 사상 유일의 트레블 달성.',
+      '4강에서 바르셀로나, 결승에서 바이에른을 꺾은 이탈리아 클럽 유일의 트레블.',
     worldBestXiCount: 3,
     leagueMvpName: '디에고 밀리토',
     leagueBestXiCount: 5,
@@ -686,15 +687,15 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-9899-manutd',
     seasonLabel: '98-99',
     displayName: '98-99 맨체스터 유나이티드',
-    nickname: '캄프 누의 기적 · 잉글랜드 최초 트레블',
+    nickname: '결승 추가시간 두 골 · 잉글랜드 첫 트레블',
     managerName: '알렉스 퍼거슨',
     managerTraitId: 'super_sub',
     managerRating: 99,
-    managerStyleNote: '‘퍼기 타임’과 전설의 교체 용병술, 불굴의 위닝 멘탈리티를 상징하는 축구 역사상 최고 명장.',
+    managerStyleNote: '교체로 넣은 셰링엄과 솔샤르가 캄프 누에서 한 골씩 넣었다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
-      hairStyle: 'slick',
+      hairStyle: 'parted',
       hairColor: 'silver',
       outfit: 'classic_suit',
     },
@@ -717,14 +718,14 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 3,
     goalsFor: 80,
     goalsAgainst: 37,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'winner',
     cupResultLabel: '우승',
     uclOutcome: 'winner',
     uclResultLabel: '무패 우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '클래스 오브 92와 요크-콜 투톱, 그리고 캄프 누 후반 추가시간 대역전극으로 잉글랜드 축구 사상 첫 트레블을 기록.',
+      '베컴·긱스·스콜스 세대에 요크와 콜. 열흘 사이에 리그, FA 컵, UCL을 차례로 들었다.',
     worldBestXiCount: 2,
     leagueMvpName: '드와이트 요크',
     leagueBestXiCount: 5,
@@ -737,11 +738,11 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-2324-leverkusen',
     seasonLabel: '23-24',
     displayName: '23-24 바이어 레버쿠젠',
-    nickname: '네버루젠 · 분데스리가 사상 첫 무패 우승',
+    nickname: '무패쿠젠 · 분데스리가 첫 무패 우승',
     managerName: '사비 알론소',
     managerTraitId: 'total_football',
     managerRating: 93,
-    managerStyleNote: '윙백·하프스페이스 스위칭과 끝까지 포기하지 않는 90+ 극장골 철학으로 51경기 무패 신화 창조.',
+    managerStyleNote: '윙백을 높이 올린 3-4-2-1. 지고 있다가도 추가시간에 따라잡으며 공식전 51경기를 지지 않았다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -751,7 +752,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     },
     userClub: {
       name: '23-24 바이어 레버쿠젠',
-      shortName: 'B04',
+      shortName: 'LEV',
       primaryColor: '#e32221',
       secondaryColor: '#111111',
       pattern: 'sash',
@@ -774,13 +775,13 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'none',
     uclResultLabel: '미출전 (UEL 준우승)',
     summaryNote:
-      '분데스리가 역사상 최초 무패 우승(28승 6무 0패 · 90점)과 DFB-포칼 우승으로 국내 무패 더블을 달성한 사비 알론소의 마법.',
+      '분데스리가 28승 6무 90점에 DFB-포칼까지. 그 시즌 유일한 패배는 유로파리그 결승이었다.',
     worldBestXiCount: 1,
     leagueMvpName: '플로리안 비르츠',
     leagueBestXiCount: 6,
     bestXiNotes: {
       '플로리안 비르츠': '분데스리가 MVP',
-      '알레한드로 그리말도': '12G 20A',
+      '알레한드로 그리말도': '12골 20도움',
     },
   },
   {
@@ -791,7 +792,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '펩 과르디올라',
     managerTraitId: 'tiki_taka',
     managerRating: 98,
-    managerStyleNote: '프리롤 더블 8번(실바·KDB)과 인버티드 풀백으로 EPL 승점·승수·득점 기록을 모조리 경신.',
+    managerStyleNote: '실바와 더 브라위너를 나란히 앞으로 보내고 풀백은 안으로 좁혔다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -818,17 +819,17 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 2,
     goalsFor: 106,
     goalsAgainst: 27,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'r16',
     cupResultLabel: '16강',
     uclOutcome: 'qf',
     uclResultLabel: '8강',
     summaryNote:
-      '프리미어리그 역사상 최초 승점 100점, 최다승(32승), 최다골(106골), 최대 득실(+79)을 기록한 센추리온즈.',
+      '32승, 106골, 득실 +79, 승점 100점. 모두 프리미어리그 새 기록이었다.',
     worldBestXiCount: 1,
     leagueBestXiCount: 5,
     bestXiNotes: {
-      '케빈 더 브라위너': '도움왕 16A',
+      '케빈 더 브라위너': '도움왕 · 16개',
       '세르히오 아구에로': '21골',
     },
   },
@@ -840,7 +841,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '조제 무리뉴',
     managerTraitId: 'direct_football',
     managerRating: 96,
-    managerStyleNote: '5초 만에 자기 진영에서 골망을 흔드는 세계 역사상 가장 치명적인 직선 역습 축구 완성.',
+    managerStyleNote: '공을 뺏으면 외질을 거쳐 호날두까지, 골문 앞에 닿는 데 몇 초면 됐다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'warm',
@@ -873,12 +874,12 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'sf',
     uclResultLabel: '4강',
     summaryNote:
-      '전광석화 같은 역습 축구로 라리가 사상 최초 승점 100점과 역대 최다 121골(+89 득실)을 기록.',
+      '승점 100점, 121골, 득실 +89. 캄프 누에서 2-1로 이겨 우승을 굳혔다.',
     worldBestXiCount: 4,
     leagueMvpName: '크리스티아누 호날두',
     leagueBestXiCount: 5,
     bestXiNotes: {
-      '메수트 외질': '도움왕 17A',
+      '메수트 외질': '도움왕 · 17개',
       '크리스티아누 호날두': '리그 46골',
     },
   },
@@ -890,7 +891,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '안토니오 콘테',
     managerTraitId: 'defensive_architect',
     managerRating: 93,
-    managerStyleNote: 'BBC 스리백과 피를로 레지스타 보호 시스템으로 홈 19전 전승·102점 철벽을 세운 전술가.',
+    managerStyleNote: 'BBC 스리백이 뒤를 지키고 피를로가 그 앞에서 공을 나눠 줬다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -923,7 +924,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'league_phase',
     uclResultLabel: '조별리그 탈락',
     summaryNote:
-      '홈 19전 전승 포함 33승 3무 2패, 유럽 5대 리그 역사상 단일 시즌 최고 승점인 102점을 달성한 BBC 스리백.',
+      '33승 3무 2패, 승점 102점. 홈에서는 19경기를 모두 이겼다.',
     worldBestXiCount: 0,
     leagueMvpName: '안드레아 피를로',
     leagueBestXiCount: 6,
@@ -940,7 +941,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '아르센 벵거',
     managerTraitId: 'midfield_maestro',
     managerRating: 95,
-    managerStyleNote: '‘벵거볼’ 원터치 고속 패스워크와 피지컬·기술의 완벽한 조화로 EPL 유일 38R 무패 신화 완성.',
+    managerStyleNote: '원터치 패스로 왼쪽을 무너뜨리는 ‘벵거볼’. 피레스와 앙리가 그 길로 뛰었다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -967,13 +968,13 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 0,
     goalsFor: 73,
     goalsAgainst: 26,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'sf',
     cupResultLabel: '4강',
     uclOutcome: 'qf',
     uclResultLabel: '8강',
     summaryNote:
-      '프리미어리그 출범 이후 유일한 38경기 무패 우승(26승 12무 0패)으로 황금 트로피를 수여받은 전설의 무패 군단.',
+      '26승 12무 0패. 프리미어리그 38경기를 지지 않고 마친 팀은 여기뿐이고, 황금 트로피도 이 팀만 받았다.',
     worldBestXiCount: 2,
     leagueMvpName: '티에리 앙리',
     leagueBestXiCount: 6,
@@ -986,11 +987,11 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-0405-chelsea',
     seasonLabel: '04-05',
     displayName: '04-05 첼시',
-    nickname: '38경기 15실점 · EPL 역대 최소 실점 철벽',
+    nickname: '38경기 15실점 · EPL 최소 실점',
     managerName: '조제 무리뉴',
     managerTraitId: 'catenaccio',
     managerRating: 96,
-    managerStyleNote: '마켈렐레 롤과 4-3-3 수비 블록으로 38경기 단 15실점이라는 불멸의 기록을 세운 수비의 예술가.',
+    managerStyleNote: '마켈렐레를 수비 앞에 세운 4-3-3. 무리뉴의 프리미어리그 첫 시즌이었다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'warm',
@@ -1017,13 +1018,13 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 1,
     goalsFor: 72,
     goalsAgainst: 15,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'r16',
     cupResultLabel: '16강',
     uclOutcome: 'sf',
     uclResultLabel: '4강',
     summaryNote:
-      '체흐-테리-카르발류-마켈렐레의 철벽 수비로 38경기 15실점·25클린시트·단 1패라는 불멸의 수비 기록을 수립.',
+      '체흐·테리·카르발류가 버틴 38경기 15실점, 클린시트 25경기, 1패.',
     worldBestXiCount: 2,
     leagueMvpName: '프랭크 램파드',
     leagueBestXiCount: 4,
@@ -1037,11 +1038,11 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     id: 'hist-1516-leicester',
     seasonLabel: '15-16',
     displayName: '15-16 레스터 시티',
-    nickname: '5000분의 1 동화 · 축구 역사상 최고의 언더독',
+    nickname: '우승 배당 5000배를 뒤집은 팀',
     managerName: '클라우디오 라니에리',
     managerTraitId: 'underdog_killer',
     managerRating: 91,
-    managerStyleNote: '‘딜리-딩 딜리-동’ 완벽한 4-4-2 컴팩트 블록과 번개 역습으로 5000:1 기적을 빚어낸 노장 명장.',
+    managerStyleNote: '무실점이면 피자를 사겠다던 라니에리. 4-4-2로 촘촘히 막고 바디에게 길게 찔렀다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1068,31 +1069,31 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 3,
     goalsFor: 68,
     goalsAgainst: 36,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'early',
     cupResultLabel: '조기 탈락',
     uclOutcome: 'none',
     uclResultLabel: '미출전',
     summaryNote:
-      '강등 1순위·우승 배당 5000배를 뒤집고 바디·마레즈·캉테의 완벽한 4-4-2 역습으로 프리미어리그 정상에 오른 기적의 시즌.',
+      '전 시즌 14위가 챔피언이 됐다. 23승 12무 3패, 승점 81점.',
     worldBestXiCount: 0,
     leagueMvpName: '리야드 마레즈',
     leagueBestXiCount: 4,
     bestXiNotes: {
-      '리야드 마레즈': 'EPL MVP · 17G 11A',
-      '제이미 바디': '11경기 연속골 · 24G',
+      '리야드 마레즈': 'EPL MVP · 17골 11도움',
+      '제이미 바디': '11경기 연속골 · 24골',
     },
   },
   {
     id: 'hist-7172-ajax',
     seasonLabel: '71-72',
     displayName: '71-72 AFC 아약스',
-    nickname: '토탈 풋볼 트레블 · 유럽 2연패',
+    nickname: '토탈 풋볼 트레블 · 유럽 2년 연속 우승',
     managerName: '슈테판 코바치',
     managerTraitId: 'total_football',
     managerRating: 96,
     managerStyleNote:
-      '리누스 미헬스의 토탈 풋볼에 자유로운 창의성을 더해 포지션 경계를 완전히 허문 혁명적 지휘.',
+      '미헬스가 떠난 뒤 선수들이 자리를 더 자유롭게 바꾸도록 풀어 줬다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -1126,27 +1127,27 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclResultLabel: '우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '크루이프·네스켄스·크롤을 앞세워 에레디비시 34경기 104득점 20실점(30승 3무 1패), KNVB 컵, 유러피언 컵 무패 우승까지 휩쓴 축구사 최초의 토탈 풋볼 트레블.',
+      '에레디비시 30승 3무 1패 104골, KNVB컵, 유러피언컵까지. 결승에서 크루이프가 인터에 두 골을 넣었다.',
     ballonDorWinnerName: '요한 크루이프',
     worldBestXiCount: 5,
     leagueMvpName: '요한 크루이프',
     leagueBestXiCount: 8,
     bestXiNotes: {
-      '요한 크루이프': '발롱도르 · 리그 25G · 결승 2G',
-      '요한 네스켄스': '토탈 풋볼 압박 엔진',
-      '뤼트 크롤': '현대 풀백·스위퍼의 원형',
+      '요한 크루이프': '발롱도르 · 리그 25골 · 결승 2골',
+      '요한 네스켄스': '앞으로 나가 압박하는 미드필더',
+      '뤼트 크롤': '공격에 가담하는 레프트백',
     },
   },
   {
     id: 'hist-1011-barca',
     seasonLabel: '10-11',
     displayName: '10-11 FC 바르셀로나',
-    nickname: '티키타카 완성체 · 웸블리의 걸작',
+    nickname: '웸블리 결승 3-1 · 가짜 9번 메시',
     managerName: '펩 과르디올라',
     managerTraitId: 'tiki_taka',
     managerRating: 98,
     managerStyleNote:
-      '펄스 나인 메시와 사비·이니에스타·부스케츠 중원으로 축구 역사상 가장 완벽한 점유율 축구를 구현.',
+      '사비·이니에스타·부스케츠가 공을 내주지 않고, 메시는 중원까지 내려왔다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1179,27 +1180,27 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '라리가 96점 우승(21실점)과 웸블리 UCL 결승 3-1 완승(MVP 삼총사 전원 득점·세 얼간이 전원 도움). 수많은 전문가들이 역대 최고 완성도로 꼽는 팀.',
+      '라리가 96점 21실점, 웸블리 결승 3-1. 그 시즌 캄프 누 엘 클라시코는 5-0이었다.',
     ballonDorWinnerName: '리오넬 메시',
     worldBestXiCount: 6,
     leagueMvpName: '리오넬 메시',
     leagueBestXiCount: 7,
     bestXiNotes: {
-      '리오넬 메시': '발롱도르 · 공식전 53G · UCL 12G',
-      '사비 에르난데스': '티키타카의 절대 지휘자',
-      '안드레스 이니에스타': '결승전 지배 · 발롱도르 2위',
+      '리오넬 메시': '발롱도르 · 공식전 53골 · UCL 12골',
+      '사비 에르난데스': '공을 내주지 않고 템포를 정한 미드필더',
+      '안드레스 이니에스타': '2010 발롱도르 2위',
     },
   },
   {
     id: 'hist-1617-realmadrid',
     seasonLabel: '16-17',
     displayName: '16-17 레알 마드리드',
-    nickname: 'UCL 최초 2연패 · 쓰리핏 최강 시즌',
+    nickname: 'UCL 개편 후 첫 2년 연속 우승 · 라리가 우승',
     managerName: '지네딘 지단',
     managerTraitId: 'galactico_manager',
     managerRating: 97,
     managerStyleNote:
-      '크카모+이스코 4-4-2 다이아몬드와 역대급 로테이션으로 라리가와 UCL 더블을 동시 제패한 마스터클래스.',
+      '이스코를 꼭짓점에 둔 4-4-2 다이아몬드, 후보 선수까지 넓게 돌려 썼다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1232,15 +1233,15 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '라리가 106득점(93점) 우승과 카디프 UCL 결승 유벤투스전 4-1 완승. 호날두의 토너먼트 10골 폭격과 크카모·이스코 다이아몬드가 완성한 쓰리핏 시대 최강 버전.',
+      '라리가 106골 93점, 카디프 결승에서 유벤투스를 4-1로 이겼다. 호날두는 8강부터 결승까지 10골.',
     ballonDorWinnerName: '크리스티아누 호날두',
     worldBestXiCount: 5,
     leagueMvpName: '크리스티아누 호날두',
     leagueBestXiCount: 6,
     bestXiNotes: {
-      '크리스티아누 호날두': '발롱도르 · UCL 8강~결승 10G',
-      '루카 모드리치': '카디프 결승 중원 완벽 지배',
-      '이스코': '4-4-2 다이아몬드의 핵심',
+      '크리스티아누 호날두': '발롱도르 · UCL 8강~결승 10골',
+      '루카 모드리치': '결승 호날두 두 번째 골 도움',
+      '이스코': '4-4-2 다이아몬드의 꼭짓점',
     },
   },
   {
@@ -1252,7 +1253,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerTraitId: 'gegenpress_guru',
     managerRating: 96,
     managerStyleNote:
-      '슈퍼스타 의존을 벗고 젊은 압박 머신과 유동적 4-3-3 로테이션으로 파리의 숙원을 역대급으로 완성.',
+      '음바페가 떠난 뒤 전원이 압박하는 4-3-3으로 다시 짰다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1285,27 +1286,27 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '리그 1(34R 84점·92득점), 쿠프 드 프랑스, 그리고 뮌헨 UCL 결승 인터 밀란전 사상 최다 점수차 5-0 완승으로 프랑스 축구 최초의 대륙 트레블 달성.',
+      '리그 1 승점 84점, 쿠프 드 프랑스, 그리고 인터와의 뮌헨 결승 5-0. UCL 결승에서 나온 가장 큰 점수 차다.',
     ballonDorWinnerName: '우스만 뎀벨레',
     worldBestXiCount: 5,
     leagueMvpName: '우스만 뎀벨레',
     leagueBestXiCount: 8,
     bestXiNotes: {
-      '우스만 뎀벨레': '2025 발롱도르 · 공식전 35G',
-      '비티냐': '트레블 중원의 지휘자',
-      '데지레 두에': 'UCL 결승 2G 1A 최우수 선수',
+      '우스만 뎀벨레': '2025 발롱도르 · 공식전 35골',
+      '비티냐': '압박을 벗기고 직접 몰고 나간 미드필더',
+      '데지레 두에': 'UCL 결승 2골 1도움, MOM',
     },
   },
   {
     id: 'hist-8889-milan',
     seasonLabel: '88-89',
     displayName: '88-89 AC 밀란',
-    nickname: '불멸의 밀란 · 존 프레싱 혁명',
+    nickname: '사키의 밀란 · 유러피언컵 무패 우승',
     managerName: '아리고 사키',
     managerTraitId: 'gegenpress_guru',
     managerRating: 97,
     managerStyleNote:
-      '압축된 25m 간격의 존 프레싱과 오프사이드 트랩 4-4-2로 현대 축구의 전술 지형을 완전히 바꾼 혁명가.',
+      '수비수와 공격수 사이를 25m로 좁히고 오프사이드 트랩을 썼다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -1339,27 +1340,27 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclResultLabel: '우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '오렌지 삼총사(판 바스턴·굴리트·레이카르트)와 바레시·말디니 4백으로 4강 레알 5-0·결승 슈테아우아 4-0 완승 및 무패 유러피언 컵 우승을 일군 불멸의 팀.',
+      '4강 2차전에서 레알을 5-0, 결승에서 슈테아우아를 4-0으로 이겼다. 결승 네 골은 굴리트와 판 바스턴이 둘씩 넣었다.',
     ballonDorWinnerName: '마르코 판 바스턴',
     worldBestXiCount: 6,
     leagueMvpName: '마르코 판 바스턴',
     leagueBestXiCount: 5,
     bestXiNotes: {
-      '마르코 판 바스턴': '발롱도르 2연패 · 결승 2G',
-      '루드 굴리트': '결승 2G · 압도적 피지컬',
-      '프랑코 바레시': '오프사이드 트랩의 절대 지휘관',
+      '마르코 판 바스턴': '2년 연속 발롱도르 · 결승 2골',
+      '루드 굴리트': '결승 2골',
+      '프랑코 바레시': '오프사이드 트랩을 지휘한 주장',
     },
   },
   {
     id: 'hist-0708-manutd',
     seasonLabel: '07-08',
     displayName: '07-08 맨체스터 유나이티드',
-    nickname: '황금 삼각편대 · EPL+UCL 무패 더블',
+    nickname: '호날두 42골 · EPL+UCL 더블',
     managerName: '알렉스 퍼거슨',
     managerTraitId: 'big_game_hunter',
     managerRating: 99,
     managerStyleNote:
-      '호날두·루니·테베스의 유동적 스위칭 역습과 퍼디난드·비디치 철벽 수비로 잉글랜드와 유럽을 동시 제패.',
+      '호날두·루니·테베스가 자리를 바꿔 가며 뛰고, 퍼디난드와 비디치가 뒤를 맡았다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -1386,34 +1387,34 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 5,
     goalsFor: 80,
     goalsAgainst: 22,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'qf',
     cupResultLabel: '8강',
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '호날두(42골·발롱도르)·루니·테베스 황금 삼각편대와 EPL 최소 22실점 수비벽, 스콜스·캐릭·박지성의 헌신으로 EPL과 UCL 무패 우승 더블 달성.',
+      '호날두가 공식전 42골, 리그는 22실점. UCL은 한 번도 지지 않고 모스크바 승부차기까지 이겼다.',
     ballonDorWinnerName: '크리스티아누 호날두',
     worldBestXiCount: 3,
     leagueMvpName: '크리스티아누 호날두',
     leagueBestXiCount: 5,
     bestXiNotes: {
-      '크리스티아누 호날두': '발롱도르 · 공식전 42G · EPL 31G',
-      '리오 퍼디난드': '최소 22실점 철벽의 리더',
-      '웨인 루니': '스위칭 공격의 핵심 심장',
+      '크리스티아누 호날두': '발롱도르 · 공식전 42골 · EPL 31골',
+      '리오 퍼디난드': '리그 22실점 · 모스크바 결승 주장',
+      '웨인 루니': '호날두와 자리를 바꾸던 공격수',
     },
   },
   {
     id: 'hist-1920-liverpool',
     seasonLabel: '19-20',
     displayName: '19-20 리버풀',
-    nickname: '헤비메탈 압박 머신 · 30년 만의 99점 우승',
+    nickname: '30년 만의 리그 우승 · 승점 99점',
     managerName: '위르겐 클롭',
     managerTraitId: 'gegenpress_guru',
     managerRating: 96,
     managerStyleNote:
-      '양 풀백의 창조적 크로스와 마누라 스리톱의 전방 압박·직선 역습으로 프리미어리그를 조기 평정.',
+      '양 풀백이 크로스를 올리고 살라·피르미누·마네가 앞에서부터 압박했다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1440,20 +1441,20 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     lost: 3,
     goalsFor: 85,
     goalsAgainst: 33,
-    cupName: 'FA컵',
+    cupName: 'FA 컵',
     cupOutcome: 'r16',
     cupResultLabel: '16강',
     uclOutcome: 'r16',
     uclResultLabel: '16강',
     summaryNote:
-      '개막 27경기 26승 1무·홈 18승 1무 무패의 압도적 질주로 승점 99점(32승 3무 3패)을 쌓으며 리버풀에 30년 만의 리그 우승을 안긴 클롭의 정점.',
+      '개막 27경기에서 26승 1무. 일곱 경기를 남기고 우승을 확정했다.',
     worldBestXiCount: 3,
     leagueMvpName: '조던 헨더슨',
     leagueBestXiCount: 5,
     bestXiNotes: {
-      '모하메드 살라': 'EPL 19G 10A · 팀 최다 득점',
-      '버질 판 다이크': '38R 전 경기 풀타임 철벽',
-      '트렌트 알렉산더아놀드': 'EPL 13도움 · 풀백 혁명',
+      '모하메드 살라': 'EPL 19골 10도움 · 팀 최다 득점',
+      '버질 판 다이크': '리그 38경기 풀타임',
+      '트렌트 알렉산더아놀드': 'EPL 13도움',
     },
   },
   {
@@ -1465,7 +1466,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerTraitId: 'midfield_maestro',
     managerRating: 97,
     managerStyleNote:
-      '피를로·가투소·세도르프·암브로시니의 황금 중원으로 카카에게 절대적 자유를 부여한 4-4-2 다이아몬드/크리스마스 트리 명장.',
+      '피를로·가투소·세도르프가 뒤를 맡고, 카카는 자유롭게 풀어 뒀다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1498,27 +1499,27 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '칼치오폴리 승점 -8 삭감의 역경을 딛고 바이에른·맨유·리버풀을 연파하며 아테네에서 통산 7번째 빅이어를 들어 올린 카카·피를로·네스타·말디니의 전설.',
+      '승점 8점을 깎인 채 시작해 리그는 4위. 대신 바이에른, 맨유, 리버풀을 넘고 일곱 번째 빅이어를 들었다.',
     ballonDorWinnerName: '카카',
     worldBestXiCount: 3,
     leagueMvpName: '카카',
     leagueBestXiCount: 4,
     bestXiNotes: {
-      '카카': '2007 발롱도르 · UCL 10G 득점왕',
+      '카카': '2007 발롱도르 · UCL 10골 득점왕',
       '필리포 인자기': '결승 리버풀전 멀티골 MOM',
-      '안드레아 피를로': '레지스타의 교과서',
+      '안드레아 피를로': '수비 앞에서 롱패스를 뿌린 미드필더',
     },
   },
   {
     id: 'hist-0102-realmadrid',
     seasonLabel: '01-02',
     displayName: '01-02 레알 마드리드',
-    nickname: '갈락티코스 1기 · 지단의 왼발 발리 라 노베나',
+    nickname: '지단의 왼발 발리 · 아홉 번째 UCL',
     managerName: '비센테 델 보스케',
     managerTraitId: 'galactico_manager',
     managerRating: 96,
     managerStyleNote:
-      '지단·피구·라울·카를루스 등 초호화 갈락티코 스타 군단을 마켈렐레 중심의 유연한 균형으로 하나로 묶어낸 명장.',
+      '지단·피구·라울·카를루스가 앞으로 나가면 마켈렐레가 뒤를 메웠다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1551,25 +1552,25 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclOutcome: 'winner',
     uclResultLabel: '우승',
     summaryNote:
-      '구단 창단 100주년에 바이에른·바르셀로나·레버쿠젠을 차례로 격파하고 지단의 역사적 왼발 발리슛과 카시야스의 신들린 선방으로 통산 9번째 UCL(라 노베나) 제패.',
+      '창단 100주년 시즌. 글래스고 결승에서 레버쿠젠을 2-1로 이겼고, 결승골은 지단의 왼발 발리였다.',
     worldBestXiCount: 4,
     leagueBestXiCount: 4,
     bestXiNotes: {
-      '지네딘 지단': '결승전 역사상 최고의 왼발 발리',
-      '라울 곤살레스': '결승 선제골 · 공식전 29G',
-      '클로드 마켈렐레': '갈락티코스의 대체 불가 엔진',
+      '지네딘 지단': '결승 왼발 발리 결승골',
+      '라울 곤살레스': '결승 선제골 · 공식전 29골',
+      '클로드 마켈렐레': '스타들의 뒤를 메운 미드필더',
     },
   },
   {
     id: 'hist-9495-ajax',
     seasonLabel: '94-95',
     displayName: '94-95 AFC 아약스',
-    nickname: '판 할의 황금 세대 · 리그+UCL 전 경기 무패 더블',
+    nickname: '판 할의 아약스 · 리그+UCL 무패 더블',
     managerName: '루이 판 할',
     managerTraitId: 'total_football',
     managerRating: 96,
     managerStyleNote:
-      '평균 연령 23세 아약스 유스 황금 세대를 정교한 3-3-3-1 포지셔닝 플레이로 조련해 리그와 UCL 동시 무패 우승 달성.',
+      '평균 23세의 팀을 3-3-3-1의 자리와 간격부터 가르쳤다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -1603,14 +1604,14 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     uclResultLabel: '우승',
     uclUnbeatenWin: true,
     summaryNote:
-      '에레디비시 34경기 무패 106득점 우승 + UCL 11경기 무패(4실점)로 디펜딩 챔피언 AC 밀란을 시즌 3전 전승으로 격파한 유일무이한 리그·UCL 동시 무패 더블.',
+      '리그 34경기 무패 106골, UCL 11경기 무패. 지난 대회 우승팀 밀란을 세 번 만나 모두 이겼다.',
     worldBestXiCount: 4,
     leagueMvpName: '야리 리트마넨',
     leagueBestXiCount: 8,
     bestXiNotes: {
-      '야리 리트마넨': '공식전 27G · UCL 6G · 3-3-3-1의 10번',
-      '파트릭 클라위버르트': '18세 리그 18G · UCL 결승 결승골',
-      '에드윈 판 데르 사르': 'UCL 11경기 4실점 철벽',
+      '야리 리트마넨': '공식전 27골 · UCL 6골 · 3-3-3-1의 10번',
+      '파트릭 클라위버르트': '18세 리그 18골 · UCL 결승 결승골',
+      '에드윈 판 데르 사르': 'UCL 11경기 4실점',
     },
   },
 ];
@@ -1791,14 +1792,14 @@ export function compareScoreWithHistoricalTeams(
 
   let feedbackText: string;
   if (!teamAbove && teamBelow) {
-    feedbackText = `역대 최강 1위 등극! ${teamBelow.displayName}(${teamBelow.seasonScore.totalScore.toLocaleString()}점)${josaOf(teamBelow.displayName, '을/를')} 넘어 축구 역사상 최고 점수를 세웠습니다!`;
+    feedbackText = `역대 랭킹 1위입니다. ${teamBelow.displayName}(${teamBelow.seasonScore.totalScore.toLocaleString()}점)${josaOf(teamBelow.displayName, '을/를')} 넘었습니다.`;
   } else if (teamAbove && teamBelow) {
-    feedbackText = `역대 랭킹 ${rankAmongAll}위! ${josa(teamBelow.displayName, '을/를')} 넘고 ${teamAbove.displayName} 바로 아래에 자리했습니다.`;
+    feedbackText = `역대 랭킹 ${rankAmongAll}위입니다. ${josa(teamBelow.displayName, '을/를')} 제쳤고, 바로 위는 ${teamAbove.displayName}입니다.`;
   } else if (teamAbove) {
     const gap = teamAbove.seasonScore.totalScore - userScore;
-    feedbackText = `역대 랭킹 ${rankAmongAll}위! 다음 목표 ${teamAbove.displayName}까지 ${gap.toLocaleString()}점 남았습니다.`;
+    feedbackText = `역대 랭킹 ${rankAmongAll}위입니다. 바로 위 ${teamAbove.displayName}까지 ${gap.toLocaleString()}점 남았습니다.`;
   } else {
-    feedbackText = `역대 랭킹 ${rankAmongAll}위에 기록되었습니다.`;
+    feedbackText = `역대 랭킹 ${rankAmongAll}위입니다.`;
   }
 
   return {

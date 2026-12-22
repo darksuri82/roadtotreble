@@ -192,7 +192,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       seasonAvgRating: 7.4,
     });
     expect(status86.isHighOvrHardMode).toBe(true);
-    expect(status86.paceLabel).toBe('고OVR 난육성 (저속)');
+    expect(status86.paceLabel).toBe('OVR이 높아 육성 느림');
 
     const status89 = evaluateFocusedDevConditionStatus({
       player: p89,
@@ -203,7 +203,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       seasonAvgRating: 7.4,
     });
     expect(status89.isHighOvrHardMode).toBe(true);
-    expect(status89.paceLabel).toBe('초고난도 (극희박)');
+    expect(status89.paceLabel).toBe('육성 거의 안 됨');
 
     // Compare single-match cultivation delta under identical strong 6-line setup
     const testDelta = (player: Player) => {
@@ -562,9 +562,9 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       combinedStatsMap: {},
     });
 
-    expect(story.highlights.some((h) => h.tag === '초대박 대각성')).toBe(true);
-    expect(story.highlights.some((h) => h.tag === '철벽 무실점 행진')).toBe(true);
-    expect(story.highlights.some((h) => h.tag === '후반 극장골')).toBe(true);
+    expect(story.highlights.some((h) => h.tag === '대각성')).toBe(true);
+    expect(story.highlights.some((h) => h.tag === '무실점 행진')).toBe(true);
+    expect(story.highlights.some((h) => h.tag === '극장골')).toBe(true);
 
     // Release version sync (the version itself moves with every release; only the sync is pinned)
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);

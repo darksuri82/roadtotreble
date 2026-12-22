@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
@@ -38,6 +39,7 @@ import {
   readMpLiveOrderOutcome,
   readPendingMpLiveOrder,
   resolveMpLiveOrderMinute,
+  resolveMpReentryBreak,
   sanitizeMpPlayerTactics,
   sanitizeMpTeamStyle,
 } from '../../engine/mpTacticsSync';
@@ -46,7 +48,7 @@ import {
   appendTouchlineSegment,
   sanitizeTouchlineDirectives,
 } from '../../engine/staminaEngine';
-import { buildHalftimeTacticalHint } from '../../engine/tacticEngine';
+import { livePeriodMetricsOf, readHalftimeHint } from '../../engine/liveResolveMerge';
 import { setTeamStyleAxisLevel } from '../../engine/teamStyleEngine';
 import {
   clearLocalMpDraft,
@@ -75,8 +77,15 @@ import {
   updateRoomStatus,
 } from '../../services/multiplayerService';
 import type { OptimisticSettingsSyncController } from '../../services/multiplayerService';
+import { describeServiceError } from '../../services/serviceErrorText';
 import { createPreSeasonLive } from '../../engine/mpLeagueDraft';
 import { startMpLeagueRoom } from '../../services/mpLeagueService';
+import {
+  loadUnsavedMpResult,
+  formatMpSeries,
+  nextMpSeriesWins,
+  storeUnsavedMpResult,
+} from '../../services/multiplayerResultSave';
 import { useGame } from '../../store/GameContext';
 import type {
   FormationId,
@@ -119,12 +128,14 @@ import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import type { SlotRef } from '../common/PitchBoard';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
+import { ScreenSkeleton } from '../common/Skeletons';
 import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
 import { MpLeagueRoot } from './league/MpLeagueRoot';
+import { useMpReportSave } from './useMpReportSave';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { MpTempoLabel } from './MpOpeningOrdersRow';
@@ -132,6 +143,7 @@ import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
 import { useMpLiveSyncLag } from './useMpLiveSyncLag';
+import { withDistinctClubNames } from '../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
@@ -142,7 +154,21 @@ const MP_CLOSED_GUEST_BREAK_GRACE_MS = 4_000;
 /** v12.77 the longest the host's rematch waits for the guest's report ack */
 const MP_REMATCH_ACK_WAIT_MS = 45_000;
 /** v12.77 a reloaded screen cannot tell how far behind it is: its 2nd-half orders of a league match close */
-const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 화면 · 후반 지시 마감';
+const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 · 후반 지시 마감';
+
+/** "My match report is open": the other manager's rematch waits for this. */
+function buildResultAck(match: MpMatchState, isHost: boolean): MpTacticSubmission {
+  return {
+    phase: 'result_ack',
+    barrierKey: `ack:${match.matchId}`,
+    formation: isHost ? match.hostFormation : match.guestFormation,
+    tactic: isHost ? match.hostTactic : match.guestTactic,
+    starters: (isHost ? match.hostStarters : match.guestStarters) ?? [],
+    bench: (isHost ? match.hostBench : match.guestBench) ?? [],
+    subPlayerIds: [],
+    submittedAt: new Date().toISOString(),
+  };
+}
 
 function buildClubFromLineup(params: {
   id: string;
@@ -417,6 +443,15 @@ export function MultiplayerArena() {
   }, []);
   const lastRemoteMatchPhaseRef = useRef<string | null>(null);
   const transitionGuardRef = useRef<Set<string>>(new Set());
+  const {
+    pending: reportSavePending,
+    failing: reportSaveFailing,
+    start: startReportSave,
+    stop: stopReportSave,
+    retryNow: retryReportSave,
+  } = useMpReportSave((snap) =>
+    setSnapshot((prev) => (prev && prev.room.id === snap.room.id ? snap : prev)),
+  );
   const autoJoinedRef = useRef(false);
   const settingsSyncRef = useRef<OptimisticSettingsSyncController | null>(null);
 
@@ -441,14 +476,35 @@ export function MultiplayerArena() {
       });
       setBusy(false);
       if (res.error || !res.data) {
-        setErrorMsg(res.error ?? '방 참가에 실패했습니다.');
+        setErrorMsg(res.error ?? '방에 들어가지 못했습니다. 초대 코드를 확인하고 다시 시도해 주세요.');
         return;
       }
       setSnapshot(res.data);
       setSavedReconnectCode(res.data.room.code);
+      // v12.91.1 the page closed before the server had the last result: finish sending it, straight to the report
+      const openMatch = res.data.room.match_state;
+      const unsaved =
+        res.data.room.host_player_id === playerId
+          ? loadUnsavedMpResult(res.data.room.id, openMatch?.matchId)
+          : null;
+      if (unsaved && openMatch?.finalResult && openMatch.phase !== 'finished') {
+        setLocalCommittedMatchId(openMatch.matchId);
+        startReportSave({
+          roomId: res.data.room.id,
+          matchId: openMatch.matchId,
+          playerId,
+          ack: buildResultAck(openMatch, true),
+          finished: {
+            ...openMatch,
+            phase: 'finished',
+            seriesWins: unsaved.seriesWins,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
       clearRoomCodeFromUrl();
     },
-    [playerId, nickname, state.manager.name, state.manager.avatar, state.userClub],
+    [playerId, nickname, state.manager.name, state.manager.avatar, state.userClub, startReportSave],
   );
 
   // Auto-join when opened via invite link (?room=XXXXXX)
@@ -557,18 +613,18 @@ export function MultiplayerArena() {
   }, [activeRoomId, playerId]);
 
   const room = snapshot?.room ?? null;
-  const players = snapshot?.players ?? [];
   const isHost = Boolean(room && room.host_player_id === playerId);
+  const matchRows = useMemo(() => withDistinctClubNames(snapshot?.players ?? []), [snapshot?.players]);
   const hostRow = useMemo(
     () =>
-      players.find((p) => p.player_id === room?.host_player_id) ??
-      players.find((p) => p.seat === 0) ??
+      matchRows.find((p) => p.player_id === room?.host_player_id) ??
+      matchRows.find((p) => p.seat === 0) ??
       null,
-    [players, room?.host_player_id],
+    [matchRows, room?.host_player_id],
   );
   const guestRow = useMemo(
-    () => players.find((p) => p.player_id !== hostRow?.player_id) ?? null,
-    [players, hostRow?.player_id],
+    () => matchRows.find((p) => p.player_id !== hostRow?.player_id) ?? null,
+    [matchRows, hostRow?.player_id],
   );
   const myRow = isHost ? hostRow : guestRow;
   const oppRow = isHost ? guestRow : hostRow;
@@ -671,6 +727,9 @@ export function MultiplayerArena() {
     }
   }, [room, myRow, isHost, matchState, isMatchLiveNow, isMatchFinishedNow, commitMyPlayerTactics]);
 
+  const myBarrierKeyNow = myRow?.tactic_submission?.barrierKey ?? null;
+  const oppBarrierKeyNow = oppRow?.tactic_submission?.barrierKey ?? null;
+
   // When Host advances authoritative matchState.phase, clear local phase override so both clients sync!
   useEffect(() => {
     if (!matchState) {
@@ -683,15 +742,19 @@ export function MultiplayerArena() {
       // v12.77 the host's "report" click marks the match finished: a screen still playing (penalties,
       // a late goal) keeps its own phase until its own report button
       // (a screen waiting in a locker for a break that will never come — the match ended — leaves it)
-      if (matchState.phase !== 'finished') setLocalPhaseOverride(null);
-      else {
+      // (a plan for the next break is already in only when this screen comes back late: it opens on that break)
+      if (matchState.phase !== 'finished') {
+        setLocalPhaseOverride(
+          resolveMpReentryBreak(matchState.matchId, matchState.phase, [myBarrierKeyNow, oppBarrierKeyNow]),
+        );
+      } else {
         setLocalPhaseOverride((prev) =>
           prev === 'halftime' || prev === 'extra_time_break' || prev === 'extra_time_ht' ? null : prev,
         );
       }
       setSubmittingBarrier(null);
     }
-  }, [matchState]);
+  }, [matchState, myBarrierKeyNow, oppBarrierKeyNow]);
 
   // =========================================================================
   // HOST AUTHORITATIVE ORCHESTRATION EFFECTS (Zero AI Override, 100% Synced)
@@ -917,7 +980,7 @@ export function MultiplayerArena() {
     } catch (err) {
       transitionGuardRef.current.delete(guardKey);
       setErrorMsg(
-        err instanceof Error ? err.message : '경기 시작 처리 중 오류가 발생했습니다.',
+        describeServiceError(err, '경기를 시작하지 못했습니다. 킥오프를 다시 눌러 주세요.'),
       );
     } finally {
       setBusy(false);
@@ -1295,6 +1358,8 @@ export function MultiplayerArena() {
           homeFormation: et1Result.homeFormation,
           awayFormation: et1Result.awayFormation,
           fullMatchResult: et1Result,
+          // v12.91 extra time counts on from the board at 90'
+          etBaseMetrics: { at90: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult) },
         },
         finalResult: et1Result,
         updatedAt: new Date().toISOString(),
@@ -1480,6 +1545,10 @@ export function MultiplayerArena() {
           homeFormation: et2Result.homeFormation,
           awayFormation: et2Result.awayFormation,
           fullMatchResult: et2Result,
+          etBaseMetrics: {
+            ...matchState.liveHalftime.etBaseMetrics,
+            at105: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult),
+          },
         },
         finalResult: et2Result,
         updatedAt: new Date().toISOString(),
@@ -1614,7 +1683,7 @@ export function MultiplayerArena() {
     });
     setBusy(false);
     if (res.error || !res.data) {
-      setErrorMsg(res.error ?? '방 생성 실패');
+      setErrorMsg(res.error ?? '방을 만들지 못했습니다. 다시 눌러 주세요.');
       return;
     }
     setSnapshot(res.data);
@@ -1738,6 +1807,8 @@ export function MultiplayerArena() {
 
   const handleLeaveRoom = async () => {
     settingsSyncRef.current?.reset();
+    stopReportSave();
+    storeUnsavedMpResult(null);
     if (room) {
       clearLocalMpDraft(room.code, playerId);
       await leaveRoom(room.id, playerId);
@@ -1756,6 +1827,7 @@ export function MultiplayerArena() {
     if (!room || !isHost) return;
     setBusy(true);
     transitionGuardRef.current.clear();
+    stopReportSave();
     const res = await resetRoomForSameTeamRematch(room.id, room.settings, seriesWins);
     if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
@@ -1769,6 +1841,7 @@ export function MultiplayerArena() {
     setBusy(true);
     transitionGuardRef.current.clear();
     clearLocalMpDraft(room.code, playerId);
+    stopReportSave();
     const res = await startBlindDraft(room.id, room.settings, seriesWins);
     if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
@@ -2178,13 +2251,13 @@ export function MultiplayerArena() {
     if (!hasSubmittedCurrentLiveBarrier || !effectiveLivePhase) return null;
     const oppName = oppRow?.nickname ?? '상대';
     if (effectiveLivePhase === 'halftime') {
-      return `${formatManagerTitle(oppName)}의 후반 전술 확정 대기 중...`;
+      return `${formatManagerTitle(oppName)} 후반 전술을 기다리는 중`;
     }
     if (effectiveLivePhase === 'extra_time_break') {
-      return `${formatManagerTitle(oppName)}의 연장 전반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)} 연장 전반 전술을 기다리는 중`;
     }
     if (effectiveLivePhase === 'extra_time_ht') {
-      return `${formatManagerTitle(oppName)}의 연장 후반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)} 연장 후반 전술을 기다리는 중`;
     }
     return null;
   }, [hasSubmittedCurrentLiveBarrier, effectiveLivePhase, oppRow?.nickname]);
@@ -2193,59 +2266,26 @@ export function MultiplayerArena() {
     if (!room || !matchState?.finalResult) return;
     setLocalCommittedMatchId(matchState.matchId);
     // v12.77 tell the other side this report is open (the host waits for it before a rematch)
-    const ackStarters = (isHost ? matchState.hostStarters : matchState.guestStarters) ?? [];
-    const ackRoomId = room.id;
-    const ackSub: MpTacticSubmission = {
-      phase: 'result_ack',
-      barrierKey: `ack:${matchState.matchId}`,
-      formation: isHost ? matchState.hostFormation : matchState.guestFormation,
-      tactic: isHost ? matchState.hostTactic : matchState.guestTactic,
-      starters: ackStarters,
-      bench: (isHost ? matchState.hostBench : matchState.guestBench) ?? [],
-      subPlayerIds: [],
-      submittedAt: new Date().toISOString(),
-    };
-    // (a lost write is tried again: the host's rematch waits for this ack)
-    const sendAck = (attempt: number) => {
-      void submitTacticBarrier(ackRoomId, playerId, ackSub).then((r) => {
-        if (r.error && attempt < 3) window.setTimeout(() => sendAck(attempt + 1), 1500 * (attempt + 1));
-      });
-    };
-    sendAck(0);
-
+    const ackSub = buildResultAck(matchState, isHost);
     // Host records final series tally and marks room status 'finished' ONCE
+    let finished: MpMatchState | null = null;
     if (isHost && !isMpFinishedStatus(room.status) && matchState.phase !== 'finished') {
       const guardKey = `finish:${matchState.matchId}`;
       if (!transitionGuardRef.current.has(guardKey)) {
         transitionGuardRef.current.add(guardKey);
-        const res = matchState.finalResult;
-        const nextSeries = { ...seriesWins };
-        if (res.extraTime?.penalties) {
-          if (res.extraTime.penalties.winnerTeamId === MP_HOST_TEAM_ID) {
-            nextSeries.host += 1;
-          } else {
-            nextSeries.guest += 1;
-          }
-        } else if (res.homeGoals > res.awayGoals) {
-          nextSeries.host += 1;
-        } else if (res.awayGoals > res.homeGoals) {
-          nextSeries.guest += 1;
-        } else {
-          nextSeries.draws += 1;
-        }
-        void (async () => {
-          await publishMatchState(room.id, 'finished', {
-            ...matchState,
-            phase: 'finished',
-            seriesWins: nextSeries,
-            updatedAt: new Date().toISOString(),
-          });
-          const snap = await fetchRoomSnapshot(room.id);
-          if (snap.data) setSnapshot(snap.data);
-        })();
+        const nextSeries = nextMpSeriesWins(seriesWins, matchState.finalResult);
+        storeUnsavedMpResult({ roomId: room.id, matchId: matchState.matchId, seriesWins: nextSeries });
+        finished = {
+          ...matchState,
+          phase: 'finished',
+          seriesWins: nextSeries,
+          updatedAt: new Date().toISOString(),
+        };
       }
     }
-  }, [room, matchState, isHost, seriesWins, playerId]);
+    // v12.91.1 both writes are sent until the server has them (the host's rematch waits for the ack)
+    startReportSave({ roomId: room.id, matchId: matchState.matchId, playerId, ack: ackSub, finished });
+  }, [room, matchState, isHost, seriesWins, playerId, startReportSave]);
 
   // v12.77 my mid-half order chip (until the host plays it; a too-late one waits for the next break)
   const deferredOrderNote = useCallback(
@@ -2319,17 +2359,12 @@ export function MultiplayerArena() {
     // v12.77 the guest's locker advice is read from his own side (the host's record holds the host's)
     const lh = matchState.liveHalftime;
     const guestHint = !isHost
-      ? buildHalftimeTacticalHint({
-          userTactic: lh.awayTactic,
-          oppTactic: lh.homeTactic,
-          userFormation: lh.awayFormation,
-          oppFormation: lh.homeFormation,
-          userGoals: lh.awayGoals,
-          oppGoals: lh.homeGoals,
-          userXg: lh.awayXg,
-          oppXg: lh.homeXg,
-          oppManagerName: oppRow.nickname,
-          oppManagerOvr: 86,
+      ? readHalftimeHint({
+          ...lh,
+          isUserHome: false,
+          userTacticAtKickoff: lh.awayTactic,
+          userFormationAtKickoff: lh.awayFormation,
+          tacticalHintContext: { ...lh.tacticalHintContext, oppManagerName: oppRow.nickname, oppManagerOvr: 86 },
         })
       : null;
     const adaptedLiveHalftime: LiveHalftimeState = {
@@ -2624,23 +2659,32 @@ export function MultiplayerArena() {
   // 2) Mutually Private Blind Draft
   if (room.status === 'drafting') {
     return (
-      <MultiplayerBlindDraft
-        snapshot={snapshot}
-        playerId={playerId}
-        opponent={oppRow}
-        opponentOnline={opponentOnline}
-        onProgressUpdate={(progress) => {
-          void updateDraftProgress(room.id, playerId, progress);
-        }}
-        onSubmitCompletedLineup={async (payload: MpLineupPayload) => {
-          const res = await submitBlindDraftLineup(room.id, playerId, payload);
-          // v12.77 the draft screen shows the error next to its retry button
-          if (res.error) throw new Error(res.error);
-          const snap = await fetchRoomSnapshot(room.id);
-          if (snap.data) setSnapshot(snap.data);
-        }}
-        onLeaveRoom={handleLeaveRoom}
-      />
+      <>
+        {errorMsg && (
+          <div className="mx-auto max-w-6xl px-2.5 pt-3 sm:px-4">
+            <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
+              {errorMsg}
+            </div>
+          </div>
+        )}
+        <MultiplayerBlindDraft
+          snapshot={snapshot}
+          playerId={playerId}
+          opponent={oppRow}
+          opponentOnline={opponentOnline}
+          onProgressUpdate={(progress) => {
+            void updateDraftProgress(room.id, playerId, progress);
+          }}
+          onSubmitCompletedLineup={async (payload: MpLineupPayload) => {
+            const res = await submitBlindDraftLineup(room.id, playerId, payload);
+            // v12.77 the draft screen shows the error next to its retry button
+            if (res.error) throw new Error(res.error);
+            const snap = await fetchRoomSnapshot(room.id);
+            if (snap.data) setSnapshot(snap.data);
+          }}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      </>
     );
   }
 
@@ -2684,6 +2728,11 @@ export function MultiplayerArena() {
               {opponentOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
               {opponentOnline ? `${oppRow.nickname} 접속 중` : `${oppRow.nickname} 재접속 대기`}
             </span>
+            {connectionStatus === 'reconnecting' && (
+              <span className="hud-chip border-rose-500/40 bg-rose-500/[0.07] text-rose-200">
+                <WifiOff className="w-3 h-3" />내 연결 끊김 · 다시 연결 중
+              </span>
+            )}
           </div>
 
           <TwoTapConfirmButton
@@ -2758,7 +2807,7 @@ export function MultiplayerArena() {
             <div className="space-y-2 pt-1">
               {/* Blind Pre-Match Tempo Only (Man-marking unlocks after reveal so opponent lineup stays private) */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5">
-                <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+                <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                   경기 시작 템포
                 </span>
                 <div className="inline-flex items-center rounded-lg border border-line p-0.5">
@@ -2797,7 +2846,7 @@ export function MultiplayerArena() {
                             focus: prev.focus ?? null,
                           }))
                         }
-                        className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                        className={`min-h-9 rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                           active
                             ? opt.activeCls
                             : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -2810,9 +2859,9 @@ export function MultiplayerArena() {
                 </div>
               </div>
               {/* v12.77 the opening focus (one at a time; the same chip again clears it) */}
-              <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
-                <span className="shrink-0 text-[10.5px] font-bold text-slate-400">시작 지시</span>
-                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+              <div className="flex flex-col gap-1.5 rounded-md bg-canvas px-2.5 py-1.5 sm:flex-row sm:items-center">
+                <span className="shrink-0 text-[11px] font-bold text-slate-400">시작 지시</span>
+                <div className="grid w-full min-w-0 grid-cols-5 gap-1 sm:w-auto sm:flex-1" role="group" aria-label="경기 시작 지시">
                   {LIVE_FOCUS_UI.map((opt) => {
                     const active = myTouchlineDirectives.focus === opt.id;
                     return (
@@ -2836,7 +2885,7 @@ export function MultiplayerArena() {
                         } ${myLocked ? '' : 'cursor-pointer'}`}
                       >
                         <LiveFocusGlyph focus={opt.id} dir={isHost ? 1 : -1} />
-                        <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                        <span className="whitespace-nowrap text-[10.5px] font-bold leading-none">{opt.label}</span>
                       </button>
                     );
                   })}
@@ -2858,7 +2907,7 @@ export function MultiplayerArena() {
                       <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-slate-500" />
                     )}
                     {oppRow.nickname}:{' '}
-                    {oppLocked ? '전술 확정 (공개 대기)' : '전술·포메이션 수정 중...'}
+                    {oppLocked ? '전술 확정' : '전술 수정 중'}
                   </span>
                 </div>
 
@@ -2875,7 +2924,7 @@ export function MultiplayerArena() {
                     )}
                     <div className="inline-flex items-center gap-2 px-1 py-2.5 text-xs font-bold text-sky-200 whitespace-nowrap">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-300" />
-                      {bothLocked ? '최종 전술 공개 중...' : '상대 전술 확정 대기 중...'}
+                      {bothLocked ? '양 팀 라인업 공개 중' : '상대 전술을 기다리는 중'}
                     </div>
                   </div>
                 ) : (
@@ -2946,21 +2995,43 @@ export function MultiplayerArena() {
   // 4) Synchronized 2D Live Broadcast
   if (liveOverride) {
     return (
-      <div className="relative">
-        {!opponentOnline && oppRow && (
-          <div className="fixed top-2 left-1/2 z-[96] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
-            <WifiOff className="w-3.5 h-3.5 shrink-0" />
-            {oppRow.nickname} 연결 끊김 ·{' '}
-            {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
-            {!isHost && (
-              <TwoTapConfirmButton
-                onConfirm={() => void handleLeaveRoom()}
-                confirmLabel="한 번 더 눌러 나가기"
-                className="ml-1 min-h-8 rounded border px-2 text-[10px] font-bold cursor-pointer"
-                idleClassName="border-line text-slate-300"
-              >
-                나가기
-              </TwoTapConfirmButton>
+      <div className="relative" data-sfx-scope="off">
+        {(connectionStatus === 'reconnecting' || !opponentOnline || errorMsg) && (
+          <div className="fixed top-2 left-1/2 z-[96] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1">
+            {connectionStatus === 'reconnecting' && (
+              <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rose-500/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-rose-200 shadow-lg">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />내 연결 끊김 · 다시 연결 중
+              </div>
+            )}
+            {!opponentOnline && oppRow && (
+              <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                {oppRow.nickname} 연결 끊김 ·{' '}
+                {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
+                {!isHost && (
+                  <TwoTapConfirmButton
+                    onConfirm={() => void handleLeaveRoom()}
+                    confirmLabel="한 번 더 눌러 나가기"
+                    className="ml-1 min-h-9 rounded border px-2.5 text-[11px] font-bold cursor-pointer"
+                    idleClassName="border-line text-slate-300"
+                  >
+                    나가기
+                  </TwoTapConfirmButton>
+                )}
+              </div>
+            )}
+            {errorMsg && (
+              <div className="flex items-center gap-1.5 rounded-md border border-rose-500/50 bg-canvas py-1 pl-3.5 pr-1 text-[11px] font-bold text-rose-200 shadow-lg break-keep">
+                {errorMsg}
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-slate-400 hover:text-white cursor-pointer"
+                  aria-label="오류 안내 닫기"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -2988,10 +3059,12 @@ export function MultiplayerArena() {
     // v12.77 the host's rematch resets the room: it waits until the guest has opened his report too
     // (or has dropped out), so a guest still watching his broadcast is never cut off
     const rematchReady = oppResultAcked || !opponentOnline || rematchWaitExpiredId === currentMatchId;
+    // The host still owes the server this result: no rematch until it is in
+    const resultRecorded = matchState?.phase === 'finished';
+    const resultUnsaved = isHost && Boolean(reportSavePending?.finished);
     const showPostMatchPopup = dismissedPostMatchPopupId !== currentMatchId;
-    const seriesSummaryText = `전적 ${hostRow.nickname} ${seriesWins.host}승 · ${
-      seriesWins.draws > 0 ? `${seriesWins.draws}무 · ` : ''
-    }${guestRow.nickname} ${seriesWins.guest}승`;
+    const shownSeries = resultRecorded ? seriesWins : nextMpSeriesWins(seriesWins, finalResult);
+    const seriesSummaryText = formatMpSeries(shownSeries, hostRow.nickname, guestRow.nickname, isHost);
 
     return (
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
@@ -3032,7 +3105,7 @@ export function MultiplayerArena() {
                 }`}
               >
                 {outcome === 'WIN'
-                  ? '1대1 대전 승리!'
+                  ? '1대1 대전 승리'
                   : outcome === 'LOSS'
                     ? '1대1 대전 패배'
                     : '무승부'}
@@ -3051,11 +3124,11 @@ export function MultiplayerArena() {
               className="btn-ghost px-3 py-2.5 text-xs"
             >
               <MessageSquareQuote className="w-3.5 h-3.5 text-amber-300" />
-              감독 연출 다시 보기
+              감독 한마디 다시 보기
             </button>
             {isHost ? (
               <>
-                {!rematchReady && (
+                {!rematchReady && !resultUnsaved && (
                   <span className="inline-flex min-h-9 items-center gap-1.5 px-1 text-[11px] font-bold text-slate-400 whitespace-nowrap">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
                     {oppRow.nickname} 리포트 확인 중
@@ -3064,17 +3137,17 @@ export function MultiplayerArena() {
                 <button
                   id="mp-rematch-draft-btn"
                   type="button"
-                  disabled={busy || !rematchReady}
+                  disabled={busy || !rematchReady || resultUnsaved}
                   onClick={handleNewDraftRematch}
                   className="btn-ghost border-amber-400/45 text-amber-200 hover:bg-amber-500/10 px-4 py-2.5 text-xs whitespace-nowrap disabled:opacity-50"
                 >
                   <Dices className="w-3.5 h-3.5 text-amber-300" />
-                  새 드래프트로 1대1
+                  새로 드래프트
                 </button>
                 <button
                   id="mp-rematch-same-btn"
                   type="button"
-                  disabled={busy || !rematchReady}
+                  disabled={busy || !rematchReady || resultUnsaved}
                   onClick={handleSameTeamRematch}
                   className="btn-primary px-4 py-2.5 text-xs whitespace-nowrap"
                 >
@@ -3085,7 +3158,13 @@ export function MultiplayerArena() {
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold text-slate-400 whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                방장의 재대결 선택 대기 중
+                {!opponentOnline
+                  ? '방장 연결 끊김 · 재접속 대기'
+                  : resultRecorded
+                    ? '방장이 재대결을 고르는 중'
+                    : oppResultAcked
+                      ? '방장이 결과를 저장하는 중'
+                      : '방장이 아직 경기를 보는 중'}
               </span>
             )}
             <TwoTapConfirmButton
@@ -3099,6 +3178,34 @@ export function MultiplayerArena() {
             </TwoTapConfirmButton>
           </div>
         </div>
+
+        {errorMsg && (
+          <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
+            {errorMsg}
+          </div>
+        )}
+
+        {reportSaveFailing && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-200"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-keep">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              {resultUnsaved
+                ? '결과를 저장하지 못했습니다. 다시 보내는 중입니다.'
+                : '리포트를 연 것을 상대에게 알리지 못했습니다. 다시 보내는 중입니다.'}
+            </span>
+            <button
+              id="mp-resend-result-btn"
+              type="button"
+              onClick={retryReportSave}
+              className="btn-ghost min-h-9 shrink-0 border-amber-400/45 px-3 text-xs text-amber-200"
+            >
+              다시 보내기
+            </button>
+          </div>
+        )}
 
         {/* Full Match Report */}
         <MatchReportPanel
@@ -3143,6 +3250,7 @@ export function MultiplayerArena() {
       <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
         <LogOut className="h-6 w-6 text-amber-300" />
         <div className="text-sm font-bold text-slate-200">상대 감독이 방을 나갔습니다</div>
+        <div className="text-xs text-slate-400 break-keep">이 방에서는 이어서 할 수 없습니다.</div>
         <button
           type="button"
           onClick={() => void handleLeaveRoom()}
@@ -3156,16 +3264,21 @@ export function MultiplayerArena() {
 
   // Fallback transitional loading state
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-      <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
-      <div className="text-sm font-bold text-slate-300">방 상태 동기화 중...</div>
-      <button
-        type="button"
-        onClick={handleLeaveRoom}
-        className="btn-ghost px-4 py-2 text-xs text-slate-300 hover:text-white"
-      >
-        로비로 돌아가기
-      </button>
+    <div>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 pt-4 sm:px-5">
+        <span className={`text-xs font-bold break-keep ${errorMsg ? 'text-rose-200' : 'text-slate-400'}`}>
+          {errorMsg ?? '방을 불러오는 중'}
+        </span>
+        <button
+          type="button"
+          onClick={handleLeaveRoom}
+          className="btn-ghost min-h-9 px-3 text-xs text-slate-300 hover:text-white"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          방 나가기
+        </button>
+      </div>
+      <ScreenSkeleton shape="versus" />
     </div>
   );
 }

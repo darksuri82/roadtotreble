@@ -1155,7 +1155,9 @@ describe('v12.54.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
     // guides: the four roles, the keeper's composure and the penalty-box rule
-    for (const label of ['폴스 9', '박스 투 박스', '섀도 스트라이커', '턱인 풀백']) expect(systemGuideSrc).toContain(label);
+    for (const id of ['false_nine', 'box_to_box', 'shadow_striker', 'tuck_in_fb']) {
+      expect(systemGuideSrc).toContain(`PLAYER_ROLE_DEFINITIONS.${id}.name`);
+    }
     expect(systemGuideSrc).toContain('페널티 박스 안');
   });
 });

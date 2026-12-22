@@ -80,7 +80,7 @@ export function StaffCoachBadge({
           setOpen((v) => !v);
         }}
         aria-expanded={open}
-        aria-label={`${coach.name} 수석 코치 효과 보기`}
+        aria-label={`${coach.name} 수석코치 효과 보기`}
         className={`inline-flex items-center gap-2 rounded-lg border text-left transition-colors cursor-pointer touch-manipulation ${
           isTacticActive
             ? 'border-emerald-500/30 bg-emerald-500/[0.07] hover:border-emerald-500/50'
@@ -88,7 +88,7 @@ export function StaffCoachBadge({
         } ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}
         title={`${coach.name} (${coach.roleTitle}) · ${coach.effectSummary}`}
       >
-        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-slate-400/18">
+        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-line">
           <PixelManagerAvatar
             avatar={coach.avatar}
             clubPrimaryColor={coach.clubPrimaryColor}
@@ -106,7 +106,7 @@ export function StaffCoachBadge({
               isTacticActive ? 'text-emerald-300' : 'text-slate-400'
             }`}
           >
-            {isTacticActive ? coach.shortBadge : '전술 미적용'}
+            {isTacticActive ? coach.shortBadge : '지금은 꺼짐'}
           </span>
         </div>
       </button>
@@ -115,7 +115,7 @@ export function StaffCoachBadge({
         <div
           ref={popoverRef}
           role="dialog"
-          aria-label={`${coach.name} 수석 코치 상세`}
+          aria-label={`${coach.name} 수석코치 상세`}
           onClick={(e) => e.stopPropagation()}
           style={shiftX !== 0 ? { transform: `translateX(${shiftX}px)` } : undefined}
           className="absolute left-0 top-full z-[70] mt-1.5 w-[min(18rem,calc(100vw-1.5rem))] rounded-lg border border-line-strong bg-panel p-3 text-left shadow-2xl break-keep space-y-1.5"
@@ -143,7 +143,7 @@ export function StaffCoachBadge({
           </p>
           {!isTacticActive && (
             <div className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
-              현재 선택한 전술에서는 전술 특화 보너스가 비활성 상태입니다.
+              지금 전술로는 코치의 전술 보너스가 붙지 않습니다.
             </div>
           )}
         </div>

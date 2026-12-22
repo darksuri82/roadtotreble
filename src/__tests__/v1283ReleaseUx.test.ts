@@ -337,7 +337,7 @@ describe('v12.83 live touchline console', () => {
   });
 
   it('15) the starter strip keeps long names on one line on a phone', () => {
-    expect(stripCardName('Bruno Borges Fernandes')).toBe('Borges Fernandes');
+    expect(stripCardName('Bruno Borges Fernandes')).toBe('Fernandes');
     expect(stripCardName('Rodri')).toBe('Rodri');
     expect(stripCardName('  ')).toBe('  ');
   });
@@ -354,10 +354,8 @@ describe('v12.83 screens and motion', () => {
     expect(seasonDashboardSrc).toContain('SEASON_TAB_ORDER');
     expect(seasonDashboardSrc).toContain('seg-underline');
     expect(seasonDashboardSrc).toContain('TAB_SLIDE_CLASS');
-    // story mode: 3 cells; solo: 4, plus the v12.89 club office in tier careers
-    expect(seasonDashboardSrc).toMatch(
-      /!showNewsTab\s+\? 'grid-cols-3'\s+: season\.clubBusiness\s+\? 'grid-cols-2 sm:grid-cols-5'\s+: 'grid-cols-2 sm:grid-cols-4'/,
-    );
+    // story mode: 3 cells; solo: 5 with the v12.91 phone
+    expect(seasonDashboardSrc).toContain("showNewsTab ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'");
   });
 
   it('18) the motion block moves transform / opacity only, within 280ms, and turns off with reduced motion', () => {
@@ -425,7 +423,7 @@ describe('v12.83.0 release', () => {
     expect(note).toContain('빠른 참고');
     const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.83.0"'), whatsNewSrc.indexOf("activeTab === 'v12820'"));
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(systemGuideSrc).toContain('경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인');
+    expect(systemGuideSrc).toContain('지시마다 얻는 것과 잃는 것을 보여 줍니다');
     expect(systemGuideSrc).not.toContain('엔진 상수 100% 동기화');
   });
 });

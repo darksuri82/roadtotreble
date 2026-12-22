@@ -8,18 +8,220 @@
     />
     <meta
       name="description"
-      content="유럽 5대 리그 축구 드래프트 & 포아송 시뮬레이션 매니저 게임 — 스쿼드 드래프트, 케미스트리, 3회 이적시장, 챔피언스리그 진출 도전"
+      content="유럽 5대 리그 선수로 팀을 꾸려 리그, 컵, 챔피언스리그 우승에 도전하는 축구 감독 게임"
     />
+    <meta name="theme-color" content="#090d13" />
     <title>Road To Treble — 유럽 5대 리그 드래프트 시뮬레이터</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23e8eef6' d='M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z'/%3E%3Cpath fill='%230e141d' d='M7 2h2v1h1v2H9v1H7V5H6V3h1zM2 5h1v2H1V6h1zM13 5h1v1h1v1h-2zM4 9h2v4H4v-1H3v-2h1zM10 9h2v1h1v2h-1v1h-2z'/%3E%3C/svg%3E"
+    />
+    <!-- v12.91 the first screen, painted before the game's script arrives (React replaces it on its first render) -->
+    <style>
+      html,
+      body {
+        background-color: #090d13;
+      }
+      body {
+        margin: 0;
+      }
+      #boot {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        color: #94a3b8;
+        font: 600 13px/1.5 Inter, Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      #boot .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 8px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+      }
+      #boot .bar i {
+        width: 3px;
+        height: 16px;
+        border-radius: 1px;
+        background: #10b981;
+      }
+      #boot .mid {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+      }
+      #boot .card {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 420px;
+        padding: 20px 12px 12px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 10px;
+        background: #0e141d;
+        text-align: center;
+      }
+      #boot svg {
+        display: block;
+        width: 48px;
+        height: 48px;
+        margin: 6px auto 0;
+        animation: bootBall 0.9s cubic-bezier(0.3, 0, 0.7, 1) infinite alternate;
+      }
+      #boot .shade {
+        display: block;
+        width: 36px;
+        height: 3px;
+        margin: 5px auto 12px;
+        background: #060a10;
+      }
+      #boot .name {
+        margin: 0 0 14px;
+        color: #e8eef6;
+        font-size: 24px;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+      #boot .name b {
+        color: #e5b95c;
+        font-weight: 800;
+      }
+      #boot .sk {
+        display: block;
+        margin-top: 10px;
+        border-radius: 8px;
+        background: #18243a;
+        animation: bootPulse 1.4s ease-in-out infinite;
+      }
+      #boot .row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      #boot .msg,
+      #boot .again {
+        display: none;
+      }
+      #boot .msg {
+        margin: 12px 0 0;
+        color: #cbd5e1;
+        word-break: keep-all;
+        text-wrap: balance;
+      }
+      #boot .again {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 12px;
+        border: 0;
+        border-radius: 8px;
+        background: #10b981;
+        color: #020617;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .boot-slow #boot .again,
+      .boot-slow #boot .msg-slow,
+      .boot-fail #boot .again,
+      .boot-fail #boot .msg-fail {
+        display: block;
+      }
+      .boot-fail #boot .sk,
+      .boot-fail #boot .msg-slow {
+        display: none;
+      }
+      .boot-fail #boot svg {
+        animation: none;
+      }
+      @keyframes bootBall {
+        to {
+          transform: translateY(-8px);
+        }
+      }
+      @keyframes bootPulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @media (min-width: 640px) {
+        #boot .bar {
+          height: 48px;
+          padding: 0 16px;
+          font-size: 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot svg,
+        #boot .sk {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      // The game's script did not arrive or broke before the first screen: offer a reload.
+      // These classes only style #boot, which is gone once the game is up.
+      (function (w, c) {
+        w.addEventListener(
+          'error',
+          function (e) {
+            if (e.target === w || (e.target && e.target.tagName === 'SCRIPT')) c.add('boot-fail');
+          },
+          true,
+        );
+        w.setTimeout(function () {
+          c.add('boot-slow');
+        }, 15000);
+      })(window, document.documentElement.classList);
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- not render-blocking: a slow font server must not hold back the first screen -->
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
   </head>
   <body class="bg-[#090e14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status" aria-label="불러오는 중">
+        <div class="bar"><i></i>ROAD TO TREBLE</div>
+        <div class="mid">
+          <div class="card">
+            <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#2b3a50" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z" />
+              <path fill="#e8eef6" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z" />
+              <path fill="#a9b7ca" d="M14 7h1v4h-1v2h-1v1h-2v1H5v-1h5v-1h2v-1h1V9h1z" />
+              <path fill="#141c28" d="M7 2h2v1h1v2H9v1H7V5H6V3h1zM2 4h1v3H2v1H1V5h1zM13 4h1v1h1v2h-2zM4 9h2v4H4v-1H3v-2h1zM10 9h2v1h1v2h-1v1h-2z" />
+            </svg>
+            <span class="shade"></span>
+            <p class="name">ROAD TO <b>TREBLE</b></p>
+            <span class="sk" style="height: 96px"></span>
+            <span class="sk" style="height: 44px"></span>
+            <div class="row">
+              <span class="sk" style="height: 34px"></span>
+              <span class="sk" style="height: 34px"></span>
+              <span class="sk" style="height: 34px"></span>
+            </div>
+            <p class="msg msg-slow">게임을 받는 데 오래 걸리고 있습니다.</p>
+            <p class="msg msg-fail">게임을 받지 못했습니다. 인터넷 연결을 확인해 주세요.</p>
+            <button type="button" class="again" onclick="location.reload()">다시 불러오기</button>
+            <noscript><p style="margin: 12px 0 0">자바스크립트를 켜야 게임이 열립니다.</p></noscript>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -23,8 +23,10 @@ import type { OffseasonListingOffer } from '../../types/dynasty';
 import type { OtherLeagueSeasonState, UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
 import type { Player } from '../../types/player';
+import { josa } from '../../utils/josa';
 import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { JerseySvg } from '../common/JerseySvg';
+import { formatSignedEuroM } from '../../utils/numberFormat';
 
 // v12.68.0: market check is shown briefly; the offers do not depend on the wait.
 const LISTING_WAIT_MS = 450;
@@ -140,11 +142,11 @@ export function OffseasonPlayerSaleModal({
       if (soldSet.has(player.id)) {
         disabledReason = '매각 완료';
       } else if (attemptedSet.has(player.id)) {
-        disabledReason = '등록 완료';
+        disabledReason = '이미 내놓음';
       } else if (player.isRetiringThisSeason) {
         disabledReason = '은퇴 예정';
       } else if (player.position === 'GK' && gkCount <= 1) {
-        disabledReason = '유일 GK 보호';
+        disabledReason = '하나뿐인 GK';
       }
       entries.push({ player, area, age, valuation, disabledReason });
     };
@@ -208,7 +210,7 @@ export function OffseasonPlayerSaleModal({
       offerCashM: offer.offerCashM,
     });
     setSaleBanner(
-      `${offer.player.name} → ${offer.buyingClub.name} (합의 €${proceeds.grossFeeM}M · 수수료(-15%) -€${proceeds.commissionFeeM}M → 실수령 +€${proceeds.netProceedsM}M) 매각 확정`,
+      `${offer.player.name}, ${josa(offer.buyingClub.name, '으로/로')} 이적. 수수료를 빼고 €${proceeds.netProceedsM}M이 들어왔습니다.`,
     );
     setActivePlayer(null);
     setOffers([]);
@@ -224,10 +226,10 @@ export function OffseasonPlayerSaleModal({
 
   const waitStageLabel =
     waitProgressPct < 36
-      ? '유럽 5대 리그 구단에 매물 정보를 공유하고 있습니다...'
+      ? '5대 리그 구단에 연락하는 중'
       : waitProgressPct < 74
-        ? '관심 구단 영입 위원회가 이적료를 검토 중입니다...'
-        : '도착한 공식 현금 러브콜을 취합하고 있습니다...';
+        ? '관심 있는 구단이 몸값을 따져 보는 중'
+        : '들어온 제안을 정리하는 중';
 
   const activeValuation = activePlayer
     ? estimateOffseasonListingValuation(
@@ -243,21 +245,21 @@ export function OffseasonPlayerSaleModal({
       className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="오프시즌 선수 매물 등록 및 현금 매각"
+      aria-label="선수 내놓기"
     >
       <div className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden">
         {/* Clean Dark Navy Broadcast Header */}
         <div className="modal-header shrink-0 bg-panel sm:px-5">
           <div className="min-w-0">
-            <div className="hud-eyebrow mb-0.5 pl-2.5 text-slate-400 truncate">
-              {userClub.name} · 현금 매각
+            <div className="mb-0.5 truncate pl-2.5 text-[10.5px] font-semibold text-slate-400">
+              {userClub.name}
             </div>
-            <h2 className="modal-title truncate">
+            <h2 className="modal-title">
               {phase === 'table'
-                ? '우리 팀 선수 매물 등록'
+                ? '선수 내놓기'
                 : phase === 'waiting'
-                  ? `${activePlayer?.name ?? ''} 매물 시장 반응 확인 중`
-                  : `${activePlayer?.name ?? ''}에게 도착한 현금 러브콜`}
+                  ? `${activePlayer?.name ?? ''} · 구단들 반응 확인 중`
+                  : `${activePlayer?.name ?? ''} · 들어온 제안`}
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -290,7 +292,7 @@ export function OffseasonPlayerSaleModal({
           {phase === 'table' && (
             <>
               <p className="text-xs text-slate-400 leading-relaxed break-keep">
-                선수당 오프시즌 1회 등록 · 수요가 낮으면 <strong className="text-emerald-300">현금 오퍼</strong>가 오지 않을 수 있습니다.
+                한 선수는 여름에 한 번만 내놓을 수 있습니다. 찾는 구단이 없으면 제안도 없습니다.
               </p>
 
               <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
@@ -298,10 +300,10 @@ export function OffseasonPlayerSaleModal({
                   <thead>
                     <tr className="border-b border-line-strong text-[10.5px] font-bold text-slate-500">
                       <th className="py-2.5 px-3">선수</th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap max-sm:hidden">몸값(시장가)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap max-sm:hidden">시장가</th>
                       <th className="py-2.5 px-2.5 text-right whitespace-nowrap">예상 판매가</th>
                       <th className="py-2.5 px-2 text-center whitespace-nowrap max-sm:hidden">수요</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">매물 등록</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">내놓기</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line tabular-nums">
@@ -324,21 +326,21 @@ export function OffseasonPlayerSaleModal({
                         >
                           <td className="py-2.5 px-3">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="hud-chip font-mono shrink-0">
+                              <span className="hud-chip shrink-0">
                                 {player.mainPositions[0] ?? player.position}
                               </span>
-                              <span className="font-bold text-white truncate max-w-[130px] sm:max-w-[170px]">
+                              <span className="font-bold text-white break-keep max-w-[130px] sm:max-w-[170px]">
                                 {player.name}
                               </span>
                               {area === 'bench' && (
-                                <span className="hidden sm:inline text-[9.5px] font-semibold text-slate-500 shrink-0 whitespace-nowrap">
+                                <span className="hidden sm:inline text-[10px] font-semibold text-slate-500 shrink-0 whitespace-nowrap">
                                   벤치
                                 </span>
                               )}
                             </div>
                             <div className="mt-0.5 text-[10px] text-slate-500 whitespace-nowrap">
                               OVR <strong className="text-slate-200">{player.ovr}</strong> · {age}세
-                              {player.awakening ? ' · 🔥각성' : ''}
+                              {player.awakening ? ' · 각성' : ''}
                               {valuation.contractExpiringDiscountPct ? (
                                 <span className="text-amber-300/90"> · 계약 만료 할인</span>
                               ) : null}
@@ -371,7 +373,7 @@ export function OffseasonPlayerSaleModal({
                                 onClick={() => startListingPlayer(player)}
                                 className="btn-ghost min-h-8 border-amber-400/45 px-2.5 py-1 text-[11px] text-amber-200 hover:bg-amber-500/10 hover:text-amber-100"
                               >
-                                매물 올리기
+                                내놓기
                               </button>
                             )}
                           </td>
@@ -387,7 +389,7 @@ export function OffseasonPlayerSaleModal({
           {/* PHASE 2: 3-Second Market Inquiry Wait */}
           {phase === 'waiting' && activePlayer && activeValuation && (
             <div className="py-6 sm:py-8 px-2 flex flex-col items-center text-center space-y-4">
-              <Radio className="w-6 h-6 text-emerald-400 animate-pulse" />
+              <Radio className="w-6 h-6 text-emerald-400" />
               <div className="space-y-1">
                 <div className="text-sm sm:text-base font-black text-white break-keep">
                   {activePlayer.name}{' '}
@@ -407,7 +409,7 @@ export function OffseasonPlayerSaleModal({
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[10.5px] font-semibold text-slate-400 tabular-nums">
                   <span>
-                    몸값 €{activeValuation.marketValueM}M · 예상 €{activeValuation.expectedMinM}~
+                    시장가 €{activeValuation.marketValueM}M · 예상 €{activeValuation.expectedMinM}~
                     {activeValuation.expectedMaxM}M
                   </span>
                   <span className="text-emerald-300 font-bold">{waitProgressPct}%</span>
@@ -421,10 +423,10 @@ export function OffseasonPlayerSaleModal({
             <div className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="hud-chip font-mono shrink-0">
+                  <span className="hud-chip shrink-0">
                     {activePlayer.mainPositions[0] ?? activePlayer.position}
                   </span>
-                  <span className="font-black text-white truncate">
+                  <span className="min-w-0 break-keep font-black text-white">
                     {activePlayer.name}
                   </span>
                   <span className="text-slate-400 tabular-nums whitespace-nowrap shrink-0">
@@ -433,7 +435,7 @@ export function OffseasonPlayerSaleModal({
                 </div>
                 <div className="text-[11px] text-slate-400 tabular-nums shrink-0">
                   시장가 <strong className="text-slate-200">€{activeValuation.marketValueM}M</strong> ·
-                  수신 오퍼 <strong className="text-emerald-300">{offers.length}건</strong>
+                  들어온 제안 <strong className="text-emerald-300">{offers.length}건</strong>
                 </div>
               </div>
 
@@ -441,17 +443,16 @@ export function OffseasonPlayerSaleModal({
                 <div className="empty-state py-8">
                   <Inbox className="w-5 h-5 text-slate-500" />
                   <div className="text-sm font-black text-slate-200">
-                    도착한 현금 러브콜이 없습니다
+                    들어온 제안이 없습니다
                   </div>
                   <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed break-keep">
-                    유럽 5대 리그 구단들이 스쿼드 사정과 연봉 부담을 이유로 이번 이적시장에서{' '}
-                    {activePlayer.name}에 대한 공식 현금 제안을 보내지 않았습니다.
+                    {josa(activePlayer.name, '을/를')} 찾는 구단이 없었습니다. 이번 여름에는 다시 내놓을 수 없습니다.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   <div className="hud-title text-xs tabular-nums">
-                    공식 현금 오퍼 {offers.length}건 도착 (1곳 선택 시 즉시 매각)
+                    수락하면 바로 팔립니다
                   </div>
                   {offers.map((listed) => {
                     const talkId = getSaleTalkId(listed.player.id, listed.buyingClub.id, 'summer');
@@ -479,23 +480,23 @@ export function OffseasonPlayerSaleModal({
                             />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="text-sm font-black text-white truncate">
+                                <span className="break-keep text-sm font-black text-white">
                                   {offer.buyingClub.name}
                                 </span>
                                 <span className="hud-chip shrink-0">
                                   {offer.leagueLabel}
                                 </span>
                                 {offer.depreciationReason && (
-                                  <span className="rounded border border-rose-400/35 bg-rose-500/12 px-1.5 py-px text-[9.5px] font-bold text-rose-200 whitespace-nowrap">
+                                  <span className="rounded border border-rose-400/35 bg-rose-500/12 px-1.5 py-px text-[10px] font-bold text-rose-200 whitespace-nowrap">
                                     {offer.depreciationReason}
                                   </span>
                                 )}
                                 {offer.contractExpiringDiscountPct ? (
-                                  <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[9.5px] font-bold text-amber-200 whitespace-nowrap">
+                                  <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[10px] font-bold text-amber-200 whitespace-nowrap">
                                     계약 만료 -{offer.contractExpiringDiscountPct}%
                                   </span>
                                 ) : offer.contractExpiryIgnored ? (
-                                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+                                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
                                     만료 무시
                                   </span>
                                 ) : null}
@@ -509,7 +510,7 @@ export function OffseasonPlayerSaleModal({
                           <div className="ml-auto flex items-center gap-2.5 shrink-0">
                             <div className="text-right tabular-nums whitespace-nowrap">
                               <div className="text-base font-black text-emerald-300">
-                                +€{proceeds.netProceedsM}M
+                                {formatSignedEuroM(proceeds.netProceedsM)}
                               </div>
                               <div
                                 className={`text-[10px] font-bold ${
@@ -521,18 +522,21 @@ export function OffseasonPlayerSaleModal({
                             </div>
                             <button
                               type="button"
+                              data-sfx="coin"
                               disabled={talked.walked}
                               onClick={() => handleAcceptOffer(offer)}
-                              className="btn-ghost border-emerald-500/50 px-3.5 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
+                              className="btn-ghost border-emerald-500/50 min-h-9 px-3.5 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
                             >
-                              {talked.walked ? '협상 결렬' : '매각 수락'}
+                              {talked.walked ? '협상 결렬' : '수락'}
                             </button>
                           </div>
                         </div>
                         <div className="rounded border border-line bg-canvas px-2.5 py-1 text-[10.5px] text-slate-300 tabular-nums break-keep">
-                          합의 이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
-                          <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
-                          <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                          이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                          <strong className="text-rose-300">{formatSignedEuroM(-proceeds.commissionFeeM)}</strong> →{' '}
+                          <span className="whitespace-nowrap">
+                            실수령 <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                          </span>
                         </div>
                         <PriceTalkPanel
                           talkId={talkId}
@@ -556,33 +560,33 @@ export function OffseasonPlayerSaleModal({
               <button
                 type="button"
                 onClick={handleBackToTable}
-                className="btn-ghost px-3.5 py-2 text-xs"
+                className="btn-ghost min-h-9 px-3.5 py-2 text-xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                {offers.length > 0 ? '모두 거절 · 목록으로' : '목록으로 돌아가기'}
+                {offers.length > 0 ? '모두 거절 · 목록으로' : '목록으로'}
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-ghost px-3.5 py-2 text-xs"
+                className="btn-ghost min-h-9 px-3.5 py-2 text-xs"
               >
                 창 닫기
               </button>
             </>
           ) : phase === 'waiting' ? (
             <div className="flex min-h-8 items-center gap-1.5 text-[11px] text-slate-400">
-              <Search className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-              <span>유럽 이적시장 회신 대기 중...</span>
+              <Search className="w-3.5 h-3.5 text-emerald-400" />
+              <span>답을 기다리는 중</span>
             </div>
           ) : (
             <>
               <span className="min-w-0 text-[11px] text-slate-400 break-keep">
-                매각으로 생긴 빈자리는 3단계 유스 · 4단계 여름 이적에서 채울 수 있습니다.
+                빈자리는 유스나 이적시장에서 채웁니다.
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-ghost shrink-0 px-4 py-2 text-xs"
+                className="btn-ghost min-h-9 shrink-0 px-4 py-2 text-xs"
               >
                 닫기
               </button>

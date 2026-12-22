@@ -195,6 +195,7 @@ export function cupNodeToFixture(
     round: stageNumber,
     homeTeamId: node.homeTeamId,
     awayTeamId: node.awayTeamId,
+    ...(node.stage === 'final' ? { neutralVenue: true } : {}),
     played: node.played,
     result: node.result,
   };
@@ -248,6 +249,8 @@ export function advanceCupStage(params: {
   const competitionLabel = `${cup.meta.koreanName} ${CUP_STAGE_LABELS[stage]}`;
   const existingMatches = cup.rounds[stage];
   const isBigCupStage = stage === 'sf' || stage === 'final';
+  /** the final is a one-off on neutral ground; results played elsewhere (live, multi) get the same mark */
+  const venueTag = stage === 'final' ? { neutralVenue: true } : {};
   const effectiveUserContext = userContext
     ? {
         ...userContext,
@@ -270,6 +273,7 @@ export function advanceCupStage(params: {
     if (preResolved) {
       const taggedPre: MatchResult = {
         ...preResolved,
+        ...venueTag,
         competition: 'cup',
         competitionLabel,
       };
@@ -318,6 +322,7 @@ export function advanceCupStage(params: {
     if (involvesUser && precomputedUserResult) {
       finalResult = {
         ...precomputedUserResult,
+        ...venueTag,
         competition: 'cup',
         competitionLabel,
       };

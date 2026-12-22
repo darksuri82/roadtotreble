@@ -255,6 +255,6 @@ describe('v12.70.0 sprite identity: hair kept whole, club keepers, boots, crest,
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['머리카락', '골키퍼', '축구화', '각성']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('구단마다 다른 골키퍼 · 잘리지 않는 머리카락');
+    expect(systemGuideSrc).toContain('발밑의 밝은 고리와 머리 위 하늘색 ▼');
   });
 });

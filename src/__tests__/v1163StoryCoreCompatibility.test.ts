@@ -335,7 +335,7 @@ describe('v11.6.3 Phase 2 — Story Mode Core Compatibility & Awakening Resonanc
     expect(uclDashboardSrc).toContain('storyFocusPlayerIds={season.storyFocusPlayerIds}');
     expect(trainingGroundTabSrc).toContain('📖 공명');
     expect(trainingGroundTabSrc).toContain('isStoryMode ?');
-    expect(transferMarketModalSrc).toContain('스토리 모드 이적시장 규칙 · NFS · 적응기');
+    expect(transferMarketModalSrc).toContain('스토리 모드 이적시장 규칙 · 판매 불가 · 적응기');
 
     expect(PATCH_NOTES.some((p) => p.version === 'v11.6.3')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);

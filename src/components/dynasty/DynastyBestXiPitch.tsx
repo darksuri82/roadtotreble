@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SwipeTable } from '../common/SwipeTable';
 import { FORMATIONS } from '../../data/formations';
 import type {
   DynastyBestXiResult,
@@ -10,7 +11,16 @@ import type {
   DynastyPlayerEndStatus,
 } from '../../types/dynasty';
 import { formatDecimal2 } from '../../utils/numberFormat';
+import { pitchCardPoint, pitchMinHeightClass } from '../../utils/pitchCardLayout';
+import { playerFamilyName, squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import {
+  PITCH_CARD_CLASS,
+  PITCH_NODE_CLASS,
+  PitchCardExtraLine,
+  PitchCardName,
+  PitchCardScore,
+} from '../common/PitchCard';
 import {
   PixelDynastyAwardIcon,
   PixelLaurelWatermarkSvg,
@@ -46,25 +56,22 @@ export function getDynastyStatusBadge(status: DynastyPlayerEndStatus) {
   return STATUS_META[status] ?? STATUS_META.active;
 }
 
-const SHORT_NAME_SUFFIX = new Set(['주니오르', '주니어', '필류', '네투', '시니어']);
-const SURNAME_PARTICLES = new Set([
-  '판',
-  '더',
-  '데',
-  '델',
-  '반',
-  '디',
-  '다',
-  '라',
-  '르',
-  '엘',
-  '알',
-  '산',
-  '도',
-  '로',
-  '맥',
-  '오',
-]);
+/** The badge value is a stored key; this is what the screen says. */
+const GROWTH_BADGE_LABEL: Record<DynastyGrowthBadge, string> = {
+  '성골 신화': '유스 출신 성장',
+  '언더독의 반란': '무명에서 주전으로',
+  '폭풍 성장': '급성장',
+};
+
+export function getDynastyGrowthLabel(badge: DynastyGrowthBadge): string {
+  return GROWTH_BADGE_LABEL[badge] ?? badge;
+}
+
+/** Records saved before v12.91 say "득점왕 3연패", which also reads as three straight losses. */
+export function formatDynastyStreakText(text: string): string {
+  return text.replace(/(\d)연패/g, '$1년 연속');
+}
+
 const ERA_SUFFIX_RE = /\s*\((60s|70s|80s|90s|00s|10s)\)\s*$/;
 
 export function formatPitchCardName(
@@ -76,37 +83,7 @@ export function formatPitchCardName(
   const eraTag = classicEra ?? (eraMatch ? eraMatch[1] : null);
   const baseName = trimmed.replace(ERA_SUFFIX_RE, '').trim();
 
-  if (baseName.length <= 7) {
-    return { displayName: baseName || trimmed, eraTag };
-  }
-
-  const parts = baseName.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    const last = parts[parts.length - 1];
-    if (SHORT_NAME_SUFFIX.has(last)) {
-      return { displayName: parts[0], eraTag };
-    }
-    if (parts.length >= 3 && SURNAME_PARTICLES.has(parts[parts.length - 2])) {
-      const pair = `${parts[parts.length - 2]} ${last}`;
-      if (pair.length <= 8) {
-        return { displayName: pair, eraTag };
-      }
-    }
-    if (last.length >= 2 && last.length <= 8) {
-      return { displayName: last, eraTag };
-    }
-  }
-
-  return { displayName: baseName || trimmed, eraTag };
-}
-
-function normalizePitchCoord(x: number, y: number): { x: number; y: number } {
-  const clampedX = Math.max(12, Math.min(88, x));
-  const clampedY = Math.max(14, Math.min(90, y));
-  return {
-    x: 13.5 + ((clampedX - 12) / 76) * 73,
-    y: 12.5 + ((clampedY - 14) / 76) * 75,
-  };
+  return { displayName: playerFamilyName(baseName || trimmed), eraTag };
 }
 
 export function DynastyPlayerBreakdownCard({
@@ -125,8 +102,8 @@ export function DynastyPlayerBreakdownCard({
   const statusMeta = getDynastyStatusBadge(record.statusAtEnd);
   const seasonText =
     record.seasonsPresent.length > 0
-      ? record.seasonsPresent.map((s) => `S${s}`).join(' · ')
-      : `S${record.joinedSeason}`;
+      ? `시즌 ${record.seasonsPresent.join(', ')}`
+      : `시즌 ${record.joinedSeason}`;
 
   return (
     <div className="rounded-lg border border-amber-400/35 bg-canvas p-3.5 space-y-3 break-keep">
@@ -154,7 +131,7 @@ export function DynastyPlayerBreakdownCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
-            <span>재적 {seasonText}</span>
+            <span>{seasonText}</span>
             <span>·</span>
             <span>{record.positions.join(' / ')}</span>
             {record.ageAtStart > 0 && (
@@ -171,7 +148,7 @@ export function DynastyPlayerBreakdownCard({
         </div>
 
         <div className="flex flex-col items-end shrink-0 tabular-nums">
-          <span className="text-[10px] font-bold text-amber-300/80">3년 평균 평점</span>
+          <span className="text-[10px] font-bold text-amber-300/80">평균 평점</span>
           <span className="font-display text-xl font-black text-amber-300 leading-none">
             ★ {formatDecimal2(record.avgRating)}
           </span>
@@ -206,7 +183,7 @@ export function DynastyPlayerBreakdownCard({
         )}
         {growthBadge && (
           <span className="rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-extrabold text-amber-200 whitespace-nowrap">
-            {growthBadge}
+            {getDynastyGrowthLabel(growthBadge)}
           </span>
         )}
         {record.isHomegrownYouth && !growthBadge && (
@@ -223,7 +200,7 @@ export function DynastyPlayerBreakdownCard({
 
       {headlineReason && (
         <p className="border-l-2 border-amber-400/60 pl-2.5 text-xs font-semibold text-amber-100">
-          {headlineReason}
+          {formatDynastyStreakText(headlineReason)}
         </p>
       )}
 
@@ -243,14 +220,14 @@ export function DynastyPlayerBreakdownCard({
               {cell.value}
             </div>
             {cell.sub && (
-              <div className="text-[9px] text-slate-500">{cell.sub}</div>
+              <div className="text-[10px] text-slate-500">{cell.sub}</div>
             )}
           </div>
         ))}
       </div>
 
       {/* Season-by-Season S1 / S2 / S3 Trajectory */}
-      <div className="overflow-x-auto rounded-md border border-line bg-panel">
+      <SwipeTable className="rounded-md border border-line bg-canvas">
         <table className="w-full text-left text-[11px] tabular-nums">
           <thead>
             <tr className="border-b border-line text-[10px] text-slate-400">
@@ -271,7 +248,7 @@ export function DynastyPlayerBreakdownCard({
                   <tr key={sNum} className="text-slate-500">
                     <td className="px-2.5 py-1.5 font-bold">시즌 {sNum}</td>
                     <td colSpan={6} className="px-2.5 py-1.5 text-right text-[10.5px]">
-                      미소속
+                      내 팀 소속 아님
                     </td>
                   </tr>
                 );
@@ -319,7 +296,7 @@ export function DynastyPlayerBreakdownCard({
             })}
           </tbody>
         </table>
-      </div>
+      </SwipeTable>
 
       {record.clutchHighlights && record.clutchHighlights.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -360,10 +337,11 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
   if (bestXI.slots.length === 0) {
     return (
       <div className="empty-state py-8">
-        왕조 베스트 일레븐을 구성할 출전 기록이 아직 충분하지 않습니다.
+        출전 기록이 모자라 베스트 11을 뽑지 못했습니다.
       </div>
     );
   }
+  const cardName = squadCardNames(bestXI.slots.map((s) => s.record.name));
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -372,10 +350,10 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="hud-title hud-title--gold text-xs sm:text-sm">
-              왕조 베스트 XI
+              왕조 베스트 11
             </span>
             <span className="rounded border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-display text-[11px] font-black text-amber-200 tabular-nums whitespace-nowrap">
-              {bestXI.formationId} · {bestXI.formationName}
+              {FORMATIONS[bestXI.formationId]?.name ?? bestXI.formationName}
             </span>
           </div>
           <span className="text-[11px] text-amber-200/80 whitespace-nowrap">
@@ -384,13 +362,12 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
         </div>
 
         {/* Gold-Trimmed Pitch Surface */}
+        <div className="isolate @container w-full">
         <div
-          className="relative aspect-[4/4.7] sm:aspect-[4/4.3] w-full overflow-hidden rounded-lg border-2 border-amber-400/75 shadow-xl"
+          className={`relative aspect-[4/4.7] sm:aspect-[4/4.3] w-full overflow-hidden rounded-lg border border-amber-400/60 ${pitchMinHeightClass(0)}`}
           style={{
             background:
               'repeating-linear-gradient(0deg, #071e15 0px, #071e15 26px, #0a281c 26px, #0a281c 52px)',
-            boxShadow:
-              'inset 0 0 0 2px rgba(251, 191, 36, 0.28), 0 18px 40px -16px rgba(0, 0, 0, 0.8)',
           }}
         >
           {/* Inner Golden Double Frame + Corner Brackets + Pitch Markings */}
@@ -473,14 +450,14 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
           {bestXI.slots.map((slot) => {
             const fSlot = formation.slots[slot.slotIndex];
             if (!fSlot) return null;
-            const coords = normalizePitchCoord(fSlot.x, fSlot.y);
+            const coords = pitchCardPoint(formation.id, slot.slotIndex);
             const isSelected = selectedSlot?.record.playerId === slot.record.playerId;
             const isKeeperOrDef =
               slot.record.position === 'GK' || slot.record.position === 'DF';
             const statLine = isKeeperOrDef
-              ? `${slot.record.apps}G·${slot.record.cleanSheets}CS`
-              : `${slot.record.apps}G·${slot.record.goals}골${slot.record.assists}도`;
-            const { displayName, eraTag } = formatPitchCardName(
+              ? `${slot.record.apps}경기 ${slot.record.cleanSheets}CS`
+              : `${slot.record.goals}골 ${slot.record.assists}도움`;
+            const { eraTag } = formatPitchCardName(
               slot.record.name,
               slot.record.classicEra,
             );
@@ -491,65 +468,51 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                 type="button"
                 onClick={() => setSelectedId(slot.record.playerId)}
                 style={{ left: `${coords.x}%`, top: `${coords.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                title={`${slot.record.name}${eraTag ? ` (${eraTag})` : ''}`}
+                className={`${PITCH_NODE_CLASS} rounded-lg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60`}
                 aria-pressed={isSelected}
               >
                 <div
-                  className={`flex flex-col items-center rounded-md px-1.5 sm:px-2 py-1 min-w-[74px] max-w-[96px] sm:min-w-[90px] sm:max-w-[116px] text-center shadow-lg transition-colors duration-150 ${
+                  className={`${PITCH_CARD_CLASS} ${
                     isSelected
-                      ? 'bg-[#171207] border-2 border-amber-300 ring-2 ring-amber-400/40'
-                      : 'bg-[#0e141a]/95 border border-amber-400/70 hover:border-amber-200'
+                      ? 'bg-raised border border-amber-300 ring-2 ring-amber-400/40'
+                      : 'bg-panel/95 border border-amber-400/50 hover:border-amber-200'
                   }`}
                 >
-                  {/* Top badge row: Rating + Franchise/Growth mini mark */}
-                  <div className="flex w-full items-center justify-between gap-1 leading-none">
-                    <span className="rounded bg-amber-400/20 px-1 py-px text-[8px] sm:text-[9px] font-black text-amber-200 whitespace-nowrap">
-                      {slot.slotLabel}
-                    </span>
-                    <span className="font-display text-[11px] sm:text-xs font-black text-amber-300 tabular-nums whitespace-nowrap">
+                  {/* position, average rating, then franchise and era marks where there is room */}
+                  <PitchCardScore>
+                    <span className="text-[11px] font-black leading-[15px] text-amber-200">{slot.slotLabel}</span>
+                    <span className="font-display text-xs font-black leading-[15px] text-amber-300">
                       ★{formatDecimal2(slot.record.avgRating)}
                     </span>
-                  </div>
-
-                  {/* Player name */}
-                  <div className="mt-0.5 flex w-full items-center justify-center gap-0.5 min-w-0">
                     {slot.score.isStrictFranchise && (
                       <PixelDynastyAwardIcon
                         kind="franchise_shield"
-                        size={10}
+                        size={11}
                         title="프랜차이즈 스타"
                       />
                     )}
-                    <span className="truncate text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-tight">
-                      {displayName}
-                    </span>
                     {eraTag && (
-                      <span className="shrink-0 rounded bg-amber-500/20 px-0.5 text-[7.5px] font-black text-amber-200 leading-tight whitespace-nowrap">
+                      <span className="rounded bg-amber-500/20 px-0.5 text-[10px] font-black leading-[13px] text-amber-200">
                         {eraTag}
                       </span>
                     )}
-                  </div>
-
-                  {/* Key 3-year cumulative stat */}
-                  <div className="mt-0.5 w-full truncate text-[8px] sm:text-[9px] font-semibold text-slate-300 tabular-nums leading-tight">
-                    {statLine}
-                    {slot.score.growthBadge ? ' ✨' : ''}
-                  </div>
+                  </PitchCardScore>
+                  <PitchCardName name={slot.record.name} label={cardName(slot.record.name)} className="font-extrabold text-white" />
+                  <PitchCardExtraLine>
+                    <span className="font-semibold text-slate-300">{statLine}</span>
+                  </PitchCardExtraLine>
                 </div>
               </button>
             );
           })}
         </div>
+        </div>
       </div>
 
       {/* Right / Bottom: Selected Player S1/S2/S3 Breakdown */}
       <div className="lg:col-span-5 space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="hud-title text-xs">선수별 3년 누적 상세</span>
-          <span className="text-[11px] text-slate-400">
-            포메이션·출전·공수 기여 종합 선정
-          </span>
-        </div>
+        <div className="hud-title text-xs">선수 기록</div>
         {selectedSlot && (
           <DynastyPlayerBreakdownCard
             record={selectedSlot.record}

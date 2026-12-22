@@ -110,7 +110,7 @@ export function StoryChecklistTracker() {
             type="button"
             onClick={() => setExpanded(!expanded)}
             aria-expanded={expanded}
-            className="btn-ghost min-h-8 gap-1 px-2 text-[10.5px] text-slate-300 hover:text-white tabular-nums"
+            className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px] text-slate-300 hover:text-white tabular-nums"
           >
             미션 {storyChecklist.starsEarned}/3
             {expanded ? (

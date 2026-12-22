@@ -31,8 +31,10 @@ import {
   tileToPixelCenter,
 } from './clubhouseMapEngine';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
-import { getMoraleTier } from './conditionEngine';
+import { coverUnavailableStarters, getMoraleTier } from './conditionEngine';
+import { resolveMatchKitColors } from './pitchPixelSprites';
 import { josa } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 
 export const MATCHDAY_WALKIN_STORAGE_KEY = 'rtt_matchday_walkin_mode_v1';
 
@@ -464,8 +466,8 @@ export function buildMatchdayRoomMap(
       ty: 3,
       interactTx: 9,
       interactTy: 5,
-      label: '작전 전술 보드',
-      subtitle: '클릭하거나 다가가서 전술실 열기',
+      label: '전술 보드',
+      subtitle: '누르거나 다가가면 전술실이 열립니다',
     },
     {
       id: 'pitch_exit',
@@ -474,8 +476,8 @@ export function buildMatchdayRoomMap(
       ty: 10,
       interactTx: 37,
       interactTy: 10,
-      label: '⚽ 경기장 피치 입장',
-      subtitle: '터널 출구로 걸어가 2D 킥오프 시작',
+      label: '⚽ 그라운드로 나가기',
+      subtitle: '터널 끝까지 걸어가면 킥오프',
     },
   ];
 
@@ -487,8 +489,8 @@ export function buildMatchdayRoomMap(
       ty: 5,
       interactTx: 28,
       interactTy: 7,
-      label: '🏆 결승 챔피언 트로피',
-      subtitle: `${opts.competitionLabel ?? '결승'} 우승 트로피 앞에서 각오 다지기`,
+      label: '🏆 우승 트로피',
+      subtitle: `${opts.competitionLabel ?? '결승'} 우승 트로피 가까이 보기`,
     });
   }
 
@@ -505,10 +507,10 @@ export function buildMatchdayRoomMap(
 
   const stadiumBannerTitle =
     venueTheme === 'neutral_final'
-      ? `${opts.competitionLabel ?? '결승전'} 중립 결승 스타디움`
+      ? `${[opts.competitionLabel, '결승'].filter(Boolean).join(' ')} · 중립 구장`
       : venueTheme === 'away'
-        ? `${opts.opponentClub.name} 원정 스타디움 터널`
-        : `${opts.userClub.name} 홈 스타디움 터널`;
+        ? `${opts.opponentClub.name} 원정 터널`
+        : `${opts.userClub.name} 홈 터널`;
 
   return {
     venueTheme,
@@ -543,28 +545,34 @@ function buildStarterPreMatchQuote(params: {
   const { player, slotIdx, isFinal, isHome, opponentName, spotlight, season } =
     params;
   if (isFinal) {
-    return slotIdx % 2 === 0
-      ? '감독님, 90분 뒤에 저 트로피를 우리 라커룸으로 가져옵시다!'
-      : '결승전 특유의 긴장감이 최고조입니다. 모든 걸 쏟아붓겠습니다.';
+    const finalLines = [
+      '감독님, 끝나고 저 트로피 같이 드시죠.',
+      '결승은 공기가 다르네요. 다 쏟고 나오겠습니다.',
+      '여기까지 왔는데 빈손으로는 못 돌아가죠.',
+      '어젯밤엔 잠이 잘 안 왔습니다. 다들 그랬을 겁니다.',
+    ];
+    return finalLines[slotIdx % finalLines.length];
   }
   if (spotlight?.mvpDuel?.userPlayer.playerId === player.id) {
-    return `오늘 ${opponentName} 에이스와의 정면 승부, 절대 밀리지 않겠습니다.`;
+    return `오늘 ${opponentName} 에이스랑 붙네요. 지고 싶지 않습니다.`;
   }
   if (spotlight && slotIdx === 0) {
-    return `${spotlight.badgeLabel}답게 경기 초반부터 분위기를 쥐겠습니다.`;
+    return '큰 경기네요. 처음 10분부터 집중하겠습니다.';
   }
   const cond = season?.playerConditions?.[player.id];
   if (cond && getMoraleTier(cond.morale) === 'ecstatic') {
-    return '몸 상태가 최상입니다. 오늘 골 찬스 놓치지 않겠습니다!';
+    return player.position === 'FW'
+      ? '요즘 축구가 재밌습니다. 오늘 한 골 넣고 싶네요.'
+      : '요즘 훈련장 나오는 길이 즐겁습니다. 오늘도 제 몫 하겠습니다.';
   }
   if (!isHome && slotIdx === 1) {
-    return `${opponentName} 원정 분위기라도 우리 전술대로 가면 이깁니다.`;
+    return `${opponentName} 원정이라 시끄럽겠지만, 하던 대로 하면 됩니다.`;
   }
   const pool = [
-    '워밍업 완료했습니다. 킥오프 휘슬만 기다리고 있습니다.',
-    '전술 보드 위치 다시 체크했습니다. 호흡 완벽합니다.',
-    '오늘은 반드시 승점 3점을 챙겨서 팬들에게 보답하겠습니다.',
-    '벤치와 선발 모두 하나로 뭉쳤습니다. 가시죠, 감독님!',
+    '몸 다 풀었습니다. 휘슬만 기다리고 있어요.',
+    '전술판에서 제 자리 다시 확인했습니다. 바로 뛰면 됩니다.',
+    '오늘 이기고 팬들한테 인사하러 가시죠.',
+    '벤치까지 목소리가 큽니다. 느낌 좋은데요.',
   ];
   return pool[hashStr(player.id) % pool.length];
 }
@@ -586,21 +594,30 @@ function buildOpponentStarterQuote(params: {
     spotlight,
   } = params;
   if (isSpotlightRival && spotlight?.tag === 'revenge') {
-    return `친정팀 ${josa(userClubName, '을/를')} 상대로 오늘 내 가치를 증명해 보이겠어.`;
+    // a player who picked another club over us never wore our shirt
+    if (spotlight.revengePlayers?.find((r) => r.playerId === player.id)?.reason === 'hijacked') {
+      return `그때 ${userClubName} 제안을 거절했죠. 후회는 없습니다.`;
+    }
+    return `친정팀 ${josa(userClubName, '과/와')} 붙네요. 봐줄 생각은 없습니다.`;
   }
   if (isSpotlightRival && spotlight?.tag === 'mvp_duel') {
-    return '이번 라운드 최고 선수 타이틀은 오늘 피치 위에서 결정될 겁니다.';
+    return '이번 라운드 최고 선수는 오늘 여기서 가려집니다.';
   }
   if (isFinal) {
-    return '우승 트로피 앞까지 와서 물러설 생각은 없습니다.';
+    const finalLines = [
+      '우승컵 앞까지 와서 물러설 생각은 없습니다.',
+      '여기까지 온 건 서로 마찬가지죠. 오늘은 우리가 듭니다.',
+      '결승인데 긴 말이 필요합니까. 그라운드에서 보죠.',
+    ];
+    return finalLines[hashStr(`final:${player.id}`) % finalLines.length];
   }
-  if (isHome) {
-    return `${userClubName} 원정이라도 쉽게 승점을 내줄 생각은 없습니다.`;
+  if (isHome && hashStr(`away:${player.id}`) % 2 === 0) {
+    return `${userClubName} 원정이라고 물러설 생각은 없습니다.`;
   }
   const pool = [
-    '90분 동안 숨 쉴 틈 없는 압박을 보여드리겠습니다.',
-    '지난 경기 비디오 분석은 끝났습니다. 준비는 충분합니다.',
-    '피치 위에서 실력으로 겨뤄보죠.',
+    '90분 내내 따라붙겠습니다. 편하게는 못 뛰실 겁니다.',
+    '그쪽 경기 영상은 다 봤습니다. 준비는 끝났어요.',
+    '말보다 경기로 얘기하시죠.',
   ];
   return pool[hashStr(`opp:${player.id}`) % pool.length];
 }
@@ -635,9 +652,28 @@ export function createMatchdayRoomWorld(params: {
 
   const npcs: MatchdayNpcEntity[] = [];
 
+  // The kits both sides walk out in: the visitors change when the colours clash, as on the pitch
+  const hosts = isHome ? state.userClub : opponentClub;
+  const visitors = isHome ? opponentClub : state.userClub;
+  const matchKits = resolveMatchKitColors(
+    hosts.primaryColor,
+    hosts.secondaryColor,
+    visitors.primaryColor,
+    visitors.secondaryColor,
+  );
+  const userKit = isHome ? matchKits.home : matchKits.away;
+  const opponentKit = isHome ? matchKits.away : matchKits.home;
+
   // 1) Left Locker Room: 6~8 real user starters in matchday kit (outside main ty=9..11 walkway)
-  const userStarters = state.starters
-    .filter((p): p is Player => Boolean(p))
+  // the eleven who kick off: a man who is out sits this one at home, his cover changes here instead
+  const userStarters = coverUnavailableStarters({
+    starters: state.starters,
+    bench: state.bench,
+    conditionMap: state.season?.playerConditions,
+    formation: state.formation,
+    managerTraitId: state.manager?.traitId ?? null,
+  })
+    .starters.filter((p): p is Player => Boolean(p))
     .slice(0, 8);
   const starterSlots: ReadonlyArray<{
     tx: number;
@@ -664,8 +700,9 @@ export function createMatchdayRoomWorld(params: {
       name: p.name,
       positionLabel: p.position,
       player: p,
-      clubPrimary: state.userClub.primaryColor,
-      clubSecondary: state.userClub.secondaryColor,
+      clubPrimary: userKit.primary,
+      clubSecondary: userKit.secondary,
+      clubShorts: userKit.shorts,
       zone: 'locker_room',
       x: center.x,
       y: center.y,
@@ -693,7 +730,7 @@ export function createMatchdayRoomWorld(params: {
   npcs.push({
     id: `md_opp_coach_${opponentClub.id}`,
     role: 'opponent_manager',
-    name: `${oppManager.name} 감독`,
+    name: formatManagerTitle(oppManager.name),
     positionLabel: `${opponentClub.shortName} 감독`,
     player: null,
     coachProfile: oppManager,
@@ -709,10 +746,10 @@ export function createMatchdayRoomWorld(params: {
     isSpotlightRival: Boolean(spotlight),
     isMvpDuelTarget: false,
     quote: isFinal
-      ? `결승 무대에서 다시 만났군요. 멋진 승부를 기대하겠습니다.`
+      ? '결승에서 뵙네요. 좋은 경기 합시다.'
       : isHome
-        ? `홈 어드밴티지가 있겠지만 ${opponentClub.shortName}의 흐름은 꺾이지 않을 겁니다.`
-        : `우리 안방에 온 걸 환영합니다. ${opponentClub.shortName} 팬들 앞에서 쉽게 물러서지 않죠.`,
+        ? `원정이지만 ${opponentClub.shortName} 축구 그대로 하겠습니다.`
+        : '우리 홈에 잘 오셨습니다. 그래도 그냥 보내 드릴 생각은 없습니다.',
   });
 
   const spotlightRivalId =
@@ -754,8 +791,9 @@ export function createMatchdayRoomWorld(params: {
       name: p.name,
       positionLabel: `${opponentClub.shortName} ${p.position}`,
       player: p,
-      clubPrimary: opponentClub.primaryColor,
-      clubSecondary: opponentClub.secondaryColor,
+      clubPrimary: opponentKit.primary,
+      clubSecondary: opponentKit.secondary,
+      clubShorts: opponentKit.shorts,
       zone: 'stadium_tunnel',
       x: center.x,
       y: center.y,

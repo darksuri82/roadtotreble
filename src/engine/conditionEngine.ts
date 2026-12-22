@@ -28,26 +28,26 @@ interface InjurySpec {
 
 const MINOR_INJURIES: InjurySpec[] = [
   { name: '가벼운 발목 염좌', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
-  { name: '경미한 햄스트링 뻐근함', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
+  { name: '햄스트링 뻐근함', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
   { name: '종아리 타박상', minMatches: 1, maxMatches: 2, playThroughPenalty: -2 },
-  { name: '사타구니 경미한 긴장', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
+  { name: '가벼운 사타구니 통증', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
   { name: '허벅지 타박상', minMatches: 1, maxMatches: 2, playThroughPenalty: -2 },
-  { name: '무릎 경미한 통증', minMatches: 2, maxMatches: 3, playThroughPenalty: -4 },
+  { name: '가벼운 무릎 통증', minMatches: 2, maxMatches: 3, playThroughPenalty: -4 },
 ];
 
 const MODERATE_INJURIES: InjurySpec[] = [
   { name: '햄스트링 2도 파열', minMatches: 5, maxMatches: 8 },
   { name: '내측 측부 인대(MCL) 손상', minMatches: 5, maxMatches: 8 },
   { name: '발목 인대 부분 파열', minMatches: 4, maxMatches: 7 },
-  { name: '대퇴사두근 근육 파열', minMatches: 4, maxMatches: 7 },
+  { name: '대퇴사두근 파열', minMatches: 4, maxMatches: 7 },
   { name: '종아리 근육 2도 파열', minMatches: 4, maxMatches: 6 },
-  { name: '어깨 탈구 회복', minMatches: 4, maxMatches: 6 },
+  { name: '어깨 탈구', minMatches: 4, maxMatches: 6 },
 ];
 
 const SEVERE_INJURIES: InjurySpec[] = [
   { name: '전방십자인대(ACL) 파열', minMatches: 22, maxMatches: 28 },
   { name: '아킬레스건 파열', minMatches: 20, maxMatches: 26 },
-  { name: '햄스트링 3도 완전 파열', minMatches: 18, maxMatches: 24 },
+  { name: '햄스트링 완전 파열', minMatches: 18, maxMatches: 24 },
   { name: '중족골 골절', minMatches: 18, maxMatches: 23 },
 ];
 
@@ -81,6 +81,23 @@ export function createDefaultManagerEventsState(): ManagerEventsState {
     recentCleanSheetStreak: 0,
     recentUnbeatenStreak: 0,
   };
+}
+
+/** How many past events are remembered: old enough ones may come back. */
+const SEEN_EVENTS_LIMIT = 80;
+
+export function mergeSeenEventIds(
+  before: readonly string[] | undefined,
+  now: readonly string[] | undefined,
+): string[] {
+  const latest = new Set(now ?? []);
+  return [...(before ?? []).filter((id) => !latest.has(id)), ...latest].slice(-SEEN_EVENTS_LIMIT);
+}
+
+/** A new season starts with an empty slate, but remembers what was asked before so the unseen comes first. */
+export function carryManagerEventsToNewSeason(previous: ManagerEventsState | undefined): ManagerEventsState {
+  const seenBeforeIds = mergeSeenEventIds(previous?.seenBeforeIds, previous?.usedEventIds);
+  return { ...createDefaultManagerEventsState(), ...(seenBeforeIds.length > 0 ? { seenBeforeIds } : {}) };
 }
 
 export function getPlayerCondition(
@@ -134,15 +151,15 @@ export function getInjuryOvrPenalty(condition: PlayerConditionState | undefined 
 
 export function getInjuryTooltip(injury: PlayerInjury): string {
   if (injury.matchesRemaining > 0) {
-    const base = `${SEVERITY_LABELS[injury.severity]}: ${injury.name} (잔여 ${injury.matchesRemaining}경기)`;
+    const base = `${SEVERITY_LABELS[injury.severity]}: ${injury.name} (${injury.matchesRemaining}경기 남음)`;
     if (injury.canPlayThrough) {
-      return `${base} · 출전 강행 가능 (OVR ${injury.playThroughPenalty}, 재부상 위험 증가)`;
+      return `${base} · 뛸 수는 있음 (OVR ${injury.playThroughPenalty}, 부상 악화 위험 4%)`;
     }
-    return `${base} · 출전 불가`;
+    return `${base} · 뛸 수 없음`;
   }
   if (injury.recoveryMatchesRemaining > 0) {
     const pen = -Math.min(3, injury.recoveryMatchesRemaining);
-    return `부상 복귀 회복기 (${injury.name}) · 잔여 ${injury.recoveryMatchesRemaining}경기 (OVR ${pen})`;
+    return `${injury.name}에서 복귀, 감각 회복 중 · ${injury.recoveryMatchesRemaining}경기 남음 (OVR ${pen})`;
   }
   return '';
 }
@@ -322,11 +339,16 @@ export function getTeamMoraleBonus(teamMorale: number): number {
 
 export function getMoraleLabel(morale: number): string {
   const tier = getMoraleTier(morale);
-  if (tier === 'ecstatic') return '최상 (각성)';
+  if (tier === 'ecstatic') return '최고조';
   if (tier === 'high') return '상승';
   if (tier === 'low') return '저조';
-  if (tier === 'frozen') return '최악 (빙결)';
+  if (tier === 'frozen') return '바닥';
   return '보통';
+}
+
+/** "저조 -4": the word and the number (-5 to +5) together, so one screen can be read against another. */
+export function formatMoraleLabel(morale: number): string {
+  return `${getMoraleLabel(morale)} ${morale > 0 ? '+' : ''}${morale}`;
 }
 
 export function getPositionGroup(position: Position): PositionGroupId {
@@ -375,6 +397,8 @@ export interface FullPlayerOvrBreakdown {
   moraleBonus: number;
   injuryPenalty: number;
   fatiguePenalty: number;
+  /** -1 while a new signing settles in, else 0 */
+  adaptationPenalty: number;
   isUnavailableInjured: boolean;
   finalEffectiveOvr: number;
   summaryLine: string;
@@ -392,6 +416,8 @@ export function computeFullPlayerOvrBreakdown(params: {
   synergyBonus?: number;
   playerSynergyBonus?: number;
   managerBonus?: number;
+  /** -1 while a new signing settles in (`slotSynergies[i].adaptationPenalty`) */
+  adaptationPenalty?: number;
   condition?: PlayerConditionState | null;
 }): FullPlayerOvrBreakdown {
   const {
@@ -400,6 +426,7 @@ export function computeFullPlayerOvrBreakdown(params: {
     synergyBonus = 0,
     playerSynergyBonus,
     managerBonus,
+    adaptationPenalty = 0,
     condition = null,
   } = params;
   const hasSplitSynergy =
@@ -417,6 +444,7 @@ export function computeFullPlayerOvrBreakdown(params: {
         baseOvr +
           positionPenalty +
           effectiveSynergySum +
+          adaptationPenalty +
           condBr.moraleBonus +
           condBr.injuryPenalty +
           condBr.fatiguePenalty,
@@ -435,7 +463,8 @@ export function computeFullPlayerOvrBreakdown(params: {
     ? `출전불가(${condBr.injuryPenalty})`
     : `${condBr.injuryPenalty}`;
   const fatigueStr = condBr.fatiguePenalty < 0 ? ` / 피로 ${condBr.fatiguePenalty}` : '';
-  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
+  const adaptStr = adaptationPenalty < 0 ? ` / 팀 적응 ${adaptationPenalty}` : '';
+  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr}${adaptStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
 
   return {
     baseOvr,
@@ -446,6 +475,7 @@ export function computeFullPlayerOvrBreakdown(params: {
     moraleBonus: condBr.moraleBonus,
     injuryPenalty: condBr.injuryPenalty,
     fatiguePenalty: condBr.fatiguePenalty,
+    adaptationPenalty,
     isUnavailableInjured,
     finalEffectiveOvr,
     summaryLine,
@@ -1039,11 +1069,11 @@ export function recommendBenchReplacements(params: {
     const fitLabel = isGkMismatch
       ? 'GK 불일치'
       : posFit.fit === 'main'
-        ? '주포지션 최적'
+        ? '주포지션'
         : posFit.fit === 'secondary'
-          ? '부포지션 가능'
+          ? '부포지션'
           : posFit.fit === 'out_of_pos'
-            ? '유사 라인 대체'
+            ? '비슷한 자리'
             : '포지션 불일치';
 
     results.push({
@@ -1063,6 +1093,56 @@ export function recommendBenchReplacements(params: {
     if (a.isGkMismatch !== b.isGkMismatch) return a.isGkMismatch ? 1 : -1;
     return b.effectiveScore - a.effectiveScore;
   });
+}
+
+/** One starter who is out of a match and the man who starts in his place (null: nobody can, he plays hurt). */
+export interface InjuryCover {
+  slotIndex: number;
+  outPlayer: Player;
+  inPlayer: Player | null;
+}
+
+/**
+ * v12.91 the eleven who really start a match. A man who is out gives his place to the bench man the injury
+ * window recommends for that slot, for this match only: the manager's own eleven is not rewritten, so he
+ * starts again by himself once he is fit. A keeper only covers for a keeper. With nobody left who can play
+ * there the hurt man plays (with his penalty), so a match is never blocked. Same arrays when nobody is out.
+ */
+export function coverUnavailableStarters(params: {
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  conditionMap: PlayerConditionMap | undefined | null;
+  formation: FormationId;
+  managerTraitId?: ManagerTraitId | null;
+}): { starters: (Player | null)[]; bench: (Player | null)[]; covers: InjuryCover[] } {
+  const { conditionMap, formation, managerTraitId = null } = params;
+  const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
+  let { starters, bench } = params;
+  const covers: InjuryCover[] = [];
+  params.starters.forEach((starter, slotIndex) => {
+    if (!starter || !isPlayerUnavailable(conditionMap?.[starter.id])) return;
+    const slot = slots[slotIndex];
+    const best = recommendBenchReplacements({
+      injuredSlotPosition: slot?.position ?? starter.position,
+      injuredSlotSubPosition: slot?.subPosition,
+      bench,
+      conditionMap,
+      managerTraitId,
+    }).find((rec) => !rec.isGkMismatch);
+    covers.push({ slotIndex, outPlayer: starter, inPlayer: best?.player ?? null });
+    if (!best) return;
+    starters = starters.map((p, i) => (i === slotIndex ? best.player : p));
+    bench = bench.map((p, i) => (i === best.benchIndex ? starter : p));
+  });
+  return { starters, bench, covers };
+}
+
+/** The bench men who can be sent on in a match (the ones who are out stay in the stands). */
+export function listMatchFitPlayers(
+  players: readonly (Player | null)[],
+  conditionMap: PlayerConditionMap | undefined | null,
+): Player[] {
+  return players.filter((p): p is Player => p !== null && !isPlayerUnavailable(conditionMap?.[p.id]));
 }
 
 /**

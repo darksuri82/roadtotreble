@@ -28,6 +28,7 @@ import {
   FOCUSED_DEV_BALANCED_PAIR_TIER_MULT,
   FOCUSED_DEV_FULL_RESONANCE_TIER_MULT,
   HOMEGROWN_FOCUSED_DEV_ACCEL_MULT,
+  HOMEGROWN_FOCUSED_DEV_ACCEL_PCT,
 } from '../engine/awakeningEngine';
 import {
   appendPlayerGrowthLog,
@@ -438,7 +439,7 @@ describe('v12.43.0 growth log: accumulation, merge and legacy backfill', () => {
         onInspectPlayer: () => undefined,
       }),
     );
-    for (const text of ['전체', '능력치 성장', '스타일 해금', '포텐 각성', '누적 스탯 성장', '해금 스타일', '성장 선수']) {
+    for (const text of ['전체', '능력치 성장', '스타일 해금', '각성', '쌓인 능력치 성장', '해금 스타일', '성장 선수']) {
       expect(html).toContain(text);
     }
     expect(html).toContain('후방조율');
@@ -521,8 +522,8 @@ describe('v12.43.0 match preview: opposing player roles', () => {
     const html = renderToStaticMarkup(
       createElement(OpponentRoleScoutPanel, { report, locked: false, onCounterSetup: () => undefined }),
     );
-    expect(html).toContain('상대 감독 숙련도');
-    expect(html).toContain('미대응 주의');
+    expect(html).toContain('상대 감독 역할 호흡');
+    expect(html).toContain('대응 필요');
     expect(html).toContain('상대 10번');
     expect(html).toContain('추천: '); // v12.88 "추천: <player> · <role>" (was 추천 카운터: …)
     expect(html).toContain('카운터 설정');
@@ -830,8 +831,9 @@ describe('v12.43.0 release and UI guardrails', () => {
     expect(whatsNewSrc).not.toContain("'v12400'");
     expect(whatsNewSrc).not.toContain("'v12390'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    // homegrown youth keeps "+30%" everywhere it is shown
-    expect(tutorialSrc).toContain('+30%');
+    // homegrown youth keeps "+30%" everywhere it is shown (read off the engine's own number)
+    expect(HOMEGROWN_FOCUSED_DEV_ACCEL_PCT).toBe(30);
+    expect(tutorialSrc).toContain('+{HOMEGROWN_FOCUSED_DEV_ACCEL_PCT}%');
     expect(tutorialSrc).not.toContain('+22%');
   });
 });

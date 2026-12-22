@@ -10,12 +10,12 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { BENCH_SLOTS, FORMATION_LIST, FORMATIONS } from '../../data/formations';
+import { BENCH_SLOTS, FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import {
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
-import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
+import { calculateChemistry } from '../../engine/chemistryEngine';
 import {
   DEFAULT_ROULETTE_LEGEND_RATE,
   spinClubRoulette,
@@ -30,6 +30,7 @@ import {
   loadLocalMpDraft,
   saveLocalMpDraft,
 } from '../../services/multiplayerService';
+import { describeServiceError } from '../../services/serviceErrorText';
 import type {
   DraftState,
   FormationId,
@@ -42,6 +43,8 @@ import type {
   MpRoomSnapshot,
 } from '../../types/multiplayer';
 import type { Player, SubPosition } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { starterAverageOvr } from '../../utils/teamOvr';
 import { ManagerFitBadge } from '../common/ManagerFitBadge';
 import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { PitchBoard } from '../common/PitchBoard';
@@ -264,19 +267,6 @@ export function MultiplayerBlindDraft({
     return displayChemistry.total - baseChemistry.total;
   }, [previewCandidate, draft, displayChemistry.total, baseChemistry.total]);
 
-  const ratings = useMemo(
-    () =>
-      calculateTeamRatings(
-        formation,
-        previewStarters.filter((p): p is Player => p !== null),
-        displayChemistry.total,
-        managerTraitId,
-        displayChemistry.slotSynergies,
-        defaultTactic,
-      ),
-    [formation, previewStarters, displayChemistry, managerTraitId, defaultTactic],
-  );
-
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const finalizeAndUploadLineup = useCallback(
@@ -300,9 +290,7 @@ export function MultiplayerBlindDraft({
         });
       } catch (err) {
         setSubmitError(
-          err instanceof Error
-            ? err.message
-            : '스쿼드 제출 중 네트워크 오류가 발생했습니다. 다시 시도해 주세요.',
+          describeServiceError(err, '스쿼드를 보내지 못했습니다. 다시 제출해 주세요.'),
         );
       } finally {
         setSubmitting(false);
@@ -538,7 +526,7 @@ export function MultiplayerBlindDraft({
       <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="hud-title text-xs whitespace-nowrap">
-            비공개 블라인드 드래프트
+            블라인드 드래프트
           </span>
           <span className="font-mono text-[11px] font-bold text-slate-500 tabular-nums">
             #{room.code}
@@ -557,11 +545,11 @@ export function MultiplayerBlindDraft({
               <WifiOff className="w-3 h-3 text-amber-400" />
             )}
             <span className="font-bold text-slate-300 truncate max-w-[90px]">
-              {opponent?.nickname ?? '상대'}
+              {opponent?.nickname ?? '상대 나감'}
             </span>
-            {oppDone ? (
+            {!opponent ? null : oppDone ? (
               <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
-                완료 ✓
+                완료
               </span>
             ) : (
               <span className="font-mono font-bold text-sky-300 tabular-nums">
@@ -587,6 +575,12 @@ export function MultiplayerBlindDraft({
         </div>
       </div>
 
+      {!opponent && (
+        <div className="rounded-md border border-amber-400/40 bg-amber-500/[0.07] px-3.5 py-2 text-xs font-bold text-amber-200 break-keep">
+          상대 감독이 방을 나갔습니다. 나가기를 누르고 새 방을 만들어 주세요.
+        </div>
+      )}
+
       {/* ================================================================= */}
       {/* SUB-STEP A: Private Manager Trait + Initial Formation Selection   */}
       {/* ================================================================= */}
@@ -595,13 +589,13 @@ export function MultiplayerBlindDraft({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="hud-title text-base">
-                비공개 감독 능력 · 포메이션 선택
+                감독 특성 · 포메이션
               </h2>
             </div>
             <button
               type="button"
               onClick={handleRandomTrait}
-              className="btn-ghost h-8 px-3 text-xs"
+              className="btn-ghost min-h-9 px-3 text-xs"
             >
               <Dices className="w-3.5 h-3.5 text-amber-400" />
               랜덤 추천
@@ -634,15 +628,15 @@ export function MultiplayerBlindDraft({
                   </div>
                   <div>
                     <span
-                      className={`inline-block max-w-full truncate rounded border px-1.5 py-px align-top text-[9px] font-bold tabular-nums whitespace-nowrap ${
+                      className={`inline-block max-w-full truncate rounded border px-1.5 py-px align-top text-[10px] font-bold tabular-nums whitespace-nowrap ${
                         trait.philosophyTarget > 0
                           ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
                           : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
                       }`}
                     >
                       {trait.philosophyTarget > 0
-                        ? `궁합 1~${trait.philosophyTarget}명 비례`
-                        : '팀 효과 인원 무관'}
+                        ? `궁합 ${trait.philosophyTarget}명까지 효과 증가`
+                        : '인원 무관'}
                     </span>
                   </div>
                 </button>
@@ -653,14 +647,14 @@ export function MultiplayerBlindDraft({
           {/* Initial Formation & Tactic */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-3 border-t border-line">
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold text-slate-400">초기 포메이션</div>
+              <div className="text-[11px] font-bold text-slate-400">포메이션</div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                 {FORMATION_LIST.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     onClick={() => handleChangeFormation(f.id)}
-                    className={`h-8 min-w-0 rounded-md border px-1 font-mono text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer truncate ${
+                    className={`h-9 min-w-0 rounded-md border px-1 font-mono text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer truncate ${
                       formation === f.id
                         ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
                         : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
@@ -684,7 +678,7 @@ export function MultiplayerBlindDraft({
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`h-8 min-w-0 rounded-md border px-1 text-[11px] font-bold transition-colors duration-150 cursor-pointer truncate ${
+                    className={`h-9 min-w-0 rounded-md border px-1 text-[11px] font-bold transition-colors duration-150 cursor-pointer truncate ${
                       defaultTactic === t.id
                         ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
                         : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
@@ -730,19 +724,27 @@ export function MultiplayerBlindDraft({
                 <div className="space-y-1">
                   <h3 className="text-base font-extrabold text-white break-keep">
                     {submitting
-                      ? '스쿼드 제출 중...'
-                      : '내 드래프트 완료! 상대 완료 대기 중'}
+                      ? '스쿼드를 제출하는 중'
+                      : submitError
+                        ? '스쿼드가 아직 제출되지 않았습니다'
+                        : opponent
+                          ? '드래프트 완료 · 상대를 기다리는 중'
+                          : '드래프트 완료'}
                   </h3>
-                  <div className="text-xs font-semibold text-sky-300 tabular-nums">
-                    {opponent?.nickname ?? '상대'} 진행률: {oppProgress}/16
+                  {opponent && (
+                    <div className="text-xs font-semibold text-sky-300 tabular-nums">
+                      {opponent.nickname} {oppProgress}/16{opponentOnline ? '' : ' · 연결 끊김'}
+                    </div>
+                  )}
+                </div>
+                {opponent && (
+                  <div className="mx-auto max-w-xs h-1.5 rounded-full bg-hover overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-sky-400 transition-[width] duration-300"
+                      style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
+                    />
                   </div>
-                </div>
-                <div className="mx-auto max-w-xs h-1.5 rounded-full bg-hover overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-sky-400 transition-[width] duration-300"
-                    style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
-                  />
-                </div>
+                )}
                 {submitError && (
                   <div className="mx-auto max-w-sm rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-xs text-rose-200 break-keep">
                     {submitError}
@@ -761,8 +763,8 @@ export function MultiplayerBlindDraft({
                 )}
                 <div className="flex items-center justify-center gap-2 border-t border-line pt-3 text-[11px] text-slate-500 tabular-nums">
                   <span>
-                    {MANAGER_TRAITS[managerTraitId]?.name} · {formation} · OVR{' '}
-                    {Math.round(ratings.ovr || 0)}
+                    {MANAGER_TRAITS[managerTraitId]?.name} · {formatFormationShort(formation)} · 선발 OVR{' '}
+                    {formatDecimal1(starterAverageOvr(previewStarters))}
                   </span>
                 </div>
               </div>
@@ -794,7 +796,7 @@ export function MultiplayerBlindDraft({
                     confirmLabel={
                       <>
                         <FastForward className="w-3 h-3" />
-                        남은 {16 - myFilledCount}픽 자동 채우기
+                        남은 {16 - myFilledCount}명 자동으로 채우기
                       </>
                     }
                     armedClassName="border-emerald-400/60 bg-emerald-500/10 text-emerald-200"
@@ -831,15 +833,15 @@ export function MultiplayerBlindDraft({
               headerRight={
                 <div className="flex items-center gap-1.5">
                   <span className="hud-chip shrink-0 tabular-nums">
-                    OVR {Math.round(ratings.ovr || 0)}
+                    선발 OVR {formatDecimal1(starterAverageOvr(previewStarters))}
                   </span>
                   {!isCompleted && selectedSlot && (
                     <button
                       type="button"
                       onClick={() => setSelectedSlot(null)}
-                      className="min-h-8 px-1 text-[11px] font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
+                      className="min-h-9 px-1 text-[11px] font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
                     >
-                      스왑 취소
+                      선택 취소
                     </button>
                   )}
                   {!isCompleted && (
@@ -850,12 +852,12 @@ export function MultiplayerBlindDraft({
                       onClick={handleQuickLineup}
                       title={
                         draft.hasSpun
-                          ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
+                          ? '이번 룰렛에서 선수를 고른 뒤에 쓸 수 있습니다'
                           : myFilledCount < 2
-                            ? '2명 이상 영입 후 사용할 수 있습니다'
-                            : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
+                            ? '선수가 2명 이상이면 쓸 수 있습니다'
+                            : '지금 뽑은 선수로 가장 강한 선발을 짭니다'
                       }
-                      className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
                         draft.hasSpun || myFilledCount < 2
                           ? 'border-line text-slate-600 cursor-not-allowed'
                           : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer'

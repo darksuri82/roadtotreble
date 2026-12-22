@@ -88,7 +88,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
       <button
         type="button"
         onClick={onLeaveRoom}
-        className="min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+        className="min-h-9 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
       >
         <LogOut className="w-3 h-3" />
         나가기
@@ -130,7 +130,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
       <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="hud-title hud-title--gold text-base">
-            감독 능력 · 포메이션
+            감독 특성 · 포메이션
           </h2>
           <button
             type="button"
@@ -140,7 +140,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 MANAGER_TRAIT_LIST[pickUiRandomIndex(MANAGER_TRAIT_LIST.length)];
               if (picked) setTraitId(picked.id);
             }}
-            className="min-h-8 btn-ghost px-3 py-1.5 text-xs"
+            className="min-h-9 btn-ghost px-3 py-1.5 text-xs"
           >
             <Dices className="w-3.5 h-3.5 text-amber-400" />
             랜덤 추천
@@ -171,13 +171,13 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 </div>
                 <div>
                   <span
-                    className={`inline-block rounded border px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
+                    className={`inline-block max-w-full truncate rounded border px-1.5 py-px align-top text-[10px] font-bold tabular-nums whitespace-nowrap ${
                       trait.philosophyTarget > 0 ? 'border-amber-400/30 bg-amber-500/10 text-amber-200' : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
                     }`}
                   >
                     {trait.philosophyTarget > 0
-                      ? `궁합 1~${trait.philosophyTarget}명 비례`
-                      : '팀 효과 인원 무관'}
+                      ? `궁합 ${trait.philosophyTarget}명까지 효과 증가`
+                      : '인원 무관'}
                   </span>
                 </div>
               </button>
@@ -195,7 +195,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setFormationDraft(f.id)}
-                  className={`min-h-8 min-w-0 rounded-lg border py-1.5 px-1 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-h-9 min-w-0 rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     formationDraft === f.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                       : 'border-line bg-raised text-slate-400 hover:text-slate-200'
@@ -219,7 +219,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setTacticDraft(t.id)}
-                  className={`min-h-8 min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-h-9 min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     tacticDraft === t.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                       : 'border-line bg-raised text-slate-400 hover:text-slate-200'
@@ -245,7 +245,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
               </button>
               <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-500/10 px-5 py-2.5 text-sm font-bold text-sky-200">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                다른 감독 대기 중
+                다른 감독을 기다리는 중
               </div>
             </div>
           ) : (

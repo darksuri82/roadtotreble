@@ -39,8 +39,9 @@ import { TACTIC_ZONE_MODS } from '../../engine/unifiedTacticsEngine';
 import { useDirectionalTab } from '../../hooks/useDirectionalTab';
 import type { ManagerTraitId, StaffCoachId } from '../../types/game';
 import type { TacticId } from '../../types/league';
-import { PLAYER_ROLE_DEFINITIONS, type PlayerRoleId } from '../../types/tactics';
+import { MAX_INDIVIDUAL_ROLES, PLAYER_ROLE_DEFINITIONS, type PlayerRoleId } from '../../types/tactics';
 import { SegmentedTabs } from '../common/SegmentedTabs';
+import { roleTradeoffLine } from './playerRoleGuideData';
 import { RefTagChips } from './RefTagChips';
 import { beatenBy, beatsOf, TACTIC_CLASH_REASON, TacticCycleDiagram } from './TacticCycleDiagram';
 import {
@@ -90,11 +91,11 @@ function managerIdentity(p: ManagerCommandProfile): { headline: string; sub: str
   const top = [...values].sort((x, y) => y.v - x.v)[0];
   const spread = Math.max(...values.map((x) => x.v)) - Math.min(...values.map((x) => x.v));
   if (top.v <= MANAGER_COMMAND_BASE + 2 && spread <= 4) {
-    return { headline: '아직 색깔이 없는 감독', sub: '특성과 수석코치가 장점을 만들어 줍니다' };
+    return { headline: '아직 색깔이 없는 감독', sub: '특성과 수석코치를 고르면 장점이 생깁니다' };
   }
-  if (top.a === 'tactical') return { headline: '흐름을 읽고 지시로 판을 바꾸는 감독', sub: '경기 중 지시를 바꿀수록 빛납니다' };
-  if (top.a === 'motivation') return { headline: '라커룸을 움직이는 감독', sub: '격려 한마디와 실점 뒤 반등이 무기입니다' };
-  return { headline: '벼랑 끝 승부수에 강한 감독', sub: '잠그기 · 총공세가 남들보다 잘 먹힙니다' };
+  if (top.a === 'tactical') return { headline: '경기 중에 판을 바꾸는 감독', sub: '집중 지시가 더 잘 먹힙니다' };
+  if (top.a === 'motivation') return { headline: '라커룸을 움직이는 감독', sub: '격려가 잘 먹히고 실점 뒤에도 금방 추스릅니다' };
+  return { headline: '막판 승부수에 강한 감독', sub: '잠그기와 총공세가 더 잘 먹힙니다' };
 }
 
 function axisEffectTags(axis: ManagerCommandAxisId, p: ManagerCommandProfile): RefTag[] {
@@ -215,22 +216,22 @@ function TacticDetail({ id, mine }: { id: TacticId; mine: TacticId }) {
   return (
     <div key={id} className="tab-in-fade space-y-2 rounded-md border border-line bg-canvas p-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="text-[13px] font-extrabold text-slate-100">{t.name}</span>
+        <span className="text-[13px] font-extrabold text-slate-100">{t.shortName}</span>
         {id === mine && (
-          <span className="rounded border border-emerald-400/40 bg-emerald-500/10 px-1 text-[9.5px] font-bold text-emerald-200">내 전술</span>
+          <span className="rounded border border-emerald-400/40 bg-emerald-500/10 px-1 text-[10px] font-bold text-emerald-200">내 전술</span>
         )}
       </div>
       <p className="text-[11px] text-slate-400 break-keep">{t.description}</p>
       <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-        <div className="rounded border border-emerald-400/25 bg-emerald-500/[0.06] px-2 py-1.5">
+        <div className="rounded bg-emerald-500/[0.08] px-2 py-1.5">
           <div className="text-[10px] font-bold text-emerald-300">▲ 유리한 상대</div>
           <div className="font-extrabold text-slate-100">{win ? TACTICS[win].shortName : '없음'}</div>
-          <div className="text-[10px] text-slate-400">{win ? TACTIC_CLASH_REASON[id] : '뚜렷한 상성 없음'}</div>
+          <div className="text-[10px] text-slate-400">{win ? TACTIC_CLASH_REASON[id] : '물고 물리지 않음'}</div>
         </div>
-        <div className="rounded border border-amber-400/25 bg-amber-500/[0.06] px-2 py-1.5">
+        <div className="rounded bg-amber-500/[0.08] px-2 py-1.5">
           <div className="text-[10px] font-bold text-amber-300">▼ 불리한 상대</div>
           <div className="font-extrabold text-slate-100">{lose ? TACTICS[lose].shortName : '없음'}</div>
-          <div className="text-[10px] text-slate-400">{lose ? TACTIC_CLASH_REASON[lose] : '뚜렷한 약점 없음'}</div>
+          <div className="text-[10px] text-slate-400">{lose ? TACTIC_CLASH_REASON[lose] : '물고 물리지 않음'}</div>
         </div>
       </div>
       <div className="space-y-1">
@@ -310,7 +311,7 @@ export function ManagerTacticsEffectsGuide({
               ))}
             </ul>
             <p className="mt-2 text-[10px] text-slate-500 break-keep">
-              선수 능력치는 그대로입니다. 역량은 지시의 이득에만 곱해지고(잠그기 · 총공세 최대 ±{spanPct}%), 대가는 누구에게나 같습니다.
+              선수 능력치는 바뀌지 않습니다. 지시로 얻는 이득만 커지거나 줄고(잠그기 · 총공세 최대 ±{spanPct}%), 대가는 누구에게나 같습니다.
             </p>
           </Disclosure>
         </div>
@@ -350,8 +351,8 @@ export function ManagerTacticsEffectsGuide({
               <RefCard entry={TEMPO_REFERENCE[2]} icon={<Flame className="h-3.5 w-3.5" />} accent="text-amber-300" />
             </div>
             <p className="text-[10px] text-slate-500 break-keep">
-              {park.earlyBeforeMinute}분 전에 잠그면 상대 xG 억제가 −{park.gain.oppXgPenaltyEarly.toFixed(2)}로 줄어듭니다. 총공세는 이득(공격{' '}
-              +{allOut.gain.attDelta.toFixed(1)})만큼 대가(수비 {allOut.cost.defDelta.toFixed(1)})도 큽니다.
+              {park.earlyBeforeMinute}분 전에 잠그면 상대 xG를 −{park.gain.oppXgPenaltyEarly.toFixed(2)}만 깎습니다. 총공세는 공격{' '}
+              +{allOut.gain.attDelta.toFixed(1)}, 수비 {allOut.cost.defDelta.toFixed(1)}입니다.
             </p>
             <Disclosure summary="공격 방향 지시 · 에이스 마크">
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -382,8 +383,8 @@ export function ManagerTacticsEffectsGuide({
             </div>
             <p className="text-[10px] text-slate-500 break-keep">
               팀 격려 {TEAM_ENCOURAGE_MAX}회({TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격 · {ENCOURAGE_EFFECT_MINUTES}분 효과), 개인 격려 {PLAYER_ENCOURAGE_MAX}회(
-              {PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격). 사기는 골 · 도움 · 선방에 오르고 실점 · 무산된 찬스 · 경고에 내려가며 시간이 지나면 제자리로
-              돌아옵니다.
+              {PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격). 사기는 골 · 도움 · 선방에 오르고 실점 · 놓친 찬스 · 경고에 내려갑니다. 시간이 지나면
+              제자리로 돌아옵니다.
             </p>
           </section>
         )}
@@ -403,22 +404,22 @@ export function ManagerTacticsEffectsGuide({
                         <span className="shrink-0 text-[11px] font-bold text-sky-200">{def.name}</span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-400 break-keep">{def.ipSummary}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 break-keep">대가: {roleTradeoffLine(def.oopTradeoff)}</p>
                       <RefTagChips
                         className="mt-1.5"
-                        tags={[
-                          { text: `대가: ${def.oopTradeoff}`, tone: 'cost' },
-                          ...(stam !== 0
-                            ? [{ text: `체력 소모 ${stam > 0 ? '+' : '−'}${Math.abs(stam)}%`, tone: (stam > 0 ? 'cost' : 'gain') as RefTag['tone'] }]
-                            : []),
-                        ]}
+                        tags={
+                          stam !== 0
+                            ? [{ text: `체력 소모 ${stam > 0 ? '+' : '−'}${Math.abs(stam)}%`, tone: stam > 0 ? 'cost' : 'gain' }]
+                            : []
+                        }
                       />
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="rounded-md border border-dashed border-line px-3 py-3 text-center text-[11px] text-slate-500">
-                지정된 역할이 없습니다 · [선수 전술]에서 최대 3명까지
+              <p className="rounded-md bg-canvas px-3 py-3 text-center text-[11px] text-slate-500">
+                역할을 맡긴 선수 없음 · [선수 전술]에서 {MAX_INDIVIDUAL_ROLES}명까지
               </p>
             )}
             <Disclosure summary="전체 역할 효과 · 대가">
@@ -435,7 +436,7 @@ export function ManagerTacticsEffectsGuide({
                             <span className="ml-1 text-slate-500 tabular-nums">체력 ×{d.staminaMult.toFixed(2)}</span>
                           )}
                           <span className="block text-slate-400 break-keep">{d.ipSummary}</span>
-                          <span className="block text-slate-500 break-keep">대가: {d.oopTradeoff}</span>
+                          <span className="block text-slate-500 break-keep">대가: {roleTradeoffLine(d.oopTradeoff)}</span>
                         </li>
                       ))}
                     </ul>
