@@ -85,7 +85,8 @@ export function ManagerEventModal({
           <PixelEventSceneBanner
             sceneId={sceneId}
             managerAvatar={managerAvatar}
-            managerName={managerName}
+            // the caption row under the picture is for the player in question; without one it has nothing to add
+            managerName={about?.targetScope === 'player' ? managerName : undefined}
             userClub={userClub}
             targetScope={about?.targetScope}
             positionGroup={about?.positionGroup}
