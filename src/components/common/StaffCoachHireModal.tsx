@@ -62,7 +62,7 @@ export function StaffCoachCardGrid({
                 </span>
                 {isTacticMatched && (
                   <span className="text-[10px] font-bold text-sky-200 whitespace-nowrap">
-                    현재 전술 일치
+                    지금 전술과 맞음
                   </span>
                 )}
               </div>
@@ -87,7 +87,7 @@ export function StaffCoachCardGrid({
                   </div>
                   {linkedTacticName && (
                     <div className="text-[10px] font-bold text-sky-300/90 mt-1 whitespace-nowrap">
-                      대상 전술: {linkedTacticName}
+                      {linkedTacticName} 전술일 때
                     </div>
                   )}
                 </div>
@@ -106,13 +106,14 @@ export function StaffCoachCardGrid({
 
             <button
               type="button"
+              data-sfx={armedChoice === coach.id ? 'coin' : undefined}
               onClick={() => onPress(coach.id)}
               className={`mt-2 w-full min-h-10 px-3 py-2 text-xs ${
                 armedChoice === coach.id || isTacticMatched ? 'btn-primary' : 'btn-ghost'
               }`}
             >
               <Check className="w-3.5 h-3.5" />
-              {armedChoice === coach.id ? '한 번 더 눌러 영입 확정' : '수석 코치 영입'}
+              {armedChoice === coach.id ? '한 번 더 눌러 영입 확정' : '영입'}
             </button>
           </div>
         );
@@ -124,14 +125,14 @@ export function StaffCoachCardGrid({
 export function StaffCoachRulesHelp() {
   return (
     <InfoHelpButton
-      title="수석 코치 영입 규칙"
+      title="수석 코치"
       align="right"
       guideTab="transfer"
       guideSection="guide-transfer-coaches"
       items={[
-        '겨울 이적시장(시즌 중반)에 전술 특화 / 라인 강화 / 시스템 유틸 3개 분야에서 각 1명씩 총 3명이 추천됩니다.',
-        'FFP 1·2단계 제재 여부와 무관하게 수석 코치 1명은 정상 선임할 수 있습니다.',
-        '선임한 코치의 버프는 시즌 종료 및 UCL 토너먼트까지 계속 유지됩니다.',
+        '겨울에 전술 · 라인 · 팀 운영 코치가 한 명씩 추천됩니다. 그중 한 명만 데려옵니다.',
+        'FFP 제재를 받는 중이어도 코치는 데려올 수 있습니다.',
+        '코치 효과는 챔피언스리그 토너먼트까지, 시즌이 끝날 때까지 갑니다.',
       ]}
     />
   );
@@ -152,7 +153,7 @@ export function StaffCoachSkipButton({
         armed ? 'border-rose-400/50 text-rose-200' : ''
       }`}
     >
-      {armed ? '한 번 더 누르면 이번 시즌 코치 없이 진행' : '코치 없이 진행'}
+      {armed ? '한 번 더 누르면 코치 없이 진행' : '코치 없이 진행'}
     </button>
   );
 }
@@ -205,15 +206,8 @@ export function StaffCoachHireModal({
         {/* Header */}
         <div className="modal-header shrink-0 sm:px-5">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="hud-chip border-emerald-500/30 bg-emerald-500/12 text-emerald-300">후반기 수석 코치 선임</span>
-              <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                겨울 이적시장 합류
-              </span>
-            </div>
-            <h2 className="modal-title mt-1.5">
-              후반기를 함께할 수석 코치 1명을 선택하세요
-            </h2>
+            <h2 className="modal-title">후반기를 함께할 수석 코치</h2>
+            <p className="mt-0.5 text-[11px] text-slate-400">한 명만 데려올 수 있습니다.</p>
           </div>
           <StaffCoachRulesHelp />
         </div>
@@ -231,7 +225,7 @@ export function StaffCoachHireModal({
         {/* Footer */}
         <div className="modal-footer shrink-0 justify-between sm:px-5">
           <span className="min-w-0 text-[11px] text-slate-400 break-keep">
-            현재 기본 전술:{' '}
+            지금 전술{' '}
             <strong className="text-slate-200">
               {TACTICS[activeTactic]?.name ?? activeTactic}
             </strong>

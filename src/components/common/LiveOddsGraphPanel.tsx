@@ -99,12 +99,9 @@ interface ActiveCardItem {
 
 function getSnapshotLabel(
   snap: { round: number; label?: string },
-  mode: OddsGraphMode,
 ): string {
-  if (snap.label) return snap.label;
-  if (mode === 'ucl') {
-    return snap.round === 0 ? '개막' : `MD${snap.round}`;
-  }
+  // Saved UCL labels read "MD3" / "우승확정"; show them the way the rest of the game writes them
+  if (snap.label) return snap.label.replace(/^MD(\d+)$/, '$1R').replace('우승확정', '우승 확정');
   return snap.round === 0 ? '개막' : `${snap.round}R`;
 }
 
@@ -113,7 +110,7 @@ function getSnapshotTitleLabel(
   mode: OddsGraphMode,
 ): string {
   if (mode === 'ucl') {
-    return getSnapshotLabel(snap, mode);
+    return getSnapshotLabel(snap);
   }
   return snap.round === 0 ? '개막(0R)' : `${snap.round}R`;
 }
@@ -526,9 +523,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
 
   if (activeSnaps.length === 0 || !activeSnap || !latestSnap) {
     return (
-      <div className="empty-state rounded-lg border border-line bg-canvas py-8 px-4 text-xs">
-        아직 집계된 배당 데이터가 없습니다.
-      </div>
+      <div className="empty-state">첫 라운드가 끝나면 배당이 나옵니다.</div>
     );
   }
 
@@ -547,11 +542,11 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
   const chartTitle =
     category === 'title'
       ? isUclMode
-        ? 'UCL 우승 배당 추이'
-        : '리그 우승 배당 추이'
+        ? '챔피언스리그 우승 배당'
+        : '리그 우승 배당'
       : isUclMode
-        ? '발롱도르 예측 배당 추이'
-        : '리그 MVP 배당 추이';
+        ? '발롱도르 배당'
+        : '리그 MVP 배당';
 
   return (
     <div {...(disableKeyAndSwipe ? {} : swipeHandlers)} className="space-y-3 break-keep">
@@ -571,11 +566,11 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               setPinnedRound(null);
               setHoveredRound(null);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
               category === 'title'
                 ? isUclMode
-                  ? 'border-sky-400/45 bg-[#10223a] text-white'
-                  : 'border-emerald-400/40 bg-[#152436] text-white'
+                  ? 'border-sky-400/45 bg-raised text-white'
+                  : 'border-emerald-400/40 bg-raised text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -595,9 +590,9 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               setPinnedRound(null);
               setHoveredRound(null);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
               category === 'mvp'
-                ? 'border-amber-400/40 bg-[#211d14] text-white'
+                ? 'border-amber-400/40 bg-raised text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -610,24 +605,24 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           <button
             type="button"
             onClick={() => setViewMode('odds')}
-            className={`rounded px-2 py-1 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-9 rounded px-2.5 py-1 whitespace-nowrap cursor-pointer transition-colors ${
               viewMode === 'odds'
                 ? 'bg-raised text-white'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            배당률 (배)
+            배당
           </button>
           <button
             type="button"
             onClick={() => setViewMode('prob')}
-            className={`rounded px-2 py-1 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-9 rounded px-2.5 py-1 whitespace-nowrap cursor-pointer transition-colors ${
               viewMode === 'prob'
                 ? 'bg-raised text-white'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            확률 (%)
+            확률
           </button>
         </div>
       </div>
@@ -641,17 +636,17 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             {isViewingPastSnapshot ? (
               <span className="inline-flex items-center gap-1.5 rounded border border-amber-400/45 bg-amber-500/12 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
                 <History className="w-3 h-3 shrink-0 text-amber-300" />
-                <span>{activeTitleLabel} 시점 스냅샷</span>
+                <span>{activeTitleLabel} 기준 배당</span>
                 <button
                   type="button"
                   onClick={() => {
                     setPinnedRound(null);
                     setHoveredRound(null);
                   }}
-                  className="ml-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300/40 bg-panel px-1.5 py-px text-[9.5px] font-black text-white hover:border-emerald-400/60 hover:text-emerald-200 cursor-pointer whitespace-nowrap"
+                  className="hit-40 ml-0.5 inline-flex min-h-8 items-center gap-0.5 rounded border border-amber-300/40 bg-panel px-2 text-[10px] font-black text-white hover:border-emerald-400/60 hover:text-emerald-200 cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-2.5 h-2.5" />
-                  최신 {latestTitleLabel}로 돌아가기
+                  지금({latestTitleLabel})으로
                 </button>
               </span>
             ) : (
@@ -666,8 +661,8 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           </div>
           <span className="text-[10px] text-slate-500 whitespace-nowrap">
             {viewMode === 'odds'
-              ? '상단일수록 유력 · 포인트를 눌러 과거 시점 고정'
-              : '상단일수록 높은 확률 · 포인트를 눌러 과거 시점 고정'}
+              ? '위에 있을수록 유력 · 점을 누르면 그때 배당'
+              : '위에 있을수록 확률이 높음 · 점을 누르면 그때 확률'}
           </span>
         </div>
 
@@ -742,7 +737,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                   fontSize={axisFontSize}
                   fontWeight={isAct ? '800' : '600'}
                 >
-                  {getSnapshotLabel(snap, mode)}
+                  {getSnapshotLabel(snap)}
                 </text>
               );
             })}
@@ -873,16 +868,16 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             <div className="flex items-center gap-1.5 flex-1 min-w-0">
               <button
                 type="button"
-                aria-label="이전 라운드 스냅샷"
+                aria-label="이전 라운드"
                 disabled={activeSnapIndex <= 0}
                 onClick={() => stepRoundBy(-1)}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <input
                 type="range"
-                aria-label="라운드 시점 선택 슬라이더"
+                aria-label="라운드 고르기"
                 min={0}
                 max={activeSnaps.length - 1}
                 step={1}
@@ -898,15 +893,15 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               />
               <button
                 type="button"
-                aria-label="다음 라운드 스냅샷"
+                aria-label="다음 라운드"
                 disabled={activeSnapIndex >= activeSnaps.length - 1}
                 onClick={() => stepRoundBy(1)}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
               <span className="min-w-[52px] text-right font-mono text-[10.5px] font-extrabold text-slate-200 tabular-nums whitespace-nowrap">
-                {getSnapshotLabel(activeSnap, mode)}
+                {getSnapshotLabel(activeSnap)}
               </span>
             </div>
 
@@ -924,7 +919,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                         setHoveredRound(null);
                         setPinnedRound(s.round === latestRound ? null : s.round);
                       }}
-                      className={`rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`min-h-8 rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
                         isAct
                           ? isViewingPastSnapshot
                             ? 'border-amber-400/60 bg-amber-500/18 text-amber-200'
@@ -934,7 +929,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                           : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
-                      {getSnapshotLabel(s, mode)}
+                      {getSnapshotLabel(s)}
                     </button>
                   );
                 })}
@@ -947,11 +942,11 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         <div className="space-y-1.5 border-t border-line pt-2.5 tabular-nums">
           <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
             <span className="font-bold text-slate-300">
-              {activeTitleLabel} 시점 배당 순위 & 당시 실제 기록
+              {activeTitleLabel} 배당 순위와 그때 기록
             </span>
             {prevTitleLabel && (
               <span className="text-slate-500 whitespace-nowrap">
-                등락 기준: {prevTitleLabel} → {activeTitleLabel}
+                {prevTitleLabel} → {activeTitleLabel} 변화
               </span>
             )}
           </div>
@@ -990,24 +985,24 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                         </span>
                         {item.isUser && (
                           <span
-                            className={`rounded px-1 py-px text-[8.5px] font-black shrink-0 whitespace-nowrap ${
+                            className={`rounded px-1 py-px text-[10px] font-black shrink-0 whitespace-nowrap ${
                               isUclMode
                                 ? 'bg-sky-500/20 text-sky-300'
                                 : 'bg-emerald-500/20 text-emerald-300'
                             }`}
                           >
-                            MY
+                            우리
                           </span>
                         )}
                       </div>
-                      <div className="text-[9.5px] text-slate-400 truncate">
+                      <div className="text-[10px] text-slate-400 truncate">
                         {item.recordText}
                       </div>
                       {isUclMode &&
                         category === 'title' &&
                         item.domesticSummary &&
                         item.domesticSummary !== item.recordText && (
-                          <div className="text-[9px] text-sky-300/80 truncate">
+                          <div className="text-[10px] text-sky-300/80 truncate">
                             자국 {item.domesticSummary}
                           </div>
                         )}
@@ -1022,7 +1017,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                             우승 확정
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                        <div className="mt-0.5 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
                           100%
                         </div>
                       </>
@@ -1033,7 +1028,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                             {isUclMode ? '탈락' : '우승 불가'}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                        <div className="mt-0.5 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
                           0.0%
                         </div>
                       </>
@@ -1044,16 +1039,16 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                             {formatOddsMultiplier(item.odds)}
                           </span>
                           {up ? (
-                            <span className="inline-flex items-center text-[9.5px] font-black text-emerald-300 whitespace-nowrap">
-                              <TrendingUp className="w-2.5 h-2.5 mr-0.5" />▲
+                            <span className="inline-flex items-center text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                              <TrendingUp className="w-3 h-3" aria-label="오름" />
                             </span>
                           ) : down ? (
-                            <span className="inline-flex items-center text-[9.5px] font-black text-rose-300 whitespace-nowrap">
-                              <TrendingDown className="w-2.5 h-2.5 mr-0.5" />▼
+                            <span className="inline-flex items-center text-[10px] font-black text-rose-300 whitespace-nowrap">
+                              <TrendingDown className="w-3 h-3" aria-label="내림" />
                             </span>
                           ) : null}
                         </div>
-                        <div className="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">
+                        <div className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
                           {formatOddsPct(item.probPct)}
                           {Math.abs(item.deltaProb) >= 0.1
                             ? ` (${item.deltaProb > 0 ? `+${formatDecimal1(item.deltaProb)}` : formatDecimal1(item.deltaProb)}%)`
@@ -1076,8 +1071,8 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         <span>
           {footerContextText ??
             (isUclMode
-              ? `챔피언스리그 ${activeSnaps.length}개 시점 스냅샷 누적 · 라운드를 누르면 당시 기록 복기`
-              : `전체 ${totalRounds}R 시즌 중 ${currentRound}R 완료 기준 실시간 산출`)}
+              ? `챔피언스리그 ${activeSnaps.length}개 라운드 · 누르면 그때 기록`
+              : `${currentRound}R까지 반영 (전체 ${totalRounds}R)`)}
         </span>
       </div>
     </div>
@@ -1116,15 +1111,15 @@ export function LiveOddsModal({
 
   const isUcl = mode === 'ucl';
   const modalTitle =
-    title ?? (isUcl ? '실시간 UCL · 발롱도르 배당 트래커' : '실시간 리그 배당 트래커');
+    title ?? (isUcl ? '챔피언스리그 · 발롱도르 배당' : '리그 배당');
   const modalSubtitle =
     subtitle ??
     (isUcl
-      ? `${leagueName ? `${leagueName} · ` : ''}챔피언스리그 우승 & 시즌 통합 발롱도르 실시간 배당`
+      ? `${leagueName ? `${leagueName} · ` : ''}라운드마다 바뀌는 우승 · 발롱도르 배당`
       : `${leagueName ? `${leagueName} · ` : ''}${
           currentRound === 0
-            ? '시즌 개막 전(0R) 배당률'
-            : `${currentRound}R / ${totalRounds}R 실시간 우승 · MVP 배당`
+            ? '개막 전 배당'
+            : `${currentRound}R / ${totalRounds}R · 우승과 MVP`
         }`);
 
   return (

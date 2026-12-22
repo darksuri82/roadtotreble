@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   FileSignature,
@@ -9,8 +8,6 @@ import {
   Lock,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +17,7 @@ import {
 } from '../../data/managerTraits';
 import {
   getAlwaysFaMarketListings,
+  FA_DRAMA_INITIAL_MORALE_PENALTY,
   MAX_ALWAYS_FA_SIGNINGS_PER_SEASON,
   type AlwaysFaListing,
 } from '../../engine/alwaysFaMarketEngine';
@@ -540,58 +538,43 @@ export function FreeAgentMarketModal({
         onClick={() => handleSelectFaCard(item)}
         className={`relative w-full overflow-hidden rounded-xl border text-left transition-colors cursor-pointer ${
           isSelected
-            ? 'border-emerald-400/55 bg-[#152133]'
+            ? 'border-emerald-400/55 bg-hover'
             : isDramaShock
-              ? 'border-rose-400/45 bg-[#18121c] hover:border-amber-300/60'
+              ? 'border-rose-400/45 bg-raised hover:border-amber-300/60'
               : isRecentlyReleased
-                ? 'border-amber-400/30 bg-[#101723] hover:border-amber-300/50'
-                : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.16] hover:bg-[#131c2b]'
+                ? 'border-amber-400/30 bg-raised hover:border-amber-300/50'
+                : 'border-line bg-raised hover:border-line-strong hover:bg-hover'
         }`}
       >
-        {/* Top 2px accent bar */}
-        <div
-          className={`h-[2px] w-full ${
-            isDramaShock
-              ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
-              : isRecentlyReleased
-                ? 'bg-gradient-to-r from-amber-400/90 via-rose-400/80 to-amber-300/75'
-                : isEmergencyFree
-                  ? 'bg-emerald-400/80'
-                  : isRareVeteran
-                    ? 'bg-sky-400/75'
-                    : 'bg-white/[0.09]'
-          }`}
-        />
-
         <div className="px-3 py-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               {isDramaShock && (
-                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/55 bg-rose-500/[0.18] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/55 bg-rose-500/[0.18] px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                   <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
                   라커룸 불화 · 계약 해지
                 </span>
               )}
               {!isDramaShock && isRecentlyReleased && (
-                <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
                   최근 방출
                 </span>
               )}
               {isEmergencyFree && (
                 <span
                   title={FA_FREE_SIGNING_TITLE}
-                  className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap"
+                  className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[10px] font-black text-emerald-200 whitespace-nowrap"
                 >
                   무료 영입
                 </span>
               )}
               {isRareVeteran && (
-                <span className="rounded border border-sky-400/40 bg-sky-500/[0.14] px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap">
+                <span className="rounded border border-sky-400/40 bg-sky-500/[0.14] px-1.5 py-px text-[10px] font-black text-sky-200 whitespace-nowrap">
                   베테랑 FA
                 </span>
               )}
               <span
-                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
+                className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
               >
                 {player.mainPositions[0] ?? player.position}
               </span>
@@ -605,7 +588,7 @@ export function FreeAgentMarketModal({
               </span>
               {managerFitBonus > 0 && (
                 <span
-                  title="감독 궁합 일치"
+                  title="감독 궁합"
                   className="text-[10px] font-black text-amber-300 shrink-0"
                 >
                   ★
@@ -617,8 +600,8 @@ export function FreeAgentMarketModal({
                 </span>
               )}
               {isDramaShock && remainingDramaRounds !== null && (
-                <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
-                  잔여 {remainingDramaRounds}R
+                <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1 py-px text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                  {remainingDramaRounds}R 남음
                 </span>
               )}
             </div>
@@ -635,10 +618,10 @@ export function FreeAgentMarketModal({
               <span>STA {player.stamina}</span>
               {quickChemDelta !== 0 && (
                 <span
-                  className={`rounded border px-1 py-px text-[9.5px] font-extrabold whitespace-nowrap ${
+                  className={`rounded border px-1 py-px text-[10px] font-extrabold whitespace-nowrap ${
                     quickChemDelta > 0
                       ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-300'
-                      : 'border-white/[0.07] bg-white/[0.02] text-slate-500'
+                      : 'border-line bg-white/[0.02] text-slate-500'
                   }`}
                 >
                   케미 {quickChemDelta > 0 ? `+${quickChemDelta}` : quickChemDelta}
@@ -649,12 +632,12 @@ export function FreeAgentMarketModal({
 
           <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
             <span
-              className={`hidden sm:inline-block lg:hidden xl:inline-block rounded border px-1 py-px text-[9.5px] font-extrabold whitespace-nowrap ${
+              className={`hidden sm:inline-block lg:hidden xl:inline-block rounded border px-1 py-px text-[10px] font-extrabold whitespace-nowrap ${
                 comparison.verdict === 'upgrade'
                   ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
                   : comparison.verdict === 'even'
                     ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
-                    : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
+                    : 'border-line bg-white/[0.02] text-slate-500'
               }`}
             >
               {formatComparisonChip(comparison)}
@@ -678,7 +661,7 @@ export function FreeAgentMarketModal({
               >
                 {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
               </div>
-              <div className="text-[9px] text-slate-500 whitespace-nowrap">
+              <div className="text-[10px] text-slate-500 whitespace-nowrap">
                 계약금
               </div>
             </div>
@@ -755,17 +738,17 @@ export function FreeAgentMarketModal({
           type="button"
           disabled={disabledRow}
           onClick={() => handlePickReleaseFromPopover(entry, player)}
-          className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+          className={`w-full min-h-9 flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
             disabledRow
-              ? 'border-white/[0.04] bg-[#080d16]/70 text-slate-500 opacity-65 cursor-not-allowed'
+              ? 'border-line bg-canvas/70 text-slate-500 opacity-65 cursor-not-allowed'
               : isPicked
                 ? 'border-rose-400/65 bg-rose-500/[0.16] text-white cursor-pointer'
-                : 'border-white/[0.06] bg-[#0e1624] text-slate-200 hover:border-emerald-400/45 hover:bg-[#142033] cursor-pointer'
+                : 'border-line bg-raised text-slate-200 hover:border-emerald-400/45 hover:bg-hover cursor-pointer'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <span
-              className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[sq.position]}`}
+              className={`rounded border px-1 py-px text-[10px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[sq.position]}`}
             >
               {sq.mainPositions[0] ?? sq.position}
             </span>
@@ -773,7 +756,7 @@ export function FreeAgentMarketModal({
               {sq.name}
             </span>
             {sq.isHomegrownYouth && (
-              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0">
                 성골
               </span>
             )}
@@ -781,20 +764,20 @@ export function FreeAgentMarketModal({
 
           <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
             {soleGkLocked ? (
-              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-amber-300/90 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-300/90 whitespace-nowrap">
                 <Lock className="w-2.5 h-2.5 shrink-0" />
-                유일 GK · 방출 불가
+                하나뿐인 GK
               </span>
             ) : loanLocked ? (
-              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
                 <Lock className="w-2.5 h-2.5 shrink-0" />
-                임대 · 방출 불가
+                임대 선수
               </span>
             ) : (
               <>
                 {isPicked && (
-                  <span className="rounded border border-rose-300/60 bg-rose-500/25 px-1 py-px text-[8.5px] font-black text-rose-100 whitespace-nowrap">
-                    OUT
+                  <span className="rounded border border-rose-300/60 bg-rose-500/25 px-1 py-px text-[10px] font-black text-rose-100 whitespace-nowrap">
+                    방출
                   </span>
                 )}
                 <span
@@ -810,27 +793,13 @@ export function FreeAgentMarketModal({
     };
 
     return (
-      <div className="relative overflow-visible rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
-        {/* Top Accent + Slim Free Agent Header */}
-        <div className="overflow-hidden rounded-t-xl">
-        <div
-          className={`h-[2px] w-full ${
-            isDramaShock
-              ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
-              : isRecentlyReleased
-                ? 'bg-gradient-to-r from-amber-400 via-rose-400/85 to-amber-300'
-                : isEmergencyFree
-                  ? 'bg-emerald-400'
-                  : 'bg-gradient-to-r from-emerald-400/80 to-sky-400/75'
-          }`}
-        />
-
+      <div className="relative overflow-visible rounded-xl border border-line-strong bg-raised text-slate-100">
         {/* Slim Free Agent Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d1420] px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-line bg-panel px-3 py-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span
-                className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
+                className={`rounded border px-1 py-px text-[10px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
               >
                 {player.mainPositions[0] ?? player.position}
               </span>
@@ -848,8 +817,8 @@ export function FreeAgentMarketModal({
               </button>
               {managerFitBonus > 0 && (
                 <span
-                  title={traitName ? `감독 궁합 일치 (${traitName})` : '감독 궁합'}
-                  className="rounded border border-amber-400/35 bg-amber-500/[0.12] px-1 py-px text-[8.5px] font-bold text-amber-200 whitespace-nowrap shrink-0"
+                  title={traitName ? `감독 궁합 (${traitName})` : '감독 궁합'}
+                  className="rounded border border-amber-400/35 bg-amber-500/[0.12] px-1 py-px text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0"
                 >
                   ★궁합
                 </span>
@@ -858,24 +827,24 @@ export function FreeAgentMarketModal({
 
             <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums truncate">
               {isDramaShock ? (
-                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/45 bg-rose-500/[0.15] px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/45 bg-rose-500/[0.15] px-1 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
                   라커룸 불화 · 계약 해지
-                  {remainingDramaRounds !== null ? ` · ${remainingDramaRounds}R` : ''}
+                  {remainingDramaRounds !== null ? ` · ${remainingDramaRounds}R 남음` : ''}
                 </span>
               ) : isRecentlyReleased ? (
-                <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
                   최근 방출
                 </span>
               ) : isEmergencyFree ? (
                 <span
                   title={FA_FREE_SIGNING_TITLE}
-                  className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0"
+                  className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0"
                 >
                   무료 영입
                 </span>
               ) : isRareVeteran ? (
-                <span className="rounded border border-sky-400/35 bg-sky-500/[0.12] px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap shrink-0">
+                <span className="rounded border border-sky-400/35 bg-sky-500/[0.12] px-1 py-px text-[10px] font-black text-sky-200 whitespace-nowrap shrink-0">
                   베테랑 FA
                 </span>
               ) : null}
@@ -897,7 +866,7 @@ export function FreeAgentMarketModal({
               >
                 {player.ovr}
               </div>
-              <div className="text-[8.5px] font-bold tracking-wider text-slate-500">
+              <div className="text-[10px] font-bold tracking-wider text-slate-500">
                 OVR
               </div>
             </div>
@@ -915,7 +884,6 @@ export function FreeAgentMarketModal({
               </button>
             )}
           </div>
-        </div>
         </div>
 
         {/* Mode Switch */}
@@ -993,7 +961,7 @@ export function FreeAgentMarketModal({
         )}
 
         {/* Compact Contract Terms + Custom Dark 16/16 Release Selector + Sign CTA Footer */}
-        <div className="rounded-b-xl border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-2">
+        <div className="rounded-b-xl border-t border-line bg-panel px-2.5 py-2 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
             <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
               <span>
@@ -1016,10 +984,10 @@ export function FreeAgentMarketModal({
               </span>
               {isDramaShock && (
                 <span
-                  title="합류 시 초기 사기 -2 · 타 빅클럽 경쟁 중"
-                  className="rounded border border-rose-400/35 bg-rose-500/[0.12] px-1 py-px text-[9px] font-bold text-amber-200 whitespace-nowrap"
+                  title="사기가 떨어진 채로 합류합니다"
+                  className="rounded border border-rose-400/35 bg-rose-500/[0.12] px-1 py-px text-[10px] font-bold text-amber-200 whitespace-nowrap"
                 >
-                  ⚠ 사기-2
+                  사기 {FA_DRAMA_INITIAL_MORALE_PENALTY}
                 </span>
               )}
             </div>
@@ -1040,7 +1008,7 @@ export function FreeAgentMarketModal({
             <div className="relative space-y-1" data-fa-release-picker="true">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="text-[10px] font-extrabold text-amber-300/95 whitespace-nowrap">
-                  교체 방출 (16/16)
+                  내보낼 선수 (16/16)
                 </span>
                 {canOfferSwitchReleaseToPreviewedStarter &&
                   previewedStarterCandidate && (
@@ -1049,35 +1017,35 @@ export function FreeAgentMarketModal({
                       onClick={() =>
                         setSelectedReleaseId(previewedStarterCandidate.id)
                       }
-                      className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 hover:border-amber-300/70 hover:bg-amber-500/[0.24] whitespace-nowrap cursor-pointer"
+                      className="min-h-8 rounded border border-amber-400/45 bg-amber-500/[0.14] px-2 text-[10px] font-extrabold text-amber-200 hover:border-amber-300/70 hover:bg-amber-500/[0.24] whitespace-nowrap cursor-pointer"
                     >
-                      {previewedStarterCandidate.name} · 이 선발 선수 방출 지정
+                      대신 {previewedStarterCandidate.name} 내보내기
                     </button>
                   )}
               </div>
 
               {selectedReleaseEntry ? (
-                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-rose-400/50 bg-[#18101a] px-2 py-1.5">
+                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-rose-400/50 bg-canvas px-2 py-1.5">
                   <button
                     type="button"
                     aria-expanded={releasePickerOpen}
                     onClick={() => setReleasePickerOpen((v) => !v)}
                     className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
                   >
-                    <span className="rounded border border-rose-400/60 bg-rose-500/25 px-1 py-px text-[8.5px] font-black text-rose-100 whitespace-nowrap shrink-0">
-                      OUT
+                    <span className="rounded border border-rose-400/60 bg-rose-500/25 px-1 py-px text-[10px] font-black text-rose-100 whitespace-nowrap shrink-0">
+                      방출
                     </span>
                     <span
-                      className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[selectedReleaseEntry.player.position]}`}
+                      className={`rounded border px-1 py-px text-[10px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[selectedReleaseEntry.player.position]}`}
                     >
                       {selectedReleaseEntry.player.mainPositions[0] ??
                         selectedReleaseEntry.player.position}
                     </span>
                     <span
-                      className={`rounded border px-1 py-px text-[8.5px] font-bold whitespace-nowrap shrink-0 ${
+                      className={`rounded border px-1 py-px text-[10px] font-bold whitespace-nowrap shrink-0 ${
                         selectedReleaseEntry.isStarter
                           ? 'border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200'
-                          : 'border-white/[0.12] bg-white/[0.04] text-slate-300'
+                          : 'border-line-strong bg-white/[0.04] text-slate-300'
                       }`}
                     >
                       {selectedReleaseEntry.isStarter ? '선발' : '벤치'}
@@ -1096,7 +1064,7 @@ export function FreeAgentMarketModal({
                     <button
                       type="button"
                       onClick={() => setReleasePickerOpen((v) => !v)}
-                      className="rounded border border-white/[0.14] bg-[#131d2d] px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-white whitespace-nowrap cursor-pointer"
+                      className="min-h-8 rounded border border-line-strong bg-raised px-2 text-[10px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-white whitespace-nowrap cursor-pointer"
                     >
                       변경
                     </button>
@@ -1107,7 +1075,7 @@ export function FreeAgentMarketModal({
                         setSelectedReleaseId(null);
                         setReleasePickerOpen(false);
                       }}
-                      className="inline-flex items-center gap-0.5 rounded border border-rose-400/40 bg-rose-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/[0.24] whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-8 items-center gap-0.5 rounded border border-rose-400/40 bg-rose-500/[0.12] px-2 text-[10px] font-bold text-rose-200 hover:bg-rose-500/[0.24] whitespace-nowrap cursor-pointer"
                     >
                       해제
                       <X className="w-2.5 h-2.5 shrink-0" />
@@ -1118,12 +1086,12 @@ export function FreeAgentMarketModal({
                 <button
                   type="button"
                   aria-expanded={releasePickerOpen}
-                  aria-label="교체 방출할 1군 선수 선택"
+                  aria-label="내보낼 선수 고르기"
                   onClick={() => setReleasePickerOpen((v) => !v)}
-                  className="w-full flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-400/45 bg-[#080d16] px-2.5 py-2 text-left text-[11px] font-semibold text-slate-300 hover:border-amber-300/70 hover:bg-[#0e1624] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-400/45 bg-canvas px-2.5 py-2 text-left text-[11px] font-semibold text-slate-300 hover:border-amber-300/70 hover:bg-raised transition-colors cursor-pointer"
                 >
                   <span className="truncate">
-                    위 피치·벤치에서 방출할 선수를 누르거나 여기서 선택
+                    피치나 벤치에서 누르거나 여기서 고르세요
                   </span>
                   <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
                     선택
@@ -1140,18 +1108,18 @@ export function FreeAgentMarketModal({
               {releasePickerOpen && (
                 <div
                   role="listbox"
-                  aria-label="교체 방출 선수 목록"
-                  className="absolute bottom-full left-0 right-0 mb-1.5 z-40 rounded-xl border border-white/[0.16] bg-[#0b121e] shadow-[0_18px_44px_-8px_rgba(0,0,0,0.9)] overflow-hidden"
+                  aria-label="내보낼 선수 목록"
+                  className="absolute bottom-full left-0 right-0 mb-1.5 z-40 rounded-xl border border-line-strong bg-panel shadow-xl overflow-hidden"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0f1829] px-2.5 py-1.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-2.5 py-1.5">
                     <span className="text-[10.5px] font-extrabold text-white whitespace-nowrap">
-                      교체 방출 선수 선택 ({totalSquadCount}/16)
+                      내보낼 선수 ({totalSquadCount}/16)
                     </span>
                     <button
                       type="button"
                       aria-label="방출 목록 닫기"
                       onClick={() => setReleasePickerOpen(false)}
-                      className="rounded p-0.5 text-slate-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                      className="hit-40 inline-flex h-8 w-8 items-center justify-center rounded text-slate-400 hover:bg-hover hover:text-white cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1161,9 +1129,9 @@ export function FreeAgentMarketModal({
                     {/* Group 1: Bench (Recommended) */}
                     {benchReleaseOptions.length > 0 && (
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between px-1 text-[9.5px] font-extrabold text-amber-300/95">
-                          <span>벤치 ({benchReleaseOptions.length}명) · 추천 방출</span>
-                          <span className="text-[9px] font-semibold text-slate-500">
+                        <div className="flex items-center justify-between px-1 text-[10px] font-extrabold text-amber-300/95">
+                          <span>벤치 {benchReleaseOptions.length}명</span>
+                          <span className="text-[10px] font-semibold text-slate-500">
                             OVR 낮은 순
                           </span>
                         </div>
@@ -1177,10 +1145,10 @@ export function FreeAgentMarketModal({
 
                     {/* Group 2: Starters */}
                     {starterReleaseOptions.length > 0 && (
-                      <div className="space-y-1 pt-1 border-t border-white/[0.07]">
-                        <div className="flex items-center justify-between px-1 text-[9.5px] font-extrabold text-slate-300">
-                          <span>선발 ({starterReleaseOptions.length}명)</span>
-                          <span className="text-[9px] font-semibold text-slate-500">
+                      <div className="space-y-1 pt-1 border-t border-line">
+                        <div className="flex items-center justify-between px-1 text-[10px] font-extrabold text-slate-300">
+                          <span>선발 {starterReleaseOptions.length}명</span>
+                          <span className="text-[10px] font-semibold text-slate-500">
                             OVR 낮은 순
                           </span>
                         </div>
@@ -1202,7 +1170,7 @@ export function FreeAgentMarketModal({
             <button
               type="button"
               onClick={() => setInspectedPlayer(player)}
-              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
+              className="btn-ghost min-h-9 px-2.5 text-[11px] whitespace-nowrap"
             >
               상세
             </button>
@@ -1210,24 +1178,25 @@ export function FreeAgentMarketModal({
             <button
               type="button"
               disabled={!canExecuteSign}
+              data-sfx="coin"
               onClick={() => handleSignContract(item)}
-              className={`flex-1 min-h-8 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors tabular-nums ${
+              className={`flex-1 min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors tabular-nums ${
                 canExecuteSign
                   ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.25] hover:text-white cursor-pointer'
-                  : 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                  : 'border-line bg-white/[0.03] text-slate-500 cursor-not-allowed'
               }`}
             >
               {remainingSignings <= 0 ? (
-                '시즌 FA 한도(2/2명) 완료'
+                `이번 시즌 FA ${MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명을 다 썼습니다`
               ) : !canAfford ? (
-                `예산 부족 (€${signingBonusM}M 필요)`
+                `자금 부족 · €${signingBonusM}M 필요`
               ) : needsRelease && !selectedReleaseId ? (
-                '위에서 교체 방출 선수 선택'
+                '내보낼 선수를 먼저 고르세요'
               ) : (
                 <>
                   <FileSignature className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    계약서 서명 · {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
+                    계약 · {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
                   </span>
                 </>
               )}
@@ -1252,24 +1221,17 @@ export function FreeAgentMarketModal({
     >
       <ModalBodyLock active />
       {/* FIXED APP-SHELL CONTAINER: 92dvh x 1440px max, zero outer scroll jitter */}
-      <div className="modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] min-h-0 w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
+      <div className="modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] min-h-0 w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y text-slate-100 break-keep">
         {/* ═══════════ SLIM 1-LINE PC BROADCAST HEADER HUD (Mobile keeps clean 2-row stack) ═══════════ */}
-        <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
+        <div className="shrink-0 border-b border-line bg-panel">
           <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="h-2 w-2 rounded-full bg-emerald-400 ring-4 ring-emerald-400/15 shrink-0"
-                aria-hidden="true"
-              />
-              <h2
-                id="always-fa-modal-title"
-                className="text-sm sm:text-[15px] font-extrabold tracking-tight text-white truncate whitespace-nowrap"
-              >
-                상시 자유계약(FA) 시장
+              <h2 id="always-fa-modal-title" className="modal-title truncate whitespace-nowrap">
+                자유계약(FA) 시장
               </h2>
 
               {/* PC (lg+) Center Broadcast Metrics Strip integrated into same 1-line header */}
-              <div className="hidden lg:flex items-center divide-x divide-white/[0.08] border-l border-white/[0.12] pl-2.5 ml-1 text-[11.5px] tabular-nums min-w-0">
+              <div className="hidden lg:flex items-center divide-x divide-line border-l border-line-strong pl-2.5 ml-1 text-[11.5px] tabular-nums min-w-0">
                 <div className="flex items-center gap-1.5 pr-2.5 whitespace-nowrap">
                   <span className="text-slate-500 font-semibold">FA 기회</span>
                   <span
@@ -1312,8 +1274,8 @@ export function FreeAgentMarketModal({
                   <RefreshCw className="w-3 h-3 text-sky-400/80 shrink-0" />
                   <span className="text-slate-400 font-semibold">
                     {roundsUntilRotation !== null
-                      ? `로테이션 ${roundsUntilRotation}R`
-                      : '로테이션 완료'}
+                      ? `명단 교체까지 ${roundsUntilRotation}R`
+                      : '이번 시즌 명단 교체 끝'}
                   </span>
                 </div>
               </div>
@@ -1321,7 +1283,7 @@ export function FreeAgentMarketModal({
               {(season.budgetState?.ffpTier ?? 0) >= 2 && (
                 <span className="inline-flex items-center gap-1 rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-3 h-3 shrink-0" />
-                  FFP 2단계 허용
+                  FFP 2단계도 영입 가능
                 </span>
               )}
             </div>
@@ -1337,9 +1299,9 @@ export function FreeAgentMarketModal({
           </div>
 
           {/* Mobile/Tablet (< lg) 2nd-row Instrument HUD (360px safe) */}
-          <div className="lg:hidden flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1 text-[11px] sm:text-xs tabular-nums">
+          <div className="lg:hidden flex flex-wrap items-center divide-x divide-line border-t border-line bg-canvas px-2 sm:px-3.5 py-1 text-[11px] sm:text-xs tabular-nums">
             <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
-              <span className="text-slate-500 font-semibold">FA 영입 기회</span>
+              <span className="text-slate-500 font-semibold">FA 기회</span>
               <span
                 className={`font-extrabold ${
                   remainingSignings > 0 ? 'text-emerald-300' : 'text-rose-300'
@@ -1380,17 +1342,17 @@ export function FreeAgentMarketModal({
               <RefreshCw className="w-3 h-3 text-sky-400/80 shrink-0" />
               <span className="text-slate-400 font-semibold">
                 {roundsUntilRotation !== null
-                  ? `다음 로테이션까지 ${roundsUntilRotation}R`
-                  : '시즌 로테이션 완료'}
+                  ? `명단 교체까지 ${roundsUntilRotation}R`
+                  : '이번 시즌 명단 교체 끝'}
               </span>
             </div>
           </div>
         </div>
 
         {/* ═══════════ SLIM POSITION & SMART QUICK FILTER BAR (shrink-0) ═══════════ */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0c131f] px-3.5 sm:px-4 py-1.5">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-3.5 sm:px-4 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#070b12] p-0.5">
+            <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5">
               {POS_FILTERS.map((f) => {
                 const active = posFilter === f.id;
                 const cnt =
@@ -1405,9 +1367,9 @@ export function FreeAgentMarketModal({
                       setPosFilter(f.id);
                       setSelectedReleaseId(null);
                     }}
-                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-8 rounded-md px-2 py-0.5 text-[10.5px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#182334] text-white border border-white/[0.12]'
+                        ? 'bg-raised text-white border border-line-strong'
                         : 'border border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
@@ -1422,21 +1384,21 @@ export function FreeAgentMarketModal({
               <button
                 type="button"
                 onClick={() => setOnlyAffordable((v) => !v)}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-8 rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                   onlyAffordable
                     ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
-                    : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
                 }`}
               >
-                내 예산 내
+                예산 안
               </button>
               <button
                 type="button"
                 onClick={() => setOnlyManagerFit((v) => !v)}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-8 rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                   onlyManagerFit
                     ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
-                    : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
                 }`}
               >
                 ★ 감독 궁합
@@ -1444,10 +1406,10 @@ export function FreeAgentMarketModal({
               <button
                 type="button"
                 onClick={() => setOnlyChemBoost((v) => !v)}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-8 rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                   onlyChemBoost
                     ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
-                    : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
                 }`}
               >
                 케미 상승
@@ -1456,7 +1418,7 @@ export function FreeAgentMarketModal({
           </div>
 
           <span className="hidden xl:inline text-[10.5px] text-slate-400 whitespace-nowrap">
-            이적료 <strong className="text-slate-200">€0</strong> · ↑/↓ 키 빠른 탐색
+            ↑ ↓ 키로 선수 이동
           </span>
         </div>
 
@@ -1472,33 +1434,27 @@ export function FreeAgentMarketModal({
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </span>
               <span className="font-extrabold text-emerald-100 break-keep">
-                계약 체결 완료 · {signedReceipt.playerName} (
-                {signedReceipt.positionLabel} {signedReceipt.ovr}) 스쿼드 합류 (
+                {signedReceipt.playerName} ({signedReceipt.positionLabel} {signedReceipt.ovr}) 영입 ·{' '}
                 {signedReceipt.bonusM === 0
                   ? '계약금 €0'
                   : `계약금 €${signedReceipt.bonusM}M`}
-                )
                 {signedReceipt.releasedName
                   ? ` · ${signedReceipt.releasedName} 방출`
                   : ''}
               </span>
             </div>
-            <span className="inline-flex items-center gap-1 rounded border border-emerald-400/35 bg-emerald-500/[0.15] px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0">
-              <CheckCircle2 className="w-3 h-3" />
-              서명 완료
-            </span>
           </div>
         )}
 
         {/* ═══════════ REBALANCED DUAL-PANE APP-SHELL BODY (flex-1 list + fixed 400~430px Fit-to-View pitch) ═══════════ */}
         {orderedVisibleListings.length === 0 ? (
           <div className="flex-1 min-h-0 flex items-center justify-center px-4">
-            <div className="empty-state py-10 text-xs max-w-md w-full">
-              선택한 필터 조건에 맞는 자유계약 선수가 없습니다. 퀵 필터를 해제해보세요.
+            <div className="empty-state max-w-md w-full">
+              조건에 맞는 선수가 없습니다. 필터를 꺼 보세요.
             </div>
           </div>
         ) : (
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]">
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-line">
             {/* Left (flex-1 ~60%): 2-Column FA Grid on Desktop, 1-Column on Mobile */}
             <div className="px-3.5 sm:px-4 pt-3 pb-6 space-y-3.5 lg:flex-1 lg:min-w-0 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {dramaShockListings.length > 0 && (
@@ -1506,10 +1462,10 @@ export function FreeAgentMarketModal({
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
                       <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                      라커룸 불화 · 계약 해지 주전 ({dramaShockListings.length})
+                      라커룸 불화 · 계약 해지 ({dramaShockListings.length})
                     </h3>
-                    <span className="text-[10.5px] font-bold text-rose-300/90 whitespace-nowrap">
-                      한정 기간 · 타 빅클럽 경쟁
+                    <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
+                      몇 라운드 뒤 시장을 떠납니다
                     </span>
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
@@ -1522,11 +1478,10 @@ export function FreeAgentMarketModal({
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      최근 방출 스포트라이트 ({recentlyReleasedListings.length})
+                      최근 방출 ({recentlyReleasedListings.length})
                     </h3>
                     <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
-                      방금 FA 풀 합류
+                      방금 시장에 나온 선수
                     </span>
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
@@ -1541,11 +1496,8 @@ export function FreeAgentMarketModal({
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="hud-title text-xs sm:text-[13px] font-extrabold text-white">
-                      자유계약(FA) 선수 풀 ({regularFaListings.length})
+                      자유계약 선수 ({regularFaListings.length})
                     </h3>
-                    <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
-                      선택 시 계약 · 케미 프리뷰
-                    </span>
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     {regularFaListings.map((item) => renderFaListItem(item))}
@@ -1555,18 +1507,12 @@ export function FreeAgentMarketModal({
             </div>
 
             {/* Right (Fixed 400~430px Desktop): Independent Vertical Scroll Contract Desk & Squad Chem Preview */}
-            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 pb-6 bg-[#0a1019]/50">
+            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 pb-6 bg-canvas/50">
               {activeListing ? (
                 renderContractDesk(activeListing, false)
               ) : (
-                <div className="rounded-xl border border-white/[0.08] bg-[#101723] p-6 text-center space-y-2">
-                  <UserCheck className="w-5 h-5 text-emerald-400/80 mx-auto" />
-                  <div className="text-sm font-extrabold text-white">
-                    자유계약 선수를 선택하세요
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    동포지션 1:1 비교와 내 스쿼드 케미 프리뷰를 확인하고 즉시 서명할 수 있습니다.
-                  </p>
+                <div className="empty-state">
+                  선수를 고르면 같은 포지션 선수와 비교하고 바로 계약할 수 있습니다.
                 </div>
               )}
             </div>
@@ -1574,14 +1520,14 @@ export function FreeAgentMarketModal({
         )}
 
         {/* Slim Clean Footer (shrink-0) */}
-        <div className="modal-footer shrink-0 justify-between border-white/[0.08] bg-[#0e1522] py-1.5 px-3.5 sm:px-4">
+        <div className="modal-footer shrink-0 justify-between border-line bg-panel py-1.5 px-3.5 sm:px-4">
           <span className="text-[10.5px] text-slate-400 truncate">
-            무소속 실존 선수
+            이적료 없이 계약금만 냅니다.
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="btn-ghost min-h-7 px-3.5 text-xs whitespace-nowrap"
+            className="btn-ghost min-h-9 px-3.5 text-xs whitespace-nowrap"
           >
             닫기
           </button>

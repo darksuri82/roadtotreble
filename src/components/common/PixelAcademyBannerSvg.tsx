@@ -660,10 +660,10 @@ export function PixelAcademyBannerSvg({
 
           <span className="text-[10px] sm:text-[10.5px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
             {isQuietCampus
-              ? '다음 오프시즌 신입 3명 입단'
+              ? '대기 중인 유망주 없음'
               : needsRelease
-                ? '16명 보유 · 콜업 시 1군 1명 교체 방출'
-                : `빈자리 ${16 - totalSquadCount}석 · 방출 없이 즉시 합류`}
+                ? '스쿼드 16명 · 콜업하려면 한 명 방출'
+                : `빈자리 ${16 - totalSquadCount}명 · 바로 콜업 가능`}
           </span>
         </div>
 
@@ -672,17 +672,17 @@ export function PixelAcademyBannerSvg({
           <span className="font-bold text-slate-500 whitespace-nowrap">성골 특전</span>
           <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
             <Check className="w-3 h-3 shrink-0" />
-            적응기 0
+            적응기 없음
           </span>
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-sky-300 whitespace-nowrap">
             <TrendingUp className="w-3 h-3 shrink-0" />
-            훈련 +30% · 빠른 각성
+            훈련 30% 빠름
           </span>
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-amber-200 whitespace-nowrap">
             <Sparkles className="w-3 h-3 shrink-0" />
-            유지·재계약 우대(84↓무료·85+50%)
+            유지비 · 재계약 84 이하 무료
           </span>
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-slate-100 whitespace-nowrap">

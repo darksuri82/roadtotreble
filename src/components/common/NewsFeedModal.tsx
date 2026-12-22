@@ -38,23 +38,23 @@ type NewsModalTab = 'news' | 'community';
 
 const CATEGORY_BADGE = {
   transfer_spoiler: {
-    label: '이적·빅딜 속보',
+    label: '이적',
     cls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
   },
   training: {
-    label: '훈련장·각성',
+    label: '훈련장',
     cls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
   },
   tactics: {
-    label: '빅매치·전술',
+    label: '경기',
     cls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
   },
   media: {
-    label: '현지 매체 속보',
+    label: '리그 소식',
     cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
   },
   community: {
-    label: '팬 여론',
+    label: '팬 반응',
     cls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
   },
 } as const;
@@ -68,6 +68,53 @@ const BOARD_TAG_STYLE: Record<CommunityBoardTag, string> = {
   경기후기: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
 };
 
+/** Tags are stored keys; only the printed word changes. */
+const BOARD_TAG_LABEL: Record<CommunityBoardTag, string> = {
+  개념글: '인기글',
+  갈드컵: '갈드컵',
+  속보: '속보',
+  이적루머: '이적설',
+  실시간: '방금',
+  경기후기: '경기 후기',
+};
+
+const FALLBACK_FAN_NAME = '터치라인_해축러';
+
+/** Older saves can still hold real fan-site names in authors and posts; print neutral ones instead. */
+const LEGACY_FAN_SITE_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/에펨코_해축러/g, FALLBACK_FAN_NAME],
+  [/해축갤고인물/g, '골망넷고인물'],
+  [/에펨코리아|에펨코|펨코/g, '커뮤니티'],
+  [/해축갤|디시인사이드/g, '축구 게시판'],
+];
+
+function cleanFanText<T extends string | undefined>(text: T): T {
+  if (!text) return text;
+  let out: string = text;
+  for (const [re, to] of LEGACY_FAN_SITE_NAMES) out = out.replace(re, to);
+  return out as T;
+}
+
+function cleanComments<T extends { author: string; text: string }>(
+  comments: readonly T[] | undefined,
+): T[] {
+  return (comments ?? []).map((c) => ({
+    ...c,
+    author: cleanFanText(c.author),
+    text: cleanFanText(c.text),
+  }));
+}
+
+function cleanNewsItem(item: SeasonNewsItem): SeasonNewsItem {
+  return {
+    ...item,
+    headline: cleanFanText(item.headline),
+    body: cleanFanText(item.body),
+    sourceLabel: cleanFanText(item.sourceLabel),
+    comments: item.comments ? cleanComments(item.comments) : item.comments,
+  };
+}
+
 function buildFallbackHeroVisual(
   item: SeasonNewsItem,
   clubName: string,
@@ -79,18 +126,18 @@ function buildFallbackHeroVisual(
     return {
       kind: 'rival_betrayal',
       leftLabel: clubName,
-      rightLabel: 'RIVAL',
+      rightLabel: '라이벌',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'SHOCK RIVAL MOVE',
+      badgeText: item.spoilerTag ?? '라이벌 이적',
     };
   }
   if (/하이재킹|쟁탈전|입찰/.test(h)) {
     return {
       kind: 'transfer_war_hijack',
       leftLabel: clubName,
-      rightLabel: 'BIG CLUB',
+      rightLabel: '빅클럽',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'BIDDING WAR',
+      badgeText: item.spoilerTag ?? '영입 경쟁',
     };
   }
   if (/계약 만료|재계약|협상/.test(h)) {
@@ -98,7 +145,7 @@ function buildFallbackHeroVisual(
       kind: 'fa_contract_drama',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'CONTRACT DRAMA',
+      badgeText: item.spoilerTag ?? '계약 소식',
     };
   }
   if (/보스만|바이아웃|자유계약/.test(h)) {
@@ -106,16 +153,16 @@ function buildFallbackHeroVisual(
       kind: 'summer_bosman',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'SUMMER MARKET',
+      badgeText: item.spoilerTag ?? '여름 이적시장',
     };
   }
   if (/극장골|90\+|역전승/.test(h)) {
     return {
       kind: 'dramatic_comeback',
       leftLabel: clubName,
-      rightLabel: 'RIVAL',
+      rightLabel: '라이벌',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'LATE WINNER',
+      badgeText: item.spoilerTag ?? '극장골',
     };
   }
   if (/트레블|우승|빅이어|퍼레이드/.test(h)) {
@@ -123,7 +170,7 @@ function buildFallbackHeroVisual(
       kind: 'title_parade',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'CHAMPIONS',
+      badgeText: item.spoilerTag ?? '우승',
     };
   }
   if (/은퇴|라스트 댄스|작별|고별/.test(h)) {
@@ -133,16 +180,16 @@ function buildFallbackHeroVisual(
       playerSeed: seed,
       playerAge: 36,
       leftLabel: clubName,
-      badgeText: item.spoilerTag ?? 'LAST DANCE',
+      badgeText: item.spoilerTag ?? '은퇴 예고',
     };
   }
   if (item.category === 'transfer_spoiler' || /이적|빅딜|NFS|영입/.test(h)) {
     return {
       kind: 'transfer_here_we_go',
-      leftLabel: 'MARKET',
+      leftLabel: '이적시장',
       rightLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'HERE WE GO',
+      badgeText: item.spoilerTag ?? '이적 확정',
     };
   }
   if (/부상|이탈|메디컬|병동|진단/.test(h)) {
@@ -150,7 +197,7 @@ function buildFallbackHeroVisual(
       kind: 'medical_injury_blow',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'MEDICAL REPORT',
+      badgeText: item.spoilerTag ?? '부상 소식',
     };
   }
   if (/해트트릭|폭주|화력쇼|멀티골/.test(h)) {
@@ -158,7 +205,7 @@ function buildFallbackHeroVisual(
       kind: 'hattrick_blitz',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'GOAL BLITZ',
+      badgeText: item.spoilerTag ?? '골 잔치',
     };
   }
   if (/선방|클린시트|무실점|수문장|거미손/.test(h)) {
@@ -167,16 +214,16 @@ function buildFallbackHeroVisual(
       leftLabel: clubName,
       playerSeed: seed,
       playerPosition: 'GK',
-      badgeText: item.spoilerTag ?? 'CLEAN SHEET',
+      badgeText: item.spoilerTag ?? '클린시트',
     };
   }
   if (/자이언트|이변|업셋|돌풍/.test(h)) {
     return {
       kind: 'cup_giant_killing',
       leftLabel: clubName,
-      rightLabel: 'GIANT',
+      rightLabel: '강호',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'GIANT KILLING',
+      badgeText: item.spoilerTag ?? '이변',
     };
   }
   if (/매직넘버|선두 탈환|승점 차|독주/.test(h)) {
@@ -184,7 +231,7 @@ function buildFallbackHeroVisual(
       kind: 'title_race_magic',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'TITLE RACE',
+      badgeText: item.spoilerTag ?? '우승 경쟁',
     };
   }
   if (/유스|아카데미|초신성|데뷔|성골/.test(h)) {
@@ -192,25 +239,25 @@ function buildFallbackHeroVisual(
       kind: 'youth_debut_tunnel',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'ACADEMY DEBUT',
+      badgeText: item.spoilerTag ?? '유스 소식',
     };
   }
   if (/UCL|챔피언스리그|별들의 전쟁|토너먼트/.test(h)) {
     return {
       kind: 'ucl_knockout_night',
       leftLabel: clubName,
-      rightLabel: 'EUROPE',
+      rightLabel: '유럽',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'UCL NIGHT',
+      badgeText: item.spoilerTag ?? '챔피언스리그',
     };
   }
   if (/더비|강호 격돌|승점 6점|빅매치|결승/.test(h)) {
     return {
       kind: 'derby_clash',
       leftLabel: clubName,
-      rightLabel: 'RIVAL',
+      rightLabel: '라이벌',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'BIG CLASH',
+      badgeText: item.spoilerTag ?? '빅매치',
     };
   }
   if (/스폰서|매출|상업|비즈니스|계약 성사/.test(h)) {
@@ -218,7 +265,7 @@ function buildFallbackHeroVisual(
       kind: 'commercial_deal',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'COMMERCIAL DEAL',
+      badgeText: item.spoilerTag ?? '스폰서',
     };
   }
   if (/매진|암표|직관|관중석 열광/.test(h)) {
@@ -226,7 +273,7 @@ function buildFallbackHeroVisual(
       kind: 'stadium_sellout',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'SOLD OUT',
+      badgeText: item.spoilerTag ?? '매진',
     };
   }
   if (/패턴|노출|전술 논란|카운터/.test(h)) {
@@ -234,16 +281,16 @@ function buildFallbackHeroVisual(
       kind: 'tactical_pressure',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'TACTICAL PRESSURE',
+      badgeText: item.spoilerTag ?? '전술 분석',
     };
   }
   if (/충격패|덜미|패배|침묵|위기/.test(h)) {
     return {
       kind: 'crisis_press',
       leftLabel: clubName,
-      rightLabel: 'RIVAL',
+      rightLabel: '라이벌',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'PRESSURE ON',
+      badgeText: item.spoilerTag ?? '부진',
     };
   }
   if (item.category === 'training' || /각성|꿈틀|훈련장/.test(h)) {
@@ -251,7 +298,7 @@ function buildFallbackHeroVisual(
       kind: 'training_awakening',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? '⚡ TRAINING REPORT',
+      badgeText: item.spoilerTag ?? '훈련장',
     };
   }
   if (/득점왕|골든부츠|발롱|평점|시상식/.test(h)) {
@@ -259,23 +306,23 @@ function buildFallbackHeroVisual(
       kind: 'awards_gala',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'AWARDS GALA',
+      badgeText: item.spoilerTag ?? '시상식',
     };
   }
   if (item.category === 'tactics' || /대파|완승|제압|승리|전술/.test(h)) {
     return {
       kind: 'tactical_bigmatch',
       leftLabel: clubName,
-      rightLabel: 'RIVAL',
+      rightLabel: '라이벌',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'TACTICAL BRIEF',
+      badgeText: item.spoilerTag ?? '전술 분석',
     };
   }
   return {
     kind: 'wonderkid_rising',
     leftLabel: clubName,
     playerSeed: seed,
-    badgeText: item.spoilerTag ?? 'BREAKING NEWS',
+    badgeText: item.spoilerTag ?? '오늘의 뉴스',
   };
 }
 
@@ -330,7 +377,7 @@ export function NewsFeedPanel({
   });
 
   const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
-    const rawItems = feed?.items ?? [];
+    const rawItems = (feed?.items ?? []).map(cleanNewsItem);
     const newsOnly = rawItems.filter((it) => it.category !== 'community');
     const latestRound = newsOnly.reduce((max, it) => Math.max(max, it.round), 0);
 
@@ -348,7 +395,13 @@ export function NewsFeedPanel({
 
     const posts: CommunityBoardPost[] =
       feed?.communityPosts && feed.communityPosts.length > 0
-        ? feed.communityPosts
+        ? feed.communityPosts.map((p) => ({
+            ...p,
+            title: cleanFanText(p.title),
+            author: cleanFanText(p.author),
+            body: cleanFanText(p.body),
+            comments: cleanComments(p.comments),
+          }))
         : rawItems
             .filter((it) => it.category === 'community')
             .map((it, idx) => ({
@@ -357,7 +410,7 @@ export function NewsFeedPanel({
               competition: it.competition,
               boardTag: '실시간' as const,
               title: it.headline.replace(/^💬\s*/, ''),
-              author: it.comments?.[0]?.author ?? '에펨코_해축러',
+              author: it.comments?.[0]?.author ?? FALLBACK_FAN_NAME,
               body: it.body,
               views: 2100 + idx * 430,
               upvotes: 120 + idx * 25,
@@ -377,7 +430,7 @@ export function NewsFeedPanel({
   };
 
   const formatRoundBadge = (round: number, competition: string) => {
-    if (round >= 99) return '시즌 최종 결산';
+    if (round >= 99) return '시즌 결산';
     if (round === 98) return '리그 결산';
     if (competition === 'offseason') return '오프시즌';
     if (competition === 'ucl') return `UCL ${round}R`;
@@ -394,12 +447,12 @@ export function NewsFeedPanel({
           : 'flex flex-1 min-h-0 flex-col'
       }
     >
-      {/* Clean 2-Tab Bar: 주요 뉴스 | 해축 커뮤 */}
+      {/* 2-tab bar: news | community */}
       <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-line px-4 py-2">
         <button
           type="button"
           onClick={() => setActiveTab('news')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             activeTab === 'news'
               ? 'border-amber-400/60 bg-amber-500/12 text-amber-200'
               : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
@@ -415,16 +468,16 @@ export function NewsFeedPanel({
         <button
           type="button"
           onClick={() => setActiveTab('community')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             activeTab === 'community'
               ? 'border-rose-400/60 bg-rose-500/12 text-rose-200'
               : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-          <span>해축 커뮤</span>
+          <span>커뮤니티</span>
           <span className="rounded bg-rose-500/20 px-1.5 py-px text-[10px] font-bold tabular-nums text-rose-200">
-            HOT {communityPosts.length}
+            {communityPosts.length}
           </span>
         </button>
       </div>
@@ -441,9 +494,7 @@ export function NewsFeedPanel({
       >
         {activeTab === 'news' ? (
           !headlineItem ? (
-            <div className="empty-state py-8">
-              경기를 치르면 이곳에 뉴스가 올라옵니다.
-            </div>
+            <div className="empty-state">경기를 치르면 뉴스가 올라옵니다.</div>
           ) : (
             <>
               {/* ═══ TOP FEATURED HEADLINE CARD (Illustrated + Comments) ═══ */}
@@ -467,7 +518,7 @@ export function NewsFeedPanel({
                   <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
                     {isRivalShock && (
                       <span className="rounded border border-rose-400/60 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
-                        ⚡ SHOCK RIVAL MOVE
+                        라이벌 이적
                       </span>
                     )}
                     <span className="ml-auto rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-200 whitespace-nowrap">
@@ -507,14 +558,14 @@ export function NewsFeedPanel({
                       <div className="border-t border-line pt-2.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap">
-                            이 기사 베스트 댓글 ({headlineItem.comments.length})
+                            댓글 {headlineItem.comments.length}
                           </span>
                           <button
                             type="button"
                             onClick={() => setActiveTab('community')}
-                            className="py-1 text-[10.5px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
+                            className="min-h-8 px-1 text-[10.5px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
                           >
-                            해축 커뮤 더 보기 →
+                            커뮤니티 보기
                           </button>
                         </div>
                         <div className="space-y-1.5">
@@ -550,14 +601,7 @@ export function NewsFeedPanel({
                 {/* ═══ LOWER SECTION: OTHER NEWS (Scroll down) ═══ */}
                 {otherNewsItems.length > 0 && (
                   <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center justify-between px-0.5">
-                      <span className="hud-title hud-title--mono text-xs tabular-nums">
-                        그 외 최신 뉴스 ({otherNewsItems.length})
-                      </span>
-                      <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                        최근 라운드 순
-                      </span>
-                    </div>
+                    <div className="hud-title hud-title--mono px-0.5 text-xs">다른 뉴스</div>
 
                     {otherNewsItems.map((item) => {
                       const meta = CATEGORY_BADGE[item.category];
@@ -647,19 +691,17 @@ export function NewsFeedPanel({
                 )}
               </>
             )
-          ) : /* ═══ COMMUNITY TAB (FMKorea / DC Football Gallery Style) ═══ */
+          ) : /* ═══ COMMUNITY TAB ═══ */
           communityPosts.length === 0 ? (
-            <div className="empty-state py-8">
-              첫 경기를 치르면 실시간 해축 커뮤 개념글·갈드컵·경기 후기가 올라옵니다.
-            </div>
+            <div className="empty-state">첫 경기를 치르면 팬들의 글이 올라옵니다.</div>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
                 <span className="hud-title hud-title--crimson text-xs">
-                  🔥 실시간 해외축구 커뮤니티 인기글 (개념글 · 갈드컵 · 여론)
+                  지금 뜨는 글
                 </span>
                 <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                  매 라운드 자동 갱신
+                  라운드마다 새 글
                 </span>
               </div>
 
@@ -674,7 +716,7 @@ export function NewsFeedPanel({
                       <span
                         className={`rounded border px-1.5 py-px font-black whitespace-nowrap ${BOARD_TAG_STYLE[post.boardTag]}`}
                       >
-                        {post.boardTag}
+                        {BOARD_TAG_LABEL[post.boardTag] ?? post.boardTag}
                       </span>
                       <span className="min-w-0 font-bold text-slate-300 truncate">
                         {post.author}
@@ -767,23 +809,23 @@ export function NewsFeedModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="뉴스 · 해축 커뮤"
+        aria-label="뉴스 · 커뮤니티"
         className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">뉴스 · 해축 커뮤</h2>
+            <h2 className="modal-title modal-title--gold truncate">뉴스 · 커뮤니티</h2>
             <span className="hud-chip hidden sm:inline-flex">{clubName}</span>
             <InfoHelpButton
-              title="뉴스 · 해축 커뮤"
+              title="뉴스 · 커뮤니티"
               align="left"
               guideTab="legacy"
               items={[
-                '주요 뉴스: 매 라운드 가장 큰 사건(우리 팀 출신 라이벌 이적 · 타 구단 대형 이적 · 빅매치 · 훈련장 각성 · 계약 만료 루머)이 맨 위 톱 뉴스로 나옵니다.',
-                '이적시장 1~3라운드 전과 시즌 막판에는 타 구단 핵심 에이스 NFS 해제·재계약 난항·여름 바이아웃 스포일러를 미리 확인할 수 있습니다.',
-                '해축 커뮤: 실시간 팬 반응(친정팀 배신 논쟁 · 극장골 환호 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
+                '주요 뉴스: 라운드마다 가장 큰 소식이 맨 위에 올라옵니다.',
+                '이적시장이 열리기 전과 시즌 막판에는 시장에 나올 만한 스타 소식이 먼저 돕니다.',
+                '커뮤니티: 경기 결과와 이적을 두고 팬들이 남긴 글과 댓글입니다.',
               ]}
             />
           </div>

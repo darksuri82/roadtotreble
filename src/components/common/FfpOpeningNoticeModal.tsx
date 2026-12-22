@@ -9,15 +9,17 @@ import { useEffect, useMemo } from 'react';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
-  FFP_TIER1_MAX_OVERRUN_PCT,
+  FFP_TIER1_MAX_EXCESS_RATIO,
   FFP_TIER1_SCORE_PENALTY_PCT,
+  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
+  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
   FFP_TIER2_WINTER_MAX_LOANS,
-  SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
+import { CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
   ManagerAvatarConfig,
@@ -238,7 +240,7 @@ function PixelFfpAuditBanner({
           ) : (
             <FileWarning className="w-3 h-3 shrink-0" />
           )}
-          리그 재정 감사 위원회 · FFP 통지
+          리그 재정 감사 위원회
         </span>
         <div className="flex items-center gap-1.5 text-[10px] font-bold shrink-0">
           <span
@@ -279,7 +281,13 @@ export function FfpOpeningNoticeModal({
   }, [onDismiss]);
 
   const isTier2 = budgetState.ffpTier === 2;
-  const openingGrantM = budgetState.openingGrantM ?? SEASON1_BASE_OPENING_GRANT_M;
+  // Solo careers always carry an opening grant; multiplayer budgets never do (and have three short windows)
+  const isSolo = typeof budgetState.openingGrantM === 'number';
+  // Stage 1 is wider for richer clubs, and the draft cap tells the club sizes apart
+  const stage1Ratio =
+    Object.values(CLUB_TIER_PROFILES).find((p) => p.draftCapM === budgetState.capM)
+      ?.ffpStage1Ratio ?? FFP_TIER1_MAX_EXCESS_RATIO;
+  const stage1Pct = Math.round(stage1Ratio * 100);
   const accentBorder = isTier2
     ? 'modal-panel--crimson'
     : 'modal-panel--gold';
@@ -287,55 +295,56 @@ export function FfpOpeningNoticeModal({
     ? 'bg-rose-500/10 text-rose-200 border-rose-400/40'
     : 'bg-amber-500/10 text-amber-200 border-amber-400/40';
 
-  const penaltyItems: { label: string; detail: string; severe?: boolean }[] = isTier2
-    ? [
-        {
-          label: '드래프트 이월 자금 €0M',
-          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${openingGrantM}M만 지급)`,
-        },
-        {
-          label: `팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY}`,
-          detail: '시즌 내내 구단 재정 징계로 팀 케미스트리 대폭 감점',
-          severe: true,
-        },
-        {
-          label: `겨울 이적시장: 현금 영입 전면 금지 (6개월 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용)`,
-          detail: `겨울 현금 영입이 차단되며 저가 6개월 단기 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 및 긴급 FA만 허용`,
-          severe: true,
-        },
-        {
-          label: `패배 시 사기 추가 하락 (-${FFP_TIER2_LOSS_MORALE_EXTRA}단계)`,
-          detail: '경기 패배 시 선수단 사기 하락폭이 크게 가중 적용',
-          severe: true,
-        },
-        {
-          label: `명예의 전당 · 글로벌 랭킹 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
-          detail: '시즌 최종 점수 정산 시 FFP 2단계 초과 감점 반영',
-          severe: true,
-        },
-      ]
-    : [
-        {
-          label: '드래프트 이월 자금 €0M',
-          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${openingGrantM}M만 지급)`,
-        },
-        {
-          label: `팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY}`,
-          detail: `시즌 내내 팀 케미스트리 -${FFP_TIER1_CHEM_PENALTY} 페널티 적용`,
-        },
-        {
-          label: `겨울 이적시장: 영입(현금+임대) 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
-          detail: `기본 4건에서 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건으로 겨울 영입 한도 축소`,
-        },
-        {
-          label: `패배 시 사기 추가 하락 (-${FFP_TIER1_LOSS_MORALE_EXTRA}단계)`,
-          detail: '경기 패배 시 선수단 사기 하락폭 추가 적용',
-        },
-        {
-          label: `명예의 전당 · 글로벌 랭킹 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
-          detail: '시즌 최종 점수 정산 시 FFP 1단계 초과 감점 반영',
-        },
-      ];
+  const penaltyItems = [
+    isTier2
+      ? { label: `시즌 내내 팀 케미 -${FFP_TIER2_CHEM_PENALTY}`, severe: true }
+      : { label: `시즌 내내 팀 케미 -${FFP_TIER1_CHEM_PENALTY}`, severe: false },
+    ...(isSolo
+      ? isTier2
+        ? [
+            {
+              label: `겨울엔 현금 영입 불가 (6개월 임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만 가능)`,
+              severe: true,
+            },
+          ]
+        : [
+            {
+              label: `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`,
+              severe: false,
+            },
+          ]
+      : isTier2
+        ? [
+            {
+              label: `1 · 3차 이적시장 영입 불가, 2차는 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회만`,
+              severe: true,
+            },
+          ]
+        : [
+            {
+              label: `이적시장마다 영입 기회 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`,
+              severe: false,
+            },
+          ]),
+    {
+      label: `지면 사기가 ${
+        isTier2 ? FFP_TIER2_LOSS_MORALE_EXTRA : FFP_TIER1_LOSS_MORALE_EXTRA
+      }단계 더 떨어짐`,
+      severe: isTier2,
+    },
+    {
+      label: `명예의 전당 · 일일 랭킹 점수 -${
+        isTier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT
+      }%`,
+      severe: isTier2,
+    },
+    {
+      label: isSolo
+        ? `드래프트 이월금 없음 · 개막 지원금 €${budgetState.openingGrantM}M만 받습니다`
+        : '드래프트 이월금 없음',
+      severe: false,
+    },
+  ];
 
   return (
     <div
@@ -373,11 +382,8 @@ export function FfpOpeningNoticeModal({
             >
               <AlertTriangle className="w-3 h-3" />
               {isTier2
-                ? `FFP 2단계 징계 (+${FFP_TIER1_MAX_OVERRUN_PCT}% 초과)`
-                : `FFP 1단계 주의 (+1~${FFP_TIER1_MAX_OVERRUN_PCT}%)`}
-            </span>
-            <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
-              개막 전 재정 감사 결과
+                ? `FFP 2단계 · 한도 +${stage1Pct}% 넘음`
+                : `FFP 1단계 · 한도 +${stage1Pct}%까지`}
             </span>
           </div>
           <h3
@@ -386,8 +392,8 @@ export function FfpOpeningNoticeModal({
             }`}
           >
             {isTier2
-              ? '드래프트 예산 대폭 초과로 FFP 2단계 징계가 확정되었습니다'
-              : '드래프트 예산 초과로 FFP 1단계 제한 조치가 적용됩니다'}
+              ? '예산을 크게 넘겨 징계를 받습니다'
+              : '예산을 넘겨 제한을 받습니다'}
           </h3>
         </div>
 
@@ -397,7 +403,7 @@ export function FfpOpeningNoticeModal({
           <div className="rounded-md bg-canvas p-3 space-y-2 tabular-nums">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
-                스쿼드 총 지출 / 한도
+                선수단 지출 / 한도
               </span>
               <span className="font-black text-white whitespace-nowrap">
                 <span className={isTier2 ? 'text-rose-300' : 'text-amber-300'}>
@@ -408,7 +414,7 @@ export function FfpOpeningNoticeModal({
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
-                예산 초과분
+                초과
               </span>
               <span
                 className={`font-black whitespace-nowrap ${
@@ -422,9 +428,7 @@ export function FfpOpeningNoticeModal({
 
           {/* Active Penalty Checklist */}
           <div className="space-y-2">
-            <div className="hud-title hud-title--mono text-xs tabular-nums">
-              이번 시즌 적용 페널티 ({penaltyItems.length}건)
-            </div>
+            <div className="hud-title hud-title--mono text-xs">이번 시즌 제한</div>
             <div className="overflow-hidden rounded-md border border-line divide-y divide-line">
               {penaltyItems.map((item) => (
                 <div
@@ -442,10 +446,7 @@ export function FfpOpeningNoticeModal({
                           : 'text-amber-200'
                     }`}
                   >
-                    • {item.label}
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5 break-keep">
-                    {item.detail}
+                    {item.label}
                   </div>
                 </div>
               ))}
@@ -458,7 +459,7 @@ export function FfpOpeningNoticeModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="btn-primary shrink-0 px-4 py-2 text-xs"
+            className="btn-primary min-h-9 shrink-0 px-4 py-2 text-xs"
           >
             <Check className="w-3.5 h-3.5" />
             확인하고 개막

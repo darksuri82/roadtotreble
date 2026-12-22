@@ -1086,11 +1086,11 @@ export function NewsHeroVisualSvg({
 
   const captionPrimary = meta.playerName
     ? `${shortLabel(meta.playerName, 16)}${meta.playerOvr ? ` · OVR ${meta.playerOvr}` : ''}`
-    : shortLabel(meta.leftLabel ?? 'BREAKING NEWS', 18);
+    : shortLabel(meta.leftLabel ?? '오늘의 뉴스', 18);
   const captionSub =
     meta.leftLabel && meta.rightLabel && (kind === 'transfer_here_we_go' || kind === 'rival_betrayal')
       ? `${shortLabel(meta.leftLabel, 10)} → ${shortLabel(meta.rightLabel, 10)}`
-      : meta.statChip ?? shortLabel(meta.badgeText ?? 'BREAKING', 22);
+      : meta.statChip ?? shortLabel(meta.badgeText ?? '속보', 22);
   const captionScore = meta.scoreText ? shortLabel(meta.scoreText, 12) : null;
 
   return (
@@ -1098,7 +1098,7 @@ export function NewsHeroVisualSvg({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={meta.badgeText ?? '톱 뉴스 도트 일러스트'}
+        aria-label={meta.badgeText ?? '뉴스 그림'}
         shapeRendering="crispEdges"
         className="pixel-crisp block w-full h-auto select-none"
       >

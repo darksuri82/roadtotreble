@@ -729,7 +729,7 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
       ),
     );
     expect(panelHtml).toContain(withBreakthrough[0].name);
-    expect(panelHtml).toContain('유스 리그 폭주');
+    expect(panelHtml).toContain('유스 리그 맹활약');
     expect(panelHtml).toContain('1군 콜업 €0');
 
     const emptyPanelHtml = renderToStaticMarkup(

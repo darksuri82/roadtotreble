@@ -163,7 +163,7 @@ function PixelTacticalScoutBanner({
           ) : (
             <Eye className="w-3 h-3" />
           )}
-          전술 분석실 스카우팅 리포트
+          전술 분석실
         </span>
       </div>
 
@@ -204,14 +204,13 @@ export function TacticalAdaptationModal({
   const tacticName = TACTICS[alert.repeatedTactic]?.name ?? alert.repeatedTactic;
   const roundLabel =
     typeof alert.triggeredAtRound === 'number'
-      ? `${alert.triggeredAtRound}R 파훼 경계 도달`
-      : '파훼 경계 도달';
+      ? `${alert.triggeredAtRound}R 경기 뒤`
+      : '이번 경기 뒤';
   const headline =
-    alert.headline ??
-    '상대 감독들이 우리 전술 패턴을 완벽히 읽어냈습니다';
+    alert.headline ?? '상대가 우리 전술을 읽었습니다';
   const detail =
     alert.detail ??
-    `최근 ${alert.consecutiveCount}경기 연속 동일 패턴이 노출되어(노출도 ${alert.exposureScore}/100), 다음 경기부터 상대 명장 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`;
+    `최근 ${alert.consecutiveCount}경기 연속 같은 전술을 썼습니다. 다음 경기부터 상대가 맞춤 전술로 나올 수 있습니다.`;
   const accentBorder = isDanger
     ? 'modal-panel--crimson'
     : 'modal-panel--gold';
@@ -219,8 +218,8 @@ export function TacticalAdaptationModal({
     ? 'bg-rose-500/10 text-rose-200 border-rose-400/40'
     : 'bg-amber-500/10 text-amber-200 border-amber-400/40';
   const barStyle = isDanger
-    ? 'bg-gradient-to-r from-amber-500 to-rose-500'
-    : 'bg-gradient-to-r from-amber-500 to-amber-300';
+    ? 'bg-rose-500'
+    : 'bg-amber-400';
 
   return (
     <div
@@ -256,7 +255,7 @@ export function TacticalAdaptationModal({
             <span
               className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${badgeStyle}`}
             >
-              전술 노출도 · {isDanger ? '파훼 경계' : '주의'}
+              전술 노출 · {isDanger ? '파훼 경계' : '주의'}
             </span>
             <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
               {roundLabel}
@@ -277,7 +276,7 @@ export function TacticalAdaptationModal({
           <div className="rounded-md bg-canvas p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
-                반복 패턴
+                계속 쓴 전술
               </span>
               <span className="font-bold text-white whitespace-nowrap">
                 {alert.repeatedFormation} · {tacticName}
@@ -287,7 +286,7 @@ export function TacticalAdaptationModal({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-semibold whitespace-nowrap">
-                  상대 전술 노출도
+                  노출도
                 </span>
                 <span
                   className={`font-black tabular-nums whitespace-nowrap ${
@@ -311,7 +310,7 @@ export function TacticalAdaptationModal({
           </p>
 
           <div className="border-t border-line pt-3 text-[11px] leading-relaxed text-slate-400 break-keep">
-            포메이션 또는 전술 스타일을 1경기라도 바꾸면 노출도가 해소됩니다.
+            포메이션이나 전술 하나만 바꿔도 노출도가 크게 내려갑니다. 바로 되돌리면 다시 오릅니다.
           </div>
         </div>
 
@@ -320,7 +319,7 @@ export function TacticalAdaptationModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="btn-ghost px-3.5 py-2 text-xs"
+            className="btn-ghost min-h-9 px-3.5 py-2 text-xs"
           >
             확인
           </button>
@@ -331,10 +330,10 @@ export function TacticalAdaptationModal({
                 onDismiss();
                 onGoToTactics();
               }}
-              className="btn-primary px-3.5 py-2 text-xs"
+              className="btn-primary min-h-9 px-3.5 py-2 text-xs"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              전술 수정하러 가기
+              전술 바꾸러 가기
             </button>
           )}
         </div>

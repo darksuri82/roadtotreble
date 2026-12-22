@@ -34,14 +34,13 @@ export function InjuryReturnToast({
           key={item.id}
           role="status"
           aria-live="polite"
-          className="pointer-events-auto flex items-center justify-between gap-2.5 rounded-lg border border-emerald-400/55 bg-raised px-3.5 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
+          className="pointer-events-auto flex items-center justify-between gap-2.5 rounded-lg border border-emerald-400/55 bg-raised px-3.5 py-2.5 shadow-xl"
         >
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
             <p className="min-w-0 text-xs font-semibold text-emerald-100 leading-snug break-keep">
               <span className="text-white font-extrabold">{item.playerName}</span>{' '}
-              부상 완치 — 선발 라인업
-              {item.slotLabel ? `(${item.slotLabel})` : ''}에 자동 복귀했습니다
+              부상 회복 · {item.slotLabel ? `${item.slotLabel} ` : ''}선발로 돌아왔습니다
             </p>
           </div>
           <button

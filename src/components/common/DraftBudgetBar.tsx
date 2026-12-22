@@ -5,9 +5,11 @@ import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
   FFP_TIER1_SCORE_PENALTY_PCT,
+  FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
+  FFP_TIER2_WINTER_MAX_LOANS,
   LEGEND_FLAT_DRAFT_COST_M,
 } from '../../engine/budgetEngine';
 import {
@@ -65,6 +67,14 @@ export function DraftBudgetBar({
   const isOverCap = activeTier >= 1;
   const isTier2 = activeTier === 2;
 
+  // Only solo careers have a club tier and one winter window; multiplayer windows work differently
+  const stage1Market = clubTier
+    ? `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건`
+    : '이적시장 영입 기회 감소';
+  const stage2Market = clubTier
+    ? `겨울 현금 영입 불가(임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만)`
+    : '이적시장 영입 거의 막힘';
+
   const containerStyle = isTier2
     ? 'border-rose-500/70 bg-rose-500/[0.07]'
     : isOverCap
@@ -89,18 +99,18 @@ export function DraftBudgetBar({
     activeTier === 2
       ? {
           badge: 'bg-rose-500/15 text-rose-200 border-rose-400/50',
-          label: `FFP 2단계 초과 (+${projected.excessPct}%)`,
+          label: `FFP 2단계 (+${projected.excessPct}%)`,
           icon: <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />,
         }
       : activeTier === 1
         ? {
             badge: 'bg-rose-500/10 text-rose-200 border-rose-400/40',
-            label: `FFP 1단계 초과 (+${projected.excessPct}%)`,
+            label: `FFP 1단계 (+${projected.excessPct}%)`,
             icon: <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />,
           }
         : {
             badge: 'bg-emerald-500/10 text-emerald-200 border-emerald-500/35',
-            label: '예산 준수',
+            label: '예산 안',
             icon: <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />,
           };
 
@@ -136,8 +146,8 @@ export function DraftBudgetBar({
                   : 'border-sky-400/45 bg-sky-500/12 text-sky-200'
               }`}
             >
-              프리뷰 {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
-              {projected.ffpTier >= 1 ? ' (초과!)' : ''}
+              {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
+              {projected.ffpTier >= 1 ? ' (초과)' : ''}
             </span>
           )}
         </div>
@@ -146,7 +156,7 @@ export function DraftBudgetBar({
           {projected.remainingM > 0 ? (
             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-200 tabular-nums whitespace-nowrap">
               <Coins className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
-              이월 예정 €{Math.round(projected.remainingM * carryRate)}M
+              이월 €{Math.round(projected.remainingM * carryRate)}M
             </span>
           ) : (
             <span
@@ -156,15 +166,17 @@ export function DraftBudgetBar({
             </span>
           )}
           <InfoHelpButton
-            title="드래프트 예산 & FFP 소프트 캡"
+            title="드래프트 예산과 FFP"
             align="right"
             guideTab="budget"
             guideSection="guide-budget-ffp"
             items={[
-              `16인 총 예산 상한은 €${summary.capM}M입니다. 남은 예산은 시즌 이적 자금으로 ${Math.round(carryRate * 100)}% 이월됩니다.`,
-              `시대별 클래식은 전원 €${LEGEND_FLAT_DRAFT_COST_M}M 통일 균일가(슈퍼스타 하위권 수준)이며, 다수 수집 시 FFP 압박이 커집니다.`,
-              `1단계 초과 (+1%~+${stage1Pct}%): 이월 €0 · 겨울 이적시장 영입(현금+임대) 최대 2건 · 팀 케미 -${FFP_TIER1_CHEM_PENALTY} · 패배 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%.`,
-              `2단계 초과 (+${stage1Pct}% 초과): 이월 €0 · 겨울 현금 영입 금지(단기 임대 1건 · 상시 FA 허용) · 팀 케미 -${FFP_TIER2_CHEM_PENALTY} · 패배 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%.`,
+              carryRate >= 1
+                ? `16명을 €${summary.capM}M 안에서 뽑습니다. 남은 돈은 모두 이적 자금이 됩니다.`
+                : `16명을 €${summary.capM}M 안에서 뽑습니다. 남은 돈의 ${Math.round(carryRate * 100)}%는 이적 자금이 됩니다.`,
+              `시대별 클래식은 누구나 €${LEGEND_FLAT_DRAFT_COST_M}M입니다. 여럿 모으면 예산을 넘기기 쉽습니다.`,
+              `FFP 1단계 (${stage1Pct}%까지 초과): 이월 없음, ${stage1Market}, 팀 케미 -${FFP_TIER1_CHEM_PENALTY}. 지면 사기가 ${FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 떨어지고 점수는 ${FFP_TIER1_SCORE_PENALTY_PCT}% 깎입니다.`,
+              `FFP 2단계 (${stage1Pct}% 넘게 초과): 이월 없음, ${stage2Market}, 팀 케미 -${FFP_TIER2_CHEM_PENALTY}. 지면 사기가 ${FFP_TIER2_LOSS_MORALE_EXTRA}단계 더 떨어지고 점수는 ${FFP_TIER2_SCORE_PENALTY_PCT}% 깎입니다.`,
             ]}
           />
         </div>
@@ -175,7 +187,7 @@ export function DraftBudgetBar({
         <div className="relative h-2.5 w-full rounded-full bg-canvas border border-line overflow-hidden">
           {/* Confirmed Spent Bar */}
           <div
-            className={`absolute inset-y-0 left-0 transition-[width,left] duration-300 ${baseBarClass}`}
+            className={`absolute inset-y-0 left-0 transition-[width] duration-300 ${baseBarClass}`}
             style={{ width: `${baseFillPct}%` }}
           />
           {/* Live Preview Candidate Extension Bar */}
@@ -192,13 +204,13 @@ export function DraftBudgetBar({
           <div
             className="absolute inset-y-0 w-0.5 bg-amber-300 z-10"
             style={{ left: `${capMarkerPct}%` }}
-            title={`1차 경계 (예산 한도 €${tier1LimitM}M)`}
+            title={`예산 한도 €${tier1LimitM}M`}
           />
           {/* Stage 2 Boundary Marker */}
           <div
             className="absolute inset-y-0 w-0.5 bg-rose-400 z-10"
             style={{ left: `${tier2MarkerPct}%` }}
-            title={`2차 경계 (FFP 2단계 기준 €${tier2LimitM}M)`}
+            title={`FFP 2단계 €${tier2LimitM}M`}
           />
         </div>
 
@@ -212,8 +224,9 @@ export function DraftBudgetBar({
                   : 'bg-rose-500/15 text-rose-200 border border-rose-400/45'
               }`}
             >
-              1차 경계(€{tier1LimitM}M):{' '}
-              {toTier1M >= 0 ? `€${toTier1M}M 남음` : `+€${Math.abs(toTier1M)}M 초과`}
+              {toTier1M >= 0
+                ? `한도까지 €${toTier1M}M`
+                : `한도보다 €${Math.abs(toTier1M)}M 초과`}
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
@@ -222,16 +235,17 @@ export function DraftBudgetBar({
                   : 'bg-rose-500/15 text-rose-200 border border-rose-400/45'
               }`}
             >
-              2차 경계(€{tier2LimitM}M):{' '}
-              {toTier2M >= 0 ? `€${toTier2M}M 남음` : `+€${Math.abs(toTier2M)}M 초과`}
+              {toTier2M >= 0
+                ? `FFP 2단계까지 €${toTier2M}M`
+                : `FFP 2단계 기준보다 €${Math.abs(toTier2M)}M 초과`}
             </span>
           </div>
 
           {activeTier > 0 && (
             <span className="text-[11px] font-bold text-rose-300 break-keep">
               {activeTier === 1
-                ? `FFP 1단계: 겨울 최대 2건 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`
-                : `FFP 2단계: 겨울 현금 금지(임대 1건 · FA 허용) · 케미 -${FFP_TIER2_CHEM_PENALTY} · 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`}
+                ? `${stage1Market}, 케미 -${FFP_TIER1_CHEM_PENALTY}, 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`
+                : `${stage2Market}, 케미 -${FFP_TIER2_CHEM_PENALTY}, 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`}
             </span>
           )}
         </div>
