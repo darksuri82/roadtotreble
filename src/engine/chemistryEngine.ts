@@ -570,7 +570,7 @@ export function calculateChemistry(
     if (playerReasons.length > 0) reasons.push(...playerReasons);
     if (managerReason) reasons.push(managerReason);
     if (isAdapting) {
-      reasons.push(`신규 영입 적응기 (${adaptationRemaining}경기 남음 · 실효 ${adaptationPenalty})`);
+      reasons.push(`신규 영입 적응기 (${adaptationRemaining}경기 남음 · 지금 ${adaptationPenalty})`);
     }
 
     const fit = evaluatePositionFit(

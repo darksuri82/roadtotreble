@@ -138,9 +138,9 @@ export const DIRECTOR_VAR_OFFSIDE_MAX_EXCESS = 0.014;
 /** Any Director goal / save / chance scorer is at least level when the pass is struck. */
 export const DIRECTOR_ONSIDE_HOLD_MARGIN = 0.006;
 
-export const VAR_CHECK_TITLE = 'VAR CHECK · 오프사이드 판독 중';
+export const VAR_CHECK_TITLE = 'VAR 판독 중 · 오프사이드';
 export const VAR_VERDICT_TITLE_IFK = 'VAR 판정 · 오프사이드 (간접 프리킥)';
-export const VAR_VERDICT_TITLE_NO_GOAL = 'VAR 판정 · 오프사이드 (NO GOAL)';
+export const VAR_VERDICT_TITLE_NO_GOAL = 'VAR 판정 · 오프사이드 (득점 취소)';
 
 /**
  * Restarts whose ball, received directly, can never produce an offside offence (Law 11.3: throw-in,

@@ -309,8 +309,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['deep_playmaker', 'playmaker_10'],
     conflictPlaystyles: ['poacher', 'stopper_cb'],
     staminaMult: 0.98,
-    ipSummary: '후방 전개·탈압박 템포 조율·대각선 반대전환 및 킬패스 주도',
-    oopTradeoff: '강한 전방 압박에 드리블·탈압박 열세 시 위험 지역 턴오버 실점 리스크',
+    ipSummary: '뒤에서 공을 받아 압박을 벗기고, 반대편이나 전방으로 길게 뿌린다',
+    oopTradeoff: '압박이 센 팀을 만나면 우리 진영에서 공을 뺏길 수 있다',
   },
   ball_winner_anchor: {
     id: 'ball_winner_anchor',
@@ -323,8 +323,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['ball_winner', 'stopper_cb'],
     conflictPlaystyles: ['playmaker_10', 'poacher'],
     staminaMult: 0.90,
-    ipSummary: '포백 앞 차단·역습 저지 및 오버래핑 풀백 뒷공간 커버',
-    oopTradeoff: '공격 가담 최소화(전진 패스·박스 침투 볼륨 감소)',
+    ipSummary: '포백 앞에서 공을 끊고, 풀백이 올라간 자리를 메운다',
+    oopTradeoff: '공격에는 거의 올라가지 않는다',
   },
   mezzala: {
     id: 'mezzala',
@@ -337,8 +337,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['box_to_box', 'playmaker_10'],
     conflictPlaystyles: ['stopper_cb', 'shot_stopper'],
     staminaMult: 1.14,
-    ipSummary: '측면-중앙 하프스페이스 침투·늦은 박스 쇄도 및 삼자 연계 강화',
-    oopTradeoff: '전진 성향으로 측면·중원 전환 수비 공백 및 체력 소모 ×1.14',
+    ipSummary: '측면과 중앙 사이로 뛰어들어 박스까지 들어간다',
+    oopTradeoff: '올라간 사이 중원이 빈다 · 체력 소모 ×1.14',
   },
   free_roam_10: {
     id: 'free_roam_10',
@@ -351,8 +351,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['playmaker_10', 'inverted_winger'],
     conflictPlaystyles: ['ball_winner', 'stopper_cb'],
     staminaMult: 1.04,
-    ipSummary: '볼 사이드 포켓 자유 이동·볼 매그넷·창의적 최종 패스 집중',
-    oopTradeoff: '수비 복귀·전방 압박 가담 감소로 중앙 수비 밀도 저하',
+    ipSummary: '빈 곳을 찾아다니며 공을 자주 받고 마지막 패스를 넣는다',
+    oopTradeoff: '압박과 수비 복귀가 적어 중앙이 헐거워진다',
   },
   // v12.54.0
   box_to_box: {
@@ -366,8 +366,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['box_to_box', 'ball_winner'],
     conflictPlaystyles: ['poacher', 'stopper_cb'],
     staminaMult: 1.18,
-    ipSummary: '양 박스를 오가는 활동량·늦은 박스 쇄도와 전환 수비 복귀 동시 수행',
-    oopTradeoff: '체력 소모 ×1.18 — 후반 활동량 저하 및 포지션 규율 이탈 리스크',
+    ipSummary: '양쪽 박스를 오간다. 늦게 뛰어들고, 뺏기면 바로 내려온다',
+    oopTradeoff: '후반이면 발이 무거워진다 · 체력 소모 ×1.18',
   },
 
   // ── Defenders ──
@@ -382,8 +382,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['attacking_wingback', 'classic_winger'],
     conflictPlaystyles: ['stopper_cb', 'poacher'],
     staminaMult: 1.20,
-    ipSummary: '터치라인 깊숙한 오버래핑·얼리/바이라인 크로스 및 측면 수적 우위',
-    oopTradeoff: '전환 순간 측면 뒷공간 노출 및 체력 소모 ×1.20 (커버 앵커 미배치 시 역습 취약)',
+    ipSummary: '터치라인을 타고 끝까지 올라가 크로스를 올린다',
+    oopTradeoff: '공을 뺏기면 뒷공간이 열린다. 뒤를 받칠 앵커가 없으면 더 위험하다 · 체력 소모 ×1.20',
   },
   inverted_fb: {
     id: 'inverted_fb',
@@ -396,8 +396,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['deep_playmaker', 'ball_playing_cb'],
     conflictPlaystyles: ['classic_winger', 'poacher'],
     staminaMult: 1.05,
-    ipSummary: '공격 시 중앙 하프스페이스 가담·중원 빌드업 삼각형 및 전환 수비 안정',
-    oopTradeoff: '터치라인 오버래핑 폭 축소(측면 크로스 화력 감소)',
+    ipSummary: '공격 때 중원으로 들어와 패스를 돕고 역습 길목을 지킨다',
+    oopTradeoff: '바깥으로 올라가지 않아 크로스가 줄어든다',
   },
   ball_playing_cb: {
     id: 'ball_playing_cb',
@@ -410,8 +410,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['ball_playing_cb', 'deep_playmaker'],
     conflictPlaystyles: ['poacher', 'classic_winger'],
     staminaMult: 0.96,
-    ipSummary: '후방 전진 패스·라인 브레이킹 전개 및 상대 압박 회피력 강화',
-    oopTradeoff: '고압박 상대 시 후방 볼 소유·패스 미스 치명적 실점 리스크',
+    ipSummary: '수비 라인에서 전진 패스를 찔러 공격을 시작한다',
+    oopTradeoff: '압박에 걸려 패스가 끊기면 곧장 실점 위기다',
   },
   covering_stopper: {
     id: 'covering_stopper',
@@ -424,8 +424,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['stopper_cb', 'ball_winner'],
     conflictPlaystyles: ['playmaker_10', 'inverted_winger'],
     staminaMult: 0.90,
-    ipSummary: '수비 뒷공간 커버·공중볼 장악 및 오버래핑 풀백 배후 보호',
-    oopTradeoff: '후방 빌드업 전진 패스 기여 축소 및 볼 순환 둔화',
+    ipSummary: '동료 뒤를 받치고 공중볼을 걷어낸다',
+    oopTradeoff: '앞으로 찌르는 패스가 적어 공이 느리게 돈다',
   },
   // v12.54.0
   tuck_in_fb: {
@@ -439,8 +439,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['stopper_cb', 'ball_playing_cb'],
     conflictPlaystyles: ['attacking_wingback', 'classic_winger'],
     staminaMult: 0.96,
-    ipSummary: '빌드업 시 센터백 옆으로 좁혀 3백 형성·반대 측면 윙백 전진 뒷공간 커버',
-    oopTradeoff: '측면 공격 가담·크로스 공급 거의 없음(측면 폭은 윙어 몫)',
+    ipSummary: '센터백 옆으로 좁혀 3백을 만들고 반대쪽 윙백을 올려 보낸다',
+    oopTradeoff: '측면 공격에는 거의 끼지 않는다. 폭은 윙어가 벌려야 한다',
   },
 
   // ── Forwards ──
@@ -455,8 +455,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['classic_winger', 'attacking_wingback'],
     conflictPlaystyles: ['poacher', 'stopper_cb'],
     staminaMult: 1.12,
-    ipSummary: '측면 끝까지 벌린 1v1 돌파·바이라인 크로스 및 컷백 공급 극대화',
-    oopTradeoff: '직접 슈팅 각도 축소 및 중앙 연계 가담 감소(체력 소모 ×1.12)',
+    ipSummary: '측면 끝까지 벌려 1대1로 뚫고 크로스나 컷백을 올린다',
+    oopTradeoff: '직접 때릴 각이 좁고 중앙 연계가 적다 · 체력 소모 ×1.12',
   },
   inside_forward: {
     id: 'inside_forward',
@@ -469,8 +469,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['inverted_winger', 'line_breaker'],
     conflictPlaystyles: ['classic_winger', 'ball_winner'],
     staminaMult: 1.08,
-    ipSummary: '하프스페이스 대각선 컷인 슈팅·감아차기 및 바깥 오버래핑 공간 개방',
-    oopTradeoff: '측면 수비 복귀 감소 및 밀집 박스 상대 시 슈팅 각도 봉쇄 리스크',
+    ipSummary: '안으로 접고 들어와 때리고, 바깥은 풀백에게 내준다',
+    oopTradeoff: '수비 복귀가 적고, 박스가 꽉 차면 때릴 각이 없다',
   },
   target_man: {
     id: 'target_man',
@@ -483,8 +483,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['complete_forward', 'poacher'],
     conflictPlaystyles: ['classic_winger', 'deep_playmaker'],
     staminaMult: 0.97,
-    ipSummary: '등지고 버티는 볼 홀딩·2선 리턴패스 벽 연계 및 문전 공중볼 헤더 집중',
-    oopTradeoff: '전방 뒷공간 스프린트 역습 속도 둔화(강력한 공중볼 CB 상대 시 고립 리스크)',
+    ipSummary: '등지고 버텨 2선에 내주고, 문전에서는 머리로 끝낸다',
+    oopTradeoff: '뒷공간으로 뛰는 역습이 느리다. 공중볼에 강한 센터백을 만나면 고립된다',
   },
   line_breaker_st: {
     id: 'line_breaker_st',
@@ -497,8 +497,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['line_breaker', 'poacher'],
     conflictPlaystyles: ['deep_playmaker', 'stopper_cb'],
     staminaMult: 1.12,
-    ipSummary: '수비 최종 라인 뒷공간 직선 침투·스루패스 1대1 및 고속 역습 마무리',
-    oopTradeoff: '후방 연계 참여 감소 및 로우블록 밀집 수비 상대 시 공간 부족(체력 ×1.12)',
+    ipSummary: '수비 라인 뒤로 곧장 뛰어 골키퍼와 1대1을 만든다',
+    oopTradeoff: '연계에 덜 끼고, 내려선 수비 앞에서는 뛸 곳이 없다 · 체력 소모 ×1.12',
   },
   // v12.54.0
   false_nine: {
@@ -512,8 +512,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['playmaker_10', 'complete_forward'],
     conflictPlaystyles: ['poacher', 'stopper_cb'],
     staminaMult: 1.04,
-    ipSummary: '최전방에서 2선으로 내려와 센터백을 끌어내고 라인 사이 연계·침투 공간 개방',
-    oopTradeoff: '박스 안 상주 감소로 크로스 타깃·문전 마무리 볼륨 축소',
+    ipSummary: '최전방에서 내려와 센터백을 끌어내고 동료가 뛸 자리를 만든다',
+    oopTradeoff: '박스를 자주 비워 크로스를 받아 넣을 사람이 준다',
   },
   shadow_striker: {
     id: 'shadow_striker',
@@ -526,8 +526,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['poacher', 'line_breaker'],
     conflictPlaystyles: ['deep_playmaker', 'ball_winner'],
     staminaMult: 1.08,
-    ipSummary: '최전방 공격수 뒤에서 늦게 박스로 파고들어 세컨볼·컷백 마무리',
-    oopTradeoff: '전방 압박·수비 복귀 가담 감소 및 연계 패스 볼륨 축소(체력 ×1.08)',
+    ipSummary: '최전방 뒤에 숨어 있다가 늦게 박스로 들어가 마무리한다',
+    oopTradeoff: '압박과 수비 복귀가 적고 패스도 덜 돌린다 · 체력 소모 ×1.08',
   },
 
   // ── Goalkeepers (v12.41.0) ──
@@ -542,8 +542,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['sweeper_keeper'],
     conflictPlaystyles: ['shot_stopper'],
     staminaMult: 1.04,
-    ipSummary: '높은 위치에서 뒷공간 스루패스 선제 차단·후방 빌드업 숫자 우위 및 롱킥 전환',
-    oopTradeoff: '골문을 비우는 전진으로 중거리 로빙슛·1대1 각도 노출 리스크(체력 ×1.04)',
+    ipSummary: '박스 밖까지 나와 뒷공간 패스를 걷어내고 빌드업을 돕는다',
+    oopTradeoff: '골문을 비운 사이 머리 위로 넘기는 슛에 당할 수 있다 · 체력 소모 ×1.04',
   },
   line_shot_stopper: {
     id: 'line_shot_stopper',
@@ -556,8 +556,8 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     affinityPlaystyles: ['shot_stopper'],
     conflictPlaystyles: ['sweeper_keeper'],
     staminaMult: 0.94,
-    ipSummary: '골라인 근처 반사 선방·박스 안 슈팅 각도 차단 및 세컨볼 안정 처리',
-    oopTradeoff: '하이라인 뒷공간 커버·후방 빌드업 가담 축소(로우블록과 궁합)',
+    ipSummary: '골라인에 머물며 반사 신경으로 박스 안 슛을 막는다',
+    oopTradeoff: '라인 뒤로 넘어온 공에는 잘 나오지 않는다. 내려선 수비와 잘 맞는다',
   },
 };
 

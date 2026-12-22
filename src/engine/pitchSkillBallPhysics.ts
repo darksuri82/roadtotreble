@@ -1994,7 +1994,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
   },
   stepover_burst: {
     id: 'stepover_burst',
-    labelKo: '헛다리 폭발 돌파',
+    labelKo: '헛다리 돌파',
     minDri: 80,
     minPac: 78,
     minPas: 0,

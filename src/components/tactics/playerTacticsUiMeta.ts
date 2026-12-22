@@ -112,7 +112,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     id: 'finish',
     label: '피니시 중심',
     shortLabel: '피니시',
-    description: '박스 마무리·슈팅 지분 극대화',
+    description: '슛 기회를 이 선수에게 모은다',
     keyStatsText: 'SHO · PHY',
     group: 'attack',
   },
@@ -120,7 +120,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     id: 'playmaking',
     label: '플레이메이킹 중심',
     shortLabel: '플레이메이킹',
-    description: '최종 패스·전개·도움 지분 집중',
+    description: '마지막 패스가 이 선수를 거친다',
     keyStatsText: 'PAS · DRI',
     group: 'attack',
   },
@@ -128,7 +128,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     id: 'iso_crack',
     label: '측면 크랙 중심',
     shortLabel: '측면 크랙',
-    description: '1v1 아이솔레이션 돌파·찬스 창출',
+    description: '측면에서 1대1을 걸게 한다',
     keyStatsText: 'DRI · PAC',
     group: 'attack',
   },
@@ -136,7 +136,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     id: 'line_marshal',
     label: '라인 지휘 중심',
     shortLabel: '라인 지휘',
-    description: '라인 간격·오프사이드 전진·배후 커버',
+    description: '라인 간격과 오프사이드를 지휘한다',
     keyStatsText: 'DEF · IQ',
     group: 'defense',
   },
@@ -144,7 +144,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     id: 'breakwater',
     label: '방파제 중심',
     shortLabel: '방파제',
-    description: '상대 에이스 봉쇄·박스 진입 차단',
+    description: '상대 에이스를 박스 앞에서 막는다',
     keyStatsText: 'DEF · PHY',
     group: 'defense',
   },
@@ -165,19 +165,19 @@ export const SET_PIECE_KIND_META: readonly SetPieceKindMeta[] = [
     kind: 'penalty',
     label: '페널티킥 (PK)',
     shortLabel: 'PK',
-    description: '경기 중 PK 및 승부차기 1번 키커',
+    description: '경기 중 PK와 승부차기 1번',
   },
   {
     kind: 'directFk',
     label: '직접 프리킥 (FK)',
     shortLabel: '직접 FK',
-    description: '박스 부근 직접 프리킥 슈팅 전담',
+    description: '박스 근처에서 직접 차는 프리킥',
   },
   {
     kind: 'cornerFk',
     label: '코너킥 (CK)',
     shortLabel: '코너킥',
-    description: '코너·측면 간접 프리킥 킥 품질 전담',
+    description: '코너킥과 측면에서 올리는 프리킥',
   },
 ];
 
@@ -195,21 +195,21 @@ export const SUB_FREQUENCY_OPTIONS: readonly SubFrequencyMeta[] = [
     label: '보수적',
     timing: "70'~84'",
     count: '2~3명',
-    detail: '주전 조직력 유지 · 후반 막판 최소 교체',
+    detail: '주전 위주로 가고 막판에만 바꾼다',
   },
   {
     id: 'balanced',
     label: '밸런스',
     timing: "60'~82'",
     count: '3~4명',
-    detail: '체력과 경기 흐름의 균형 잡힌 표준 교체',
+    detail: '지치는 선수부터 차례로 바꾼다',
   },
   {
     id: 'aggressive',
     label: '적극 로테이션',
     timing: "52'~76'",
     count: '4~5명',
-    detail: '이른 타이밍 신선한 자원 다수 투입 · 에너지 유지',
+    detail: '일찍부터 여러 명을 바꿔 체력을 아낀다',
   },
 ];
 
@@ -223,17 +223,17 @@ export const SUB_PRIORITY_OPTIONS: readonly SubPriorityMeta[] = [
   {
     id: 'stamina',
     label: '체력 우선',
-    detail: '피로도가 빠르게 누적된 선발부터 안정 교체',
+    detail: '가장 지친 선발부터 뺀다',
   },
   {
     id: 'tactical',
     label: '상황별 승부수',
-    detail: '리드·추격 스코어에 맞춰 공격/수비 카드 투입',
+    detail: '이기면 수비, 지면 공격 카드를 먼저 넣는다',
   },
   {
     id: 'youth_dev',
     label: '유스·육성 우선',
-    detail: '벤치 성골 유스·집중 육성 유망주 출전 시간 우선 확보',
+    detail: '벤치의 유스와 집중 육성 선수부터 넣는다',
   },
 ];
 
@@ -294,9 +294,9 @@ export interface SetPieceCandidateEvaluation {
 
 /** How the hidden kicker ranking score is built (tooltip only). */
 export const SET_PIECE_SCORE_BASIS: Record<SetPieceKind, string> = {
-  penalty: '적합 점수 = 핵심 SHO 65% + 보조 PAS·PHY 35% + 플레이스타일 보정',
-  directFk: '적합 점수 = 핵심 SHO·CRO 65% + 보조 PAS 35% + 플레이스타일 보정',
-  cornerFk: '적합 점수 = 핵심 CRO·PAS 65% + 보조 DRI 35% + 플레이스타일 보정',
+  penalty: '슈팅을 가장 크게 보고 패스와 몸싸움을 더한 점수',
+  directFk: '슈팅과 크로스를 가장 크게 보고 패스를 더한 점수',
+  cornerFk: '크로스와 패스를 가장 크게 보고 드리블을 더한 점수',
 };
 
 export function formatSetPieceStatSummary(
@@ -449,10 +449,10 @@ export function buildMatchupFacingDetail(params: {
     const avgDef = avgInt(defMid.map((e) => getPlayerAttributes(e.player).def), 78);
     oppFacingSummary =
       oppManagerOvr >= 85
-        ? `상대 수비 블록(평균 DEF ${avgDef}) · 명장(OVR ${oppManagerOvr}) 집중 견제`
-        : `상대 수비 블록 (평균 DEF ${avgDef} · ${tacticName})`;
+        ? `상대 수비(평균 DEF ${avgDef}) · 감독(OVR ${oppManagerOvr}) 집중 견제`
+        : `상대 수비 (평균 DEF ${avgDef} · ${tacticName})`;
     if (item.verdict === 'risk') {
-      actionHint = '모드 전환 또는 다른 에이스로 중심축 분산 권장';
+      actionHint = '중심축 방식을 바꾸거나 다른 선수에게 맡기세요';
     }
     return { myStatSummary, oppFacingSummary, actionHint };
   }
@@ -463,7 +463,7 @@ export function buildMatchupFacingDetail(params: {
       const avgPac = avgInt(pressPool.map((e) => getPlayerAttributes(e.player).pac), 78);
       oppFacingSummary = `상대 ${tacticName} 전방 압박 (평균 PAC ${avgPac})`;
       if (item.verdict === 'risk') {
-        actionHint = '압박 강한 상대 — 홀딩 앵커 전환 또는 역할 해제 권장';
+        actionHint = '홀딩 앵커로 바꾸는 편이 안전합니다';
       }
       break;
     }
@@ -480,7 +480,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 ${topCreator.sub} ${topCreator.player.name} (PAS ${a.pas}·DRI ${a.dri})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = 'DEF·PHY 우수한 중원 자원으로 변경 권장';
+        actionHint = '수비와 몸싸움이 더 강한 미드필더에게 맡기세요';
       }
       break;
     }
@@ -489,9 +489,9 @@ export function buildMatchupFacingDetail(params: {
         (oppMid.length > 0 ? oppMid : oppEntries).map((e) => getPlayerAttributes(e.player).def),
         77,
       );
-      oppFacingSummary = `상대 중원 수비 블록 (평균 DEF ${avgMidDef})`;
+      oppFacingSummary = `상대 중원 (평균 DEF ${avgMidDef})`;
       if (item.verdict === 'risk') {
-        actionHint = '중원 경합 열세 — 수비 커버 또는 역할 해제 검토';
+        actionHint = '뒤를 받칠 앵커를 붙이거나 역할을 푸세요';
       }
       break;
     }
@@ -500,9 +500,9 @@ export function buildMatchupFacingDetail(params: {
         [...oppMid, ...oppCbs].map((e) => getPlayerAttributes(e.player).def),
         78,
       );
-      oppFacingSummary = `상대 중원·박스 블록 (평균 DEF ${avgDef} · ${tacticName})`;
+      oppFacingSummary = `상대 중원·센터백 (평균 DEF ${avgDef} · ${tacticName})`;
       if (item.verdict === 'risk') {
-        actionHint = '밀집 수비 상대 — 측면 전개 역할 조합 권장';
+        actionHint = '측면으로 벌리는 역할을 섞으면 숨통이 트입니다';
       }
       break;
     }
@@ -525,13 +525,13 @@ export function buildMatchupFacingDetail(params: {
         const a = getPlayerAttributes(facingAtt.player);
         oppFacingSummary = `상대 ${facingAtt.sub} ${facingAtt.player.name} (PAC ${a.pac}·DRI ${a.dri})`;
         actionHint = hasCoverRole
-          ? '상대 측면 역습 강세 — 인버티드 FB 전환 또는 역할 해제 검토'
-          : '홀딩 앵커·커버링 CB 배치 권장 (뒷공간 60% 상쇄)';
+          ? '인버티드 FB로 바꾸면 뒤가 덜 빕니다'
+          : '홀딩 앵커나 커버링 CB를 두면 뒷공간 부담이 60% 줄어듭니다';
       } else if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);
         oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac})`;
         if (!hasCoverRole && facingAtt) {
-          actionHint = '전환 시 뒷공간 주의 — 커버 앵커 동반 시 안정성↑';
+          actionHint = '공을 뺏기면 뒤가 빕니다. 홀딩 앵커를 함께 세우세요';
         }
       }
       break;
@@ -541,9 +541,9 @@ export function buildMatchupFacingDetail(params: {
         (oppMid.length > 0 ? oppMid : oppEntries).map((e) => getPlayerAttributes(e.player).def),
         77,
       );
-      oppFacingSummary = `상대 중원 압박 (평균 DEF ${avgMidDef})`;
+      oppFacingSummary = `상대 중원 (평균 DEF ${avgMidDef})`;
       if (item.verdict === 'risk') {
-        actionHint = 'PAS·DRI 부족 시 오버래핑 WB 또는 역할 해제 권장';
+        actionHint = '패스와 드리블이 부족하면 오버래핑 WB가 낫습니다';
       }
       break;
     }
@@ -560,7 +560,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 ${tacticName} 전방 압박 · ${topPresser.sub} ${topPresser.player.name} (PAC ${a.pac})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '강압박 상대 — 커버링 스토퍼로 전환 권장';
+        actionHint = '커버링 스토퍼로 바꾸면 위험한 패스가 줄어듭니다';
       }
       break;
     }
@@ -591,7 +591,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '상대 측면 수비 우세 — 인사이드 FW 전환 또는 반대 측면 활용';
+        actionHint = '인사이드 FW로 바꾸거나 반대쪽 측면을 쓰세요';
       }
       break;
     }
@@ -605,10 +605,10 @@ export function buildMatchupFacingDetail(params: {
       );
       if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);
-        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac}) & 박스 밀집`;
+        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '밀집 수비 상대 — 터치라인 윙어로 폭 확장 권장';
+        actionHint = '터치라인 윙어로 폭을 벌려 보는 것도 방법입니다';
       }
       break;
     }
@@ -622,7 +622,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 CB ${topCb.player.name} (AER ${a.aer}·PHY ${a.phy})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '상대 공중볼 우세 — 배후 침투 ST 전환 권장';
+        actionHint = '머리 싸움 대신 배후 침투 ST로 뛰게 하세요';
       }
       break;
     }
@@ -636,7 +636,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 ${tacticName} 라인 · CB ${topCb.player.name} (PAC ${a.pac}·DEF ${a.def})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '로우블록·빠른 CB 상대 — 타겟맨 전환 또는 역할 해제 권장';
+        actionHint = '타겟맨으로 바꿔 등지고 버티게 하세요';
       }
       break;
     }
@@ -653,7 +653,7 @@ export function buildMatchupFacingDetail(params: {
         oppFacingSummary = `상대 ${topRunner.sub} ${topRunner.player.name} 배후 침투 (PAC ${a.pac}·DRI ${a.dri})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '빠른 침투 상대 — 라인 샷스토퍼 전환 또는 라인 하향 권장';
+        actionHint = '라인 샷스토퍼로 바꾸거나 수비 라인을 내리세요';
       }
       break;
     }
@@ -667,10 +667,10 @@ export function buildMatchupFacingDetail(params: {
       );
       if (topFinisher) {
         const a = getPlayerAttributes(topFinisher.player);
-        oppFacingSummary = `상대 해결사 ${topFinisher.sub} ${topFinisher.player.name} (SHO ${a.sho})`;
+        oppFacingSummary = `상대 골잡이 ${topFinisher.sub} ${topFinisher.player.name} (SHO ${a.sho})`;
       }
       if (item.verdict === 'risk') {
-        actionHint = '마무리 질 우세 상대 — 커버링 스토퍼로 슈팅 각도 동반 차단 권장';
+        actionHint = '커버링 스토퍼를 두면 슛 각이 좁아집니다';
       }
       break;
     }

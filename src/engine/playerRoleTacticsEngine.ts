@@ -375,7 +375,7 @@ function evaluateWeightedSuitability(params: {
     const isWeak = value < BOTTLENECK_THRESHOLD;
     if (isWeak) {
       warnings.push(
-        `핵심 능력치 ${ATTR_KOREAN_LABELS[key]}(${value}) 부족 — ${roleLabel} 수행 리스크`,
+        `${josa(`${ATTR_KOREAN_LABELS[key]}(${value})`, '이/가')} 모자라 ${roleLabel} 역할이 버겁습니다`,
       );
     }
     return { key, label: ATTR_KOREAN_LABELS[key], value, isWeak };
@@ -420,7 +420,7 @@ function evaluateWeightedSuitability(params: {
     playstyleBonus = PLAYSTYLE_AFFINITY_BONUS;
   } else if (hasConflict) {
     playstyleBonus = PLAYSTYLE_CONFLICT_PENALTY;
-    warnings.push(`플레이스타일이 ${roleLabel} 성향과 상충`);
+    warnings.push(`평소 스타일이 ${roleLabel} 역할과 맞지 않습니다`);
   }
 
   // Position suitability cap & penalty
@@ -431,29 +431,29 @@ function evaluateWeightedSuitability(params: {
     if (player.position !== 'GK' || deployedSubPos !== 'GK') {
       positionPenalty = 50;
       scoreCap = 20;
-      warnings.push('골키퍼 역할은 선발 골키퍼만 수행할 수 있습니다');
+      warnings.push('골키퍼 역할은 선발 골키퍼만 맡습니다');
     }
   } else if (!skipPositionCheck) {
     if (player.position === 'GK' || deployedSubPos === 'GK') {
       positionPenalty = 50;
       scoreCap = 20;
-      warnings.push('골키퍼는 필드 개별 역할을 수행할 수 없습니다');
+      warnings.push('골키퍼에게는 필드 선수 역할을 줄 수 없습니다');
     } else {
       const posFit = evaluatePositionFit(player, deployedSubPos, managerTraitId);
       const allowed = allowedSubPositions.includes(deployedSubPos);
       if (!allowed) {
         positionPenalty += 22;
         scoreCap = Math.min(scoreCap, 58);
-        warnings.push(`${deployedSubPos} 위치는 ${roleLabel} 권장 포지션이 아닙니다`);
+        warnings.push(`${roleLabel} 역할은 ${deployedSubPos} 자리와 잘 맞지 않습니다`);
       }
       if (posFit.fit === 'severe') {
         positionPenalty += 28;
         scoreCap = Math.min(scoreCap, 48);
-        warnings.push(`배치 포지션(${deployedSubPos}) 심각한 부적합`);
+        warnings.push(`${deployedSubPos} 자리가 전혀 맞지 않습니다`);
       } else if (posFit.fit === 'out_of_pos') {
         positionPenalty += 14;
         scoreCap = Math.min(scoreCap, 68);
-        warnings.push(`배치 포지션(${deployedSubPos}) 비적합으로 역할 수행력 하락`);
+        warnings.push(`${deployedSubPos} 자리가 낯설어 제 몫을 다 못 합니다`);
       } else if (posFit.fit === 'secondary') {
         positionPenalty += 4;
       }
@@ -461,7 +461,7 @@ function evaluateWeightedSuitability(params: {
   } else if (player.position === 'GK') {
     positionPenalty = 40;
     scoreCap = 25;
-    warnings.push('골키퍼는 세트피스 전담 키커로 적합하지 않습니다');
+    warnings.push('골키퍼에게 세트피스를 맡기기는 어렵습니다');
   }
 
   const rawScore = weightedBase - bottleneckPenalty + playstyleBonus - positionPenalty;
@@ -470,14 +470,14 @@ function evaluateWeightedSuitability(params: {
 
   const summary =
     grade === 'S'
-      ? `${roleLabel} 최상급 적성 (${score}점)`
+      ? `${roleLabel} 아주 잘 맞음 (${score}점)`
       : grade === 'A'
-        ? `${roleLabel} 우수 적성 (${score}점)`
+        ? `${roleLabel} 잘 맞음 (${score}점)`
         : grade === 'B'
-          ? `${roleLabel} 무난한 수행 (${score}점)`
+          ? `${roleLabel} 무난함 (${score}점)`
           : grade === 'C'
-            ? `${roleLabel} 적성 미달 — 효율 저하 주의 (${score}점)`
-            : `${roleLabel} 부적합 — 역효과 위험 (${score}점)`;
+            ? `${roleLabel} 적성 부족 (${score}점)`
+            : `${roleLabel} 맞지 않음 (${score}점)`;
 
   return {
     score,
@@ -529,7 +529,7 @@ const FOCAL_POINT_SPECS: Record<
   }
 > = {
   finish: {
-    label: '마무리 중심축',
+    label: '피니시 중심축',
     allowedSubPositions: ['ST', 'LW', 'RW', 'CAM', 'LM', 'RM'],
     keyStats: ['sho', 'phy'],
     prefStats: ['dri', 'aer', 'stamina'],
@@ -545,7 +545,7 @@ const FOCAL_POINT_SPECS: Record<
     conflictPlaystyles: ['stopper_cb', 'poacher'],
   },
   iso_crack: {
-    label: '아이솔레이션 크랙',
+    label: '측면 크랙 중심축',
     allowedSubPositions: ['LW', 'RW', 'LM', 'RM', 'CAM', 'ST'],
     keyStats: ['dri', 'pac'],
     prefStats: ['sho', 'cro'],
@@ -763,9 +763,9 @@ export function evaluateRoleCombinationSynergy(
     if (sameSideIf) {
       synergies.push({
         id: `overload_${wb.side}`,
-        label: '측면-하프스페이스 오버로드',
+        label: '측면 겹쳐 올라가기',
         detail:
-          '인사이드 포워드가 안쪽으로 좁히며 열어준 바깥 레인으로 오버래핑 윙백이 침투해 측면 수적 우위 형성',
+          '인사이드 포워드가 안으로 들어가면 윙백이 바깥으로 돌아 나가 측면에서 숫자가 앞섭니다',
         involvedPlayerIds: [wb.playerId, sameSideIf.playerId],
       });
       addZoneModifiers(zoneModifiers, { flankAttack: 3.4, boxPresence: 1.4 });
@@ -779,8 +779,8 @@ export function evaluateRoleCombinationSynergy(
     const cover = anchors[0] ?? stoppers[0];
     synergies.push({
       id: 'overlap_rear_cover',
-      label: '오버래핑 뒷공간 커버 완성',
-      detail: `${josa(PLAYER_ROLE_DEFINITIONS[cover.roleId].name, '이/가')} 오버래핑 윙백 전진 시 빈 측면 뒷공간을 즉시 커버해 역습 노출 페널티 60% 상쇄`,
+      label: '윙백 뒷공간 커버',
+      detail: `윙백이 올라간 자리를 ${josa(PLAYER_ROLE_DEFINITIONS[cover.roleId].name, '이/가')} 메워 역습 부담이 60% 줄어듭니다`,
       involvedPlayerIds: [overlappingWbs[0].playerId, cover.playerId],
     });
     addZoneModifiers(zoneModifiers, { flankDefense: 2.0, highLineExposure: -2.2 });
@@ -791,8 +791,8 @@ export function evaluateRoleCombinationSynergy(
     const crosser = touchlineWingers[0] ?? overlappingWbs[0];
     synergies.push({
       id: 'cross_header_combo',
-      label: '크로스-헤더 타겟 콤보',
-      detail: '측면 크로스 공급자와 문전 타겟맨이 결합해 공중볼 마무리 및 세컨볼 점유 효율 대폭 강화',
+      label: '크로스와 타겟맨',
+      detail: '측면에서 올리면 타겟맨이 머리로 받습니다. 흘러나온 공도 더 자주 잡습니다',
       involvedPlayerIds: [crosser.playerId, targetMen[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { boxPresence: 3.0, flankAttack: 1.4 });
@@ -803,8 +803,8 @@ export function evaluateRoleCombinationSynergy(
   if (registas.length > 0 && lineBreakers.length > 0) {
     synergies.push({
       id: 'regista_line_breaker',
-      label: '후방 롱스루 배후 침투 콤보',
-      detail: '레지스타의 후방 시야·대각선 스루패스와 스트라이커의 배후 직선 침투가 맞물려 수비 라인 붕괴',
+      label: '롱패스와 배후 침투',
+      detail: '레지스타가 길게 찔러 주면 스트라이커가 수비 뒤로 뛰어듭니다',
       involvedPlayerIds: [registas[0].playerId, lineBreakers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { transitionThreat: 3.2, midfieldControl: 1.2 });
@@ -815,8 +815,8 @@ export function evaluateRoleCombinationSynergy(
   if (invertedFbs.length > 0 && touchlineWingers.length > 0) {
     synergies.push({
       id: 'inverted_touchline_iso',
-      label: '중원 가담 + 측면 아이솔레이션',
-      detail: '인버티드 풀백이 중원 수적 우위를 잡으면서 터치라인 윙어에게 1대1 고립 공간을 제공',
+      label: '중원 가담 + 측면 1대1',
+      detail: '풀백이 중원으로 들어가 숫자를 맞추는 동안 윙어는 터치라인에서 1대1을 겁니다',
       involvedPlayerIds: [invertedFbs[0].playerId, touchlineWingers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { midfieldControl: 2.2, flankAttack: 1.6 });
@@ -828,8 +828,8 @@ export function evaluateRoleCombinationSynergy(
     const creator = freeRoam10s[0] ?? mezzalas[0];
     synergies.push({
       id: 'anchor_shields_creator',
-      label: '2선 자유 침투 보호 밸런스',
-      detail: '홀딩 앵커가 후방 수비를 책임져 2선 창의 자원의 자유 침투 부담 최소화',
+      label: '앵커가 받치는 2선',
+      detail: '홀딩 앵커가 뒤를 지켜 2선이 마음 놓고 올라갑니다',
       involvedPlayerIds: [anchors[0].playerId, creator.playerId],
     });
     addZoneModifiers(zoneModifiers, { midfieldControl: 2.0, pressResistance: 1.4 });
@@ -839,8 +839,8 @@ export function evaluateRoleCombinationSynergy(
   if (bpCbs.length > 0 && stoppers.length > 0) {
     synergies.push({
       id: 'cb_buildup_cover_pair',
-      label: '빌드업·커버 센터백 분업',
-      detail: '볼플레잉 CB의 후방 전개와 커버링 스토퍼의 뒷공간 차단이 이상적인 수비 조화 형성',
+      label: '센터백 역할 분담',
+      detail: '볼플레잉 CB는 공을 풀어 나가고, 커버링 스토퍼는 뒷공간을 지킵니다',
       involvedPlayerIds: [bpCbs[0].playerId, stoppers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { pressResistance: 2.0, boxCompactness: 1.8 });
@@ -851,7 +851,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'gk_sweeper_buildup_triangle',
       label: '스위퍼 키퍼 빌드업 삼각형',
-      detail: '전진한 골키퍼가 빌드업 CB와 후방 삼각형을 만들어 1차 압박을 수적 우위로 벗겨냅니다',
+      detail: '골키퍼까지 빌드업에 가담해 첫 압박을 숫자로 벗겨냅니다',
       involvedPlayerIds: [sweeperKeepers[0].playerId, bpCbs[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { pressResistance: 1.8, highLineExposure: -1.2 });
@@ -861,8 +861,8 @@ export function evaluateRoleCombinationSynergy(
   if (lineShotStoppers.length > 0 && stoppers.length > 0) {
     synergies.push({
       id: 'gk_box_wall',
-      label: '박스 최종 방벽',
-      detail: '라인을 지키는 샷스토퍼와 커버링 스토퍼가 박스 안 슈팅 각도와 세컨볼을 이중으로 지웁니다',
+      label: '박스 안 이중 수비',
+      detail: '스토퍼가 슛 각을 좁히고, 샷스토퍼가 골라인에서 한 번 더 막습니다',
       involvedPlayerIds: [lineShotStoppers[0].playerId, stoppers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { boxCompactness: 2.0 });
@@ -872,8 +872,8 @@ export function evaluateRoleCombinationSynergy(
   if (falseNines.length > 0 && insideForwards.length > 0) {
     synergies.push({
       id: 'false_nine_inside_runs',
-      label: '폴스 9 하강 + 인사이드 침투',
-      detail: '폴스 9이 센터백을 끌고 내려온 중앙 통로로 인사이드 포워드가 대각선으로 파고듭니다',
+      label: '폴스 9 + 인사이드 침투',
+      detail: '폴스 9이 센터백을 끌고 내려오면 인사이드 포워드가 그 자리로 파고듭니다',
       involvedPlayerIds: [falseNines[0].playerId, insideForwards[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { boxPresence: 2.6, midfieldControl: 1.6 });
@@ -885,7 +885,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'false_nine_shadow_runs',
       label: '폴스 9 + 섀도 침투 교대',
-      detail: '내려오는 9번과 그 뒤를 지나 박스로 쇄도하는 섀도 스트라이커가 수비 라인의 마크를 엇갈리게 만듭니다',
+      detail: '한 명은 내려오고 한 명은 박스로 뛰어 센터백이 누구를 따라갈지 헷갈립니다',
       involvedPlayerIds: [falseNines[0].playerId, shadowStrikers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { boxPresence: 2.8, transitionThreat: 1.2 });
@@ -897,7 +897,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'asymmetric_back_three',
       label: '비대칭 3백 빌드업',
-      detail: '한쪽 풀백은 센터백 옆으로 좁혀 3백을 만들고 반대쪽 윙백은 마음껏 전진해 폭을 확보합니다',
+      detail: '한쪽 풀백이 센터백 옆에 남아 3백을 만들고, 윙백은 높이 올라가 폭을 넓힙니다',
       involvedPlayerIds: [overlappingWbs[0].playerId, tuckInFbs[0].playerId],
     });
     overlapCoverMitigation = Math.max(overlapCoverMitigation, 0.45);
@@ -910,7 +910,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'regista_box_to_box',
       label: '레지스타 + 박스투박스 분업',
-      detail: '레지스타가 템포를 잡는 동안 박스투박스가 양 박스를 오가며 압박과 늦은 쇄도를 더합니다',
+      detail: '레지스타가 템포를 잡고, 박스투박스가 그만큼 더 뜁니다',
       involvedPlayerIds: [registas[0].playerId, boxToBoxes[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { midfieldControl: 2.2, pressResistance: 1.4, boxPresence: 1.2 });
@@ -928,7 +928,7 @@ export function evaluateRoleCombinationSynergy(
       id: 'dual_overlap_no_cover',
       severity: 'danger',
       detail:
-        '양쪽 오버래핑 윙백 동시 가동 중 커버 역할(홀딩 앵커·커버링 스토퍼) 부재 — 양 측면 뒷공간 역습 노출 위험',
+        '양쪽 윙백이 함께 올라가는데 뒤를 지킬 홀딩 앵커나 커버링 스토퍼가 없습니다',
     });
     addZoneModifiers(zoneModifiers, { flankDefense: -5.2, highLineExposure: 5.8 });
   } else if (hasOverlapWithRoamingMid && !hasCoverRole) {
@@ -936,7 +936,7 @@ export function evaluateRoleCombinationSynergy(
       id: 'overlap_roam_no_cover',
       severity: 'danger',
       detail:
-        '오버래핑 윙백과 전진/프리롤 미드필더 동시 기용 중 수비 커버 앵커 부재 — 전환 시 측면·중앙 공백 발생',
+        '윙백과 미드필더가 함께 올라가 역습을 맞으면 측면과 중앙이 한꺼번에 빕니다',
     });
     addZoneModifiers(zoneModifiers, { flankDefense: -3.6, highLineExposure: 4.2 });
   }
@@ -946,7 +946,7 @@ export function evaluateRoleCombinationSynergy(
       id: 'soft_midfield_screen',
       severity: 'warn',
       detail:
-        '레지스타·프리롤 10번 동시 배정(홀딩 앵커 부재) — 중원 피지컬 경합 및 중앙 역습 저지력 저하 주의',
+        '레지스타와 프리롤 10번만으로는 중원 몸싸움에서 밀립니다. 홀딩 앵커가 없습니다',
     });
     addZoneModifiers(zoneModifiers, { boxCompactness: -2.2, flankDefense: -1.4 });
   }
@@ -961,7 +961,7 @@ export function evaluateRoleCombinationSynergy(
         id: `flank_congestion_${wb.side}`,
         severity: 'warn',
         detail:
-          '같은 측면의 오버래핑 윙백과 터치라인 윙어가 터치라인 동선이 겹쳐 측면 공간 효율이 일부 감소합니다',
+          '윙백과 윙어가 같은 터치라인에 겹쳐 서로 길을 막습니다',
       });
       addZoneModifiers(zoneModifiers, { flankAttack: -1.6 });
     }
@@ -1052,7 +1052,7 @@ export function evaluateTacticFormationRoleFit(params: {
       routeModifiers: zeroRoutes,
       avgFamiliarityPct: ROLE_FAMILIARITY_INITIAL,
       tone: 'neutral',
-      summaryLine: '개별 역할·중심축 미지정 (팀 기본 전술 운용)',
+      summaryLine: '정해 둔 역할과 중심축 없음',
     };
   }
 
@@ -1114,7 +1114,7 @@ export function evaluateTacticFormationRoleFit(params: {
       routeModifiers: zeroRoutes,
       avgFamiliarityPct: ROLE_FAMILIARITY_INITIAL,
       tone: 'neutral',
-      summaryLine: '선발 라인업에 활성 역할·중심축 없음',
+      summaryLine: '선발 중에 역할을 맡은 선수 없음',
     };
   }
 
@@ -1234,8 +1234,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_pos_strong_res',
           scope: 'tactic',
-          label: `점유율 × ${names.join(' + ')} 공명`,
-          detail: '후방·중원 빌드업 축이 점유율 전술과 완벽히 맞물려 중원 지배·탈압박 효율이 크게 상승합니다.',
+          label: `점유율 × ${names.join(' + ')}`,
+          detail: '공을 지키고 풀어 줄 선수가 둘 이상이라 압박에 쉽게 흔들리지 않습니다.',
           involvedPlayerIds: [
             ...posResRoles.map((r) => r.playerId),
             ...(posFocalHit && activeFocal ? [activeFocal.playerId] : []),
@@ -1259,8 +1259,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_pos_mild_res',
           scope: 'tactic',
-          label: `점유율 × ${tag} 공명`,
-          detail: '빌드업 핵심 자원이 점유율 전술의 볼 순환과 탈압박을 안정적으로 뒷받침합니다.',
+          label: `점유율 × ${tag}`,
+          detail: '공을 받아 줄 선수가 있어 점유가 한결 편합니다.',
         },
         {
           xg: 0.045,
@@ -1286,9 +1286,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_pos_direct_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '점유율 전술 × 직선 역할 편중 불협화음',
+          label: '점유율인데 빌드업 역할 없음',
           detail:
-            '빌드업 역할(레지스타·인버티드 FB·빌드업 CB) 없이 타겟맨·배후 침투·스토퍼 위주로 편중되어 점유 전개가 단절됩니다.',
+            '레지스타, 인버티드 FB, 빌드업 CB가 없어 공이 앞으로 이어지지 않습니다.',
         },
         {
           xg: -0.09,
@@ -1318,8 +1318,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_wing_strong_res',
           scope: 'tactic',
-          label: `측면 공략 × ${names.join(' + ')} 공명`,
-          detail: '측면 폭 확보·크로스 공급·박스 장악력이 측면 공략 전술과 폭발적으로 결합합니다.',
+          label: `측면 공략 × ${names.join(' + ')}`,
+          detail: '측면에서 박스로 가는 길을 둘 이상이 함께 엽니다.',
           involvedPlayerIds: [
             ...wideResRoles.map((r) => r.playerId),
             ...(wingFocalHit && activeFocal ? [activeFocal.playerId] : []),
@@ -1343,8 +1343,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_wing_mild_res',
           scope: 'tactic',
-          label: `측면 공략 × ${tag} 공명`,
-          detail: '측면 루트와 박스 공급 효율이 자연스럽게 강화됩니다.',
+          label: `측면 공략 × ${tag}`,
+          detail: '측면 공격이 조금 더 매끄러워집니다.',
         },
         {
           xg: 0.048,
@@ -1368,9 +1368,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_wing_width_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '측면 공략인데 측면 폭 부족 (불협화음)',
+          label: '측면 공략인데 측면 폭 부족',
           detail:
-            '인버티드 풀백과 인사이드 포워드 조합이 측면 터치라인 폭을 스스로 지워 측면 공략 효율이 크게 하락합니다.',
+            '안으로 좁히는 선수가 많아 터치라인이 빕니다.',
           involvedPlayerIds: [
             ...invertedFbs.map((r) => r.playerId),
             ...insideForwards.map((r) => r.playerId),
@@ -1398,7 +1398,7 @@ export function evaluateTacticFormationRoleFit(params: {
     const counterFocalHit = focalMode === 'iso_crack' || focalMode === 'finish' || focalMode === 'breakwater';
     const counterHitCount = counterResRoles.length + (counterFocalHit ? 1 : 0);
     const counterFocalName =
-      focalMode === 'iso_crack' ? '측면 크랙 축' : focalMode === 'breakwater' ? '방파제 축' : '마무리 축';
+      focalMode === 'iso_crack' ? '측면 크랙 축' : focalMode === 'breakwater' ? '방파제 축' : '피니시 축';
 
     if (counterHitCount >= 2) {
       const names = [
@@ -1409,8 +1409,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_counter_strong_res',
           scope: 'tactic',
-          label: `선수비 후역습 × ${names.join(' + ')} 공명`,
-          detail: '견고한 수비 블록과 고속 배후 전환이 완벽히 맞물려 역습 파괴력이 극대화됩니다.',
+          label: `선수비 후역습 × ${names.join(' + ')}`,
+          detail: '내려서서 버티다가 뺏으면 곧장 앞으로 달립니다.',
         },
         {
           xg: 0.085,
@@ -1432,8 +1432,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_counter_mild_res',
           scope: 'tactic',
-          label: `선수비 후역습 × ${tag} 공명`,
-          detail: '역습 전술의 수비 견고도 또는 전환 속도가 한층 날카로워집니다.',
+          label: `선수비 후역습 × ${tag}`,
+          detail: '수비와 역습이 조금씩 단단해집니다.',
         },
         {
           xg: 0.045,
@@ -1456,9 +1456,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_counter_block_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '선수비 후역습 × 수비 블록 붕괴 불협화음',
+          label: '선수비 후역습인데 내려설 숫자 부족',
           detail:
-            '수비 가담이 낮은 프리롤 10번·레지스타·양측 오버래핑 WB 남발로 역습용 저블록이 무너져 실점 노출이 급증합니다.',
+            '올라가 있는 선수가 많아 내려서도 막을 숫자가 모자랍니다.',
         },
         {
           xg: -0.07,
@@ -1491,8 +1491,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_gegen_strong_res',
           scope: 'tactic',
-          label: `게겐프레싱 × ${names.join(' + ')} 공명`,
-          detail: '전방 압박 탈취와 세컨볼 지배력이 극대화되어 상대 빌드업을 질식시킵니다.',
+          label: `게겐프레싱 × ${names.join(' + ')}`,
+          detail: '앞에서 공을 뺏고, 흘러나온 공까지 먼저 잡습니다.',
         },
         {
           xg: 0.09,
@@ -1510,8 +1510,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_gegen_mild_res',
           scope: 'tactic',
-          label: `게겐프레싱 × ${tag} 공명`,
-          detail: '높은 활동량과 압박 기동력이 게겐프레싱 효율을 끌어올립니다.',
+          label: `게겐프레싱 × ${tag}`,
+          detail: '압박이 한 박자 빨라집니다.',
         },
         {
           xg: 0.045,
@@ -1534,9 +1534,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'tactic_gegen_press_dissonance',
           scope: 'tactic',
           severity: 'danger',
-          label: '게겐프레싱 × 1차 압박 붕괴 불협화음',
+          label: '게겐프레싱인데 앞선 압박에 빈틈',
           detail:
-            '전방 압박 가담이 낮은 프리롤 10번·타겟맨 동시 기용 등으로 1차 압박망에 구멍이 뚫려 뒷공간 역습에 취약해집니다.',
+            '프리롤 10번 쪽에서 첫 압박이 풀립니다. 그 뒤로 역습을 맞기 쉽습니다.',
         },
         {
           xg: -0.08,
@@ -1561,8 +1561,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'tactic_balanced_cohesion',
           scope: 'tactic',
-          label: `밸런스 × 역할 시너지 조화 (${syn.synergies.length}종)`,
-          detail: '극단적 편중 없이 역할 간 내부 시너지가 공수 전 구역에 고르게 작동합니다.',
+          label: `밸런스 × 서로 돕는 역할 ${syn.synergies.length}쌍`,
+          detail: '한쪽으로 쏠리지 않고 역할끼리 고르게 돕습니다.',
         },
         {
           xg: 0.035 * mult,
@@ -1592,9 +1592,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'form_3back_inverted_wb',
           scope: 'formation',
           severity: 'danger',
-          label: '3백 윙백에 인버티드 배치: 측면 폭 붕괴 경고',
+          label: '3백인데 윙백이 안으로 좁힘',
           detail:
-            '3백의 단독 측면 자원(LWB/RWB)이 안쪽으로 좁히면 공격 폭과 측면 수비 커버가 동시에 붕괴됩니다.',
+            '3백은 측면을 윙백에게 맡깁니다. 그가 안으로 들어가면 공격할 때도 막을 때도 바깥이 빕니다.',
           involvedPlayerIds: invertedOnWingback.map((r) => r.playerId),
         },
         {
@@ -1614,11 +1614,11 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'form_3back_structure_res',
           scope: 'formation',
-          label: '3백 구조 최적화 공명',
+          label: '3백과 역할이 잘 맞음',
           detail:
             stoppers.length > 0 && bpCbs.length > 0
-              ? '3백 커버링 스토퍼·빌드업 CB 분업으로 후방 안정성과 전개력이 동시에 상승합니다.'
-              : '3백 단독 윙백의 오버래핑이 스리백 커버 위에서 측면 폭을 극대화합니다.',
+              ? '스토퍼가 뒤를 지키고 빌드업 CB가 공을 풀어 줍니다.'
+              : '뒤에 셋이 남으니 윙백이 부담 없이 올라갑니다.',
         },
         {
           xg: 0.055,
@@ -1644,9 +1644,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'form_2mid_no_anchor',
           scope: 'formation',
           severity: 'danger',
-          label: '2미들 중원 수적 공백 경고 (앵커 부재)',
+          label: '2미들인데 앵커 없음',
           detail:
-            '중앙 미드필더 2명 구조에서 홀딩 앵커 없이 프리롤·메찰라를 배치하면 중원 중앙이 텅 비어 역습에 노출됩니다.',
+            '프리롤이나 메찰라가 올라간 사이 중원이 비어 역습을 맞습니다.',
           involvedPlayerIds: roamingMids.map((r) => r.playerId),
         },
         {
@@ -1670,9 +1670,9 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'form_3mid_triangle_res',
           scope: 'formation',
-          label: '3미들 삼각 분업 완성 공명',
+          label: '중원 셋의 삼각 분업',
           detail:
-            '홀딩 앵커(차단) · 레지스타(조율) · 메찰라/프리롤(침투) 삼각 편대가 중원을 완전히 장악합니다.',
+            '한 명은 끊고, 한 명은 뿌리고, 한 명은 뛰어듭니다.',
           involvedPlayerIds: [anchors[0].playerId, registas[0].playerId, third.playerId],
         },
         {
@@ -1693,9 +1693,9 @@ export function evaluateTacticFormationRoleFit(params: {
       {
         id: 'form_2st_big_small_res',
         scope: 'formation',
-        label: '투톱 빅앤스몰 콤보 공명',
+        label: '투톱 빅앤스몰',
         detail:
-          '타겟맨이 등지고 떨어뜨린 볼을 배후 침투 스트라이커가 마무리하는 정통 투톱 시너지가 발동합니다.',
+          '타겟맨이 떨궈 주면 짝이 뒤로 뛰어 마무리합니다.',
         involvedPlayerIds: [targetMen[0].playerId, lineBreakers[0].playerId],
       },
       {
@@ -1724,9 +1724,9 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'form_1st_target_isolated',
           scope: 'formation',
           severity: 'warn',
-          label: '원톱 타겟맨 고립 경고',
+          label: '원톱 타겟맨이 혼자 싸움',
           detail:
-            '원톱 타겟맨 주변에 침투·크로스 지원 역할(인사이드 FW·터치라인 윙·오버래핑 WB·메찰라)이 없어 전방에서 고립됩니다.',
+            '타겟맨 곁으로 뛰어들거나 크로스를 올려 줄 역할이 없습니다.',
           involvedPlayerIds: [targetMen[0].playerId],
         },
         {
@@ -1748,8 +1748,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'form_false_nine_runners_res',
           scope: 'formation',
-          label: '폴스 9 × 침투 자원 공명',
-          detail: '9번이 내려와 비운 중앙을 2선·측면 침투자가 채워 센터백이 따라 나올지 지킬지 갈등합니다.',
+          label: '폴스 9 × 뛰어들 선수',
+          detail: '9번이 내려오면 동료가 그 자리로 뛰어듭니다. 센터백은 따라 나가기도, 지키기도 애매합니다.',
           involvedPlayerIds: [falseNines[0].playerId, runners[0].playerId],
         },
         {
@@ -1767,8 +1767,8 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'form_false_nine_no_runner',
           scope: 'formation',
           severity: 'warn',
-          label: '폴스 9 하강 공간에 침투자 부재',
-          detail: '9번이 내려와도 비운 중앙으로 뛰어들 인사이드 FW·섀도 ST·메찰라가 없어 박스가 비게 됩니다.',
+          label: '폴스 9이 비운 자리로 뛸 선수 없음',
+          detail: '9번이 내려오면 박스가 텅 빕니다. 인사이드 FW나 섀도 ST, 메찰라가 필요합니다.',
           involvedPlayerIds: [falseNines[0].playerId],
         },
         {
@@ -1795,8 +1795,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'gk_sweeper_high_line_res',
           scope: 'tactic',
-          label: '하이라인 × 스위퍼 키퍼 공명',
-          detail: '높은 수비 라인 뒷공간을 골키퍼가 먼저 쓸어내고 후방 빌드업 숫자 우위까지 더합니다.',
+          label: '높은 라인 × 스위퍼 키퍼',
+          detail: '라인 뒤로 넘어오는 공을 골키퍼가 먼저 나와 처리합니다.',
           involvedPlayerIds: gkIds,
         },
         {
@@ -1813,8 +1813,8 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'gk_sweeper_low_block_dissonance',
           scope: 'tactic',
           severity: 'warn',
-          label: '로우블록 × 스위퍼 키퍼 전진 불협화음',
-          detail: '내려앉은 수비 블록 뒤에서 골키퍼만 높이 서 있어 중거리 로빙슛 각도가 열립니다.',
+          label: '내려선 수비인데 스위퍼 키퍼',
+          detail: '수비는 내려섰는데 골키퍼만 나와 있어 머리 위로 넘기는 슛에 약합니다.',
           involvedPlayerIds: gkIds,
         },
         {
@@ -1833,8 +1833,8 @@ export function evaluateTacticFormationRoleFit(params: {
         {
           id: 'gk_shot_stopper_low_block_res',
           scope: 'tactic',
-          label: '로우블록 × 라인 샷스토퍼 공명',
-          detail: '촘촘한 저블록이 슈팅 각도를 좁히고 골라인의 반사 선방이 마지막 문을 닫습니다.',
+          label: '내려선 수비 × 라인 샷스토퍼',
+          detail: '수비가 슛 각을 좁혀 주면 골키퍼가 골라인에서 막아 냅니다.',
           involvedPlayerIds: gkIds,
         },
         {
@@ -1850,8 +1850,8 @@ export function evaluateTacticFormationRoleFit(params: {
           id: 'gk_shot_stopper_high_line_dissonance',
           scope: 'tactic',
           severity: 'warn',
-          label: '하이라인 × 라인 샷스토퍼 뒷공간 불협화음',
-          detail: '전방 압박으로 올라간 라인 뒤를 골키퍼가 커버하지 못해 스루패스 1대1 노출이 늘어납니다.',
+          label: '높은 라인인데 라인 샷스토퍼',
+          detail: '골키퍼가 나오지 않아 라인 뒤로 넘어온 공이 곧장 1대1이 됩니다.',
           involvedPlayerIds: gkIds,
         },
         {
@@ -1912,12 +1912,12 @@ export function evaluateTacticFormationRoleFit(params: {
 
   const summaryLine =
     tone === 'dissonance'
-      ? `🔴 ${dissonances[0].label}`
+      ? dissonances[0].label
       : tone === 'resonance'
-        ? `🟢 ${resonances[0].label}`
+        ? resonances[0].label
         : items.length > 0
-          ? `⚖️ 공명 ${resonances.length} · 경고 ${dissonances.length} (상쇄)`
-          : '전술·포메이션·역할 무난한 균형 배치';
+          ? `맞는 조합 ${resonances.length} · 어긋난 조합 ${dissonances.length}`
+          : '치우침 없는 배치';
 
   return {
     items,
@@ -2458,31 +2458,31 @@ export interface RoleCounterPair {
 export const ROLE_COUNTER_PAIRS: readonly RoleCounterPair[] = [
   { winner: 'ball_winner_anchor', loser: 'free_roam_10', delta: 0.2, reason: '홀딩 앵커가 프리롤 10번의 포켓을 그림자처럼 지운다' },
   { winner: 'ball_winner_anchor', loser: 'mezzala', delta: 0.12, reason: '앵커가 하프스페이스 늦은 침투 길목을 먼저 막는다' },
-  { winner: 'mezzala', loser: 'regista', delta: 0.12, reason: '메찰라의 전진 압박이 레지스타의 첫 터치를 노린다' },
+  { winner: 'mezzala', loser: 'regista', delta: 0.12, reason: '메찰라가 앞으로 붙어 레지스타의 첫 터치를 노린다' },
   { winner: 'regista', loser: 'ball_winner_anchor', delta: 0.08, reason: '레지스타의 원터치 전환이 앵커의 커버 범위를 벗어난다' },
-  { winner: 'touchline_winger', loser: 'inverted_fb', delta: 0.18, reason: '안쪽으로 좁힌 인버티드 FB 바깥에서 윙어가 1대1로 고립된다' },
+  { winner: 'touchline_winger', loser: 'inverted_fb', delta: 0.18, reason: '인버티드 FB가 안으로 들어간 사이 윙어가 바깥에서 1대1을 얻는다' },
   { winner: 'touchline_winger', loser: 'overlapping_wb', delta: 0.14, reason: '윙백이 올라간 뒷공간을 윙어가 그대로 찌른다' },
   { winner: 'inside_forward', loser: 'overlapping_wb', delta: 0.12, reason: '오버래핑 뒤 하프스페이스로 컷인 침투가 열린다' },
   { winner: 'inverted_fb', loser: 'inside_forward', delta: 0.12, reason: '인버티드 FB가 컷인 동선인 하프스페이스를 미리 메운다' },
   { winner: 'covering_stopper', loser: 'line_breaker_st', delta: 0.2, reason: '커버링 스토퍼가 라인 뒤 침투 공간을 먼저 지운다' },
   { winner: 'covering_stopper', loser: 'target_man', delta: 0.12, reason: '스토퍼의 공중 경합·몸싸움이 타겟맨 포스트 플레이를 끊는다' },
-  { winner: 'target_man', loser: 'ball_playing_cb', delta: 0.16, reason: '타겟맨의 피지컬 경합이 빌드업 CB의 수비 약점을 파고든다' },
-  { winner: 'line_breaker_st', loser: 'ball_playing_cb', delta: 0.1, reason: '전진한 빌드업 CB 뒤 공간으로 배후 침투가 쏟아진다' },
+  { winner: 'target_man', loser: 'ball_playing_cb', delta: 0.16, reason: '타겟맨이 몸으로 밀고 들어오면 빌드업 CB가 버티지 못한다' },
+  { winner: 'line_breaker_st', loser: 'ball_playing_cb', delta: 0.1, reason: '빌드업 CB가 올라간 뒷공간으로 계속 뛰어든다' },
   { winner: 'sweeper_keeper', loser: 'line_breaker_st', delta: 0.18, reason: '스위퍼 키퍼가 스루패스를 박스 밖에서 먼저 걷어낸다' },
   { winner: 'line_breaker_st', loser: 'line_shot_stopper', delta: 0.12, reason: '라인에 머무는 키퍼 앞 넓은 공간에서 1대1이 반복된다' },
-  { winner: 'target_man', loser: 'sweeper_keeper', delta: 0.1, reason: '크로스·세컨볼 공중전에서 전진한 키퍼의 골문이 빈다' },
-  { winner: 'line_shot_stopper', loser: 'inside_forward', delta: 0.14, reason: '컷인 감아차기 각도를 골라인 반사 선방이 지운다' },
-  { winner: 'line_shot_stopper', loser: 'target_man', delta: 0.08, reason: '골라인 근처 헤더를 반사 선방으로 막아낸다' },
+  { winner: 'target_man', loser: 'sweeper_keeper', delta: 0.1, reason: '키퍼가 나와 있어 크로스가 올라오면 골문이 빈다' },
+  { winner: 'line_shot_stopper', loser: 'inside_forward', delta: 0.14, reason: '안으로 접고 감아 차도 골라인에서 기다리다 막는다' },
+  { winner: 'line_shot_stopper', loser: 'target_man', delta: 0.08, reason: '골문 앞 헤더를 반사적으로 쳐낸다' },
   { winner: 'free_roam_10', loser: 'covering_stopper', delta: 0.08, reason: '라인 사이 포켓에서 스토퍼를 끌어내 뒷공간을 연다' },
   // v12.54.0
   { winner: 'false_nine', loser: 'covering_stopper', delta: 0.14, reason: '내려오는 폴스 9을 따라 나온 스토퍼 뒤 공간이 열린다' },
-  { winner: 'ball_winner_anchor', loser: 'false_nine', delta: 0.12, reason: '앵커가 폴스 9의 하강 지점을 먼저 점유해 연계를 끊는다' },
-  { winner: 'box_to_box', loser: 'regista', delta: 0.1, reason: '박스투박스의 활동량 압박이 레지스타의 템포를 끊는다' },
+  { winner: 'ball_winner_anchor', loser: 'false_nine', delta: 0.12, reason: '폴스 9이 내려올 자리에 앵커가 먼저 서 있다' },
+  { winner: 'box_to_box', loser: 'regista', delta: 0.1, reason: '박스투박스가 쉬지 않고 붙어 레지스타의 템포를 끊는다' },
   { winner: 'box_to_box', loser: 'free_roam_10', delta: 0.08, reason: '박스투박스가 프리롤 10번을 끝까지 따라붙는다' },
-  { winner: 'shadow_striker', loser: 'regista', delta: 0.12, reason: '레지스타가 놓친 2선 늦은 침투가 박스로 쏟아진다' },
+  { winner: 'shadow_striker', loser: 'regista', delta: 0.12, reason: '레지스타가 놓친 사이 섀도 스트라이커가 박스로 들어간다' },
   { winner: 'ball_winner_anchor', loser: 'shadow_striker', delta: 0.1, reason: '앵커가 섀도 스트라이커의 2선 침투 길목을 따라간다' },
-  { winner: 'tuck_in_fb', loser: 'inside_forward', delta: 0.1, reason: '안쪽으로 좁혀 선 턱인 FB가 컷인 동선을 먼저 막는다' },
-  { winner: 'touchline_winger', loser: 'tuck_in_fb', delta: 0.12, reason: '좁혀 선 턱인 FB 바깥 터치라인에서 1대1이 열린다' },
+  { winner: 'tuck_in_fb', loser: 'inside_forward', delta: 0.1, reason: '안으로 좁혀 선 풀백이 접고 들어오는 길을 먼저 막는다' },
+  { winner: 'touchline_winger', loser: 'tuck_in_fb', delta: 0.12, reason: '풀백이 안으로 좁힌 만큼 터치라인이 비어 윙어가 달린다' },
 ] as const;
 
 const ROLE_COUNTER_LOOKUP: Map<string, RoleCounterPair> = (() => {
@@ -2795,7 +2795,7 @@ export function evaluatePlayerRoleMatchups(
           share.routeAssistBonus.through_ball = (share.routeAssistBonus.through_ball ?? 1) * (1 + edge * 0.25);
           share.routeAssistBonus.u_buildup_switch = (share.routeAssistBonus.u_buildup_switch ?? 1) * (1 + edge * 0.32);
           share.ratingMod += edge * 0.24;
-          comment = `상대 압박(${oppProfile.pressIntensity}) 대비 탈압박·전개 우세 — 후방 킬패스·반대전환 주도`;
+          comment = `상대 압박(${oppProfile.pressIntensity}) 속에서도 뒤에서 패스 길을 연다`;
         } else {
           const risk = Math.abs(edge);
           addZoneModifiers(zoneModifiers, {
@@ -2806,7 +2806,7 @@ export function evaluatePlayerRoleMatchups(
           oppXgPenaltyDelta -= risk * 0.075; // Turnover danger raises opponent chance quality
           share.assistMult *= clamp(1 - risk * 0.22, 0.72, 1.0);
           share.ratingMod -= risk * 0.32;
-          comment = `상대 강한 압박(${oppProfile.pressIntensity})·경합에 밀려 빌드업 턴오버 실점 리스크`;
+          comment = `상대 압박(${oppProfile.pressIntensity})에 몰리면 우리 진영에서 공을 뺏길 수 있다`;
         }
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
@@ -2838,10 +2838,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? `상대 핵심 플레이메이커(기량 ${Math.round(oppTopCreatorScore)}) 중앙 전개 차단 우세`
+            ? `상대 플레이메이커(${Math.round(oppTopCreatorScore)})에게 가는 길을 먼저 끊는다`
             : edge <= -0.2
-              ? `상대 2선 기술·속도(기량 ${Math.round(oppTopCreatorScore)})에 압도되어 중앙 저지력 열세`
-              : '중원 수비 경합 백중세 — 포백 앞 기본 보호 유지';
+              ? `상대 2선(${Math.round(oppTopCreatorScore)})의 기술과 속도를 혼자 막기 버겁다`
+              : '포백 앞을 지키며 상대 2선과 비슷하게 맞선다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -2873,10 +2873,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? '상대 중원 수비 간격을 하프스페이스 침투로 균열 — 2선 슈팅·연계 우세'
+            ? '하프스페이스로 뛰어들어 상대 중원을 벌려 놓는다'
             : edge <= -0.2
-              ? '상대 중원 피지컬 압박에 침투 공간 봉쇄 — 전환 수비 부담 가중'
-              : '하프스페이스 침투와 수비 복귀 간 균형 대치';
+              ? '상대 중원 몸싸움에 막혀 뛰어들 틈이 없다'
+              : '올라갈 때와 돌아올 때를 재며 틈을 본다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -2910,10 +2910,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.25;
         comment =
           edge >= 0.15
-            ? '상대 라인 사이 포켓 장악 — 자유로운 킬패스·슈팅 기회 창출 우세'
+            ? '상대 라인 사이에서 공을 받아 킬패스와 슛을 고른다'
             : edge <= -0.2
-              ? '상대 밀집 수비와 중원 압박에 포켓 고립 — 수비 가담 부족 리스크'
-              : '라인 사이 공간 확보를 두고 중원 공방 전개';
+              ? '라인 사이에서 고립된다. 수비 부담은 동료 몫이 된다'
+              : '라인 사이 자리를 두고 밀고 당긴다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -2957,12 +2957,12 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           counterRiskRaw >= 5 && coverMit === 0
-            ? `상대 측면 공격수(스피드·돌파 ${Math.round(oppWideAttCounterScore)}) 뒷공간 역습 취약 — 커버 앵커 부재 위험`
+            ? `올라간 자리를 상대 윙어(${Math.round(oppWideAttCounterScore)})가 찌르는데 메워 줄 동료가 없다`
             : edge >= 0.18
-              ? `상대 측면 수비(${Math.round(oppWideDefScore)}) 돌파 우세 — 깊은 오버래핑 크로스 폭발`
+              ? `상대 측면(${Math.round(oppWideDefScore)})을 돌아 들어가 크로스를 올린다`
               : edge <= -0.2
-                ? '크로스·기동력 열세로 오버래핑 효율 저하 및 측면 수비 부담'
-                : '측면 오버래핑과 역습 복귀 균형 경합';
+                ? '올라가도 크로스가 막히고 돌아올 길만 멀다'
+                : '올라간 만큼 돌아와야 하는 측면 싸움이다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -2993,10 +2993,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.20;
         comment =
           edge >= 0.15
-            ? '중앙 하프스페이스 가담으로 중원 수적 우위 및 전환 수비 안정 확보'
+            ? '안으로 들어와 중원 숫자를 늘리고 역습 길목도 지킨다'
             : edge <= -0.2
-              ? '중앙 패스·탈압박 열세로 인버티드 빌드업 정체 위험'
-              : '측면 폭을 줄이는 대신 중앙 빌드업 안정성 유지';
+              ? '중앙에서 압박을 벗어나지 못해 빌드업이 막힌다'
+              : '측면 폭은 줄지만 중앙 빌드업은 끊기지 않는다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3026,7 +3026,7 @@ export function evaluatePlayerRoleMatchups(
           });
           share.assistMult *= 1 + edge * 0.20;
           share.ratingMod += edge * 0.20;
-          comment = '상대 전방 압박을 후방 전진 패스로 뚫어내며 빌드업 기점 역할 수행';
+          comment = '압박 사이로 전진 패스를 찔러 공격을 시작한다';
         } else {
           const risk = Math.abs(edge);
           addZoneModifiers(zoneModifiers, {
@@ -3036,7 +3036,7 @@ export function evaluatePlayerRoleMatchups(
           addRouteModifiers(routeModifiers, { oppPressStealDelta: risk * 0.18 });
           oppXgPenaltyDelta -= risk * 0.065;
           share.ratingMod -= risk * 0.30;
-          comment = '상대 전방 압박에 후방 패스 실수·치명적 볼 탈취 리스크';
+          comment = '앞에서 붙으면 골문 가까이서 공을 뺏길 수 있다';
         }
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
@@ -3068,10 +3068,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? '상대 역습·침투 공격수를 안정적으로 커버하며 박스 뒷공간 봉쇄'
+            ? '뒤로 빠지는 공격수를 먼저 잡아 역습을 끊는다'
             : edge <= -0.2
-              ? '상대 빠른 전환 공격에 수비 커버 지연 리스크'
-              : '수비 라인 최종 커버 및 공중볼 경합 수행';
+              ? '상대 역습을 따라가지 못해 뒤가 열린다'
+              : '라인 뒤를 지키며 공중볼을 다툰다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3102,10 +3102,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? `상대 풀백(${Math.round(oppWideDefScore)}) 상대 측면 1대1 돌파·크로스 공급 우세`
+            ? `상대 풀백(${Math.round(oppWideDefScore)})을 1대1로 제치고 크로스를 올린다`
             : edge <= -0.2
-              ? `상대 측면 수비(${Math.round(oppWideDefScore)})에 막혀 터치라인 고립`
-              : '측면 터치라인 폭 확보 및 크로스 공급 대치';
+              ? `상대 풀백(${Math.round(oppWideDefScore)})에 막혀 터치라인에서 고립된다`
+              : '터치라인에서 폭을 벌리며 풀백과 맞선다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3136,10 +3136,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.24;
         comment =
           edge >= 0.15
-            ? '대각선 컷인 후 감아차기·박스 마무리 각도 확보 우세'
+            ? '안으로 접고 들어와 감아 찰 각을 만든다'
             : edge <= -0.2
-              ? '상대 측면 수비와 밀집 블록에 컷인 슈팅 각도 봉쇄'
-              : '하프스페이스 컷인 찬스 탐색 대치';
+              ? '접고 들어와도 수비가 겹쳐 슛 각이 없다'
+              : '안으로 접고 들어올 틈을 엿본다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3173,10 +3173,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.24;
         comment =
           edge >= 0.15
-            ? `라인 사이 하강으로 상대 센터백·수비형 미드(${Math.round(oppScreen)}) 사이 균열 — 침투 패스 연결 우세`
+            ? `내려와서 상대 센터백과 미드(${Math.round(oppScreen)}) 사이를 벌리고 침투 패스를 넣는다`
             : edge <= -0.2
-              ? `상대 중앙 수비 차단(${Math.round(oppScreen)})에 하강 연계 봉쇄 — 전방 무게감 상실`
-              : '하강 연계와 상대 센터백의 전진 수비 간 줄다리기';
+              ? `내려와도 상대 수비(${Math.round(oppScreen)})가 따라붙어 공을 받을 곳이 없다`
+              : '내려올 때마다 상대 센터백과 줄다리기를 한다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3214,10 +3214,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? `활동량·경합(${Math.round(mySkill)})으로 상대 중원(${Math.round(oppMidBattle)}) 제압 — 늦은 박스 쇄도 빈번`
+            ? `활동량(${Math.round(mySkill)})으로 상대 중원(${Math.round(oppMidBattle)})을 누르고 박스까지 뛰어든다`
             : edge <= -0.2
-              ? `상대 중원 압박(${Math.round(oppMidBattle)})에 밀려 왕복 동선 단절 — 체력 소모만 가중`
-              : '양 박스 왕복과 상대 중원 압박 간 백중세';
+              ? `상대 중원(${Math.round(oppMidBattle)})에 막혀 오가기만 하다 지친다`
+              : '양쪽 박스를 오가며 상대 중원과 비슷하게 맞선다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3249,10 +3249,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.24;
         comment =
           edge >= 0.15
-            ? '상대 미드필더가 놓친 2선 늦은 침투 — 컷백·세컨볼 마무리 우세'
+            ? '상대 미드필더가 놓친 틈에 박스로 들어가 컷백을 받는다'
             : edge <= -0.2
-              ? '상대 중원 추적·박스 밀집에 늦은 침투 동선 봉쇄'
-              : '2선 침투 타이밍과 상대 중원 추적 간 대치';
+              ? '상대 미드필더가 끝까지 따라붙어 늦은 침투가 막힌다'
+              : '뛰어들 순간을 두고 상대 미드필더와 눈치를 본다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3285,10 +3285,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.2;
         comment =
           edge >= 0.15
-            ? `3백 전환으로 상대 측면 속도(${Math.round(oppWideAttCounterScore)}) 역습 차단 우세`
+            ? `센터백 옆으로 좁혀 상대 측면 역습(${Math.round(oppWideAttCounterScore)})을 막는다`
             : edge <= -0.2
-              ? `상대 측면 속도·드리블(${Math.round(oppWideAttCounterScore)})에 좁혀 선 바깥 공간 노출`
-              : '3백 커버와 상대 측면 공격 간 균형 대치';
+              ? `좁혀 선 바깥을 상대 윙어(${Math.round(oppWideAttCounterScore)})가 파고든다`
+              : '좁힐지 벌릴지 상대 윙어를 보며 고른다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3320,10 +3320,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.24;
         comment =
           edge >= 0.15
-            ? `상대 CB 공중볼·피지컬(${Math.round(oppCbAerialScore)}) 제압 — 헤더 마무리·등지고 연계 우세`
+            ? `상대 센터백(${Math.round(oppCbAerialScore)})보다 먼저 머리에 맞히고 등지며 연결한다`
             : edge <= -0.2
-              ? `상대 장신·피지컬 CB(${Math.round(oppCbAerialScore)})에 공중 경합 열세로 전방 고립`
-              : `상대 센터백(${Math.round(oppCbAerialScore)})과 치열한 문전 공중볼 경합`;
+              ? `상대 센터백(${Math.round(oppCbAerialScore)})에게 공중볼을 내줘 앞에서 고립된다`
+              : `상대 센터백(${Math.round(oppCbAerialScore)})과 문전에서 공중볼을 다툰다`;
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3356,10 +3356,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.24;
         comment =
           edge >= 0.15
-            ? `상대 높은 라인(${oppProfile.highLineExposure}) 배후 침투 완벽 적중 — 1대1 스루패스 기회 폭증`
+            ? `상대 수비 라인(${oppProfile.highLineExposure}) 뒤로 뛰어 1대1을 만든다`
             : edge <= -0.2
-              ? `상대 낮은 수비 블록(${oppProfile.highLineExposure})·빠른 CB에 뒷공간 침투 봉쇄`
-              : '수비 최종 라인 오프사이드 트랩과 뒷공간 침투 대치';
+              ? `상대 수비 라인(${oppProfile.highLineExposure}) 뒤로 뛸 틈이 좁다`
+              : '오프사이드 선을 두고 상대 라인과 타이밍을 다툰다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3393,10 +3393,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.2;
         comment =
           edge >= 0.15
-            ? `상대 배후 침투(속도 ${Math.round(oppRunnerPaceScore)})를 박스 밖에서 먼저 쓸어내며 하이라인 보호`
+            ? `라인 뒤로 넘어오는 공을 상대(속도 ${Math.round(oppRunnerPaceScore)})보다 먼저 걷어낸다`
             : edge <= -0.2
-              ? `상대 빠른 침투(속도 ${Math.round(oppRunnerPaceScore)})에 전진 타이밍이 늦어 빈 골문 노출 위험`
-              : '뒷공간 볼 처리와 골문 복귀 사이 균형 대치';
+              ? `상대 침투(속도 ${Math.round(oppRunnerPaceScore)})보다 한발 늦으면 빈 골문을 내준다`
+              : '나갈지 지킬지 그때그때 판단한다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3426,10 +3426,10 @@ export function evaluatePlayerRoleMatchups(
         share.ratingMod += edge * 0.22;
         comment =
           edge >= 0.15
-            ? `상대 해결사(결정력 ${Math.round(oppFinisherScore)}) 슈팅을 골라인 반사 선방으로 압도`
+            ? `상대 골잡이(결정력 ${Math.round(oppFinisherScore)})의 슛을 골라인에서 막아 낸다`
             : edge <= -0.2
-              ? `상대 해결사(결정력 ${Math.round(oppFinisherScore)})의 마무리 질이 선방 범위를 넘어섬`
-              : '박스 안 슈팅과 골라인 선방의 정면 승부';
+              ? `상대 골잡이(결정력 ${Math.round(oppFinisherScore)})의 마무리가 한 수 위다`
+              : '박스 안 슛 하나하나가 정면 승부다';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,
@@ -3515,19 +3515,19 @@ export function evaluatePlayerRoleMatchups(
       const comment =
         defMode === 'line_marshal'
           ? verdict === 'advantage'
-            ? `라인 전진·간격 지휘가 상대 침투(속도 ${Math.round(oppRunnerPaceScore)})보다 한발 빠름 — 배후 공간 차단`
+            ? `라인을 제때 올려 상대 침투(속도 ${Math.round(oppRunnerPaceScore)})를 막는다`
             : verdict === 'risk'
               ? eliteMgrAttention >= 2.2
-                ? `상대 명장(OVR ${oppManagerOvr})이 지휘 라인 반대편 배후를 노림 — 라인 붕괴 위험`
-                : `상대 빠른 침투(속도 ${Math.round(oppRunnerPaceScore)})에 라인 지휘가 늦어 뒷공간 노출 위험`
-              : '라인 간격·오프사이드 전진과 상대 배후 침투의 균형 대치'
+                ? `상대 감독(OVR ${oppManagerOvr})이 이 선수의 반대편 뒷공간을 노린다`
+                : `라인이 한발 늦으면 상대 침투(속도 ${Math.round(oppRunnerPaceScore)})에 뒤가 뚫린다`
+              : '라인을 올리는 쪽과 뒤로 뛰는 쪽이 팽팽하다'
           : verdict === 'advantage'
-            ? `${aceName} 집중 봉쇄 — 박스 진입 전 차단으로 상대 공격 축 무력화`
+            ? `${josa(aceName, '을/를')} 박스에 들어오기 전에 붙잡는다`
             : verdict === 'risk'
               ? eliteMgrAttention >= 2.2
-                ? `상대 명장(OVR ${oppManagerOvr})이 ${josa(aceName, '을/를')} 방파제 반대편으로 이동시킴 — 봉쇄 효과 저하`
-                : `${aceName}의 개인 기량이 봉쇄 범위를 넘어섬 — 박스 진입 허용 위험`
-              : `${josa(aceName, '과/와')} 박스 앞 정면 승부`;
+                ? `상대 감독(OVR ${oppManagerOvr})이 ${josa(aceName, '을/를')} 반대편으로 돌린다`
+                : `${josa(aceName, '을/를')} 혼자 막기 버겁다`
+              : `${josa(aceName, '과/와')} 박스 앞에서 맞붙는다`;
 
       playerMatchups.push({
         playerId: player.id,
@@ -3604,12 +3604,12 @@ export function evaluatePlayerRoleMatchups(
       const modeLabel = FOCAL_POINT_SPECS[fp.mode].label;
       const comment =
         verdict === 'advantage'
-          ? `${modeLabel} 집중 전개 성공 — 상대 수비 견제를 뚫고 공격 지분 극대화`
+          ? `공을 몰아줄 만하다. 상대 수비 한 명은 이겨 낸다`
           : verdict === 'risk'
             ? eliteMgrAttention >= 2.2
-              ? `상대 명장(OVR ${oppManagerOvr}) 집중 마크·수비 견제에 막혀 공격 효율 저하 위험`
-              : `${modeLabel} 적성·대면 열세로 무리한 볼 집중 시 턴오버·실축 위험`
-            : `${modeLabel} 중심 공격 전개와 상대 집중 수비의 균형 공방`;
+              ? `상대 감독(OVR ${oppManagerOvr})이 집중 견제해 공이 잘 오지 않는다`
+              : `공을 몰아줘도 상대 수비에 자주 뺏긴다`
+            : `상대 수비와 비슷하게 맞선다`;
 
       playerMatchups.push({
         playerId: player.id,

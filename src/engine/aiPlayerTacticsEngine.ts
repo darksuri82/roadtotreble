@@ -347,7 +347,7 @@ export function evaluateFocalPointStreakRead(params: {
     active: true,
     streak,
     cutPct,
-    warning: `${streak}경기 연속 같은 중심축 — 상대 감독이 동선을 읽어 중심축 효과 -${Math.round(cutPct * 100)}%`,
+    warning: `${streak}경기째 같은 중심축입니다. 상대 감독이 움직임을 읽어 효과가 ${Math.round(cutPct * 100)}% 줄어듭니다`,
   };
 }
 
@@ -491,11 +491,11 @@ export function buildRoleCounterTurningPoints(
 export const FOCAL_COVER_ROLE_IDS: readonly PlayerRoleId[] = ['ball_winner_anchor', 'covering_stopper'];
 
 const FOCAL_THREAT_TEXT: Record<FocalPointMode, string> = {
-  finish: '박스 마무리·슈팅 지분 집중',
-  playmaking: '최종 패스·전개 지분 집중',
-  iso_crack: '측면 1대1 돌파·찬스 창출 집중',
-  line_marshal: '수비 라인 간격·오프사이드 전진 지휘',
-  breakwater: '우리 에이스 봉쇄·박스 진입 차단',
+  finish: '박스 안 슛 기회가 이 선수에게 몰린다',
+  playmaking: '마지막 패스가 거의 이 선수를 거친다',
+  iso_crack: '측면에서 1대1을 계속 걸어 온다',
+  line_marshal: '수비 라인을 지휘하며 오프사이드를 노린다',
+  breakwater: '우리 에이스를 박스 앞에서 막아선다',
 };
 
 /**
@@ -723,8 +723,8 @@ export function buildOpponentRoleScoutReport(params: {
             myPlayerName: myById.get(cover.playerId)?.name ?? '',
             myRoleId: cover.roleId,
             reason: isDefensiveFocalMode(focal.mode)
-              ? '수비 중심축이 지키는 구역 밖에서 공격 길을 연다'
-              : '커버 역할이 중심축 활동 구역을 먼저 지운다',
+              ? '이 선수가 지키는 자리를 피해 공격 길을 연다'
+              : '이 선수가 공을 받을 자리를 먼저 막아선다',
           }
         : {}),
       threat: FOCAL_THREAT_TEXT[focal.mode],

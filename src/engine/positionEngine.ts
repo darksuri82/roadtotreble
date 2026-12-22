@@ -105,7 +105,7 @@ export function evaluatePositionFit(
       fit: isTotalFootball ? 'main' : 'secondary',
       penalty,
       effectiveOvr: Math.max(40, player.ovr + penalty),
-      label: isTotalFootball ? '부포지션 (토탈풋볼 0)' : '부포지션',
+      label: isTotalFootball ? '부포지션 (토탈 풋볼 · 감점 없음)' : '부포지션',
     };
   }
 
@@ -123,7 +123,7 @@ export function evaluatePositionFit(
       fit: 'out_of_pos',
       penalty,
       effectiveOvr: Math.max(40, player.ovr + penalty),
-      label: isTotalFootball ? '동일 라인 (토탈풋볼 완화)' : '동일 라인 비적합',
+      label: isTotalFootball ? '같은 라인 (토탈 풋볼 · 감점 줄음)' : '같은 라인 다른 자리',
     };
   }
 
@@ -134,6 +134,6 @@ export function evaluatePositionFit(
     fit: 'severe',
     penalty: severePenalty,
     effectiveOvr: Math.max(40, player.ovr + severePenalty),
-    label: isTotalFootball && !isGkMismatch ? '타 라인 (토탈풋볼 완화)' : '포지션 불일치',
+    label: isTotalFootball && !isGkMismatch ? '다른 라인 (토탈 풋볼 · 감점 줄음)' : '포지션 불일치',
   };
 }

@@ -477,12 +477,12 @@ describe('v12.42.0 Law 11 offside, VAR and the indirect free kick', () => {
     expect(shouldReviewOffsideWithVar({ attackIsHome: true, margin: 0.05, spotX: 0.8 }, 0)).toBe(false);
     expect(shouldReviewOffsideWithVar({ attackIsHome: true, margin: 0.01, spotX: 0.6 }, 0)).toBe(false);
     expect(shouldReviewOffsideWithVar({ attackIsHome: false, margin: 0.01, spotX: 0.2 }, 0)).toBe(true);
-    expect(VAR_CHECK_TITLE).toBe('VAR CHECK · 오프사이드 판독 중');
+    expect(VAR_CHECK_TITLE).toBe('VAR 판독 중 · 오프사이드');
     expect(resolveVarReviewTitle(0.2, false)).toBe(VAR_CHECK_TITLE);
     expect(resolveVarReviewTitle(VAR_VERDICT_AT_SEC + 0.1, false)).toBe(VAR_VERDICT_TITLE_IFK);
     expect(resolveVarReviewTitle(VAR_VERDICT_AT_SEC + 0.1, true)).toBe(VAR_VERDICT_TITLE_NO_GOAL);
     expect(VAR_VERDICT_TITLE_IFK).toContain('간접 프리킥');
-    expect(VAR_VERDICT_TITLE_NO_GOAL).toContain('NO GOAL');
+    expect(VAR_VERDICT_TITLE_NO_GOAL).toContain('득점 취소');
 
     const sim = openPlay('v1242-var', 6, 0.66);
     const away = sim.awayAgents;

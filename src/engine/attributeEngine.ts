@@ -1076,11 +1076,11 @@ export function getPlayerArchetypeProfile(
     })).sort((a, b) => b.value - a.value);
 
     return {
-      tag: isSweeper ? '스위퍼 키퍼' : '슈퍼 세이브 수문장',
+      tag: isSweeper ? '스위퍼 키퍼' : '선방형 키퍼',
       badgeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
       description: isSweeper
-        ? '정교한 킥(KIC)과 넓은 커버 범위로 후방 빌드업의 시발점이 되는 현대형 골키퍼'
-        : '압도적인 반사신경(REF)과 다이빙(DIV)으로 결정적 1대1·중거리 슛을 막아내는 수문장',
+        ? '킥이 정확하고 활동 범위가 넓어 뒤에서부터 공격을 시작하는 골키퍼'
+        : '반사신경과 다이빙으로 1대1과 중거리 슛을 막아내는 골키퍼',
       topStats: sorted.slice(0, 2),
     };
   }
@@ -1096,19 +1096,19 @@ export function getPlayerArchetypeProfile(
   if (sub === 'ST') {
     if (attrs.pas >= attrs.sho - 8 && player.playstyles.includes('playmaker_10')) {
       return {
-        tag: '완성형 연계 스트라이커',
+        tag: '연계형 스트라이커',
         badgeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
         description:
-          '최정상급 결정력(SHO)·공중볼(AER)에 더해 2선 스루패스 연계(PAS)까지 수행하는 올라운드 9번',
+          '골도 넣고 스루패스로 동료도 살리는 9번',
         topStats: sortedField.slice(0, 2),
       };
     }
     if (attrs.aer >= attrs.dri + 4) {
       return {
-        tag: '타겟형 정통 9번',
+        tag: '타겟형 9번',
         badgeClass: 'border-rose-400/40 bg-rose-500/15 text-rose-200',
         description:
-          '압도적인 골 결정력(SHO)과 타점 높은 헤더(AER)·몸싸움(PHY)으로 박스를 지배하는 스트라이커',
+          '머리와 몸싸움으로 박스 안에서 해결하는 스트라이커',
         topStats: sortedField.slice(0, 2),
       };
     }
@@ -1116,7 +1116,7 @@ export function getPlayerArchetypeProfile(
       tag: '침투형 라인브레이커',
       badgeClass: 'border-orange-400/40 bg-orange-500/15 text-orange-200',
       description:
-        '폭발적인 속도(PAC)와 드리블(DRI)·마무리(SHO)로 수비 뒷공간을 허무는 침투형 공격수',
+        '빠른 발로 수비 뒷공간을 파고드는 공격수',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -1124,19 +1124,19 @@ export function getPlayerArchetypeProfile(
   if (isWinger) {
     if (attrs.pas >= 87 && attrs.cro >= 87) {
       return {
-        tag: '크랙 & 찬스메이커 윙어',
+        tag: '만능 윙어',
         badgeClass: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
         description:
-          '화려한 드리블(DRI)과 날카로운 크로스(CRO)·킬패스(PAS), 컷인 감아차기(SHO)를 모두 갖춘 측면 에이스',
+          '크로스도 킬패스도 믿고 맡기는 측면 에이스',
         topStats: sortedField.slice(0, 2),
       };
     }
     if (attrs.dri >= attrs.sho + 8) {
       return {
-        tag: '폭발적 크랙 드리블러',
+        tag: '1대1 크랙',
         badgeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
         description:
-          '최상위 1대1 드리블(DRI)과 스피드(PAC)로 측면 수비를 허물어 원맨 돌파·컷백·PK를 만드는 크랙',
+          '1대1로 측면을 무너뜨려 컷백과 페널티킥을 만드는 윙어',
         topStats: sortedField.slice(0, 2),
       };
     }
@@ -1144,17 +1144,17 @@ export function getPlayerArchetypeProfile(
       tag: '인사이드 포워드',
       badgeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
       description:
-        '측면에서 하프스페이스로 파고들어 감아차기(SHO)와 컷백(CRO)으로 득점·도움을 생산하는 윙어',
+        '측면에서 안으로 파고들어 감아차기를 노리는 윙어',
       topStats: sortedField.slice(0, 2),
     };
   }
 
   if (sub === 'CAM') {
     return {
-      tag: '마에스트로 찬스메이커',
+      tag: '찬스메이커',
       badgeClass: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
       description:
-        '정교한 스루패스(PAS)와 탈압박(DRI), 2선 중거리 슈팅(SHO)으로 공격을 지휘하는 10번 플레이메이커',
+        '스루패스와 중거리 슛으로 공격을 이끄는 10번',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -1162,27 +1162,27 @@ export function getPlayerArchetypeProfile(
   if (sub === 'CM' || sub === 'CDM') {
     if (attrs.pas >= attrs.def + 4) {
       return {
-        tag: '딥라잉 빌드업 코어',
+        tag: '후방 조율사',
         badgeClass: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
         description:
-          '후방과 중원에서 높은 패스 정확도(PAS)와 시야로 빌드업과 대각선 반대전환을 주도하는 사령관',
+          '뒤에서 길고 정확한 패스로 공격 방향을 바꾸는 미드필더',
         topStats: sortedField.slice(0, 2),
       };
     }
     if (attrs.def >= attrs.pas + 2) {
       return {
-        tag: '중원 볼위너 홀딩',
+        tag: '중원 볼위너',
         badgeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
         description:
-          '강력한 태클(DEF)과 피지컬(PHY)로 상대 역습을 차단하고 공수 균형을 잡는 수비형 미드필더',
+          '태클과 몸싸움으로 역습을 끊는 수비형 미드필더',
         topStats: sortedField.slice(0, 2),
       };
     }
     return {
-      tag: '박스 투 박스 엔진',
+      tag: '박스 투 박스',
       badgeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
       description:
-        '왕성한 기동력(PAC·PHY)과 공수 밸런스(PAS·DEF·SHO)로 전방 압박과 2선 침투를 겸하는 전천후 미드필더',
+        '양쪽 박스를 오가며 압박도 침투도 하는 미드필더',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -1190,18 +1190,18 @@ export function getPlayerArchetypeProfile(
   if (['LB', 'RB', 'LWB', 'RWB'].includes(sub)) {
     if (attrs.cro >= attrs.def + 2) {
       return {
-        tag: '오버래핑 크로스 윙백',
+        tag: '공격형 풀백',
         badgeClass: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
         description:
-          '빠른 오버래핑(PAC)과 날카로운 얼리 크로스·컷백(CRO)으로 측면 공격을 지원하는 공격형 풀백',
+          '자주 올라가 크로스와 컷백을 올리는 측면 자원',
         topStats: sortedField.slice(0, 2),
       };
     }
     return {
-      tag: '밸런스 수비·빌드업 풀백',
+      tag: '수비형 풀백',
       badgeClass: 'border-slate-400/40 bg-slate-500/15 text-slate-200',
       description:
-        '견고한 측면 1대1 수비(DEF)와 안정적인 후방 빌드업 연계(PAS)를 수행하는 풀백',
+        '1대1 수비를 먼저 챙기고 뒤에서 패스를 풀어 주는 풀백',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -1209,18 +1209,18 @@ export function getPlayerArchetypeProfile(
   // CB
   if (attrs.pas >= player.ovr - 5 || player.playstyles.includes('ball_playing_cb')) {
     return {
-      tag: '볼플레잉 빌드업 센터백',
+      tag: '빌드업 센터백',
       badgeClass: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
       description:
-        '침착한 대인 수비(DEF)·제공권(AER)과 함께 후방 전진 패스(PAS)로 공격의 물꼬를 트는 현대형 센터백',
+        '뒤에서 앞으로 찌르는 패스가 좋은 센터백',
       topStats: sortedField.slice(0, 2),
     };
   }
   return {
-    tag: '제공권 파이터 스토퍼',
+    tag: '파이터 센터백',
     badgeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
     description:
-      '압도적인 공중볼 장악(AER)과 대인 마크(DEF)·몸싸움(PHY)으로 박스 안을 철통 방어하고 세트피스 헤더를 노리는 센터백',
+      '공중볼과 몸싸움으로 박스를 지키고 세트피스 때 머리로 노리는 센터백',
     topStats: sortedField.slice(0, 2),
   };
 }

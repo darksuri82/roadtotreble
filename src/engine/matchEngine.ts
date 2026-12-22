@@ -119,6 +119,7 @@ import {
   type TeamStyleMatchImpact,
 } from './teamStyleEngine';
 import { josa } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 import { evaluateMoraleMatchImpact } from './liveMoraleEngine';
 import {
   resolveCrisisSwitchEfficiency,
@@ -1971,8 +1972,8 @@ function resolveMatchStrengths(params: {
       const min = awayPreMatchCounter.counterMinute ?? 0;
       const timingPhrase =
         timing === 'first_half' && min > 0
-          ? `전반 ${min}' 전술 전환`
-          : '프리뷰와 다른 전반 카운터 전술';
+          ? `전반 ${min}' 전술 변경`
+          : '예상과 다른 전술로 시작';
       aiPreMatchCounter = {
         managerName: awayManager.name,
         managerOvr: awayManager.ovr,
@@ -1985,7 +1986,7 @@ function resolveMatchStrengths(params: {
           awayPreMatchCounter.responseLevelLabel === '없음'
             ? '맞춤 대응'
             : awayPreMatchCounter.responseLevelLabel,
-        headline: `[전술 파훼 발동] ${awayManager.name} 감독이 ${timingPhrase}(${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})로 대응`,
+        headline: `[전술 파훼 발동] ${formatManagerTitle(awayManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
       };
     } else if (homePreMatchCounter?.overrideAiTactic && homeManager) {
       const orig = homeClub.defaultTactic;
@@ -1994,8 +1995,8 @@ function resolveMatchStrengths(params: {
       const min = homePreMatchCounter.counterMinute ?? 0;
       const timingPhrase =
         timing === 'first_half' && min > 0
-          ? `전반 ${min}' 전술 전환`
-          : '프리뷰와 다른 전반 카운터 전술';
+          ? `전반 ${min}' 전술 변경`
+          : '예상과 다른 전술로 시작';
       aiPreMatchCounter = {
         managerName: homeManager.name,
         managerOvr: homeManager.ovr,
@@ -2008,7 +2009,7 @@ function resolveMatchStrengths(params: {
           homePreMatchCounter.responseLevelLabel === '없음'
             ? '맞춤 대응'
             : homePreMatchCounter.responseLevelLabel,
-        headline: `[전술 파훼 발동] ${homeManager.name} 감독이 ${timingPhrase}(${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})로 대응`,
+        headline: `[전술 파훼 발동] ${formatManagerTitle(homeManager.name)}, ${timingPhrase} (${TACTICS[orig]?.shortName ?? orig} → ${TACTICS[applied]?.shortName ?? applied})`,
       };
     }
   }
@@ -2615,7 +2616,7 @@ function generateHalfGoalEvents(params: {
         finishType: 'one_touch',
         contestDefenderName: ownGoalBy.name,
         shotAngle,
-        description: `${deliverer}의 ${josa(delivery, '이/가')} ${ogName}의 몸에 맞고 그대로 골문 안으로! 자책골입니다.`,
+        description: `${deliverer}의 ${josa(delivery, '이/가')} ${ogName}의 몸에 맞고 골문 안으로 들어갑니다. 자책골입니다.`,
       });
       continue;
     }
@@ -5621,7 +5622,7 @@ export function simulateMatch(
       teamColor: uClub.primaryColor,
       isUserTeam: true,
       description: userGk
-        ? `${userGk.name}의 결정적인 슈퍼 세이브!`
+        ? `${userGk.name}, 결정적인 선방!`
         : '골키퍼의 결정적인 선방!',
     });
     events.push({
@@ -6174,7 +6175,7 @@ export function simulateExtraTimeAndPenalties(params: {
       half: 2,
       type: 'kickoff',
       teamId: homeClub.id,
-      description: '⏱️ 연장전 전반 킥오프! 체력 한계의 30분 승부가 시작됩니다.',
+      description: '연장 전반 킥오프! 이제 30분을 더 뜁니다.',
     },
     ...generateHalfGoalEvents({
       goals: homeEtGoals,
@@ -6273,7 +6274,7 @@ export function simulateExtraTimeAndPenalties(params: {
     type: 'fulltime',
     teamId: winnerTeamId,
     description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 운명의 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})로 돌입합니다!`
+      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
       : `연장전 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
   });
 
@@ -6481,7 +6482,7 @@ export function simulateExtraTimeFirstHalf(params: {
       half: 2,
       type: 'kickoff',
       teamId: homeClub.id,
-      description: '⏱️ 연장전 전반 킥오프! 체력 한계의 승부가 시작됩니다.',
+      description: '연장 전반 킥오프! 이제 30분을 더 뜁니다.',
     },
     ...generateHalfGoalEvents({
       goals: homeEt1Goals,
@@ -6548,7 +6549,7 @@ export function simulateExtraTimeFirstHalf(params: {
     half: 2,
     type: 'halftime',
     teamId: homeClub.id,
-    description: `연장 전반 종료 (${homeClub.shortName} ${home90 + homeEt1Goals} - ${away90 + awayEt1Goals} ${awayClub.shortName}). 짧은 휴식 후 연장 후반으로 이어집니다.`,
+    description: `연장 전반 종료 (${homeClub.shortName} ${home90 + homeEt1Goals} - ${away90 + awayEt1Goals} ${awayClub.shortName}). 잠깐 숨을 고르고 연장 후반으로 갑니다.`,
   });
 
   return {
@@ -6636,7 +6637,7 @@ export function settleExtraTimeAfterPlay(params: {
     type: 'fulltime',
     teamId: winnerTeamId,
     description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName})! 운명의 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})로 돌입합니다!`
+      ? `연장전 종료 (${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
       : `연장전 종료! ${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
   };
   const replaceFullTime = (events: MatchEvent[]): MatchEvent[] => [
@@ -6772,7 +6773,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       half: 2,
       type: 'kickoff',
       teamId: awayClub.id,
-      description: '⏱️ 연장전 후반 킥오프! 운명의 마지막 15분이 시작됩니다.',
+      description: '연장 후반 킥오프! 마지막 15분입니다.',
     },
     ...generateHalfGoalEvents({
       goals: homeEt2Goals,
@@ -6873,7 +6874,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     type: 'fulltime',
     teamId: winnerTeamId,
     description: penalties
-      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 운명의 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})로 돌입합니다!`
+      ? `연장전 종료 (${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName})! 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})까지 갑니다!`
       : `연장전 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
   });
 
