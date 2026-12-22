@@ -64,10 +64,10 @@ export function LeagueSelect() {
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white break-keep">
-            도전할 유럽 5대 리그를 선택하세요
+            어느 리그에서 뛸까요?
           </h1>
           <p className="mt-1 text-sm text-slate-400 break-keep">
-            전력 최하위 구단을 대체해 편입 · 리그 TOP 4는 챔피언스리그 진출 · 시작 전 포메이션(10종)·기본 전술(5종)·선발 교체 가능
+            전력이 가장 낮은 구단 자리에 들어갑니다. 4위 안에 들면 챔피언스리그입니다. 포메이션(10종)과 전술, 선발은 여기서 바꿔도 됩니다.
           </p>
         </div>
 
@@ -200,6 +200,7 @@ export function LeagueSelect() {
             <button
               id="confirm-league-btn"
               type="button"
+              data-sfx="confirm"
               onClick={() => selectLeague(selectedLeague)}
               className="btn-primary whitespace-nowrap w-full sm:w-auto gap-2 px-6 py-3 text-sm"
             >
@@ -216,7 +217,7 @@ export function LeagueSelect() {
           <div className="rounded-lg border border-line bg-panel p-3 space-y-3">
             <div>
               <div className="mb-1.5 text-[11px] font-bold text-slate-400">
-                포메이션 즉시 전환
+                포메이션
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                 {FORMATION_LIST.map((f) => (
@@ -224,7 +225,7 @@ export function LeagueSelect() {
                     key={f.id}
                     type="button"
                     onClick={() => changeFormation(f.id)}
-                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
+                    className={`min-h-9 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
                       state.formation === f.id
                         ? 'border-sky-400/55 bg-sky-500/12 text-white'
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
@@ -242,7 +243,7 @@ export function LeagueSelect() {
 
             <div>
               <div className="mb-1.5 text-[11px] font-bold text-slate-400">
-                시즌 기본 전술 (5종)
+                기본 전술
               </div>
               <div className="grid grid-cols-5 gap-1">
                 {TACTIC_LIST.map((t) => (
@@ -250,7 +251,7 @@ export function LeagueSelect() {
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-h-9 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       state.defaultTactic === t.id
                         ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
@@ -266,13 +267,13 @@ export function LeagueSelect() {
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
               <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
-              눌러서 선발·벤치 자유 교체
+              두 선수를 차례로 누르면 자리가 바뀝니다
             </span>
             {swapSelection && (
               <button
                 type="button"
                 onClick={() => setSwapSelection(null)}
-                className="font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
+                className="inline-flex min-h-9 items-center px-2 font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
               >
                 선택 취소
               </button>

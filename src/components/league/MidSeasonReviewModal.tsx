@@ -39,7 +39,6 @@ import type { Player } from '../../types/player';
 import {
   formatDecimal1,
   formatDecimal2,
-  formatOddsMultiplier,
   formatOddsPct,
 } from '../../utils/numberFormat';
 import { JerseySvg } from '../common/JerseySvg';
@@ -63,10 +62,10 @@ const MID_SEASON_TABS: readonly MidSeasonTabId[] = [
 ];
 
 const TAB_META: Array<{ id: MidSeasonTabId; label: string; shortLabel: string }> = [
-  { id: 'report', label: '총평 · 팀 리포트', shortLabel: '총평·리포트' },
-  { id: 'odds', label: '배당 타임라인', shortLabel: '배당 추이' },
-  { id: 'league', label: '리그 판도 · 화제', shortLabel: '리그·화제' },
-  { id: 'winter', label: '겨울 시장 프리뷰', shortLabel: '겨울 프리뷰' },
+  { id: 'report', label: '전반기 총평', shortLabel: '총평' },
+  { id: 'odds', label: '우승 배당', shortLabel: '배당' },
+  { id: 'league', label: '리그 판도', shortLabel: '리그' },
+  { id: 'winter', label: '겨울 이적시장', shortLabel: '겨울 시장' },
 ];
 
 const GRADE_STYLE: Record<
@@ -99,6 +98,11 @@ const GRADE_STYLE: Record<
     border: 'border-rose-400/35',
   },
 };
+
+/** 잔류선과 강등권 승점 차가 이 이하면 '혼전' */
+const RELEGATION_TIGHT_GAP = 3;
+/** 개막 예상보다 이만큼 내려앉아야 '부진'이라고 부른다 */
+const BIG_CLUB_SLUMP_MIN_DROP = 3;
 
 export interface MidSeasonStaffCoachStep {
   offeredCoachIds: StaffCoachId[];
@@ -205,6 +209,41 @@ export function MidSeasonReviewModal({
   );
   const academyYouth = season.academyYouth ?? [];
 
+  const firstTeamYouthCount = squadPlayers.filter((p) => p.isHomegrownYouth).length;
+
+  const { leagueLandscape: landscape, hotStories, teamAwards } = analytics;
+  // Top-4 line: inside it the lead over 5th place matters, outside it the gap to 4th place
+  const leadOver5th = landscape.uclCutlineRank5
+    ? analytics.points - landscape.uclCutlineRank5.row.points
+    : 0;
+  const gapTo4th = Math.max(0, -landscape.userGapToTop4);
+  const top4Line =
+    analytics.userRank <= 4
+      ? leadOver5th > 0
+        ? `우리 팀 ${analytics.userRank}위 · 5위에 승점 ${leadOver5th}점 앞`
+        : `우리 팀 ${analytics.userRank}위 · 5위와 승점 같음`
+      : gapTo4th > 0
+        ? `우리 팀 ${analytics.userRank}위 · 4위까지 승점 ${gapTo4th}점`
+        : `우리 팀 ${analytics.userRank}위 · 4위와 승점 같음`;
+  const safeRow = landscape.relegationSafeRow;
+  const userInDropZone = analytics.userRank >= landscape.relegationStartRank;
+  const relegationTitle =
+    landscape.relegationGap <= RELEGATION_TIGHT_GAP ? '강등권 혼전' : '강등권';
+  const relegationLine = !safeRow
+    ? '아직 순위 기록 없음'
+    : userInDropZone
+      ? `우리 팀 ${analytics.userRank}위 · 잔류선까지 승점 ${Math.max(0, safeRow.row.points - analytics.points)}점`
+      : `잔류선은 ${safeRow.rank}위 ${safeRow.clubName} (승점 ${safeRow.row.points})`;
+  const overDelta = hotStories.biggestOverachiever?.rankDelta ?? 0;
+  const underDelta = hotStories.biggestUnderachiever?.rankDelta ?? 0;
+  const overTitle = overDelta > 0 ? '기대를 깬 팀' : '예상대로 가는 팀';
+  const underTitle =
+    underDelta >= BIG_CLUB_SLUMP_MIN_DROP
+      ? '부진한 강팀'
+      : underDelta > 0
+        ? '기대에 못 미친 강팀'
+        : '예상대로 가는 강팀';
+
   const winterCashM = season.budgetState?.transferCashM ?? 0;
   const openingGrantM = season.budgetState?.openingGrantM ?? 0;
   const draftCarryM = season.budgetState?.draftBudgetCarryover ?? 0;
@@ -240,7 +279,7 @@ export function MidSeasonReviewModal({
               >
                 {isCoachStep ? '후반기 수석 코치 선임' : '전반기 중간결산'}
                 <span className="max-sm:hidden">
-                  {isCoachStep ? '' : ' 스페셜'} · {season.currentRound}R 반환점
+                  {' '}· {season.currentRound}R
                 </span>
               </h2>
               <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 truncate tabular-nums">
@@ -287,7 +326,7 @@ export function MidSeasonReviewModal({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(t.id)}
-                  className={`min-w-0 rounded-md px-1.5 sm:px-3 py-2 text-[10.5px] sm:text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-w-0 min-h-9 rounded-md px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'bg-hover text-white shadow-[inset_0_-2px_0_var(--color-amber-400)]'
                       : 'text-slate-400 hover:text-slate-200'
@@ -311,7 +350,7 @@ export function MidSeasonReviewModal({
             <div className="pop-rise space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="hud-title hud-title--gold text-xs sm:text-sm">
-                  후반기를 함께할 수석 코치 1명
+                  한 명만 고르세요
                 </h3>
                 <StaffCoachRulesHelp />
               </div>
@@ -334,7 +373,7 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center gap-2 min-w-0">
                     <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                     <span className="text-xs sm:text-sm font-black text-white">
-                      전반기 성적표 &amp; 감독 총평
+                      전반기 성적
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] font-bold tabular-nums">
@@ -353,15 +392,15 @@ export function MidSeasonReviewModal({
                       {analytics.boardStatus === 'exceeding'
                         ? '기대 이상'
                         : analytics.boardStatus === 'on_track'
-                          ? '목표 순항'
-                          : '목표 하회'}
+                          ? '순항 중'
+                          : '목표 미달'}
                     </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">전반기 순위</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">순위</div>
                     <div className="mt-0.5 font-display text-xl font-black text-white">
                       {analytics.userRank}위
                       <span className="ml-1 text-[10px] font-semibold text-slate-500">
@@ -369,20 +408,20 @@ export function MidSeasonReviewModal({
                       </span>
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
                     <div className="text-[10px] font-bold text-slate-400">승점</div>
                     <div className="mt-0.5 font-display text-xl font-black text-emerald-300">
-                      {analytics.points}pt
+                      {analytics.points}점
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">전적 (승/무/패)</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">전적</div>
                     <div className="mt-0.5 font-display text-base sm:text-lg font-black text-white">
                       {analytics.won}승 {analytics.drawn}무 {analytics.lost}패
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">득실 (득/실)</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">득실</div>
                     <div
                       className={`mt-0.5 font-display text-base sm:text-lg font-black ${
                         analytics.goalDiff > 0
@@ -393,19 +432,19 @@ export function MidSeasonReviewModal({
                       }`}
                     >
                       {analytics.goalDiff > 0 ? `+${analytics.goalDiff}` : analytics.goalDiff}{' '}
-                      <span className="text-[10.5px] font-semibold text-slate-400">
-                        ({analytics.goalsFor}/{analytics.goalsAgainst})
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        ({analytics.goalsFor}득 {analytics.goalsAgainst}실)
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-md border border-line bg-panel/80 px-3 py-2.5 space-y-1">
+                <div className="rounded-md bg-panel px-3 py-2.5 space-y-1">
                   <div className={`text-xs font-bold ${gradeMeta.accent}`}>
                     {analytics.managerComment}
                   </div>
-                  <div className="text-[10.5px] text-slate-400 tabular-nums">
-                    구단주 기대치: <strong className="text-slate-200">{analytics.boardTargetLabel}</strong> ·{' '}
+                  <div className="text-[11px] text-slate-400 tabular-nums">
+                    이사회 목표 <strong className="text-slate-200">{analytics.boardTargetLabel}</strong> ·{' '}
                     {analytics.boardStatusText}
                   </div>
                 </div>
@@ -413,10 +452,10 @@ export function MidSeasonReviewModal({
 
               {/* 1B. First-Half Team Metrics Board */}
               <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
-                <h3 className="hud-title text-xs sm:text-[13px]">전반기 팀 지표 보드</h3>
+                <h3 className="hud-title text-xs sm:text-[13px]">전반기 기록</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs tabular-nums">
                   {/* Goals / Conceded per game */}
-                  <div className="rounded-md border border-line bg-panel p-2.5 space-y-1">
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
                     <div className="text-[10px] font-bold text-slate-400">경기당 득점 / 실점</div>
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-lg font-black text-emerald-300">
@@ -432,35 +471,35 @@ export function MidSeasonReviewModal({
                   </div>
 
                   {/* Home vs Away */}
-                  <div className="rounded-md border border-line bg-panel p-2.5 space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400">홈 vs 원정 성적</div>
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
+                    <div className="text-[10px] font-bold text-slate-400">홈 · 원정</div>
                     <div className="text-[11px] font-bold text-slate-200 space-y-0.5">
                       <div className="flex justify-between gap-2">
                         <span className="text-emerald-300">홈</span>
                         <span>
                           {analytics.homeRecord.won}승 {analytics.homeRecord.drawn}무{' '}
-                          {analytics.homeRecord.lost}패 ({analytics.homeRecord.points}pt)
+                          {analytics.homeRecord.lost}패 · 승점 {analytics.homeRecord.points}
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
                         <span className="text-sky-300">원정</span>
                         <span>
                           {analytics.awayRecord.won}승 {analytics.awayRecord.drawn}무{' '}
-                          {analytics.awayRecord.lost}패 ({analytics.awayRecord.points}pt)
+                          {analytics.awayRecord.lost}패 · 승점 {analytics.awayRecord.points}
                         </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Recent 5 Form */}
-                  <div className="rounded-md border border-line bg-panel p-2.5 space-y-1.5">
-                    <div className="text-[10px] font-bold text-slate-400">최근 5경기 흐름</div>
+                  <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-400">최근 5경기</div>
                     <div className="flex items-center gap-1">
                       {analytics.recentForm.length > 0 ? (
                         analytics.recentForm.map((res, idx) => (
                           <span
                             key={`f-${idx}`}
-                            className={`flex h-6 w-6 items-center justify-center rounded text-[10.5px] font-black ${
+                            className={`flex h-6 w-6 items-center justify-center rounded text-[11px] font-black ${
                               res === 'W'
                                 ? 'bg-emerald-500 text-slate-950'
                                 : res === 'D'
@@ -468,27 +507,27 @@ export function MidSeasonReviewModal({
                                   : 'bg-rose-500 text-white'
                             }`}
                           >
-                            {res}
+                            {res === 'W' ? '승' : res === 'D' ? '무' : '패'}
                           </span>
                         ))
                       ) : (
-                        <span className="text-[11px] text-slate-500">집계 중</span>
+                        <span className="text-[11px] text-slate-500">아직 경기 없음</span>
                       )}
                     </div>
                   </div>
 
                   {/* Streaks & Clean Sheets */}
-                  <div className="rounded-md border border-line bg-panel p-2.5 space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400">전반기 최장 기록</div>
+                  <div className="rounded-md bg-panel p-2.5 space-y-1">
+                    <div className="text-[10px] font-bold text-slate-400">연속 기록</div>
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-slate-200">
                       <span>
-                        최장 연승 <strong className="text-amber-300">{analytics.longestWinStreak}</strong>
+                        연승 <strong className="text-amber-300">{analytics.longestWinStreak}</strong>
                       </span>
                       <span>
-                        최장 무패 <strong className="text-emerald-300">{analytics.longestUnbeaten}</strong>
+                        무패 <strong className="text-emerald-300">{analytics.longestUnbeaten}</strong>
                       </span>
                       <span>
-                        클린시트 <strong className="text-sky-300">{analytics.cleanSheets}회</strong>
+                        무실점 <strong className="text-sky-300">{analytics.cleanSheets}경기</strong>
                       </span>
                     </div>
                   </div>
@@ -501,11 +540,11 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-amber-300 shrink-0" />
                     <h3 className="text-xs sm:text-[13px] font-black text-white">
-                      전반기 팀 내 미니 어워드 · 4개 부문
+                      전반기 우리 팀 수상
                     </h3>
                   </div>
                   <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                    전반기 리그 기록 기준
+                    리그 기록 기준
                   </span>
                 </div>
 
@@ -513,25 +552,25 @@ export function MidSeasonReviewModal({
                   {/* Award 1: Team MVP */}
                   <div className="rounded-md border border-amber-400/35 bg-panel p-3 space-y-1.5">
                     <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold text-amber-300">
-                      <span>전반기 팀 MVP</span>
+                      <span>팀 MVP</span>
                       <Flame className="w-3.5 h-3.5 shrink-0" />
                     </div>
-                    {analytics.teamAwards.mvp ? (
+                    {teamAwards.mvp ? (
                       <>
                         <div className="text-sm font-black text-white truncate">
-                          {analytics.teamAwards.mvp.playerName}
+                          {teamAwards.mvp.playerName}
                         </div>
                         <div className="text-[11px] font-bold text-amber-200">
-                          평점 {formatDecimal2(analytics.teamAwards.mvp.avgRating)}
+                          평점 {formatDecimal2(teamAwards.mvp.avgRating)}
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          {analytics.teamAwards.mvp.appearances}경기 ·{' '}
-                          {analytics.teamAwards.mvp.goals}골 {analytics.teamAwards.mvp.assists}도움 · MOM{' '}
-                          {analytics.teamAwards.mvp.momCount}
+                          {teamAwards.mvp.appearances}경기 ·{' '}
+                          {teamAwards.mvp.goals}골 {teamAwards.mvp.assists}도움 · 경기 MVP{' '}
+                          {teamAwards.mvp.momCount}회
                         </div>
                       </>
                     ) : (
-                      <div className="text-xs text-slate-500">기록 집계 중</div>
+                      <div className="text-xs text-slate-500">출전 기록 없음</div>
                     )}
                   </div>
 
@@ -541,22 +580,22 @@ export function MidSeasonReviewModal({
                       <span>팀 득점왕</span>
                       <Target className="w-3.5 h-3.5 shrink-0" />
                     </div>
-                    {analytics.teamAwards.topScorer ? (
+                    {teamAwards.topScorer && teamAwards.topScorer.goals > 0 ? (
                       <>
                         <div className="text-sm font-black text-white truncate">
-                          {analytics.teamAwards.topScorer.playerName}
+                          {teamAwards.topScorer.playerName}
                         </div>
                         <div className="text-[11px] font-bold text-emerald-200">
-                          {analytics.teamAwards.topScorer.goals}득점
+                          {teamAwards.topScorer.goals}골
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          {analytics.teamAwards.topScorer.appearances}경기 ·{' '}
-                          {analytics.teamAwards.topScorer.assists}도움 · 평점{' '}
-                          {formatDecimal2(analytics.teamAwards.topScorer.avgRating)}
+                          {teamAwards.topScorer.appearances}경기 ·{' '}
+                          {teamAwards.topScorer.assists}도움 · 평점{' '}
+                          {formatDecimal2(teamAwards.topScorer.avgRating)}
                         </div>
                       </>
                     ) : (
-                      <div className="text-xs text-slate-500">기록 집계 중</div>
+                      <div className="text-xs text-slate-500">아직 골 없음</div>
                     )}
                   </div>
 
@@ -566,66 +605,66 @@ export function MidSeasonReviewModal({
                       <span>팀 도움왕</span>
                       <Zap className="w-3.5 h-3.5 shrink-0" />
                     </div>
-                    {analytics.teamAwards.topAssister ? (
+                    {teamAwards.topAssister && teamAwards.topAssister.assists > 0 ? (
                       <>
                         <div className="text-sm font-black text-white truncate">
-                          {analytics.teamAwards.topAssister.playerName}
+                          {teamAwards.topAssister.playerName}
                         </div>
                         <div className="text-[11px] font-bold text-sky-200">
-                          {analytics.teamAwards.topAssister.assists}도움
+                          {teamAwards.topAssister.assists}도움
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          {analytics.teamAwards.topAssister.appearances}경기 ·{' '}
-                          {analytics.teamAwards.topAssister.goals}득점 · 평점{' '}
-                          {formatDecimal2(analytics.teamAwards.topAssister.avgRating)}
+                          {teamAwards.topAssister.appearances}경기 ·{' '}
+                          {teamAwards.topAssister.goals}골 · 평점{' '}
+                          {formatDecimal2(teamAwards.topAssister.avgRating)}
                         </div>
                       </>
                     ) : (
-                      <div className="text-xs text-slate-500">기록 집계 중</div>
+                      <div className="text-xs text-slate-500">아직 도움 없음</div>
                     )}
                   </div>
 
                   {/* Award 4: Spotlight Youth (PixelYouthPortraitSvg!) */}
                   <div
                     className={`rounded-md border p-3 space-y-1.5 ${
-                      analytics.teamAwards.spotlightYouth?.isBreakthrough
+                      teamAwards.spotlightYouth?.isBreakthrough
                         ? 'border-amber-400/55 bg-amber-500/[0.08]'
                         : 'border-emerald-400/35 bg-panel'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold text-emerald-300">
-                      <span>최고 성장 · 주목 유스</span>
+                      <span>눈에 띄는 유스</span>
                       <GraduationCap className="w-3.5 h-3.5 shrink-0" />
                     </div>
-                    {analytics.teamAwards.spotlightYouth ? (
+                    {teamAwards.spotlightYouth ? (
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-[#070d18] p-0.5">
+                        <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-canvas p-0.5">
                           <PixelYouthPortraitSvg
-                            playerId={analytics.teamAwards.spotlightYouth.playerId}
-                            nationalityCode={analytics.teamAwards.spotlightYouth.nationalityCode}
-                            position={analytics.teamAwards.spotlightYouth.position}
+                            playerId={teamAwards.spotlightYouth.playerId}
+                            nationalityCode={teamAwards.spotlightYouth.nationalityCode}
+                            position={teamAwards.spotlightYouth.position}
                             clubPrimaryColor={clubPrimaryColor}
                             clubSecondaryColor={clubSecondaryColor}
-                            isBreakthrough={analytics.teamAwards.spotlightYouth.isBreakthrough}
+                            isBreakthrough={teamAwards.spotlightYouth.isBreakthrough}
                             size={48}
                             className="rounded-[2px]"
                           />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-black text-white truncate">
-                            {analytics.teamAwards.spotlightYouth.playerName}
+                            {teamAwards.spotlightYouth.playerName}
                           </div>
                           <div className="text-[10px] font-bold text-amber-300 truncate">
-                            OVR {analytics.teamAwards.spotlightYouth.ovr} ·{' '}
-                            {analytics.teamAwards.spotlightYouth.badgeLabel}
+                            OVR {teamAwards.spotlightYouth.ovr} ·{' '}
+                            {teamAwards.spotlightYouth.badgeLabel}
                           </div>
-                          <div className="text-[9.5px] text-slate-400 truncate">
-                            {analytics.teamAwards.spotlightYouth.subtitle}
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {teamAwards.spotlightYouth.subtitle}
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="text-xs text-slate-500">아카데미 유망주 확인 중</div>
+                      <div className="text-xs text-slate-500">아직 없음</div>
                     )}
                   </div>
                 </div>
@@ -637,13 +676,12 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-200">
                       <Dumbbell className="w-3.5 h-3.5 text-emerald-400" />
-                      집중 육성 훈련장 ({focusedPlayers.length}/2)
+                      훈련장 ({focusedPlayers.length}/2)
                     </span>
-                    <span className="text-[10px] text-slate-500">후반기 각성 가속</span>
                   </div>
                   {focusedPlayers.length === 0 ? (
                     <p className="text-[11px] text-slate-500">
-                      훈련장 지정 선수 없음 — 스쿼드 관리에서 최대 2명 집중 육성 가능.
+                      훈련장이 비어 있습니다. 스쿼드 관리에서 2명까지 보내세요.
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
@@ -655,7 +693,7 @@ export function MidSeasonReviewModal({
                           <span>{p.name}</span>
                           <span className="text-slate-400">OVR {p.ovr}</span>
                           {p.isHomegrownYouth && (
-                            <span className="text-[9.5px] text-amber-300">성골 +30%</span>
+                            <span className="text-[10px] text-amber-300">성골 30% 빠름</span>
                           )}
                         </span>
                       ))}
@@ -667,9 +705,9 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-200">
                       <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                      아카데미 반환점 성장 보고 ({academyYouth.length}/3명 대기)
+                      아카데미 ({academyYouth.length}/3)
                     </span>
-                    <span className="text-[10px] text-slate-500">€0 상시 콜업</span>
+                    <span className="text-[10px] text-slate-500">콜업은 언제든 무료</span>
                   </div>
                   {midseasonAcademyEvents.length > 0 ||
                   firstHalfMatchYouthEvents.length > 0 ? (
@@ -677,10 +715,10 @@ export function MidSeasonReviewModal({
                       {firstHalfMatchYouthEvents.slice(0, 3).map((ev) => (
                         <span
                           key={`match-${ev.playerId}-${ev.round}-${ev.newOvr}`}
-                          className="inline-flex items-center gap-1 rounded border border-emerald-400/45 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-100"
+                          className="inline-flex items-center gap-1 rounded border border-emerald-400/45 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-100"
                         >
-                          <span className="text-[9.5px] text-emerald-300">
-                            실전 {ev.round}R
+                          <span className="text-[10px] text-emerald-300">
+                            1군 {ev.round}R
                           </span>
                           <span>{ev.playerName}</span>
                           <span className="font-mono text-emerald-300">
@@ -691,7 +729,7 @@ export function MidSeasonReviewModal({
                       {midseasonAcademyEvents.slice(0, 3).map((ev) => (
                         <span
                           key={ev.id}
-                          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10.5px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold ${
                             ev.isBreakthrough
                               ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                               : 'border-line bg-panel text-slate-200'
@@ -707,8 +745,10 @@ export function MidSeasonReviewModal({
                   ) : (
                     <p className="text-[11px] text-slate-500">
                       {academyYouth.length > 0
-                        ? `대기 유망주 ${academyYouth.length}명이 아카데미에서 정상 성장 중입니다.`
-                        : '대기 중인 유망주가 모두 1군으로 콜업되었습니다.'}
+                        ? `유스 ${academyYouth.length}명이 있습니다. 전반기에 OVR이 오른 선수는 없습니다.`
+                        : firstTeamYouthCount > 0
+                          ? `아카데미가 비어 있습니다. 1군에 유스 출신 ${firstTeamYouthCount}명이 있습니다.`
+                          : '아카데미가 비어 있습니다.'}
                     </p>
                   )}
                 </div>
@@ -742,13 +782,11 @@ export function MidSeasonReviewModal({
                   </div>
                   <div className="flex items-center gap-2 text-[11px] font-bold shrink-0">
                     <span className="text-slate-400">
-                      개막 {formatOddsMultiplier(analytics.oddsShift.openOdds)} (
-                      {formatOddsPct(analytics.oddsShift.openProbPct)})
+                      {formatOddsPct(analytics.oddsShift.openProbPct)}
                     </span>
                     <span className="text-slate-500">→</span>
                     <span className="text-white">
-                      현재 {formatOddsMultiplier(analytics.oddsShift.currentOdds)} (
-                      {formatOddsPct(analytics.oddsShift.currentProbPct)})
+                      {formatOddsPct(analytics.oddsShift.currentProbPct)}
                     </span>
                   </div>
                 </div>
@@ -757,10 +795,10 @@ export function MidSeasonReviewModal({
               <div className="rounded-lg border border-line bg-panel/70 p-3.5 sm:p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="hud-title hud-title--gold text-xs sm:text-sm">
-                    전반기 실시간 배당 타임라인 (0R 개막 → {season.currentRound}R 반환점)
+                    개막부터 {season.currentRound}R까지
                   </h3>
-                  <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
-                    라운드 포인트를 누르거나 슬라이더로 당시 순위·기록 복기
+                  <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                    라운드를 누르면 그때 순위가 나옵니다
                   </span>
                 </div>
                 <LiveOddsGraphPanel
@@ -787,16 +825,13 @@ export function MidSeasonReviewModal({
                 {/* Title Race */}
                 <div className="rounded-lg border border-amber-400/35 bg-canvas p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-amber-300">선두권 우승 경쟁</span>
-                    <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                      1·2위 차 {analytics.leagueLandscape.gap1To2}점
-                    </span>
+                    <span className="text-xs font-black text-amber-300">우승 경쟁</span>
                   </div>
                   <p className="text-[11px] font-semibold text-slate-200">
-                    {analytics.leagueLandscape.titleSummary}
+                    {landscape.titleSummary}
                   </p>
                   <div className="space-y-1 pt-1 border-t border-line text-[11px]">
-                    {analytics.leagueLandscape.titleTop3.map((item) => (
+                    {landscape.titleTop3.map((item) => (
                       <div
                         key={item.row.teamId}
                         className={`flex items-center justify-between gap-2 rounded px-2 py-1 ${
@@ -808,7 +843,7 @@ export function MidSeasonReviewModal({
                           {item.clubName}
                         </span>
                         <span className="font-mono font-bold text-amber-200 shrink-0">
-                          {item.row.points}pt
+                          {item.row.points}점
                         </span>
                       </div>
                     ))}
@@ -818,36 +853,34 @@ export function MidSeasonReviewModal({
                 {/* UCL Top 4 Cutline */}
                 <div className="rounded-lg border border-sky-400/35 bg-canvas p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-sky-300">UCL(TOP 4) 컷라인</span>
+                    <span className="text-xs font-black text-sky-300">{state.storyMode ? '4위 경쟁' : '챔피언스리그권 (4위)'}</span>
                     <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                      4·5위 차 {analytics.leagueLandscape.uclCutlineGap}점
+                      4위와 5위 {landscape.uclCutlineGap}점
                     </span>
                   </div>
                   <p className="text-[11px] font-semibold text-slate-200">
-                    {analytics.userRank <= 4
-                      ? `우리 팀 TOP 4 안정권 (4위 대비 ${analytics.leagueLandscape.userGapToTop4 >= 0 ? `+${analytics.leagueLandscape.userGapToTop4}` : analytics.leagueLandscape.userGapToTop4}점)`
-                      : `우리 팀 4위권까지 승점 ${Math.abs(analytics.leagueLandscape.userGapToTop4)}점 추격 중`}
+                    {top4Line}
                   </p>
                   <div className="space-y-1 pt-1 border-t border-line text-[11px]">
-                    {analytics.leagueLandscape.uclCutlineRank4 && (
+                    {landscape.uclCutlineRank4 && (
                       <div className="flex items-center justify-between gap-2 rounded bg-panel px-2 py-1 text-slate-200">
                         <span className="truncate">
                           <span className="mr-1.5 text-sky-300 font-bold">4위</span>
-                          {analytics.leagueLandscape.uclCutlineRank4.clubName}
+                          {landscape.uclCutlineRank4.clubName}
                         </span>
                         <span className="font-mono font-bold text-sky-200 shrink-0">
-                          {analytics.leagueLandscape.uclCutlineRank4.row.points}pt
+                          {landscape.uclCutlineRank4.row.points}점
                         </span>
                       </div>
                     )}
-                    {analytics.leagueLandscape.uclCutlineRank5 && (
+                    {landscape.uclCutlineRank5 && (
                       <div className="flex items-center justify-between gap-2 rounded bg-panel px-2 py-1 text-slate-400">
                         <span className="truncate">
                           <span className="mr-1.5 text-slate-500 font-bold">5위</span>
-                          {analytics.leagueLandscape.uclCutlineRank5.clubName}
+                          {landscape.uclCutlineRank5.clubName}
                         </span>
                         <span className="font-mono font-bold text-slate-300 shrink-0">
-                          {analytics.leagueLandscape.uclCutlineRank5.row.points}pt
+                          {landscape.uclCutlineRank5.row.points}점
                         </span>
                       </div>
                     )}
@@ -857,19 +890,16 @@ export function MidSeasonReviewModal({
                 {/* Relegation Battle */}
                 <div className="rounded-lg border border-rose-400/35 bg-canvas p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-rose-300">강등권 혼전</span>
+                    <span className="text-xs font-black text-rose-300">{relegationTitle}</span>
                     <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                      잔류 경계 {analytics.leagueLandscape.relegationGap}점 차
+                      잔류선과 {landscape.relegationGap}점 차
                     </span>
                   </div>
                   <p className="text-[11px] font-semibold text-slate-200">
-                    {analytics.leagueLandscape.relegationSafeRow &&
-                    analytics.leagueLandscape.relegationTopRow
-                      ? `${analytics.leagueLandscape.relegationSafeRow.rank}위(${analytics.leagueLandscape.relegationSafeRow.row.points}pt)와 ${analytics.leagueLandscape.relegationTopRow.rank}위(${analytics.leagueLandscape.relegationTopRow.row.points}pt) 생존 경쟁`
-                      : '하위권 잔류 경쟁 진행 중'}
+                    {relegationLine}
                   </p>
                   <div className="space-y-1 pt-1 border-t border-line text-[11px]">
-                    {analytics.leagueLandscape.relegationZoneRows.slice(0, 3).map((item) => (
+                    {landscape.relegationZoneRows.slice(0, 3).map((item) => (
                       <div
                         key={item.row.teamId}
                         className={`flex items-center justify-between gap-2 rounded px-2 py-1 ${
@@ -881,7 +911,7 @@ export function MidSeasonReviewModal({
                           {item.clubName}
                         </span>
                         <span className="font-mono font-bold text-rose-200 shrink-0">
-                          {item.row.points}pt
+                          {item.row.points}점
                         </span>
                       </div>
                     ))}
@@ -892,26 +922,26 @@ export function MidSeasonReviewModal({
               {/* 3B. League Individual Title Races TOP 3 */}
               <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
                 <h3 className="hud-title hud-title--gold text-xs sm:text-[13px]">
-                  리그 개인 타이틀 레이스 TOP 3
+                  개인 기록 TOP 3
                 </h3>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 tabular-nums">
                   {[
                     {
-                      title: '득점왕 경쟁',
+                      title: '득점',
                       list: analytics.leagueLeaders.topScorers,
                       fmt: (s: (typeof analytics.leagueLeaders.topScorers)[number]) =>
                         `${s.goals}골`,
                       accent: 'text-emerald-300',
                     },
                     {
-                      title: '도움왕 경쟁',
+                      title: '도움',
                       list: analytics.leagueLeaders.topAssisters,
                       fmt: (s: (typeof analytics.leagueLeaders.topAssisters)[number]) =>
                         `${s.assists}도움`,
                       accent: 'text-sky-300',
                     },
                     {
-                      title: '평점 1위 경쟁',
+                      title: '평점',
                       list: analytics.leagueLeaders.topRatings,
                       fmt: (s: (typeof analytics.leagueLeaders.topRatings)[number]) =>
                         formatDecimal2(s.avgRating),
@@ -920,7 +950,7 @@ export function MidSeasonReviewModal({
                   ].map((col) => (
                     <div
                       key={col.title}
-                      className="rounded-md border border-line bg-panel p-2.5 space-y-1.5"
+                      className="rounded-md bg-panel p-2.5 space-y-1.5"
                     >
                       <div className={`text-[11px] font-black ${col.accent}`}>
                         {col.title}
@@ -931,7 +961,7 @@ export function MidSeasonReviewModal({
                             key={`${col.title}-${s.playerId}`}
                             className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-[11px] ${
                               s.isUserTeam
-                                ? 'border border-emerald-400/40 bg-emerald-500/12 font-black text-white'
+                                ? 'bg-emerald-500/12 font-black text-white'
                                 : 'bg-canvas text-slate-300'
                             }`}
                           >
@@ -940,11 +970,11 @@ export function MidSeasonReviewModal({
                                 {idx + 1}.
                               </span>
                               <span className="truncate">{s.playerName}</span>
-                              <span className="text-[9.5px] text-slate-500 shrink-0">
+                              <span className="text-[10px] text-slate-500 shrink-0">
                                 ({s.teamShortName})
                               </span>
                               {s.isUserTeam && (
-                                <span className="rounded bg-emerald-500/25 px-1 py-px text-[8px] font-black text-emerald-200 shrink-0">
+                                <span className="rounded bg-emerald-500/25 px-1 py-px text-[10px] font-black leading-tight text-emerald-200 shrink-0">
                                   MY
                                 </span>
                               )}
@@ -965,74 +995,88 @@ export function MidSeasonReviewModal({
                 <div className="flex items-center gap-1.5">
                   <Newspaper className="w-4 h-4 text-amber-300 shrink-0" />
                   <h3 className="text-xs sm:text-[13px] font-black text-white">
-                    전반기 화제의 스토리 3선
+                    전반기 이야깃거리
                   </h3>
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 tabular-nums">
                   {/* Story 1: Biggest Overachiever */}
                   <div className="rounded-md border border-emerald-400/35 bg-panel p-3 space-y-1.5">
                     <div className="text-[10px] font-black text-emerald-300">
-                      STORY 01 · 전반기 최대 이변의 팀
+                      {overTitle}
                     </div>
-                    {analytics.hotStories.biggestOverachiever ? (
+                    {hotStories.biggestOverachiever ? (
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-black text-white truncate">
-                            {analytics.hotStories.biggestOverachiever.clubName}
+                            {hotStories.biggestOverachiever.clubName}
                           </span>
                           <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                            {analytics.hotStories.biggestOverachiever.actualRank}위
+                            {hotStories.biggestOverachiever.actualRank}위
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          {analytics.hotStories.biggestOverachiever.summary}
+                          {hotStories.biggestOverachiever.summary}
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-slate-500">데이터 집계 중</p>
+                      <p className="text-xs text-slate-500">꼽을 팀 없음</p>
                     )}
                   </div>
 
                   {/* Story 2: Biggest Underachiever Big Club */}
-                  <div className="rounded-md border border-rose-400/35 bg-panel p-3 space-y-1.5">
-                    <div className="text-[10px] font-black text-rose-300">
-                      STORY 02 · 충격의 부진 빅클럽
+                  <div
+                    className={`rounded-md border bg-panel p-3 space-y-1.5 ${
+                      underDelta > 0 ? 'border-rose-400/35' : 'border-line'
+                    }`}
+                  >
+                    <div
+                      className={`text-[10px] font-black ${
+                        underDelta > 0 ? 'text-rose-300' : 'text-slate-300'
+                      }`}
+                    >
+                      {underTitle}
                     </div>
-                    {analytics.hotStories.biggestUnderachiever ? (
+                    {hotStories.biggestUnderachiever ? (
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-black text-white truncate">
-                            {analytics.hotStories.biggestUnderachiever.clubName}
+                            {hotStories.biggestUnderachiever.clubName}
                           </span>
-                          <span className="rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
-                            {analytics.hotStories.biggestUnderachiever.actualRank}위
+                          <span
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap ${
+                              underDelta > 0
+                                ? 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                                : 'border-line bg-canvas text-slate-300'
+                            }`}
+                          >
+                            {hotStories.biggestUnderachiever.actualRank}위
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          {analytics.hotStories.biggestUnderachiever.summary}
+                          {hotStories.biggestUnderachiever.summary}
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-slate-500">데이터 집계 중</p>
+                      <p className="text-xs text-slate-500">꼽을 팀 없음</p>
                     )}
                   </div>
 
                   {/* Story 3: Signature Match */}
                   <div className="rounded-md border border-amber-400/35 bg-panel p-3 space-y-1.5">
                     <div className="text-[10px] font-black text-amber-300">
-                      STORY 03 · {analytics.hotStories.signatureMatch?.tag ?? '전반기 최고의 경기'}
+                      {hotStories.signatureMatch?.tag ?? '전반기 최고의 경기'}
                     </div>
-                    {analytics.hotStories.signatureMatch ? (
+                    {hotStories.signatureMatch ? (
                       <>
                         <div className="text-sm font-black text-white truncate">
-                          {analytics.hotStories.signatureMatch.headline}
+                          {hotStories.signatureMatch.headline}
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          주요 득점: <strong className="text-amber-200">{analytics.hotStories.signatureMatch.scorersText}</strong>
+                          우리 팀 득점 <strong className="text-amber-200">{hotStories.signatureMatch.scorersText}</strong>
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-slate-500">전반기 경기 기록 집계 중</p>
+                      <p className="text-xs text-slate-500">꼽을 경기 없음</p>
                     )}
                   </div>
                 </div>
@@ -1051,7 +1095,7 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center gap-1.5">
                     <Coins className="w-4 h-4 text-emerald-400 shrink-0" />
                     <h3 className="text-xs sm:text-sm font-black text-white">
-                      겨울 이적시장 예산 &amp; 재정 현황
+                      겨울 이적 예산
                     </h3>
                   </div>
                   <span
@@ -1064,34 +1108,34 @@ export function MidSeasonReviewModal({
                     }`}
                   >
                     {ffpTier === 0
-                      ? 'FFP 정상 (영입 4건 · 임대 2건)'
+                      ? 'FFP 정상 · 영입 4건, 임대 2건'
                       : ffpTier === 1
-                        ? 'FFP 1단계 (영입 2건 제한)'
-                        : 'FFP 2단계 (현금 영입 제한 · 임대 1건)'}
+                        ? 'FFP 1단계 · 영입 2건까지'
+                        : 'FFP 2단계 · 현금 영입 불가, 임대 1건'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div className="rounded-md border border-emerald-400/35 bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">가용 겨울 예산</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">쓸 수 있는 돈</div>
                     <div className="mt-0.5 font-display text-xl font-black text-emerald-300">
                       €{winterCashM}M
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
                     <div className="text-[10px] font-bold text-slate-400">전반기 경기 수익</div>
                     <div className="mt-0.5 font-display text-lg font-black text-sky-300">
                       +€{inSeasonRevM}M
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">개막 기본+이월</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">개막 예산</div>
                     <div className="mt-0.5 font-display text-lg font-black text-slate-200">
                       €{openingGrantM + draftCarryM}M
                     </div>
                   </div>
-                  <div className="rounded-md border border-line bg-panel px-2.5 py-2.5">
-                    <div className="text-[10px] font-bold text-slate-400">현재 스쿼드</div>
+                  <div className="rounded-md bg-panel px-2.5 py-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">스쿼드</div>
                     <div className="mt-0.5 font-display text-lg font-black text-white">
                       {squadPlayers.length}명
                     </div>
@@ -1105,12 +1149,12 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4 text-sky-300 shrink-0" />
                     <h3 className="text-xs sm:text-[13px] font-black text-white">
-                      스쿼드 포지션별 전력 진단
+                      포지션별 전력
                     </h3>
                   </div>
                   {analytics.winterStrategy.priorityPosition && (
                     <span className="rounded border border-amber-400/45 bg-amber-500/12 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
-                      보강 최우선 추천: {analytics.winterStrategy.priorityPosition.label}
+                      먼저 보강할 자리: {analytics.winterStrategy.priorityPosition.label}
                     </span>
                   )}
                 </div>
@@ -1127,7 +1171,7 @@ export function MidSeasonReviewModal({
                             : 'border-line bg-panel'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1 text-[10.5px] font-extrabold">
+                      <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold">
                         <span className="text-slate-200">{pos.label}</span>
                         <span
                           className={
@@ -1139,10 +1183,10 @@ export function MidSeasonReviewModal({
                           }
                         >
                           {pos.status === 'weak'
-                            ? '보강 필요'
+                            ? '약함'
                             : pos.status === 'strong'
-                              ? '최상'
-                              : '안정'}
+                              ? '강함'
+                              : '보통'}
                         </span>
                       </div>
                       <div className="font-display text-lg font-black text-white">
@@ -1164,7 +1208,7 @@ export function MidSeasonReviewModal({
                 <div className="flex items-center gap-1.5">
                   <Newspaper className="w-4 h-4 text-amber-300 shrink-0" />
                   <h3 className="text-xs sm:text-[13px] font-black text-white">
-                    겨울 이적시장 · FA 떡밥 스카우트 브리핑
+                    겨울 이적시장 소문
                   </h3>
                 </div>
 
@@ -1172,7 +1216,7 @@ export function MidSeasonReviewModal({
                   {/* Briefing 1: Bargain Dissatisfied Stars */}
                   <div className="rounded-md border border-amber-400/30 bg-panel p-3 space-y-1.5">
                     <div className="font-black text-amber-300">
-                      바겐세일 불만 스타 (20~30% 할인)
+                      싸게 나올 선수 (20~30% 할인)
                     </div>
                     {winterHints && winterHints.seededBargains.length > 0 ? (
                       <ul className="space-y-1.5 text-slate-300">
@@ -1190,7 +1234,7 @@ export function MidSeasonReviewModal({
                       </ul>
                     ) : (
                       <p className="text-slate-400 leading-relaxed">
-                        겨울 이적시장 개장과 동시에 타 구단 불만 스타 2~3명이 할인 매물로 등장합니다.
+                        시장이 열리면 2~3명이 할인가로 나옵니다.
                       </p>
                     )}
                   </div>
@@ -1198,22 +1242,22 @@ export function MidSeasonReviewModal({
                   {/* Briefing 2: Big-Club Mega Offer */}
                   <div className="rounded-md border border-emerald-400/30 bg-panel p-3 space-y-1.5">
                     <div className="font-black text-emerald-300">
-                      빅클럽 거액 오퍼 (+25~40% 프리미엄)
+                      빅클럽 오퍼 (시장가 +25~40%)
                     </div>
                     {winterHints?.seededMegaOffer ? (
                       <p className="text-slate-300 leading-relaxed">
                         <strong className="text-emerald-200">
                           {winterHints.seededMegaOffer.buyingClubName}
                         </strong>
-                        {josaOf(winterHints.seededMegaOffer.buyingClubName, '이/가')} 우리 팀 핵심{' '}
+                        {josaOf(winterHints.seededMegaOffer.buyingClubName, '이/가')}{' '}
                         <strong className="text-white">
                           {winterHints.seededMegaOffer.targetPlayerName}
                         </strong>
-                        (OVR {winterHints.seededMegaOffer.targetOvr})에게 대형 현금 오퍼를 준비 중입니다.
+                        {' '}(OVR {winterHints.seededMegaOffer.targetOvr}) 영입에 큰돈을 준비하고 있습니다.
                       </p>
                     ) : (
                       <p className="text-slate-400 leading-relaxed">
-                        전반기 맹활약한 핵심 주전에게 해외 빅클럽의 깜짝 거액 오퍼가 도착할 수 있습니다.
+                        전반기에 잘한 주전을 노리는 팀이 나올 수 있습니다.
                       </p>
                     )}
                   </div>
@@ -1222,7 +1266,7 @@ export function MidSeasonReviewModal({
                   <div className="rounded-md border border-rose-400/30 bg-panel p-3 space-y-1.5">
                     <div className="inline-flex items-center gap-1 font-black text-rose-300">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      라커룸 불화 FA 동향
+                      라커룸 불화설
                     </div>
                     {analytics.winterStrategy.activeDramaHints.length > 0 ? (
                       <ul className="space-y-1.5 text-slate-300">
@@ -1234,19 +1278,19 @@ export function MidSeasonReviewModal({
                             </span>
                             <div className="text-[10px] text-rose-200/90">
                               {h.status === 'released'
-                                ? '상시 FA 시장에 이적료 €0로 등장 중!'
-                                : '라커룸 갈등 심화 — 계약 해지 임박'}
+                                ? '계약 해지. FA 시장에서 이적료 €0'
+                                : '라커룸 갈등. 곧 계약이 깨질 분위기'}
                             </div>
                           </li>
                         ))}
                       </ul>
                     ) : analytics.winterStrategy.hasUpcomingSecondHalfDrama ? (
                       <p className="text-slate-300 leading-relaxed">
-                        후반기 중 타 5대 리그 빅클럽 주전의 라커룸 불화 계약 해지 첩보가 감지되었습니다. 뉴스 속보와 상시 FA 시장을 주시하세요.
+                        후반기에 빅클럽 주전 한 명이 계약을 깬다는 소문이 돕니다. FA 시장으로 나올 수 있습니다.
                       </p>
                     ) : (
                       <p className="text-slate-400 leading-relaxed">
-                        상시 FA 시장에서 5~6R 로테이션 및 빅클럽 계약 해지 스타 영입 기회를 수시로 확인할 수 있습니다.
+                        지금은 조용합니다. FA 시장은 5~6라운드마다 새 얼굴로 바뀝니다.
                       </p>
                     )}
                   </div>
@@ -1291,7 +1335,7 @@ export function MidSeasonReviewModal({
               className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-5 text-xs sm:text-sm font-black whitespace-nowrap"
             >
               <span>
-                {staffCoach ? '다음 · 후반기 수석 코치 선택' : '겨울 이적시장 · 반환점 일정 진행'}
+                {staffCoach ? '다음 · 수석 코치 고르기' : '결산 마치기'}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>

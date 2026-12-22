@@ -382,7 +382,7 @@ describe('v12.61.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['세이브', '이어하기', '부상', '예산', '두 번']) expect(note).toContain(label);
     expect(systemGuideSrc).toContain('guide-legacy-saves');
-    expect(systemGuideSrc).toContain('세이브 · 이어하기 · 확인 단계');
+    expect(systemGuideSrc).toContain('저장, 이어하기, 화면 소리');
     const card = tutorialSrc.slice(
       tutorialSrc.indexOf('v12.61.0: 자동 저장'),
       tutorialSrc.indexOf('Header Guide & ? Button Reminder'),
@@ -395,7 +395,7 @@ describe('v12.61.0 release', () => {
 
   it('the buy floor answers with a message after the NFS lock', () => {
     expect(gameContextSrc).toContain('영입 제시액이 너무 낮습니다');
-    const nfsAt = gameContextSrc.indexOf("lastActionMessage: `🔒 [NFS] ${targetPlayer.name} 영입 불가");
+    const nfsAt = gameContextSrc.indexOf("lastActionMessage: `[NFS] ${targetPlayer.name} 영입 불가");
     const floorAt = gameContextSrc.indexOf('transferMarket: { ...tm, lastActionMessage: buyFeeFloorMessage }');
     expect(nfsAt).toBeGreaterThan(0);
     expect(floorAt).toBeGreaterThan(nfsAt);

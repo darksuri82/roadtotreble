@@ -93,7 +93,7 @@ function CupNodeCard({
       {/* Divider + Optional PK/ET badge */}
       <div className="relative h-px bg-line">
         {badge && (
-          <span className="absolute right-2 -top-2 whitespace-nowrap rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-purple-300 ring-1 ring-line">
+          <span className="absolute right-2 -top-2 whitespace-nowrap rounded bg-canvas px-1.5 py-px text-[10px] font-bold tabular-nums text-purple-300 ring-1 ring-line">
             {badge}
           </span>
         )}
@@ -144,7 +144,7 @@ function CupNodeCard({
       <button
         type="button"
         onClick={() => onSelectMatch(node.result!)}
-        title="클릭하여 경기 상세 리포트 보기"
+        title="경기 상세 보기"
         className={boxClass}
       >
         {content}
@@ -229,7 +229,7 @@ export function CupBracketView({
               </span>
             </h3>
             <p className="mt-1 break-keep text-xs tabular-nums text-slate-400">
-              16팀 단판 토너먼트 · 리그 {cup.triggerRounds.map((r) => `${r}R`).join(' · ')} 이후 진행
+              16팀 단판 · 리그 {cup.triggerRounds.map((r) => `${r}R`).join(', ')} 뒤에 열립니다
             </p>
           </div>
         </div>
@@ -245,7 +245,7 @@ export function CupBracketView({
           </span>
         ) : (
           <span className="whitespace-nowrap rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-            생존 중 · 현재 {CUP_STAGE_LABELS[cup.currentStage]}
+            우리 팀 {CUP_STAGE_LABELS[cup.currentStage]} 진행 중
           </span>
         )}
       </div>
@@ -254,7 +254,7 @@ export function CupBracketView({
       <div className="rounded-lg border border-line bg-panel p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h4 className="hud-title hud-title--gold text-sm">
-            {cup.meta.koreanName} 토너먼트 대진표 (16강 → 결승)
+            대진표
           </h4>
         </div>
 
@@ -265,7 +265,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 16강 ({cup.triggerRounds[0]}R)
                 {cup.pendingStage === 'r16' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
@@ -274,7 +274,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 8강 ({cup.triggerRounds[1]}R)
                 {cup.pendingStage === 'qf' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
@@ -283,14 +283,14 @@ export function CupBracketView({
               <div className="w-[188px]">
                 4강 ({cup.triggerRounds[2]}R)
                 {cup.pendingStage === 'sf' && (
-                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-amber-300">
                     대기
                   </span>
                 )}
               </div>
               <div className="w-[34px]" />
               <div className="w-[188px] text-amber-300">
-                결승전 ({cup.triggerRounds[3]}R)
+                결승 ({cup.triggerRounds[3]}R)
               </div>
               <div className="w-[26px]" />
               <div className="w-[160px] text-amber-300">우승</div>
@@ -309,7 +309,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={r16[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`16강 #${idx + 1}`}
+                      placeholderLabel={`16강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>
@@ -329,7 +329,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={qf[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`8강 #${idx + 1}`}
+                      placeholderLabel={`8강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>
@@ -349,7 +349,7 @@ export function CupBracketView({
                     <CupNodeCard
                       node={sf[idx]}
                       clubsById={clubsById}
-                      placeholderLabel={`4강 #${idx + 1}`}
+                      placeholderLabel={`4강 ${idx + 1}경기`}
                       onSelectMatch={onSelectMatch}
                     />
                   </div>

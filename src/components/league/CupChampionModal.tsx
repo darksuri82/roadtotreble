@@ -53,7 +53,7 @@ export function CupChampionModal({
       const op = isHome ? pen.awayPenGoals : pen.homePenGoals;
       finalScoreText = `${ug} - ${og} (승부차기 ${up}-${op})`;
     } else if (finalResult.extraTime) {
-      finalScoreText = `${ug} - ${og} (연장 승리)`;
+      finalScoreText = `${ug} - ${og} (연장)`;
     } else {
       finalScoreText = `${ug} - ${og}`;
     }
@@ -75,14 +75,14 @@ export function CupChampionModal({
 
         <div className="stagger-in relative">
           <div className="text-[11px] font-bold text-amber-300">
-            트로피 획득
+            {cup.meta.name}
           </div>
 
           <h2 className="font-display mt-2 break-keep text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            {cup.meta.koreanName} 우승!
+            {cup.meta.koreanName} 우승
           </h2>
           <p className="mt-1 break-keep text-xs text-slate-400">
-            {cup.meta.name} · 구단 역사에 빛나는 자국 컵 정상에 올랐습니다
+            16강부터 결승까지 네 경기를 모두 넘었습니다.
           </p>
 
           {/* Center Pixel Trophy + Manager Avatar Showcase */}
@@ -127,7 +127,7 @@ export function CupChampionModal({
           {oppClub && finalScoreText && (
             <div className="mt-6 border-y border-line px-2 py-3">
               <div className="text-[11px] font-semibold text-slate-500">
-                결승전 최종 스코어
+                결승 스코어
               </div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-sm font-bold text-white">
                 <span className="whitespace-nowrap text-emerald-300">{userClub.shortName}</span>
@@ -147,7 +147,7 @@ export function CupChampionModal({
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition-colors duration-150 hover:bg-amber-300"
           >
             <Trophy className="h-4 w-4" />
-            우승 트로피 들어올리기
+            트로피 들어 올리기
           </button>
         </div>
       </div>

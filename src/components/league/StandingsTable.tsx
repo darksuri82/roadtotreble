@@ -140,7 +140,7 @@ export const StandingsTable = memo(function StandingsTable({
                         {row.teamName}
                       </span>
                       {row.isUser && (
-                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-px text-[8px] sm:text-[9px] font-bold text-emerald-300 shrink-0">
+                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-px text-[10px] font-bold leading-tight text-emerald-300 shrink-0">
                           MY
                         </span>
                       )}
@@ -190,7 +190,7 @@ export const StandingsTable = memo(function StandingsTable({
                           <span
                             key={fIdx}
                             title={f === 'W' ? '승' : f === 'D' ? '무' : '패'}
-                            className={`flex h-4 w-4 items-center justify-center rounded text-[9.5px] font-extrabold ${
+                            className={`flex h-4 w-4 items-center justify-center rounded text-[10px] font-extrabold ${
                               f === 'W'
                                 ? 'bg-emerald-500/25 text-emerald-300'
                                 : f === 'D'

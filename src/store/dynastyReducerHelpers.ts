@@ -2410,7 +2410,7 @@ export function handleOffseasonSignBosman(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `계약금 부족: 필요 €${target.signingBonusM}M / 보유 €${availableCashM}M`,
+          summerLastMessage: `이적 자금이 모자랍니다. 계약금 €${target.signingBonusM}M, 보유 €${availableCashM}M.`,
         },
       },
     };
@@ -2425,7 +2425,7 @@ export function handleOffseasonSignBosman(
           ...state.dynasty,
           offseason: {
             ...off,
-            summerLastMessage: '16명 만석 상태입니다. 방출할 선수 1명을 선택한 뒤 영입을 확정하세요.',
+            summerLastMessage: '스쿼드 16명이 꽉 찼습니다. 내보낼 선수 1명을 골라 주세요.',
           },
         },
       };
@@ -2441,7 +2441,7 @@ export function handleOffseasonSignBosman(
           ...state.dynasty,
           offseason: {
             ...off,
-            summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 방출할 수 없습니다.',
+            summerLastMessage: '하나뿐인 골키퍼는 내보낼 수 없습니다.',
           },
         },
       };
@@ -2538,7 +2538,7 @@ export function handleOffseasonSignBosman(
         bosmanPool: nextBosman,
         summerAttemptsRemaining: nextAttempts,
         summerSignedPlayerIds: [...off.summerSignedPlayerIds, target.player.id],
-        summerLastMessage: `✅ 자유계약 FA 영입 확정! ${target.player.name}(OVR ${target.player.ovr}) 이적료 €0M · 계약금 €${target.signingBonusM}M 합류!`,
+        summerLastMessage: `${josa(target.player.name, '이/가')} 계약금 €${target.signingBonusM}M에 FA로 합류했습니다. (OVR ${target.player.ovr})`,
       },
     },
   };
@@ -2572,7 +2572,7 @@ export function handleOffseasonTriggerBuyout(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `바이아웃 자금 부족: 필요 €${target.buyoutFeeM}M / 보유 €${availableCashM}M`,
+          summerLastMessage: `이적 자금이 모자랍니다. 바이아웃 €${target.buyoutFeeM}M, 보유 €${availableCashM}M.`,
         },
       },
     };
@@ -2587,7 +2587,7 @@ export function handleOffseasonTriggerBuyout(
           ...state.dynasty,
           offseason: {
             ...off,
-            summerLastMessage: '16명 만석 상태입니다. 방출할 선수 1명을 선택한 뒤 바이아웃을 발동하세요.',
+            summerLastMessage: '스쿼드 16명이 꽉 찼습니다. 내보낼 선수 1명을 골라 주세요.',
           },
         },
       };
@@ -2603,7 +2603,7 @@ export function handleOffseasonTriggerBuyout(
           ...state.dynasty,
           offseason: {
             ...off,
-            summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 방출할 수 없습니다.',
+            summerLastMessage: '하나뿐인 골키퍼는 내보낼 수 없습니다.',
           },
         },
       };
@@ -2709,7 +2709,7 @@ export function handleOffseasonTriggerBuyout(
         buyoutTargets: nextBuyouts,
         summerAttemptsRemaining: nextAttempts,
         summerSignedPlayerIds: [...off.summerSignedPlayerIds, target.player.id],
-        summerLastMessage: `🔥 바이아웃 조항 발동 완료! ${target.club.name} 에이스 ${target.player.name}(OVR ${target.player.ovr}) €${target.buyoutFeeM}M 영입 확정!`,
+        summerLastMessage: `바이아웃 €${target.buyoutFeeM}M을 내고 ${target.club.name}의 ${josa(target.player.name, '을/를')} 데려왔습니다. (OVR ${target.player.ovr})`,
       },
     },
   };
@@ -2765,7 +2765,7 @@ export function handleOffseasonResolveHijack(
               ...off,
               pendingHijack: null,
               summerLastMessage:
-                res.error ?? '하이재킹 맞불 영입을 완료할 수 없습니다.',
+                res.error ?? '맞불을 놓지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
             },
           },
         };
@@ -2783,7 +2783,7 @@ export function handleOffseasonResolveHijack(
               ...off.summerSignedPlayerIds,
               res.acquiredPlayer.id,
             ],
-            summerLastMessage: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${res.acquiredPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+            summerLastMessage: `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(res.acquiredPlayer.name, '을/를')} 데려왔습니다. 총 €${totalCost}M`,
           },
         },
       };
@@ -2887,8 +2887,8 @@ export function handleOffseasonResolveHijack(
           pendingHijack: null,
           summerSignedPlayerIds: [...off.summerSignedPlayerIds, hijack.targetPlayer.id],
           summerLastMessage: hijack.isBosmanAuction
-            ? `🔥 보스만 대어 입찰 전쟁 승리! ${hijack.hijackingClub.name} 등을 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 계약금 €${totalCost}M)`
-            : `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+            ? `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(hijack.targetPlayer.name, '을/를')} 데려왔습니다. 계약금 €${totalCost}M`
+            : `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(hijack.targetPlayer.name, '을/를')} 데려왔습니다. 총 €${totalCost}M`,
         },
       },
     };
@@ -2989,8 +2989,8 @@ export function handleOffseasonResolveHijack(
         failedNegotiationIds: nextFailedNeg,
         summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, hijack.targetPlayer.id],
         summerLastMessage: hijack.isBosmanAuction
-          ? `💸 입찰 철회: ${josa(hijack.hijackingClub.name, '이/가')} 보스만 대어 ${josa(hijack.targetPlayer.name, '을/를')} 품었습니다!`
-          : `💸 영입 철회: ${josa(hijack.hijackingClub.name, '이/가')} ${josa(hijack.targetPlayer.name, '을/를')} 최종 하이재킹했습니다!`,
+          ? `${josa(hijack.targetPlayer.name, '이/가')} 우리 대신 ${josa(hijack.hijackingClub.name, '과/와')} 계약했습니다.`
+          : `${josa(hijack.targetPlayer.name, '이/가')} ${josa(hijack.hijackingClub.name, '을/를')} 택했습니다.`,
       },
     },
   });
@@ -3081,14 +3081,14 @@ export function handleOffseasonDirectCashBuy(
   if (isPlayerMarkedNfs(params.targetPlayer.id, off.nfsPlayerIds)) {
     const nfsReason =
       off.nfsReasonByPlayerId?.[params.targetPlayer.id] ??
-      '원소속 구단의 핵심 프랜차이즈 자원으로 판매 불가(NFS) 상태입니다.';
+      '소속 구단이 내놓지 않는 주전입니다.';
     return {
       ...state,
       dynasty: {
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `🔒 [NFS] ${params.targetPlayer.name} 영입 불가 — ${nfsReason}`,
+          summerLastMessage: `[NFS] ${params.targetPlayer.name} 영입 불가. ${nfsReason}`,
         },
       },
     };
@@ -3102,7 +3102,7 @@ export function handleOffseasonDirectCashBuy(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `${params.targetPlayer.name} 선수는 이번 이적시장 협상이 이미 결렬되어 재협상할 수 없습니다.`,
+          summerLastMessage: `${params.targetPlayer.name} 협상은 이미 결렬됐습니다. 이번 시장에서는 다시 제안할 수 없습니다.`,
         },
       },
     };
@@ -3117,7 +3117,7 @@ export function handleOffseasonDirectCashBuy(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: `보유 자금(€${availableCash}M)이 부족합니다. (필요 €${Math.round(params.feeM)}M)`,
+          summerLastMessage: `이적 자금이 모자랍니다. 이적료 €${Math.round(params.feeM)}M, 보유 €${availableCash}M.`,
         },
       },
     };
@@ -3172,7 +3172,7 @@ export function handleOffseasonDirectCashBuy(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: res.error ?? '영입을 완료할 수 없습니다.',
+          summerLastMessage: res.error ?? '영입하지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
         },
       },
     };
@@ -3190,8 +3190,8 @@ export function handleOffseasonDirectCashBuy(
           res.acquiredPlayer.id,
         ],
         summerLastMessage: params.acceptedFromCounterOffer
-          ? `역제안 수락 영입 확정! ${res.acquiredPlayer.name} (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M · 하이재킹 없음)`
-          : `현금 영입 완료! ${res.acquiredPlayer.name} (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M)`,
+          ? `역제안을 받아들여 ${josa(res.acquiredPlayer.name, '을/를')} 영입했습니다. (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M)`
+          : `${josa(res.acquiredPlayer.name, '을/를')} 영입했습니다. (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M)`,
       },
     },
   };
@@ -3219,7 +3219,7 @@ export function handleOffseasonDirectCashSell(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: '이번 시장에서 영입한 선수는 당해 이적시장에서 현금 재매각할 수 없습니다.',
+          summerLastMessage: '이번 여름에 데려온 선수는 같은 시장에서 재매각할 수 없습니다.',
         },
       },
     };
@@ -3234,7 +3234,7 @@ export function handleOffseasonDirectCashSell(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: '해당 선수의 할인 급매 기회는 이미 사용했습니다.',
+          summerLastMessage: '할인 급매는 선수당 한 번뿐입니다. 이 선수는 이미 썼습니다.',
         },
       },
     };
@@ -3253,7 +3253,7 @@ export function handleOffseasonDirectCashSell(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: res.error ?? '매각을 완료할 수 없습니다.',
+          summerLastMessage: res.error ?? '팔지 못했습니다. 명단 인원을 확인해 주세요.',
         },
       },
     };
@@ -3272,8 +3272,8 @@ export function handleOffseasonDirectCashSell(
         quickSaleUsedPlayerIds: nextQuickUsed,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== params.playerId),
         summerLastMessage: params.isQuickSale
-          ? `할인 급매(-30%) 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`
-          : `현금 매각 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`,
+          ? `할인 급매(-30%): ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`
+          : `매각: ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`,
       },
     },
   };
@@ -3298,7 +3298,7 @@ export function handleOffseasonReleaseToFa(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: res.error ?? '방출할 수 없습니다.',
+          summerLastMessage: res.error ?? '내보내지 못했습니다. 명단 인원을 확인해 주세요.',
         },
       },
     };
@@ -3335,7 +3335,7 @@ export function handleOffseasonSignFreeAgent(
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: res.error ?? 'FA 영입을 완료할 수 없습니다.',
+          summerLastMessage: res.error ?? 'FA를 데려오지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
         },
       },
     };
@@ -3356,8 +3356,8 @@ export function handleOffseasonSignFreeAgent(
           ? { emergencyFillCount: off.emergencyFillCount + 1 }
           : {}),
         summerLastMessage: params.emergencyFree
-          ? `긴급 자유계약(€0) 영입 완료: ${res.signedPlayer.name} (${res.signedPlayer.position} · OVR ${res.signedPlayer.ovr})`
-          : `자유계약(FA) 영입 완료: ${res.signedPlayer.name} (${res.signedPlayer.position} · OVR ${res.signedPlayer.ovr})`,
+          ? `긴급 FA 영입(€0): ${res.signedPlayer.name} (${res.signedPlayer.position} · OVR ${res.signedPlayer.ovr})`
+          : `FA 영입: ${res.signedPlayer.name} (${res.signedPlayer.position} · OVR ${res.signedPlayer.ovr})`,
       },
     },
   };

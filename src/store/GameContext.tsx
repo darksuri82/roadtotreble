@@ -3299,7 +3299,7 @@ function applyManagerDecision(
     if (ticketDelta !== 0) {
       parts.push(`티켓 ${ticketDelta > 0 ? `+€${ticketDelta}M` : `-€${Math.abs(ticketDelta)}M`}`);
     }
-    if (parts.length === 0) parts.push('재정 변동 €0M (선수단·팬 보호)');
+    if (parts.length === 0) parts.push('돈 변동 없음');
 
     const logEntry: CommercialDecisionLog = {
       id: `com-${activeEv.templateId}-r${roundNum}-${Date.now().toString(36)}`,
@@ -3322,7 +3322,7 @@ function applyManagerDecision(
       chosenLabel: resolved.resolution.chosenLabel,
       headline:
         resolved.resolution.commercialNewsHeadline ??
-        `${state.userClub.name}, '${activeEv.title}' 결정 확정`,
+        `${state.userClub.name}, '${activeEv.title}' 방침 정했다`,
       reactionText: resolved.resolution.reactionText,
       deferredCashDeltaM: cashDelta,
       ticketRevenueDeltaM: ticketDelta,
@@ -9198,7 +9198,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 marketValueM: target.marketValueM,
                 message:
                   target.nfsReason ??
-                  `${target.clubName}의 핵심 에이스 ${josa(target.player.name, '은/는')} 현재 판매 불가(NFS) 상태입니다.`,
+                  `${josa(target.clubName, '이/가')} ${josa(target.player.name, '을/를')} 내놓지 않습니다.`,
               },
             },
           },
@@ -9972,7 +9972,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             transferMarket: {
               ...tm,
               lastActionMessage:
-                'FFP 2단계 제재 중에는 겨울 현금 영입이 제한됩니다. (저가 6개월 단기 임대 최대 1건 허용)',
+                'FFP 2단계라 겨울 현금 영입이 막혔습니다. 6개월 임대 1건만 할 수 있습니다.',
             },
           },
         };
@@ -9984,7 +9984,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+              lastActionMessage: `겨울 영입은 ${tm.maxAttempts}건까지입니다. 이번 시장 몫은 다 썼습니다.`,
             },
           },
         };
@@ -10006,14 +10006,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       if (isPlayerMarkedNfs(targetPlayer.id, tm.nfsPlayerIds)) {
         const nfsReason =
           tm.nfsReasonByPlayerId?.[targetPlayer.id] ??
-          '원소속 구단의 핵심 프랜차이즈 자원으로 판매 불가(NFS) 상태입니다.';
+          '소속 구단이 내놓지 않는 주전입니다.';
         return {
           ...state,
           season: {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `🔒 [NFS] ${targetPlayer.name} 영입 불가 — ${nfsReason}`,
+              lastActionMessage: `[NFS] ${targetPlayer.name} 영입 불가. ${nfsReason}`,
             },
           },
         };
@@ -10027,7 +10027,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `${targetPlayer.name} 선수는 이번 이적시장 협상이 이미 결렬되어 재협상할 수 없습니다.`,
+              lastActionMessage: `${targetPlayer.name} 협상은 이미 결렬됐습니다. 이번 시장에서는 다시 제안할 수 없습니다.`,
             },
           },
         };
@@ -10052,7 +10052,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `보유 자금(€${availableCash}M)이 부족합니다. (필요 €${Math.round(feeM)}M)`,
+              lastActionMessage: `이적 자금이 모자랍니다. 이적료 €${Math.round(feeM)}M, 보유 €${availableCash}M.`,
             },
           },
         };
@@ -10103,7 +10103,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '현금 영입을 완료할 수 없습니다.',
+              lastActionMessage: res.error ?? '영입하지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
             },
           },
         };
@@ -10153,8 +10153,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
             lastActionMessage: acceptedFromCounterOffer
-              ? `역제안 수락 영입 확정! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M · 하이재킹 없음)`
-              : `현금 영입 완료! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`,
+              ? `역제안을 받아들여 ${josa(acquired.name, '을/를')} 영입했습니다. (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`
+              : `${josa(acquired.name, '을/를')} 영입했습니다. (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`,
           },
         },
       };
@@ -10176,7 +10176,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `6개월 단기 임대 한도(최대 ${ffpPolicy.maxLoans}명)를 모두 사용했습니다.`,
+              lastActionMessage: `6개월 임대는 ${ffpPolicy.maxLoans}명까지입니다. 이번 시장 몫은 다 썼습니다.`,
             },
           },
         };
@@ -10188,7 +10188,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+              lastActionMessage: `겨울 영입은 ${tm.maxAttempts}건까지입니다. 이번 시장 몫은 다 썼습니다.`,
             },
           },
         };
@@ -10210,7 +10210,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '단기 임대를 완료할 수 없습니다.',
+              lastActionMessage: res.error ?? '임대하지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
             },
           },
         };
@@ -10260,7 +10260,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
             winterLoanPool: nextLoansPool,
             winterBargainPool: nextBargains,
-            lastActionMessage: `6개월 단기 임대 완료! ${acquired.name} (${originClub.name} 임대, €${Math.round(loanFeeM)}M · 시즌 종료 후 자동 복귀)`,
+            lastActionMessage: `${josa(acquired.name, '을/를')} 6개월 임대했습니다. (${originClub.name}, €${Math.round(loanFeeM)}M · 시즌이 끝나면 돌아갑니다)`,
           },
         },
       };
@@ -10298,7 +10298,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: '해당 선수의 할인 급매 기회는 이미 사용했습니다.',
+              lastActionMessage: '할인 급매는 선수당 한 번뿐입니다. 이 선수는 이미 썼습니다.',
             },
           },
         };
@@ -10316,7 +10316,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '현금 매각을 완료할 수 없습니다.',
+              lastActionMessage: res.error ?? '팔지 못했습니다. 명단 인원을 확인해 주세요.',
             },
           },
         };
@@ -10358,8 +10358,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
             quickSaleUsedPlayerIds: nextQuickUsed,
             lastActionMessage: isQuickSale
-              ? `할인 급매(-30%) 완료! ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`
-              : `현금 매각 완료! ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
+              ? `할인 급매(-30%): ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`
+              : `매각: ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
           },
         },
       };
@@ -10453,7 +10453,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             transferMarket: {
               ...tm,
               winterMegaOffer: { ...mega, status: 'rejected' },
-              lastActionMessage: `${mega.buyingClub.name}의 ${mega.player.name} 거액 오퍼(€${mega.offerCashM}M)를 거절했습니다.`,
+              lastActionMessage: `${mega.buyingClub.name}의 ${mega.player.name} 오퍼(€${mega.offerCashM}M)를 거절했습니다.`,
             },
           },
         };
@@ -10472,7 +10472,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '거액 오퍼를 수락할 수 없습니다.',
+              lastActionMessage: res.error ?? '오퍼를 받지 못했습니다. 명단 인원을 확인해 주세요.',
             },
           },
         };
@@ -10505,7 +10505,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...res.state.season.transferMarket,
             winterMegaOffer: { ...mega, status: 'accepted' },
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
-            lastActionMessage: `거액 오퍼 수락! ${sold.name} → ${mega.buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
+            lastActionMessage: `오퍼 수락: ${sold.name} → ${mega.buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
           },
         },
       };
@@ -10528,7 +10528,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '방출할 수 없습니다.',
+              lastActionMessage: res.error ?? '내보내지 못했습니다. 명단 인원을 확인해 주세요.',
             },
           },
         };
@@ -10549,7 +10549,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...res.state.season.transferMarket,
             winterMegaOffer: nextMega,
             lastActionMessage: state.storyMode
-              ? `${rel.name} 선수를 방출했습니다. 자유계약(FA) 풀에 즉시 등록되었습니다.`
+              ? `${josa(rel.name, '을/를')} 내보냈습니다. FA 명단에 올랐습니다.`
               : buildReleaseMessage(res.state.season, rel),
           },
         },
@@ -10573,7 +10573,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+              lastActionMessage: `겨울 영입은 ${tm.maxAttempts}건까지입니다. 이번 시장 몫은 다 썼습니다.`,
             },
           },
         };
@@ -10591,7 +10591,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...state.season,
             transferMarket: {
               ...tm,
-              lastActionMessage: res.error ?? '자유계약 영입을 완료할 수 없습니다.',
+              lastActionMessage: res.error ?? 'FA를 데려오지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
             },
           },
         };
@@ -10628,8 +10628,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               : Math.max(0, tm.attemptsRemaining - 1),
             signedPlayerIds: [...tm.signedPlayerIds, signed.id],
             lastActionMessage: emergencyFree
-              ? `긴급 자유계약(€0) 영입 완료: ${signed.name} (${signed.position} · OVR ${signed.ovr})`
-              : `자유계약(FA) 영입 완료: ${signed.name} (${signed.position} · OVR ${signed.ovr})`,
+              ? `긴급 FA 영입(€0): ${signed.name} (${signed.position} · OVR ${signed.ovr})`
+              : `FA 영입: ${signed.name} (${signed.position} · OVR ${signed.ovr})`,
           },
         },
       };
@@ -10652,7 +10652,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...state.season,
               transferMarket: {
                 ...tm,
-                lastActionMessage: `추가 지불 자금이 부족합니다. (필요 €${totalFeeM}M / 보유 €${availableCash}M)`,
+                lastActionMessage: `이적 자금이 모자랍니다. 총 €${totalFeeM}M, 보유 €${availableCash}M.`,
               },
             },
           };
@@ -10684,7 +10684,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               transferMarket: {
                 ...tm,
                 pendingHijack: null,
-                lastActionMessage: res.error ?? '하이재킹 맞불 영입을 완료할 수 없습니다.',
+                lastActionMessage: res.error ?? '맞불을 놓지 못했습니다. 명단 인원과 자금을 확인해 주세요.',
               },
             },
           };
@@ -10728,7 +10728,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               attemptsRemaining: Math.max(0, tm.attemptsRemaining - 1),
               signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
               winterBargainPool: nextBargains,
-              lastActionMessage: `하이재킹 승리! €${hijack.matchCashRequiredM}M 추가 지불로 ${acquired.name} 영입 확정 (총 €${totalFeeM}M)`,
+              lastActionMessage: `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(acquired.name, '을/를')} 데려왔습니다. 총 €${totalFeeM}M (추가 €${hijack.matchCashRequiredM}M)`,
             },
           },
         };
@@ -10805,7 +10805,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             failedNegotiationIds: nextFailedNeg,
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
-            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${josa(hijack.hijackingClub.name, '으로/로')} 최종 하이재킹 이적했습니다.`,
+            lastActionMessage: `${josa(hijack.targetPlayer.name, '이/가')} ${josa(hijack.hijackingClub.name, '을/를')} 택했습니다.`,
           },
         },
       });
@@ -12507,7 +12507,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   lastOfferResult: traded.season.transferMarket.lastOfferResult
                     ? {
                         ...traded.season.transferMarket.lastOfferResult,
-                        message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                        message: `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(hijack.targetPlayer.name, '을/를')} 데려왔습니다. 총 €${totalCostM}M`,
                       }
                     : null,
                 },
@@ -12595,7 +12595,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 receivedPlayers: [signedPlayer],
                 probability: 100,
                 marketValueM: totalCostM,
-                message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${signedPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                message: `${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${josa(signedPlayer.name, '을/를')} 데려왔습니다. 총 €${totalCostM}M`,
               },
             },
           },
@@ -12719,7 +12719,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               outPlayer: hijack.targetPlayer,
               probability: 0,
               marketValueM: hijack.matchCashRequiredM,
-              message: `💸 영입 철회: ${josa(hijack.hijackingClub.name, '이/가')} ${josa(hijack.targetPlayer.name, '을/를')} 최종 하이재킹했습니다!`,
+              message: `${josa(hijack.targetPlayer.name, '이/가')} ${josa(hijack.hijackingClub.name, '을/를')} 택했습니다.`,
             },
           },
         },
