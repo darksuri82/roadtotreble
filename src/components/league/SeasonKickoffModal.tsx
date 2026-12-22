@@ -742,7 +742,7 @@ export function SeasonKickoffModal({
                     </div>
                     <div className="font-black text-white">중간결산 · 겨울 이적시장</div>
                     <p className="text-[11px] text-slate-400 leading-snug">
-                      시즌 중 이적시장은 이때 한 번 열립니다. 수석 코치도 이때 뽑습니다.
+                      시즌 중 이적시장은 이때 한 번 열립니다. 수석코치도 이때 뽑습니다.
                     </p>
                   </div>
 

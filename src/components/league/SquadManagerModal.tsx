@@ -880,6 +880,7 @@ export function SquadManagerModal({
                   baseOvr: r.player.ovr,
                   positionPenalty: fit?.penalty ?? 0,
                   synergyBonus: synBonus,
+                  adaptationPenalty: slotSyn?.adaptationPenalty ?? 0,
                   condition: cond ?? null,
                 });
                 return (

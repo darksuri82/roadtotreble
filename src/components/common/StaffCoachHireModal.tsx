@@ -125,7 +125,7 @@ export function StaffCoachCardGrid({
 export function StaffCoachRulesHelp() {
   return (
     <InfoHelpButton
-      title="수석 코치"
+      title="수석코치"
       align="right"
       guideTab="transfer"
       guideSection="guide-transfer-coaches"
@@ -206,7 +206,7 @@ export function StaffCoachHireModal({
         {/* Header */}
         <div className="modal-header shrink-0 sm:px-5">
           <div className="min-w-0">
-            <h2 className="modal-title">후반기를 함께할 수석 코치</h2>
+            <h2 className="modal-title">후반기를 함께할 수석코치</h2>
             <p className="mt-0.5 text-[11px] text-slate-400">한 명만 데려올 수 있습니다.</p>
           </div>
           <StaffCoachRulesHelp />

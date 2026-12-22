@@ -567,7 +567,7 @@ export function generateDynastyChronicleStory(params: {
           ? `${clubName}, 첫 시즌에 ${leagueKoreanName} 우승`
           : `리그 ${s1.finalLeagueRank}위(${s1.leaguePoints}점)로 출발한 3년`,
       detail: `${formatManagerTitle(managerName)}의 첫 시즌 성적은 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}), ${s1.cupName} ${s1.cupResultLabel}, UCL ${s1.uclResultLabel}.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 팀에서 가장 많은 골을 넣은 선수는 ${s1.topScorerSummary}.` : ''}`,
-      metric: `${s1.seasonScore.totalScore.toLocaleString()} PTS`,
+      metric: `${s1.seasonScore.totalScore.toLocaleString()}점`,
     });
   }
 
@@ -610,7 +610,7 @@ export function generateDynastyChronicleStory(params: {
       kind: s2.isLeagueChampion || s2.uclWon ? 'title_match' : rebounded ? 'comeback' : 'setback',
       period: '시즌 2',
       tag: defendedLeague
-        ? '리그 2연패'
+        ? '리그 2년 연속 우승'
         : s2.uclWon
           ? '유럽 챔피언'
           : rebounded
@@ -626,7 +626,7 @@ export function generateDynastyChronicleStory(params: {
               ? `리그 ${s1?.finalLeagueRank}위에서 ${s2.finalLeagueRank}위로 올라선 시즌 2`
               : `리그 ${s2.finalLeagueRank}위(${s2.leaguePoints}점)로 마친 시즌 2`,
       detail: `리그 ${s2.finalLeagueRank}위(${s2.leagueRecord}), ${s2.cupName} ${s2.cupResultLabel}, UCL ${josa(s2.uclResultLabel, '으로/로')} 2년 차를 마쳤다.${s2.awakenedCountThisSeason > 0 ? ` 시즌 도중 ${s2.awakenedCountThisSeason}명이 각성했다.` : ''}`,
-      metric: `${s2.seasonScore.totalScore.toLocaleString()} PTS`,
+      metric: `${s2.seasonScore.totalScore.toLocaleString()}점`,
     });
   }
 
@@ -679,7 +679,7 @@ export function generateDynastyChronicleStory(params: {
       title: hasLeagueThreepeat && hasUclThreepeat
         ? '리그도 유럽도 3년 연속 우승'
         : hasLeagueThreepeat
-          ? `${leagueKoreanName} 3연패로 끝낸 마지막 시즌`
+          ? `${leagueKoreanName} 3년 연속 우승으로 끝낸 마지막 시즌`
           : hasUclThreepeat
             ? `${clubName}, 세 번째 시즌에도 빅이어`
             : s3.uclWon || s3.isLeagueChampion

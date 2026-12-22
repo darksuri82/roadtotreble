@@ -1344,6 +1344,7 @@ export function ClubhouseDrillModal({
   return (
     <div
       className="modal-backdrop fixed inset-0 z-[65] flex items-center justify-center p-0 sm:p-4"
+      data-sfx-scope="off"
       role="dialog"
       aria-modal="true"
       aria-label={

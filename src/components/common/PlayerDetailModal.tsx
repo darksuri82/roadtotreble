@@ -193,6 +193,7 @@ export function PlayerDetailModal({
     positionPenalty: fit?.penalty ?? 0,
     playerSynergyBonus: playerSynBonus,
     managerBonus: managerSynBonus,
+    adaptationPenalty: slotSynergy?.adaptationPenalty ?? 0,
     condition,
   });
   const awakeningReadiness = evaluateSquadAwakeningReadiness({
@@ -208,11 +209,13 @@ export function PlayerDetailModal({
     ovrBr.synergyBonus !== 0 ||
     ovrBr.moraleBonus !== 0 ||
     ovrBr.injuryPenalty !== 0 ||
-    ovrBr.fatiguePenalty !== 0;
+    ovrBr.fatiguePenalty !== 0 ||
+    ovrBr.adaptationPenalty !== 0;
   // parts of the total that have no cell of their own in the breakdown strip
   const extraOvrParts = [
     ovrBr.positionPenalty < 0 ? `지금 자리 적합도 ${ovrBr.positionPenalty}` : null,
     ovrBr.fatiguePenalty < 0 ? `피로 ${ovrBr.fatiguePenalty}` : null,
+    ovrBr.adaptationPenalty < 0 ? `팀 적응 ${ovrBr.adaptationPenalty}` : null,
   ].filter((part): part is string => part !== null);
   const clubHonors = competitionStats?.clubSeasonHonors ?? [];
 

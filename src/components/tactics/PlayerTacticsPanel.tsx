@@ -1415,7 +1415,7 @@ export function PlayerTacticsPanel({
                 교체 빈도
               </span>
               <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                자동 진행에도 적용
+                자동진행에도 적용
               </span>
             </div>
             <div className="grid grid-cols-3 gap-1.5">

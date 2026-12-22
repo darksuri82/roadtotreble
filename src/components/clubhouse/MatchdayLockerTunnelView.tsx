@@ -1205,6 +1205,7 @@ export function MatchdayLockerTunnelView({
   return (
     <div
       id="matchday-locker-tunnel-overlay"
+      data-sfx-scope="off"
       className="fixed inset-0 z-[62] flex flex-col bg-[#05080f] text-slate-100 h-[100dvh] overflow-hidden"
       style={{ wordBreak: 'keep-all' }}
       role="dialog"

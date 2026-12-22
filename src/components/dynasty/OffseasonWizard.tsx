@@ -45,7 +45,7 @@ import { formatManagerTitle } from '../../utils/managerTitle';
 
 const STEP_LABELS: { step: OffseasonStep; title: string; short: string }[] = [
   { step: 1, title: '선수단 변화 · 이적 소식', short: '1. 선수단' },
-  { step: 2, title: '정산 · 재계약 · 수석 코치', short: '2. 재계약' },
+  { step: 2, title: '정산 · 재계약 · 수석코치', short: '2. 재계약' },
   { step: 3, title: '유스 아카데미', short: '3. 유스' },
   { step: 4, title: '여름 이적시장 · 개막', short: '4. 이적시장' },
 ];
@@ -1179,7 +1179,7 @@ export function OffseasonWizard() {
           <section className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="hud-title text-sm">
-                시즌 {off.targetSeasonNumber} 수석 코치
+                시즌 {off.targetSeasonNumber} 수석코치
               </h2>
               <button
                 type="button"
@@ -1252,7 +1252,7 @@ export function OffseasonWizard() {
               {!canLeaveStep2
                 ? pendingExpiringCount > 0
                   ? `계약 만료 ${pendingExpiringCount}명부터 정하세요`
-                  : '수석 코치를 정하세요'
+                  : '수석코치를 정하세요'
                 : '3단계 · 유스 아카데미'}
               <ArrowRight className="w-4 h-4" />
             </button>

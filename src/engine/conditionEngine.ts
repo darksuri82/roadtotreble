@@ -375,6 +375,8 @@ export interface FullPlayerOvrBreakdown {
   moraleBonus: number;
   injuryPenalty: number;
   fatiguePenalty: number;
+  /** -1 while a new signing settles in, else 0 */
+  adaptationPenalty: number;
   isUnavailableInjured: boolean;
   finalEffectiveOvr: number;
   summaryLine: string;
@@ -392,6 +394,8 @@ export function computeFullPlayerOvrBreakdown(params: {
   synergyBonus?: number;
   playerSynergyBonus?: number;
   managerBonus?: number;
+  /** -1 while a new signing settles in (`slotSynergies[i].adaptationPenalty`) */
+  adaptationPenalty?: number;
   condition?: PlayerConditionState | null;
 }): FullPlayerOvrBreakdown {
   const {
@@ -400,6 +404,7 @@ export function computeFullPlayerOvrBreakdown(params: {
     synergyBonus = 0,
     playerSynergyBonus,
     managerBonus,
+    adaptationPenalty = 0,
     condition = null,
   } = params;
   const hasSplitSynergy =
@@ -417,6 +422,7 @@ export function computeFullPlayerOvrBreakdown(params: {
         baseOvr +
           positionPenalty +
           effectiveSynergySum +
+          adaptationPenalty +
           condBr.moraleBonus +
           condBr.injuryPenalty +
           condBr.fatiguePenalty,
@@ -435,7 +441,8 @@ export function computeFullPlayerOvrBreakdown(params: {
     ? `출전불가(${condBr.injuryPenalty})`
     : `${condBr.injuryPenalty}`;
   const fatigueStr = condBr.fatiguePenalty < 0 ? ` / 피로 ${condBr.fatiguePenalty}` : '';
-  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
+  const adaptStr = adaptationPenalty < 0 ? ` / 팀 적응 ${adaptationPenalty}` : '';
+  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr}${adaptStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
 
   return {
     baseOvr,
@@ -446,6 +453,7 @@ export function computeFullPlayerOvrBreakdown(params: {
     moraleBonus: condBr.moraleBonus,
     injuryPenalty: condBr.injuryPenalty,
     fatiguePenalty: condBr.fatiguePenalty,
+    adaptationPenalty,
     isUnavailableInjured,
     finalEffectiveOvr,
     summaryLine,

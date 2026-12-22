@@ -426,7 +426,7 @@ const TACTIC_PROSE: Record<TacticId, { phrase: string; flavor: string }> = {
   },
 };
 
-/** What each head coach worked on — a past-tense predicate that follows "OOO 수석 코치는". */
+/** What each head coach worked on — a past-tense predicate that follows "OOO 수석코치는". */
 const COACH_PROSE: Record<StaffCoachId, string> = {
   tactic_possession: '패스 길부터 다시 그렸다',
   tactic_gegenpressing: '압박에 들어가는 타이밍을 맞췄다',
@@ -834,7 +834,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     chosen = pickVariant(candidates, `${seed}:archetype`);
   }
 
-  const coachName = coach && input.staffCoachId ? `${coach.name} 수석 코치` : null;
+  const coachName = coach && input.staffCoachId ? `${coach.name} 수석코치` : null;
   /** One sentence on the head coach. `lead` changes with the focus so seasons do not share a line. */
   const coachLine = (lead: string): string =>
     coachName && input.staffCoachId
@@ -1498,7 +1498,7 @@ function buildCrisisFollowUpClause(
     catalysts.push(`${nearbyTrade.receivedPlayers[0].name} 영입`);
   }
   if (nearbyCoach && ctx.hiredCoachName) {
-    catalysts.push(`${ctx.hiredCoachName} 수석 코치 합류`);
+    catalysts.push(`${ctx.hiredCoachName} 수석코치 합류`);
   }
   if (variedTacticsAfter) {
     catalysts.push('전술 변경');
@@ -2572,11 +2572,11 @@ export function generateSoloSeasonTeamStory(
       ? ` 이적시장에서는 ${josa(headlineTrade.receivedPlayers[0].name, '을/를')} 데려왔다.`
       : '';
     if (hiredCoach && halfStanding) {
-      midTitle = `반환점 ${halfStanding.rank}위, ${hiredCoach.name} 수석 코치 합류`;
-      midDetail = `${halfRound}라운드 반환점 순위는 ${halfStanding.rank}위(${halfStanding.points}점). 그 무렵 ${hiredCoach.name} 수석 코치가 왔고, 훈련 방식이 하나둘 바뀌었다.${tradeClause}`;
+      midTitle = `반환점 ${halfStanding.rank}위, ${hiredCoach.name} 수석코치 합류`;
+      midDetail = `${halfRound}라운드 반환점 순위는 ${halfStanding.rank}위(${halfStanding.points}점). 그 무렵 ${hiredCoach.name} 수석코치가 왔고, 훈련 방식이 하나둘 바뀌었다.${tradeClause}`;
     } else if (hiredCoach) {
-      midTitle = `${hiredCoach.name} 수석 코치 합류`;
-      midDetail = `시즌 중반 ${hiredCoach.name} 수석 코치가 왔다. 훈련 방식이 하나둘 바뀌기 시작했다.${tradeClause}`;
+      midTitle = `${hiredCoach.name} 수석코치 합류`;
+      midDetail = `시즌 중반 ${hiredCoach.name} 수석코치가 왔다. 훈련 방식이 하나둘 바뀌기 시작했다.${tradeClause}`;
     } else if (headlineTrade) {
       midTitle = `${headlineTrade.round}R ${headlineTrade.receivedPlayers[0].name} 영입`;
       midDetail = `${headlineTrade.round}라운드 이적시장에서 ${josa(headlineTrade.partnerClubName, '와/과')} 트레이드해 ${josa(headlineTrade.receivedPlayers[0].name, '을/를')} 데려왔다. 필요한 자리를 채우려는 선택이었다.`;
@@ -3938,7 +3938,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       tag: '트레블',
       title: `${entry.leagueKoreanName}, ${entry.cupName}, 챔피언스리그 모두 우승`,
       detail: `${entry.leagueRecord}(${entry.leaguePoints}점)로 리그를 우승하고, 자국 컵과 챔피언스리그 트로피까지 들었다.`,
-      metric: `${entry.seasonScore.totalScore.toLocaleString()} PTS`,
+      metric: `${entry.seasonScore.totalScore.toLocaleString()}점`,
     });
   } else if (entry.isLeagueChampion) {
     highlights.push({
@@ -4093,7 +4093,7 @@ export function resolveGlobalEntryTeamStory(
       tag: '트레블',
       title: `${entry.leagueKoreanName}, ${entry.cupName}, 챔피언스리그 모두 우승`,
       detail: `리그 성적은 ${entry.leagueRecord}(${entry.leaguePoints}점). 자국 컵과 챔피언스리그 트로피까지 모두 들었다.`,
-      metric: `${entry.seasonScore.toLocaleString()} PTS`,
+      metric: `${entry.seasonScore.toLocaleString()}점`,
     });
   } else if (entry.isLeagueChampion) {
     highlights.push({
@@ -4111,7 +4111,7 @@ export function resolveGlobalEntryTeamStory(
       tag: '최종 순위',
       title: `${entry.leagueKoreanName} ${entry.finalLeagueRank}위 (${entry.leaguePoints}점)`,
       detail: `리그를 ${entry.leagueRecord}로 마쳤다. ${entry.cupName} 성적은 ${entry.cupResultLabel}, 챔피언스리그 성적은 ${entry.uclResultLabel}.`,
-      metric: `${entry.seasonScore.toLocaleString()} PTS`,
+      metric: `${entry.seasonScore.toLocaleString()}점`,
     });
   }
 

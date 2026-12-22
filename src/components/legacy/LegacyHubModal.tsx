@@ -897,7 +897,7 @@ function LegacyHubModalContent({
                     }}
                     className="btn-ghost mt-3 min-h-9 px-3 py-1.5 text-xs"
                   >
-                    {state.phase === 'title' ? '새 시즌 시작' : '시즌 이어가기'}
+                    {state.phase === 'title' ? '새 커리어 시작' : '시즌 이어가기'}
                   </button>
                 </div>
               ) : (

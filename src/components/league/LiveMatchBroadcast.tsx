@@ -3469,7 +3469,11 @@ export function LiveMatchBroadcast({
         : 'border-line bg-canvas';
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-3">
+    // the match plays its own sounds
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-3"
+      data-sfx-scope="off"
+    >
       <div
         className={`modal-panel flex max-h-[94dvh] w-full max-w-7xl flex-col overflow-hidden ${modalFrameClass}`}
       >

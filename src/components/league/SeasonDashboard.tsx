@@ -939,7 +939,7 @@ export function SeasonDashboard() {
                       : hasPendingAdaptation
                         ? '전술 읽힘 경고'
                         : hasPendingStaffCoach
-                          ? '수석 코치 선임'
+                          ? '수석코치 선임'
                           : isTransferOpen
                             ? '이적시장 열림'
                             : liveAutoCupPromptOpen
@@ -2736,7 +2736,7 @@ export function SeasonDashboard() {
                     />
                   )}
                   <span className="truncate">
-                    경기 MVP <MomNameRating name={m.momPlayerName} rating={m.momRating} />
+                    MOM <MomNameRating name={m.momPlayerName} rating={m.momRating} />
                   </span>
                 </span>
                 <button

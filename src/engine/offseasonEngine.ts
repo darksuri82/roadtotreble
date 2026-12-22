@@ -632,7 +632,7 @@ export function computeSeasonMatchdayRevenue(params: {
  * 1) Competition Prizes (~22~28% tightened vs v11.4 so mid-table cannot casually superstar-shop).
  * 2) Matchday & Ticket Revenue (`matchdayRevenueM`, €8~30M standard).
  * 3) Deferred Commercial / Sponsor / Investment P&L (`commercialRevenueM`, signed).
- * 4) Progressive Squad Upkeep (16% <=84 · 20% 85-86 · 25% 87-88 · 30% 89 · 35% 90 · 38% 91+ · 32% Classic;
+ * 4) Progressive Squad Upkeep (16% <=84 · 19% 85-86 · 22% 87-88 · 25% 89 · 28% 90 · 30% 91+ · 25% Classic;
  *    Homegrown Youth <=84 100% exempt, >=85 50% discount; direct awakening 50% gain discount).
  */
 export function computeOffseasonFinanceSummary(params: {
@@ -724,7 +724,7 @@ export function computeOffseasonFinanceSummary(params: {
   const safeMatchdayM = Math.max(0, Math.round(matchdayRevenueM));
   const safeCommercialM = Math.round(commercialRevenueM);
 
-  // 4) Progressive Squad Upkeep (OVR <= 84: 16%, 85-86: 20%, 87-88: 25%, 89: 30%, 90: 35%, 91+: 38%, Classic: 32%)
+  // 4) Progressive Squad Upkeep (rates: getProgressiveUpkeepRate)
   //    Homegrown Youth: <= 84 100% exempt (€0), >= 85 exact 50% discount!
   let rawUpkeepFloat = 0;
   let discountFloat = 0;
@@ -1814,10 +1814,10 @@ export function computeDynastyScore(params: {
   let leagueStreakBonus = 0;
   if (maxLeagueStreak >= 3) {
     leagueStreakBonus = 2000;
-    bonusDetails.push('리그 3연패 +2,000');
+    bonusDetails.push('리그 3년 연속 우승 +2,000');
   } else if (maxLeagueStreak === 2) {
     leagueStreakBonus = 800;
-    bonusDetails.push('리그 2연패 +800');
+    bonusDetails.push('리그 2년 연속 우승 +800');
   }
 
   // Consecutive UCL Titles
@@ -1826,10 +1826,10 @@ export function computeDynastyScore(params: {
   let uclStreakBonus = 0;
   if (maxUclStreak >= 3) {
     uclStreakBonus = 2800;
-    bonusDetails.push('UCL 3연패 +2,800');
+    bonusDetails.push('챔피언스리그 3년 연속 우승 +2,800');
   } else if (maxUclStreak === 2) {
     uclStreakBonus = 1200;
-    bonusDetails.push('UCL 2연패 +1,200');
+    bonusDetails.push('챔피언스리그 2년 연속 우승 +1,200');
   }
 
   // Consecutive Trebles
@@ -1838,10 +1838,10 @@ export function computeDynastyScore(params: {
   let trebleStreakBonus = 0;
   if (maxTrebleStreak >= 3) {
     trebleStreakBonus = 2500;
-    bonusDetails.push('3연속 트레블 +2,500');
+    bonusDetails.push('3년 연속 트레블 +2,500');
   } else if (maxTrebleStreak === 2) {
     trebleStreakBonus = 1200;
-    bonusDetails.push('2연속 트레블 +1,200');
+    bonusDetails.push('2년 연속 트레블 +1,200');
   }
 
   // Cumulative Trophy Count (+180 per trophy, max 9)

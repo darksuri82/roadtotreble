@@ -277,7 +277,7 @@ export function MidSeasonReviewModal({
                 id="midseason-review-modal-title"
                 className="modal-title modal-title--gold text-sm sm:text-base truncate"
               >
-                {isCoachStep ? '후반기 수석 코치 선임' : '전반기 중간결산'}
+                {isCoachStep ? '후반기 수석코치 선임' : '전반기 중간결산'}
                 <span className="max-sm:hidden">
                   {' '}· {season.currentRound}R
                 </span>
@@ -565,7 +565,7 @@ export function MidSeasonReviewModal({
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
                           {teamAwards.mvp.appearances}경기 ·{' '}
-                          {teamAwards.mvp.goals}골 {teamAwards.mvp.assists}도움 · 경기 MVP{' '}
+                          {teamAwards.mvp.goals}골 {teamAwards.mvp.assists}도움 · MOM{' '}
                           {teamAwards.mvp.momCount}회
                         </div>
                       </>
@@ -1335,7 +1335,7 @@ export function MidSeasonReviewModal({
               className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-5 text-xs sm:text-sm font-black whitespace-nowrap"
             >
               <span>
-                {staffCoach ? '다음 · 수석 코치 고르기' : '결산 마치기'}
+                {staffCoach ? '다음 · 수석코치 고르기' : '결산 마치기'}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>

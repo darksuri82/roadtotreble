@@ -399,6 +399,7 @@ export const PitchBoard = memo(function PitchBoard({
         positionPenalty: selectedFit?.penalty ?? 0,
         playerSynergyBonus: selectedSlotSynergy?.neighborBonus ?? 0,
         managerBonus: selectedSlotSynergy?.managerBonus ?? 0,
+        adaptationPenalty: selectedSlotSynergy?.adaptationPenalty ?? 0,
         condition: selectedCond ?? null,
       })
     : null;
@@ -620,6 +621,12 @@ export const PitchBoard = memo(function PitchBoard({
                   <div className="flex justify-between">
                     <span className="text-slate-400">피로</span>
                     <span className="font-bold text-orange-300">{selectedOvrBr.fatiguePenalty}</span>
+                  </div>
+                )}
+                {selectedOvrBr.adaptationPenalty < 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">팀 적응 중</span>
+                    <span className="font-bold text-orange-300">{selectedOvrBr.adaptationPenalty}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-line pt-1 font-extrabold">
@@ -1109,6 +1116,7 @@ export const PitchBoard = memo(function PitchBoard({
                 positionPenalty: fit?.penalty ?? 0,
                 playerSynergyBonus: slotSyn?.neighborBonus ?? 0,
                 managerBonus: slotSyn?.managerBonus ?? 0,
+                adaptationPenalty: slotSyn?.adaptationPenalty ?? 0,
                 condition: starterCond ?? null,
               })
             : null;
@@ -1697,6 +1705,14 @@ export const PitchBoard = memo(function PitchBoard({
                                 <span className="text-slate-400">피로</span>
                                 <span className="font-bold text-orange-300">
                                   {selectedOvrBr.fatiguePenalty}
+                                </span>
+                              </div>
+                            )}
+                            {selectedOvrBr.adaptationPenalty < 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">팀 적응 중</span>
+                                <span className="font-bold text-orange-300">
+                                  {selectedOvrBr.adaptationPenalty}
                                 </span>
                               </div>
                             )}

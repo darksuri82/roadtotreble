@@ -4265,7 +4265,7 @@ export function generateSeasonEndNewsFeed(
     const nextNum = seasonNumber + 1;
     const hypeTitle =
       seasonNumber === 2 && (totalL === 2 || totalU === 2)
-        ? `2연패 ${userClubName}, 남은 건 3연패… 시즌 3이 마지막이다`
+        ? `2년 연속 우승한 ${userClubName}, 남은 건 3년 연속… 시즌 3이 마지막이다`
         : finalLeagueRank === 1 || uclWon
           ? `챔피언 ${userClubName}의 시즌 ${nextNum}, 이번엔 지키는 쪽이다`
           : totalL >= 1 || totalU >= 1

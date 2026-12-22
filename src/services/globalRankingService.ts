@@ -2411,8 +2411,8 @@ export function adaptDynastyRankingToDreamOpponent(
     isTreble: entry.trebleCount > 0,
     trophies: [
       `왕조 3시즌 ${entry.totalTrophies}관왕`,
-      ...(entry.hasLeagueThreepeat ? ['리그 쓰리핏'] : []),
-      ...(entry.hasUclThreepeat ? ['UCL 쓰리핏'] : []),
+      ...(entry.hasLeagueThreepeat ? ['리그 3년 연속 우승'] : []),
+      ...(entry.hasUclThreepeat ? ['챔피언스리그 3년 연속 우승'] : []),
     ],
     formation: entry.formation,
     defaultTactic: entry.defaultTactic,

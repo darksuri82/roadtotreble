@@ -140,6 +140,7 @@ import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
+import { breakthroughLabel } from '../../utils/breakthroughLabel';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { josa } from '../../utils/josa';
 
@@ -905,6 +906,8 @@ export function SeasonSummary() {
       historyFilter === 'all' || entry.summary.competition === historyFilter,
   );
 
+  const ffpPenaltyPoints = score?.ffpPenaltyPoints ?? 0;
+
   return (
     <div
       ref={summaryRef}
@@ -1092,7 +1095,7 @@ export function SeasonSummary() {
                   onClick={skipUclToFinalSummary}
                   className="btn-ghost px-4 py-2.5 text-xs hover:border-amber-400/50 hover:text-amber-300"
                 >
-                  UCL 자동 진행 · 최종 결산
+                  UCL 자동진행 · 최종 결산
                 </button>
               )}
 
@@ -1487,7 +1490,7 @@ export function SeasonSummary() {
                   />
                 </div>
                 <div className="font-display text-2xl font-bold text-white tabular-nums">
-                  {score.totalScore.toLocaleString()} PTS
+                  {score.totalScore.toLocaleString()}점
                 </div>
               </div>
             </div>
@@ -1548,7 +1551,7 @@ export function SeasonSummary() {
             ))}
           </div>
 
-          {score.ffpPenaltyPoints && score.ffpPenaltyPoints > 0 && (() => {
+          {ffpPenaltyPoints > 0 && (() => {
             const tier = resolveFfpPenaltyTier(score.ffpPenaltyPct, score.ffpTier);
             const isTier1 = tier === 1;
             return (
@@ -1563,7 +1566,7 @@ export function SeasonSummary() {
                   {formatFfpScorePenaltyLabel(score.ffpPenaltyPct, score.ffpTier)}
                 </span>
                 <span className={`whitespace-nowrap font-black ${isTier1 ? 'text-amber-300' : 'text-rose-300'}`}>
-                  -{score.ffpPenaltyPoints.toLocaleString()}점
+                  -{ffpPenaltyPoints.toLocaleString()}점
                 </span>
               </div>
             );
@@ -1757,7 +1760,7 @@ export function SeasonSummary() {
                     <span className="text-slate-400 tabular-nums">
                       오늘 {GLOBAL_DAILY_TOP_LIMIT}위 커트라인{' '}
                       <strong className="text-slate-200">
-                        {cutoffScore.toLocaleString()} PTS
+                        {cutoffScore.toLocaleString()}점
                       </strong>
                     </span>
                   ) : null}
@@ -2149,7 +2152,7 @@ export function SeasonSummary() {
                     >
                       <span className="text-[10px] font-black text-amber-300">
                         {ev.isBreakthrough
-                          ? `★ ${ev.breakthroughTag ?? '급부상'}`
+                          ? `★ ${breakthroughLabel(ev.breakthroughTag)}`
                           : '아카데미'}
                       </span>
                       <span>{ev.playerName}</span>
@@ -2211,7 +2214,7 @@ export function SeasonSummary() {
                       onClick={skipUclToFinalSummary}
                       className="btn-ghost whitespace-normal break-keep border-amber-400/40 px-4 py-2.5 text-xs text-amber-200 hover:bg-amber-500/10"
                     >
-                      UCL 자동 진행 · 최종 결산
+                      UCL 자동진행 · 최종 결산
                     </button>
                   )}
                 </div>
@@ -3086,7 +3089,7 @@ export function SeasonSummary() {
                       onClick={skipUclToFinalSummary}
                       className="btn-ghost px-4 py-2.5 text-xs hover:border-amber-400/50 hover:text-amber-300"
                     >
-                      UCL 자동 진행 · 최종 결산
+                      UCL 자동진행 · 최종 결산
                     </button>
                   )}
                 </div>

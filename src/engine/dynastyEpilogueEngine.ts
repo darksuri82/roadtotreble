@@ -1151,8 +1151,8 @@ export function buildDynastyEpilogueChapters(
 
   const parade = (): DynastyEpilogueChapter => {
     const feats: string[] = [];
-    if (hasLeagueThreepeat) feats.push(`${leagueName} 3연패`);
-    if (hasUclThreepeat) feats.push('챔피언스리그 3연패');
+    if (hasLeagueThreepeat) feats.push(`${leagueName} 3년 연속 우승`);
+    if (hasUclThreepeat) feats.push('챔피언스리그 3년 연속 우승');
     if (trebleCount > 0) feats.push(trebleCount > 1 ? `트레블 ${trebleCount}회` : '트레블');
     const featText =
       feats.length > 0

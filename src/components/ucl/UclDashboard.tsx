@@ -3695,6 +3695,7 @@ export function UclDashboard() {
                         const ovrBreakdown = computeFullPlayerOvrBreakdown({
                           baseOvr: p.ovr,
                           synergyBonus: slotSyn?.totalBonus ?? 0,
+                          adaptationPenalty: slotSyn?.adaptationPenalty ?? 0,
                           condition: cond,
                         });
                         const isFocused = focusedIds.includes(p.id);

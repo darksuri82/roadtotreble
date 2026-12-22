@@ -465,7 +465,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'nm-3',
     boardTag: '경기후기',
-    title: (c) => `오늘 경기 MVP는 ${c.mom} 맞는데 숨은 1등 공신 따로 있지 않냐?`,
+    title: (c) => `오늘 MOM은 ${c.mom} 맞는데 숨은 1등 공신 따로 있지 않냐?`,
     body: (c) =>
       `${c.opp}전(${c.score}) 보면서 느낀 건데 중원에서 패스 나가는 속도가 달라졌음. 서로 어디 있는지 안 보고도 아는 느낌`,
     comments: () => [

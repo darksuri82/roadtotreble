@@ -134,7 +134,7 @@ export function MonthlyAwardModal({
                 </div>
               </div>
               <div className="rounded bg-panel px-1.5 py-1.5">
-                <div className="text-[10px] text-slate-500 whitespace-nowrap">경기 MVP</div>
+                <div className="text-[10px] text-slate-500 whitespace-nowrap">MOM</div>
                 <div className="text-xs font-black text-amber-300">
                   {potm.intervalMom}회
                 </div>

@@ -436,7 +436,7 @@ export function TeamSeasonArchiveTab({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-sky-300 whitespace-nowrap">
-                      수석 코치 · {staffCoach.categoryLabel}
+                      수석코치 · {staffCoach.categoryLabel}
                     </span>
                   </div>
                   <div className="truncate text-xs font-extrabold text-white">
@@ -453,7 +453,7 @@ export function TeamSeasonArchiveTab({
                   <UserCheck className="w-4 h-4 text-slate-600" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-slate-500">수석 코치</div>
+                  <div className="text-[10px] font-bold text-slate-500">수석코치</div>
                   <div className="text-xs font-semibold text-slate-400">없음</div>
                 </div>
               </div>
