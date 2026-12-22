@@ -1704,6 +1704,7 @@ export function afterCrisisLines(wins: number, draws: number, losses: number): s
     ...(draws > 0 ? [`${draws}무`] : []),
     ...(losses > 0 ? [`${losses}패`] : []),
   ].join(' ');
+  if (wins === played) return [`다음 ${played}경기는 모두 이겼다.`, `이어진 ${played}경기를 모두 이겼다.`];
   if (draws === played || losses === played) {
     const result = losses === played ? '졌다' : '비겼다';
     return [

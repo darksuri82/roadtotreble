@@ -319,9 +319,10 @@ describe('3-story-4, 3-story-6: wording that depends on the number', () => {
     expect(afterCrisisLines(0, 1, 0)).toContain('다음 경기는 비겼다.');
     expect(afterCrisisLines(0, 0, 1)).toContain('다음 경기는 졌다.');
     expect(afterCrisisLines(2, 2, 1)).toContain('이후 5경기에서는 2승 2무 1패였다.');
+    expect(afterCrisisLines(3, 0, 0)).toContain('다음 3경기는 모두 이겼다.');
     for (let w = 0; w <= 3; w += 1) for (let d = 0; d <= 3; d += 1) for (let l = 0; l <= 3; l += 1) {
       if (w + d + l === 0) continue;
-      for (const line of afterCrisisLines(w, d, l)) expect(line).not.toMatch(/(?<!\d)0(승|무|패)|1경기에서는/);
+      for (const line of afterCrisisLines(w, d, l)) expect(line).not.toMatch(/(?<!\d)0(승|무|패)|1경기에서는|승였다|승로/);
     }
   });
 
