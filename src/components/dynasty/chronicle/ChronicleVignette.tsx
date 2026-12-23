@@ -1,28 +1,36 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { resolveAiManagerAppearance } from '../../../engine/clubhouseCharacterSprites';
-import { mixHex } from '../../../engine/clubhousePixelAtlas';
 import { standInSpritePlayer, type MatchSpritePlayer } from '../../../engine/matchSpriteArt';
-import type { ChronicleVignetteProps } from '../../../types/chronicle';
+import type { ClubKitColors, NewsHeroCast } from '../../../engine/playerArtIdentity';
+import { colorDistanceHex } from '../../../engine/pitchPixelSprites';
+import type { ChronicleCardId, ChronicleVignetteProps } from '../../../types/chronicle';
+import type { NewsHeroVisualMeta } from '../../../types/dynasty';
 import type { ManagerAvatarConfig } from '../../../types/game';
-import { ManagerFigure, MatchPlayerFigure } from '../../common/MatchFigures';
-import { bakedLayers } from '../../common/pixelEventScenes/sceneArts';
-import { chronicleInks, chronicleKits, chronicleRooms, resolveChroniclePicture } from './chronicleArts';
-import { resolveChronicleStage, type StageRole } from './chronicleStage';
+import { minuteCells } from '../../common/newsPhotos/photoKit';
+import { NewsPhotoView } from '../../common/newsPhotos/NewsPhotoView';
+import { CHRONICLE_PICTURES, pickChroniclePicture, storyOf } from './chronicleDesk';
 
 export interface ChronicleCast {
   player?: MatchSpritePlayer;
-  foe?: MatchSpritePlayer;
   manager?: ManagerAvatarConfig;
 }
 
 export interface ChronicleVignettePictureProps extends ChronicleVignetteProps {
   /** the real look of the people on the card; anyone missing is played by a stand-in */
   cast?: ChronicleCast;
+  /** one certain picture of this card; without it the one the card itself asks for */
+  picture?: string;
 }
 
-const STAND_INS: Readonly<Record<Exclude<StageRole, 'manager' | 'rival_manager'>, string>> = { player: 'squad-7', foe: 'squad-12', mate: 'squad-4', mate2: 'squad-9' };
+/** cards about one match: the visitors change their shirts, and the ground is somebody's */
+const MATCH_CARDS: ReadonlySet<ChronicleCardId> = new Set(['late_hero', 'big_game', 'ex_player', 'classic', 'nightmare']);
+/** no colour known: a grey that no real club is taken for */
+const NOBODY: ClubKitColors = { primary: '#64748b', secondary: '#e2e8f0' };
+/** below this distance two club colours would look like one: green and green, but not green and blue */
+const ONE_COLOUR = 72;
+const alike = (a: string, b: string) => colorDistanceHex(a, b) < ONE_COLOUR;
 
-/** One story of the dynasty as a 360x144 picture: painted planes behind and in front of real match sprites. */
+/** One story of the dynasty as a 360x144 picture. */
 export const ChronicleVignette = memo(function ChronicleVignette({
   id,
   clubPrimary,
@@ -32,24 +40,35 @@ export const ChronicleVignette = memo(function ChronicleVignette({
   rivalManager,
   scene,
   cast,
+  picture,
 }: ChronicleVignettePictureProps) {
-  const { art, label, overlay } = resolveChroniclePicture(id, scene);
-  const kits =
-    id === 'rival'
-      ? chronicleRooms(clubPrimary, clubSecondary, rivalPrimary, rivalSecondary)
-      : chronicleKits(clubPrimary, clubSecondary, rivalPrimary, rivalSecondary, scene?.away && !scene.neutral);
-  const inks = chronicleInks(art, kits);
-  const planes = [...bakedLayers(art), ...(overlay ? bakedLayers(overlay) : [])];
-  const paint = (plane: 'back' | 'front') =>
-    planes
-      .filter((l) => l.plane === plane)
-      .map((layer, i) => (
-        <g key={`${plane}-${i}`} className={layer.motion}>
-          {layer.paths.map(([ink, d]) => (
-            <path key={ink} d={d} fill={inks[ink]} />
-          ))}
-        </g>
-      ));
+  const drawn = useMemo(() => {
+    const story = storyOf({ scene }, cast?.player?.isGk);
+    const name = picture && CHRONICLE_PICTURES[id][picture] ? picture : pickChroniclePicture(id, story);
+    const { art, score, people, label, clock } = CHRONICLE_PICTURES[id][name];
+    const club = { primary: clubPrimary, secondary: clubSecondary };
+    const known = rivalPrimary ? { primary: rivalPrimary, secondary: rivalSecondary || NOBODY.secondary } : NOBODY;
+    // two rivals side by side: one with our colour is shown in his second one
+    const swap = id === 'rival' && alike(club.primary, known.primary) && !alike(club.primary, known.secondary);
+    const other = swap ? { primary: known.secondary, secondary: known.primary } : known;
+    const coach = resolveAiManagerAppearance({ name: rivalManager || 'rival', clubPrimary: known.primary, clubSecondary: known.secondary }).avatarConfig;
+    const meta: NewsHeroVisualMeta = {
+      kind: 'tactical_bigmatch',
+      ...(scene?.score ? { scoreText: scene.score } : {}),
+      ...(MATCH_CARDS.has(id) ? { venue: scene?.neutral ? 'neutral' : scene?.away ? 'away' : 'home' } : {}),
+    };
+    const players: NewsHeroCast = {
+      player: cast?.player ?? standInSpritePlayer('squad-7'),
+      left: club,
+      right: other,
+      wears: id === 'ex_player' ? 'right' : 'left',
+      foe: standInSpritePlayer('squad-12'),
+      keeper: standInSpritePlayer('chronicle:keeper', true),
+    };
+    return { name, label, clock, photo: { art, score, people: typeof people === 'function' ? people(story) : people }, meta, players, coach };
+  }, [id, picture, clubPrimary, clubSecondary, rivalPrimary, rivalSecondary, rivalManager, scene, cast]);
+  const { name, label, clock, photo, meta, players, coach } = drawn;
+  const minute = clock ? minuteCells(scene?.minute) : [];
   return (
     <svg
       viewBox="0 0 360 144"
@@ -59,51 +78,16 @@ export const ChronicleVignette = memo(function ChronicleVignette({
       role="img"
       aria-label={label}
       data-chronicle-scene={id}
+      data-chronicle-picture={name}
     >
-      {paint('back')}
-      {resolveChronicleStage(id, scene).map(({ role, kit, x, footY, ...pose }) => {
-        if (role === 'manager' || role === 'rival_manager') {
-          const room = kit === 'rival' ? kits.rival : kits.club;
-          const wears = (kit === 'rival' && kits.rivalCoat) || room;
-          const avatar =
-            role === 'manager'
-              ? cast?.manager
-              : resolveAiManagerAppearance({ name: rivalManager || 'rival', clubPrimary: wears.primary, clubSecondary: wears.secondary }).avatarConfig;
-          return (
-            <ManagerFigure
-              key={role}
-              x={x}
-              footY={footY}
-              avatar={avatar}
-              clubPrimaryColor={wears.primary}
-              clubSecondaryColor={wears.secondary}
-              pose={pose.pose}
-              expression={pose.expression}
-              tint={pose.glow ? (fill) => mixHex(fill, room.primary, pose.glow ?? 0) : undefined}
-              shadow={false}
-            />
-          );
-        }
-        const wears = kit === 'rival' ? kits.rivalKit : kits.clubKit;
-        return (
-          <MatchPlayerFigure
-            key={role}
-            x={x}
-            footY={footY}
-            player={(role === 'player' ? cast?.player : role === 'foe' ? cast?.foe : undefined) ?? standInSpritePlayer(STAND_INS[role])}
-            kitPrimary={wears.primary}
-            kitSecondary={wears.secondary}
-            kitShorts={wears.shorts}
-            action={pose.action ?? 'idle'}
-            frame={pose.frame}
-            view={pose.view}
-            faceMood={pose.faceMood}
-            flip={pose.flip}
-            shadow={false}
-          />
-        );
-      })}
-      {paint('front')}
+      <NewsPhotoView photo={photo} meta={meta} cast={players} managerAvatar={cast?.manager} rivalAvatar={coach} />
+      {clock && minute.length > 0 && (
+        <g transform={`translate(${clock.x} ${clock.y}) scale(${clock.dot})`} data-chronicle-minute="">
+          {minute.map(([x, y]) => (
+            <rect key={`${x}:${y}`} x={x} y={y - 0.5} width={1} height={1} fill="#fbe7a1" />
+          ))}
+        </g>
+      )}
     </svg>
   );
 });

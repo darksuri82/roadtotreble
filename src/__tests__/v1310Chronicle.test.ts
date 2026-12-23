@@ -184,6 +184,20 @@ describe('v13.1.0 기행록: 카드 12종은 남은 기록으로만 쓴다', () 
     expectCard(archive(three({}), [iron]), 'one_club', [123, 36, 1, '6.87', '6.9'], ['문도윤', '123경기']);
     const star = career('u', '류하람', 'FW', { 1: [40, 20, 9, 7.4], 2: [40, 22, 8, 7.5] });
     expectCard(archive(three({}), [star, ...filler]), 'uncrowned', [1, 2, 80, 42, 17, 9, '7.45', '7.4', '7.5'], ['류하람', '80경기', '42골']);
+    // a lost final is his only if he was still in the squad in May
+    const final = (squad?: string[]) => [page(1, {}), page(2, {}, { cupResultLabel: '준우승', ...(squad ? { startersSnapshot: squad.map((id) => ({ id })) as never } : {}) }), page(3, {})];
+    for (const squad of [undefined, ['a', 'u']]) {
+      const card = cardOf(archive(final(squad), [star, ...filler]), 'uncrowned')!;
+      expect(card.scene).toMatchObject({ runnerUp: true, near: true });
+      expect(textOf(card)).toContain('준우승');
+    }
+    const sold = wordings(archive(final(['a', 'b']), [star, ...filler]), 'uncrowned');
+    expect(sold).toHaveLength(SEEDS.length);
+    for (const card of sold) {
+      expect(card.scene?.runnerUp).toBeUndefined();
+      expect(card.scene?.near).toBeUndefined();
+      expect(textOf(card)).not.toContain('준우승');
+    }
     // one trophy in a season he was here and the card is gone
     const cup = [page(1, {}), page(2, {}, { cupWon: true }), page(3, {})];
     expect(cardOf(archive(cup, [star, ...filler]), 'uncrowned')).toBeUndefined();
@@ -262,29 +276,35 @@ describe('v13.1.0 기행록: 기록이 모르는 것은 말하지 않는다', ()
     for (const c of wordings(archive(three({ 2: { best: extra } })), 'classic')) {
       expect(textOf(c)).toContain('연장 후반 7분');
       expect(textOf(c)).not.toContain('112');
-      expect(c.scene).toEqual({ away: true, minute: 112 });
+      expect(c.scene).toEqual({ away: true, minute: 112, score: '2 - 1' });
     }
-    expect(cardOf(archive(three({ 2: { worst: heavyLoss } })), 'nightmare')?.scene).toEqual({ away: true });
+    expect(cardOf(archive(three({ 2: { worst: heavyLoss } })), 'nightmare')?.scene).toEqual({ away: true, score: '0 - 6', rout: true });
     expect(cardOf(archive(three({ 3: { rivals: [rival] } })), 'rival')?.rival?.manager).toBe('아르네 슬롯');
     const flop = career('f', '오스만', 'FW', { 2: [30, 1, 0, 6.1], 3: [30, 0, 1, 6.1] });
     const signings = [{ id: 'f', name: '오스만', kind: 'buy' as const, feeM: 80, from: '릴', ovr: 82, r: 0 }];
     expect(cardOf(archive(three({ 2: { signings } }), [flop, ...filler]), 'flop')?.scene).toEqual({ worn: true });
     const small = three({ 2: { boardTarget: 17 } }, { finalLeagueRank: 17 });
     small[1] = page(2, { boardTarget: 17 }, { finalLeagueRank: 6, cupWon: true });
+    expect(cardOf(archive(small, [], { clubTier: 'small' }), 'small_miracle')?.scene).toEqual({ won: true, beaten: true });
+    // a cup in a season the league target was hardly met: no picture of a target left far behind
+    small[1] = page(2, { boardTarget: 14 }, { finalLeagueRank: 13, cupWon: true });
     expect(cardOf(archive(small, [], { clubTier: 'small' }), 'small_miracle')?.scene).toEqual({ won: true });
+    // a man who hardly ever got on
+    const idle = career('g', '벤치맨', 'FW', { 2: [6, 0, 0, 6.3], 3: [5, 0, 0, 6.3] });
+    expect(cardOf(archive(three({ 2: { signings: [{ ...signings[0], id: 'g', name: '벤치맨' }] } }), [idle, ...filler]), 'flop')?.scene).toEqual({ bench: true });
   });
 
   it('결승은 중립 구장에서 그리고, 우승이 없는 팀의 사진에는 트로피가 없다', () => {
     const final: ChronicleMatchFact = { c: 'cup', r: 4, stage: 'FA 컵 결승', opp: '첼시', oppId: 'epl-che', gf: 3, ga: 2, home: false, hero: '김민수', final: true };
     const input = archive(three({ 1: { best: final }, 2: { worst: { ...final, gf: 0, ga: 2, home: true, hero: undefined } } }));
-    expect(cardOf(input, 'classic')?.scene).toEqual({ neutral: true });
-    expect(cardOf(input, 'nightmare')?.scene).toEqual({ neutral: true });
+    expect(cardOf(input, 'classic')?.scene).toEqual({ neutral: true, score: '3 - 2' });
+    expect(cardOf(input, 'nightmare')?.scene).toEqual({ neutral: true, score: '0 - 2' });
     const top = { c: 'cup' as const, r: 4, stage: 'FA 컵 결승', m: 88, opp: '첼시', gf: 1, ga: 0, away: true as const };
-    expect(cardOf(archive(three({ 1: { late: [{ id: 'l', name: '한지훈', won: 2, saved: 0, top }] } })), 'late_hero')?.scene).toEqual({ neutral: true, minute: 88 });
+    expect(cardOf(archive(three({ 1: { late: [{ id: 'l', name: '한지훈', won: 2, saved: 0, top }] } })), 'late_hero')?.scene).toEqual({ neutral: true, minute: 88, score: '1 - 0' });
 
     const iron = career('i', '문도윤', 'DF', { 1: [41, 1, 0, 6.8, 12], 2: [41, 2, 1, 6.9, 13], 3: [41, 0, 2, 6.9, 11] });
-    expect(cardOf(archive(three({}), [iron]), 'one_club')?.scene).toBeUndefined();
-    expect(cardOf(archive([page(1, {}), page(2, {}, { cupWon: true }), page(3, {})], [iron]), 'one_club')?.scene).toEqual({ won: true });
+    expect(cardOf(archive(three({}), [iron]), 'one_club')?.scene).toEqual({ everpresent: true, changed: true });
+    expect(cardOf(archive([page(1, {}), page(2, {}, { cupWon: true }), page(3, {})], [iron]), 'one_club')?.scene).toEqual({ won: true, everpresent: true, changed: true });
   });
 
   it('숙적: 두 번째 추억은 다른 이야기이고, 같은 일은 한 문장으로 묶는다', () => {

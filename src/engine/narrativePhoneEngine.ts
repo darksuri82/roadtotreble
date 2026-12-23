@@ -879,7 +879,7 @@ export function pickRivalScene(p: PhoneStoryParams): { template: ManagerEventTem
           manager: getClubManager(at.club).name,
           primary: at.club.primaryColor,
           secondary: at.club.secondaryColor,
-          ...(at.next.isHome || at.next.isFinal ? {} : { away: true as const }),
+          ...(at.next.isFinal ? { neutral: true as const } : at.next.isHome ? {} : { away: true as const }),
         }
       : undefined;
   return { template, facts, ...(rivalBench ? { rivalBench } : {}) };

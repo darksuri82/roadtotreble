@@ -80,7 +80,7 @@ describe('v12.91 review: event scene pictures', () => {
     expect(cells.some((c) => c.x >= 308 && c.x <= 332 && c.y >= 94 && c.y <= 101)).toBe(true);
   });
 
-  it.each(['locker_defeat_silence', 'stadium_tunnel', 'training_rainy_ground'] as const)(
+  it.each(['locker_defeat_silence', 'training_rainy_ground'] as const)(
     '%s: boots stand out from the floor shadow and end in a brighter sole',
     (id) => {
       const art = SCENE_ARTS[id]!;
@@ -88,7 +88,7 @@ describe('v12.91 review: event scene pictures', () => {
       const lines = art.paint().flatMap((l) => [...l.canvas.bake()]);
       const inks = new Set(lines.map(([ink]) => ink));
       const boot = luminance(art.palette['5']!);
-      const sole = luminance(art.palette[id === 'locker_defeat_silence' ? '7' : id === 'stadium_tunnel' ? 'w' : '6']!);
+      const sole = luminance(art.palette[id === 'locker_defeat_silence' ? '7' : '6']!);
       expect(inks.has('5')).toBe(true);
       expect(boot - shadow).toBeGreaterThan(30);
       expect(sole).toBeGreaterThan(boot);
@@ -98,7 +98,8 @@ describe('v12.91 review: event scene pictures', () => {
   it('draws the manager in one size in every scene, beside a board that hangs in the middle', () => {
     for (const compact of [false, true]) {
       const sizes = new Set(
-        SCENE_IDS.map((id) => /class="[^"]*(h-auto w-[^\s"]+ sm:w-[^\s"]+)/.exec(banner(id, { compact }))?.[1]),
+        // the pictures of the tunnel have the people in them
+        SCENE_IDS.filter((id) => id !== 'stadium_tunnel').map((id) => /class="[^"]*(h-auto w-[^\s"]+ sm:w-[^\s"]+)/.exec(banner(id, { compact }))?.[1]),
       );
       expect(sizes.size).toBe(1);
       expect([...sizes][0]).toBeTruthy();

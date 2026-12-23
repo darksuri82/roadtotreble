@@ -1374,6 +1374,7 @@ export function resolveManagerEventChoice(params: {
       target: {
         templateId: event.templateId,
         targetScope: event.targetScope,
+        ...(event.nextMatchLabel ? { nextMatchLabel: event.nextMatchLabel } : {}),
         ...(event.rivalBench ? { rivalBench: event.rivalBench } : {}),
         ...(event.positionGroup ? { positionGroup: event.positionGroup } : {}),
         ...(event.targetScope === 'player' && event.targetPlayerName

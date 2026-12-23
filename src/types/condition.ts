@@ -258,7 +258,7 @@ export interface ActiveManagerEvent {
   /** players low enough for the relief some answers bring (missing in older saves: not counted) */
   slumpedPlayers?: number;
   /** v13.1.0 the rival manager who stands next to ours in the scene */
-  rivalBench?: { manager: string; primary: string; secondary: string; away?: true };
+  rivalBench?: { manager: string; primary: string; secondary: string; away?: true; neutral?: true };
 }
 
 export interface ManagerEventOutcomeItem {
@@ -292,6 +292,7 @@ export interface ManagerEventResolution {
   target?: Pick<
     ActiveManagerEvent,
     | 'targetScope'
+    | 'nextMatchLabel'
     | 'rivalBench'
     | 'positionGroup'
     | 'targetPlayerId'

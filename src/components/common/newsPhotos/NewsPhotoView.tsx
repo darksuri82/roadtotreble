@@ -19,6 +19,8 @@ interface NewsPhotoViewProps {
   meta: NewsHeroVisualMeta;
   cast: NewsHeroCast;
   managerAvatar?: Partial<ManagerAvatarConfig> | null;
+  /** the other manager, where his look is known already */
+  rivalAvatar?: Partial<ManagerAvatarConfig> | null;
 }
 
 type Kit = Pick<MatchPlayerFigureProps, 'kitPrimary' | 'kitSecondary' | 'kitShorts'>;
@@ -43,7 +45,7 @@ export function placeOf(meta: NewsHeroVisualMeta, cast: Pick<NewsHeroCast, 'wear
 }
 
 /** One news picture with its people in it, as a group for the banner's svg. */
-export function NewsPhotoView({ photo, meta, cast, managerAvatar }: NewsPhotoViewProps) {
+export function NewsPhotoView({ photo, meta, cast, managerAvatar, rivalAvatar }: NewsPhotoViewProps) {
   // two teams in one picture wear what they wore in the match; seats, scarves and coats keep the colours of the club
   const kits = resolveMeetingKits(cast.left, cast.right, meta.venue === 'away');
   const kitOf = ({ primary, secondary, shorts }: ClubKitColors & { readonly shorts?: string }): Kit => ({ kitPrimary: primary, kitSecondary: secondary, kitShorts: shorts });
@@ -66,7 +68,7 @@ export function NewsPhotoView({ photo, meta, cast, managerAvatar }: NewsPhotoVie
     if (isManager(p)) {
       const club = p.who === 'rival' ? cast.right : cast.left;
       const avatar = p.who === 'rival'
-        ? resolveAiManagerAppearance({ name: meta.rivalManager ?? meta.rightLabel ?? 'rival', clubPrimary: club.primary, clubSecondary: club.secondary }).avatarConfig
+        ? rivalAvatar ?? resolveAiManagerAppearance({ name: meta.rivalManager ?? meta.rightLabel ?? 'rival', clubPrimary: club.primary, clubSecondary: club.secondary }).avatarConfig
         : managerAvatar;
       return p.side ? (
         <ManagerProfile x={p.x} footY={p.footY} flip={p.flip} avatar={avatar} primary={club.primary} secondary={club.secondary} glare={p.glare} step={p.step} arm={p.arm} />

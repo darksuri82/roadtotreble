@@ -556,9 +556,9 @@ function Step5Visual() {
 }
 
 const CHRONICLE_SAMPLES = [
-  ['rival', '숙적'],
-  ['classic', '최고의 경기'],
-  ['ex_player', '옛 제자'],
+  ['rival', 'stuck_lift', '숙적'],
+  ['classic', 'manager_toss', '최고의 경기'],
+  ['ex_player', 'boomerang_ride', '옛 제자'],
 ] as const;
 
 function Step6Visual() {
@@ -601,9 +601,9 @@ function Step6Visual() {
           <span className="hud-chip border-amber-400/40 bg-amber-500/15 text-amber-200 whitespace-nowrap">시즌 3을 마치면</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
-          {CHRONICLE_SAMPLES.map(([id, label]) => (
+          {CHRONICLE_SAMPLES.map(([id, picture, label]) => (
             <div key={id} className="overflow-hidden rounded bg-canvas">
-              <ChronicleVignette id={id} clubPrimary="#10b981" clubSecondary="#0f172a" rivalPrimary="#e11d48" rivalSecondary="#ffffff" />
+              <ChronicleVignette id={id} picture={picture} clubPrimary="#10b981" clubSecondary="#0f172a" rivalPrimary="#e11d48" rivalSecondary="#ffffff" />
               <div className="px-1 py-1 text-center text-[10px] font-bold text-slate-200">{label}</div>
             </div>
           ))}

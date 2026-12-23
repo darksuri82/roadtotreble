@@ -17,10 +17,10 @@ const ALL_IDS: ManagerEventSceneId[] = [
   'commercial_megastore', 'commercial_ott_studio', 'commercial_finance_desk', 'commercial_concert_pitch', 'commercial_tour_stage',
 ];
 
-/** seven requested scenes; the contract table comes as a signing and as a board meeting */
+/** six requested scenes; the contract table comes as a signing and as a board meeting. The tunnel has pictures of its own since v13.3.0 */
 const REPAINTED: ManagerEventSceneId[] = [
   'training_rainy_ground', 'manager_office', 'locker_defeat_silence', 'press_night_flash',
-  'commercial_boardroom', 'club_boardroom', 'stadium_tunnel', 'medical_rehab_room',
+  'commercial_boardroom', 'club_boardroom', 'medical_rehab_room',
 ];
 
 const MAX_COLORS = 20;

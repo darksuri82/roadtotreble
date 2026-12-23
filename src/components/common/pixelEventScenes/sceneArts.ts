@@ -9,7 +9,6 @@ import { MANAGER_OFFICE } from './managerOffice';
 import { MEDICAL_ICE_BATH, MEDICAL_ROOM } from './medicalRoom';
 import { PRESS_FLASH } from './pressFlash';
 import type { SceneArt, SceneLayer, SceneMood, ScenePlane } from './sceneTypes';
-import { STADIUM_TUNNEL, STADIUM_TUNNEL_HEADPHONES, STADIUM_TUNNEL_HEELS_UP, STADIUM_TUNNEL_MEETING } from './stadiumTunnel';
 import { TRAINING_RAIN, TRAINING_RAIN_DRILL } from './trainingRain';
 
 export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
@@ -19,7 +18,6 @@ export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
   press_night_flash: PRESS_FLASH,
   commercial_boardroom: CONTRACT_TABLE,
   club_boardroom: BOARDROOM,
-  stadium_tunnel: STADIUM_TUNNEL,
   medical_rehab_room: MEDICAL_ROOM,
 };
 
@@ -27,13 +25,9 @@ export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
 const EVENT_ARTS: Readonly<Record<string, SceneArt>> = {
   lr_team_14_medical_recovery_talk: MEDICAL_ICE_BATH,
   lr_pos_11_df_high_line_courage: TRAINING_RAIN_DRILL,
-  lr_plr_06_ace_big_match_talk: STADIUM_TUNNEL_HEADPHONES,
-  lr_pos_08_mf_cup_battle: STADIUM_TUNNEL_HEELS_UP,
 };
 
-/** `meeting`: whose ground it is when the managers of two clubs wait in the tunnel */
-export function resolveSceneArt(sceneId: ManagerEventSceneId, eventId?: string, meeting?: 'ours' | 'theirs'): SceneArt | undefined {
-  if (meeting && sceneId === 'stadium_tunnel') return STADIUM_TUNNEL_MEETING[meeting];
+export function resolveSceneArt(sceneId: ManagerEventSceneId, eventId?: string): SceneArt | undefined {
   const room = SCENE_ARTS[sceneId];
   return room && eventId ? (EVENT_ARTS[eventId] ?? room) : room;
 }

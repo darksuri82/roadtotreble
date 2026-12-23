@@ -1194,6 +1194,8 @@ export const was = (value: string): string => `${value}${josaOf(value, '이라/�
 /** '3-2다' · '3-0이다' */
 export const is = (value: string): string => `${value}${josaOf(value, '이라/라') === '이라' ? '이다' : '다'}`;
 const scoreOf = (f: { gf: number; ga: number }): string => `${f.gf}-${f.ga}`;
+/** the same score as the boards of the news pictures read it */
+const boardOf = (f: { gf: number; ga: number }): string => `${f.gf} - ${f.ga}`;
 
 /** '88분' · '연장 후반 7분': whatever comes after the 90th minute was played in extra time */
 export const chronicleMinute = (m: number): string => (m <= 90 ? `${m}분` : m <= 105 ? `연장 전반 ${m - 90}분` : `연장 후반 ${m - 105}분`);
@@ -1447,6 +1449,7 @@ function writeBargain({ rec, signing, s, out, topScorer }: BargainStory, pen: Pe
       Boolean(line) && chip('기록', line),
       chip('평점', out.rating.toFixed(2)),
     ),
+    ...(bought ? ((signing.feeM ?? 0) > FAIR_FEE_M ? { scene: { dear: true as const } } : {}) : { scene: { free: true as const } }),
   };
 }
 
@@ -1508,7 +1511,7 @@ function writeFlop({ rec, signing, out, s, clubMatches, seldom, dearest }: FlopS
       Boolean(line) && chip('기록', line),
       out.rating > 0 && chip('평점', out.rating.toFixed(2)),
     ),
-    ...(out.apps >= 20 ? { scene: { worn: true as const } } : {}),
+    scene: { ...(out.apps >= 20 ? { worn: true as const } : {}), ...(gone ? { gone: true as const } : {}), ...(seldom ? { bench: true as const } : {}) },
   };
 }
 
@@ -1564,7 +1567,16 @@ function writeLate({ name, won, saved, seasons, top }: LateStory, pen: Pen): Wri
       top !== undefined && chip(`시즌 ${top.s} ${top.opp}전`, `${at} ${scoreOf(top)}`),
       !top && seasons.length > 0 && chip('기간', seasons.length === 3 ? '3시즌' : `시즌 ${seasons.join('·')}`),
     ),
-    ...(top ? { scene: { minute: top.m, ...(top.stage?.endsWith(' 결승') ? { neutral: true as const } : top.away ? { away: true as const } : {}) } } : {}),
+    ...(top
+      ? {
+          scene: {
+            minute: top.m,
+            score: boardOf(top),
+            ...(topWon ? {} : { level: true as const }),
+            ...(top.stage?.endsWith(' 결승') ? { neutral: true as const } : top.away ? { away: true as const } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1631,7 +1643,7 @@ function writeBig({ name, goals, ko, fin, seasons, all, vs, wonFinal, job }: Big
       fin > 0 && chip('결승전', `${fin}골`),
       share && chip('같은 기간 전체', `${all}골`),
     ),
-    ...(wonFinal ? { scene: { won: true as const } } : {}),
+    scene: { ...(wonFinal ? { won: true as const } : {}), ...(fin > 0 ? { final: true as const } : {}) },
   };
 }
 
@@ -1805,6 +1817,7 @@ function writeRival({ fact: r, told, whole, span, tag, splits }: RivalStory, pen
       Boolean(ko) && chip('토너먼트', ko),
       Boolean(r.manager) && chip('상대 감독', r.manager!.replace(/ 감독$/, '')),
     ),
+    ...(r.w === r.l ? {} : { scene: { edge: r.w > r.l ? ('ours' as const) : ('theirs' as const) } }),
   };
 }
 
@@ -1877,7 +1890,10 @@ function writeEx({ fact: e, hit, wall, whole }: ExStory, pen: Pen): Written {
       whole && chip('옛 팀 상대', `${e.vsP}경기 ${theirs || '무득점'}`),
       hit !== undefined && chip(chronicleWhen(hit.s, hit), `${hit.g}골`),
     ),
-    ...(hit?.away ? { scene: { away: true as const } } : {}),
+    scene: {
+      ...(hit ? { score: boardOf(hit), ...(hit.stage?.endsWith(' 결승') ? { neutral: true as const } : hit.away ? { away: true as const } : {}) } : {}),
+      ...(e.vsG > 0 ? { scored: true as const } : wall ? { silent: true as const } : {}),
+    },
   };
 }
 
@@ -1983,7 +1999,11 @@ function writeOneClub({ rec, out }: CareerStory, pen: Pen): Written {
       out.rating > 0 && chip('평점', out.rating.toFixed(2)),
       loyal.length > 0 && chip('3시즌 함께한 선수', `${loyal.length}명`),
     ),
-    ...(pen.pages.some((p) => wonSomething(p.snap)) ? { scene: { won: true as const } } : {}),
+    scene: {
+      ...(pen.pages.some((p) => wonSomething(p.snap)) ? { won: true as const } : {}),
+      ...(total > 0 && missed === 0 ? { everpresent: true as const } : {}),
+      ...(loyal.length > 0 && loyal.length <= 8 ? { changed: true as const } : {}),
+    },
   };
 }
 
@@ -1993,7 +2013,12 @@ function writeUncrowned({ rec, out }: CareerStory, pen: Pen): Written {
   const span = chronicleSpan(out.seasons);
   const line = chronicleLine(rec, out);
   const here = pen.pages.filter((p) => (rec.seasonsPresent as number[]).includes(p.s));
-  const lost = here.find((p) => p.snap.uclResultLabel === '준우승') ?? here.find((p) => p.snap.cupResultLabel === '준우승');
+  // the finals come in May: a season he left in January is not a final he lost
+  const stayed = here.filter(({ snap }) => {
+    const squad = [...(snap.startersSnapshot ?? []), ...(snap.benchSnapshot ?? [])];
+    return squad.length === 0 || squad.some((p) => p?.id === rec.playerId);
+  });
+  const lost = stayed.find((p) => p.snap.uclResultLabel === '준우승') ?? stayed.find((p) => p.snap.cupResultLabel === '준우승');
   const bestRank = [...here].filter((p) => p.snap.finalLeagueRank > 0).sort((a, b) => a.snap.finalLeagueRank - b.snap.finalLeagueRank)[0];
   const top = bestRank?.snap.finalLeagueRank;
   const near = lost
@@ -2039,6 +2064,11 @@ function writeUncrowned({ rec, out }: CareerStory, pen: Pen): Written {
         ? chip(`시즌 ${lost.s} ${lost.snap.uclResultLabel === '준우승' ? 'UCL' : lost.snap.cupName}`, '준우승')
         : bestRank && chip('리그 최고 순위', `${bestRank.snap.finalLeagueRank}위`),
     ),
+    scene: {
+      ...(lost ? { runnerUp: true as const } : {}),
+      ...(lost || top === 2 ? { near: true as const } : {}),
+      ...(pen.pages.some((p) => wonSomething(p.snap)) ? {} : { bare: true as const }),
+    },
   };
 }
 
@@ -2144,7 +2174,14 @@ function writeClassic({ f, s }: MatchStory, pen: Pen): Written {
       Boolean(hero) && chip('주인공', hg && hg >= 2 ? `${hero} ${hg}골` : hero!),
       !pens && !cameBack(f) && late === undefined && !hero && (venueChip(f) || chip('결과', '승리')),
     ),
-    scene: { ...(f.final ? { neutral: true as const } : f.home === false ? { away: true as const } : {}), ...(late !== undefined ? { minute: late } : {}) },
+    scene: {
+      score: boardOf(f),
+      ...(f.final ? { neutral: true as const } : f.home === false ? { away: true as const } : {}),
+      ...(late !== undefined ? { minute: late } : {}),
+      ...(cameBack(f) ? { turned: true as const } : {}),
+      ...(pens ? { shootout: true as const } : {}),
+      ...(margin >= 4 ? { rout: true as const } : {}),
+    },
   };
 }
 
@@ -2224,7 +2261,13 @@ function writeNightmare({ f, s }: MatchStory, pen: Pen): Written {
     headline: `${f.opp}전 ${score}`,
     body,
     chips: told.length > 1 ? told : present(...told, f.final ? chip('결과', '준우승') : venueChip(f) || chip('결과', '패배')),
-    ...(f.final ? { scene: { neutral: true as const } } : f.home === false ? { scene: { away: true as const } } : {}),
+    scene: {
+      score: boardOf(f),
+      ...(f.final ? { neutral: true as const } : f.home === false ? { away: true as const } : {}),
+      ...((f.led ?? 0) >= 2 || f.ht ? { turned: true as const } : {}),
+      ...(pens ? { shootout: true as const } : {}),
+      ...(margin >= 3 ? { rout: true as const } : {}),
+    },
   };
 }
 
@@ -2268,7 +2311,11 @@ function writeMiracle({ s, rank, target, points, champion, cup, ucl, money }: Mi
       Boolean(cups) && chip('우승컵', cups),
       money && chip('쓴 이적료', money.spentM > 0 ? eur(money.spentM) : '없음'),
     ),
-    ...(champion || cups ? { scene: { won: true as const } } : {}),
+    scene: {
+      ...(champion || cups ? { won: true as const } : {}),
+      ...(money && money.spentM <= 0 ? { thrift: true as const } : {}),
+      ...(champion || target - rank >= 3 ? { beaten: true as const } : {}),
+    },
   };
 }
 
@@ -2311,6 +2358,7 @@ export function buildChronicleCards(input: ChronicleInput): ChronicleCard[] {
   if (miracle) add(92, 'small_miracle', '목표를 넘은 시즌', writeMiracle(miracle, pen));
   if (classic) {
     add(74 + (classic.f.final ? 14 : cameBack(classic.f) || classic.f.late ? 6 : 0), 'classic', '최고의 경기', writeClassic(classic, pen), {
+      ...(classic.f.hero ? { person: { name: classic.f.hero } } : {}),
       rival: clubOf(classic.f.opp, classic.f.oppId),
     });
   }

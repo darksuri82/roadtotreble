@@ -167,6 +167,18 @@ export function panes(c: PixelCanvas, x: number, y: number, cols: number, rows: 
 
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
 
+/** the cells of a minute on a stadium clock, with its mark, from its own middle; none when nobody knows it */
+export function minuteCells(minute: number | undefined): readonly (readonly [x: number, y: number])[] {
+  if (minute === undefined || !Number.isInteger(minute) || minute < 0 || minute > 999) return [];
+  const text = String(minute);
+  const left = -Math.floor((text.length * 4 + 1) / 2);
+  const cells: [number, number][] = [[left + text.length * 4, -2], [left + text.length * 4, -1]];
+  [...text].forEach((ch, i) => [...DIGITS[Number(ch)]].forEach((on, k) => {
+    if (on === '1') cells.push([left + i * 4 + (k % 3), Math.floor(k / 3) - 2]);
+  }));
+  return cells;
+}
+
 /** the cells of a score like "3 - 1" on a 3x5 dot font, from its own middle; null for anything that is no score */
 export function scoreCells(text: string | undefined): readonly (readonly [x: number, y: number, side: 'ours' | 'theirs' | 'dash'])[] | null {
   const m = /^(\d{1,2})\s*[-:]\s*(\d{1,2})$/.exec(text ?? '');

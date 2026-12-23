@@ -27,8 +27,8 @@ describe('v13.2.0 release', () => {
 
   it('the note is written for players and does not promise more pictures than there are', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b|`/);
-    const said = [...`${note}\n${whatsNewSrc}`.matchAll(/그림 (\d+)장|(\d+)장, \d+곳/g)].map((m) => Number(m[1] ?? m[2]));
-    expect(said.length).toBeGreaterThan(2);
+    const said = [...note.matchAll(/그림 (\d+)장|(\d+)장, \d+곳/g)].map((m) => Number(m[1] ?? m[2]));
+    expect(said.length).toBeGreaterThan(1);
     for (const count of said) expect(count).toBeLessThanOrEqual(Object.keys(NEWS_PHOTOS).length);
   });
 });

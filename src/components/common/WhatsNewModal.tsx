@@ -7,6 +7,9 @@ import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 import { NewsPhotoStill } from './newsPhotos/NewsPhotoStill';
 import type { NewsPhotoId } from './newsPhotos/photoDesk';
+import { TunnelStill } from './tunnelPictures/TunnelScene';
+import { ChronicleVignette } from '../dynasty/chronicle/ChronicleVignette';
+import type { ChronicleCardId } from '../../types/chronicle';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -15,7 +18,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.90.0 ~ v13.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.91.0 ~ v13.3.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,21 +53,34 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1320' | 'v1310' | 'v1300' | 'v12910' | 'v12900';
+type WhatsNewTabId = 'v1330' | 'v1320' | 'v1310' | 'v1300' | 'v12910';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
   { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
   { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
   { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
   { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
-  { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+const SAMPLE_CARDS: ReadonlyArray<readonly [ChronicleCardId, string, string]> = [
+  ['bargain', 'ice_fishing', '알짜 영입'],
+  ['flop', 'baggage_belt', '아쉬운 영입'],
+  ['rival', 'foreign_sock', '숙적'],
+  ['one_club', 'island_goal', '끝까지 남은 선수'],
+  ['classic', 'fountain_team', '최고의 경기'],
+  ['nightmare', 'far_side', '가장 아픈 경기'],
+];
+const SAMPLE_TUNNELS: ReadonlyArray<readonly [string, string]> = [
+  ['rain_curtain', '비 오는 날'],
+  ['goose_leads', '눈 온 날'],
+];
 
 const SAMPLE_PHOTOS: ReadonlyArray<readonly [NewsPhotoId, string]> = [
   ['bus_night', '원정 버스'],
@@ -160,7 +176,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1320');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1330');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -276,10 +292,55 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1330' && (
+            <UpdateSheet
+              version="v13.3.0"
+              isLatest
+              headline="기행록과 입장 터널도 새로 그렸습니다"
+              dek="기행록 그림은 12장에서 120장으로, 경기 전 입장 터널 그림은 1장에서 20장으로 늘었습니다."
+              sections={[
+                {
+                  title: '기행록, 카드마다 10장',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" aria-hidden="true">
+                        {SAMPLE_CARDS.map(([id, picture, label]) => (
+                          <figure key={picture} className="overflow-hidden rounded-md border border-line bg-canvas">
+                            <ChronicleVignette id={id} picture={picture} clubPrimary="#b91c1c" clubSecondary="#f8fafc" rivalPrimary="#1d4ed8" rivalSecondary="#ffffff" />
+                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                      <p>
+                        • 커리어마다 <strong className="text-emerald-300">다른 그림</strong>이 나오고, 같은 기행록을 다시 열면 같은 그림입니다.
+                      </p>
+                      <p>• 우승컵을 차지한 그림은 우승한 커리어에만, 은메달은 결승에서 진 커리어에만 나옵니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '입장 터널',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
+                        {SAMPLE_TUNNELS.map(([id, label]) => (
+                          <figure key={id} className="overflow-hidden rounded-md border border-line bg-canvas">
+                            <TunnelStill id={id} />
+                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                      <p>• 라이벌 감독과 마주치는 그림이 10장, 우리 선수들의 이야기가 10장입니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1320' && (
             <UpdateSheet
               version="v13.2.0"
-              isLatest
               headline="뉴스 그림을 전부 새로 그렸습니다"
               dek="실제 축구 사진 535장을 보고 구도를 잡은 100장입니다. 기사마다 장소와 카메라 위치가 다릅니다."
               sections={[
@@ -623,51 +684,6 @@ export function WhatsNewModal({
                         • 1대1에서 경기 끝에 연결이 끊겨도 결과가 남습니다.
                       </p>
                     </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12900' && (
-            <UpdateSheet
-              version="v12.90.0"
-              headline="스몰클럽 기록만 모아 봅니다"
-              dek="명예의 전당에 스몰클럽 탭이 생겼습니다. 글로벌 랭킹은 스몰클럽 기록으로 새로 시작합니다."
-              sections={[
-                {
-                  title: '스몰클럽 탭',
-                  body: (
-                    <>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['전체 랭킹', '유저 기록만', '스몰클럽'].map((label) => (
-                          <span
-                            key={label}
-                            className={`rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${
-                              label === '스몰클럽'
-                                ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                                : 'border-line bg-canvas text-slate-400'
-                            }`}
-                          >
-                            {label}
-                          </span>
-                        ))}
-                      </div>
-                      <p>
-                        • 내 스몰클럽 시즌만 모아 1위부터 순위를 매깁니다. 스코어순과 최신순으로 볼 수 있습니다.
-                      </p>
-                      <p>
-                        • 3시즌 왕조는 <strong className="text-emerald-300">[내 왕조 아카이브]</strong>에서 스몰클럽만 골라 봅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '글로벌 랭킹',
-                  body: (
-                    <p>
-                      • 체급 규정이 생기기 전에 오른 글로벌 기록을 정리했습니다. <strong className="text-amber-200">내 명예의 전당 기록은 그대로입니다.</strong>
-                    </p>
                   ),
                 },
               ]}

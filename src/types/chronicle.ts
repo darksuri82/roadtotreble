@@ -147,6 +147,40 @@ export interface ChronicleSceneFacts {
   won?: true;
   /** flop: he did play (20 matches or more), so his boots are worn */
   worn?: true;
+  /** the real score of the match of the card, our goals first: '3 - 1' */
+  score?: string;
+  /** big_game: he scored in a final */
+  final?: true;
+  /** bargain: no fee was paid */
+  free?: true;
+  /** bargain: worth his price, but the price was no small one */
+  dear?: true;
+  /** flop: he was sold or released before the end */
+  gone?: true;
+  /** flop: he sat out most of the matches he was here for */
+  bench?: true;
+  /** late_hero: the goal of the card saved a draw */
+  level?: true;
+  /** rival: who has won more of the meetings; missing when nobody has */
+  edge?: 'ours' | 'theirs';
+  /** ex_player: he has scored against us; `silent`: he met us and never did */
+  scored?: true;
+  silent?: true;
+  /** one_club: not one match missed; `changed`: hardly anybody else stayed for all three seasons */
+  everpresent?: true;
+  changed?: true;
+  /** uncrowned: a final was lost while he was here; `near`: that, or second in the league; `bare`: no trophy in the whole run */
+  runnerUp?: true;
+  near?: true;
+  bare?: true;
+  /** classic: we came from behind; nightmare: we had been ahead */
+  turned?: true;
+  shootout?: true;
+  /** classic, nightmare: four goals between the teams or more (three in a defeat) */
+  rout?: true;
+  /** small_miracle: no fee was paid that season; `beaten`: champions, or three places and more above the board's target */
+  thrift?: true;
+  beaten?: true;
 }
 
 /** A person a card is about; the picture draws the real look when it is known */

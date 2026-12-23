@@ -8,6 +8,7 @@ import type { DynastyPlayerCareerRecord, DynastySeasonSnapshot } from '../../../
 import type { ManagerAvatarConfig, UserClubProfile } from '../../../types/game';
 import type { Player } from '../../../types/player';
 import { keepScoreTogether } from '../../../utils/numberFormat';
+import { pickChroniclePicture, storyOf } from './chronicleDesk';
 import { ChronicleVignette, type ChronicleCast } from './ChronicleVignette';
 
 export interface DynastyChronicleSectionProps {
@@ -24,7 +25,7 @@ export interface DynastyChronicleSectionProps {
 }
 
 /** A picture is hundreds of paths: it is drawn when the card comes near the screen, and stays */
-function ChronicleCardView({ card, cast, clubProfile }: { card: ChronicleCard; cast: ChronicleCast; clubProfile: UserClubProfile }) {
+function ChronicleCardView({ card, cast, picture, clubProfile }: { card: ChronicleCard; cast: ChronicleCast; picture: string; clubProfile: UserClubProfile }) {
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   const frameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -49,6 +50,7 @@ function ChronicleCardView({ card, cast, clubProfile }: { card: ChronicleCard; c
           {near && (
             <ChronicleVignette
               id={card.id}
+              picture={picture}
               clubPrimary={clubProfile.primaryColor}
               clubSecondary={clubProfile.secondaryColor}
               rivalPrimary={card.rival?.primary}
@@ -103,17 +105,17 @@ export function DynastyChronicleSection({
     return cards.map((card) => {
       const look = card.person ? lookFromSquadRecords(records, card.person) : undefined;
       const cast: ChronicleCast = { manager: managerAvatar, ...(look ? { player: toMatchSpritePlayer(look) } : {}) };
-      return { card, cast };
+      return { card, cast, picture: pickChroniclePicture(card.id, storyOf(card, cast.player?.isGk), id) };
     });
-  }, [cards, seasonSnapshots, finalStarters, finalBench, managerAvatar]);
+  }, [id, cards, seasonSnapshots, finalStarters, finalBench, managerAvatar]);
 
   if (shown.length === 0) {
     return <div className="empty-state py-6">이 기록에는 남은 이야기가 없습니다.</div>;
   }
   return (
     <div className="space-y-3">
-      {shown.map(({ card, cast }) => (
-        <ChronicleCardView key={card.id} card={card} cast={cast} clubProfile={clubProfile} />
+      {shown.map(({ card, cast, picture }) => (
+        <ChronicleCardView key={card.id} card={card} cast={cast} picture={picture} clubProfile={clubProfile} />
       ))}
     </div>
   );

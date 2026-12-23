@@ -124,6 +124,7 @@ export function ManagerEventModal({
             compact={!activeEvent}
             rival={bench && resolveAiManagerAppearance({ name: bench.manager, clubPrimary: bench.primary, clubSecondary: bench.secondary }).avatarConfig}
             rivalColors={bench}
+            occasion={`${about?.nextMatchLabel ?? ''}|${bench?.manager ?? about?.targetPlayerId ?? ''}`}
             matchOutcome={activeEvent ? getSceneMatchOutcome(activeEvent) : lastResolution?.matchOutcome}
           />
         </div>
