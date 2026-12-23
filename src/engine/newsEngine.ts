@@ -45,6 +45,7 @@ import type {
   DepartedCorePlayerRecord,
   DynastySeasonSnapshot,
   MatchdayRevenueBreakdown,
+  NewsHeroVisualMeta,
   RivalBetrayalTransferEvent,
   SeasonNewsFeedState,
   SeasonNewsItem,
@@ -72,24 +73,53 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, Position } from '../types/player';
+import type { StoryContext, StoryCue, StoryPreview, StoryQuote } from '../types/storyContext';
 import type { UclKnockoutTie, UclTournamentState } from '../types/ucl';
+import {
+  composeMatchPost,
+  composeMatchReport,
+  composePreview,
+  composeQuote,
+  composeQuotePost,
+  composeRelationStory,
+  pictureOf,
+  propsIn,
+  type ComposedPost,
+  type StoryDesk,
+  type StoryPicture,
+} from './storyDeskEngine';
+import { exOf } from '../data/news/cues';
+import { readMotmRecord, readPotmRecord } from '../data/news/sideStories';
+import { tellSidePost, tellSideStory, type SidePostContext, type SidePostKind, type SideStoryContext, type SideStoryKind } from './sideStoryEngine';
 import {
   buildTitleRaceStories,
   createUsedTemplateTracker,
   isLongLivedNewsTemplateId,
+  isPressSceneWorn,
   leagueTitleState,
   mergeUsedNewsTemplateIds,
+  recentLeadScenes,
   reconstructPreRoundStandings,
+  withFreshAuthors,
 } from './cupTitleRaceNews';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { extractClubStintAsSeasonStats, getPlayerAllStintsTotal, projectStatsMapForClub } from './standingsEngine';
+import { RIVALRY_MATCH_LABEL } from './rivalryEngine';
 import {
   buildRoundFillerStories,
+  buildUclFillerStories,
+  isUclByeRound,
+  type FillerSubject,
   ROUND_FILLER_COMMENTS,
   ROUND_FILLER_GAP,
   ROUND_FILLER_KINDS,
+  UCL_FILLER_COMMENTS,
+  UCL_FILLER_GAP,
+  UCL_FILLER_KINDS,
   type RoundFillerInput,
   type RoundFillerKind,
+  type UclFillerKind,
 } from './newsRoundFillers';
 import { TACTICS } from './tacticEngine';
 import { evaluateTacticalExposure } from './tacticalAdaptationEngine';
@@ -100,7 +130,8 @@ import {
   isTransferNewsTimely,
   mergePublishedTransferNewsKeys,
 } from './transferNewsTiming';
-import { formatManagerTitle } from '../utils/managerTitle';
+import { pressManagerTitle } from '../utils/managerTitle';
+import { getFixtureScore } from '../utils/fixtureScore';
 import { goalAssistText, tidyGoalAssist } from '../utils/goalAssistText';
 import { josaOf } from '../utils/josa';
 import { resolveMatchVenue } from '../utils/matchVenue';
@@ -108,6 +139,7 @@ import { resolveMatchVenue } from '../utils/matchVenue';
 const NEWS_ENGINE_SCHEMA_VERSION = 'v3';
 const MAX_STORED_NEWS_ITEMS = 16;
 const MAX_STORED_COMMUNITY_POSTS = 16;
+const POSTS_A_ROUND = 3;
 /** Season-long memory of what was already told (hashed keys) and of the fixed lines used last (slot + index) */
 const MAX_TOLD_STORY_KEYS = 240;
 const MAX_RECENT_LINE_KEYS = 240;
@@ -122,9 +154,222 @@ function penaltyScoreFor(match: MatchResult, clubId: string): string {
     : `${pens.awayPenGoals}-${pens.homePenGoals}`;
 }
 
+/** v13.1.0: covers every general id the save keeps and the long-lived ones between them */
+const GENERAL_ID_WINDOW = 260;
+/** Counts the previews of rival and old-pupil matches written this season */
+const STORY_PREVIEW_COUNTER = 'story-preview';
+
+function storyComments(
+  list: ReadonlyArray<{ text: string; isReply?: boolean }>,
+  seed: string,
+): NonNullable<SeasonNewsItem['comments']> {
+  const handles = pickDistinctHandles(seed, list.length);
+  return list.map((c, i) => ({
+    author: handles[i] ?? pick(COMMUNITY_HANDLES, `${seed}-${i}`),
+    text: c.text,
+    likes: Math.round((300 - i * 62 + (stableHash(`${seed}-l${i}`) % 150)) * (c.isReply ? 0.7 : 1)),
+    ...(c.isReply ? { isReply: true } : {}),
+  }));
+}
+
+/** Fixed lines with an answer of their own. Nobody else answers a line that was drawn from a pool */
+const WRITTEN_ANSWERS: ReadonlyArray<readonly [line: string, answer: string]> = [
+  ['팬인 친구한테 연락했다가 읽씹당함', '오늘은 그냥 둬라'],
+  ['유니폼 이름 새긴 사람들은 이제 어쩌냐', '한정판 됐다고 생각하면 마음이 편하다'],
+  ['다른 팀들은 뭐 하고 있었냐', '우리 단장님한테도 똑같이 물어보고 싶다'],
+  ['계약 얘기는 시즌 중에 끝냈어야지', '그러게 말이다. 종이 한 장이 뭐라고'],
+  ['선수도 답답하겠다. 빨리 정해줘라', '선수보다 내가 더 답답하다'],
+  ['우리 통장에 얼마 있는지부터 확인하고', '확인하러 갔는데 단장님이 문을 안 열어 줌'],
+  ['당하고 후회하지 말고 제발 한 번만 바꿔보자', '바꿔서 지면 바꿨다고 뭐라 할 거면서 ㅋㅋ'],
+  ['세컨드볼을 다 내주는데 어떻게 이기냐', '떨어지는 공마다 저쪽이 먼저 가 있더라'],
+  ['빨리 잊는 게 약이다. 말은 쉽지', '그 약 어디서 파냐. 한 통 사자'],
+  ['상대 골키퍼가 제일 고생했다', '오늘은 그 사람한테도 박수 쳐주자'],
+  ['저 골은 십 년 뒤에도 얘기한다', '이십 년 뒤엔 하프라인에서 찼다고 할 듯'],
+  ['쉬운 상대는 하나도 없구나', '그래서 챔스지 뭐'],
+  ['이 시간까지 안 자고 본 보람이 있다', '몇 시간 뒤에 출근인데 후회 안 한다'],
+  ['올해는 여기까지네. 고생했다 진짜', '여기까지 데려다준 것만 해도 고맙다'],
+  ['다음 경기 때 연차 쓴다', '나는 벌써 냈다. 사유는 개인 사정'],
+  ['가족 단톡방에 올렸다. 답장은 없음', '우리 집은 읽지도 않더라'],
+  ['순위표는 안 보기로 했는데 봤다', '나는 오늘만 다섯 번 봤다'],
+  ['응원가 가사 아직 못 외운 사람 손 들어라', '나다. 후렴만 크게 부르는 중'],
+];
+
+/** The line under one with a written answer gives that answer; every other line speaks for itself */
+function withWrittenAnswers<T extends SeasonNewsItem | CommunityBoardPost>(entry: T): T {
+  const lines = entry.comments;
+  if (!lines) return entry;
+  const at = lines.findIndex((line) => !line.isReply && WRITTEN_ANSWERS.some(([part]) => line.text.includes(part)));
+  const under = lines[at + 1];
+  if (at < 0 || !under || under.isReply || lines[at + 2]?.isReply) return entry;
+  const answer = WRITTEN_ANSWERS.find(([part]) => lines[at].text.includes(part))![1];
+  return { ...entry, comments: lines.map((line, i) => (i === at + 1 ? { ...line, text: `ㄴ ${answer}`, isReply: true } : line)) };
+}
+
+function textsOf(entry: SeasonNewsItem | CommunityBoardPost): string[] {
+  return ['title' in entry ? entry.title : entry.headline, entry.body, ...(entry.comments ?? []).map((line) => line.text)];
+}
+
+/** Puts what a round already told on the page of the desk */
+function printRound(desk: StoryDesk, feed: SeasonNewsFeedState, round: number): void {
+  for (const entry of [...feed.items, ...(feed.communityPosts ?? [])]) {
+    if (entry.round === round) desk.print(...textsOf(entry));
+  }
+}
+
+function storyVisual(
+  picture: StoryPicture,
+  from: {
+    squad: readonly Player[];
+    userClubName: string;
+    userClubColor: string;
+    opp: string;
+    oppColor: string;
+    story: StoryContext | null;
+  },
+): NewsHeroVisualMeta {
+  const { story } = from;
+  const ours = picture.playerName ? from.squad.find((p) => p.name === picture.playerName) : undefined;
+  // the scorer's picture holds a ball for each of his goals
+  const scored =
+    picture.kind === 'hattrick_blitz' ? (story?.goals.filter((goal) => !goal.ownGoal && goal.name === picture.playerName).length ?? 0) : 0;
+  return {
+    leftLabel: from.userClubName,
+    rightLabel: from.opp,
+    leftColor: from.userClubColor,
+    rightColor: from.oppColor,
+    ...(story
+      ? { scoreText: story.score, isWin: story.result === 'W', isLoss: story.result === 'L', venue: story.venue }
+      : {}),
+    ...picture,
+    ...(scored > 0 ? { goalCount: scored } : {}),
+    ...(picture.playerName
+      ? { playerSeed: ours?.id ?? picture.playerName, playerOvr: ours?.ovr, playerPosition: ours?.position }
+      : {}),
+  };
+}
+
+/** The second story of a cup night (a rival or an old pupil on the other side), next to the report of that tie */
+export function addCupRelationStory(
+  feed: SeasonNewsFeedState,
+  params: {
+    desk: StoryDesk;
+    story: StoryContext;
+    round: number;
+    leagueId: LeagueId;
+    fixtureId: string;
+    userClubColor: string;
+    oppColor?: string;
+    squad: readonly Player[];
+  },
+): SeasonNewsFeedState {
+  const { desk, story, round, leagueId, fixtureId } = params;
+  // settled on penalties: the report tells the shoot-out, and a story about a draw would say nobody went out
+  if (story.result === 'D') return feed;
+  const topicKey = `relation-cup-${fixtureId}`;
+  // only next to the report of this very tie, written this round: an older tie of a loaded save, or a story in
+  // which the same club wins the cup weeks later, is no place for it
+  const tieKey = `cup-${fixtureId.replace(/-\d+$/, '')}-`;
+  const reportAt = feed.items.findIndex(
+    (it) =>
+      it.competition === 'cup' &&
+      it.round === round &&
+      it.id.startsWith(tieKey) &&
+      it.visualMeta?.leftLabel === story.club &&
+      it.visualMeta.rightLabel === story.opp &&
+      it.visualMeta.scoreText !== 'VS',
+  );
+  if (reportAt < 0 || feed.items.some((it) => it.topicKey === topicKey)) return feed;
+  printRound(desk, feed, round);
+  const relation = composeRelationStory(desk, story, topicKey);
+  if (!relation) return feed;
+  const outlet = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, topicKey);
+  const item: SeasonNewsItem = {
+    id: topicKey,
+    round,
+    competition: 'cup',
+    category: 'media',
+    sourceLabel: `${outlet} · ${relationSource(relation.cue, story)}`,
+    priority: relation.priority,
+    topicKey,
+    templateId: relation.id,
+    headline: relation.headline,
+    body: relation.body,
+    spoilerTag: relationTag(relation.cue, story),
+    visualMeta: storyVisual(
+      pictureOf(story, relation.cue, topicKey, relation.headline) ?? plainRelationPicture(relation.cue, story.result),
+      {
+        squad: params.squad,
+        userClubName: story.club,
+        userClubColor: params.userClubColor,
+        opp: story.opp,
+        oppColor: params.oppColor ?? NEUTRAL_CLUB_COLOR,
+        story,
+      },
+    ),
+    comments: storyComments(relation.comments, topicKey),
+  };
+  return {
+    ...feed,
+    items: [...feed.items.slice(0, reportAt + 1), item, ...feed.items.slice(reportAt + 1)].slice(0, MAX_STORED_NEWS_ITEMS),
+    unreadCount: Math.min(9, feed.unreadCount + 1),
+  };
+}
+
+/** A story about two clubs that has no scene of its own shows how the match went: nobody cheers over a defeat */
+const PLAIN_RELATION_SCENE = { W: 'tactical_bigmatch', D: 'derby_clash', L: 'crisis_press' } as const;
+const plainRelationPicture = (cue: StoryCue, result: StoryContext['result']): StoryPicture => ({
+  kind: PLAIN_RELATION_SCENE[result],
+  badgeText: cue === 'press_word' ? '큰소리의 결과' : '맞대결',
+});
+
+/** The sell-outs told so far, as the feed keeps them */
+const pickGateCount = (feed: SeasonNewsFeedState | undefined): Pick<SeasonNewsFeedState, 'soldOut' | 'soldOutHome'> => ({
+  ...(feed?.soldOut !== undefined ? { soldOut: feed.soldOut } : {}),
+  ...(feed?.soldOutHome !== undefined ? { soldOutHome: feed.soldOutHome } : {}),
+});
+
+/** The round's news is written once: the same key means there is nothing new to write */
+export function isRoundNewsWritten(
+  feed: SeasonNewsFeedState | undefined,
+  now: { seasonNumber: number; competition: 'league' | 'cup' | 'ucl'; round: number },
+): boolean {
+  return feed?.lastGeneratedKey === roundNewsKey(now);
+}
+
+const roundNewsKey = (now: { seasonNumber: number; competition: 'league' | 'cup' | 'ucl'; round: number }): string =>
+  `${NEWS_ENGINE_SCHEMA_VERSION}-s${now.seasonNumber}-${now.competition}-r${now.round}`;
+
+/** What our manager had said on the phone about this match, to their manager or to a reporter */
+const isOurWord = (cue: StoryCue): boolean => cue === 'pledge' || cue === 'press_word';
+
+function relationSource(cue: StoryCue, c: StoryContext): string {
+  if (isOurWord(cue)) return '감독의 한마디';
+  if (cue === 'rival' || cue === 'heated') return RIVALRY_MATCH_LABEL[c.rivalry?.stage ?? 0];
+  return '옛 제자';
+}
+
+function relationTag(cue: StoryCue, c: StoryContext): string {
+  if (cue !== 'rival' && cue !== 'heated' && !isOurWord(cue)) {
+    // what he did today, not what he did for us
+    const { name, match, positionWord } = exOf(c);
+    if (!match) return name;
+    // "no goal" is news about a forward only
+    const today = match.goals
+      ? `오늘 ${match.goals}골`
+      : match.assists
+        ? `오늘 도움 ${match.assists}개`
+        : positionWord === '공격수'
+          ? '골 없음'
+          : `평점 ${match.rating.toFixed(1)}`;
+    return `${name} · ${today}`;
+  }
+  const h = c.rivalry;
+  return h ? `${h.since === undefined ? '상대 전적' : `시즌 ${h.since}부터`} ${h.w}승 ${h.d}무 ${h.l}패` : c.score;
+}
+
 /** Topics that are news one time only: a player's own story, an award, a rumour, a knockout tie */
 const ONCE_A_SEASON_TOPIC =
-  /^(retire|fa-exp|nfs|youth|mega|prem|near|market-cue|academy-bt|hint-bargain|hint-mega|fa-drama-rumor|commercial|ucl-ko|ucl-final|squad-exodus)-/;
+  /^(retire|fa-exp|nfs|youth|mega|prem|near|market-cue|academy-bt|hint-bargain|hint-mega|fa-drama-rumor|commercial|ucl-ko|ucl-final|squad-exodus|story-prev|phone-quote)-/;
 /** Rounds between two pieces about another club's youngster */
 const YOUTH_STORY_GAP_ROUNDS = 4;
 
@@ -182,6 +427,79 @@ function pickUnusedTemplate(
   if (fresh.length > 0) return pick(fresh, seed);
   const order = Array.from(usedIds);
   return [...usable].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))[0];
+}
+
+/**
+ * Every community post by its place. The save keeps places and not ids, so a shelf, and a post on it, is only ever
+ * added at the end.
+ */
+export const COMMUNITY_SHELVES: ReadonlyArray<readonly CommunityPostTemplate[]> = [
+  BIG_WIN_TEMPLATES,
+  KEEPER_HERO_TEMPLATES,
+  FINAL_ROUND_TEMPLATES,
+  LOSS_TEMPLATES,
+  NORMAL_MATCH_TEMPLATES,
+  FAN_BOARD_TALK_TEMPLATES,
+  GOLDEN_RACE_TEMPLATES,
+  UNSUNG_HERO_TEMPLATES,
+  TITLE_RACE_TEMPLATES,
+  RIVAL_SLUMP_TEMPLATES,
+  ADAPTING_FLOP_TEMPLATES,
+  TRAINING_AND_VET_TEMPLATES,
+  VETERAN_TEMPLATES,
+  TRANSFER_DEAL_TEMPLATES,
+  FREE_AGENT_SIGNING_TEMPLATES,
+  WORLD_FREE_AGENT_TEMPLATES,
+  OWN_STAR_LEFT_TEMPLATES,
+  TACTICS_ALERT_TEMPLATES,
+  RIVAL_BETRAYAL_TEMPLATES,
+  WORLD_BIG_TRANSFER_TEMPLATES,
+  FA_CONTRACT_DRAMA_TEMPLATES,
+  BOSMAN_BUYOUT_TEMPLATES,
+  DRAMATIC_COMEBACK_TEMPLATES,
+  YOUTH_DEBUT_TEMPLATES,
+  TOUCHLINE_TACTICS_TEMPLATES,
+  TICKET_SELLOUT_TEMPLATES,
+  TICKET_SLUMP_TEMPLATES,
+  COMMERCIAL_EVENT_TEMPLATES,
+  COMMERCIAL_NO_DEAL_TEMPLATES,
+  SQUAD_EXODUS_TEMPLATES,
+];
+export const COMMUNITY_SHELF_SIZE = 40;
+export const COMMUNITY_BANK = 'ct';
+/** Remembers the titles of the posts that may return, as numbers a bank can keep: no title is read twice */
+const TITLE_BANK = 'cu';
+const titlePlace = (title: string): number => stableHash(title) % (36 * 36);
+const COMMUNITY_PLACES: ReadonlyMap<string, number> = new Map(
+  COMMUNITY_SHELVES.flatMap((shelf, s) => shelf.map((t, i): [string, number] => [t.id, s * COMMUNITY_SHELF_SIZE + i])),
+);
+/** Stands in the bank in front of the posts of that season; the places above the last shelf are free for it */
+const seasonPlace = (seasonNumber: number): number => 36 * 36 - seasonNumber;
+
+/** What the board has read on this run, kept by the desk. `knownIds`: what the feed itself remembers */
+function openPostMemory(desk: StoryDesk, seasonNumber: number, knownIds: ReadonlySet<string>) {
+  const isEmpty = desk.usedOf(COMMUNITY_BANK).length === 0;
+  const season = seasonPlace(seasonNumber);
+  if (!desk.isUsed(COMMUNITY_BANK, season)) {
+    desk.mark(COMMUNITY_BANK, season);
+    // without a memory from before, everything the feed knows counts as read this season
+    for (const id of isEmpty ? knownIds : []) {
+      const place = COMMUNITY_PLACES.get(id);
+      if (place !== undefined) desk.mark(COMMUNITY_BANK, place);
+    }
+  }
+  const orderOf = (id: string): number => desk.usedOf(COMMUNITY_BANK).indexOf(COMMUNITY_PLACES.get(id) ?? -1);
+  return {
+    orderOf,
+    isRead: (id: string): boolean => knownIds.has(id) || orderOf(id) >= 0,
+    isReadThisSeason: (id: string): boolean => orderOf(id) > desk.usedOf(COMMUNITY_BANK).indexOf(season),
+    read: (id: string): void => {
+      const place = COMMUNITY_PLACES.get(id);
+      if (place !== undefined) desk.mark(COMMUNITY_BANK, place);
+    },
+    isTitleRead: (title: string): boolean => desk.isUsed(TITLE_BANK, titlePlace(title)),
+    readTitle: (title: string): void => desk.mark(TITLE_BANK, titlePlace(title)),
+  };
 }
 
 const isOwnGoalEvent = (ev: MatchEvent): boolean =>
@@ -289,6 +607,121 @@ function instantiateCommunityPost(params: {
   };
 }
 
+/** Words that leave the manager's phone: the piece in the papers and the talk about it on the board */
+function writePhoneQuote(
+  desk: StoryDesk,
+  { id, quote, rivalManager }: RoundStoryInput['quotes'][number],
+  at: {
+    key: string;
+    round: number;
+    competition: 'league' | 'cup' | 'ucl';
+    outlet: string;
+    userClubName: string;
+    userClubColor: string;
+    oppColor: string;
+  },
+): { item: SeasonNewsItem | null; post: CommunityBoardPost | null } {
+  const composed = composeQuote(desk, quote, `${at.key}-quote`);
+  const talk = composeQuotePost(desk, quote, `${at.key}-quote-post`);
+  const isPress = quote.channel === 'press';
+  const topic = isPress ? '감독 인터뷰' : '감독의 한마디';
+  const where = { round: at.round, competition: at.competition };
+  return {
+    item: composed && {
+      id: `${at.key}-phone-quote-${id}`,
+      ...where,
+      category: 'media',
+      // an interview is in the paper whose reporter asked
+      sourceLabel: `${isPress ? quote.who : at.outlet} · ${topic}`,
+      priority: 92,
+      topicKey: `phone-quote-${id}`,
+      templateId: composed.id,
+      headline: composed.headline,
+      body: composed.body,
+      spoilerTag: [isPress ? quote.club : quote.who, quote.opp !== quote.who && quote.opp].filter(Boolean).join(' · '),
+      visualMeta: {
+        kind: quote.channel !== 'rival_manager' ? 'press_night' : quote.stance === 'bold' ? 'touchline_feud' : 'rivalry_tunnel',
+        leftLabel: at.userClubName,
+        rightLabel: quote.opp ?? quote.who,
+        leftColor: at.userClubColor,
+        rightColor: quote.opp ? at.oppColor : NEUTRAL_CLUB_COLOR,
+        ...(rivalManager ? { rivalManager } : {}),
+        stance: quote.stance,
+        ...(isPress ? { pressName: quote.who } : {}),
+        badgeText: topic,
+      },
+      comments: storyComments(composed.comments, `${at.key}-quote-c`),
+    },
+    post: talk && readyPost(talk, { ...where, id: `${at.key}-post-quote-${id}`, topicKey: `phone-quote-post-${id}` }),
+  };
+}
+
+/** A post whose words are ready: it needs nothing of the round but its place */
+function readyPost(
+  post: ComposedPost,
+  at: { id: string; round: number; competition: 'league' | 'cup' | 'ucl'; topicKey: string },
+): CommunityBoardPost {
+  return instantiateCommunityPost({
+    template: {
+      id: post.id,
+      boardTag: post.boardTag,
+      title: () => post.title,
+      body: () => post.body,
+      comments: () => post.comments,
+      ...(post.hotWeight === 2 ? { hotWeight: 2 as const } : {}),
+    },
+    ctx: {} as CommunityTemplateContext,
+    ...at,
+    seed: at.id,
+  });
+}
+
+/** An answer given between two matches is in the papers the same day, before the match it is about */
+export function addPhoneQuoteStory(
+  feed: SeasonNewsFeedState,
+  params: {
+    desk: StoryDesk;
+    quote: RoundStoryInput['quotes'][number];
+    round: number;
+    roundLabel?: string;
+    competition: 'league' | 'ucl';
+    leagueId: LeagueId;
+    userClubName: string;
+    userClubColor: string;
+    oppColor?: string;
+  },
+): SeasonNewsFeedState {
+  const { desk, quote, round, roundLabel, competition, leagueId } = params;
+  const topicKey = `phone-quote-${quote.id}`;
+  if (feed.items.some((it) => it.topicKey === topicKey)) return feed;
+  printRound(desk, feed, round);
+  const { item, post } = writePhoneQuote(desk, quote, {
+    key: topicKey,
+    round,
+    competition,
+    outlet: pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, topicKey),
+    userClubName: params.userClubName,
+    userClubColor: params.userClubColor,
+    oppColor: params.oppColor ?? NEUTRAL_CLUB_COLOR,
+  });
+  if (!item && !post) return feed;
+  const label = roundLabel ? { roundLabel } : {};
+  return {
+    ...feed,
+    // he looks for his own words right after sending them: they lead the round they were said in
+    ...(item ? { items: [{ ...item, ...label, priority: 120 }, ...feed.items].slice(0, MAX_STORED_NEWS_ITEMS) } : {}),
+    ...(post
+      ? {
+          communityPosts: [...withFreshAuthors([{ ...post, ...label }], (feed.communityPosts ?? []).slice(0, POSTS_A_ROUND)), ...(feed.communityPosts ?? [])].slice(
+            0,
+            MAX_STORED_COMMUNITY_POSTS,
+          ),
+        }
+      : {}),
+    unreadCount: Math.min(9, feed.unreadCount + 1),
+  };
+}
+
 export function createInitialNewsFeedState(): SeasonNewsFeedState {
   return {
     items: [],
@@ -362,7 +795,29 @@ export interface GenerateRoundNewsParams {
   cupAlive?: boolean;
   trebleAlive?: boolean;
   hasTrophies?: boolean;
+  /** v13.1.0: checked facts for the text banks; without it the round is told with the fixed lines of this file */
+  story?: RoundStoryInput;
 }
+
+export interface RoundStoryInput {
+  desk: StoryDesk;
+  /** the match of this round, read from the save */
+  match: StoryContext | null;
+  /** the next league match */
+  preview: (StoryPreview & { opponentId: string }) | null;
+  /** answers from the manager's phone that are still to be printed, oldest first */
+  quotes: ReadonlyArray<{ id: string; quote: StoryQuote; clubColor?: string; rivalManager?: string }>;
+  /** whether we have played this club on this run; missing when the save cannot tell */
+  hasMet?: (clubId: string) => boolean;
+  /** whether he has played for us on this run and left */
+  wasOurs?: (playerId: string) => boolean;
+}
+
+/** Posts of the story desk have a memory of their own (`dynasty.newsDeck`) */
+const DESK_POST_ID = /^(mp|sp|qp)-/;
+const PREVIEWS_PER_SEASON = 5;
+/** Columns about a setup opponents can read, per season and level: the manager has understood by then */
+const EXPOSURE_COLUMNS_PER_SEASON = { warning: 3, danger: 4 } as const;
 
 /**
  * Computes a monotonically advancing step number for UCL news generation so that
@@ -481,9 +936,10 @@ export function generateRoundNewsFeed(
     cupAlive,
     trebleAlive,
     hasTrophies,
+    story,
   } = params;
 
-  const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
+  const genKey = roundNewsKey({ seasonNumber, competition, round });
   if (prevFeed && prevFeed.lastGeneratedKey === genKey) {
     return prevFeed;
   }
@@ -502,10 +958,10 @@ export function generateRoundNewsFeed(
       .map((p) => p.topicKey!),
   );
   const recentPostTemplateIds = new Set<string>([
-    ...dynastyUsedTemplateIds.slice(-140),
-    ...(prevFeed?.usedTemplateIds ?? []).slice(-140),
+    ...dynastyUsedTemplateIds.slice(-GENERAL_ID_WINDOW),
+    ...(prevFeed?.usedTemplateIds ?? []).slice(-GENERAL_ID_WINDOW),
     ...existingPosts
-      .filter((p) => Math.abs(round - p.round) <= 14 && p.templateId)
+      .filter((p) => Math.abs(round - p.round) <= 14 && p.templateId && !DESK_POST_ID.test(p.templateId))
       .map((p) => p.templateId!),
   ]);
   /** Keeps the set in order of use, so the oldest post is the one that may come back */
@@ -539,7 +995,57 @@ export function generateRoundNewsFeed(
     while (toldStoryKeys.has(storyKeyOf(postTellKey(topicKey, n + 1)))) n += 1;
     return n;
   };
-  const lineOrder: string[] = isLegacyFeed ? [] : [...(prevFeed?.recentLineKeys ?? [])];
+  const newItems: SeasonNewsItem[] = [];
+  const newPosts: CommunityBoardPost[] = [];
+
+  // the page of this round, for the desk: what it says already, and what the rounds before said
+  const postMemory = story ? openPostMemory(story.desk, seasonNumber, new Set(recentPostTemplateIds)) : null;
+  if (story) {
+    for (const entry of [...existingItems.slice(0, 8), ...existingPosts.slice(0, 8)]) {
+      const isThisPage = entry.round === round && entry.competition === competition;
+      if (isThisPage) story.desk.print(...textsOf(entry));
+      else if (Math.abs(round - entry.round) <= 3) story.desk.recall(textsOf(entry));
+    }
+  }
+  /** Our match report as the desk will rewrite it: its first wording is read by nobody */
+  const isOurReport = (it: SeasonNewsItem): boolean =>
+    story?.match?.ko !== undefined
+      ? it.topicKey?.startsWith('ucl-ko-') === true || it.id === `${genKey}-ucl-final-result`
+      : /-our-(comeback|bigwin|loss|match)$/.test(it.id);
+  let isReportFinal = !story?.match;
+  const idsOnPage = new Set<string>();
+  const syncPage = (): void => {
+    if (!story) return;
+    for (const entry of [...newItems, ...newPosts]) {
+      if (idsOnPage.has(entry.id) || (!isReportFinal && 'headline' in entry && isOurReport(entry))) continue;
+      idsOnPage.add(entry.id);
+      story.desk.print(...textsOf(entry));
+    }
+  };
+  /** The props of the fixed lines picked for the item being written */
+  const draftProps = new Set<string>();
+  let draftAt = 0;
+  const lineOrder: string[] = isLegacyFeed
+    ? []
+    : (prevFeed?.recentLineKeys ?? []).filter((key): key is string => typeof key === 'string');
+  /** `pick`, but past the lines whose prop stands on the page already, while there is another */
+  const pickClean = <T extends { text: string }>(lines: readonly T[], seed: string): T => {
+    const start = stableHash(seed) % lines.length;
+    if (!story) return lines[start];
+    if (draftAt !== newItems.length + newPosts.length) {
+      draftAt = newItems.length + newPosts.length;
+      draftProps.clear();
+      syncPage();
+    }
+    let second: T | undefined;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[(start + i) % lines.length];
+      const grade = propsIn(line.text).some((prop) => draftProps.has(prop)) ? 0 : story.desk.grade([line.text]);
+      if (grade === 2) return line;
+      if (grade === 1) second ??= line;
+    }
+    return second ?? lines[start];
+  };
   /** `slot` names the place in the article; a line that is not true this time is passed as `false` */
   const pickLine = (slot: string, lines: ReadonlyArray<string | false>, seed: string): string => {
     const open = lines
@@ -548,14 +1054,63 @@ export function generateRoundNewsFeed(
     const fresh = open.filter((l) => !lineOrder.includes(l.key));
     const chosen =
       fresh.length > 0
-        ? pick(fresh, seed)
+        ? pickClean(fresh, seed)
         : [...open].sort((a, b) => lineOrder.indexOf(a.key) - lineOrder.indexOf(b.key))[0];
+    for (const prop of story ? propsIn(chosen.text) : []) draftProps.add(prop);
     const at = lineOrder.indexOf(chosen.key);
     if (at >= 0) lineOrder.splice(at, 1);
     lineOrder.push(chosen.key);
     return chosen.text;
   };
+  /** Templates of this round that another season may bring back */
+  const returningIds = new Set<string>();
+  /**
+   * A post from the shelves of the board. With a desk one that was read never comes back on this run; `again` lets a
+   * post about an event (a transfer, the last match) return in a later season. False when there is nothing left to say.
+   */
+  const pushTemplatePost = (post: {
+    pool: readonly CommunityPostTemplate[];
+    ctx: CommunityTemplateContext;
+    pickSeed: string;
+    id: string;
+    topicKey: string;
+    seed?: string;
+    again?: boolean;
+  }): boolean => {
+    const { pool, ctx, pickSeed, id, topicKey } = post;
+    let tpl: CommunityPostTemplate | null = null;
+    if (!story || !postMemory) {
+      tpl = pickUnusedTemplate(pool, recentPostTemplateIds, pickSeed, ctx);
+    } else {
+      syncPage();
+      const open = pool.filter((t) => templateFits(t, ctx));
+      const unread = open.filter((t) => !postMemory.isRead(t.id) && !recentPostTemplateIds.has(t.id));
+      const start = unread.length > 0 ? stableHash(pickSeed) % unread.length : 0;
+      // a title that names neither the other club nor our place would read the same a year later
+      const isAboutToday = (title: string): boolean => [ctx.opp, ctx.otherClub, `${ctx.rank}위`].some((word) => title.includes(word));
+      const queue =
+        unread.length > 0
+          ? [...unread.slice(start), ...unread.slice(0, start)]
+          : post.again
+            ? open
+                .filter((t) => !postMemory.isReadThisSeason(t.id) && isAboutToday(t.title(ctx)) && !postMemory.isTitleRead(t.title(ctx)))
+                .sort((a, b) => postMemory.orderOf(a.id) - postMemory.orderOf(b.id))
+            : [];
+      const graded = queue.map((t) => ({
+        t,
+        grade: story.desk.grade([t.title(ctx), t.body(ctx), ...t.comments(ctx).map((line) => line.text)]),
+      }));
+      tpl = (graded.find((g) => g.grade === 2) ?? graded.find((g) => g.grade === 1))?.t ?? null;
+    }
+    if (!tpl) return false;
+    markPostTemplateUsed(tpl.id);
+    if (post.again) returningIds.add(tpl.id);
+    newPosts.push(instantiateCommunityPost({ template: tpl, ctx, id, round, competition, topicKey, seed: post.seed ?? id }));
+    return true;
+  };
   const transferNewsNow = { seasonNumber, round };
+  /** He has worn our shirt on this run: nobody here introduces him as a stranger */
+  const wasOurs = (playerId: string): boolean => story?.wasOurs?.(playerId) === true;
 
   const outlet = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, `${genKey}-outlet`);
   const validSquad = [...starters, ...bench].filter((p): p is Player => p !== null);
@@ -569,9 +1124,6 @@ export function generateRoundNewsFeed(
   // fans and papers say the short name the screens use (압박 축구), not the textbook one (게겐프레싱)
   const tacShort = TACTICS[activeTactic]?.shortName ?? activeTactic;
   const tacName = `${tacShort} 축구`;
-
-  const newItems: SeasonNewsItem[] = [];
-  const newPosts: CommunityBoardPost[] = [];
 
   // Shared context builder helpers
   const closestRivalRow = standings
@@ -616,14 +1168,20 @@ export function generateRoundNewsFeed(
   const lateUserGoal = lateWinner && !lateWinnerIsOwnGoal ? lateWinner : undefined;
 
   // League top scorers / our top scorer / unsung hero
+  // the season line of a winter signing also holds his goals for the old club: only the ones for us count here
+  const ourStats = projectStatsMapForClub(allPlayerStats, USER_CLUB_ID);
   const ourScorers = validSquad
-    .map((p) => ({ p, st: allPlayerStats[p.id] }))
+    .map((p) => ({ p, st: ourStats[p.id] as PlayerSeasonStats | undefined }))
     .filter((x) => x.st && x.st.appearances >= 3)
     .sort((a, b) => (b.st!.goals - a.st!.goals) || (b.st!.avgRating - a.st!.avgRating));
   const ourTopScorer = ourScorers[0];
+  /** Nobody, also none of those who have left, has as many goals for us */
+  const ourTopScorerLeads =
+    ourTopScorer !== undefined &&
+    Object.values(ourStats).every((st) => st.playerId === ourTopScorer.p.id || st.goals < ourTopScorer.st!.goals);
 
   const ourUnsungCandidates = validSquad
-    .map((p) => ({ p, st: allPlayerStats[p.id] }))
+    .map((p) => ({ p, st: ourStats[p.id] as PlayerSeasonStats | undefined }))
     .filter(
       (x) =>
         x.st &&
@@ -653,6 +1211,11 @@ export function generateRoundNewsFeed(
   );
   const nearTransferWindow =
     competition === 'league' && nextWinRound !== null && nextWinRound - round <= 3;
+
+  const isAt = (playerId: string, clubId: string): boolean =>
+    (clubId === USER_CLUB_ID ? validSquad : [...(aiRosters[clubId] ?? []), ...(ucl?.aiRosters?.[clubId] ?? [])]).some(
+      (p) => p.id === playerId,
+    );
 
   // v11.4.2: Build ground-truth current club lookup across user squad + league + otherLeagues
   // so stale transfer / betrayal logs NEVER report a player under an outdated club name.
@@ -695,9 +1258,9 @@ export function generateRoundNewsFeed(
             const roster = aiRosters[row.teamId] ?? [];
             const coreIds = getClubCoreAceIds(roster);
             const ace = roster.find((p) => coreIds.has(p.id));
-            return ace ? { clubName: row.teamName, rank, ace } : null;
+            return ace ? { teamId: row.teamId, clubName: row.teamName, rank, ace } : null;
           })
-          .filter((x): x is { clubName: string; rank: number; ace: Player } => Boolean(x))
+          .filter((x): x is { teamId: string; clubName: string; rank: number; ace: Player } => Boolean(x))
       : [];
 
   const exposure = evaluateTacticalExposure({
@@ -748,6 +1311,15 @@ export function generateRoundNewsFeed(
   const isChampionRound = isLastLeagueRound && userRank === 1;
   /** The top four go straight on to the Champions League: their league is over, their season is not */
   const uclAhead = isLastLeagueRound && userRank <= 4 && !ucl?.completed && !ucl?.userEliminatedAt;
+  /** Champions League nights at our own ground can still come: the final has none, and of a semi-final ours may be over */
+  const uclHomeAhead = ((): boolean => {
+    if (competition !== 'ucl') return uclAhead;
+    if (!ucl || ucl.completed || ucl.userEliminatedAt || ucl.userParticipated === false) return false;
+    if (ucl.stage === 'final' || ucl.stage === 'completed') return false;
+    const semi = ucl.stage === 'sf' ? ucl.ties.sf.find((tie) => tie.teamAId === USER_CLUB_ID || tie.teamBId === USER_CLUB_ID) : undefined;
+    // the lower seed hosts the first leg, the higher seed the second
+    return !semi || !(semi.teamAId === USER_CLUB_ID ? semi.leg2 : semi.leg1);
+  })();
   const fourthRow = standings[3];
   const fifthRow = standings[4];
   const topFourGap =
@@ -756,7 +1328,7 @@ export function generateRoundNewsFeed(
       : userRank > 4
         ? fourthRow.points - userPoints
         : userPoints - fifthRow.points;
-  const mostAssists = Math.max(0, ...validSquad.map((p) => allPlayerStats[p.id]?.assists ?? 0));
+  const mostAssists = Math.max(0, ...Object.values(ourStats).map((st) => st.assists));
 
   const formationText = formatFormationText(formation);
   const baseCtx: CommunityTemplateContext = {
@@ -998,9 +1570,8 @@ export function generateRoundNewsFeed(
         },
         {
           author: h3,
-          text: `ㄴ ${rec.wasAwakenedByUser ? '여기서 컸는데 저기서 웃고 있네 ㄹㅇ' : rec.wasYouthGraduate ? `유스부터 키운 애가 ${abroad ? '이렇게' : '라이벌로'} 가는 게 제일 아프다…` : '등번호 새긴 유니폼 서랍 깊숙이 넣었다 ㅠㅠ'}`,
+          text: `${rec.wasAwakenedByUser ? '여기서 컸는데 저기서 웃고 있네 ㄹㅇ' : rec.wasYouthGraduate ? `유스부터 키운 애가 ${abroad ? '이렇게' : '라이벌로'} 가는 게 제일 아프다…` : '등번호 새긴 유니폼 서랍 깊숙이 넣었다 ㅠㅠ'}`,
           likes: 204 + (stableHash(`${genKey}-bl3`) % 150),
-          isReply: true,
         },
         {
           author: h4,
@@ -1028,24 +1599,14 @@ export function generateRoundNewsFeed(
         // only a sale by our own club put money in our hands
         feeM: unseenBetrayal.transferKind === 'direct_sale' ? unseenBetrayal.feeM : undefined,
       };
-      const tpl = pickUnusedTemplate(
-        RIVAL_BETRAYAL_TEMPLATES,
-        recentPostTemplateIds,
-        `${genKey}-pbet`,
-        betrayalCtx,
-      );
-      markPostTemplateUsed(tpl.id);
-      newPosts.push(
-        instantiateCommunityPost({
-          template: tpl,
-          ctx: betrayalCtx,
-          id: `${genKey}-post-betrayal`,
-          round,
-          competition,
-          topicKey: postTopic,
-          seed: `${genKey}-post-betrayal`,
-        }),
-      );
+      pushTemplatePost({
+        pool: RIVAL_BETRAYAL_TEMPLATES,
+        ctx: betrayalCtx,
+        pickSeed: `${genKey}-pbet`,
+        id: `${genKey}-post-betrayal`,
+        topicKey: postTopic,
+        again: true,
+      });
     }
   }
 
@@ -1102,9 +1663,8 @@ export function generateRoundNewsFeed(
           },
           {
             author: h3,
-            text: `ㄴ 처음 몇 경기는 봐주자. 적응할 시간은 줘야지`,
+            text: `처음 몇 경기는 봐주자. 적응할 시간은 줘야지`,
             likes: 98 + (stableHash(`${genKey}-utl3`) % 90),
-            isReply: true,
           },
           {
             author: h4,
@@ -1123,24 +1683,14 @@ export function generateRoundNewsFeed(
         playerOvr: starIn.ovr,
         otherClub: fromClub,
       };
-      const tpl = pickUnusedTemplate(
-        fromClub === 'FA' ? FREE_AGENT_SIGNING_TEMPLATES : TRANSFER_DEAL_TEMPLATES.slice(0, 2),
-        recentPostTemplateIds,
-        `${genKey}-put`,
-        dealCtx,
-      );
-      markPostTemplateUsed(tpl.id);
-      newPosts.push(
-        instantiateCommunityPost({
-          template: tpl,
-          ctx: dealCtx,
-          id: `${genKey}-post-utrade`,
-          round,
-          competition,
-          topicKey: postTopic,
-          seed: `${genKey}-post-utrade`,
-        }),
-      );
+      pushTemplatePost({
+        pool: fromClub === 'FA' ? FREE_AGENT_SIGNING_TEMPLATES : TRANSFER_DEAL_TEMPLATES.slice(0, 2),
+        ctx: dealCtx,
+        pickSeed: `${genKey}-put`,
+        id: `${genKey}-post-utrade`,
+        topicKey: postTopic,
+        again: true,
+      });
     }
   } else if (competition === 'league' && recentAiTransfers.length > 0) {
     const unseenBigMove = recentAiTransfers.find((t) => {
@@ -1153,7 +1703,8 @@ export function generateRoundNewsFeed(
       const actualClub = actualClubNameByPlayerId.get(t.playerId);
       if (actualClub && actualClub !== t.toClubName) return false;
       // our own big sale has an article of its own
-      if (recentMarketNewsCues.some((c) => c.kind === 'big_cash_sale' && c.playerId === t.playerId)) return false;
+      // and so has a man we lost to another bidder
+      if (recentMarketNewsCues.some((c) => (c.kind === 'big_cash_sale' || c.kind === 'hijack_stolen') && c.playerId === t.playerId)) return false;
       if (t.fromClubName === userClubName && toldAsBetrayalIds.has(t.playerId)) return false;
       // v11.5.0: strict timing gate (offseason deal → opening 2 rounds, mid-season deal → within 2 rounds)
       return isTransferNewsTimely(t, transferNewsNow);
@@ -1168,6 +1719,7 @@ export function generateRoundNewsFeed(
       // v12.91.0: a player without a club has no former side to leave, and no former fans to comment
       const wasClubless = isClublessLabel(unseenBigMove.fromClubName);
       const fromUs = unseenBigMove.fromClubName === userClubName;
+      const isOldBoy = wasOurs(unseenBigMove.playerId);
       const moveFrom = wasClubless ? 'FA' : unseenBigMove.fromClubName;
       const moverLabel = `${unseenBigMove.playerName}(${unseenBigMove.age}세 · OVR ${unseenBigMove.ovr})`;
       const moverObj = josaOf(unseenBigMove.playerName, '을/를');
@@ -1231,7 +1783,7 @@ export function generateRoundNewsFeed(
             text: pickLine(
               'ail1',
               [
-                `${unseenBigMove.toClubName} 이번 시즌 작정했냐 ㅋㅋㅋ`,
+                `${unseenBigMove.toClubName} 지갑 단단히 열었네 ㅋㅋㅋ`,
                 `${unseenBigMove.playerName} 결국 ${josa(unseenBigMove.toClubName, '으로/로')} 가는구나`,
                 isFreeMove
                   ? `${unseenBigMove.toClubName} 이적료 한 푼 안 쓰고 데려가네`
@@ -1282,27 +1834,26 @@ export function generateRoundNewsFeed(
               ? pickLine(
                   'ail3u',
                   [
-                    `ㄴ 가서도 다치지만 마라`,
-                    `ㄴ 우리랑 할 때만 살살 해라`,
-                    `ㄴ 욕은 안 하련다. 잘 뛰다 갔다`,
-                    `ㄴ 나중에 다시 만나자`,
+                    `가서도 다치지만 마라`,
+                    `우리랑 할 때만 살살 해라`,
+                    `욕은 안 하련다. 잘 뛰다 갔다`,
+                    `나중에 다시 만나자`,
                   ],
                   `${genKey}-ail3u-t`,
                 )
               : pickLine(
                   'ail3',
                   [
-                    `ㄴ 우리 팀으로 왔으면 했는데 아쉽다`,
-                    `ㄴ 저 자리 우리도 필요하지 않았나`,
-                    `ㄴ 우리랑 만날 때만 좀 쉬어라`,
-                    `ㄴ 이건 몇 달 지나 봐야 안다`,
-                    `ㄴ 나는 우리 선수들로 충분하다. 진심임`,
-                    `ㄴ 등번호 몇 번 받는지가 더 궁금함`,
+                    !isOldBoy && `우리 팀으로 왔으면 했는데 아쉽다`,
+                    `저 자리 우리도 필요하지 않았나`,
+                    `우리랑 만날 때만 좀 쉬어라`,
+                    `이 이적이 잘한 건지는 몇 달 지나 봐야 안다`,
+                    `나는 우리 선수들로 충분하다. 진심임`,
+                    `등번호 몇 번 받는지가 더 궁금함`,
                   ],
                   `${genKey}-ail3-t`,
                 ),
             likes: 98 + (stableHash(`${genKey}-ail3`) % 75),
-            isReply: true,
           },
           {
             author: h4,
@@ -1313,7 +1864,7 @@ export function generateRoundNewsFeed(
                     `저쪽 팬들은 지금 신났겠네`,
                     `판 돈은 어디다 쓰는지 지켜본다`,
                     `유니폼 바꿔 주는 데 없나 ㅠㅠ`,
-                    `다음 이적시장엔 좀 데려와라`,
+                    (nextWinRound !== null || seasonNumber < 3) && `다음 이적시장엔 좀 데려와라`,
                   ],
                   `${genKey}-ail4u-t`,
                 )
@@ -1344,28 +1895,14 @@ export function generateRoundNewsFeed(
           playerOvr: unseenBigMove.ovr,
           feeM: unseenBigMove.feeM,
         };
-        const tpl = pickUnusedTemplate(
-          wasClubless
-            ? WORLD_FREE_AGENT_TEMPLATES
-            : fromUs
-              ? OWN_STAR_LEFT_TEMPLATES
-              : WORLD_BIG_TRANSFER_TEMPLATES,
-          recentPostTemplateIds,
-          `${genKey}-pwt`,
-          worldMoveCtx,
-        );
-        markPostTemplateUsed(tpl.id);
-        newPosts.push(
-          instantiateCommunityPost({
-            template: tpl,
-            ctx: worldMoveCtx,
-            id: `${genKey}-post-wmove`,
-            round,
-            competition,
-            topicKey: postTopic,
-            seed: `${genKey}-post-wmove`,
-          }),
-        );
+        pushTemplatePost({
+          pool: wasClubless ? WORLD_FREE_AGENT_TEMPLATES : fromUs ? OWN_STAR_LEFT_TEMPLATES : WORLD_BIG_TRANSFER_TEMPLATES,
+          ctx: worldMoveCtx,
+          pickSeed: `${genKey}-pwt`,
+          id: `${genKey}-post-wmove`,
+          topicKey: postTopic,
+          again: true,
+        });
       }
     }
   }
@@ -1434,7 +1971,7 @@ export function generateRoundNewsFeed(
             text: pickLine(
               'fal1',
               [
-                `제발 돈 아껴놔라!! ${targetExp.name} 라이벌 가면 진짜 억장 무너진다 ㅠㅠ`,
+                `${targetExp.name} 라이벌 가면 진짜 억장 무너진다. 재계약할 돈은 꼭 남겨 놔라 ㅠㅠ`,
                 `${targetExp.name} 재계약 기사 뜰 때까지 매일 들어온다`,
                 `단장님 ${targetExp.name} 책상에 계약서부터 올려놓으세요`,
                 `${targetExp.name} 없는 라커룸은 상상이 안 되는데`,
@@ -1463,20 +2000,19 @@ export function generateRoundNewsFeed(
           {
             author: h3,
             text: targetExp.awakening
-              ? `ㄴ 우리가 키운 애라 재계약금 30% 싸게 된다니 그나마 다행 ㅋㅋ`
+              ? `우리가 키운 애라 재계약금 30% 싸게 된다니 그나마 다행 ㅋㅋ`
               : pickLine(
                   'fal3',
                   [
-                    (expiringContractIds?.length ?? 0) >= 2 && `ㄴ 한 번에 여러 명 만료되면 누굴 먼저 잡냐 진짜`,
-                    `ㄴ 나이랑 연봉도 같이 봐야지. 무조건 잡는 게 답은 아님`,
-                    `ㄴ 정 떼는 연습 미리 해야 되나 ㅠㅠ`,
-                    `ㄴ 본인은 남고 싶어 할 거라고 믿는다`,
-                    `ㄴ 보내줄 거면 웃으면서 보내주자`,
+                    (expiringContractIds?.length ?? 0) >= 2 && `한 번에 여러 명 만료되면 누굴 먼저 잡냐 진짜`,
+                    `나이랑 연봉도 같이 봐야지. 무조건 잡는 게 답은 아님`,
+                    `정 떼는 연습 미리 해야 되나 ㅠㅠ`,
+                    `본인은 남고 싶어 할 거라고 믿는다`,
+                    `보내줄 거면 웃으면서 보내주자`,
                   ],
                   `${genKey}-fal3-t`,
                 ),
             likes: 118 + (stableHash(`${genKey}-fal3`) % 85),
-            isReply: true,
           },
           {
             author: h4,
@@ -1503,24 +2039,13 @@ export function generateRoundNewsFeed(
           player: targetExp.name,
           playerOvr: targetExp.ovr,
         };
-        const tpl = pickUnusedTemplate(
-          FA_CONTRACT_DRAMA_TEMPLATES,
-          recentPostTemplateIds,
-          `${genKey}-pfa`,
-          contractCtx,
-        );
-        markPostTemplateUsed(tpl.id);
-        newPosts.push(
-          instantiateCommunityPost({
-            template: tpl,
-            ctx: contractCtx,
-            id: `${genKey}-post-faexp`,
-            round,
-            competition,
-            topicKey: postTopic,
-            seed: `${genKey}-post-faexp`,
-          }),
-        );
+        pushTemplatePost({
+          pool: FA_CONTRACT_DRAMA_TEMPLATES,
+          ctx: contractCtx,
+          pickSeed: `${genKey}-pfa`,
+          id: `${genKey}-post-faexp`,
+          topicKey: postTopic,
+        });
       }
     }
   }
@@ -1531,18 +2056,64 @@ export function generateRoundNewsFeed(
       const club = clubsById.get(cid);
       if (!club || club.isUser) return [];
       return roster
-        .filter((p) => !p.isLegend && getPlayerAge(p) <= 22 && p.ovr >= 78)
+        .filter((p) => !p.isLegend && getPlayerAge(p) <= 22 && p.ovr >= 78 && !wasOurs(p.id))
         .map((p) => ({
+          clubId: cid,
           clubName: club.name,
           clubColor: club.primaryColor,
           strength: (club.att + club.mid + club.def) / 3,
           player: p,
-          st: allPlayerStats[p.id],
+          st: extractClubStintAsSeasonStats(allPlayerStats[p.id], cid) ?? undefined,
         }));
     })
     .sort((a, b) => (b.st?.avgRating ?? 0) - (a.st?.avgRating ?? 0) || b.player.ovr - a.player.ovr);
+  /** v13.1.0 tells a side story from its bank; the wording written with the item stays when nothing there fits */
+  const dressSide = <K extends SideStoryKind>(itemId: string, kind: K, ctx: SideStoryContext<K>): void => {
+    if (!story) return;
+    const item = newItems.find((it) => it.id === itemId);
+    const told = item ? tellSideStory(story.desk, kind, ctx, itemId) : null;
+    if (!item || !told) return;
+    item.headline = told.headline;
+    item.body = told.body;
+    if (told.comments.length > 0) item.comments = storyComments(told.comments, `${itemId}-side`);
+  };
+  const dressSidePost = <K extends SidePostKind>(postId: string, kind: K, ctx: SidePostContext<K>): void => {
+    if (!story) return;
+    const post = newPosts.find((it) => it.id === postId);
+    const told = post ? tellSidePost(story.desk, kind, ctx, postId) : null;
+    if (!post || !told) return;
+    post.title = told.title;
+    post.body = told.body;
+    post.comments = storyComments(told.comments, `${postId}-side`);
+  };
+  /** Players whose move is still fresh: with fewer than five matches for the club they are nobody's face yet */
+  const movedLately = new Set<string>([
+    ...recentAiTransfers.map((t) => t.playerId),
+    ...rivalBetrayalEvents.map((ev) => ev.playerId),
+    ...departedCorePlayers.map((d) => d.playerId),
+    ...recentUserTrades.map((t) => t.outPlayer.id),
+    ...recentMarketNewsCues.filter((c) => c.kind === 'hijack_stolen' || c.kind === 'big_cash_sale').map((c) => c.playerId),
+  ]);
+  const areAppsKnown = competition === 'league' && aiYoungStars.some((x) => x.st !== undefined);
+  const isAtHomeThere = (x: (typeof aiYoungStars)[number]): boolean => {
+    const apps = x.st?.appearances ?? 0;
+    return apps >= 5 || (!movedLately.has(x.player.id) && (!areAppsKnown || apps >= round / 2));
+  };
   // v12.91.0: one youngster every few rounds, and each of them once a season
-  const untoldYoungsters = aiYoungStars.filter((x) => !isStoryTold(`youth-${x.player.id}`));
+  const untoldYoungsters = aiYoungStars.filter((x) => !isStoryTold(`youth-${x.player.id}`) && isAtHomeThere(x));
+  /** A youngster bought these days, when his move was not in the news already */
+  const youngArrival = (): { star: (typeof aiYoungStars)[number]; move: AiOffseasonTransferLog } | undefined => {
+    if (competition !== 'league') return undefined;
+    for (const move of recentAiTransfers) {
+      const topic = getWorldTransferNewsKey(move);
+      if (move.feeM <= 0 || !isTransferNewsTimely(move, transferNewsNow) || allSeenNewsTopicKeys.has(topic)) continue;
+      if (publishedTransferNewsKeys.has(topic) || newlyPublishedTransferNewsKeys.includes(topic)) continue;
+      if (move.fromClubName === userClubName || recentMarketNewsCues.some((c) => c.playerId === move.playerId)) continue;
+      const star = aiYoungStars.find((x) => x.player.id === move.playerId && x.clubName === move.toClubName);
+      if (star && (star.st?.appearances ?? 0) === 0 && !isStoryTold(`youth-${star.player.id}`)) return { star, move };
+    }
+    return undefined;
+  };
   const untoldBestYoungsters = untoldYoungsters.filter((x) => getPlayerAge(x.player) <= 21 && x.player.ovr >= 80);
   const untoldYoungStars = untoldBestYoungsters.length > 0 ? untoldBestYoungsters : untoldYoungsters;
   const hasRecentYouthStory = existingItems.some(
@@ -1555,34 +2126,20 @@ export function generateRoundNewsFeed(
    * v12.91.0: the short second story of a quiet league round. The subject told longest ago goes first,
    * and none of them comes back within four rounds.
    */
-  const fillerMark = (kind: RoundFillerKind): string => `fill-${kind}-${seasonNumber}.`;
-  const lastFillerRound = (kind: RoundFillerKind): number => {
+  type FillerKind = RoundFillerKind | UclFillerKind;
+  const fillerMark = (kind: FillerKind): string => `fill-${kind}-${seasonNumber}.`;
+  const lastFillerRound = (kind: FillerKind, gap: number): number => {
     const key = lineOrder.find((k) => k.startsWith(fillerMark(kind)));
-    return key ? Number(key.slice(fillerMark(kind).length)) : -ROUND_FILLER_GAP;
+    return key ? Number(key.slice(fillerMark(kind).length)) : -gap;
   };
-  const pushRoundFiller = (): boolean => {
-    if (competition !== 'league' || round < 5 || standings.length < 6) return false;
-    const input: RoundFillerInput = {
-      round,
-      totalRounds,
-      standings,
-      userClubId: USER_CLUB_ID,
-      userClubName,
-      fixtures,
-      allPlayerStats,
-      prevUserRank: fixtures?.length
-        ? reconstructPreRoundStandings(standings, fixtures, round).findIndex((r) => r.teamId === USER_CLUB_ID) + 1
-        : undefined,
-    };
-    const over = round >= totalRounds;
-    const open = ROUND_FILLER_KINDS.filter((kind) => round - lastFillerRound(kind) >= ROUND_FILLER_GAP);
-    // the final table is the story of the last day
-    const order = [...open].sort(
-      (a, b) =>
-        Number(over && b === 'table') - Number(over && a === 'table') || lastFillerRound(a) - lastFillerRound(b),
-    );
-    for (const kind of order) {
-      const stories = buildRoundFillerStories(kind, input);
+  /** Tells the first of `kinds` that has something true to say */
+  const pushFiller = <K extends FillerKind>(
+    kinds: readonly K[],
+    build: (kind: K) => ReturnType<typeof buildRoundFillerStories>,
+    commentsOf: (kind: K, about: FillerSubject) => readonly [ReadonlyArray<string | false>, ReadonlyArray<string | false>],
+  ): boolean => {
+    for (const kind of kinds) {
+      const stories = build(kind);
       if (!stories.some(Boolean)) continue;
       const chosen = stories[
         Number(pickLine(`f-${kind}`, stories.map((s, i) => s !== null && `${i}`), `${genKey}-filler-${kind}`))
@@ -1592,7 +2149,7 @@ export function generateRoundNewsFeed(
       const old = lineOrder.findIndex((k) => k.startsWith(`fill-${kind}-`));
       if (old >= 0) lineOrder.splice(old, 1);
       lineOrder.push(`${mark}${round}`);
-      const [c1, c2] = ROUND_FILLER_COMMENTS[kind](over);
+      const [c1, c2] = commentsOf(kind, chosen);
       const [h1, h2] = pickDistinctHandles(`${genKey}-filler`, 2);
       newItems.push({
         id: `${genKey}-filler-${kind}`,
@@ -1623,15 +2180,130 @@ export function generateRoundNewsFeed(
     }
     return false;
   };
+  const reportText = (): string => newItems.filter(isOurReport).map((it) => it.body).join(' ');
+  const pushRoundFiller = (): boolean => {
+    if (competition !== 'league' || round < 5 || standings.length < 6) return false;
+    const input: RoundFillerInput = {
+      round,
+      totalRounds,
+      standings,
+      userClubId: USER_CLUB_ID,
+      userClubName,
+      fixtures,
+      allPlayerStats,
+      isAt,
+      prevUserRank: fixtures?.length
+        ? reconstructPreRoundStandings(standings, fixtures, round).findIndex((r) => r.teamId === USER_CLUB_ID) + 1
+        : undefined,
+      reportText: reportText(),
+    };
+    const over = round >= totalRounds;
+    const last = (kind: RoundFillerKind): number => lastFillerRound(kind, ROUND_FILLER_GAP);
+    const isNextTold = titleRace?.kinds.includes('six_preview') === true || newItems.some((it) => it.id === `${genKey}-story-prev`);
+    // the final table is the story of the last day: the rounds just before it leave the table alone
+    const isTableKept = !over && totalRounds - round < ROUND_FILLER_GAP;
+    const open = ROUND_FILLER_KINDS.filter(
+      (kind) => round - last(kind) >= ROUND_FILLER_GAP && !(kind === 'next' && isNextTold) && !(kind === 'table' && isTableKept),
+    );
+    const order = [...open].sort(
+      (a, b) => Number(over && b === 'table') - Number(over && a === 'table') || last(a) - last(b),
+    );
+    return pushFiller(order, (kind) => buildRoundFillerStories(kind, input), (kind, about) => ROUND_FILLER_COMMENTS[kind](over, about));
+  };
+  /** v13.1.0 the same for a European matchday, also for the two we sit out as one of the first eight */
+  const pushUclFiller = (): boolean => {
+    if (competition !== 'ucl' || !ucl) return false;
+    const input = { step: round, ucl, userClubId: USER_CLUB_ID, userClubName, uclPlayerStats: allPlayerStats, isAt, hasMet: story?.hasMet, reportText: reportText() };
+    const last = (kind: UclFillerKind): number => lastFillerRound(kind, UCL_FILLER_GAP);
+    const order = UCL_FILLER_KINDS.filter((kind) => round - last(kind) >= UCL_FILLER_GAP).sort((a, b) => last(a) - last(b));
+    const bye = isUclByeRound(ucl, round);
+    return pushFiller(
+      order,
+      (kind) => buildUclFillerStories(kind, input),
+      (kind, about) => UCL_FILLER_COMMENTS[kind](round >= 18, round > 8, bye, about),
+    );
+  };
   const pushYouthStory = (): void => {
+    const arrival = youngArrival();
+    if (arrival) {
+      const { star, move } = arrival;
+      const { player: p, clubName } = star;
+      const next = fixtures?.find((f) => f.round === round + 1 && !f.played && (f.homeTeamId === star.clubId || f.awayTeamId === star.clubId));
+      const nextOpp = next && clubsById.get(next.homeTeamId === star.clubId ? next.awayTeamId : next.homeTeamId)?.name;
+      const [a1, a2] = pickDistinctHandles(`${genKey}-aiyouth`, 2);
+      newItems.push({
+        id: `${genKey}-aiyouth`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: outlet,
+        priority: 60,
+        topicKey: `youth-${p.id}`,
+        headline: `${josa(clubName, '이/가')} 산 건 ${getPlayerAge(p)}살 ${POSITION_WORD[p.position]}다`,
+        body: `${josa(p.name, '은/는')} ${getPlayerAge(p)}세, OVR ${p.ovr}입니다. ${josa(clubName, '이/가')} ${isClublessLabel(move.fromClubName) ? '' : `${move.fromClubName}에 `}이적료 €${move.feeM}M을 내고 데려왔습니다.${nextOpp ? ` 새 팀의 다음 경기는 ${nextOpp}전입니다.` : ''}`,
+        spoilerTag: `${clubName} · ${getPlayerAge(p)}세`,
+        visualMeta: {
+          kind: 'transfer_here_we_go',
+          leftLabel: isClublessLabel(move.fromClubName) ? 'FA' : move.fromClubName,
+          rightLabel: clubName,
+          leftColor: clubColorOf(move.fromClubName),
+          rightColor: star.clubColor || NEUTRAL_CLUB_COLOR,
+          playerName: p.name,
+          playerSeed: p.id,
+          playerOvr: p.ovr,
+          playerAge: getPlayerAge(p),
+          playerPosition: p.position,
+          badgeText: `${getPlayerAge(p)}세 · €${move.feeM}M`,
+        },
+        comments: [
+          {
+            author: a1,
+            text: pickLine(
+              'ya1',
+              [
+                `${clubName} 스카우트는 잠도 안 자고 다니나 보다`,
+                `저 나이에 €${move.feeM}M이면 첫날 식당에서 어디 앉을지부터 떨리겠다`,
+                `등번호 몇 번 받는지 보고 기대치 정한다`,
+              ],
+              `${genKey}-ya1-t`,
+            ),
+            likes: 138 + (stableHash(`${genKey}-ya1`) % 110),
+          },
+          {
+            author: a2,
+            text: pickLine(
+              'ya2',
+              [
+                `이름 외워 뒀다. 몇 년 뒤에 처음부터 알아봤다고 할 거다`,
+                `적응하는 데 얼마나 걸릴지가 관건이지`,
+                `${clubName} 팬인데 유니폼부터 주문했다. 말리지 마라`,
+              ],
+              `${genKey}-ya2-t`,
+            ),
+            likes: 91 + (stableHash(`${genKey}-ya2`) % 75),
+          },
+        ],
+      });
+      return;
+    }
     if (untoldYoungStars.length === 0) return;
     const star = pick(untoldYoungStars.slice(0, 8), `${genKey}-aiyouth`);
     const age = getPlayerAge(star.player);
     const name = star.player.name;
     const st = star.st;
+    // he changed clubs in mid-season: the figures begin with the new shirt
+    const hasMoved = st !== undefined && getPlayerAllStintsTotal(allPlayerStats[star.player.id]).appearances > st.appearances;
+    const span = `${hasMoved ? '이적 뒤' : '이번'}${competition === 'ucl' ? ' 챔피언스리그' : hasMoved ? '' : ' 시즌'}`;
     const isAtBigClub = star.strength >= 82.5;
     // v12.91.0: OVR 85 and over is a name everybody knows, whatever his age
     const isStar = star.player.ovr >= 85;
+    // nobody plans how to stop a centre-back or a goalkeeper: the other side has to get past them
+    const howTheyPrepare =
+      star.player.position === 'GK'
+        ? '슛 연습부터 늘립니다'
+        : star.player.position === 'DF'
+          ? '이 선수를 피해 갈 길부터 찾습니다'
+          : '이 선수를 막을 방법부터 정합니다';
     const [h1, h2] = pickDistinctHandles(`${genKey}-aiyouth`, 2);
     newItems.push({
       id: `${genKey}-aiyouth`,
@@ -1662,17 +2334,17 @@ export function generateRoundNewsFeed(
         [
           !isAtBigClub && !isStar && `${star.clubName}의 ${name}(OVR ${star.player.ovr}). 요즘 빅클럽 스카우트들의 수첩에 자주 적히는 이름입니다.`,
           Boolean(st && st.appearances >= 3 && st.goals + st.assists >= 2) &&
-            `${age}세 ${josa(name, '이/가')} 이번 시즌 ${st?.appearances}경기에서 ${josa(goalAssistText(st?.goals ?? 0, st?.assists ?? 0), '을/를')} 올렸습니다. ${star.clubName} 벤치는 이 선수를 빼고 명단을 쓰는 날이 줄었습니다.`,
+            `${age}세 ${josa(name, '이/가')} ${span} ${st?.appearances}경기에서 ${josa(goalAssistText(st?.goals ?? 0, st?.assists ?? 0), '을/를')} 올렸습니다. ${star.clubName} 벤치는 이 선수를 빼고 명단을 쓰는 날이 줄었습니다.`,
           Boolean(st && st.appearances >= 3) &&
-            `${name}(OVR ${star.player.ovr})의 시즌 평균 평점은 ${st?.avgRating.toFixed(2)}. ${star.clubName} 명단에 꾸준히 이름을 올리는 ${age}살입니다.`,
+            `${name}(OVR ${star.player.ovr})의 ${span} 평균 평점은 ${st?.avgRating.toFixed(2)}. ${star.clubName} 명단에 꾸준히 이름을 올리는 ${age}살입니다.`,
           isAtBigClub && !isStar && `주전 경쟁이 심한 ${star.clubName}에서 ${age}세 ${josa(name, '이/가')} 자기 자리를 만들고 있습니다. 구단도 서두르지 않고 지켜보는 분위기입니다.`,
-          !isStar && `${star.clubName} 코치진은 ${name}에게 훈련이 끝난 뒤에도 공을 더 찰 시간을 줍니다. ${age}세에 OVR ${star.player.ovr}. 다음 시즌이 더 궁금한 선수입니다.`,
+          !isStar && `${star.clubName} 코치진은 ${name}에게 훈련이 끝난 뒤에도 공을 더 찰 시간을 줍니다. ${age}세에 OVR ${star.player.ovr}. ${seasonNumber < 3 ? '다음 시즌이 더 궁금한 선수입니다' : '이 나이에 벌써 믿고 내보내는 선수입니다'}.`,
           !isAtBigClub && !isStar && `${age}세 ${josa(name, '을/를')} 보러 다른 구단 사람들이 ${star.clubName} 경기장을 찾습니다. OVR ${star.player.ovr}, 아직 더 자랄 나이입니다.`,
-          isStar && `${josa(name, '은/는')} ${age}세에 이미 OVR ${star.player.ovr}입니다. ${josa(star.clubName, '과/와')} 만나는 팀은 이 선수를 막을 방법부터 정합니다.`,
+          isStar && `${josa(name, '은/는')} ${age}세에 이미 OVR ${star.player.ovr}입니다. ${josa(star.clubName, '과/와')} 만나는 팀은 ${howTheyPrepare}.`,
           isStar && `${star.clubName}의 ${josa(name, '은/는')} 이제 유망주라는 말로 다 설명되지 않습니다. ${age}세, OVR ${star.player.ovr}. 앞으로 뛸 시즌이 더 많이 남았습니다.`,
           `${star.clubName}의 ${POSITION_WORD[star.player.position]} ${josa(name, '은/는')} ${age}세입니다. OVR은 ${star.player.ovr}, 같은 나이 선수 가운데 높은 편입니다.`,
           Boolean(st && st.appearances >= 3 && st.appearances >= round * 0.6) &&
-            `${josa(name, '이/가')} 이번 시즌 ${star.clubName} 유니폼을 입고 ${st?.appearances}경기에 나왔습니다. ${age}세 ${josa(POSITION_WORD[star.player.position], '이/가')} 벤치에 앉는 날이 많지 않습니다.`,
+            `${josa(name, '이/가')} ${span} ${star.clubName} 유니폼을 입고 ${st?.appearances}경기에 나왔습니다. ${age}세 ${josa(POSITION_WORD[star.player.position], '이/가')} 벤치에 앉는 날이 많지 않습니다.`,
         ],
         `${genKey}-aiyouth-b`,
       ),
@@ -1726,6 +2398,23 @@ export function generateRoundNewsFeed(
           likes: 94 + (stableHash(`${genKey}-yl2`) % 75),
         },
       ],
+    });
+    const next = fixtures?.find((f) => f.round === round + 1 && !f.played && (f.homeTeamId === star.clubId || f.awayTeamId === star.clubId));
+    const nextOpp = next && clubsById.get(next.homeTeamId === star.clubId ? next.awayTeamId : next.homeTeamId)?.name;
+    dressSide(`${genKey}-aiyouth`, 'yt', {
+      ...(nextOpp && competition === 'league' ? { next: nextOpp } : {}),
+      player: name,
+      club: star.clubName,
+      age,
+      ovr: star.player.ovr,
+      position: star.player.position,
+      comp: competition === 'ucl' ? 'ucl' : 'league',
+      round,
+      bigClub: isAtBigClub,
+      ...(st
+        ? { apps: st.appearances, goals: st.goals, assists: st.assists, rating: st.avgRating.toFixed(2) }
+        : {}),
+      ...(hasMoved ? { moved: true as const } : {}),
     });
   };
 
@@ -1806,14 +2495,13 @@ export function generateRoundNewsFeed(
           text: pickLine(
             'nfs3',
             [
-              `ㄴ 다른 빅클럽도 똑같은 생각 할걸 ㅋㅋ 돈 넉넉히 들고 가라`,
-              `ㄴ 이런 기사 뜨면 값부터 오르더라`,
-              `ㄴ 먼저 전화하는 쪽이 이긴다`,
+              `빅클럽들도 다 ${target.ace.name} 보고 있을걸 ㅋㅋ 돈 넉넉히 들고 가라`,
+              `이런 기사 뜨면 값부터 오르더라`,
+              `먼저 전화하는 쪽이 이긴다`,
             ],
             `${genKey}-nfs3`,
           ),
           likes: 112 + (stableHash(`${genKey}-nfsl3`) % 85),
-          isReply: true,
         },
         {
           author: h4,
@@ -1846,6 +2534,7 @@ export function generateRoundNewsFeed(
       competition === 'league' &&
       round >= 10 &&
       ourTopScorer &&
+      ourTopScorerLeads &&
       ourTopScorer.st!.goals >= 7 &&
       round % 3 === 0 &&
       !recentNewsTopicKeys.has(`gold-${ourTopScorer.p.id}`)
@@ -1927,11 +2616,26 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      dressSide(`${genKey}-golden-race`, 'gd', {
+        player: ourTopScorer.p.name,
+        club: userClubName,
+        goals: ourTopScorer.st!.goals,
+        assists: ourTopScorer.st!.assists,
+        apps: ourTopScorer.st!.appearances,
+        rating: ourTopScorer.st!.avgRating.toFixed(2),
+        round,
+        remaining: remainingRounds,
+        teamGoals: standings.find((r) => r.teamId === USER_CLUB_ID)?.goalsFor,
+      });
     } else if (competition === 'league' && round >= 16 && retiringStars.length > 0 && round % 4 === 0) {
       // v12.91.0: a farewell is announced once; the next slot belongs to another veteran
       const untoldVets = retiringStars.filter((x) => !isStoryTold(`retire-${x.player.id}`));
       const vet = pick(untoldVets.length > 0 ? untoldVets : retiringStars, `${genKey}-ret`);
       const topicKey = `retire-${vet.player.id}`;
+      const vetName = vet.player.name;
+      const vetAge = getPlayerAge(vet.player);
+      // only a man whose last season is settled says goodbye: from 37 on the others may still go on after the summer
+      const isSettled = vet.player.isRetiringThisSeason === true;
       if (untoldVets.length > 0) {
         const [h1, h2] = pickDistinctHandles(`${genKey}-ret`, 2);
         newItems.push({
@@ -1942,25 +2646,45 @@ export function generateRoundNewsFeed(
           sourceLabel: outlet,
           priority: 64,
           topicKey,
-          headline: pickLine(
-            'reth',
-            [
-              `${vet.clubName} ${vet.player.name}(${getPlayerAge(vet.player)}세), 이번 시즌 끝으로 은퇴`,
-              `${getPlayerAge(vet.player)}세 ${vet.player.name}, 마지막 시즌을 뛰고 있다`,
-              `${vet.player.name} "올해까지만"… ${vet.clubName}에서 은퇴한다`,
-            ],
-            `${genKey}-reth`,
-          ),
-          body: pickLine(
-            'retb',
-            [
-              `${josa(vet.player.name, '이/가')} 시즌이 끝나면 축구화를 벗겠다고 밝혔습니다. 은퇴를 앞둔 선수라 이적시장에는 나오지 않습니다.`,
-              `${vet.clubName}의 ${josa(vet.player.name, '이/가')} 이번 시즌을 끝으로 그라운드를 떠납니다. 남은 경기는 ${vet.clubName} 유니폼을 입고 뛰며, 이적은 하지 않습니다.`,
-              `은퇴 시점을 묻자 ${josa(vet.player.name, '은/는')} 시즌 마지막 날을 말했습니다. ${josa(vet.clubName, '은/는')} 그날까지 함께하기로 했고, 이적 협상은 받지 않습니다.`,
-            ],
-            `${genKey}-retb`,
-          ),
-          spoilerTag: '은퇴 예정 · 이적 불가',
+          headline: isSettled
+            ? pickLine(
+                'reth',
+                [
+                  `${vet.clubName} ${vet.player.name}(${getPlayerAge(vet.player)}세), 이번 시즌 끝으로 은퇴`,
+                  `${getPlayerAge(vet.player)}세 ${vet.player.name}, 마지막 시즌을 뛰고 있다`,
+                  `${vet.player.name} "올해까지만"… ${vet.clubName}에서 은퇴한다`,
+                ],
+                `${genKey}-reth`,
+              )
+            : pickLine(
+                'veth',
+                [
+                  `${vetAge}세 ${vetName}, 올해가 마지막일까`,
+                  `${vet.clubName} ${vetName}(${vetAge}세), 은퇴 여부는 아직`,
+                  `${vetAge}세에도 현역, ${vet.clubName} ${vetName}`,
+                ],
+                `${genKey}-reth`,
+              ),
+          body: isSettled
+            ? pickLine(
+                'retb',
+                [
+                  `${josa(vet.player.name, '이/가')} 시즌이 끝나면 축구화를 벗겠다고 밝혔습니다. 은퇴를 앞둔 선수라 이적시장에는 나오지 않습니다.`,
+                  `${vet.clubName}의 ${josa(vet.player.name, '이/가')} 이번 시즌을 끝으로 그라운드를 떠납니다. 남은 경기는 ${vet.clubName} 유니폼을 입고 뛰며, 이적은 하지 않습니다.`,
+                  `은퇴 시점을 묻자 ${josa(vet.player.name, '은/는')} 시즌 마지막 날을 말했습니다. ${josa(vet.clubName, '은/는')} 그날까지 함께하기로 했고, 이적 협상은 받지 않습니다.`,
+                ],
+                `${genKey}-retb`,
+              )
+            : pickLine(
+                'vetb',
+                [
+                  `${vet.clubName}의 ${josa(vetName, '이/가')} 이번 시즌 뒤의 계획을 아직 정하지 않았습니다. 이적시장에는 나오지 않습니다.`,
+                  `${josa(vetName, '이/가')} 유니폼을 더 입을지는 시즌이 끝나야 알 수 있습니다. ${vetAge}세 ${josa(POSITION_WORD[vet.player.position], '은/는')} 이적시장에도 나오지 않습니다.`,
+                  `은퇴 이야기가 나올 나이지만 정해진 것은 없습니다. ${josa(vet.clubName, '은/는')} ${josa(vetName, '을/를')} 이적시장에 내놓지 않습니다.`,
+                ],
+                `${genKey}-retb`,
+              ),
+          spoilerTag: isSettled ? '은퇴 예정 · 이적 불가' : '거취 미정 · 이적 불가',
           visualMeta: {
             kind: 'veteran_farewell',
             leftLabel: vet.clubName,
@@ -1970,39 +2694,59 @@ export function generateRoundNewsFeed(
             playerOvr: vet.player.ovr,
             playerAge: getPlayerAge(vet.player),
             playerPosition: vet.player.position,
-            badgeText: `${getPlayerAge(vet.player)}세 · 은퇴 예고`,
+            badgeText: `${vetAge}세 · ${isSettled ? '은퇴 예고' : '거취 미정'}`,
           },
           comments: [
             {
               author: h1,
-              text: pickLine(
-                'ret1',
-                [
-                  `${vet.player.name}도 이제 가는구나… 나도 나이 먹었다는 뜻이네 ㅠㅠ`,
-                  `학생 때 보던 선수들이 하나씩 떠나네`,
-                  `${vet.player.name} 마지막 경기는 꼭 챙겨 본다`,
-                ],
-                `${genKey}-ret1`,
-              ),
+              text: isSettled
+                ? pickLine(
+                    'ret1',
+                    [
+                      `${vet.player.name}도 이제 가는구나… 나도 나이 먹었다는 뜻이네 ㅠㅠ`,
+                      `학생 때 보던 선수들이 하나씩 떠나네`,
+                      `${vet.player.name} 마지막 경기는 꼭 챙겨 본다`,
+                    ],
+                    `${genKey}-ret1`,
+                  )
+                : pickLine(
+                    'vet1',
+                    [
+                      `나랑 동갑인데 나는 계단도 쉬었다 올라간다`,
+                      `아직 발표 난 거 없으니까 미리 울지 말자`,
+                      `${vetName} 이름 뜰 때마다 은퇴 기사인 줄 알고 심장 내려앉는다`,
+                    ],
+                    `${genKey}-ret1`,
+                  ),
               likes: 165 + (stableHash(`${genKey}-retl1`) % 110),
             },
             {
               author: h2,
-              text: pickLine(
-                'ret2',
-                [
-                  `은퇴 시즌이라 이적도 안 한대. 끝까지 다치지 말고 잘 뛰길`,
-                  `다른 팀 선수인데도 괜히 찡하다`,
-                  `코치로 어디 가려나. 벌써 궁금함`,
-                ],
-                `${genKey}-ret2`,
-              ),
+              text: isSettled
+                ? pickLine(
+                    'ret2',
+                    [
+                      `은퇴 시즌이라 이적도 안 한대. 끝까지 다치지 말고 잘 뛰길`,
+                      !wasOurs(vet.player.id) && `다른 팀 선수인데도 괜히 찡하다`,
+                      `코치로 어디 가려나. 벌써 궁금함`,
+                    ],
+                    `${genKey}-ret2`,
+                  )
+                : pickLine(
+                    'vet2',
+                    [
+                      `그만두는 건 본인이 정할 일이지. 박수만 준비해 둔다`,
+                      `학생 때부터 본 선수라 뛰고 있는 것만 봐도 좋다`,
+                      !wasOurs(vet.player.id) && `다른 팀이지만 이 선수는 오래 보고 싶다`,
+                    ],
+                    `${genKey}-ret2`,
+                  ),
               likes: 82 + (stableHash(`${genKey}-retl2`) % 75),
             },
           ],
         });
       }
-    } else if (!hasRecentYouthStory) {
+    } else if (!hasRecentYouthStory && !isLastLeagueRound) {
       pushYouthStory();
     }
   }
@@ -2061,7 +2805,7 @@ export function generateRoundNewsFeed(
         },
         {
           author: h2,
-          text: `우리 팀이었으면 벤치에만 앉혀 두다 팔았을 텐데 부럽다 진심;;`,
+          text: `${baseCtx.otherClub} 팬인데 우리였으면 벤치에만 앉혀 두다 팔았을 듯. 부럽다 진심;;`,
           likes: 204 + (stableHash(`${genKey}-mgl2`) % 140),
         },
         {
@@ -2163,12 +2907,13 @@ export function generateRoundNewsFeed(
   if (
     (exposure.tier === 'danger' || exposure.tier === 'warning') &&
     remainingRounds > 0 &&
-    !recentNewsTopicKeys.has(tacticsExpTopicKey)
+    !recentNewsTopicKeys.has(tacticsExpTopicKey) &&
+    postTellCount(`exposure-${exposure.tier}`) < EXPOSURE_COLUMNS_PER_SEASON[exposure.tier]
   ) {
     const [h1, h2, h3] = pickDistinctHandles(`${genKey}-tac`, 3);
     const streakN = exposure.consecutiveExactStreak;
     // v12.91.0: a run of the same setup and a setup merely used often lately are two different stories
-    const onStreak = streakN >= 2;
+    const onStreak = streakN >= 4;
     const dangerHeadlines = [
       `"이제 다 읽힌다"… 상대 감독들, ${userClubName}의 ${formationText}·${tacName} 대비 끝냈다`,
       onStreak && `${streakN}경기째 같은 ${formationText}… 상대 분석팀은 ${userClubName} 영상만 돌려 본다`,
@@ -2246,17 +2991,25 @@ export function generateRoundNewsFeed(
           text: pickLine(
             'tc3',
             [
-              `ㄴ 몇 경기만 다르게 나가도 덜 읽힐 텐데 감독 고집이 너무 셈 ㄹㅇ`,
-              `ㄴ 바꿨다가 지면 또 왜 바꿨냐고 할 거잖아 ㅋㅋ`,
-              `ㄴ 포메이션만 살짝 틀어도 상대는 다시 준비해야 됨`,
-              `ㄴ 이런 글 감독이 좀 봤으면 좋겠다`,
+              `몇 경기만 다르게 나가도 덜 읽힐 텐데 감독 고집이 너무 셈 ㄹㅇ`,
+              `바꿨다가 지면 또 왜 바꿨냐고 할 거잖아 ㅋㅋ`,
+              `포메이션만 살짝 틀어도 상대는 다시 준비해야 됨`,
+              `이런 글 감독이 좀 봤으면 좋겠다`,
             ],
             `${genKey}-tl3-t`,
           ),
           likes: 76 + (stableHash(`${genKey}-tl3`) % 60),
-          isReply: true,
         },
       ],
+    });
+    dressSide(`${genKey}-tactics-exp`, exposure.tier === 'danger' ? 'td' : 'tw', {
+      club: userClubName,
+      formation: formationText,
+      tactic: tacName,
+      streak: streakN,
+      // both kinds of column are about the same habit
+      nth: postTellCount('exposure-warning') + postTellCount('exposure-danger') + 1,
+      ...(story?.match?.nextUp ? { next: story.match.nextUp.opp } : {}),
     });
   }
 
@@ -2328,6 +3081,7 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: finOppColor,
           scoreText: `${gf} - ${ga}`,
+          venue: 'neutral',
           ...heroMeta(finHero),
           badgeText: `${wonFinal ? 'UCL 우승' : 'UCL 준우승'}${finPens ? ` · 승부차기 ${finPens}` : ''}`,
           isWin: wonFinal,
@@ -2609,6 +3363,7 @@ export function generateRoundNewsFeed(
             leftColor: userClubPrimaryColor,
             rightColor: tieOppColor,
             scoreText: legScore,
+            venue: resolveMatchVenue(legRes, USER_CLUB_ID),
             ...heroMeta(legHero),
             badgeText: `${stageKo} · ${isLeg2 ? (koPens ? `승부차기 ${koPens}` : tieText) : '1차전'}`,
             isWin: advanced || (!isLeg2 && wonLeg),
@@ -2699,28 +3454,27 @@ export function generateRoundNewsFeed(
                 `k3-${advanced && stageKey === 'sf' ? 'fin' : eliminated ? 'out' : 'on'}`,
                 advanced && stageKey === 'sf'
                   ? [
-                      `ㄴ 이제 빅이어까지 딱 한 경기 남았다!!`,
-                      `ㄴ 결승 날짜 달력에 크게 적어 놨다`,
-                      `ㄴ 결승이라니 아직 안 믿긴다`,
+                      `이제 빅이어까지 딱 한 경기 남았다!!`,
+                      `결승 날짜 달력에 크게 적어 놨다`,
+                      `결승이라니 아직 안 믿긴다`,
                     ]
                   : eliminated
                     ? [
-                        `ㄴ 선수들도 제일 분할 거다. 박수 쳐주자`,
-                        `ㄴ 끝나고 팬들한테 인사하러 오더라. 고생했다`,
-                        `ㄴ 오늘은 욕하지 말자`,
+                        `제일 분한 건 선수들이다. 박수 쳐주자`,
+                        `끝나고 팬들한테 인사하러 오더라. 고생했다`,
+                        `오늘은 욕하지 말자`,
                       ]
                     : [
-                        `ㄴ 다음 경기까지 푹 쉬게 해줘라. 다들 지쳤더라`,
-                        `ㄴ 회복이 먼저다. 훈련은 가볍게 하자`,
-                        `ㄴ 오늘 밤은 다들 잠 못 자겠네`,
-                        `ㄴ 다음 경기 표 구하는 게 더 어렵다`,
-                        `ㄴ 소리 질렀더니 목이 안 나온다`,
-                        `ㄴ 이 대회는 매 경기가 마지막 같다`,
+                        `다음 경기까지 푹 쉬게 해줘라. 다들 지쳤더라`,
+                        `회복이 먼저다. 훈련은 가볍게 하자`,
+                        `오늘 밤은 다들 잠 못 자겠네`,
+                        `다음 경기 표 구하는 게 더 어렵다`,
+                        `소리 질렀더니 목이 안 나온다`,
+                        `이 대회는 매 경기가 마지막 같다`,
                       ],
                 `${genKey}-ukl3-t`,
               ),
               likes: 128 + (stableHash(`${genKey}-ukl3`) % 85),
-              isReply: true,
             },
             {
               author: h4,
@@ -2844,17 +3598,16 @@ export function generateRoundNewsFeed(
               text: pickLine(
                 'kr',
                 [
-                  `ㄴ 챔스는 보기만 해도 피곤하다 ㅋㅋ`,
-                  `ㄴ 나는 아직도 손이 떨린다`,
-                  `ㄴ 내일 출근인데 잠은 다 잤다`,
-                  `ㄴ 해설도 목 쉬었더라`,
-                  `ㄴ 밥 먹는 것도 까먹고 봤다`,
-                  `ㄴ 이래서 챔스를 못 끊는다`,
+                  `챔스는 보기만 해도 피곤하다 ㅋㅋ`,
+                  `아직도 손이 떨린다`,
+                  `내일 출근인데 잠은 다 잤다`,
+                  `해설도 막판엔 목이 쉬었더라`,
+                  `밥 먹는 것도 까먹고 봤다`,
+                  `이래서 챔스를 못 끊는다`,
                 ],
                 `${genKey}-ukpc2`,
               ),
               likes: 112,
-              isReply: true,
             },
           ],
           topicKey: `post-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}-s${seasonNumber}`,
@@ -2868,15 +3621,19 @@ export function generateRoundNewsFeed(
 
   // v12.91.0: in Europe the step number runs on after our last match; the same match is reported once
   const reportRound = competition === 'ucl' ? Math.min(8, lastUserMatch?.round ?? round) : round;
+  const uclReportKey = `ucl-report-r${reportRound}`;
   const alreadyReportedUclMatch =
     competition === 'ucl' &&
     round > 8 &&
-    existingPosts.some((p) => p.competition === 'ucl' && p.topicKey === `match-react-r${reportRound}`);
+    (toldStoryKeys.has(storyKeyOf(uclReportKey)) ||
+      // a feed written before v13.1.0 knows it only by the post of that match
+      existingPosts.some((p) => p.competition === 'ucl' && p.topicKey === `match-react-r${reportRound}`));
   const reportsLastMatch = Boolean(lastUserMatch) && !handledByUclSpecial && !alreadyReportedUclMatch;
   /** We sat this European round out (a bye, or already knocked out): the board has nothing new about us */
   const satOutUclRound =
     competition === 'ucl' && !reportsLastMatch && (uclMatchAlreadyTold || !handledByUclSpecial);
 
+  const linesBeforeReport = [...lineOrder];
   if (lastUserMatch && reportsLastMatch) {
     const oppClubObj = clubsById.get(oppId);
     const oppClubColor = oppClubObj?.primaryColor ?? '#64748b';
@@ -2885,7 +3642,7 @@ export function generateRoundNewsFeed(
       : 78;
     const isStrongOpp = isUclComp
       ? oppStrength >= 83.5 || oppRank <= 8
-      : oppRank <= 6 || oppStrength >= 82.5;
+      : oppRank <= 6 || (oppStrength >= 82.5 && (oppRank <= 8 || round < 8));
     const rankContextLabel = isUclComp
       ? `UCL 리그 페이즈 ${userRank}위`
       : `리그 ${userRank}위`;
@@ -2931,6 +3688,7 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: oppClubColor,
           scoreText,
+          venue,
           playerName: heroName,
           playerSeed: heroObj?.id ?? heroName,
           playerOvr: heroObj?.ovr,
@@ -2966,20 +3724,19 @@ export function generateRoundNewsFeed(
             text: pickLine(
               'cm3',
               [
-                `ㄴ ${oppName} 팬들 지금 TV 끄고 이불 뒤집어썼을 듯 ㅋㅋㅋ`,
-                `ㄴ 상대 입장이면 저게 제일 아프지`,
-                `ㄴ 조금만 더 버티면 됐는데 그걸 못 버티게 만들었네`,
+                `${oppName} 팬들 지금 TV 끄고 이불 뒤집어썼을 듯 ㅋㅋㅋ`,
+                `상대 입장에서는 이렇게 지는 게 제일 아프지`,
+                `저쪽은 조금만 더 버티면 됐는데 그걸 못 버티게 만들었네`,
               ],
               `${genKey}-cml3-t`,
             ),
             likes: 138 + (stableHash(`${genKey}-cml3`) % 95),
-            isReply: true,
           },
           {
             author: h4,
             text: pickLine(
               'cm4',
-              [`끝까지 밀어붙인 게 통했네 ㄹㅇ`, `이래서 90분 다 보는 거다`, `먼저 나간 사람들 지금 주차장에서 울고 있을 듯`],
+              [`끝까지 밀어붙인 게 통했네 ㄹㅇ`, `이래서 90분 다 보는 거다`, venue === 'home' && `먼저 나간 사람들 지금 주차장에서 울고 있을 듯`],
               `${genKey}-cml4-t`,
             ),
             likes: 96 + (stableHash(`${genKey}-cml4`) % 70),
@@ -3021,17 +3778,20 @@ export function generateRoundNewsFeed(
               `어려운 상대였지만 결과는 ${scoreText}, ${userClubName} 승점 3점`,
             ];
       const winHeadlineSlot = `wh${isRout ? 'r' : 's'}${isUclComp ? 'u' : 'l'}`;
+      const heroGoals = heroLast?.goals ?? 0;
       const bigWinVisualKind =
         // the picture is of the best player: a goalkeeper is shown making a save, never scoring
         momPlayerObj?.position === 'GK'
           ? 'gk_heroics'
-          : uGoals >= 4 || (uGoals >= 3 && momPlayerObj?.position === 'FW')
+          : heroGoals > 0 && (uGoals >= 4 || (uGoals >= 3 && momPlayerObj?.position === 'FW'))
             ? 'hattrick_blitz'
             : isUclComp
               ? 'ucl_knockout_night'
               : isStrongOpp
                 ? 'derby_clash'
-                : 'hattrick_blitz';
+                : heroGoals > 0
+                  ? 'hattrick_blitz'
+                  : 'tactical_bigmatch';
       newItems.push({
         id: `${genKey}-our-bigwin`,
         round,
@@ -3062,10 +3822,12 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: oppClubColor,
           scoreText,
+          venue,
           playerName: heroNameNow,
           playerSeed: momPlayerObj?.id ?? heroNameNow,
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
+          ...(bigWinVisualKind === 'hattrick_blitz' ? { goalCount: heroGoals } : {}),
           badgeText: isRout ? (isUclComp ? 'UCL 대승' : '대승') : isUclComp ? 'UCL 강호전 승리' : '강호전 승리',
           isWin: true,
         },
@@ -3119,27 +3881,27 @@ export function generateRoundNewsFeed(
               ? pickLine(
                   'w3u',
                   [
-                    `ㄴ ${oppName} 이겼으면 이제 어디랑 붙어도 해볼 만하지 ㄷㄷ`,
-                    `ㄴ 챔스에서 이기면 잠이 안 온다`,
-                    `ㄴ 유럽 애들 이제 우리 이름 외웠겠지`,
-                    `ㄴ 챔스 노래 벨소리로 바꿨다`,
-                    `ㄴ 경기장 갔던 형들 후기 기다린다`,
+                    `${oppName} 이겼으면 이제 어디랑 붙어도 해볼 만하지 ㄷㄷ`,
+                    `챔스에서 이기면 잠이 안 온다`,
+                    `토너먼트에서 우리 만나고 싶은 팀은 없을걸 ㅋㅋ`,
+                    `챔스 노래 벨소리로 바꿨다`,
+                    `경기장 갔던 형들 후기 기다린다`,
                   ],
                   `${genKey}-wl3-t`,
                 )
               : isChampionRound
-                ? `ㄴ 우승팀이 마지막까지 이러네. 박수 친다`
+                ? `우승팀이 마지막까지 이러네. 박수 친다`
                 : isLastLeagueRound
                   ? uclAhead
-                    ? `ㄴ 이 기분 그대로 챔스 가자`
-                    : `ㄴ 마지막 경기에 이런 거 보여주면 또 기다리게 되잖아`
+                    ? `이 기분 그대로 챔스 가자`
+                    : `마지막 경기가 이러면 시즌 끝난 게 더 아쉽잖아`
                   : remainingRounds <= 5
                     ? pickLine(
                         'w3e',
                         [
-                          `ㄴ 시즌 막판에 이런 경기 나오니까 더 좋다`,
-                          `ㄴ 이제 와서 몸이 풀렸네 ㅋㅋ`,
-                          `ㄴ 끝나 가는 게 아쉬워지려고 한다`,
+                          `시즌 막판에 이런 경기 나오니까 더 좋다`,
+                          userRank > 6 && `이제 와서 몸이 풀렸네 ㅋㅋ`,
+                          `끝나 가는 게 아쉬워지려고 한다`,
                         ],
                         `${genKey}-wl3-t`,
                       )
@@ -3147,25 +3909,24 @@ export function generateRoundNewsFeed(
                       ? pickLine(
                           'w3h',
                           [
-                            `ㄴ 이대로면 올해 진짜 기대해도 되지 않냐 ㄷㄷ`,
-                            `ㄴ 설레발은 속으로만 치자. 나는 이미 쳤다`,
-                            `ㄴ 이런 경기 보고 나면 일주일이 빨리 감`,
-                            `ㄴ 올해 유니폼 산 사람이 승자다`,
+                            `이대로면 올해 진짜 기대해도 되지 않냐 ㄷㄷ`,
+                            `설레발은 속으로만 치자. 나는 이미 쳤다`,
+                            `이런 경기 보고 나면 일주일이 빨리 감`,
+                            `올해 유니폼 산 사람이 승자다`,
                           ],
                           `${genKey}-wl3-t`,
                         )
                       : pickLine(
                           'w3l',
                           [
-                            `ㄴ 이렇게 잘하면서 순위가 왜 그러냐 ㅋㅋ`,
-                            `ㄴ 이런 경기 몇 번만 더 하면 순위표 금방 뒤집는다`,
-                            `ㄴ 오늘 같은 날만 있으면 소원이 없겠다`,
-                            `ㄴ 이제 시작이라고 믿고 싶다`,
+                            `이렇게 잘하면서 순위가 왜 그러냐 ㅋㅋ`,
+                            `이런 경기 몇 번만 더 하면 순위표 금방 뒤집는다`,
+                            `오늘 같은 날만 있으면 소원이 없겠다`,
+                            `이제 시작이라고 믿고 싶다`,
                           ],
                           `${genKey}-wl3-t`,
                         ),
             likes: 112 + (stableHash(`${genKey}-wl3`) % 95),
-            isReply: true,
           },
           {
             author: h4,
@@ -3198,6 +3959,8 @@ export function generateRoundNewsFeed(
       });
     } else if (uGoals < oGoals) {
       const lossMargin = oGoals - uGoals;
+      /** Caught out by a side we should beat: nobody says that of a club above us */
+      const isSlip = oppRank > userRank && !isStrongOpp;
       const lossHeadlines: ReadonlyArray<string | false> = isUclComp
         ? [
             `${userClubName}, UCL ${oppName}전 ${scoreText} 패배`,
@@ -3227,7 +3990,7 @@ export function generateRoundNewsFeed(
               ]
           : remainingRounds <= 8
             ? [
-                `갈 길 바쁜 ${userClubName}, ${oppName}에 ${scoreText} 덜미`,
+                isSlip && `갈 길 바쁜 ${userClubName}, ${oppName}에 ${scoreText} 덜미`,
                 `${userClubName}, ${oppName}전 ${scoreText} 패… 남은 경기 ${remainingRounds}`,
                 `${userClubName}, 시즌 막판 ${oppName}에 ${scoreText} 패`,
                 `${userClubName}, ${venueText} ${oppName}에 ${scoreText} 패… 리그 ${userRank}위`,
@@ -3242,14 +4005,16 @@ export function generateRoundNewsFeed(
                 ? [
                     (matchFacts?.concededAt[0] ?? 90) <= 20 &&
                       `초반부터 꼬였다… ${userClubName}, ${oppName}전 ${scoreText} 패`,
-                    `${userClubName}, ${oppName}에 ${scoreText} 덜미`,
-                    `${oppName}에 잡힌 ${userClubName}… ${scoreText}`,
+                    isSlip && `${userClubName}, ${oppName}에 ${scoreText} 덜미`,
+                    isSlip && `${oppName}에 잡힌 ${userClubName}… ${scoreText}`,
+                    `${userClubName}, ${oppName}에 ${scoreText} 패`,
+                    `승점 없이 끝난 ${oppName}전, ${userClubName} ${scoreText} 패`,
                   ]
                 : lossMargin === 1
                   ? [
                       `한 골이 모자랐다… ${userClubName}, ${oppName}전 ${scoreText} 패`,
                       `${userClubName}, ${venueText} ${oppName}에 ${scoreText} 패`,
-                      `${oppName}에 잡힌 ${userClubName}… ${scoreText}`,
+                      isSlip && `${oppName}에 잡힌 ${userClubName}… ${scoreText}`,
                       `${userClubName}, ${oppName}전 ${scoreText}… 승점 없이 돌아섰다`,
                       `따라잡지 못했다… ${userClubName}, ${oppName}에 ${scoreText} 패`,
                     ]
@@ -3261,35 +4026,37 @@ export function generateRoundNewsFeed(
                     ];
       const timingRebuttalComment = isUclComp
         ? reportRound >= 8
-          ? `ㄴ 이걸로 리그 페이즈 끝이네. ${userRank}위면 어떻게 되는 거냐`
+          ? `이걸로 리그 페이즈 끝이네. ${userRank}위면 어떻게 되는 거냐`
           : pickLine(
               'l3u',
               [
-                `ㄴ 리그 페이즈 아직 남았음. 다음 경기 잡고 순위 올리자`,
-                `ㄴ 챔스 한 경기 진 걸로 짐 싸지 말자. 지금 ${userRank}위다`,
-                `ㄴ 유럽이 쉬우면 다 우승하지. 다음 경기 보자`,
-                `ㄴ 리그 페이즈는 8경기 다 해 봐야 안다`,
-                `ㄴ 오늘 건 잊고 회복부터 하자`,
+                `리그 페이즈 아직 남았음. 다음 경기 잡고 순위 올리자`,
+                `챔스 한 경기 졌다고 짐 싸지 말자. 지금 ${userRank}위다`,
+                `챔스가 쉬웠으면 다 우승했지. 다음 경기 보자`,
+                `리그 페이즈는 8경기 다 해 봐야 안다`,
+                `오늘 건 잊고 회복부터 하자`,
               ],
               `${genKey}-ll3-t`,
             )
         : isChampionRound
-          ? `ㄴ 우승했는데 최종전 하나쯤은 봐주자 ㅋㅋ 이제 챔스 준비나 하자`
+          ? `우승했는데 최종전 하나쯤은 봐주자 ㅋㅋ 이제 챔스 준비나 하자`
           : isLastLeagueRound
             ? uclAhead
-              ? `ㄴ 리그는 ${userRank}위로 끝. 아직 챔스 남았다. 고개 들자`
-              : `ㄴ 마지막 경기까지 이렇게 끝나네… 최종 ${userRank}위, 다들 고생했다 ㅠㅠ`
+              ? `리그는 ${userRank}위로 끝. 아직 챔스 남았다. 고개 들자`
+              : `마지막 경기까지 이렇게 끝나네… 최종 ${userRank}위, 다들 고생했다 ㅠㅠ`
             : titleState === 'won'
-              ? `ㄴ 우승 확정인데 한 경기쯤 어떠냐 ㅋㅋ 남은 ${remainingRounds}경기는 편하게 보자`
+              ? `우승 확정인데 한 경기쯤 어떠냐 ㅋㅋ 남은 ${remainingRounds}경기는 편하게 보자`
               : remainingRounds > 14
                 ? pickLine(
                     'l3a',
                     [
-                      `ㄴ 아직 ${userRank}위고 남은 경기 한참 많음 ㅋㅋ 한 경기 졌다고 끝난 거 아니다`,
-                      `ㄴ 이제 ${round}라운드임. 벌써 시즌 다 끝난 것처럼 굴지 말자`,
-                      `ㄴ 다음 경기 이기면 이 글 다 지울 거면서 ㅋㅋ`,
-                      `ㄴ ${userRank}위에서 진 거지 꼴찌에서 진 거 아니다`,
-                      `ㄴ 진 날일수록 다음 일정부터 보는 거다`,
+                      userRank <= standings.length / 2 &&
+                        `아직 ${userRank}위고 남은 경기 한참 많음 ㅋㅋ 한 경기 졌다고 끝난 거 아니다`,
+                      `이제 ${round}라운드임. 벌써 시즌 다 끝난 것처럼 굴지 말자`,
+                      `다음 경기 이기면 이 댓글들 다 지울 거면서 ㅋㅋ`,
+                      userRank <= Math.min(15, standings.length - 1) && `${userRank}위에서 진 거지 꼴찌에서 진 거 아니다`,
+                      `진 날일수록 다음 일정부터 보는 거다`,
+                      userRank === standings.length && `꼴찌면 이제 올라갈 일만 남은 거다`,
                     ],
                     `${genKey}-ll3-t`,
                   )
@@ -3297,20 +4064,20 @@ export function generateRoundNewsFeed(
                   ? pickLine(
                       'l3b',
                       [
-                        `ㄴ 지금 ${userRank}위다. 다음 경기 이기면 또 금방 잊는다`,
-                        `ㄴ 남은 ${remainingRounds}경기 안에 만회할 시간은 있음`,
-                        `ㄴ 이럴 때 욕 참는 사람이 진짜 팬이다. 나는 못 참음`,
-                        `ㄴ 한숨은 오늘까지만 쉬자`,
+                        `지금 ${userRank}위다. 다음 경기 이기면 또 금방 잊는다`,
+                        `남은 ${remainingRounds}경기 안에 만회할 시간은 있음`,
+                        `이럴 때 욕 참는 사람이 진짜 팬이다. 나는 못 참음`,
+                        `한숨은 오늘까지만 쉬자`,
                       ],
                       `${genKey}-ll3-t`,
                     )
                   : pickLine(
                       'l3c',
                       [
-                        `ㄴ 시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 제발 ㅠㅠ`,
-                        `ㄴ 이제 ${remainingRounds}경기 남았네. 매 경기가 마지막이라고 생각하자`,
-                        `ㄴ ${userRank}위로 끝내긴 아깝다. ${remainingRounds}경기 더 남았다`,
-                        `ㄴ 시즌 다 가는데 이러면 어쩌냐 진짜`,
+                        `시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 제발 ㅠㅠ`,
+                        `이제 ${remainingRounds}경기 남았네. 매 경기가 마지막이라고 생각하자`,
+                        `${userRank}위로 끝내긴 아깝다. ${remainingRounds}경기 더 남았다`,
+                        `시즌 다 가는데 이러면 어쩌냐 진짜`,
                       ],
                       `${genKey}-ll3-t`,
                     );
@@ -3323,6 +4090,19 @@ export function generateRoundNewsFeed(
         .sort((a, b) => b.ovr - a.ovr)[0];
       const lossFace = hurtPlayer ?? momPlayerObj;
       const lossHeroName = ourHero?.name ?? lastUserMatch.momPlayerName;
+      const [ourShots, oppShots] = isHome
+        ? [lastUserMatch.homeShots, lastUserMatch.awayShots]
+        : [lastUserMatch.awayShots, lastUserMatch.homeShots];
+      const storyNext = story?.match?.nextUp?.opp;
+      const isWorstLoss =
+        !isUclComp &&
+        lossMargin >= 3 &&
+        fixtures !== undefined &&
+        fixtures.every((f) => {
+          const score = f.score ?? (f.result && ([f.result.homeGoals, f.result.awayGoals] as const));
+          if (!f.played || f.round === round || (f.homeTeamId !== USER_CLUB_ID && f.awayTeamId !== USER_CLUB_ID)) return true;
+          return score !== undefined && (f.homeTeamId === USER_CLUB_ID ? score[1] - score[0] : score[0] - score[1]) < lossMargin;
+        });
       const lossBody = isChampionRound
         ? pickLine(
             'lbc',
@@ -3341,7 +4121,30 @@ export function generateRoundNewsFeed(
                 `휘슬이 울린 뒤에도 ${userClubName} 선수들은 한참 고개를 들지 못했습니다. ${oppName}전 결과는 ${scoreText}, 순위는 ${rankContextLabel}입니다.`,
                 `${josa(lossHeroName, '이/가')} 분전했지만 결과를 바꾸지 못했습니다. ${userClubName}의 순위는 ${rankContextLabel}입니다.`,
                 `${fansText}팬들이 자리를 뜨는 동안 전광판에는 ${josa(scoreText, '이/가')} 남아 있었습니다. ${josa(userClubName, '은/는')} ${rankContextLabel}입니다.`,
-                `${oppName}전 ${scoreText} 패배. ${lossMargin === 1 ? '한 골이 끝내 모자랐습니다' : `${lossMargin}골 차를 좁히지 못했습니다`}. 순위는 ${rankContextLabel}입니다.`,
+                `${oppName}전 ${scoreText} 패배. ${lossMargin === 1 ? '한 골이 끝내 모자랐습니다' : lossMargin >= 4 ? `한 경기에 ${oGoals}골을 내줬습니다` : `${lossMargin}골 차를 좁히지 못했습니다`}. 순위는 ${rankContextLabel}입니다.`,
+                `${oppName}에 ${josa(scoreText, '으로/로')} 졌습니다. 승점은 ${userPoints}점 그대로, 순위는 ${rankContextLabel}입니다.`,
+                `슈팅은 ${ourShots} 대 ${oppShots}, 점수는 ${scoreText}. ${josa(userClubName, '이/가')} ${oppName}에 졌습니다.`,
+                !isUclComp &&
+                  userStandingRow !== undefined &&
+                  userStandingRow.won + userStandingRow.drawn + userStandingRow.lost === round &&
+                  `${oppName}전을 ${josa(scoreText, '으로/로')} 내줬습니다. ${round}라운드까지 리그 성적은 ${userStandingRow.won}승 ${userStandingRow.drawn}무 ${userStandingRow.lost}패입니다.`,
+                venue === 'away' &&
+                  `${oppName} 원정에서 빈손으로 돌아옵니다. 점수는 ${scoreText}${storyNext ? `, 다음 경기는 ${storyNext}전입니다` : '입니다'}.`,
+                (matchFacts?.ourPossession ?? 50) >= 53 &&
+                  `공은 ${matchFacts?.ourPossession}%를 쥐고 있었지만 점수는 ${scoreText}입니다. 순위는 ${rankContextLabel}입니다.`,
+                isWorstLoss && `${scoreText}. ${userClubName}의 이번 시즌 리그 경기 가운데 점수 차가 가장 큰 패배입니다. 순위는 ${rankContextLabel}입니다.`,
+                uGoals === 0 &&
+                  oGoals === 1 &&
+                  `${matchFacts?.concededAt[0]}분에 내준 한 골이 그대로 결과가 됐습니다. ${josa(userClubName, '은/는')} ${rankContextLabel}입니다.`,
+                uGoals === 0 &&
+                  oGoals >= 2 &&
+                  `${matchFacts?.concededAt[0]}분에 첫 골을 내준 뒤 한 골도 만회하지 못했습니다. ${oppName}전 결과는 ${scoreText}입니다.`,
+                matchFacts?.halfTimeLead === 0 &&
+                  `전반은 비긴 채 마쳤지만 후반에 ${oppName} 쪽으로 기울었습니다. 최종 점수는 ${scoreText}, 순위는 ${rankContextLabel}입니다.`,
+                (matchFacts?.halfTimeLead ?? 0) > 0 &&
+                  `앞선 채 전반을 마치고도 지키지 못했습니다. ${oppName}전 결과는 ${scoreText}, 순위는 ${rankContextLabel}입니다.`,
+                (heroLast?.goals ?? 0) > 0 &&
+                  `${lossHeroName}의 골도 패배를 막지 못했습니다. ${userClubName}, ${oppName}전 ${scoreText} 패. 순위는 ${rankContextLabel}입니다.`,
               ],
               `${genKey}-lb`,
             );
@@ -3388,6 +4191,7 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: oppClubColor,
           scoreText,
+          venue,
           playerName: lossFace?.name ?? userClubName,
           playerSeed: lossFace?.id ?? 'loss-player',
           playerOvr: lossFace?.ovr,
@@ -3414,6 +4218,10 @@ export function generateRoundNewsFeed(
                     `오늘 저녁밥이 무슨 맛이었는지 기억이 안 난다`,
                     `치킨 시켜놓고 한 조각도 못 먹었다`,
                     `중계 끝나고도 한참 멍하니 앉아 있었음`,
+                    `${oppName}전 ${scoreText}. 박수 치려고 든 손으로 머리 긁었다`,
+                    `거실 분위기 지금 도서관이다. 책장 넘기는 소리도 안 남`,
+                    `${scoreText}… 읽씹당한 기분이 딱 이거다`,
+                    `양말 벗다가 멈춰서 5분째 앉아 있음`,
                   ],
                   `${genKey}-ll1-t`,
                 ),
@@ -3443,7 +4251,6 @@ export function generateRoundNewsFeed(
             author: h3,
             text: timingRebuttalComment,
             likes: 94 + (stableHash(`${genKey}-ll3`) % 75),
-            isReply: true,
           },
           {
             author: h4,
@@ -3457,8 +4264,13 @@ export function generateRoundNewsFeed(
                     `내일 출근해서 놀림당할 생각하니 벌써 피곤하다`,
                     `그래도 다음에 또 볼 거잖아 우리`,
                     `하이라이트는 안 볼란다. 직접 본 걸로 충분함`,
-                    `동생이 상대 팀 팬인데 방문 잠갔다`,
+                    `옆집에서 환호성 들렸다. 상대 팀 팬이 이렇게 가까이 산다`,
                     `유니폼 빨래통에 넣고 왔다`,
+                    `이런 날은 이불도 무겁다`,
+                    `엘리베이터에서 이웃이 결과 물어볼까 봐 계단으로 걸어 올라옴`,
+                    `모자 눌러쓰고 분리수거하고 왔다. 유리병 소리도 서럽더라`,
+                    `일단 씻고 온다. 그동안 스코어 바뀌어 있어라`,
+                    `우리 집 강아지만 평소랑 똑같이 반겨 줬다`,
                   ],
                   `${genKey}-ll4-t`,
                 ),
@@ -3468,10 +4280,11 @@ export function generateRoundNewsFeed(
       });
     } else {
       const matchHeroText = ourHero ? `${ourHero.name}(${ourHero.rating.toFixed(1)})` : lastUserMatch.momPlayerName;
+      const heroGoals = heroLast?.goals ?? 0;
       const regularMatchVisualKind =
         uGoals > oGoals && momPlayerObj?.position === 'GK'
           ? 'gk_heroics'
-          : uGoals > oGoals && uGoals >= 3
+          : uGoals > oGoals && uGoals >= 3 && heroGoals > 0
             ? 'hattrick_blitz'
             : isUclComp
               ? 'ucl_knockout_night'
@@ -3546,10 +4359,12 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: oppClubColor,
           scoreText,
+          venue,
           playerName: ourHero?.name ?? lastUserMatch.momPlayerName,
           playerSeed: momPlayerObj?.id ?? lastUserMatch.momPlayerName,
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
+          ...(regularMatchVisualKind === 'hattrick_blitz' ? { goalCount: heroGoals } : {}),
           badgeText: `${isUclComp ? `UCL ${reportRound}차전` : `${round}R`} · ${uGoals > oGoals ? '승리' : '무승부'}`,
           isWin: uGoals > oGoals,
         },
@@ -3604,7 +4419,7 @@ export function generateRoundNewsFeed(
                     )
                   : pickLine(
                       'n2ul',
-                      [`UCL ${userRank}위… 조금만 더 올라가자`, `챔스는 순위표가 길어서 우리 찾는 데 한참 걸림. ${userRank}위네`, `UCL ${userRank}위. 24위 안에만 들면 아직 모른다`, `챔스 ${userRank}위. 남은 경기에서 승점 더 챙기자`, `UCL ${userRank}위면 아직 할 일이 많다`],
+                      [`UCL ${userRank}위… 조금만 더 올라가자`, `챔스는 순위표가 길어서 우리 찾는 데 한참 걸림. ${userRank}위네`, userRank > 24 && (standings[23]?.points ?? 0) - userPoints <= (8 - reportRound) * 3 && `UCL ${userRank}위. 24위 안으로만 들어가면 아직 모른다`, `챔스 ${userRank}위. 남은 경기에서 승점 더 챙기자`, `UCL ${userRank}위면 아직 할 일이 많다`],
                       `${genKey}-nl2-t`,
                     )
               : isChampionRound
@@ -3667,58 +4482,34 @@ export function generateRoundNewsFeed(
             text:
               isLastLeagueRound || (isUclComp && remainingRounds === 0)
                 ? isChampionRound || uclAhead
-                  ? `ㄴ 리그 끝났다고 쉴 때가 아님. 이제 챔스다`
-                  : `ㄴ 다들 고생했다. 푹 쉬고 보자`
+                  ? `리그 끝났다고 쉴 때가 아님. 이제 챔스다`
+                  : seasonNumber < 3
+                    ? `다들 고생했다. 푹 쉬고 보자`
+                    : `여기까지 같이 본 사람들도 다 고생했다`
                 : pickLine(
                     'n3',
                     [
-                      `ㄴ 다음 경기는 몇 명 쉬게 해줘라. 다리가 무겁더라`,
-                      `ㄴ 벤치 애들도 좀 써보자. 몸 푸는 거 보니까 가볍던데`,
-                      `ㄴ 다음 상대 누구냐. 벌써 일정표 보고 있다`,
-                      `ㄴ 하이라이트까지 봐야 하루가 끝남`,
-                      `ㄴ 교체를 조금만 더 빨리 했으면 좋겠다`,
-                      `ㄴ 이긴 경기든 비긴 경기든 끝나면 배고프다`,
-                      `ㄴ 오늘은 이만 자자. 내일 또 얘기하고`,
-                      oGoals === 0 && `ㄴ 뒤에서 풀어 나오는 건 점점 좋아지는 듯`,
+                      `다음 경기는 몇 명 쉬게 해줘라. 다리가 무겁더라`,
+                      `벤치 애들도 좀 써보자. 몸 푸는 거 보니까 가볍던데`,
+                      `다음 상대 누구냐. 벌써 일정표 보고 있다`,
+                      `하이라이트까지 봐야 하루가 끝남`,
+                      `교체를 조금만 더 빨리 했으면 좋겠다`,
+                      `이긴 경기든 비긴 경기든 끝나면 배고프다`,
+                      `오늘은 이만 자자. 내일 또 얘기하고`,
+                      oGoals === 0 && `뒤에서 풀어 나오는 건 점점 좋아지는 듯`,
                     ],
                     `${genKey}-nl3-t`,
                   ),
             likes: 51 + (stableHash(`${genKey}-nl3`) % 45),
-            isReply: true,
           },
         ],
       });
     }
   }
 
-  // ── E) DIVERSE NON-REPETITIVE COMMUNITY BOARD POSTS (2~3 Fresh Angles Every Round!) ──
-  // Slot 1: Match reaction post (Late winner / Big win / Shock loss / Normal match) — guaranteed unique template
-  if (lastUserMatch && reportsLastMatch) {
-    const matchPool = hasLateWinner
-      ? DRAMATIC_COMEBACK_TEMPLATES
-      : isLastLeagueRound
-        ? FINAL_ROUND_TEMPLATES
-        : uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)
-          ? [...BIG_WIN_TEMPLATES, ...KEEPER_HERO_TEMPLATES]
-          : uGoals < oGoals
-            ? LOSS_TEMPLATES
-            : [...NORMAL_MATCH_TEMPLATES, ...KEEPER_HERO_TEMPLATES];
-    const tpl = pickUnusedTemplate(matchPool, recentPostTemplateIds, `${genKey}-cmatch`, baseCtx);
-    markPostTemplateUsed(tpl.id);
-    newPosts.push(
-      instantiateCommunityPost({
-        template: tpl,
-        ctx: baseCtx,
-        id: `${genKey}-post-match`,
-        round,
-        competition,
-        topicKey: `match-react-r${reportRound}`,
-        seed: `${genKey}-post-match`,
-      }),
-    );
-  }
-
-  // ── E0) v11.3.0 TITLE RACE (six-pointer preview / reaction / standings drama) — max 2 items + 1 post ──
+  // ── D3) v13.1.0 the story desk: the report in words nobody has read on this run, a second story when a rival
+  // or an old pupil was on the other side, what is coming next and what our manager said on the phone ──
+  const storyMatch = story?.match ?? null;
   const storyTracker = createUsedTemplateTracker(
     dynastyUsedTemplateIds,
     prevFeed?.usedTemplateIds,
@@ -3743,6 +4534,178 @@ export function generateRoundNewsFeed(
           isLastSeason: seasonNumber >= 3,
         })
       : null;
+  if (story) {
+    syncPage();
+    // the title race has words of its own and does not ask the desk: the desk goes round them
+    for (const entry of [...(titleRace?.items ?? []), ...(titleRace?.posts ?? [])]) story.desk.print(...textsOf(entry));
+  }
+  /** Beside the report: two more stories at most, or the rumours and squad news fall off the page */
+  let extraStories = 2;
+  const oppColorNow = clubColorOf(storyMatch?.opp ?? oppName);
+  const keeperOnNight = validSquad.find((p) => p.position === 'GK' && playedLastMatch(p.id))?.name;
+  const deskVisual = (picture: StoryPicture): NewsHeroVisualMeta =>
+    storyVisual(picture.kind === 'ex_player_wall' && !picture.playerName && keeperOnNight ? { ...picture, playerName: keeperOnNight } : picture, {
+      squad: validSquad,
+      userClubName,
+      userClubColor: userClubPrimaryColor,
+      opp: storyMatch?.opp ?? oppName,
+      oppColor: oppColorNow,
+      story: storyMatch,
+    });
+  if (story && storyMatch) {
+    const isUclKo = storyMatch.ko !== undefined;
+    const report = newItems.find(isOurReport);
+    if (report) {
+      // the history between the clubs is told first: the report beside it then leaves that part out
+      const relation = composeRelationStory(story.desk, storyMatch, `${genKey}-rel`);
+      // what the page tells beside the report: the history between the clubs and the title race
+      const beside = [...(relation ? [relation] : []), ...(titleRace?.items ?? [])].map((entry) => `${entry.headline} ${entry.body}`);
+      const composed = composeMatchReport(story.desk, storyMatch, `${genKey}-desk`, beside.length > 0 ? beside.join(' ') : undefined);
+      if (composed) {
+        const picture = pictureOf(storyMatch, composed.cue, genKey);
+        report.headline = composed.headline;
+        report.body = composed.body;
+        report.templateId = composed.id;
+        if (composed.comments.length >= 2) {
+          report.comments = storyComments(composed.comments, `${genKey}-desk-c`);
+          // none of the fixed lines picked for this report was read
+          if (!isUclKo) lineOrder.splice(0, lineOrder.length, ...linesBeforeReport);
+        }
+        const shown = report.visualMeta;
+        if (picture) report.visualMeta = deskVisual(picture);
+        // the man in the treatment room is on the picture: the text says so, too
+        else if (shown?.kind === 'medical_injury_blow' && shown.playerName) {
+          report.body = `${composed.body} ${storyMatch.opp}전에서 ${josa(shown.playerName, '이/가')} 다쳤습니다.`;
+        }
+      }
+      if (relation) {
+        extraStories -= 1;
+        newItems.push({
+          id: `${genKey}-our-relation`,
+          round,
+          competition,
+          category: 'media',
+          sourceLabel: `${outlet} · ${relationSource(relation.cue, storyMatch)}`,
+          // against a rival it leads the page over the plain report
+          priority: (storyMatch.rivalry?.stage ?? 0) >= 2 ? Math.max(95, relation.priority) : relation.priority,
+          topicKey: `relation-r${reportRound}${isUclKo ? `-${genKey}` : ''}`,
+          templateId: relation.id,
+          headline: relation.headline,
+          body: relation.body,
+          spoilerTag: relationTag(relation.cue, storyMatch),
+          visualMeta: deskVisual(
+            pictureOf(storyMatch, relation.cue, genKey, relation.headline) ?? plainRelationPicture(relation.cue, storyMatch.result),
+          ),
+          comments: storyComments(relation.comments, `${genKey}-rel-c`),
+        });
+      }
+    }
+  }
+  isReportFinal = true;
+  syncPage();
+  const quoteToPrint = story?.quotes.find((q) => !isStoryTold(`phone-quote-${q.id}`));
+  const printed =
+    story && quoteToPrint
+      ? writePhoneQuote(story.desk, quoteToPrint, {
+          key: genKey,
+          round,
+          competition,
+          outlet,
+          userClubName,
+          userClubColor: userClubPrimaryColor,
+          oppColor: clubColorOf(quoteToPrint.quote.opp),
+        })
+      : null;
+  if (printed?.item) {
+    extraStories -= 1;
+    newItems.push(printed.item);
+  }
+  if (story?.preview && competition === 'league' && extraStories > 0) {
+    const { preview } = story;
+    const topicKey = `story-prev-${preview.opponentId}`;
+    const composed =
+      // the title race looks ahead to the same match in this round
+      titleRace?.kinds.includes('six_preview') || isStoryTold(topicKey) || postTellCount(STORY_PREVIEW_COUNTER) >= PREVIEWS_PER_SEASON
+        ? null
+        : composePreview(story.desk, preview, `${genKey}-prev`);
+    if (composed) {
+      const manager = preview.rivalry?.managerKnown ? preview.rivalry.manager.replace(/ 감독$/, '') : undefined;
+      // the report was written first: when it ends with the name of the next opponent, that line makes room for this story
+      const report = newItems.find(isOurReport);
+      if (report && preview.opp !== storyMatch?.opp && !report.headline.includes(preview.opp)) {
+        const sentences = report.body.split('다. ');
+        if (sentences.length >= 3 && sentences[sentences.length - 1].includes(preview.opp)) {
+          report.body = `${sentences.slice(0, -1).join('다. ')}다.`;
+        }
+      }
+      newItems.push({
+        id: `${genKey}-story-prev`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: `${outlet} · 다음 리그 경기`,
+        priority: composed.priority,
+        topicKey,
+        templateId: composed.id,
+        headline: composed.headline,
+        body: composed.body,
+        spoilerTag: `${preview.round}라운드 · ${preview.venue === 'home' ? '홈' : '원정'} · ${preview.rank}위와 ${preview.oppRank}위`,
+        visualMeta: {
+          // nobody has kicked a ball yet: the two sides wait, they do not quarrel
+          kind: composed.theme === 'ex' ? 'tactical_bigmatch' : 'rivalry_tunnel',
+          leftLabel: userClubName,
+          rightLabel: preview.opp,
+          leftColor: userClubPrimaryColor,
+          rightColor: clubColorOf(preview.opp),
+          venue: preview.venue,
+          ...(manager ? { rivalManager: manager } : {}),
+          badgeText: composed.theme === 'ex' ? '다시 만나는 옛 제자' : composed.theme === 'duel' ? '순위 맞대결' : `${RIVALRY_MATCH_LABEL[preview.rivalry?.stage ?? 0]} 앞둔 주`,
+        },
+        comments: storyComments(composed.comments, `${genKey}-prev-c`),
+      });
+    }
+  }
+  const pushDeskPost = (post: ComposedPost, suffix: string, topicKey: string): void => {
+    newPosts.push(readyPost(post, { id: `${genKey}-${suffix}`, round, competition, topicKey }));
+  };
+  /** The last round of the league has posts of its own: these do not know that the season is over */
+  const deskWritesPosts = story !== undefined && storyMatch !== null && !isLastLeagueRound;
+  const wantsSpecialPost = stableHash(`${genKey}-special`) % 5 < 3;
+
+  // ── E) DIVERSE NON-REPETITIVE COMMUNITY BOARD POSTS (2~3 Fresh Angles Every Round!) ──
+  // Slot 1: Match reaction post (Late winner / Big win / Shock loss / Normal match) — guaranteed unique template
+  const deskPost =
+    deskWritesPosts && (reportsLastMatch || storyMatch.ko !== undefined) && !satOutUclRound
+      ? composeMatchPost(story.desk, storyMatch, `${genKey}-post`, wantsSpecialPost)
+      : null;
+  if (deskPost && storyMatch?.ko === undefined) {
+    pushDeskPost(deskPost, 'post-match', `match-react-r${reportRound}`);
+  } else if (deskPost) {
+    // a knockout night already has the post of its tie: this one is a second voice
+    pushDeskPost(deskPost, 'post-match2', `match-react2-${genKey}`);
+  } else if (lastUserMatch && reportsLastMatch) {
+    const matchPool = hasLateWinner
+      ? DRAMATIC_COMEBACK_TEMPLATES
+      : isLastLeagueRound
+        ? FINAL_ROUND_TEMPLATES
+        : uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)
+          ? [...BIG_WIN_TEMPLATES, ...KEEPER_HERO_TEMPLATES]
+          : uGoals < oGoals
+            ? LOSS_TEMPLATES
+            : [...NORMAL_MATCH_TEMPLATES, ...KEEPER_HERO_TEMPLATES];
+    pushTemplatePost({
+      pool: matchPool,
+      ctx: baseCtx,
+      pickSeed: `${genKey}-cmatch`,
+      id: `${genKey}-post-match`,
+      topicKey: `match-react-r${reportRound}`,
+      again: true,
+    });
+  }
+
+  if (printed?.post) newPosts.push(printed.post);
+
+  // ── E0) v11.3.0 TITLE RACE (six-pointer preview / reaction / standings drama) — max 2 items + 1 post ──
   if (titleRace) {
     newItems.push(...titleRace.items);
     newPosts.push(...titleRace.posts);
@@ -3771,8 +4734,8 @@ export function generateRoundNewsFeed(
     playerPlayedLast: playedLastMatch(p.id),
     playerIsGk: p.position === 'GK',
     playerPosition: p.position,
-    playerApps: allPlayerStats[p.id]?.appearances ?? 0,
-    playerLeadsAssists: (allPlayerStats[p.id]?.assists ?? 0) >= mostAssists,
+    playerApps: ourStats[p.id]?.appearances ?? 0,
+    playerLeadsAssists: (ourStats[p.id]?.assists ?? 0) >= mostAssists,
     playerLast: readPlayerLastMatch(lastUserMatch, p.id),
   });
 
@@ -3863,6 +4826,11 @@ export function generateRoundNewsFeed(
   // 3) Rival big club slump post
   if (slumpingAceClubs.length > 0) {
     const sl = pick(slumpingAceClubs, `${genKey}-slump-post`);
+    const lostToOther = (fixtures ?? []).some((f) => {
+      const score = f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID ? getFixtureScore(f) : null;
+      if (!score || (f.homeTeamId !== sl.teamId && f.awayTeamId !== sl.teamId)) return false;
+      return f.homeTeamId === sl.teamId ? score.homeGoals > score.awayGoals : score.awayGoals > score.homeGoals;
+    });
     secondaryCandidates.push({
       topicKey: `slump-${sl.clubName}`,
       perSeason: 2,
@@ -3873,6 +4841,7 @@ export function generateRoundNewsFeed(
         otherRank: sl.rank,
         otherPlayer: sl.ace.name,
         playerOvr: sl.ace.ovr,
+        ...(lostToOther ? { lostToOther: true } : {}),
       },
       weight: nearTransferWindow ? 90 : 76,
     });
@@ -3889,7 +4858,7 @@ export function generateRoundNewsFeed(
   }
 
   // 5) Golden Boot / Assist League Race (only if our top scorer hasn't been posted recently!)
-  if (ourTopScorer && ourTopScorer.st!.goals >= 4) {
+  if (ourTopScorer && ourTopScorerLeads && ourTopScorer.st!.goals >= 4) {
     secondaryCandidates.push({
       topicKey: `golden-${ourTopScorer.p.id}`,
       perSeason: 4,
@@ -4159,13 +5128,26 @@ export function generateRoundNewsFeed(
     });
   }
 
+  // the gate is worked out again every round from today's table: a match that was sold out stays sold out in the news
+  const gateBefore = isLegacyFeed ? undefined : prevFeed;
+  const allSellouts = Math.max(gateBefore?.soldOut ?? 0, matchdayBreakdown?.selloutCount ?? 0);
+  /** A better place in the table fills old matches as well: more new sell-outs than home matches since are not told */
+  const isGateCountTold =
+    gateBefore?.soldOut === undefined ||
+    gateBefore.soldOutHome === undefined ||
+    allSellouts - gateBefore.soldOut <= (matchdayBreakdown?.homeMatchesPlayed ?? 0) - gateBefore.soldOutHome;
+  const sellouts = isGateCountTold ? allSellouts : 0;
+  const selloutStreak = isGateCountTold ? (matchdayBreakdown?.currentSelloutStreak ?? 0) : 0;
+  /** The gate money still grows: a home match is to come, in the league or in Europe */
+  const isGateOpen = uclHomeAhead || (competition !== 'ucl' && remainingRounds > 0);
   // Matchday Ticket Boom / Slump news (5R cooldown)
   const hasRecentTicketNews = existingItems.some(
     (it) =>
       (it.topicKey === 'ticket-boom' || it.topicKey === 'ticket-slump') &&
       Math.abs(round - it.round) <= 5,
   );
-  if (matchdayBreakdown && round >= 4 && !hasRecentTicketNews) {
+  // the final figures are told once
+  if (matchdayBreakdown && round >= 4 && !hasRecentTicketNews && (isGateOpen || !gateBefore?.gateClosedTold)) {
     const isTicketBoom =
       matchdayBreakdown.currentSelloutStreak >= 3 ||
       (matchdayBreakdown.avgAttendancePct >= 93 && uGoals > oGoals) ||
@@ -4185,13 +5167,26 @@ export function generateRoundNewsFeed(
       const [h1, h2, h3] = pickDistinctHandles(`${genKey}-tkb`, 3);
       const starName = ourTopScorer?.p.name ?? momPlayerObj?.name ?? '에이스';
       const seats = matchdayBreakdown;
+      // one match with empty seats is enough for an average under a hundred
+      const pct = allSellouts < seats.homeMatchesPlayed ? Math.min(99, seats.avgAttendancePct) : seats.avgAttendancePct;
+      /** Once or twice is no run on the tickets */
+      const isRunOnTickets = sellouts >= 4;
+      const gateMoney = isGateOpen
+        ? `이대로면 시즌 뒤 티켓 수익 €${seats.totalMatchdayRevenueM}M이 들어옵니다.`
+        : `올 시즌 티켓 수익은 €${seats.totalMatchdayRevenueM}M입니다.`;
+      const seatsText = `${pct}%${sellouts > 0 ? `, 매진은 ${sellouts}번` : ''}`;
+      const nextHome =
+        competition === 'league'
+          ? (fixtures ?? []).filter((f) => f.homeTeamId === USER_CLUB_ID && f.round > round).sort((a, b) => a.round - b.round)[0]
+          : undefined;
+      const nextGuest = nextHome && clubsById.get(nextHome.awayTeamId)?.name;
       const boomHeadlines = [
-        seats.selloutCount > 0
-          ? `${userClubName} 홈구장, 올 시즌 매진만 ${seats.selloutCount}번`
-          : `${userClubName} 홈구장, 관중석이 차오른다… 평균 ${seats.avgAttendancePct}%`,
-        seats.selloutCount > 0
-          ? `평균 관중률 ${seats.avgAttendancePct}%… ${userClubName} 표 구하기 경쟁`
-          : `평균 관중률 ${seats.avgAttendancePct}%… ${userClubName} 홈경기에 사람이 모인다`,
+        isRunOnTickets
+          ? `${userClubName} 홈구장, 올 시즌 매진만 ${sellouts}번`
+          : `${userClubName} 홈구장, 관중석이 차오른다… 평균 ${pct}%`,
+        isRunOnTickets
+          ? `평균 관중률 ${pct}%… ${userClubName} 표 구하기 경쟁`
+          : `평균 관중률 ${pct}%… ${userClubName} 홈경기에 사람이 모인다`,
         `${starName} 유니폼이 잘 팔린다… ${userClubName} 홈 티켓도 호조`,
       ];
       newItems.push({
@@ -4203,18 +5198,22 @@ export function generateRoundNewsFeed(
         priority: 85,
         topicKey: 'ticket-boom',
         headline: pickLine('tkh', boomHeadlines, `${genKey}-tkbh`),
-        body: `${userClubName}의 홈 평균 관중률은 ${seats.avgAttendancePct}%${seats.selloutCount > 0 ? `, 매진은 ${seats.selloutCount}번` : ''}입니다. ${
-          remainingRounds > 0
-            ? `이대로면 시즌 뒤 티켓 수익 €${seats.totalMatchdayRevenueM}M이 들어옵니다.`
-            : `올 시즌 티켓 수익은 €${seats.totalMatchdayRevenueM}M입니다.`
-        }`,
-        spoilerTag: `예상 티켓 수익 €${matchdayBreakdown.totalMatchdayRevenueM}M · 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
+        body: `${pickLine(
+          'tkb',
+          [
+            `${userClubName}의 홈 평균 관중률은 ${seatsText}입니다. ${gateMoney}`,
+            `${gateMoney} 홈 평균 관중률은 ${seatsText}입니다.`,
+            `${userClubName} 홈구장은 올 시즌 평균 ${pct}%가 찼습니다${sellouts > 0 ? `(매진 ${sellouts}번)` : ''}. ${gateMoney}`,
+          ],
+          `${genKey}-tkbb`,
+        )}${nextGuest ? ` 다음 홈경기 상대는 ${nextGuest}입니다.` : ''}`,
+        spoilerTag: `${isGateOpen ? '예상 ' : ''}티켓 수익 €${seats.totalMatchdayRevenueM}M · 관중률 ${pct}%`,
         visualMeta: {
           kind: 'stadium_sellout',
           leftColor: userClubPrimaryColor,
           playerName: starName,
           playerSeed: ourTopScorer?.p.id ?? 'tk-star',
-          badgeText: `${seats.selloutCount > 0 ? `매진 ${seats.selloutCount}회` : `관중률 ${seats.avgAttendancePct}%`} · 예상 €${seats.totalMatchdayRevenueM}M`,
+          badgeText: `${sellouts > 0 ? `매진 ${sellouts}회` : `관중률 ${pct}%`} · ${isGateOpen ? '예상' : '티켓'} €${seats.totalMatchdayRevenueM}M`,
         },
         comments: [
           {
@@ -4223,11 +5222,11 @@ export function generateRoundNewsFeed(
               pickLine(
                 'tk1',
                 [
-                  seats.selloutCount > 0 && `표 구하기 진짜 힘들다 ㅠㅠ 매진 뜬 날은 예매 창 열자마자 끝나 있더라`,
+                  isRunOnTickets && `표 구하기 진짜 힘들다 ㅠㅠ 매진 뜬 날은 예매 창 열자마자 끝나 있더라`,
                   `요즘 홈경기 분위기 좋더라. 노래 따라 부르다 목 다 쉼`,
                   `경기장 앞 분식집 줄까지 길어졌다`,
                   `아버지랑 같이 갔는데 아버지가 더 신나심 ㅋㅋ`,
-                  seats.selloutCount > 0 && `매진이라 집에서 봤다. 소리는 거기까지 들리는 줄`,
+                  sellouts > 0 && `매진이라 집에서 봤다. 소리는 거기까지 들리는 줄`,
                 ],
                 `${genKey}-tbl1-t`,
               ),
@@ -4253,17 +5252,28 @@ export function generateRoundNewsFeed(
               pickLine(
                 'tk3',
                 [
-                  seasonNumber < 3 && `ㄴ 이 돈으로 제발 우리 선수들 재계약부터 하자`,
-                  `ㄴ 번 돈으로 원정 버스나 좀 늘려주라`,
-                  `ㄴ 화장실 줄부터 어떻게 좀 해줘라`,
-                  `ㄴ 매점 콜라값은 왜 또 올랐냐 ㅋㅋ`,
+                  seasonNumber < 3 && `이 돈으로 제발 우리 선수들 재계약부터 하자`,
+                  `번 돈으로 원정 버스나 좀 늘려주라`,
+                  `화장실 줄부터 어떻게 좀 해줘라`,
+                  `매점 콜라값은 왜 또 올랐냐 ㅋㅋ`,
                 ],
                 `${genKey}-tbl3-t`,
               ),
             likes: 88 + (stableHash(`${genKey}-tbl3`) % 70),
-            isReply: true,
           },
         ],
+      });
+      dressSide(`${genKey}-ticket-boom`, 'tb', {
+        club: userClubName,
+        pct,
+        sellouts,
+        selloutStreak,
+        revenueM: seats.totalMatchdayRevenueM,
+        star: starName,
+        remaining: competition === 'ucl' ? (uclHomeAhead ? 1 : 0) : remainingRounds,
+        season: seasonNumber,
+        ...(uclHomeAhead ? { uclAhead: true as const } : {}),
+        ...(competition === 'ucl' ? { inUcl: true as const } : {}),
       });
       secondaryCandidates.push({
         topicKey: `tk-boom-post-r${Math.floor(round / 5)}`,
@@ -4271,13 +5281,14 @@ export function generateRoundNewsFeed(
         ctx: {
           ...baseCtx,
           player: starName,
-          attendancePct: matchdayBreakdown.avgAttendancePct,
-          selloutStreak: matchdayBreakdown.currentSelloutStreak,
+          attendancePct: pct,
+          selloutStreak,
         },
         weight: 87,
       });
     } else if (isTicketSlump) {
       const [h1, h2] = pickDistinctHandles(`${genKey}-tks`, 2);
+      const isClubFault = matchdayBreakdown.commercialTicketDeltaM <= -4;
       newItems.push({
         id: `${genKey}-ticket-slump`,
         round,
@@ -4292,13 +5303,22 @@ export function generateRoundNewsFeed(
             `"티켓값 아깝다" 빈자리 늘어난 ${userClubName} 홈구장`,
             `${userClubName} 평균 관중률 ${matchdayBreakdown.avgAttendancePct}%… 응원 소리도 작아졌다`,
             `경기 당일에도 표가 남는다, ${userClubName} 홈 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
+            `${userClubName} 홈구장, 좌석 100개 가운데 ${100 - matchdayBreakdown.avgAttendancePct}개가 비었다`,
+            `매표소 줄이 짧아졌다… ${userClubName} 평균 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
           ],
           `${genKey}-tksh`,
         ),
-        body:
-          matchdayBreakdown.commercialTicketDeltaM <= -4
-            ? `구단이 벌인 일에 팬들이 등을 돌리면서 홈구장에 빈자리가 늘었습니다. 다시 부르려면 이기는 경기가 필요합니다.`
-            : `홈구장에 빈자리가 눈에 띕니다. 팬들을 부르려면 이기는 경기가 필요합니다.`,
+        body: pickLine(
+          'tsb',
+          [
+            isClubFault && `구단이 벌인 일에 팬들이 등을 돌리면서 홈구장에 빈자리가 늘었습니다. 다시 부르려면 이기는 경기가 필요합니다.`,
+            !isClubFault && `홈구장에 빈자리가 눈에 띕니다. 팬들을 부르려면 이기는 경기가 필요합니다.`,
+            isClubFault && `구단이 벌인 일로 돌아선 팬들이 아직 자리를 비우고 있습니다. ${userClubName}의 평균 관중률은 ${matchdayBreakdown.avgAttendancePct}%입니다.`,
+            !isClubFault && `${userClubName}의 평균 관중률은 ${matchdayBreakdown.avgAttendancePct}%입니다. 이 숫자를 올리는 건 결국 이기는 경기입니다.`,
+            !isClubFault && `홈경기 평균 관중률이 ${matchdayBreakdown.avgAttendancePct}%까지 왔습니다. 위층 좌석은 접힌 채로 90분을 보내는 날이 많습니다.`,
+          ],
+          `${genKey}-tksb`,
+        ),
         spoilerTag: `평균 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
         visualMeta: {
           kind: 'crisis_press',
@@ -4313,7 +5333,7 @@ export function generateRoundNewsFeed(
             text: pickLine(
               'ts1',
               [
-                `왕복 네 시간 걸려 갔다 왔는데 옆자리가 텅 비어 있더라… 가방이랑 같이 봤다`,
+                `옆자리가 텅 비어 있더라… 가방도 한 자리 앉혀 놓고 같이 봤다`,
                 `앞줄이 비어 있으니까 감독 목소리가 다 들림`,
                 `아무 데나 앉아도 되길래 앞줄로 옮겼는데 기분이 안 좋다`,
               ],
@@ -4338,6 +5358,12 @@ export function generateRoundNewsFeed(
             likes: 82 + (stableHash(`${genKey}-tsl2`) % 65),
           },
         ],
+      });
+      dressSide(`${genKey}-ticket-slump`, 'ts', {
+        club: userClubName,
+        pct: matchdayBreakdown.avgAttendancePct,
+        clubFault: isClubFault,
+        remaining: remainingRounds,
       });
       secondaryCandidates.push({
         topicKey: `tk-slump-post-r${Math.floor(round / 5)}`,
@@ -4376,7 +5402,7 @@ export function generateRoundNewsFeed(
         ...aboutPlayer(agingVet),
         playerAge: getPlayerAge(agingVet),
         playerOvr: agingVet.ovr,
-        playerRating: (allPlayerStats[agingVet.id]?.avgRating ?? 7).toFixed(2),
+        playerRating: (ourStats[agingVet.id]?.avgRating ?? 7).toFixed(2),
       },
       weight: 66,
     });
@@ -4390,56 +5416,45 @@ export function generateRoundNewsFeed(
     .filter((cand) => cand.perSeason === undefined || postTellCount(cand.topicKey) < cand.perSeason)
     .map((cand) => ({
       ...cand,
-      pool: cand.pool.filter((t) => templateFits(t, cand.ctx) && !isPostTemplateResting(t.id)),
+      pool: cand.pool.filter((t) => templateFits(t, cand.ctx) && !isPostTemplateResting(t.id) && !postMemory?.isRead(t.id)),
       effectiveWeight: cand.weight + (stableHash(`${genKey}-${cand.topicKey}`) % 18),
     }))
     .filter((cand) => cand.pool.length > 0)
     .sort((a, b) => b.effectiveWeight - a.effectiveWeight);
 
   const targetSecondaryCount = satOutUclRound ? 0 : newPosts.length >= 2 ? 1 : 2;
-  for (const cand of rankedSecondary.slice(0, targetSecondaryCount)) {
-    const tpl = pickUnusedTemplate(
-      cand.pool,
-      recentPostTemplateIds,
-      `${genKey}-${cand.topicKey}`,
-      cand.ctx,
-    );
-    markPostTemplateUsed(tpl.id);
-    recentPostTopicKeys.add(cand.topicKey);
-    newPosts.push(
-      instantiateCommunityPost({
-        template: tpl,
-        ctx: cand.ctx,
-        id: `${genKey}-post-${cand.topicKey}`,
-        round,
-        competition,
-        topicKey: cand.topicKey,
-        seed: `${genKey}-${cand.topicKey}`,
-      }),
-    );
+  let secondaryPosts = 0;
+  for (const cand of rankedSecondary) {
+    if (secondaryPosts >= targetSecondaryCount) break;
+    const seed = `${genKey}-${cand.topicKey}`;
+    const { pool, ctx, topicKey } = cand;
+    if (!pushTemplatePost({ pool, ctx, pickSeed: seed, id: `${genKey}-post-${topicKey}`, topicKey, seed })) continue;
+    recentPostTopicKeys.add(topicKey);
+    secondaryPosts += 1;
   }
 
   // v12.91.0: no other subject is left this round — a second fan writes about the match instead,
   // as long as there is a post that is true and has not been read lately
-  if (lastUserMatch && reportsLastMatch && !isLastLeagueRound && newPosts.length < 2) {
+  const secondDeskPost =
+    // a side that loses often would run out of posts: one for each defeat
+    deskWritesPosts && reportsLastMatch && storyMatch.ko === undefined && storyMatch.result !== 'L' && newPosts.length < 2
+      ? composeMatchPost(story.desk, storyMatch, `${genKey}-post2`, !wantsSpecialPost, deskPost?.on)
+      : null;
+  if (secondDeskPost) {
+    pushDeskPost(secondDeskPost, 'post-match2', `match-react2-r${reportRound}`);
+  } else if (lastUserMatch && reportsLastMatch && !isLastLeagueRound && newPosts.length < 2) {
     const isFreshAndTrue = (t: CommunityPostTemplate): boolean =>
-      templateFits(t, baseCtx) && !recentPostTemplateIds.has(t.id);
+      templateFits(t, baseCtx) && !recentPostTemplateIds.has(t.id) && !postMemory?.isRead(t.id);
     const matchTalk = (uGoals < oGoals ? LOSS_TEMPLATES : NORMAL_MATCH_TEMPLATES).filter(isFreshAndTrue);
     const secondPool = matchTalk.length > 0 ? matchTalk : FAN_BOARD_TALK_TEMPLATES.filter(isFreshAndTrue);
     if (secondPool.length > 0) {
-      const tpl = pick(secondPool, `${genKey}-cmatch2`);
-      markPostTemplateUsed(tpl.id);
-      newPosts.push(
-        instantiateCommunityPost({
-          template: tpl,
-          ctx: baseCtx,
-          id: `${genKey}-post-match2`,
-          round,
-          competition,
-          topicKey: `match-react2-r${reportRound}`,
-          seed: `${genKey}-post-match2`,
-        }),
-      );
+      pushTemplatePost({
+        pool: secondPool,
+        ctx: baseCtx,
+        pickSeed: `${genKey}-cmatch2`,
+        id: `${genKey}-post-match2`,
+        topicKey: `match-react2-r${reportRound}`,
+      });
     }
   }
 
@@ -4481,43 +5496,76 @@ export function generateRoundNewsFeed(
         const bName = nextBargain.playerName;
         const bClub = nextBargain.clubName;
         const bLabel = `${bName}(OVR ${nextBargain.ovr})`;
+        const isOldBoy = wasOurs(nextBargain.playerId);
+        // the reason is drawn before the window without a look at his season: a man the papers praised lately, or who
+        // plays well, is neither out of form nor short of matches
+        const bStats = allPlayerStats[nextBargain.playerId] ?? otherLeagues?.[nextBargain.leagueId]?.playerStats?.[nextBargain.playerId];
+        const isInForm =
+          // a loaded save has dropped most of these figures: a match or two say nothing about his form
+          (bStats?.appearances ?? 0) < 5 ||
+          (isUnhappy && (bStats?.appearances ?? 0) >= round * 0.7) ||
+          (bStats?.avgRating ?? 0) >= 7 ||
+          recentMarketNewsCues.some((c) => c.kind === 'monthly_potm' && c.playerId === nextBargain.playerId && round - c.round <= 8) ||
+          existingItems.some((it) => round - it.round <= 8 && !it.topicKey?.startsWith('hint-') && it.headline.includes(bName));
         // v12.91.0: several of these come out in a row before a window, so each reads differently
         const headline = pickLine(
-          isUnhappy ? 'hbu' : 'hbs',
-          isUnhappy
+          isInForm ? 'hbn' : isUnhappy ? 'hbu' : 'hbs',
+          isInForm
             ? [
-                `${bName}, 출전 시간 불만… ${bClub}, ${winKo}에 싸게 내놓나`,
-                `${bName}, ${josa(bClub, '과/와')} 갈라서나… 이유는 출전 시간`,
-                `${bClub} ${bName}, ${winKo} 이적시장에 할인 매물로 나올 듯`,
-                `"더 뛰고 싶다" ${bName}, ${bClub}에 이적 요청`,
-                `${bClub}, 못 뛰어 불만인 ${bName} 싸게 보낸다`,
+                `${bClub}, ${bName} 몸값을 낮춰 부른다`,
+                `${bClub} ${bName}, ${winKo}에 ${nextBargain.discountPct}% 싸게 나올 수도`,
+                `OVR ${nextBargain.ovr} ${bName}, ${bClub}에서 싸게 나올까`,
+                `${winKo} 할인 후보로 떠오른 ${bName}… 파는 쪽은 ${bClub}`,
+                `${bName} 값이 내려간다? ${bClub}에서 들려온 이야기`,
+                `${bClub}, ${winKo}에 ${bName} 할인 판매 검토`,
+                `${josa(bClub, '이/가')} ${josa(bName, '을/를')} 판다면, 값은 시장가보다 ${nextBargain.discountPct}% 아래`,
+                `${bName} 데려갈 팀 있나… ${bClub}, ${winKo}에 문 연다`,
               ]
-            : [
-                `${bClub}, 부진한 ${bName} 몸값 낮춘다`,
-                `폼 떨어진 ${bName}, ${winKo}에 ${nextBargain.discountPct}% 싸게 나오나`,
-                `${bClub}, ${bName} 값을 깎아서라도 판다`,
-                `${bName} 부진에 ${bClub}도 값을 내렸다`,
-                `${winKo} 이적시장 할인 후보, ${bClub} ${bName}`,
-              ],
+            : isUnhappy
+              ? [
+                  `${bName}, 출전 시간 불만… ${bClub}, ${winKo}에 싸게 내놓나`,
+                  `${bName}, ${josa(bClub, '과/와')} 갈라서나… 이유는 출전 시간`,
+                  `${bClub} ${bName}, ${winKo} 이적시장에 할인 매물로 나올 듯`,
+                  `"더 뛰고 싶다" ${bName}, ${bClub}에 이적 요청`,
+                  `${bClub}, 못 뛰어 불만인 ${bName} 싸게 보낸다`,
+                ]
+              : [
+                  `${bClub}, 부진한 ${bName} 몸값 낮춘다`,
+                  `폼 떨어진 ${bName}, ${winKo}에 ${nextBargain.discountPct}% 싸게 나오나`,
+                  `${bClub}, ${bName} 값을 깎아서라도 판다`,
+                  `${bName} 부진에 ${bClub}도 값을 내렸다`,
+                  `${winKo} 이적시장 할인 후보, ${bClub} ${bName}`,
+                ],
           `${genKey}-hbh-t`,
         );
         const body = pickLine(
-          isUnhappy ? 'hbbu' : 'hbbs',
-          isUnhappy
+          isInForm ? 'hbbn' : isUnhappy ? 'hbbu' : 'hbbs',
+          isInForm
             ? [
-                `${bLabel}${josaOf(bName, '이/가')} 출전 시간 문제로 ${bClub} 코치진과 틀어졌습니다. ${winWhen} 이적시장에서 싼값에 나올 수 있습니다.`,
-                `출전 시간이 적다고 느낀 ${bLabel}${josaOf(bName, '이/가')} ${josa(bClub, '을/를')} 떠나고 싶어 합니다. 구단은 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값도 받아들일 생각입니다.`,
-                `${josa(bClub, '이/가')} ${josa(bName, '을/를')} 오래 붙잡아 두지 않을 전망입니다. ${winWhen} 이적시장이 열리면 시장가보다 싼 값표가 붙습니다. OVR은 ${nextBargain.ovr}입니다.`,
-                `출전 시간을 두고 ${josa(bName, '과/와')} ${bClub}의 이야기가 잘 풀리지 않았습니다. ${winWhen} 이적시장 할인 매물 후보로 꼽힙니다.`,
-                `${bLabel}${josaOf(bName, '은/는')} 지금보다 더 많이 뛰고 싶어 합니다. ${josa(bClub, '은/는')} ${winWhen} 이적시장에서 ${nextBargain.discountPct}%쯤 깎아 내놓을 생각입니다.`,
+                `${josa(bClub, '이/가')} ${bLabel}${josaOf(bName, '을/를')} 시장가보다 ${nextBargain.discountPct}%쯤 싸게 내놓을 수 있다는 말이 나옵니다. ${winWhen} 이적시장을 지켜볼 만합니다.`,
+                `${josa(bClub, '이/가')} ${winWhen} 이적시장에서 ${bName}의 값을 ${nextBargain.discountPct}%쯤 깎아 내놓을 전망입니다. OVR은 ${nextBargain.ovr}, 포지션은 ${POSITION_WORD[nextBargain.position]}입니다.`,
+                `${bClub}의 할인 매물 명단에 ${bLabel}의 이름이 올랐습니다. ${winWhen} 이적시장이 열리면 시장가보다 싼 값표가 붙습니다.`,
+                `${josa(bName, '을/를')} 눈여겨본 구단에는 반가운 이야기입니다. ${josa(bClub, '이/가')} ${winWhen} 이적시장에서 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값을 부를 수 있습니다.`,
+                `${josa(bClub, '은/는')} ${bLabel}${josaOf(bName, '을/를')} 파는 쪽도 생각하고 있습니다. 거론되는 할인 폭은 ${nextBargain.discountPct}%쯤, 때는 ${winWhen} 이적시장입니다.`,
+                `${bName}에게 관심이 있던 구단이라면 ${winWhen} 이적시장까지 기다려 볼 만합니다. ${bClub}에서 시장가보다 ${nextBargain.discountPct}%쯤 싼 값이 나올 수 있다는 소식입니다.`,
+                `파는 쪽은 ${bClub}, 거론되는 선수는 ${bLabel}입니다. ${winWhen} 이적시장에서 시장가의 ${100 - nextBargain.discountPct}% 선까지 내려올 수 있다는 말이 돕니다.`,
+                `${bClub}에서 뛰는 OVR ${nextBargain.ovr} ${josa(POSITION_WORD[nextBargain.position], '이/가')} 시장에 나올지 모릅니다. ${bName}의 이름 옆에 붙은 할인 폭은 ${nextBargain.discountPct}%쯤입니다.`,
               ]
-            : [
-                `${bClub}에서 폼이 떨어진 ${bLabel}의 몸값을 ${nextBargain.discountPct}%쯤 낮추려 합니다. ${winWhen} 이적시장을 지켜볼 만합니다.`,
-                `${josa(bName, '은/는')} 최근 경기력이 예전만 못합니다. ${bClub}도 ${winWhen} 이적시장에서 값을 깎아 파는 쪽으로 기울었습니다. OVR은 ${nextBargain.ovr}입니다.`,
-                `${josa(bClub, '이/가')} ${bLabel}${josaOf(bName, '을/를')} 정리하려 합니다. 예상 할인 폭은 시장가의 ${nextBargain.discountPct}%입니다.`,
-                `부진이 길어지면서 ${bName}의 값이 내려갔습니다. ${winWhen} 이적시장이 열리면 ${josa(bClub, '이/가')} 시장가보다 싸게 내놓을 전망입니다.`,
-                `${bClub}의 할인 매물 명단에 ${bLabel}의 이름이 올랐습니다. 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값이 거론됩니다.`,
-              ],
+            : isUnhappy
+              ? [
+                  `${bLabel}${josaOf(bName, '이/가')} 출전 시간 문제로 ${bClub} 코치진과 틀어졌습니다. ${winWhen} 이적시장에서 싼값에 나올 수 있습니다.`,
+                  `출전 시간이 적다고 느낀 ${bLabel}${josaOf(bName, '이/가')} ${josa(bClub, '을/를')} 떠나고 싶어 합니다. 구단은 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값도 받아들일 생각입니다.`,
+                  `${josa(bClub, '이/가')} ${josa(bName, '을/를')} 오래 붙잡아 두지 않을 전망입니다. ${winWhen} 이적시장이 열리면 시장가보다 싼 값표가 붙습니다. OVR은 ${nextBargain.ovr}입니다.`,
+                  `출전 시간을 두고 ${josa(bName, '과/와')} ${bClub}의 이야기가 잘 풀리지 않았습니다. ${winWhen} 이적시장 할인 매물 후보로 꼽힙니다.`,
+                  `${bLabel}${josaOf(bName, '은/는')} 지금보다 더 많이 뛰고 싶어 합니다. ${josa(bClub, '은/는')} ${winWhen} 이적시장에서 ${nextBargain.discountPct}%쯤 깎아 내놓을 생각입니다.`,
+                ]
+              : [
+                  `${bClub}에서 폼이 떨어진 ${bLabel}의 몸값을 ${nextBargain.discountPct}%쯤 낮추려 합니다. ${winWhen} 이적시장을 지켜볼 만합니다.`,
+                  `${josa(bName, '은/는')} 최근 경기력이 예전만 못합니다. ${bClub}도 ${winWhen} 이적시장에서 값을 깎아 파는 쪽으로 기울었습니다. OVR은 ${nextBargain.ovr}입니다.`,
+                  `${josa(bClub, '이/가')} ${bLabel}${josaOf(bName, '을/를')} 정리하려 합니다. 예상 할인 폭은 시장가의 ${nextBargain.discountPct}%입니다.`,
+                  `부진이 길어지면서 ${bName}의 값이 내려갔습니다. ${winWhen} 이적시장이 열리면 ${josa(bClub, '이/가')} 시장가보다 싸게 내놓을 전망입니다.`,
+                  `${bClub}의 할인 매물 명단에 ${bLabel}의 이름이 올랐습니다. 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값이 거론됩니다.`,
+                ],
           `${genKey}-hbb-t`,
         );
         // two posts a window are enough; after that only the article comes
@@ -4557,8 +5605,12 @@ export function generateRoundNewsFeed(
                   `${bName} 이름이 여기서 나올 줄은 몰랐네`,
                   `${nextBargain.discountPct}% 할인이면 마트 세일보다 낫다`,
                   `${winWhenShort} 이적시장 때까지 이 기사 저장해 둔다`,
+                  `${nextBargain.position} 매물이 ${nextBargain.discountPct}% 빠진 값이면 전화라도 넣어봐야지`,
+                  `${bClub} 단장이 지금 우리 단장 번호 찾고 있을 듯`,
+                  `OVR ${nextBargain.ovr} 옆에 할인표 붙은 거 오랜만에 본다`,
+                  `이런 건 기사 뜬 날 말고 이적시장 열리는 날이 진짜임`,
                   `${bClub} 팬들은 이거 보고 뭐라고 하려나`,
-                  isUnhappy ? `뛰게만 해주면 된다는 거잖아. 그럼 우리가 낫지` : `한철 부진한 거면 지금이 제일 싸다`,
+                  isInForm ? false : isUnhappy ? `뛰게만 해주면 된다는 거잖아. 그럼 우리가 낫지` : `한철 부진한 거면 지금이 제일 싸다`,
                 ],
                 `${genKey}-hb1-t`,
               ),
@@ -4569,12 +5621,16 @@ export function generateRoundNewsFeed(
               text: pickLine(
                 'hb2',
                 [
-                  `처음엔 기죽어서 올 텐데 OVR ${josa(nextBargain.ovr, '이라/라')}면 몇 경기 지나면 살아남`,
-                  `${nextBargain.clubName}에서 안 풀린 거지 실력이 어디 가겠냐`,
+                  !isInForm && `처음엔 기죽어서 올 텐데 OVR ${josa(nextBargain.ovr, '이라/라')}면 몇 경기 지나면 살아남`,
+                  !isInForm && `${nextBargain.clubName}에서 안 풀린 거지 실력이 어디 가겠냐`,
                   `OVR ${nextBargain.ovr}짜리가 이 값이면 벤치에 앉혀도 남는 장사다`,
                   `이거 다른 구단도 다 보고 있을 텐데 우리가 빨라야 됨`,
                   `${nextBargain.position} 급하지도 않은데 자꾸 눈이 가네`,
-                  `환경만 바꿔 주면 다시 살아나는 선수들 있잖아`,
+                  !isInForm && `환경만 바꿔 주면 다시 살아나는 선수들 있잖아`,
+                  `등번호 비어 있는 거 뭐 있나 벌써 찾아봤다`,
+                  `몸값 깎아준 만큼 연봉에서 더 달라고 할까 봐 그게 걱정`,
+                  !isOldBoy && `${bClub}에서 뛴 경기 두 개만 보고 와서 다시 얘기하자`,
+                  `안 사도 되니까 다른 팀이 사 가는 꼴만 안 봤으면 좋겠다`,
                 ],
                 `${genKey}-hb2-t`,
               ),
@@ -4592,8 +5648,8 @@ export function generateRoundNewsFeed(
             title: pickLine(
               'hbt',
               [
-                isUnhappy && `${bClub} ${bName} 못 뛴다고 뿔났다는데? ${winKo}에 싸게 나올 듯`,
-                !isUnhappy && `${bName} 요즘 폼 때문에 구단에서 싸게 넘긴다는 얘기 있음`,
+                !isInForm && isUnhappy && `${bClub} ${bName} 못 뛴다고 뿔났다는데? ${winKo}에 싸게 나올 듯`,
+                !isInForm && !isUnhappy && `${bName} 요즘 폼 때문에 구단에서 싸게 넘긴다는 얘기 있음`,
                 `${bClub} ${bName} ${nextBargain.discountPct}% 할인설 봤냐`,
                 `${winKo}에 ${bName} 싸게 나온다는데 살 사람?`,
                 `${bName}(OVR ${nextBargain.ovr}) 우리 팀에 필요하냐 아니냐`,
@@ -4608,8 +5664,9 @@ export function generateRoundNewsFeed(
                 `기사 여러 개 떴더라. ${winWhen} 이적시장 열리면 ${bClub}에서 ${bName} 싸게 내놓을 듯. 우리 팀도 돈 좀 아껴뒀다가 질러보면 안 되냐`,
                 `${bClub} 쪽 기사 보니까 ${josa(bName, '을/를')} ${nextBargain.discountPct}%쯤 깎아서 판다고 함. ${nextBargain.position} 보는 사람들은 ${winWhen} 이적시장 챙겨 봐라`,
                 `OVR ${nextBargain.ovr}인데 시장가보다 싸게 나온다고 한다. 나는 산다에 한 표. 반대하는 사람은 이유 좀 적어줘`,
-                `${isUnhappy ? '못 뛰어서 나오는 거면 우리 와서 뛰게 해주면 되잖아' : '폼은 돌아올 수도 있는데 가격은 안 돌아온다'}. ${winWhen} 이적시장 전에 자금부터 확인하자`,
-                `${josa(bName, '이/가')} 우리 유니폼 입으면 어디에 서야 되냐. ${winWhen} 이적시장에 싸게 나온다길래 미리 고민 중`,
+                !isInForm &&
+                  `${isUnhappy ? '못 뛰어서 나오는 거면 우리 와서 뛰게 해주면 되잖아' : '폼은 돌아올 수도 있는데 가격은 안 돌아온다'}. ${winWhen} 이적시장 전에 자금부터 확인하자`,
+                !isOldBoy && `${josa(bName, '이/가')} 우리 유니폼 입으면 어디에 서야 되냐. ${winWhen} 이적시장에 싸게 나온다길래 미리 고민 중`,
                 `솔직히 ${bName} 정가면 안 산다. 근데 ${nextBargain.discountPct}% 빼준다고 하면 얘기가 다르지`,
               ],
               `${genKey}-hbp-t`,
@@ -4629,7 +5686,7 @@ export function generateRoundNewsFeed(
                     `자리 하나 비워두고 기다리자`,
                     `급하게 사지 말고 나이랑 폼부터 보자`,
                     `${nextBargain.position} 자리면 우리도 한 명 더 있으면 좋긴 하지`,
-                    `월급까지 계산해 보고 다시 얘기하자`,
+                    `월급까지 계산해 보고 정하자`,
                   ],
                   `${genKey}-hbc1-t`,
                 ),
@@ -4710,6 +5767,17 @@ export function generateRoundNewsFeed(
             },
           ],
         });
+        const watched = {
+          buyer: seededMegaOffer.buyingClubName,
+          club: userClubName,
+          player: seededMegaOffer.targetPlayerName,
+          position: seededMegaOffer.targetPosition,
+          ovr: megaTarget.ovr,
+          when: winWhen,
+          premiumPct: seededMegaOffer.premiumPct,
+          contractRunsOut,
+        };
+        dressSide(`${genKey}-${topicKey}`, 'mg', watched);
 
         if (!existingPostKeys.has(topicKey)) {
           newPosts.unshift({
@@ -4739,6 +5807,7 @@ export function generateRoundNewsFeed(
               },
             ],
           });
+          dressSidePost(`${genKey}-post-${topicKey}`, 'mq', watched);
         }
       }
     }
@@ -4853,6 +5922,8 @@ export function generateRoundNewsFeed(
     if (!ev) return false;
     return ev.status !== 'released' || round > ev.expiresRound;
   };
+  const hijackTurns: number[] = [];
+  let isHijackReasonTold = false;
   for (const cue of recentMarketNewsCues.filter((c) => !isStaleMarketCue(c)).slice(0, 3)) {
     const topicKey = `market-cue-${cue.id}`;
     if (isStoryTold(topicKey)) continue;
@@ -4885,6 +5956,12 @@ export function generateRoundNewsFeed(
             likes: 138 + (stableHash(`${genKey}-yc1`) % 80),
           },
         ],
+      });
+      dressSide(`${genKey}-${topicKey}`, 'yc', {
+        player: cue.playerName,
+        position: cue.position,
+        club: userClubName,
+        ovr: cue.ovr,
       });
       if (!existingPostKeys.has(topicKey)) {
         newPosts.unshift({
@@ -4932,6 +6009,14 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      dressSide(`${genKey}-${topicKey}`, 'li', {
+        player: cue.playerName,
+        position: cue.position,
+        club: userClubName,
+        from: cue.clubName ?? '유럽 명문',
+        ovr: cue.ovr,
+        feeM: cue.feeM ?? 8,
+      });
     } else if (cue.kind === 'big_cash_sale') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
@@ -4961,6 +6046,14 @@ export function generateRoundNewsFeed(
             likes: 184 + (stableHash(`${genKey}-cs1`) % 90),
           },
         ],
+      });
+      dressSide(`${genKey}-${topicKey}`, 'cs', {
+        player: cue.playerName,
+        position: cue.position,
+        club: userClubName,
+        to: cue.clubName ?? '유럽 빅클럽',
+        ovr: cue.ovr,
+        feeM: cue.feeM ?? 45,
       });
     } else if (cue.kind === 'youth_match_growth') {
       const prevOvr = cue.oldOvr ?? Math.max(70, cue.ovr - 1);
@@ -4992,6 +6085,13 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      dressSide(`${genKey}-${topicKey}`, 'yg', {
+        player: cue.playerName,
+        position: cue.position,
+        club: userClubName,
+        prevOvr,
+        ovr: cue.ovr,
+      });
     } else if (cue.kind === 'role_playstyle_unlock') {
       const styleLabel = cue.reason ?? '신규 플레이스타일';
       newItems.push({
@@ -5021,8 +6121,15 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      dressSide(`${genKey}-${topicKey}`, 'st', {
+        player: cue.playerName,
+        position: cue.position,
+        club: userClubName,
+        style: styleLabel,
+      });
     } else if (cue.kind === 'monthly_potm') {
       const isUserWinner = cue.clubName === userClubName;
+      const isOldBoy = !isUserWinner && wasOurs(cue.playerId);
       newItems.push({
         id: `${genKey}-${topicKey}`,
         round: cue.round,
@@ -5065,15 +6172,31 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      const potm = readPotmRecord(cue.reason);
+      if (potm) {
+        dressSide(`${genKey}-${topicKey}`, isUserWinner ? 'pm' : 'po', {
+          ...potm,
+          player: cue.playerName,
+          position: cue.position,
+          club: cue.clubName ?? userClubName,
+          ourClub: userClubName,
+        });
+      }
+      const award = newItems[newItems.length - 1];
+      if (isOldBoy) {
+        award.body = `${award.body} ${josa(cue.playerName, '은/는')} ${userClubName} 유니폼을 입었던 선수입니다.`;
+        award.comments = award.comments?.slice(0, 1).map((line) => ({ ...line, text: `우리 유니폼 입던 선수가 저기서 상을 받네. 축하는 하는데 박수는 작게 친다` }));
+      }
     } else if (cue.kind === 'monthly_motm') {
+      const winner = pressManagerTitle(cue.playerName, userClubName, seasonNumber);
       newItems.push({
         id: `${genKey}-${topicKey}`,
         round: cue.round,
         competition: 'league',
         category: 'media',
         sourceLabel: leagueMedia[1] ?? leagueMedia[0] ?? '리그 사무국',
-        headline: `[이달의 감독] ${userClubName} ${formatManagerTitle(cue.playerName)}, 최근 6라운드 승점 1위`,
-        body: `${cue.reason ? `${cue.reason}. ` : ''}${josa(formatManagerTitle(cue.playerName), '이/가')} 이달의 감독으로 뽑혔습니다. 수상 소식에 라커룸 분위기도 좋아졌습니다(팀 사기 +1).`,
+        headline: `[이달의 감독] ${winner.startsWith(userClubName) ? winner : `${userClubName} ${winner}`}, 최근 6라운드 승점 1위`,
+        body: `${cue.reason ? `${cue.reason}. ` : ''}${josa(winner, '이/가')} 이달의 감독으로 뽑혔습니다. 수상 소식에 라커룸 분위기도 좋아졌습니다(팀 사기 +1).`,
         priority: 93,
         topicKey,
         visualMeta: {
@@ -5090,7 +6213,29 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      const motm = readMotmRecord(cue.reason);
+      if (motm) {
+        dressSide(`${genKey}-${topicKey}`, 'mm', {
+          ...motm,
+          manager: winner,
+          club: userClubName,
+        });
+      }
     } else if (cue.kind === 'big_match_spotlight') {
+      // yesterday's big match is no story any more, and the one between the two clubs already tells how this man did
+      const isTonight =
+        reportsLastMatch && lastUserMatch?.round === cue.round && cue.id.startsWith(`spotlight-${lastUserMatch.competition ?? 'league'}-`);
+      if (!isTonight || newItems.some((it) => it.id === `${genKey}-our-relation`)) continue;
+      const note = cue.reason?.replace(/^[^\p{L}\p{N}]+/u, '');
+      const howItEnded = pickLine(
+        'bmb',
+        [
+          `${josa(userClubName, '과/와')} ${oppName}의 빅매치는 ${uGoals}-${josa(`${oGoals}`, '으로/로')} 끝났습니다.`,
+          `${oppName}전 결과는 ${uGoals}-${oGoals}입니다.`,
+          `${userClubName} ${uGoals}-${oGoals} ${oppName}, 모두가 기다리던 경기가 끝났습니다.`,
+        ],
+        `${genKey}-bmb-t`,
+      );
       newItems.push({
         id: `${genKey}-${topicKey}`,
         round: cue.round,
@@ -5105,8 +6250,8 @@ export function generateRoundNewsFeed(
           ],
           `${genKey}-${topicKey}-h`,
         ),
-        body: cue.reason
-          ? cue.reason.replace(/^[^\p{L}\p{N}]+/u, '')
+        body: note
+          ? `${howItEnded} ${note}`
           : `${josa(userClubName, '와/과')} ${cue.clubName ?? '상대 팀'}의 빅매치가 끝났습니다.`,
         priority: 90,
         topicKey,
@@ -5166,6 +6311,14 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      const released = {
+        player: cue.playerName,
+        position: cue.position,
+        from: cue.clubName ?? '유럽 빅클럽',
+        ovr: cue.ovr,
+        bonusM: cue.feeM ?? 18,
+      };
+      dressSide(`${genKey}-${topicKey}`, 'fr', released);
       if (!existingPostKeys.has(topicKey)) {
         newPosts.unshift({
           id: `${genKey}-post-${topicKey}`,
@@ -5187,18 +6340,58 @@ export function generateRoundNewsFeed(
             },
           ],
         });
+        dressSidePost(`${genKey}-post-${topicKey}`, 'fs', released);
       }
     } else if (cue.kind === 'hijack_stolen') {
       const rivalName = cue.clubName ?? '유럽 빅클럽';
       const feeLabel = cue.feeM ? `€${cue.feeM}M` : '더 좋은 조건';
+      const lost = cue.playerName;
+      const lostLabel = `${lost}(${cue.position} · OVR ${cue.ovr})`;
+      const drawn = Number(pickLine('hj', ['0', '1', '2'], `${genKey}-${topicKey}-turn`));
+      // two men lost on one day never share their wording
+      const turn = [drawn, (drawn + 1) % 3, (drawn + 2) % 3].find((t) => !hijackTurns.includes(t)) ?? drawn;
+      hijackTurns.push(turn);
+      /** Another target went the same way in the same market */
+      const lostBefore = recentMarketNewsCues.find(
+        (c) => c !== cue && c.kind === 'hijack_stolen' && c.round === cue.round && newItems.some((it) => it.topicKey === `market-cue-${c.id}`),
+      );
+      const market = cue.id.startsWith('hijack-w-') ? '하루에' : '이번 여름에만';
+      // the second wording tells the higher price itself, and no page gives the same reason twice
+      const reason: string | undefined = (turn === 1 && cue.feeM) || isHijackReasonTold ? undefined : cue.reason;
+      isHijackReasonTold ||= reason !== undefined;
+      const talk = [
+        {
+          title: `[속보] ${lost} ${josa(rivalName, '으로/로')} 간다… 우리 다 잡은 거 아니었냐`,
+          body: `거의 합의 직전까지 갔던 ${josa(lost, '을/를')} ${josa(rivalName, '이/가')} 가로채감(${feeLabel}). 유니폼 이름 새길 준비까지 했는데 허탈하네`,
+          answer: '언젠가 만나면 그때 갚아주자',
+        },
+        {
+          title: `[속보] ${lost} ${rivalName}행. 나는 이미 응원가 가사 두 줄 써 놨는데`,
+          body: `${josa(rivalName, '이/가')} 막판에 ${cue.feeM ? `${josa(feeLabel, '을/를')} 불렀다고 함` : '더 좋은 조건을 내밀었다고 함'}. 두 번째 줄은 운율까지 맞았단 말이다`,
+          answer: '그 가사 이름만 바꿔서 다음 사람한테 쓰자',
+        },
+        {
+          title: `${lost} 놓쳤다. ${josa(rivalName, '이/가')} 데려감`,
+          body: `영입 후보 정리해 둔 표에서 이름 하나 지웠다(${feeLabel}). 지우개질하는데 종이가 찢어지더라. 다음 후보 누구냐`,
+          answer: '표 다시 뽑아라. 어차피 자리는 채워야 된다',
+        },
+      ][turn];
       newItems.push({
         id: `${genKey}-${topicKey}`,
         round: cue.round,
         competition: 'league',
         category: 'transfer_spoiler',
         sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
-        headline: `[속보] ${rivalName}, ${userClubName}의 ${cue.playerName} 영입 막판 하이재킹`,
-        body: `${josa(userClubName, '이/가')} 합의를 눈앞에 뒀던 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})${josaOf(cue.playerName, '을/를')} ${josa(rivalName, '이/가')} 데려갔습니다(${feeLabel}). ${cue.reason ?? '계약서에 이름을 쓰기 직전이었습니다.'}`,
+        headline: [
+          `[속보] ${rivalName}, ${userClubName}의 ${lost} 영입 막판 하이재킹`,
+          `${lost} 하이재킹, ${userClubName} 대신 ${josa(rivalName, '으로/로')} 간다`,
+          `${josa(userClubName, '이/가')} 기다리던 ${lost}, ${rivalName}의 하이재킹에 놓쳤다`,
+        ][turn],
+        body: [
+          `${josa(userClubName, '이/가')} 합의를 눈앞에 뒀던 ${lostLabel}${josaOf(lost, '을/를')} ${josa(rivalName, '이/가')} 데려갔습니다(${feeLabel}). ${reason ?? '계약서에 이름을 쓰기 직전이었습니다.'}`,
+          `${lostLabel}의 다음 팀은 ${rivalName}입니다. ${josa(userClubName, '과/와')} 이야기를 나누던 중에 ${josa(rivalName, '이/가')} ${cue.feeM ? `더 큰 금액(${feeLabel})을 냈습니다` : '더 좋은 조건을 냈습니다'}.${reason ? ` ${reason}` : ''}`,
+          `${josa(userClubName, '이/가')} 기다리던 ${lostLabel}의 서명은 ${rivalName} 계약서에 들어갔습니다.${cue.feeM ? ` 이적료는 ${feeLabel}입니다.` : ''}${reason ? ` ${reason}` : ''}`,
+        ][turn],
         priority: 94,
         topicKey,
         visualMeta: {
@@ -5215,12 +6408,20 @@ export function generateRoundNewsFeed(
         comments: [
           {
             author: ch1,
-            text: `아 ${cue.playerName} 거의 다 잡았는데 ${josa(rivalName, '이/가')} 막판에 돈 얹어서 채가네 ㅠㅠ`,
+            text: [
+              `아 ${lost} 거의 다 잡았는데 ${josa(rivalName, '이/가')} 막판에 ${cue.feeM ? '돈' : '조건'} 얹어서 채가네 ㅠㅠ`,
+              `계약서 볼펜까지 준비했을 텐데 볼펜만 남았네`,
+              `${lost} 우리 유니폼 입은 모습까지 상상해 놨는데 ㅠㅠ`,
+            ][turn],
             likes: 218 + (stableHash(`${genKey}-hj1`) % 95),
           },
           {
             author: ch2,
-            text: `무리해서 안 따라간 것도 용기다. 그 돈으로 다른 선수 보자`,
+            text: [
+              `무리해서 안 따라간 것도 용기다. 그 돈으로 다른 선수 보자`,
+              `${josa(rivalName, '은/는')} 우리 스카우트 메모를 보고 사는 거냐`,
+              `제일 무서운 기사가 '합의 임박'이다. 다음부터는 도장 찍고 알려줘라`,
+            ][turn],
             likes: 142 + (stableHash(`${genKey}-hj2`) % 70),
           },
         ],
@@ -5231,9 +6432,11 @@ export function generateRoundNewsFeed(
           round,
           competition,
           boardTag: '이적루머',
-          title: `[속보] ${cue.playerName} ${josa(rivalName, '으로/로')} 간다… 우리 다 잡은 거 아니었냐`,
+          title: lostBefore ? `${market} 두 명 놓친 이적시장, 이게 맞냐` : talk.title,
           author: ch3,
-          body: `거의 합의 직전까지 갔던 ${josa(cue.playerName, '을/를')} ${josa(rivalName, '이/가')} 가로채감(${feeLabel}). 유니폼 이름 새길 준비까지 했는데 허탈하네`,
+          body: lostBefore
+            ? `${josa(lostBefore.playerName, '은/는')} ${josa(lostBefore.clubName ?? '다른 팀', '으로/로')}, ${josa(lost, '은/는')} ${josa(rivalName, '으로/로')}. 기사 두 개를 나란히 띄워 놓고 어느 쪽에 먼저 화낼지 고르는 중`
+            : talk.body,
           views: 5340 + (stableHash(`${genKey}-hjv`) % 2400),
           upvotes: 312 + (stableHash(`${genKey}-hju`) % 160),
           downvotes: 14,
@@ -5241,7 +6444,7 @@ export function generateRoundNewsFeed(
           comments: [
             {
               author: ch1,
-              text: `언젠가 만나면 그때 갚아주자`,
+              text: lostBefore ? '둘 다 화내고 커피 한 잔 마셔라. 이적시장 하루 이틀 보냐' : talk.answer,
               likes: 128 + (stableHash(`${genKey}-hjc1`) % 65),
             },
           ],
@@ -5298,6 +6501,18 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+      const rumour = {
+        player: ev.playerName,
+        position: ev.position,
+        from: ev.originClubName,
+        ourClub: userClubName,
+        ovr: ev.ovr,
+        roundsLeft,
+        releaseRound: ev.releaseRound,
+        bonusM: ev.signingBonusM,
+        reason: ev.reason,
+      };
+      dressSide(`${genKey}-${topicKey}`, 'fm', rumour);
 
       if (!existingPostKeys.has(topicKey)) {
         newPosts.unshift({
@@ -5307,7 +6522,15 @@ export function generateRoundNewsFeed(
           boardTag: '이적루머',
           title: `${ev.originClubName} ${ev.playerName}(OVR ${ev.ovr}) 감독이랑 대판 싸웠다는데? 계약 해지 간다고 함`,
           author: dh3,
-          body: `기사 여러 군데서 떴음. ${roundsLeft}라운드 뒤(${ev.releaseRound}R)쯤 FA로 나온다는 얘기고 예상 계약금은 €${ev.signingBonusM}M 정도. FA 영입 횟수 남겨둔 사람이 승자다`,
+          body: pickLine(
+            'fqb',
+            [
+              `기사 여러 군데서 떴음. ${roundsLeft}라운드 뒤(${ev.releaseRound}R)쯤 FA로 나온다는 얘기고 예상 계약금은 €${ev.signingBonusM}M 정도. FA 영입 횟수 남겨둔 사람이 승자다`,
+              `${ev.playerName} ${ev.releaseRound}R쯤 FA로 나온다고 함. 이적료 0원이면 일단 줄부터 서자. 계약금은 €${ev.signingBonusM}M쯤 부른다더라`,
+              `${ev.playerName} 다음 팀 찾는 중이라고 함. ${roundsLeft}라운드 남았는데 우리 ${ev.position} 자리는 비어 있냐? 계약금 €${ev.signingBonusM}M부터 챙겨 놓자`,
+            ],
+            `${genKey}-${topicKey}-fqb`,
+          ),
           views: 6850 + (stableHash(`${genKey}-fdrnv`) % 3400),
           upvotes: 458 + (stableHash(`${genKey}-fdrnu`) % 220),
           downvotes: 11 + (stableHash(`${genKey}-fdrnd`) % 18),
@@ -5315,24 +6538,44 @@ export function generateRoundNewsFeed(
           comments: [
             {
               author: dh1,
-              text: `이건 기다렸다가 무조건 데려와야지 ㅋㅋㅋ OVR ${ev.ovr} 주전급이 이적료 0원`,
+              text: pickLine(
+                'fqc1',
+                [
+                  `이건 기다렸다가 무조건 데려와야지 ㅋㅋㅋ OVR ${ev.ovr}인데 이적료 0원`,
+                  `우리 ${ev.position} 몇 명인지부터 세어 보고 온다`,
+                  `${ev.releaseRound}R까지 자리 하나 비워 두자`,
+                ],
+                `${genKey}-${topicKey}-fqc1`,
+              ),
               likes: 218 + (stableHash(`${genKey}-fdrnc1`) % 90),
             },
             {
               author: dh2,
-              text: `FA 영입 횟수 벌써 다 쓴 사람 손… 나다 ㅠㅠ`,
+              text: pickLine(
+                'fqc2',
+                [
+                  `우리만 이 기사 본 거 아니다. 다른 팀들도 줄 선다`,
+                  `화해했다는 기사 뜨면 이 글 다 같이 지우는 거다`,
+                  `등번호 남는 거 있나 찾아보고 온다`,
+                ],
+                `${genKey}-${topicKey}-fqc2`,
+              ),
               likes: 147 + (stableHash(`${genKey}-fdrnc2`) % 70),
             },
           ],
         });
+        dressSidePost(`${genKey}-post-${topicKey}`, 'fq', rumour);
       }
     }
   }
 
   // a thin round still has a second story to read
   const hasYouthStory = (): boolean => newItems.some((it) => it.id === `${genKey}-aiyouth`);
-  if (newItems.length < 2 && !hasRecentYouthStory && !hasYouthStory()) pushYouthStory();
-  if (newItems.length < 2) pushRoundFiller();
+  if (newItems.length < 2 && (!satOutUclRound || (ucl && isUclByeRound(ucl, round)))) pushUclFiller();
+  if (newItems.length < 2 && !hasRecentYouthStory && !isLastLeagueRound && !hasYouthStory()) pushYouthStory();
+  // the season does not end without the name of the champion
+  const isChampionTold = titleRace?.kinds.some((kind) => kind === 'title_clinched' || kind.startsWith('final_day_')) === true;
+  if (newItems.length < 2 || (isLastLeagueRound && !isChampionTold)) pushRoundFiller();
   if (newItems.length < 2 && !hasYouthStory()) pushYouthStory();
 
   // Sort this round's news by priority descending so the biggest story leads at the very top
@@ -5343,18 +6586,87 @@ export function generateRoundNewsFeed(
     // a filler about another club's youngster must not push our own last European story off the top
     .filter((it) => !(satOutUclRound && it.id === `${genKey}-aiyouth`))
     .sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50))
-    .slice(0, 4)
-    .map(withRoundLabel);
+    // four to a page, and the report of our own match and the final table are always among them
+    .filter((it, _, all) => {
+      const always = all.filter((x) => x === all.find(isOurReport) || (isLastLeagueRound && x.id === `${genKey}-filler-table`));
+      return always.includes(it) || all.filter((x) => !always.includes(x)).slice(0, 4 - always.length).includes(it);
+    })
+    .map(withRoundLabel)
+    .map(withWrittenAnswers);
+  /**
+   * Only the first story of a page is shown with its picture, and a losing side would look at the same rain and the
+   * same microphones for weeks: a defeat with a scene of its own shows that one, and never a third time in a row.
+   */
+  const leadPicture = (lead: SeasonNewsItem): NewsHeroVisualMeta | undefined => {
+    const meta = lead.visualMeta;
+    if (meta?.kind !== 'crisis_press') return meta;
+    const isEurope = competition === 'ucl';
+    const pagesBefore = existingItems.filter((it) => it.round !== round || (it.competition === 'ucl') !== isEurope);
+    const [before] = recentLeadScenes(pagesBefore, 1);
+    const isWorn = isPressSceneWorn(pagesBefore);
+    if (lastUserMatch && uGoals < oGoals && meta.rightLabel === oppName && meta.isLoss) {
+      /** Their night: the picture is seen from the other side, the score is written as everywhere, our goals first */
+      const theirs = {
+        leftLabel: oppName,
+        rightLabel: userClubName,
+        leftColor: meta.rightColor,
+        rightColor: meta.leftColor,
+        scoreText,
+        venue: venue === 'home' ? ('away' as const) : venue === 'away' ? ('home' as const) : venue,
+        isLoss: true,
+      };
+      const lateLoss = storyMatch?.lateLoss;
+      const { ko } = storyMatch ?? {};
+      // a goal inside the ninety minutes did not settle a tie that went on to extra time or penalties
+      const isDecider = !ko?.pens && !(ko?.extraTime && (lateLoss?.minute ?? 0) <= 90);
+      if (lateLoss?.name && isDecider && before !== 'rain_late_goal') {
+        return { ...theirs, kind: 'rain_late_goal', playerName: lateLoss.name, playerSeed: lateLoss.name, badgeText: `${lateLoss.minute}분 결승골` };
+      }
+      const theirGoals = storyMatch?.oppGoals.filter((goal) => !goal.ownGoal) ?? [];
+      const hero = theirGoals.find((goal) => theirGoals.filter((other) => other.name === goal.name).length >= 2)?.name;
+      if (hero && before === 'crisis_press') {
+        const count = theirGoals.filter((goal) => goal.name === hero).length;
+        return { ...theirs, kind: 'hattrick_blitz', goalCount: count, playerName: hero, playerSeed: hero, badgeText: count === 2 ? '한 경기 두 골' : count === 3 ? '해트트릭' : `한 경기 ${count}골` };
+      }
+      const relation = sortedNewItems.find((it) => it.id === `${genKey}-our-relation`)?.visualMeta;
+      if (relation && relation.kind !== 'crisis_press' && before === 'crisis_press') return relation;
+    }
+    return isWorn ? { ...meta, kind: 'tactical_pressure' } : meta;
+  };
+
+  if (sortedNewItems[0]) sortedNewItems[0] = { ...sortedNewItems[0], visualMeta: leadPicture(sortedNewItems[0]) };
 
   const mergedItems = [...sortedNewItems, ...existingItems].slice(0, MAX_STORED_NEWS_ITEMS);
-  const shownNewPosts = newPosts.slice(0, 3).map(withRoundLabel);
+  // the night of a title or a European final: its post opens the board, whatever else was written after it
+  const isNightPost = (post: CommunityBoardPost): boolean =>
+    post.topicKey === `trc-post-crown-r${round}` || post.id === `${genKey}-post-ucl-final-res`;
+  const shownNewPosts = withFreshAuthors(
+    [...newPosts.filter(isNightPost), ...newPosts.filter((post) => !isNightPost(post))]
+      .slice(0, POSTS_A_ROUND)
+      .map(withRoundLabel)
+      .map(withWrittenAnswers),
+    existingPosts.slice(0, POSTS_A_ROUND),
+  );
+  for (const { templateId, title } of shownNewPosts) {
+    if (!templateId) continue;
+    postMemory?.read(templateId);
+    if (returningIds.has(templateId)) postMemory?.readTitle(title);
+  }
   const mergedPosts = [...shownNewPosts, ...existingPosts].slice(0, MAX_STORED_COMMUNITY_POSTS);
   // v12.91.0: only what the player could really read counts as told. A standing subject (tactics,
   // tickets, the scoring race) comes back on its own clock and is not written down here.
   const toldNow = [
+    ...(competition === 'ucl' && reportsLastMatch ? [storyKeyOf(uclReportKey)] : []),
     ...sortedNewItems.flatMap((it) =>
       it.topicKey && ONCE_A_SEASON_TOPIC.test(it.topicKey) ? [storyKeyOf(it.topicKey)] : [],
     ),
+    ...(sortedNewItems.some((it) => it.topicKey?.startsWith('story-prev-'))
+      ? [storyKeyOf(postTellKey(STORY_PREVIEW_COUNTER, postTellCount(STORY_PREVIEW_COUNTER) + 1))]
+      : []),
+    ...sortedNewItems.flatMap((it) => {
+      const tier = it.topicKey?.match(/^tactics-exp-(warning|danger)-/)?.[1];
+      return tier ? [storyKeyOf(postTellKey(`exposure-${tier}`, postTellCount(`exposure-${tier}`) + 1))] : [];
+    }),
     ...shownNewPosts.flatMap((p) => {
       const cand = secondaryCandidates.find((c) => c.topicKey === p.topicKey);
       return p.topicKey && cand?.perSeason !== undefined
@@ -5363,10 +6675,20 @@ export function generateRoundNewsFeed(
     }),
   ];
 
+  const isOnPage = (id: string): boolean => sortedNewItems.some((it) => it.id === `${genKey}-${id}`);
+  // a story without the count leaves the last count where it was: the next one is compared with what was read
+  const gateCount =
+    isGateCountTold && isOnPage('ticket-boom')
+      ? { soldOut: allSellouts, soldOutHome: matchdayBreakdown?.homeMatchesPlayed ?? 0 }
+      : pickGateCount(gateBefore);
+  const isGateClosedTold = gateBefore?.gateClosedTold || (!isGateOpen && (isOnPage('ticket-boom') || isOnPage('ticket-slump')));
+
   return {
     items: mergedItems,
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
+    ...gateCount,
+    ...(isGateClosedTold ? { gateClosedTold: true as const } : {}),
     publishedTransferNewsKeys: mergePublishedTransferNewsKeys(
       Array.from(publishedTransferNewsKeys),
       // Only consume events whose article actually made this round's final cut
@@ -5533,7 +6855,10 @@ export function generateSeasonEndNewsFeed(
   const isUnderdogMiracle = teamAvgOvr <= 81.5 && finalLeagueRank <= 4;
   const isNarrowTitle = finalLeagueRank === 1 && runnerUpGap <= 2;
   const isRelegationSurvival = finalLeagueRank >= leagueSize - 4 && finalLeagueRank <= leagueSize - 3;
-  const managerTitle = formatManagerTitle(managerName);
+  const managerTitle = pressManagerTitle(managerName, userClubName, seasonNumber);
+  const isUnnamed = managerTitle === `${userClubName} 감독`;
+  /** The way his own fans speak of him */
+  const managerToFans = isUnnamed ? '감독님' : managerTitle;
   // v12.91.0: written between the league and the Champions League — the league is over, the season is not
   const uclAhead = stage === 'league_end' && finalLeagueRank <= 4;
 
@@ -5586,7 +6911,7 @@ export function generateSeasonEndNewsFeed(
         isWin: true,
       },
       comments: mkComments(`${genKey}-trb-c`, [
-        { text: `진짜 세 개를 다 드네 ㄷㄷ ${managerTitle} 종신 계약서 당장 가져와라` },
+        { text: `진짜 세 개를 다 드네 ㄷㄷ ${managerToFans} 종신 계약서 당장 가져와라` },
         { text: `동상 세울 자리부터 알아봐라 ㅋㅋ 경기장 앞에 빈자리 있더라` },
         { text: `ㄴ 이런 시즌을 또 볼 수 있을까 ㅠㅠ 오늘은 그냥 즐기자`, isReply: true },
         { text: `손자한테 얘기해 줄 거 생겼다. 아직 결혼도 안 했지만` },
@@ -5600,7 +6925,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '개념글',
       title: `${userClubName} 트레블 ㅋㅋㅋㅋㅋ 이거 실화냐??`,
       author: pickDistinctHandles(`${genKey}-pt`, 1)[0],
-      body: `리그 ${leaguePoints}점으로 우승하고 ${cupName} 먹고 빅이어까지 드는 걸 내 눈으로 보네. 시즌 초에 욕했던 거 다 취소한다. ${managerTitle} 사랑합니다`,
+      body: `리그 ${leaguePoints}점으로 우승하고 ${cupName} 먹고 빅이어까지 드는 걸 내 눈으로 보네. 시즌 초에 욕했던 거 다 취소한다. ${managerToFans} 사랑합니다`,
       views: 14200 + (stableHash(`${genKey}-v1`) % 6000),
       upvotes: 890 + (stableHash(`${genKey}-u1`) % 450),
       downvotes: 14,
@@ -5650,7 +6975,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '속보',
       title: `챔스 우승했다!!! 빅이어 드는 거 보고도 안 믿긴다 ㄷㄷ`,
       author: pickDistinctHandles(`${genKey}-pu`, 1)[0],
-      body: `토너먼트 내내 마음 졸였는데 끝내 들어 올렸다. ${managerTitle} 진짜 고맙습니다. 오늘 밤엔 하이라이트만 열 번 볼 거임`,
+      body: `토너먼트 내내 마음 졸였는데 끝내 들어 올렸다. ${managerToFans} 진짜 고맙습니다. 오늘 밤엔 하이라이트만 열 번 볼 거임`,
       views: 11200 + (stableHash(`${genKey}-v2`) % 4500),
       upvotes: 710 + (stableHash(`${genKey}-u2`) % 310),
       downvotes: 19,
@@ -5677,7 +7002,7 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 리그 결산`,
       priority: 98,
       headline: titleTone,
-      body: `${managerTitle}의 ${josa(userClubName, '이/가')} ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 ${uclAhead ? '리그를' : '시즌을'} 마쳤습니다.${cupWon ? ` ${cupName}까지 우승해 국내 대회 두 개를 모두 가져갔습니다.` : ''}${uclRunnerUp ? ' 다만 챔피언스리그 결승 패배는 아쉬움으로 남았습니다.' : uclAhead ? ' 이제 챔피언스리그가 남았습니다.' : ''}`,
+      body: `${isUnnamed ? '' : `${managerTitle}의 `}${josa(userClubName, '이/가')} ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 ${uclAhead ? '리그를' : '시즌을'} 마쳤습니다.${cupWon ? ` ${cupName}까지 우승해 국내 대회 두 개를 모두 가져갔습니다.` : ''}${uclRunnerUp ? ' 다만 챔피언스리그 결승 패배는 아쉬움으로 남았습니다.' : uclAhead ? ' 이제 챔피언스리그가 남았습니다.' : ''}`,
       spoilerTag: isUnbeaten ? '무패 우승' : isDouble ? '국내 더블' : `${leagueKoreanName} 우승`,
       visualMeta: {
         kind: 'title_parade',
@@ -5695,7 +7020,7 @@ export function generateSeasonEndNewsFeed(
             ? `한 번을 안 졌다고?? 이 말 하려고 1년 기다렸다 ㅋㅋㅋ`
             : isNarrowTitle
               ? `마지막까지 피 말렸다 ㅋㅋ 심장 떨어질 뻔`
-              : `시즌 내내 제일 꾸준한 팀이 우승했다. ${managerTitle} 고생하셨습니다`,
+              : `시즌 내내 제일 꾸준한 팀이 우승했다. ${managerToFans} 고생하셨습니다`,
         },
         {
           text: uclRunnerUp
@@ -5743,8 +7068,8 @@ export function generateSeasonEndNewsFeed(
         ? `${userClubName}, 챔피언스리그 결승서 패배… 빅이어까지 한 경기 모자랐다`
         : `${userClubName}, 승점 ${leaguePoints}점으로 ${leagueKoreanName} 2위`,
       body: uclRunnerUp
-        ? `${josa(userClubName, '은/는')} 챔피언스리그를 준우승으로 마쳤습니다. 리그 성적은 ${finalLeagueRank}위(승점 ${leaguePoints}점). 원정 팬들은 시상식이 끝날 때까지 자리를 지켰습니다.`
-        : `${josa(userClubName, '이/가')} 최종 2위로 ${uclAhead ? '리그를' : '시즌을'} 마쳤습니다. 우승 세리머니는 다른 팀의 몫이었지만 원정 팬들은 끝까지 남아 박수를 보냈습니다.${uclAhead ? ' 다음은 챔피언스리그입니다.' : ''}`,
+        ? `${josa(userClubName, '은/는')} 챔피언스리그를 준우승으로 마쳤습니다. 리그 성적은 ${finalLeagueRank}위(승점 ${leaguePoints}점). 팬들은 시상식이 끝날 때까지 자리를 지켰습니다.`
+        : `${josa(userClubName, '이/가')} 최종 2위로 ${uclAhead ? '리그를' : '시즌을'} 마쳤습니다. 우승 세리머니는 다른 팀의 몫이었지만 팬들은 끝까지 남아 박수를 보냈습니다.${uclAhead ? ' 다음은 챔피언스리그입니다.' : ''}`,
       spoilerTag: cupWon ? `${cupName} 우승 · ${uclRunnerUp ? 'UCL 준우승' : '리그 2위'}` : uclRunnerUp ? 'UCL 준우승' : '리그 준우승',
       visualMeta: {
         kind: 'crisis_press',
@@ -5847,7 +7172,7 @@ export function generateSeasonEndNewsFeed(
                 ? `살아남았으니까 50점. 더는 못 준다`
                 : `솔직히 60점. 가운데서 자꾸 밀리는 거 보기 힘들었음`,
         },
-        { text: uclAhead ? `ㄴ 점수는 챔스까지 보고 매기자` : `ㄴ 유스 애들 더 보고 싶었는데 시즌이 끝나버렸네`, isReply: true },
+        { text: uclAhead ? `ㄴ 점수는 챔스까지 보고 매기자` : `ㄴ 나도 비슷하게 봤다. 반박은 내일 받는다`, isReply: true },
       ]),
     });
   }
@@ -5956,7 +7281,8 @@ export function generateSeasonEndNewsFeed(
       ]),
     });
 
-    const buyoutTpl = pick(BOSMAN_BUYOUT_TEMPLATES, `${genKey}-buy-post`);
+    // one a season, another one each time
+    const buyoutTpl = BOSMAN_BUYOUT_TEMPLATES[(stableHash(userClubName) + seasonNumber) % BOSMAN_BUYOUT_TEMPLATES.length];
     endPosts.push(
       instantiateCommunityPost({
         template: buyoutTpl,
@@ -6015,7 +7341,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '개념글',
       title: `올 시즌 제일 많이 큰 선수: ${hero.name} (OVR ${awk.originalOvr} → ${afterOvr})`,
       author: pickDistinctHandles(`${genKey}-pawk`, 1)[0],
-      body: `시즌 초엔 평범했는데 ${josa(managerTitle, '이/가')} 계속 쓰더니 OVR ${afterOvr}까지 컸음 ㅋㅋㅋ${seasonNumber < 3 ? ' 직접 키운 선수라 재계약도 30% 싸다니 효자네' : ' 이런 게 진짜 축구 보는 재미지'}`,
+      body: `시즌 초엔 평범했는데 ${josa(managerToFans, '이/가')} 계속 쓰더니 OVR ${afterOvr}까지 컸음 ㅋㅋㅋ${seasonNumber < 3 ? ' 직접 키운 선수라 재계약도 30% 싸다니 효자네' : ' 이런 게 진짜 축구 보는 재미지'}`,
       views: 7400 + (stableHash(`${genKey}-va`) % 2800),
       upvotes: 480 + (stableHash(`${genKey}-ua`) % 210),
       downvotes: 9,
@@ -6092,7 +7418,7 @@ export function generateSeasonEndNewsFeed(
           ? `챔피언 ${userClubName}의 시즌 ${nextNum}, 이번엔 지키는 쪽이다`
           : totalL >= 1 || totalU >= 1
             ? `놓친 트로피를 되찾으러, ${userClubName}의 시즌 ${nextNum}`
-            : `${userClubName}, 시즌 ${nextNum} 준비 시작… ${managerTitle}의 여름이 바빠진다`;
+            : `${userClubName}, 시즌 ${nextNum} 준비 시작… ${isUnnamed ? '감독' : managerTitle}의 여름이 바빠진다`;
     endItems.push({
       id: `${genKey}-dynasty-preview`,
       round: roundNum,
@@ -6139,5 +7465,7 @@ export function generateSeasonEndNewsFeed(
     publishedTransferNewsKeys: prevFeed?.publishedTransferNewsKeys,
     toldStoryKeys: prevFeed?.toldStoryKeys,
     recentLineKeys: prevFeed?.recentLineKeys,
+    ...pickGateCount(prevFeed),
+    ...(prevFeed?.gateClosedTold ? { gateClosedTold: true as const } : {}),
   };
 }

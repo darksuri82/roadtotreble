@@ -2,13 +2,15 @@ import { useId, useMemo } from 'react';
 import type { NewsHeroVisualKind, NewsHeroVisualMeta } from '../../types/dynasty';
 import type { ManagerAvatarConfig } from '../../types/game';
 import { standInSpritePlayer } from '../../engine/matchSpriteArt';
-import { resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
+  resolveMeetingKits,
   resolveNewsHeroCast,
   type ClubKitColors,
   type NewsHeroCastSources,
 } from '../../engine/playerArtIdentity';
 import { ManagerFigure, MatchPlayerFigure, type MatchPlayerFigureProps } from './MatchFigures';
+import { NewsCanvasPicture } from './newsScenes/NewsCanvasPicture';
+import { isNewsCanvasKind, NEWS_CANVAS_KINDS, type NewsCanvasKind } from './newsScenes/newsSceneArts';
 import { guardClubKitContrast } from './PixelManagerAvatar';
 
 interface NewsHeroVisualSvgProps {
@@ -110,7 +112,8 @@ export type CanonicalNewsSceneKind =
   | 'youth_debut_tunnel'
   | 'medical_injury_blow'
   | 'tactical_pressure'
-  | 'ucl_knockout_night';
+  | 'ucl_knockout_night'
+  | NewsCanvasKind;
 
 export const NEWS_HERO_SCENE_IDS: readonly CanonicalNewsSceneKind[] = [
   'transfer_here_we_go',
@@ -137,6 +140,7 @@ export const NEWS_HERO_SCENE_IDS: readonly CanonicalNewsSceneKind[] = [
   'medical_injury_blow',
   'tactical_pressure',
   'ucl_knockout_night',
+  ...NEWS_CANVAS_KINDS,
 ];
 
 function resolveSceneKind(meta: NewsHeroVisualMeta): CanonicalNewsSceneKind {
@@ -197,6 +201,14 @@ function resolveSceneKind(meta: NewsHeroVisualMeta): CanonicalNewsSceneKind {
       return 'medical_injury_blow';
     case 'ucl_knockout_night':
       return 'ucl_knockout_night';
+    case 'rivalry_tunnel':
+    case 'derby_flares':
+    case 'ex_player_goal':
+    case 'ex_player_wall':
+    case 'rain_late_goal':
+    case 'touchline_feud':
+    case 'press_night':
+      return k;
     case 'big_win':
       return 'hattrick_blitz';
     case 'big_match':
@@ -224,9 +236,10 @@ function SceneFootballer({
   pose,
   kit,
   ...figure
-}: Pick<MatchPlayerFigureProps, 'x' | 'footY' | 'player' | 'flip' | 'kitShorts' | 'shadow'> & {
+}: Pick<MatchPlayerFigureProps, 'x' | 'footY' | 'player' | 'flip' | 'shadow'> & {
   pose: FootballerPose;
-  kit: ClubKitColors;
+  /** without shorts he wears the ones that go with the shirt */
+  kit: ClubKitColors & { readonly shorts?: string };
 }) {
   return (
     <MatchPlayerFigure
@@ -234,6 +247,7 @@ function SceneFootballer({
       {...SCENE_POSES[pose]}
       kitPrimary={kit.primary}
       kitSecondary={kit.secondary}
+      kitShorts={kit.shorts}
     />
   );
 }
@@ -268,6 +282,14 @@ function PixelFootball({ x, y, scale = 1 }: { x: number; y: number; scale?: 1 | 
       ))}
     </g>
   );
+}
+
+/** the left edges of `count` props of one width, centred in their room and never more than `step` apart */
+function rowOf(count: number, from: number, room: number, width: number, step: number): number[] {
+  const free = room - width;
+  const gap = count > 1 ? Math.min(step, Math.floor(free / (count - 1))) : 0;
+  const first = from + Math.round((free - gap * (count - 1)) / 2);
+  return Array.from({ length: count }, (_, i) => first + i * gap);
 }
 
 const SHIELD_ROWS = [
@@ -718,10 +740,14 @@ export function NewsHeroVisualSvg({
   const userKitColor = clubPrimaryColor ?? leftColor;
   const playerSeed = meta.playerSeed ?? meta.playerName ?? 'player-star';
   const { player } = cast;
-  const kit = cast[cast.wears];
-  // derby picture: an unnamed opponent, in the shirt he would change into if the colours clash
+  // a picture of a match shows the shirts of that match, also when ours was the change kit
+  const meeting = resolveMeetingKits(cast.left, cast.right, meta.venue === 'away');
+  const kit = meta.venue && cast.wears === 'left' ? meeting.ours : cast[cast.wears];
+  const hostColor = meta.venue === 'away' ? rightColor : leftColor;
+  // hat-trick picture: a star and a ball for each goal
+  const goals = Math.min(10, Math.max(1, meta.goalCount ?? 3));
+  // derby picture: an unnamed opponent
   const rivalPlayer = standInSpritePlayer(`${playerSeed}-R`);
-  const awayKit = resolveMatchKitColors(cast.left.primary, cast.left.secondary, cast.right.primary, cast.right.secondary).away;
 
   const glowColor = (() => {
     switch (kind) {
@@ -759,14 +785,35 @@ export function NewsHeroVisualSvg({
       case 'dramatic_comeback':
       case 'derby_clash':
         return '#facc15';
+      case 'rivalry_tunnel':
+      case 'rain_late_goal':
+        return '#60a5fa';
+      case 'derby_flares':
+      case 'ex_player_goal':
+        return '#fb923c';
+      case 'ex_player_wall':
+        return '#14b8a6';
+      case 'touchline_feud':
+        return '#ef4444';
+      case 'press_night':
+        return '#fbbf24';
       case 'tactical_bigmatch':
       default:
         return '#10b981';
     }
   })();
 
-  const captionPrimary = cast.playerName
-    ? `${shortLabel(cast.playerName, 16)}${cast.playerOvr ? ` · OVR ${cast.playerOvr}` : ''}`
+  // two clubs or two men against each other stand side by side in the caption
+  const duel =
+    kind === 'ex_player_wall'
+      ? [cast.playerName, meta.foeName]
+      : kind === 'rivalry_tunnel' || kind === 'touchline_feud' || (kind === 'derby_flares' && !meta.playerName)
+        ? [meta.leftLabel, meta.rightLabel]
+        : [];
+  const captionPrimary = duel[0] && duel[1]
+    ? `${shortLabel(duel[0], 16)} vs ${shortLabel(duel[1], 16)}`
+    : cast.playerName
+    ? `${shortLabel(cast.playerName.replace(/\s*\(\d0s\)$/, ''), 16)}${cast.playerOvr ? ` · OVR ${cast.playerOvr}` : ''}`
     : shortLabel(meta.leftLabel ?? '오늘의 뉴스', 18);
   const captionSub =
     meta.leftLabel && meta.rightLabel && (kind === 'transfer_here_we_go' || kind === 'rival_betrayal')
@@ -1382,7 +1429,7 @@ export function NewsHeroVisualSvg({
         {/* ── 13) DRAMATIC COMEBACK (90+' Electric Night + Ball Smashing Top Corner) ── */}
         {kind === 'dramatic_comeback' && (
           <g>
-            <StadiumArchitecture seed={`dc-${playerSeed}`} accentA={leftColor} accentB="#facc15" />
+            <StadiumArchitecture seed={`dc-${playerSeed}`} accentA={hostColor} accentB="#facc15" />
             <g shapeRendering="auto">
               <polygon points="22,14 134,144 196,144 36,14" fill={`url(#${beamId})`} />
               <polygon points="338,14 164,144 226,144 324,14" fill={`url(#${beamId})`} />
@@ -1566,7 +1613,7 @@ export function NewsHeroVisualSvg({
         {/* ── 16) DERBY CLASH (Split Rivalry Stands + Rising Smoke Flares + Twin Duelists) ── */}
         {kind === 'derby_clash' && (
           <g>
-            <StadiumArchitecture seed={`dc-cl-${playerSeed}`} accentA={leftColor} accentB={rightColor} />
+            <StadiumArchitecture seed={`dc-cl-${playerSeed}`} accentA={hostColor} accentB={hostColor === leftColor ? rightColor : leftColor} />
             {/* Left vs Right Rivalry Color Wash */}
             <rect x={0} y={44} width={180} height={38} fill={leftColor} opacity={0.18} />
             <rect x={180} y={44} width={180} height={38} fill={rightColor} opacity={0.18} />
@@ -1613,39 +1660,38 @@ export function NewsHeroVisualSvg({
               footY={116}
               pose="kick"
               player={rivalPlayer}
-              kit={awayKit}
-              kitShorts={awayKit.shorts}
+              kit={meeting.theirs}
               flip
             />
           </g>
         )}
 
-        {/* ── 17) HATTRICK BLITZ (Volley Fireball + 3 Matchballs Shelf + Triple-Star LED Crest) ── */}
+        {/* ── 17) HATTRICK BLITZ (Volley Fireball + one Matchball on the Shelf and one Star on the LED Crest for each goal) ── */}
         {kind === 'hattrick_blitz' && (
           <g>
-            <StadiumArchitecture seed={`ht-${playerSeed}`} accentA={leftColor} accentB="#f97316" />
+            <StadiumArchitecture seed={`ht-${playerSeed}`} accentA={hostColor} accentB="#f97316" />
             <g shapeRendering="auto">
               <ellipse cx={196} cy={78} rx={148} ry={52} fill={`url(#${glowId})`} />
             </g>
 
-            {/* Triple-Star Hat-Trick LED Overhead Crest */}
+            {/* LED Overhead Crest */}
             <rect x={136} y={14} width={88} height={20} fill="#140c08" />
             <rect x={136} y={14} width={88} height={2} fill="#f97316" />
             <rect x={136} y={32} width={88} height={2} fill="#7c2d12" />
-            {[154, 180, 206].map((sx) => (
+            {rowOf(goals, 142, 76, 10, 26).map((sx) => (
               <g key={`hts-${sx}`}>
-                <rect x={sx - 1} y={18} width={2} height={10} fill="#fde047" />
-                <rect x={sx - 5} y={22} width={10} height={2} fill="#fde047" />
-                <rect x={sx - 3} y={20} width={6} height={6} fill="#ffffff" />
+                <rect x={sx + 4} y={18} width={2} height={10} fill="#fde047" />
+                <rect x={sx} y={22} width={10} height={2} fill="#fde047" />
+                <rect x={sx + 2} y={20} width={6} height={6} fill="#ffffff" />
               </g>
             ))}
 
-            {/* 3 Matchballs Trophy Shelf on Left Foreground */}
+            {/* Matchballs Trophy Shelf on Left Foreground */}
             <rect x={24} y={114} width={64} height={14} fill="#172033" />
             <rect x={24} y={114} width={64} height={2} fill="#f59e0b" />
-            <PixelFootball x={30} y={106} />
-            <PixelFootball x={52} y={106} />
-            <PixelFootball x={74} y={106} />
+            {rowOf(goals, 26, 60, 8, 22).map((bx) => (
+              <PixelFootball key={`htb-${bx}`} x={bx} y={106} />
+            ))}
 
             {/* Striker Unleashing Blazing Volley */}
             <SceneFootballer
@@ -1675,7 +1721,7 @@ export function NewsHeroVisualSvg({
         {/* ── 18) GK HEROICS / CLEAN SHEET (Horizontal Diving Pixel GK + Top-Corner Tip Save) ── */}
         {kind === 'gk_heroics' && (
           <g>
-            <StadiumArchitecture seed={`gk-${playerSeed}`} accentA="#14b8a6" accentB={leftColor} />
+            <StadiumArchitecture seed={`gk-${playerSeed}`} accentA="#14b8a6" accentB={hostColor} />
             <g shapeRendering="auto">
               <ellipse cx={180} cy={76} rx={148} ry={52} fill={`url(#${glowId})`} />
             </g>
@@ -1711,7 +1757,7 @@ export function NewsHeroVisualSvg({
         {/* ── 19) CUP GIANT KILLING (Towering Dark Giant Cracked Crown vs Leaping Underdog) ── */}
         {kind === 'cup_giant_killing' && (
           <g>
-            <StadiumArchitecture seed={`cgk-${playerSeed}`} accentA={leftColor} accentB="#fde047" />
+            <StadiumArchitecture seed={`cgk-${playerSeed}`} accentA={hostColor} accentB="#fde047" />
             <g shapeRendering="auto">
               <polygon points="28,12 110,144 176,144 48,12" fill={`url(#${beamId})`} />
               <ellipse cx={160} cy={76} rx={146} ry={52} fill={`url(#${glowId})`} />
@@ -2038,6 +2084,8 @@ export function NewsHeroVisualSvg({
             <PixelFootball x={202} y={110} />
           </g>
         )}
+
+        {isNewsCanvasKind(kind) && <NewsCanvasPicture kind={kind} meta={meta} cast={cast} managerAvatar={managerAvatar} />}
 
         {/* Crisp Cinematic Edge Vignette */}
         <rect x={0} y={0} width={W} height={2} fill="#02040a" opacity={0.55} />

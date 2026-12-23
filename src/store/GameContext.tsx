@@ -178,16 +178,22 @@ import {
   createOtherLeaguesState,
   syncTransferToOtherLeagues,
 } from '../engine/otherLeaguesEngine';
+import { openRoundStory, printPhoneNews } from '../engine/roundStoryEngine';
 import {
   buildPhase2HandoffState,
   clearPhase2Handoff,
-  savePhase2Handoff,
 } from '../engine/phase2Bridge';
 import { evaluatePositionFit } from '../engine/positionEngine';
 import {
   computePostMatchRoleGrowth,
   getPlayerAssignedRoleKeyStats,
 } from '../engine/roleDevelopmentEngine';
+import {
+  recordDynastyNarrative,
+  sanitizeAlumni,
+  sanitizeNewsDeck,
+  sanitizeRivalryState,
+} from '../engine/rivalryEngine';
 import { generateDoubleRoundRobin } from '../engine/scheduleEngine';
 import {
   createInitialStaffCoachState,
@@ -299,6 +305,7 @@ import type {
 } from '../types/game';
 import {
   computeUclNewsStep,
+  isRoundNewsWritten,
   createInitialNewsFeedState,
   formatUclNewsRoundLabel,
   generateRoundNewsFeed,
@@ -341,6 +348,20 @@ import {
   sanitizeInboxState,
   tickInbox,
 } from '../engine/managerPhoneEngine';
+import {
+  isPhoneStory,
+  noteRivalScene,
+  pickRivalScene,
+  quoteFromRivalScene,
+  recordStoryAnswer,
+  reputationMove,
+  sendLastWord,
+  sendPhoneStory,
+  settlePledge,
+  type PhoneStoryParams,
+  sanitizePhoneNews,
+} from '../engine/narrativePhoneEngine';
+import type { PhoneStance } from '../data/phoneScripts';
 import { markBusinessEventsRead, restoreUnreadFlags } from '../engine/clubBusinessEngine';
 import type { ManagerInboxState } from '../types/managerPhone';
 import type { ManagerMomentContext, NextFixtureContext } from '../types/managerMoment';
@@ -669,6 +690,7 @@ function findNextOpponentInfo(
         const idx = season.ucl.standings.findIndex((r) => r.teamId === oppId);
         return {
           kind: 'ucl_league',
+          opponentId: oppId,
           opponentName: clubsById[oppId]?.name ?? 'UCL 상대팀',
           opponentRank: idx === -1 ? null : idx + 1,
           isHome: fix.homeTeamId === USER_CLUB_ID,
@@ -690,6 +712,7 @@ function findNextOpponentInfo(
         const lead = (ko.aggHomeBeforeMatch ?? 0) - (ko.aggAwayBeforeMatch ?? 0);
         return {
           kind: 'ucl_knockout',
+          opponentId: oppId,
           opponentName: clubsById[oppId]?.name ?? 'UCL 토너먼트 상대팀',
           // every side left in the knockout rounds is a strong one
           opponentRank: 3,
@@ -715,6 +738,7 @@ function findNextOpponentInfo(
       const idx = season.standings.findIndex((r) => r.teamId === oppId);
       return {
         kind: 'cup',
+        opponentId: oppId,
         opponentName: club?.name ?? '컵대회 상대팀',
         opponentRank: idx === -1 ? null : idx + 1,
         isHome: node.homeTeamId === USER_CLUB_ID,
@@ -740,6 +764,7 @@ function findNextOpponentInfo(
     const idx = season.standings.findIndex((r) => r.teamId === oppId);
     return {
       kind: 'league',
+      opponentId: oppId,
       opponentName: club?.name ?? '다음 상대팀',
       opponentRank: idx === -1 ? null : idx + 1,
       isHome: nextFix.homeTeamId === USER_CLUB_ID,
@@ -1440,6 +1465,9 @@ function applyPostUserMatchConditionAndEvents(params: {
   managerName?: string;
   allowEventTrigger?: boolean;
   isStoryMode?: boolean;
+  /** v13.1.0 the run so far: rivals, old pupils and reporters write about it on the phone */
+  dynasty?: import('../types/dynasty').DynastyCareerState | null;
+  isSmallClub?: boolean;
   dynastyUsedCommercialIds?: string[];
   liveSubs?: LiveSubRecord[];
   halftimeSubIds?: string[];
@@ -1466,6 +1494,8 @@ function applyPostUserMatchConditionAndEvents(params: {
     managerName = DEFAULT_MANAGER_NAME,
     allowEventTrigger = true,
     isStoryMode = false,
+    dynasty = null,
+    isSmallClub = false,
     dynastyUsedCommercialIds = [],
     liveSubs = [],
     halftimeSubIds = [],
@@ -1999,6 +2029,23 @@ function applyPostUserMatchConditionAndEvents(params: {
   let nextInbox: ManagerInboxState | undefined = phoneAvailable
     ? tickInbox(season.managerInbox ?? createInboxState(), totalUserMatchesPlayed, mergedConditions)
     : undefined;
+  // v13.1.0 what had been said to this opponent's manager is settled by this match, a skipped one too
+  const kept = nextInbox
+    ? settlePledge({
+        inbox: nextInbox,
+        match: userMatchResult,
+        competition,
+        outcome,
+        seasonNumber: season.seasonNumber ?? 1,
+        squad: fullSquad,
+        conditions: mergedConditions,
+        teamMorale: nextEventsState.teamMorale,
+      })
+    : null;
+  if (kept) {
+    nextInbox = kept.inbox;
+    nextEventsState = { ...nextEventsState, teamMorale: kept.teamMorale };
+  }
   if (allowEventTrigger && !nextEventsState.activeEvent) {
     const momentContext = buildManagerMomentContext({
       season,
@@ -2031,17 +2078,45 @@ function applyPostUserMatchConditionAndEvents(params: {
       ? detectManagerMoments(momentContext, { benchedStar: Boolean(findBenchedStar(squadView, 6)) })
       : [];
     const usedEventIds = nextEventsState.usedEventIds;
-    const route = routeManagerEvent({
-      moments,
-      matchesSincePopup: nextEventsState.matchesSinceLastEvent,
-      popupsThisSeason: nextEventsState.popupsThisSeason ?? 0,
-      matchesSinceQuestion: nextInbox?.matchesSinceQuestion ?? 0,
-      // no match ahead: the competition is over for the club, and every text about what comes next is void
-      isFinalRound: (competition === 'league' && matchRound >= season.totalRounds) || momentContext.next === null,
-      phoneAvailable,
-    });
-    const scene =
-      route === 'popup'
+    // no match ahead: the competition is over for the club, and every text about what comes next is void
+    const isFinalRound = (competition === 'league' && matchRound >= season.totalRounds) || momentContext.next === null;
+    const routeOf = (wanted: typeof moments) =>
+      routeManagerEvent({
+        moments: wanted,
+        matchesSincePopup: nextEventsState.matchesSinceLastEvent,
+        popupsThisSeason: nextEventsState.popupsThisSeason ?? 0,
+        matchesSinceQuestion: nextInbox?.matchesSinceQuestion ?? 0,
+        isFinalRound,
+        phoneAvailable,
+      });
+    const route = routeOf(moments);
+    const story: PhoneStoryParams | null =
+      nextInbox && dynasty
+        ? {
+            inbox: nextInbox,
+            season,
+            dynasty,
+            match: userMatchResult,
+            competition,
+            round: matchRound,
+            ...(competition === 'ucl' && season.ucl ? { roundLabel: formatUclNewsRoundLabel(season.ucl) } : {}),
+            matchIndex: totalUserMatchesPlayed,
+            outcome,
+            context: momentContext,
+            squad: fullSquad,
+            conditions: mergedConditions,
+            isSmallClub,
+            teamName,
+            managerName,
+            isQuestionDue: route !== 'none' && nextInbox.matchesSinceQuestion >= INBOX_QUESTION_GAP,
+            seed: eventSeed,
+          }
+        : null;
+    // v13.1.0 the eve of a match against an old enemy is a moment too: same gap, same season cap
+    const rivalScene = story && screenIsFree && routeOf(['knockout_eve']) === 'popup' ? pickRivalScene(story) : null;
+    const scene = rivalScene
+      ? { templateId: rivalScene.template.id, template: rivalScene.template, streak: 2, variantId: undefined, target: undefined }
+      : route === 'popup'
         ? pickMomentEvent({
             moments,
             context: momentContext,
@@ -2051,32 +2126,44 @@ function applyPostUserMatchConditionAndEvents(params: {
             seed: eventSeed,
           })
         : null;
+    // beside a scene, and after the last match, only what was begun is finished
+    const storyInbox = story ? (scene ? sendLastWord(story) : sendPhoneStory(story)) : null;
     if (scene) {
+      if (storyInbox) nextInbox = storyInbox;
+      if (nextInbox && rivalScene && momentContext.next?.opponentId) {
+        nextInbox = noteRivalScene(nextInbox, scene.templateId, momentContext.next.opponentId, season.seasonNumber ?? 1);
+      }
       nextEventsState = {
         ...nextEventsState,
         usedEventIds: [...usedEventIds, scene.templateId],
         matchesSinceLastEvent: 0,
         popupsThisSeason: (nextEventsState.popupsThisSeason ?? 0) + 1,
-        activeEvent: assembleManagerEvent({
-          template: scene.template,
-          variantId: scene.variantId,
-          targetPlayer: scene.target,
-          streak: scene.streak,
-          starters,
-          bench,
-          conditionMap: mergedConditions,
-          teamName,
-          managerName,
-          nextOpponentName: momentContext.next?.opponentName,
-          nextMatchLabel: formatNextMatchLabel(momentContext.next),
-          userRank: momentContext.userRank,
-          isCupOrUclNext: momentContext.next?.kind === 'ucl_knockout' || momentContext.next?.isLateRound === true,
-          lastMatch: userMatchResult,
-          lastMatchOpponentName: lastOppClub?.name,
-          lastMatchWasUserHome: isUserHome,
-        }),
+        activeEvent: {
+          ...assembleManagerEvent({
+            template: scene.template,
+            variantId: scene.variantId,
+            targetPlayer: scene.target,
+            streak: scene.streak,
+            starters,
+            bench,
+            conditionMap: mergedConditions,
+            teamName,
+            managerName,
+            nextOpponentName: momentContext.next?.opponentName,
+            nextMatchLabel: formatNextMatchLabel(momentContext.next),
+            userRank: momentContext.userRank,
+            isCupOrUclNext: momentContext.next?.kind === 'ucl_knockout' || momentContext.next?.isLateRound === true,
+            lastMatch: userMatchResult,
+            lastMatchOpponentName: lastOppClub?.name,
+            lastMatchWasUserHome: isUserHome,
+            ...(rivalScene ? { facts: rivalScene.facts } : {}),
+          }),
+          ...(rivalScene?.rivalBench ? { rivalBench: rivalScene.rivalBench } : {}),
+        },
         lastResolution: null,
       };
+    } else if (storyInbox) {
+      nextInbox = storyInbox;
     } else if (nextInbox && route !== 'none' && nextInbox.matchesSinceQuestion >= INBOX_QUESTION_GAP) {
       const text = pickInboxEvent({
         context: momentContext,
@@ -2205,10 +2292,10 @@ function applyPostUserMatchConditionAndEvents(params: {
   });
 
   // Apply any high-pressure strain morale delta (-1) cleanly onto mergedConditions
-  let finalConditions = mergedConditions;
+  let finalConditions = kept?.conditions ?? mergedConditions;
   const moraleDeltas = Object.entries(roleGrowthRes.moraleDeltaByPlayerId);
   if (moraleDeltas.length > 0) {
-    finalConditions = { ...mergedConditions };
+    finalConditions = { ...finalConditions };
     for (const [pid, delta] of moraleDeltas) {
       if (!delta) continue;
       const cur = finalConditions[pid];
@@ -2567,6 +2654,7 @@ function simulateFullSingleRound(
     allowEventTrigger?: boolean;
     isStoryMode?: boolean;
     dynasty?: import('../types/dynasty').DynastyCareerState | null;
+    isSmallClub?: boolean;
     dynastyUsedCommercialIds?: string[];
     playerTactics?: PlayerTacticsConfig;
     teamStyle?: TeamStyleTweaks;
@@ -2839,6 +2927,8 @@ function simulateFullSingleRound(
     managerName: options?.managerName,
     allowEventTrigger: options?.allowEventTrigger ?? false,
     isStoryMode: options?.isStoryMode,
+    dynasty: options?.dynasty,
+    isSmallClub: options?.isSmallClub,
     dynastyUsedCommercialIds: options?.dynastyUsedCommercialIds,
     playerTactics: options?.playerTactics,
   });
@@ -2904,6 +2994,7 @@ function syncCupAfterRound(params: {
   allowEventTrigger?: boolean;
   isStoryMode?: boolean;
   dynasty?: import('../types/dynasty').DynastyCareerState | null;
+  isSmallClub?: boolean;
   dynastyUsedCommercialIds?: string[];
   playerTactics?: PlayerTacticsConfig;
   teamStyle?: TeamStyleTweaks;
@@ -2924,6 +3015,7 @@ function syncCupAfterRound(params: {
     allowEventTrigger = false,
     isStoryMode = false,
     dynasty = null,
+    isSmallClub = false,
     dynastyUsedCommercialIds = [],
     playerTactics,
     teamStyle,
@@ -3115,6 +3207,8 @@ function syncCupAfterRound(params: {
         managerName,
         allowEventTrigger,
         isStoryMode,
+        dynasty,
+        isSmallClub,
         dynastyUsedCommercialIds,
         playerTactics,
       });
@@ -3406,10 +3500,6 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
         playerStats: finalSeason.allPlayerStats,
         awards,
       });
-
-  if (handoff && !isStoryMode) {
-    savePhase2Handoff(handoff);
-  }
 
   const nextState: GameState = {
     ...state,
@@ -4397,6 +4487,8 @@ function commitLiveMatchResult(
       managerName: state.manager.name,
       allowEventTrigger: true,
       isStoryMode: Boolean(state.storyMode),
+      dynasty: state.dynasty,
+      isSmallClub: state.clubTier === 'small',
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
       interventionImpacts,
@@ -4489,6 +4581,8 @@ function commitLiveMatchResult(
       managerName: state.manager.name,
       allowEventTrigger: true,
       isStoryMode: Boolean(state.storyMode),
+      dynasty: state.dynasty,
+      isSmallClub: state.clubTier === 'small',
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
       interventionImpacts,
@@ -4673,6 +4767,8 @@ function commitLiveMatchResult(
     managerName: state.manager.name,
     allowEventTrigger: true,
     isStoryMode: Boolean(state.storyMode),
+    dynasty: state.dynasty,
+    isSmallClub: state.clubTier === 'small',
     dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
     liveSubs: halftime.liveSubs,
     interventionImpacts,
@@ -8735,6 +8831,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 res.ucl.stage !== 'league_phase' ||
                 res.ucl.leaguePhaseRound >= 8,
               isStoryMode: Boolean(state.storyMode),
+              dynasty: state.dynasty,
+              isSmallClub: state.clubTier === 'small',
               dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
               playerTactics: state.playerTactics,
             })
@@ -8776,6 +8874,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
           dynasty: state.dynasty,
+          isSmallClub: state.clubTier === 'small',
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
@@ -8809,6 +8908,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
           dynasty: state.dynasty,
+          isSmallClub: state.clubTier === 'small',
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
@@ -12490,7 +12590,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       if (!decided?.state.season) return state;
       const season = decided.state.season;
       const competition = state.phase === 'ucl' ? ('ucl' as const) : ('league' as const);
-      return {
+      const sceneCue = state.storyMode
+        ? null
+        : quoteFromRivalScene(season, activeEv, action.payload.choiceId, decided.resolution, {
+            season: season.seasonNumber ?? 1,
+            competition,
+            round: competition === 'ucl' ? computeUclNewsStep(season.ucl) : season.currentRound,
+          });
+      const resolved: GameState = {
         ...decided.state,
         season: {
           ...season,
@@ -12517,6 +12624,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             : {}),
         },
       };
+      return sceneCue && resolved.season ? printPhoneNews(resolved, resolved.season, sceneCue) : resolved;
     }
 
     case 'ANSWER_INBOX_MESSAGE': {
@@ -12539,6 +12647,35 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         createMatchRng(`${item.id}|${action.payload.choiceId}|${state.userClub.name}`),
       );
       if (!decided?.state.season) return state;
+      if (isPhoneStory(item)) {
+        // v13.1.0 the words go to the papers as well, and to the match they were about
+        const stance = (event.choices.find((c) => c.id === action.payload.choiceId) ?? event.choices[0]).id as PhoneStance;
+        const business = decided.state.season.clubBusiness;
+        const before = business?.reputation ?? 0;
+        const reputation = Math.max(0, Math.min(100, before + (business ? reputationMove(item, stance, decided.resolution) : 0)));
+        const isUcl = state.phase === 'ucl';
+        const { inbox: answered, cue } = recordStoryAnswer({
+          inbox,
+          item,
+          stance,
+          resolution: decided.resolution,
+          now: {
+            season: season.seasonNumber ?? 1,
+            competition: isUcl ? 'ucl' : 'league',
+            round: isUcl ? computeUclNewsStep(season.ucl) : season.currentRound,
+          },
+          reputationDelta: reputation - before,
+        });
+        return printPhoneNews(
+          decided.state,
+          {
+            ...decided.state.season,
+            managerInbox: answered,
+            ...(business && reputation !== before ? { clubBusiness: { ...business, reputation } } : {}),
+          },
+          cue,
+        );
+      }
       return {
         ...decided.state,
         season: {
@@ -13162,6 +13299,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ? { tactic: contextMatch.homeTactic, formation: contextMatch.homeFormation }
           : { tactic: contextMatch.awayTactic, formation: contextMatch.awayFormation }
         : null;
+      const newsNow = { seasonNumber: newsSeasonNumber, competition: comp, round: roundNum };
+      const isWritten = isRoundNewsWritten(s.newsFeed, newsNow);
+      if (isWritten && isUcl) return state;
+      const roundStory = openRoundStory(state, s, {
+        seasonNumber: newsSeasonNumber,
+        competition: isUcl ? 'ucl' : 'league',
+        round: roundNum,
+        match: contextMatch,
+        isWritten,
+      });
       const stakes = resolveNewsStakes({ season: s, seasonSnapshots: state.dynasty?.seasonSnapshots });
       const liveMatchday = computeSeasonMatchdayRevenue({
         leagueMatches: s.userMatchHistory ?? [],
@@ -13232,11 +13379,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               .map(([id]) => id)
           : [],
         ...stakes,
+        story: roundStory.input,
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
         ? roundFeed
-        : generateCupStageNewsFeed({
+        : roundStory.withCupNight(generateCupStageNewsFeed({
             prevFeed: roundFeed,
             seasonNumber: newsSeasonNumber,
             round: roundNum,
@@ -13250,8 +13398,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             squad: [...state.starters, ...state.bench].filter((p): p is Player => p !== null),
             allPlayerStats: s.allPlayerStats,
             dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
-          });
+          }));
       if (nextFeed === s.newsFeed) return state;
+      const newsDeck = roundStory.savedDeck();
+      const phoneNewsLeft = roundStory.quotesLeft(nextFeed);
       const publishedTopicKeys = new Set(
         nextFeed.items.map((it) => it.topicKey).filter(Boolean),
       );
@@ -13276,6 +13426,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               dynasty: {
                 ...state.dynasty,
                 usedNewsTemplateIds: mergeUsedNewsTemplateIds(nextFeed.usedTemplateIds),
+                ...(newsDeck ? { newsDeck } : {}),
               },
             }
           : {}),
@@ -13283,6 +13434,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...s,
           newsFeed: nextFeed,
           pendingCommercialNews: remainingCommercialNews,
+          ...(s.pendingPhoneNews ? { pendingPhoneNews: phoneNewsLeft } : {}),
           ...(markedWorldLogs !== s.worldTransferLogs ? { worldTransferLogs: markedWorldLogs } : {}),
           ...(markedBetrayals !== s.rivalBetrayalEvents ? { rivalBetrayalEvents: markedBetrayals } : {}),
         },
@@ -14031,6 +14183,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
   }
   next = syncDynastyLedgerOnStateTransition(state, next, action.type);
+  // v13.1.0: rivals and old pupils read the ledger and the transfer log, so they come after both
+  if (next.dynasty && next.season && next.season !== state.season && !next.storyMode) {
+    const dynasty = recordDynastyNarrative({
+      dynasty: next.dynasty,
+      season: next.season,
+      previousSeason: state.season,
+      squadIds: new Set([...next.starters, ...next.bench].flatMap((p) => (p ? [p.id] : []))),
+    });
+    if (dynasty !== next.dynasty) next = { ...next, dynasty };
+  }
   next = attachPostMatchModalNotices(state, next);
   if (
     next.season &&
@@ -14927,10 +15089,9 @@ export function compactGameStateForStorage(
       }
     : state.dynasty;
 
-  // v12.64: the season-end handoff (~370K chars: both squads, every league's stats and awards) is
-  // already written to its own key by savePhase2Handoff. Its only reader in the save, the season
-  // summary's UCL qualifier table, uses season.uclQualifiedSummary first and can rebuild the rest
-  // from the season itself, so the copy inside the career save is dropped.
+  // v12.64: the season-end handoff (~370K chars: both squads, every league's stats and awards) has one
+  // reader, the season summary's UCL qualifier table. It uses season.uclQualifiedSummary first and can
+  // rebuild the rest from the season itself, so the copy inside the career save is dropped.
   const keepPhase2Handoff =
     state.phase2Handoff !== null && !season.uclQualifiedSummary && !aggressive;
 
@@ -15463,6 +15624,8 @@ export function loadSavedGameState(): GameState {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createInitialState();
     }
+    // v13.1.0: nothing ever read this copy of the season end; removing it gives its space back to the save
+    clearPhase2Handoff();
     raw = window.localStorage.getItem(GAME_STORAGE_KEY);
     if (!raw) return hydrateWithPersistedProfile(createInitialState());
     const parsed = JSON.parse(raw) as GameState;
@@ -15496,6 +15659,21 @@ export function loadSavedGameState(): GameState {
         const inbox = sanitizeInboxState(parsed.season.managerInbox);
         if (inbox) parsed.season.managerInbox = inbox;
         else delete parsed.season.managerInbox;
+      }
+      if (parsed.dynasty?.rivalries !== undefined) {
+        const rivalries = sanitizeRivalryState(parsed.dynasty.rivalries);
+        if (rivalries) parsed.dynasty.rivalries = rivalries;
+        else delete parsed.dynasty.rivalries;
+      }
+      if (parsed.dynasty?.alumni !== undefined) {
+        const alumni = sanitizeAlumni(parsed.dynasty.alumni);
+        if (alumni) parsed.dynasty.alumni = alumni;
+        else delete parsed.dynasty.alumni;
+      }
+      if (parsed.dynasty?.newsDeck !== undefined) {
+        const newsDeck = sanitizeNewsDeck(parsed.dynasty.newsDeck);
+        if (newsDeck) parsed.dynasty.newsDeck = newsDeck;
+        else delete parsed.dynasty.newsDeck;
       }
 
       // Re-canonicalize squad players against static catalog & reject duplicate player IDs.
@@ -15833,6 +16011,9 @@ export function loadSavedGameState(): GameState {
         if (typeof parsed.season.matchesSinceLastCommercialEvent !== 'number') {
           parsed.season.matchesSinceLastCommercialEvent = 0;
         }
+        const phoneNews = sanitizePhoneNews(parsed.season.pendingPhoneNews);
+        if (phoneNews) parsed.season.pendingPhoneNews = phoneNews;
+        else delete parsed.season.pendingPhoneNews;
         if (!Array.isArray(parsed.season.pendingCommercialNews)) {
           parsed.season.pendingCommercialNews = [];
         }

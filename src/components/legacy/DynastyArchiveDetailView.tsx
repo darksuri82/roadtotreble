@@ -374,6 +374,8 @@ export function DynastyArchiveDetailView({
         finalBench: data.finalBench,
         betrayals: data.epilogueBetrayals,
         grade: data.grade,
+        ledger: data.dynastyPlayerLedger,
+        clubTier: data.clubTier,
       }),
     [data, trophyItems],
   );

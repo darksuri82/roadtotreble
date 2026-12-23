@@ -19,7 +19,7 @@ export const SUBJECT_SHORTS: Material = ['D', 'E', 'F'];
 export const SUBJECT_HANDS: Material = ['I', 'J', 'K'];
 export const SUBJECT_INKS = {
   n: 'u', o: 'v', O: 'W', H: 'x', h: 'z',
-  p: 'A', P: 'B', '+': 'C', S: 'L',
+  p: 'A', P: 'B', '+': 'C', N: 'L',
   k: 'D', l: 'E', m: 'F',
 } as const;
 const CUT: FormOptions = { cut: '0' };

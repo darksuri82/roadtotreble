@@ -3,7 +3,7 @@ import type { PixelCanvas } from './pixelCanvas';
 export type SceneMood = 'dawn' | 'night';
 export type ScenePlane = 'back' | 'front';
 
-/** one-letter ink -> hex. P p + S s are filled in with the club colours at render time */
+/** one-letter ink -> hex. P p + S s and N, the number on the shirt, are filled in with the club colours at render time */
 export type ScenePalette = Readonly<Record<string, string>>;
 
 export interface SceneLayer {

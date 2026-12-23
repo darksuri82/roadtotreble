@@ -93,6 +93,7 @@ import type { SetPieceKind } from '../../engine/playerRoleTacticsEngine';
 import type { SlotRef } from '../common/PitchBoard';
 import type { OpponentPlayerInspectContext } from '../league/OpponentPitchView';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
+import { OpponentHistoryLine } from '../league/OpponentHistoryLine';
 
 export interface MatchdayLockerTunnelViewProps {
   opponent: Club;
@@ -1792,6 +1793,7 @@ export function MatchdayLockerTunnelView({
             <MatchDayTacticsRoom
               opponent={opponent}
               opponentRoster={opponentRoster}
+              opponentHistory={<OpponentHistoryLine opponent={opponent} roster={opponentRoster} />}
               opponentSubtitle={opponentSubtitle}
               isHome={isHome}
               headerBadge={`${competitionLabel} · ${roundLabel}`}

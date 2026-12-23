@@ -7,6 +7,7 @@ import {
   type MatchSpritePlayer,
 } from '../../engine/matchSpriteArt';
 import type { AppearanceInputPlayer } from '../../engine/playerAppearanceEngine';
+import { resolveMeetingKits, type MatchKit } from '../../engine/playerArtIdentity';
 import { ManagerFigure, MatchPlayerFigure, type ManagerFigureProps } from '../common/MatchFigures';
 import { guardClubKitContrast, type ManagerPoseId } from '../common/PixelManagerAvatar';
 import {
@@ -73,6 +74,15 @@ export interface PixelDynastyEpilogueSvgProps {
   trophyCount?: number;
   /** Opponent / rival club primary color (title clash, rival betrayal) */
   rivalColor?: string;
+  rivalSecondary?: string;
+  /** the match was played on their ground: we are the ones who change on a clash */
+  away?: boolean;
+  /** the caption tells of defeats: nobody smiles */
+  mood?: 'somber';
+  /** a match the save knows: no rain is made up for it */
+  dry?: boolean;
+  /** the match went to extra time: how far its clock came */
+  overtime?: 105 | 120;
   /** Club trophies per season [S1, S2, S3] for monument plaques */
   seasonTrophyCounts?: readonly number[];
   /** the players the chapter's caption names, in the order of the picture */
@@ -639,7 +649,13 @@ interface SceneCtx {
   uid: string;
   primary: string;
   secondary: string;
+  /** their club colours, for seats and scarves */
   rival: string;
+  rivalTrim: string;
+  /** what the two teams wore against each other */
+  kits: { readonly ours: MatchKit; readonly theirs: MatchKit };
+  dry: boolean;
+  overtime?: 105 | 120;
   mgr: ManagerLook;
   /** the players the caption names, in the order of the picture */
   cast: readonly MatchSpritePlayer[];
@@ -677,24 +693,16 @@ function SceneGenesis({ primary, secondary, mgr }: SceneCtx) {
           { y: 44, h: 10, c: '#73464f' },
         ]}
       />
-      <Stars seed="gen-stars" n={12} yMax={18} colors={['#94a3b8', '#cbd5e1']} />
-      {/* Dawn sun glow rising behind the stand */}
-      <g shapeRendering="auto" opacity={0.5}>
-        <polygon points="140,46 120,0 128,0" fill="#fde68a" opacity={0.08} />
-        <polygon points="140,46 152,0 162,0" fill="#fde68a" opacity={0.07} />
-        <polygon points="140,46 92,4 100,0" fill="#fbcfe8" opacity={0.05} />
-      </g>
-      <rect x={128} y={44} width={24} height={2} fill="#f6c177" />
-      <rect x={132} y={42} width={16} height={2} fill="#fbd38d" />
-      <rect x={136} y={41} width={8} height={1} fill="#fde68a" />
-      {/* Birds */}
-      {[[58, 20], [65, 23], [214, 15]].map(([bx, by]) => (
-        <g key={`${bx}`} fill="#1e1b2e">
-          <rect x={bx} y={by} width={2} height={1} />
-          <rect x={bx + 2} y={by + 1} width={1} height={1} />
-          <rect x={bx + 3} y={by} width={2} height={1} />
-        </g>
+      <Stars seed="gen-stars" n={16} yMax={26} colors={['#94a3b8', '#cbd5e1']} />
+      {/* The night before: a moon with one thin cloud across it, the glow of the town low over the stand */}
+      {[[60, 8, 8], [57, 9, 14], [55, 11, 18], [54, 13, 20], [55, 19, 18], [57, 22, 14], [60, 24, 8]].map(([mx, my, mw], i, rows) => (
+        <rect key={my} x={mx} y={my} width={mw} height={(rows[i + 1]?.[1] ?? my + 1) - my} fill="#dbe4f0" />
       ))}
+      {[[67, 10, 4, 3], [58, 14, 3, 2], [64, 18, 5, 3], [70, 16, 2, 2]].map(([mx, my, mw, mh]) => (
+        <rect key={`${mx}`} x={mx} y={my} width={mw} height={mh} fill="#aebbd0" />
+      ))}
+      <rect x={44} y={20} width={30} height={2} fill="#262947" />
+      <rect x={50} y={19} width={16} height={1} fill="#3a3c5e" />
       {/* Empty stadium bowl with home-color seats */}
       <rect x={0} y={44} width={280} height={22} fill="#111827" />
       <rect x={0} y={42} width={280} height={2} fill="#1f2a40" />
@@ -920,7 +928,10 @@ function SceneYouthStar({ uid, primary, secondary, cast }: SceneCtx) {
   );
 }
 
-function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
+/** a match kit in the words a figure here understands */
+const worn = ({ primary, secondary, shorts }: MatchKit) => ({ kit: primary, trim: secondary, shorts });
+
+function SceneTitleClash({ uid, primary, secondary, rival, kits, dry, mgr }: SceneCtx) {
   return (
     <g>
       <Sky
@@ -930,18 +941,22 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
           { y: 28, h: 14, c: '#0b1220' },
         ]}
       />
-      {/* Heavy clouds */}
-      {[[10, 6, 60], [96, 3, 70], [190, 8, 80]].map(([cx, cy, cw]) => (
-        <g key={cx}>
-          <rect x={cx} y={cy} width={cw} height={5} fill="#111a2a" />
-          <rect x={cx + 6} y={cy - 2} width={cw - 16} height={2} fill="#152033" />
-        </g>
-      ))}
+      {/* Heavy clouds, or a clear night */}
+      {dry ? (
+        <Stars seed="tc-stars" n={20} yMax={30} colors={['#cbd5e1', '#94a3b8', '#fde68a']} />
+      ) : (
+        [[10, 6, 60], [96, 3, 70], [190, 8, 80]].map(([cx, cy, cw]) => (
+          <g key={cx}>
+            <rect x={cx} y={cy} width={cw} height={5} fill="#111a2a" />
+            <rect x={cx + 6} y={cy - 2} width={cw - 16} height={2} fill="#152033" />
+          </g>
+        ))
+      )}
       {/* Scoreboard (text-free) */}
       <rect x={120} y={18} width={40} height={14} fill={O} />
       <rect x={121} y={19} width={38} height={12} fill="#0b1220" />
-      <rect x={124} y={22} width={10} height={6} fill={primary} />
-      <rect x={146} y={22} width={10} height={6} fill={rival} />
+      <rect x={124} y={22} width={10} height={6} fill={kits.ours.primary} />
+      <rect x={146} y={22} width={10} height={6} fill={kits.theirs.primary} />
       <rect x={138} y={23} width={4} height={1} fill="#fbbf24" />
       <rect x={138} y={26} width={4} height={1} fill="#fbbf24" />
       <rect x={139} y={32} width={2} height={10} fill="#1e293b" />
@@ -958,23 +973,24 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
         flashes={10}
       />
       <rect x={0} y={62} width={280} height={2} fill="#0a0f1a" />
-      {/* Floodlights with rain-lit beams */}
+      {/* Floodlights and their beams */}
       <Beam points="20,14 30,14 92,112 0,112" color="#cbd5e1" opacity={0.09} />
       <Beam points="250,14 260,14 280,112 188,112" color="#cbd5e1" opacity={0.09} />
       <Floodlight x={18} y={10} h={30} />
       <Floodlight x={250} y={10} h={30} />
       <Floodlight x={84} y={22} h={18} />
       <Floodlight x={186} y={22} h={18} />
-      {/* Wet pitch */}
       <Pitch y={64} a="#0c3626" b="#0f402d" />
-      <g opacity={0.5}>
-        {[[30, 84, 26], [200, 92, 30], [110, 106, 22], [236, 108, 18]].map(([px, py, pw]) => (
-          <g key={px}>
-            <rect x={px} y={py} width={pw} height={2} fill="#1c3f52" />
-            <rect x={px + 4} y={py} width={pw - 10} height={1} fill="#64748b" />
-          </g>
-        ))}
-      </g>
+      {!dry && (
+        <g opacity={0.5}>
+          {[[30, 84, 26], [200, 92, 30], [110, 106, 22], [236, 108, 18]].map(([px, py, pw]) => (
+            <g key={px}>
+              <rect x={px} y={py} width={pw} height={2} fill="#1c3f52" />
+              <rect x={px + 4} y={py} width={pw - 10} height={1} fill="#64748b" />
+            </g>
+          ))}
+        </g>
+      )}
       <rect x={22} y={66} width={2} height={46} fill="#cbd5e1" opacity={0.06} />
       <rect x={254} y={66} width={2} height={46} fill="#cbd5e1" opacity={0.06} />
       {/* Technical area */}
@@ -986,16 +1002,15 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
       {/* Six-pointer duel */}
       <Shadow x={146} y={104} w={16} opacity={0.5} />
       <Shadow x={166} y={104} w={16} opacity={0.5} />
-      <Footballer x={152} footY={105.5} pose="run" kit={primary} trim={secondary} extra={0} flip />
-      <Footballer x={172} footY={105.5} pose="run" kit={rival} trim="#e2e8f0" extra={3} />
+      <Footballer x={152} footY={105.5} pose="run" {...worn(kits.ours)} extra={0} flip />
+      <Footballer x={172} footY={105.5} pose="run" {...worn(kits.theirs)} extra={3} />
       <Ball x={160} y={101} />
       {/* Manager on the touchline */}
       <Shadow x={38} y={110} w={16} opacity={0.5} />
       <ManagerFigure {...mgr} x={46} footY={110} scale={0.5} shadow={false} />
-      {/* Rain */}
-      <Rain seed={`tc-rain-a-${uid}`} n={70} />
-      <Rain seed={`tc-rain-b-${uid}`} n={50} opacity={0.22} cls="dynEpi-rain2" />
-      {[[60, 112], [130, 114], [210, 113], [176, 110]].map(([sx, sy], i) => (
+      {!dry && <Rain seed={`tc-rain-a-${uid}`} n={70} />}
+      {!dry && <Rain seed={`tc-rain-b-${uid}`} n={50} opacity={0.22} cls="dynEpi-rain2" />}
+      {!dry && [[60, 112], [130, 114], [210, 113], [176, 110]].map(([sx, sy], i) => (
         <g key={i} className={`dynEpi-tw${(i % 3) + 1}`}>
           <rect x={sx} y={sy} width={1} height={1} fill="#bfdbfe" />
           <rect x={sx - 2} y={sy + 1} width={1} height={1} fill="#bfdbfe" />
@@ -1006,7 +1021,7 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
   );
 }
 
-function SceneRivalBetrayal({ uid, primary, secondary, rival, mgr, cast }: SceneCtx) {
+function SceneRivalBetrayal({ uid, primary, secondary, rival, rivalTrim, kits, mgr, cast }: SceneCtx) {
   return (
     <g>
       <Sky
@@ -1022,11 +1037,11 @@ function SceneRivalBetrayal({ uid, primary, secondary, rival, mgr, cast }: Scene
       <rect x={0} y={34} width={140} height={32} fill="#0f1626" />
       <rect x={140} y={34} width={140} height={32} fill="#1a0f16" />
       <Crowd seed={`rb-l-${uid}`} x={0} y={38} w={136} h={24} colors={[primary, secondary, primary, '#94a3b8']} density={0.58} flashes={4} />
-      <Crowd seed={`rb-r-${uid}`} x={144} y={38} w={136} h={24} colors={[rival, '#e2e8f0', rival, '#64748b']} density={0.58} flashes={4} />
+      <Crowd seed={`rb-r-${uid}`} x={144} y={38} w={136} h={24} colors={[rival, rivalTrim, rival, '#64748b']} density={0.58} flashes={4} />
       <rect x={136} y={34} width={8} height={32} fill="#05070c" />
       <rect x={139} y={34} width={2} height={32} fill="#ef4444" opacity={0.55} />
       <Banner x={30} y={36} w={40} h={5} primary={primary} secondary={secondary} />
-      <Banner x={210} y={36} w={40} h={5} primary={rival} secondary="#e2e8f0" />
+      <Banner x={210} y={36} w={40} h={5} primary={rival} secondary={rivalTrim} />
       <rect x={0} y={32} width={280} height={2} fill="#1f2937" />
       {/* Dual spotlights */}
       <Beam points="0,0 26,0 120,108 74,110" color="#fde68a" opacity={0.1} />
@@ -1040,7 +1055,7 @@ function SceneRivalBetrayal({ uid, primary, secondary, rival, mgr, cast }: Scene
       <Shadow x={96} y={104} w={16} opacity={0.55} />
       <ManagerFigure {...mgr} x={104} footY={104} scale={0.5} shadow={false} />
       <Shadow x={168} y={104} w={16} opacity={0.55} />
-      <Footballer x={176} footY={105.5} pose="stand" kit={rival} trim="#e2e8f0" extra={1} flip who={cast[0]} />
+      <Footballer x={176} footY={105.5} pose="stand" {...worn(kits.theirs)} extra={1} flip who={cast[0]} />
       <rect x={170} y={84} width={1} height={12} fill="#fca5a5" opacity={0.45} />
       <Ball x={139} y={103} />
       <Embers seed={`rb-ash-${uid}`} n={12} x0={110} x1={170} y0={60} y1={96} colors={['#ef4444', '#f97316', '#fca5a5']} />
@@ -1591,8 +1606,16 @@ function SceneMonument({ uid, primary, secondary, mgr, seasonCounts }: SceneCtx)
   );
 }
 
+/** Ten rows high, six columns wide: the figures of the LED clock */
+const LED_DIGITS = {
+  0: [[0, 0, 6, 1], [0, 1, 1, 8], [5, 1, 1, 8], [0, 9, 6, 1]],
+  1: [[1, 1, 1, 1], [2, 0, 1, 9], [0, 9, 5, 1]],
+  2: [[0, 0, 6, 1], [5, 1, 1, 3], [0, 4, 6, 1], [0, 5, 1, 4], [0, 9, 6, 1]],
+  5: [[0, 0, 6, 1], [0, 1, 1, 3], [0, 4, 6, 1], [5, 5, 1, 4], [0, 9, 6, 1]],
+} as const;
+
 /** 13. 85'+ 극장골 폭발의 밤: 야간 코너 플래그·LED 시계·부푼 골망·무릎 슬라이딩 세리머니 */
-function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
+function SceneLateMiracle({ uid, primary, secondary, mgr, overtime }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
   return (
     <g>
@@ -1611,24 +1634,32 @@ function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
       <rect x={106} y={10} width={68} height={20} fill={O} />
       <rect x={107} y={11} width={66} height={18} fill="#090d16" />
       <rect x={108} y={12} width={64} height={1} fill="#334155" />
-      {/* Pixel "90+" glowing amber-red LED matrix */}
-      <g fill="#f59e0b">
-        {/* 9 */}
-        <rect x={115} y={15} width={6} height={1} />
-        <rect x={115} y={16} width={1} height={4} />
-        <rect x={120} y={16} width={1} height={9} />
-        <rect x={115} y={19} width={6} height={1} />
-        <rect x={115} y={24} width={6} height={1} />
-        {/* 0 */}
-        <rect x={125} y={15} width={6} height={1} />
-        <rect x={125} y={16} width={1} height={8} />
-        <rect x={130} y={16} width={1} height={8} />
-        <rect x={125} y={24} width={6} height={1} />
-      </g>
+      {overtime ? (
+        <g fill="#f59e0b">
+          {(overtime === 105 ? ([1, 0, 5] as const) : ([1, 2, 0] as const)).flatMap((digit, i) =>
+            LED_DIGITS[digit].map(([x, y, w, h]) => <rect key={`${i}-${x}-${y}-${w}`} x={115 + i * 10 + x} y={15 + y} width={w} height={h} />),
+          )}
+        </g>
+      ) : (
+        /* Pixel "90+" glowing amber-red LED matrix */
+        <g fill="#f59e0b">
+          {/* 9 */}
+          <rect x={115} y={15} width={6} height={1} />
+          <rect x={115} y={16} width={1} height={4} />
+          <rect x={120} y={16} width={1} height={9} />
+          <rect x={115} y={19} width={6} height={1} />
+          <rect x={115} y={24} width={6} height={1} />
+          {/* 0 */}
+          <rect x={125} y={15} width={6} height={1} />
+          <rect x={125} y={16} width={1} height={8} />
+          <rect x={130} y={16} width={1} height={8} />
+          <rect x={125} y={24} width={6} height={1} />
+        </g>
+      )}
       {/* Pulsing crimson "+" and extra-time bar */}
       <g fill="#ef4444" className="dynEpi-tw1">
-        <rect x={136} y={17} width={2} height={6} />
-        <rect x={134} y={19} width={6} height={2} />
+        {!overtime && <rect x={136} y={17} width={2} height={6} />}
+        {!overtime && <rect x={134} y={19} width={6} height={2} />}
         <rect x={144} y={16} width={18} height={2} />
         <rect x={144} y={20} width={12} height={2} fill="#fbbf24" />
         <rect x={144} y={23} width={22} height={1} fill="#22c55e" />
@@ -1700,7 +1731,7 @@ function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
 }
 
 /** 14. 무패·철벽 수비의 성벽: 성채 배틀먼트 스타디움·불꽃 화로·다이빙 선방·4백 철벽 라인 */
-function SceneIronFortress({ uid, primary, secondary, rival, mgr, cast }: SceneCtx) {
+function SceneIronFortress({ uid, primary, secondary, kits, mgr, cast }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
   // the season's own keeper and defenders; without a saved squad, stand-ins behind a flat back four
   const keeper = cast.find((p) => p.isGk);
@@ -1783,14 +1814,14 @@ function SceneIronFortress({ uid, primary, secondary, rival, mgr, cast }: SceneC
         <rect x={90} y={63} width={2} height={1} fill="#38bdf8" />
       </g>
       {/* Blocked rival striker in background */}
-      <Footballer x={226} footY={97} pose="run" kit={rival} trim="#e2e8f0" extra={2} flip />
+      <Footballer x={226} footY={97} pose="run" {...worn(kits.theirs)} extra={2} flip />
       {/* The back line across the box */}
       {wall.map((who, i) => {
         const cx = 91 + Math.round((102 / (wall.length - 1)) * i);
         return (
           <g key={who?.id ?? i}>
             <Shadow x={cx - 8} y={104} w={16} opacity={0.55} />
-            <Footballer x={cx} footY={105.5} pose="stand" kit={primary} trim={secondary} extra={i} who={who} />
+            <Footballer x={cx} footY={105.5} pose="stand" {...worn(kits.ours)} extra={i} who={who} />
           </g>
         );
       })}
@@ -1893,7 +1924,7 @@ function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
 }
 
 /** 16. 우천 속 결승전 석패의 여운: 폭우·원거리 번개·은메달·고개 숙인 주장·위로하러 다가가는 감독 */
-function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx) {
+function SceneRainyFinalTears({ uid, primary, secondary, rival, kits, dry, mgr }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
   return (
     <g>
@@ -1905,19 +1936,22 @@ function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx)
         ]}
       />
       {/* Storm clouds & distant pixel lightning bolt */}
-      {[[12, 4, 78], [108, 6, 94], [202, 3, 72]].map(([cx, cy, cw]) => (
+      {dry && <Stars seed="rf-stars" n={16} yMax={32} colors={['#94a3b8', '#cbd5e1']} />}
+      {!dry && [[12, 4, 78], [108, 6, 94], [202, 3, 72]].map(([cx, cy, cw]) => (
         <g key={cx}>
           <rect x={cx} y={cy} width={cw} height={6} fill="#11192a" />
           <rect x={cx + 8} y={cy - 2} width={cw - 20} height={2} fill="#182238" />
         </g>
       ))}
-      <g className="dynEpi-tw3" opacity={0.75}>
-        <rect x={68} y={8} width={2} height={8} fill="#e0f2fe" />
-        <rect x={66} y={16} width={4} height={2} fill="#bae6fd" />
-        <rect x={65} y={18} width={2} height={10} fill="#e0f2fe" />
-        <rect x={63} y={28} width={3} height={2} fill="#7dd3fc" />
-        <rect x={62} y={30} width={1} height={8} fill="#bae6fd" />
-      </g>
+      {!dry && (
+        <g className="dynEpi-tw3" opacity={0.75}>
+          <rect x={68} y={8} width={2} height={8} fill="#e0f2fe" />
+          <rect x={66} y={16} width={4} height={2} fill="#bae6fd" />
+          <rect x={65} y={18} width={2} height={10} fill="#e0f2fe" />
+          <rect x={63} y={28} width={3} height={2} fill="#7dd3fc" />
+          <rect x={62} y={30} width={1} height={8} fill="#bae6fd" />
+        </g>
+      )}
       {/* Dimmed emptying stadium bowl */}
       <rect x={0} y={40} width={280} height={26} fill="#090e1a" />
       <Crowd
@@ -1936,9 +1970,9 @@ function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx)
       <Beam points="16,12 24,12 132,112 58,112" color="#93c5fd" opacity={0.07} />
       <Floodlight x={16} y={10} h={30} />
       <Floodlight x={254} y={10} h={30} on={false} />
-      {/* Rain-drenched dark pitch with reflective puddles */}
+      {/* Dark pitch; puddles when it rains */}
       <Pitch y={66} a="#082419" b="#0a2d20" />
-      {[[42, 86, 36], [116, 98, 48], [192, 90, 32], [78, 108, 30]].map(([px, py, pw], i) => (
+      {!dry && [[42, 86, 36], [116, 98, 48], [192, 90, 32], [78, 108, 30]].map(([px, py, pw], i) => (
         <g key={px}>
           <rect x={px} y={py} width={pw} height={3} fill="#123042" opacity={0.65} />
           <rect x={px + 6} y={py + 1} width={pw - 14} height={1} fill="#64748b" opacity={0.45} className={`dynEpi-tw${(i % 3) + 1}`} />
@@ -1949,15 +1983,15 @@ function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx)
       <rect x={144} y={104} width={4} height={1} fill="#475569" />
       <rect x={147} y={103} width={3} height={3} fill="#e2e8f0" />
       <rect x={148} y={103} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
-      {/* The captain sat down in the rain */}
+      {/* The captain sat down on the grass */}
       <Shadow x={118} y={105} w={20} opacity={0.6} />
-      <Footballer x={126} footY={106} pose="sit" kit={primary} trim={secondary} extra={3} />
+      <Footballer x={126} footY={106} pose="sit" {...worn(kits.ours)} extra={3} />
       {/* Manager stepping over to console the captain */}
       <Shadow x={90} y={104} w={16} opacity={0.55} />
       <ManagerFigure {...mgr} x={98} footY={104} scale={0.5} shadow={false} />
       {/* Heavy double-layer rain */}
-      <Rain seed={`rf-rain-a-${uid}`} n={95} opacity={0.34} />
-      <Rain seed={`rf-rain-b-${uid}`} n={65} opacity={0.24} cls="dynEpi-rain2" />
+      {!dry && <Rain seed={`rf-rain-a-${uid}`} n={95} opacity={0.34} />}
+      {!dry && <Rain seed={`rf-rain-b-${uid}`} n={65} opacity={0.24} cls="dynEpi-rain2" />}
     </g>
   );
 }
@@ -2207,7 +2241,7 @@ const SCENE_POSE: Record<DynastyEpilogueSceneId, ManagerPoseId> = {
 const SOMBER_SCENES: ReadonlySet<DynastyEpilogueSceneId> = new Set(['dynasty_rainy_final_tears', 'dynasty_rival_betrayal']);
 
 const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
-  dynasty_genesis: '개막일 아침 텅 빈 경기장과 전술판 앞의 젊은 감독',
+  dynasty_genesis: '개막 전날 밤 텅 빈 경기장과 전술판 앞의 젊은 감독',
   dynasty_breakout: '밤 훈련장 조명 아래 각성한 에이스',
   dynasty_youth_star: '터널을 걸어 나오는 아카데미 출신 신예',
   dynasty_title_clash: '비 내리는 밤 플러드라이트 아래 우승 경쟁 맞대결',
@@ -2227,6 +2261,20 @@ const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
   dynasty_wall_of_fame: '구장 앞 명예의 벽에 새겨진 3시즌의 기록',
 };
 
+/** the same pictures on a clear night */
+const DRY_LABEL: Partial<Record<DynastyEpilogueSceneId, string>> = {
+  dynasty_title_clash: '밤 조명탑 아래 맞붙은 두 팀과 터치라인의 감독',
+  dynasty_rainy_final_tears: '결승전 석패 후 그라운드에 주저앉은 주장에게 다가가는 감독',
+};
+
+const OVERTIME_LABEL = '연장까지 간 경기에서 코너 플래그 앞으로 미끄러지는 선수';
+
+/** poses that do not go with a caption about defeats */
+const HAPPY_POSES: ReadonlySet<ManagerPoseId> = new Set<ManagerPoseId>(['fist_pump', 'arms_up_cheer', 'arms_crossed_smug']);
+
+/** nobody named the opponent: a side in dark red */
+const UNNAMED_RIVAL = { primary: '#b91c1c', secondary: '#e2e8f0' } as const;
+
 export function PixelDynastyEpilogueSvg({
   sceneId,
   managerAvatar,
@@ -2235,6 +2283,11 @@ export function PixelDynastyEpilogueSvg({
   trophyVariants = [],
   trophyCount = 0,
   rivalColor,
+  rivalSecondary,
+  away = false,
+  mood,
+  dry = false,
+  overtime,
   seasonTrophyCounts = [],
   cast,
   className = '',
@@ -2244,17 +2297,25 @@ export function PixelDynastyEpilogueSvg({
     sceneId in SCENE_POSE ? sceneId : 'dynasty_monument';
   const castFigures = useMemo(() => (cast ?? []).map(toMatchSpritePlayer), [cast]);
 
+  const rival = rivalColor ? { primary: rivalColor, secondary: rivalSecondary ?? UNNAMED_RIVAL.secondary } : UNNAMED_RIVAL;
+  const somber = mood === 'somber';
+  const pose = SCENE_POSE[safeSceneId];
+
   const ctx: SceneCtx = {
     uid,
     primary: clubPrimaryColor,
     secondary: clubSecondaryColor,
-    rival: rivalColor && rivalColor !== clubPrimaryColor ? rivalColor : '#b91c1c',
+    rival: rival.primary,
+    rivalTrim: rival.secondary,
+    kits: resolveMeetingKits({ primary: clubPrimaryColor, secondary: clubSecondaryColor }, rival, away),
+    dry,
+    overtime,
     mgr: {
       avatar: managerAvatar,
       clubPrimaryColor,
       clubSecondaryColor,
-      expression: SOMBER_SCENES.has(safeSceneId) ? 'grim' : undefined,
-      pose: SCENE_POSE[safeSceneId],
+      expression: somber || SOMBER_SCENES.has(safeSceneId) ? 'grim' : undefined,
+      pose: somber && HAPPY_POSES.has(pose) ? 'default' : pose,
     },
     cast: castFigures,
     trophies: trophyVariants,
@@ -2266,7 +2327,9 @@ export function PixelDynastyEpilogueSvg({
     <svg
       viewBox="0 0 560 236"
       role="img"
-      aria-label={SCENE_LABEL[safeSceneId]}
+      aria-label={
+        overtime && safeSceneId === 'dynasty_late_miracle' ? OVERTIME_LABEL : (dry && DRY_LABEL[safeSceneId]) || SCENE_LABEL[safeSceneId]
+      }
       shapeRendering="crispEdges"
       preserveAspectRatio="xMidYMid slice"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}

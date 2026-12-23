@@ -8,6 +8,7 @@ import {
 } from '../data/managerEvents';
 import { COMMERCIAL_MANAGER_EVENTS } from '../data/managerEventsCommercial';
 import { mentionsNextOpponent } from '../data/managerEventGuards';
+import { PHONE_SCRIPT_CHANNEL, PHONE_SCRIPT_TEMPLATES } from '../data/phoneScripts';
 import type { ClubBusinessEvent, ClubBusinessEventKind } from '../types/clubBusiness';
 import type {
   ActiveManagerEvent,
@@ -30,8 +31,8 @@ import { pickSeededIndex } from '../utils/uiRandom';
 import { getPlayerCondition, isPlayerRecoveringRust } from './conditionEngine';
 import { getStaffCoachById } from './staffCoachEngine';
 
-/** Newest texts kept in the save. */
-export const INBOX_LIMIT = 24;
+/** Newest texts kept in the save (24 until v13.1.0: rivals, old pupils and reporters write too). */
+export const INBOX_LIMIT = 32;
 /** An unanswered question lapses after this many matches, unless it is about the last or the next one. */
 export const INBOX_ANSWER_WINDOW = 4;
 /** How much of the thread follows the club into the next season. */
@@ -52,17 +53,39 @@ export function sanitizeInboxState(raw: unknown): ManagerInboxState | undefined 
       Boolean(it) && typeof it === 'object' && typeof it.id === 'string' && typeof it.senderName === 'string',
   );
   const now = Number.isFinite(r.matchIndex) ? Number(r.matchIndex) : null;
+  const count = (channel: 'rival_manager' | 'former_player' | 'press') => {
+    const value = Number(r.storyCount?.[channel]);
+    return Number.isFinite(value) && value > 0 ? { [channel]: Math.floor(value) } : {};
+  };
+  const pledge = r.pledge;
   return {
     // questions about a match played long ago were still open in older saves
     items: items.slice(0, INBOX_LIMIT).map((it) => (now !== null && hasLapsed(it, now) ? expire(it) : it)),
     serial: Number.isFinite(r.serial) ? Number(r.serial) : items.length,
     matchesSinceQuestion: Number.isFinite(r.matchesSinceQuestion) ? Number(r.matchesSinceQuestion) : 0,
     ...(Number.isFinite(r.matchIndex) ? { matchIndex: Number(r.matchIndex) } : {}),
+    ...(r.storyCount && typeof r.storyCount === 'object'
+      ? { storyCount: { ...count('rival_manager'), ...count('former_player'), ...count('press') } }
+      : {}),
+    ...(Number.isFinite(r.lastStoryAt) ? { lastStoryAt: Number(r.lastStoryAt) } : {}),
+    ...(Array.isArray(r.toldStories) ? { toldStories: r.toldStories.filter((s) => typeof s === 'string') } : {}),
+    ...(pledge && typeof pledge === 'object' && typeof pledge.clubId === 'string' && Number.isFinite(pledge.season)
+      && ['calm', 'bold', 'silent'].includes(pledge.stance)
+      ? { pledge }
+      : {}),
+    ...(r.exMoods && typeof r.exMoods === 'object'
+      ? {
+          exMoods: Object.fromEntries(
+            Object.entries(r.exMoods).filter(([, mood]) => mood === 'warm' || mood === 'edgy'),
+          ),
+        }
+      : {}),
   };
 }
 
 const TEMPLATE_BY_ID = new Map<string, ManagerEventTemplate>(
-  [...ALL_MANAGER_EVENTS, ...COMMERCIAL_MANAGER_EVENTS].map((t) => [t.id, t]),
+  // the scripts live only here: they never enter the pools the regular questions are drawn from
+  [...ALL_MANAGER_EVENTS, ...COMMERCIAL_MANAGER_EVENTS, ...PHONE_SCRIPT_TEMPLATES].map((t) => [t.id, t]),
 );
 
 export function getInboxTemplate(item: Pick<ManagerInboxItem, 'templateId'>): ManagerEventTemplate | undefined {
@@ -121,7 +144,10 @@ const ABOUT_ONE_DAY = /오늘|어제|방금|아까|지금|아침부터|분째|�
 const ANSWER_WINDOW_BY_ID = new Map<string, number>(
   [...TEMPLATE_BY_ID.values()].map((t) => [
     t.id,
-    ONE_MATCH_TRIGGERS.has(t.trigger) || ABOUT_ONE_DAY.test(t.prompt) || mentionsNextOpponent(t) ? 1 : INBOX_ANSWER_WINDOW,
+    // a rival, an old pupil or a reporter writes about one match too
+    ONE_MATCH_TRIGGERS.has(t.trigger) || ABOUT_ONE_DAY.test(t.prompt) || mentionsNextOpponent(t) || PHONE_SCRIPT_CHANNEL.has(t.id)
+      ? 1
+      : INBOX_ANSWER_WINDOW,
   ]),
 );
 
@@ -174,7 +200,7 @@ export function moodOfTemplate(template: ManagerEventTemplate): PhoneMood {
   return 'neutral';
 }
 
-function push(state: ManagerInboxState, item: Omit<ManagerInboxItem, 'id'>): ManagerInboxState {
+export function pushInboxItem(state: ManagerInboxState, item: Omit<ManagerInboxItem, 'id'>): ManagerInboxState {
   const serial = state.serial + 1;
   return {
     ...state,
@@ -204,7 +230,7 @@ export function addInboxQuestion(
 ): ManagerInboxState {
   const { template, target } = params;
   const from = senderOf(template, target?.name, params);
-  const next = push(state, {
+  const next = pushInboxItem(state, {
     seasonNumber: params.seasonNumber,
     round: params.round,
     competition: params.competition,
@@ -263,6 +289,8 @@ export function getInboxAnswerAudience(item: ManagerInboxItem): string | undefin
   return { FW: '공격수들에게', MF: '미드필더들에게', DF_GK: '수비수들에게' }[template.positionGroup ?? 'FW'];
 }
 
+const hasBlank = (text: string): boolean => /\{\w+\}/.test(text);
+
 /** Rebuilds the question and its choices from the template. Null when the player has left or the text is gone. */
 export function rebuildInboxEvent(
   item: ManagerInboxItem,
@@ -292,7 +320,10 @@ export function rebuildInboxEvent(
     managerName: squad.managerName,
     nextOpponentName: item.opponentName,
     userRank: item.rank ?? 1,
+    ...(item.facts ? { facts: item.facts } : {}),
   });
+  // a script whose facts did not survive the save says nothing rather than "{score}"
+  if (PHONE_SCRIPT_CHANNEL.has(template.id) && [event.prompt, ...event.choices.map((c) => c.quote)].some(hasBlank)) return null;
   return {
     ...event,
     prompt: toPhoneText(event.prompt),
@@ -307,15 +338,17 @@ export function getInboxPromptText(
 ): string {
   const template = getInboxTemplate(item);
   if (!template) return '';
-  return toPhoneText(
+  const words = toPhoneText(
     interpolateEventText(applyManagerEventVariant(template, item.variantId).prompt, {
       ...names,
       opponentName: item.opponentName ?? '다음 상대',
       rank: item.rank ?? 1,
       streak: item.streak ?? 2,
       playerName: item.playerName,
+      ...(item.facts ? { facts: item.facts } : {}),
     }),
   );
+  return hasBlank(words) && PHONE_SCRIPT_CHANNEL.has(template.id) ? template.title : words;
 }
 
 export function recordInboxAnswer(
@@ -361,8 +394,10 @@ const DRESSING_ROOM_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', re
       '회복조까지 남아서 한참 떠들다 갔습니다. 분위기 괜찮습니다.',
       '애들이 다음 경기 영상을 먼저 틀어 놨습니다. 시키지도 않았는데요.',
       '내일 훈련 30분 먼저 나오기로 했습니다. 다들 그러자네요.',
-      '막내가 아까 그 말을 벽에 적어 놨습니다. 지우지 말까요?',
+      '막내가 아까 그 말을 벽에 적어 놨습니다. 그냥 둘까요?',
       '집에 가는 길에 몇 명이 전화했습니다. 다음 경기 얘기만 하네요.',
+      '아까 그 말이 벌써 유행어가 됐습니다. 밥 먹을 때도 합니다.',
+      '평소 말 없던 친구가 먼저 한마디 했습니다. 다들 그걸로 한참 웃었습니다.',
     ],
     bad: [
       '몇 명은 말없이 먼저 들어갔습니다. 내일 제가 따로 얘기해 보겠습니다.',
@@ -378,6 +413,7 @@ const DRESSING_ROOM_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', re
       '세트피스 연습까지 자청해서 더 했습니다. 내일은 회복 위주로 가겠습니다.',
       '그 얘기 듣고 자기들끼리 모여서 움직임을 맞춰 보더군요. 저는 구경만 했습니다.',
       '훈련 끝나고도 몇 명이 남았습니다. 불을 못 끄고 있습니다.',
+      '오늘은 제가 소리칠 일이 없었습니다. 자기들끼리 먼저 소리치더군요.',
     ],
     bad: [
       '훈련 집중도가 떨어집니다. 내일은 짧게 끊어 가시죠.',
@@ -410,6 +446,7 @@ const KICKOFF_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly
       '다들 서로 먼저 나가겠답니다. 걱정 안 하셔도 됩니다.',
       '몸 푸는 걸 보니 다들 가볍습니다. 오늘 해 보겠습니다.',
       '아까보다 훨씬 시끄러워졌습니다. 평소대로입니다.',
+      '신발 끈 묶으면서 아까 그 말을 중얼거리는 애도 있습니다. 나가겠습니다.',
     ],
     bad: [
       '아직 좀 조용합니다. 경기장에서는 제가 더 떠들겠습니다.',
@@ -456,6 +493,9 @@ const PRESS_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly s
       '기사 제목을 누가 라커룸에 붙여 놨습니다. 분위기 좋습니다.',
       '회견 보고 애들이 웃었습니다. 오늘 훈련은 시끄러웠어요.',
       '기사 봤습니다. 저희 대신 말씀해 주셔서 감사합니다.',
+      '인터뷰 봤습니다. 다들 안 본 척하는데 대사는 다 외우고 있네요.',
+      '회견 영상이 단톡방에 세 번 올라왔습니다. 두 번은 제가 올렸습니다.',
+      '기사 읽었습니다. 벤치에 있는 애들이 더 좋아하던데요.',
     ],
     bad: [
       '인터뷰 얘기로 라커룸이 좀 어수선합니다. 제가 정리하겠습니다.',
@@ -470,6 +510,8 @@ const PRESS_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly s
       '기사를 접어서 주머니에 넣고 훈련하는 선수도 있습니다.',
       '회견 보고 다들 한 바퀴씩 더 뛰었습니다. 시킨 적은 없습니다.',
       '그 인터뷰, 전술 미팅 때 한 번 더 틀어 달라고 합니다.',
+      '인터뷰 봤습니다. 덕분에 오늘은 잔소리를 반만 했습니다.',
+      '회견 뒤로 선수들이 먼저 와서 물어봅니다. 훈련이 길어졌습니다.',
     ],
     bad: [
       '기사 읽고 온 선수들 표정이 굳어 있습니다. 오늘은 가볍게만 했습니다.',
@@ -484,6 +526,8 @@ const PRESS_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly s
       '인터뷰 봤습니다. 그렇게 말씀해 주실 줄 몰랐습니다.',
       '기사 봤습니다. 다음 경기에서 갚겠습니다.',
       '회견 다시 돌려 봤습니다. 내일 훈련 일찍 나가겠습니다.',
+      '기사 봤습니다. 캡처해서 저장해 뒀어요.',
+      '인터뷰 봤습니다. 다음 훈련 때 제가 먼저 인사드리겠습니다.',
     ],
     bad: [
       '기사 봤습니다. 저한테 먼저 말씀해 주셨으면 좋았을 텐데요.',
@@ -493,6 +537,14 @@ const PRESS_FOLLOW_UPS: Record<FollowUpWriter, Record<'good' | 'bad', readonly s
     ],
   },
 };
+
+/** The line not heard for the longest time: over a run nobody sends a text again while others are left */
+function pickFreshLine(told: readonly string[], key: string, count: number, seed: string): number {
+  const lastTold = Array.from({ length: count }, (_, i) => told.lastIndexOf(`${key}${i}`));
+  const oldest = Math.min(...lastTold);
+  const open = lastTold.flatMap((at, i) => (at === oldest ? [i] : []));
+  return open[pickSeededIndex(open.length, seed)];
+}
 
 export function addMomentFollowUp(
   state: ManagerInboxState,
@@ -519,20 +571,24 @@ export function addMomentFollowUp(
       : event.targetScope === 'position_group'
         ? ('coach' as const)
         : ('captain' as const);
-  const book = isRightBeforeKickoff(event)
-    ? KICKOFF_FOLLOW_UPS
+  const [bookId, book] = isRightBeforeKickoff(event)
+    ? (['k', KICKOFF_FOLLOW_UPS] as const)
     : event.category === 'press_conference'
-      ? PRESS_FOLLOW_UPS
-      : DRESSING_ROOM_FOLLOW_UPS;
+      ? (['p', PRESS_FOLLOW_UPS] as const)
+      : (['d', DRESSING_ROOM_FOLLOW_UPS] as const);
   const lines = book[who][good ? 'good' : 'bad'];
-  const text = lines[pickSeededIndex(lines.length, `${event.templateId}|${resolution.chosenLabel}|${params.matchIndex}`)];
+  const toldBefore = state.toldStories ?? [];
+  // kept short: the list lives in the save
+  const lineKey = `${bookId}${{ captain: 'c', coach: 's', player: 'p' }[who]}${good ? 'g' : 'b'}`;
+  const line = pickFreshLine(toldBefore, lineKey, lines.length, `${event.templateId}|${resolution.chosenLabel}|${params.matchIndex}`);
+  const toldStories = [...toldBefore.filter((k) => k !== `${lineKey}${line}`), `${lineKey}${line}`];
   const from: InboxSender =
     who === 'player'
       ? { channel: 'player', name: event.targetPlayerName ?? '선수단' }
       : who === 'coach'
         ? coachSender(params.coachId)
         : captainSender(params);
-  return push(state, {
+  return pushInboxItem({ ...state, toldStories }, {
     seasonNumber: params.seasonNumber,
     round: params.round,
     competition: params.competition,
@@ -547,7 +603,7 @@ export function addMomentFollowUp(
     ...(who === 'player' && event.targetPlayerId
       ? { playerId: event.targetPlayerId, playerName: event.targetPlayerName }
       : {}),
-    text,
+    text: lines[line],
   });
 }
 
@@ -560,6 +616,9 @@ export function carryInboxToNewSeason(state: ManagerInboxState | undefined): Man
       .map((it) => (it.status === 'open' ? { ...it, status: 'expired' as const, unread: undefined } : it)),
     serial: state.serial,
     matchesSinceQuestion: 2,
+    // what was told and how old pupils took it lasts the whole run; the counts and the word given to a rival do not
+    ...(state.toldStories ? { toldStories: state.toldStories } : {}),
+    ...(state.exMoods ? { exMoods: state.exMoods } : {}),
   };
 }
 
@@ -632,6 +691,8 @@ export interface PhoneMessage {
   playerId?: string;
   /** the hired coach who wrote it */
   coachId?: string;
+  /** the club a rival manager or an old pupil wears */
+  clubId?: string;
   desk?: ClubBusinessEvent;
   item?: ManagerInboxItem;
 }
@@ -642,6 +703,7 @@ export interface PhoneThread {
   senderName: string;
   playerId?: string;
   coachId?: string;
+  clubId?: string;
   mood: PhoneMood;
   unread: number;
   /** newest first */
@@ -703,6 +765,7 @@ function inboxMessage(it: ManagerInboxItem): PhoneMessage {
     cashDeltaM: it.cashDeltaM ?? 0,
     ...(playerId ? { playerId } : {}),
     ...(from.channel === 'staff' && from.id ? { coachId: from.id } : {}),
+    ...(it.clubId && (from.channel === 'rival_manager' || from.channel === 'former_player') ? { clubId: it.clubId } : {}),
     ...(it.text ? { body: it.text } : {}),
     item: it,
   };
@@ -743,6 +806,7 @@ export function buildPhoneThreads(messages: readonly PhoneMessage[]): PhoneThrea
         senderName: m.senderName,
         ...(m.playerId ? { playerId: m.playerId } : {}),
         ...(m.coachId ? { coachId: m.coachId } : {}),
+        ...(m.clubId ? { clubId: m.clubId } : {}),
         mood: m.mood,
         unread: m.unread ? 1 : 0,
         messages: [m],

@@ -149,13 +149,14 @@ describe('v12.91 review: a named player looks the same on every screen (dot-4)',
   it('news picture: the named player in the match look, in the shirt of the club in the picture', () => {
     const player = toMatchSpritePlayer(BALLARD);
     expect(shows(news(newsMeta('awards_gala')), { player, kitPrimary: RED.primary, kitSecondary: RED.secondary, action: 'celebrate', frame: 7 })).toBe(true);
+    const managersOnly = new Set<string>(['tactical_pressure', 'commercial_deal', 'rivalry_tunnel', 'touchline_feud', 'press_night']);
     for (const kind of NEWS_HERO_SCENE_IDS) {
       if (kind === 'gk_heroics') continue;
       const picture = news(newsMeta(kind));
-      // the caption names him only where he is in the picture; the other two show the manager and carry the club's name
+      // the caption names him only where he is in the picture; the manager's own pictures carry the clubs' names
       const drawn = picture.includes(`data-match-player="${BALLARD.id}"`);
       expect(picture.includes(BALLARD.name), kind).toBe(drawn);
-      expect(drawn, kind).toBe(kind !== 'tactical_pressure' && kind !== 'commercial_deal');
+      expect(drawn, kind).toBe(!managersOnly.has(kind));
     }
     // a finished move: already in the new club's shirt
     const moved = news(newsMeta('transfer_here_we_go'));
@@ -439,10 +440,10 @@ describe('v12.91 review: the save picture (dot-14)', () => {
     expect(swapped).not.toContain(BALLARD.name);
   });
 
-  it('keeps the 24 scenes, each the same picture every time', () => {
-    expect(NEWS_HERO_SCENE_IDS).toHaveLength(24);
+  it('keeps the 31 scenes, each the same picture every time', () => {
+    expect(NEWS_HERO_SCENE_IDS).toHaveLength(31);
     const pictures = NEWS_HERO_SCENE_IDS.map((kind) => news(newsMeta(kind)));
-    expect(new Set(pictures).size).toBe(24);
+    expect(new Set(pictures).size).toBe(31);
     NEWS_HERO_SCENE_IDS.forEach((kind, i) => expect(news(newsMeta(kind))).toBe(pictures[i]));
   });
 });

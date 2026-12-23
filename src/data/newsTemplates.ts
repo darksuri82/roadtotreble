@@ -141,6 +141,8 @@ export interface CommunityTemplateContext {
   hasTrophies?: boolean;
   /** Points between us and `otherClub` */
   rivalGap?: number;
+  /** `otherClub` has beaten us this season */
+  lostToOther?: boolean;
   /** `otherPlayer` is a real scorer of the league table, not a placeholder */
   rivalScorerKnown?: boolean;
   /** `player` took part in the last match */
@@ -206,6 +208,8 @@ const isHomeOrUnknown = (c: CommunityTemplateContext) => c.venue === undefined |
 const isAwayOrUnknown = (c: CommunityTemplateContext) => c.venue === undefined || c.venue === 'away';
 const lateHero = (c: CommunityTemplateContext) => c.lateScorer ?? c.mom;
 const hasMoreToPlay = (c: CommunityTemplateContext) => (c.remainingRounds ?? 1) > 0;
+/** No points are given in a knockout tie */
+const countsForPoints = (c: CommunityTemplateContext) => !c.uclKnockout;
 const heroIsOutfield = (c: CommunityTemplateContext) => !c.momIsGk;
 const scoredAtMost = (n: number) => (c: CommunityTemplateContext) => c.ourGoals === undefined || c.ourGoals <= n;
 /** The same formation and tactic for three matches or more */
@@ -223,6 +227,11 @@ const inTitleTalk = (c: CommunityTemplateContext) => isNearTop(c) && titleOpen(c
 const concededAfter = (minute: number) => (c: CommunityTemplateContext) =>
   c.concededAt === undefined || c.concededAt.some((m) => m >= minute);
 const caughtOnCounter = (c: CommunityTemplateContext) => c.concededOnCounter !== false;
+/** v13.1.0: we scored nothing after their second goal; without the minutes only a night without a goal proves it */
+const silentAfterSecond = (c: CommunityTemplateContext): boolean => {
+  const second = [...(c.concededAt ?? [])].sort((a, b) => a - b)[1];
+  return second === undefined || c.scoredAt === undefined ? c.ourGoals === 0 : c.scoredAt.every((minute) => minute < second);
+};
 const betterAfterBreak = (c: CommunityTemplateContext) =>
   c.scoredAt === undefined ||
   c.scoredAt.filter((m) => m > 45).length > (c.concededAt ?? []).filter((m) => m > 45).length;
@@ -237,6 +246,28 @@ const all =
   (...tests: Array<(c: CommunityTemplateContext) => boolean>) =>
   (c: CommunityTemplateContext) =>
     tests.every((t) => t(c));
+
+/** v13.1.0: where these goals fell. The count holds only goals for us, so a winter signing has scored more than this */
+const goalsCountedIn = (c: CommunityTemplateContext): string => (c.inEurope ? '챔스에서' : '올 시즌 우리 팀에서');
+/** v13.1.0: fourth is further away than ninth, so a gap to it that can still be closed proves that ninth can be reached */
+const topHalfInReach = (c: CommunityTemplateContext): boolean =>
+  c.topFourGap !== undefined && c.remainingRounds !== undefined && c.topFourGap <= c.remainingRounds * 2;
+/** v13.1.0: a cheerful post does not follow a defeat, nor the night that ended our European run */
+const nightToEnjoy = (c: CommunityTemplateContext): boolean => isNotLoss(c) && (!c.inEurope || hasMoreToPlay(c));
+const notHeavilyBeaten = (c: CommunityTemplateContext): boolean => (c.goalDiff ?? 0) >= -1;
+/** v13.1.0: after four goals against nobody talks about one small thing that went wrong */
+const notRouted = (c: CommunityTemplateContext): boolean => (c.oppGoals ?? 0) < 4;
+/** v13.1.0: a club below us in the table, and one we may laugh at: far below, and it has not beaten us */
+const isAboveOther = (c: CommunityTemplateContext): boolean => c.rank < c.otherRank;
+const mayLaughAtOther = (c: CommunityTemplateContext): boolean =>
+  c.rank + 5 <= c.otherRank && c.lostToOther !== true && !(c.result === 'L' && c.opp === c.otherClub);
+/** v13.1.0: praise for a quiet season needs a season worth praising */
+const havingFairSeason = (c: CommunityTemplateContext): boolean => !(Number(c.playerRating) < 6.8);
+/** `player` in the match everybody has just seen; false when we do not know */
+const inLastMatch =
+  (test: (last: NonNullable<CommunityTemplateContext['playerLast']>) => boolean) =>
+  (c: CommunityTemplateContext): boolean =>
+    c.playerLast !== undefined && c.playerLast.minutes > 0 && test(c.playerLast);
 
 /** 1. Big win, or a win over a top-six side (posts without `fits` must also read true after a one-goal win) */
 export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
@@ -401,7 +432,7 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
 export const KEEPER_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'kh-1',
-    fits: (c) => c.momIsGk === true && isNotLoss(c) && (c.goalDiff ?? 0) <= 1,
+    fits: (c) => c.momIsGk === true && countsForPoints(c) && isNotLoss(c) && (c.goalDiff ?? 0) <= 1,
     boardTag: '경기후기',
     title: (c) => `${c.mom} 없었으면 오늘 승점 없었다 (${c.score})`,
     body: (c) =>
@@ -519,8 +550,8 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: (c) =>
       `${c.streak}경기째 똑같이 나오는데 왜 안 바꾸냐고 ㅋㅋㅋ 다음 라운드도 이 꼬라지면 트럭 보낸다`,
     comments: () => [
-      { text: `경질각 씨게 잡히네. 명장 호소인 검거 완료` },
       { text: `맨날 똑같이 나오니까 상대가 다 읽고 오지 ㅠㅠ` },
+      { text: `경질각 씨게 잡히네. 명장 호소인 검거 완료` },
       { text: `ㄴ 다음 경기 이기면 또 '갓독님 죄송합니다' 이럴 애들 천지임 ㅋㅋ`, isReply: true },
     ],
   },
@@ -540,7 +571,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-3',
-    fits: all(hasMoreToPlay, titleOpen, (c) => isNearTop(c) || c.hasTrophies === true),
+    fits: all(hasMoreToPlay, titleOpen, countsForPoints, (c) => isNearTop(c) || c.hasTrophies === true),
     boardTag: '갈드컵',
     title: (c) => `${c.club} 거품 다 빠졌네 ㅋㅋㅋㅋ ${c.opp}한테 ${c.score}`,
     body: (c) =>
@@ -566,7 +597,8 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-5',
-    fits: (c) => (c.remainingRounds ?? 10) >= 5 && titleNotWon(c),
+    // at the bottom of the table nobody says that a season is long
+    fits: (c) => (c.remainingRounds ?? 10) >= 5 && titleNotWon(c) && c.rank <= 12 && notRouted(c),
     boardTag: '실시간',
     title: (c) => `야 ${c.opp}전 ${c.score} 진 걸로 난리 치지 마라. 시즌은 길다`,
     body: (c) =>
@@ -598,7 +630,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-7',
-    fits: all(scoredAtMost(1), hasMoreToPlay),
+    fits: all(scoredAtMost(1), hasMoreToPlay, (c) => (c.goalDiff ?? 0) >= -2),
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score}… 잠이 안 온다`,
     body: () =>
@@ -606,12 +638,12 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `슈팅 뜰 때마다 육성으로 욕 나왔다` },
       { text: `공격수들 요즘 풀이 죽어 있던데 쉬게 해주든가` },
-      { text: `ㄴ 다음 라운드엔 뭐라도 들고 와라`, isReply: true },
+      { text: `ㄴ 쉬고 오면 덜 얼어붙냐. 오히려 더 얼 것 같은데`, isReply: true },
     ],
   },
   {
     id: 'ls-8',
-    fits: all(hasMoreToPlay, (c) => (c.ourPossession ?? 0) < 48),
+    fits: all(hasMoreToPlay, notRouted, (c) => (c.ourPossession ?? 0) < 48),
     boardTag: '실시간',
     title: (c) => `오늘 ${c.opp}한테 진 건 중원에서 밀려서임`,
     body: (c) =>
@@ -623,13 +655,13 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-9',
-    fits: all(hasMoreToPlay, titleNotWon),
+    fits: all(hasMoreToPlay, titleNotWon, notRouted),
     boardTag: '개념글',
-    title: (c) => `[냉정하게] ${c.club} ${c.round}라운드 패배(${c.score}), 매도 먼저 맞는 게 낫다`,
+    title: (c) => `[냉정하게] ${c.club} ${c.round}라운드 패배(${c.score}), 숙제는 확실히 받았다`,
     body: () =>
-      `이길 땐 안 보이던 구멍이 오늘 다 보였음. 어디가 비는지, 누가 지쳤는지. 다음 경기에서 고쳐 오면 그걸로 된 거다`,
+      `어디가 비는지, 누가 지쳤는지 오늘은 확실히 보였음. 다음 경기에서 고쳐 오면 그걸로 된 거다`,
     comments: () => [
-      { text: `맞는 말임. 연패만 안 타면 됨` },
+      { text: `맞는 말임. 다음 경기에서 하나만 메워 와도 된다` },
       { text: `나는 이런 글 읽으려고 진 날에도 들어온다` },
     ],
   },
@@ -647,12 +679,12 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-11',
-    // a losing run needs matches left to lose, and a title still to lose with it
+    // there have to be matches left to lose, and a title still to lose with them
     fits: (c) => (c.remainingRounds ?? 5) >= 3 && titleNotWon(c),
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score} 직후 라커룸 분위기 상상도 하기 싫다…`,
     body: (c) =>
-      `선수들 고개만 숙이고 터널로 들어가더라. 지금 ${c.rank}위인데 여기서 연패 타면 시즌 농사 망함. 다음 경기는 무조건 잡아야 된다`,
+      `선수들 고개만 숙이고 터널로 들어가더라. 지금 ${c.rank}위인데 여기서 더 미끄러지면 시즌 농사 망함. 다음 경기는 무조건 잡아야 된다`,
     comments: () => [
       { text: `인터뷰에서 감독이 선수들 감싸줬으면 좋겠음` },
       { text: `이럴 때 주장이 한마디 해줘야 되는데` },
@@ -662,12 +694,12 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     id: 'ls-12',
     fits: all(hasMoreToPlay, sameSetupForLong),
     boardTag: '갈드컵',
-    title: (c) => `${c.club} ${c.tacticName}, 이제 상대가 다 읽는 거 아님??`,
+    title: () => `우리 플랜 B 본 사람 있냐. 목격담 받는다`,
     body: (c) =>
-      `${josa(c.opp, '이/가')} 우리 나올 그림을 다 알고 온 것 같더라. 플랜 B 하나쯤은 만들어 놔야 됨`,
+      `${josa(c.formation, '과/와')} ${c.tacticName}만 ${c.streak}경기째다. ${c.opp}전 후반에 벤치에서 잠깐 일어났다가 도로 앉았다는 소문은 들었음`,
     comments: () => [
-      { text: `맨날 똑같이 나오니까 그렇지. 다음엔 포메이션 한 번 비틀자` },
-      { text: `훈련장에서 다른 것도 연습한다는데 왜 경기에선 안 꺼냄` },
+      { text: `훈련장 창고에서 봤다. 상자에 들어 있더라` },
+      { text: `ㄴ 뜯지도 않은 거면 환불하자`, isReply: true },
     ],
   },
   {
@@ -695,13 +727,13 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'ls-15',
-    fits: (c) => c.goalDiff === undefined || c.goalDiff <= -2,
+    fits: (c) => c.goalDiff !== undefined && c.goalDiff <= -2 && silentAfterSecond(c),
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score}, 두 번째 골 먹고 다들 발이 멈추더라`,
     body: (c) =>
       `첫 실점까지는 버틸 만했는데 그다음부터 서로 말이 없어짐. 우리 팀에서 제일 잘한 게 ${c.mom}(평점 ${c.momRating})인데 혼자서는 못 뒤집지`,
     comments: () => [
-      { text: `두 골 차 되니까 다들 서두르기만 하더라` },
+      { text: `나는 그 골에 과자 봉지 접었다` },
       { text: `이런 날은 스코어보다 표정이 더 아프다` },
     ],
   },
@@ -714,7 +746,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
       `돌아오는 버스에서 아무도 말을 안 함. 휴게소 우동이 오늘 제일 잘한 일이었다`,
     comments: () => [
       { text: `원정 간 사람들 진짜 고생했다 ㅠㅠ` },
-      { text: `ㄴ 우동 어디 휴게소냐`, isReply: true },
+      { text: `ㄴ 우동은 국물까지 다 마셨다. 본전은 했음`, isReply: true },
     ],
   },
   {
@@ -727,6 +759,219 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `나는 세 정거장 걸었다. 내가 더 아픔` },
       { text: `홈에서 지면 돌아가는 길이 두 배로 길지` },
+    ],
+  },
+  {
+    id: 'ls-18',
+    fits: (c) => c.goalDiff === -1,
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.score} 지고 집에 오는데 신호등이 다 빨간불`,
+    body: () => `세 번 연속 걸렸다. 네 번째는 초록불이었는데 내가 멍하니 있다가 놓침`,
+    comments: () => [
+      { text: `그 네 번째가 오늘 우리 팀이네` },
+      { text: `ㄴ 뒤차가 빵 해줘서 알았다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-19',
+    fits: (c) => c.ourGoals === 0 && notRouted(c),
+    boardTag: '갈드컵',
+    title: (c) => `${c.opp}전 ${c.score}. 저쪽에도 골대가 있다고 누가 좀 알려줘라`,
+    body: () => `지도 앱에 찍어봤더니 도보 1분이라고 나옴. 90분이면 왕복도 한참 한다`,
+    comments: () => [
+      { text: `가는 길에 수비수 네 명 서 있던데` },
+      { text: `ㄴ 내비가 우회로도 없다고 함`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-20',
+    fits: (c) => c.concededAt !== undefined && c.concededAt.some((minute) => minute <= 10) && notRouted(c),
+    boardTag: '실시간',
+    title: (c) => `${Math.min(...(c.concededAt ?? [1]))}분에 먹고 끝날 때까지 서서 봤다`,
+    body: (c) => `앉으면 또 먹을까 봐 못 앉았음. ${c.opp}전 ${c.score}, 다리도 아프고 결과도 아프다`,
+    comments: () => [
+      { text: `물구나무서서 봤으면 이겼을 수도 있다` },
+      { text: `ㄴ 스코어가 거꾸로 보이긴 했겠네`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-21',
+    fits: (c) => c.venue === 'home',
+    boardTag: '경기후기',
+    title: () => `경기장에서 지하철역까지 아무도 말을 안 한다`,
+    body: (c) => `${c.opp}전 ${c.score}. 같은 유니폼 수백 명이 발소리만 내면서 걸어감. 개찰구 삑 소리가 제일 컸다`,
+    comments: () => [
+      { text: `누가 한숨 쉬니까 옆 칸까지 따라 쉬더라` },
+      { text: `ㄴ 그게 오늘 제일 잘 맞은 패스였다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-22',
+    fits: (c) => c.concededOnCounter === true && notRouted(c),
+    boardTag: '실시간',
+    title: () => `역습 한 번 맞는 동안 나는 물 마시고 있었다`,
+    body: (c) => `컵 내려놓으니까 이미 골이었음. ${c.opp}전 ${c.score}, 오늘 물 한 모금이 제일 비쌌다`,
+    comments: () => [
+      { text: `빨대를 써라. 화면은 계속 볼 수 있다` },
+      { text: `ㄴ 써봤는데 사레들려서 더 못 봄`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-23',
+    fits: (c) => c.ourGoals === 0,
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.score}. 하이라이트 3분짜리인데 우리 공격은 11초더라`,
+    body: () => `잘못 쟀나 싶어서 두 번 재 봤음. 그중에 4초는 스로인이다`,
+    comments: () => [
+      { text: `나머지 2분 49초는 뭐가 나오냐` },
+      { text: `ㄴ 우리 골키퍼 얼굴`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-24',
+    boardTag: '실시간',
+    title: () => `진 다음 날 출근해서 제일 먼저 한 일`,
+    body: (c) => `메신저 프로필에서 ${c.club} 엠블럼 내리기. ${c.opp}전 ${c.score} 물어볼 사람이 사무실에 네 명이나 있다`,
+    comments: () => [
+      { text: `프로필 바뀐 거 보고 다 알았을걸` },
+      { text: `ㄴ 다섯 명이 물어봄. 한 명은 축구도 안 본다`, isReply: true },
+      { text: `이럴 때는 고양이 사진이 제일 안전하다` },
+    ],
+  },
+  {
+    id: 'ls-25',
+    fits: (c) => (c.oppGoals ?? 0) >= 2,
+    boardTag: '개념글',
+    title: () => `물 새는 수도꼭지 고치는 영상을 세 편 봤다`,
+    body: (c) => `똑똑 떨어지는 소리가 자꾸 ${c.opp}전 생각나게 해서. 고무 하나 갈았더니 딱 멈춤. 우리 수비에도 이거 되냐`,
+    comments: () => [
+      { text: `거기는 고무가 아니라 시멘트가 필요해 보이던데` },
+      { text: `ㄴ 시멘트는 마르는 데 하루다. 그사이에 또 샌다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-26',
+    fits: (c) => c.venue === 'home' && c.ourGoals === 0,
+    boardTag: '경기후기',
+    title: () => `끝나고 응원 전단지로 종이비행기 접었다`,
+    body: (c) => `${c.opp}전 ${c.score} 보고 관중석에서 하나 날려 봄. 골대 쪽으로 보냈는데 앞줄 아저씨 모자에 꽂혔다`,
+    comments: () => [
+      { text: `방향이 우리 슈팅이랑 비슷했네` },
+      { text: `ㄴ 그래도 이건 어디든 들어가긴 했다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-27',
+    boardTag: '실시간',
+    title: () => `마트 시식 코너에서 만두를 두 개 주셨다`,
+    body: (c) => `${c.opp}전 ${c.score} 보고 바로 장 보러 갔더니 표정 관리가 안 됐나 봄. 말도 안 했는데 하나 더 얹어 주심`,
+    comments: () => [
+      { text: `이긴 날에는 몇 개 주시냐` },
+      { text: `ㄴ 하나. 진 사람한테만 후하시다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-28',
+    boardTag: '갈드컵',
+    title: (c) => `타임머신 생기면 ${c.opp}전 킥오프 10분 전으로 간다`,
+    body: () => `가서 선발 명단을 바꾸는 게 아니라 내 리모컨을 숨길 거다. 그날 밤에 영화나 봤으면 얼마나 좋아`,
+    comments: () => [
+      { text: `가는 김에 나도 좀 말려줘라` },
+      { text: `ㄴ 전화했는데 축구 봐야 된다고 끊던데`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-29',
+    fits: (c) => (c.oppGoals ?? 0) >= 3 && c.ourGoals !== undefined,
+    boardTag: '개념글',
+    title: () => `실점을 세는 새로운 방법을 찾았다`,
+    body: (c) => `하나, 둘, 많이. 이렇게 세면 ${c.opp}전도 "많이" 하나로 끝난다. 마음이 한결 편함`,
+    comments: (c) => [
+      { text: `그럼 우리 골은 어떻게 세냐` },
+      {
+        text:
+          c.ourGoals === 0
+            ? `ㄴ 아직 셀 일이 없었다`
+            : c.ourGoals === 1
+              ? `ㄴ 하나. 그건 아주 정확하게 센다`
+              : c.ourGoals === 2
+                ? `ㄴ 하나, 둘. 거기까지는 정확하다`
+                : `ㄴ 그것도 많이. 그래서 비긴 걸로 치기로 했다`,
+        isReply: true,
+      },
+    ],
+  },
+  {
+    id: 'ls-30',
+    boardTag: '실시간',
+    title: () => `전기밥솥이 "맛있게 완성되었습니다" 하는데 울컥했다`,
+    body: (c) => `오늘 완성된 건 그거 하나임. ${c.opp}전 ${c.score}`,
+    comments: () => [
+      { text: `밥솥을 감독 옆자리에 앉히자` },
+      { text: `ㄴ 압박은 확실하겠네. 김도 제때 빼 주고`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-31',
+    boardTag: '경기후기',
+    title: () => `거실에 누워 있었더니 자동 청소기가 나를 피해서 갔다`,
+    body: (c) => `세 번 피해 가더니 "장애물을 치워 주세요" 하고 멈춤. ${c.opp}전 ${c.score} 보고 40분째 못 일어나는 중`,
+    comments: () => [
+      { text: `우리 수비수보다 사람을 잘 알아보네` },
+      { text: `ㄴ 근데 문턱에서 걸린다. 그건 우리 팀이랑 똑같음`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-32',
+    // league places only, and a place that has had time to settle
+    fits: (c) => !c.inEurope && c.rank >= 14 && c.round >= 8,
+    boardTag: '갈드컵',
+    title: (c) => `${c.rank}위 팀 팬으로 살면 생기는 능력`,
+    body: (c) => `1. 남의 팀 경기를 마음 편하게 본다. 2. 우리 골키퍼 응원가를 제일 먼저 외운다. 3. ${c.opp}전 ${c.score} 보고도 밥을 먹는다`,
+    comments: () => [
+      { text: `4. 진 날에도 여기 들어온다` },
+      { text: `ㄴ 그건 다들 만렙이다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-33',
+    boardTag: '경기후기',
+    title: () => `식당 TV에 우리 경기가 나와서 등지고 앉았다`,
+    body: (c) => `근데 앞에 앉은 친구 안경에 다 비치더라. ${c.opp}전 ${c.score}까지 선명하게`,
+    comments: () => [
+      { text: `안경 벗으라고 하지 그랬냐` },
+      { text: `ㄴ 벗겼더니 걔가 반찬을 못 찾음`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-34',
+    boardTag: '실시간',
+    title: () => `경기 내내 어깨가 귀까지 올라가 있었다`,
+    body: (c) => `안마기 빌려서 겨우 내렸는데 ${c.opp}전 ${c.score} 다시 떠올리니까 도로 올라감`,
+    comments: () => [
+      { text: `그래서 해설이 안 들렸구나` },
+      { text: `ㄴ 안 들려서 오히려 좋았다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-35',
+    fits: (c) => c.oppGoals !== undefined,
+    boardTag: '개념글',
+    title: () => `옆집 할아버지가 우리 경기를 바둑으로 설명해 주셨다`,
+    body: (c) => `"오늘은 ${c.oppGoals}집 내줬구먼" 하심. ${c.opp}전 ${c.score}, 바둑 둘 줄도 모르는데 다 알아들었다`,
+    comments: () => [
+      { text: `훈수는 안 두시더냐` },
+      { text: `ㄴ "가운데를 비워 두면 못써." 감독님 들으셨죠`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-36',
+    boardTag: '개념글',
+    title: () => `진 날 해 먹는 볶음밥 레시피 공유한다`,
+    body: (c) => `1. 양파를 썬다. 이때 울어 둔다. 2. ${c.opp}전 생각하면서 센 불에 볶는다. 3. 소금은 안 넣어도 됨`,
+    comments: () => [
+      { text: `소금은 왜 빼냐` },
+      { text: `ㄴ 1번에서 이미 들어갔다`, isReply: true },
     ],
   },
 ];
@@ -1133,7 +1378,7 @@ export const FAN_BOARD_TALK_TEMPLATES: readonly CommunityPostTemplate[] = [
     id: 'bt-16',
     boardTag: '실시간',
     title: () => `야식 참고 경기 보는 법 아는 사람`,
-    body: () => `오늘도 졌다. 경기 말고 야식한테`,
+    body: () => `경기는 90분이면 끝나는데 야식이랑은 밤새 싸운다. 오늘도 야식 승`,
     comments: () => [
       { text: `양치하고 앉으면 좀 낫다` },
       { text: `포기하면 편하다` },
@@ -1179,6 +1424,111 @@ export const FAN_BOARD_TALK_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `나는 날짜 다 지난 구단 달력 아직도 못 버렸다` },
     ],
   },
+  {
+    id: 'bt-21',
+    boardTag: '실시간',
+    title: () => `버스에서 이어폰 끼고 경기 보다가 소리 지른 사람`,
+    body: () => `나다. 기사님이 거울로 쳐다보셨고 나는 두 정거장 먼저 내렸다`,
+    comments: () => [
+      { text: `골이면 봐줘야지` },
+      { text: `ㄴ 우리 골이 아니었던 게 문제임`, isReply: true },
+    ],
+  },
+  {
+    id: 'bt-22',
+    boardTag: '경기후기',
+    title: () => `킥오프 때 배터리 70%, 끝나니까 3%`,
+    body: (c) => `${c.opp}전 보면서 충전기 찾느라 집 안을 세 바퀴 돌았음. 충전기는 내 주머니에 있었다`,
+    comments: () => [
+      { text: `그래서 나는 TV로 본다. TV는 배터리가 없음` },
+      { text: `3% 남기고 다 본 게 어디냐` },
+    ],
+  },
+  {
+    id: 'bt-23',
+    boardTag: '갈드컵',
+    title: (c) => `차 뒤에 ${c.club} 스티커 붙이고 다니는 거 괜찮냐`,
+    body: () => `어제 붙였는데 그 뒤로 끼어들기를 못 하겠음. 내가 욕먹으면 구단이 같이 먹잖아`,
+    comments: () => [
+      { text: `나는 그거 붙이고 나서 과태료가 없어졌다` },
+      { text: `주차장에서 내 차 찾기는 편하더라` },
+    ],
+  },
+  {
+    id: 'bt-24',
+    boardTag: '실시간',
+    title: () => `경기 날 알람 몇 개 맞추냐`,
+    body: () => `다섯 개. 세 번째까지는 끄고 자고 네 번째에 짜증 내고 다섯 번째에 일어남`,
+    comments: () => [
+      { text: `나는 하나. 대신 폰을 화장실에 둔다` },
+      { text: `ㄴ 이건 좀 배워 간다`, isReply: true },
+    ],
+  },
+  {
+    id: 'bt-25',
+    boardTag: '개념글',
+    title: (c) => `고양이 이름 ${josa(c.mom, '으로/로')} 지었다`,
+    body: () => `동물병원에서 이름 부르는데 대기실에 있던 아저씨 한 분이 벌떡 일어나심`,
+    comments: () => [
+      { text: `그 아저씨랑 친구 해라` },
+      { text: `우리 집 개는 이름이 감독님임. 말은 안 듣고 시키기만 함` },
+    ],
+  },
+  {
+    id: 'bt-26',
+    // the silence of a friend is only funny on the night we won
+    fits: (c) => c.result === 'W',
+    boardTag: '실시간',
+    title: (c) => `${c.opp} 팬 친구가 답장을 안 한다`,
+    body: (c) => `경기 전에는 이모티콘 열 개 보내더니 ${c.score} 뒤로는 읽음 표시만 뜬다`,
+    comments: () => [
+      { text: `지금 전화 걸어봐라` },
+      { text: `ㄴ 지하철이라 안 들린다는데 뒤에서 세탁기 도는 소리 남`, isReply: true },
+    ],
+  },
+  {
+    id: 'bt-27',
+    fits: (c) => c.result === 'L',
+    boardTag: '경기후기',
+    title: () => `진 날 저녁은 다들 뭐 먹냐`,
+    body: (c) => `${c.opp}전 끝나고 입맛 없다고 해놓고 떡볶이 2인분 시켰음. 내가 생각해도 어이가 없다`,
+    comments: () => [
+      { text: `매운 거. 울어도 티가 안 남` },
+      { text: `ㄴ 나는 양파를 썬다. 같은 원리임`, isReply: true },
+    ],
+  },
+  {
+    id: 'bt-28',
+    fits: (c) => c.result === 'D',
+    boardTag: '갈드컵',
+    title: () => `비긴 날은 축하를 해야 되냐 위로를 해야 되냐`,
+    body: (c) => `${c.score}. 아내가 어떻게 됐냐고 묻는데 고개를 끄덕이지도 젓지도 못하고 서 있었음`,
+    comments: () => [
+      { text: `대각선으로 흔들면 됨` },
+      { text: `그냥 배고프다고 해라. 그건 확실하잖아` },
+    ],
+  },
+  {
+    id: 'bt-29',
+    boardTag: '갈드컵',
+    title: () => `응원 목도리 빨아도 되는 거냐`,
+    body: () => `이긴 날마다 두르고 있던 거라 손을 못 대겠음. 세탁기 앞에 십 분째 서 있다`,
+    comments: () => [
+      { text: `울 세탁으로 돌리면 기운은 안 빠진다더라` },
+      { text: `ㄴ 누가 그래`, isReply: true },
+      { text: `두 개 사서 번갈아 써라` },
+    ],
+  },
+  {
+    id: 'bt-30',
+    boardTag: '개념글',
+    title: () => `아버지랑 같이 경기 보는 사람 있냐`,
+    body: (c) => `우리 아버지는 선수를 다 등번호로 부르심. ${josa(c.mom, '이/가')} 누구냐고 하셔서 번호 알려드리니까 바로 아시더라`,
+    comments: () => [
+      { text: `우리 아버지는 심판 이름만 외우심` },
+      { text: `등번호 바뀌는 날 난리 나겠네 ㅋㅋ` },
+    ],
+  },
 ];
 
 /** 4. Golden Boot / Assist / League Leaders Debate (5 distinct angles) */
@@ -1190,13 +1540,31 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '갈드컵',
     hotWeight: 2,
     title: (c) => `득점왕 ${c.player}(${c.goals}골) vs ${c.otherPlayer}(${c.otherGoals}골) 누가 먹냐??`,
-    body: (c) =>
-      `${c.uclKnockout ? '챔스에서' : `${c.round}라운드까지`} ${c.player} ${goalAssistText(c.goals, c.assists)}. ${c.otherClub} ${c.otherPlayer}도 ${c.otherGoals}골이라 만만치 않음 ㅋㅋ 누구한테 걸래?`,
-    comments: (c) => [
-      { text: `닥전이지 ㅋㅋ ${josa(c.player, '은/는')} 요즘 골대가 두 배로 보일 듯` },
-      { text: `팀 지원 생각하면 ${josa(c.otherPlayer, '이/가')} 더 대단한 거 아니냐?` },
-      { text: `ㄴ 변명 말고 시즌 끝나고 골 수로 얘기하자 ㅋㅋㅋ`, isReply: true },
-    ],
+    body: (c) => {
+      const ours = `${c.uclKnockout ? '챔스에서' : `${c.round}라운드까지`} ${c.player} ${goalAssistText(c.goals, c.assists)}.`;
+      return c.otherGoals > c.goals
+        ? `${ours} ${c.otherClub} ${josa(c.otherPlayer, '이/가')} ${c.otherGoals}골이라 지금은 쫓아가는 쪽임 ㅋㅋ 잡을 수 있냐?`
+        : `${ours} ${c.otherClub} ${c.otherPlayer}도 ${c.otherGoals}골이라 만만치 않음 ㅋㅋ 다들 한 표씩 던지고 가라`;
+    },
+    comments: (c) =>
+      c.otherGoals > c.goals
+        ? [
+            {
+              text:
+                c.otherGoals - c.goals === 1
+                  ? `한 골 차는 전반에도 따라잡는다. 아직 모름`
+                  : c.otherGoals - c.goals === 2
+                    ? `두 골 차면 하루 잘 터지면 끝이다. 아직 모름`
+                    : `세 골 차면 해트트릭 한 번이다. 아직 모름`,
+            },
+            { text: `지금 앞서 있는 건 ${c.otherPlayer}임. 숫자는 거짓말 안 함` },
+            { text: `ㄴ 그 숫자 시즌 끝나고 다시 보자 ㅋㅋㅋ`, isReply: true },
+          ]
+        : [
+            { text: `닥전이지 ㅋㅋ ${josa(c.player, '은/는')} 요즘 골대가 두 배로 보일 듯` },
+            { text: `팀 지원 생각하면 ${josa(c.otherPlayer, '이/가')} 더 대단한 거 아니냐?` },
+            { text: `ㄴ 변명 말고 시즌 끝나고 골 수로 얘기하자 ㅋㅋㅋ`, isReply: true },
+          ],
   },
   {
     id: 'gr-2',
@@ -1219,7 +1587,7 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '실시간',
     title: (c) => `${c.player}(${goalAssistText(c.goals, c.assists)}) 없었으면 ${c.club} 지금 어디쯤 있을까`,
     body: () =>
-      `팀 골에 이름이 제일 많이 나옴 ㅋㅋㅋ 제발 다치지만 마라. 비 오는 날은 집 밖에도 나가지 마`,
+      `지금 라커룸에 이 사람보다 많이 넣은 선수가 없음 ㅋㅋㅋ 제발 다치지만 마라. 비 오는 날은 집 밖에도 나가지 마`,
     comments: () => [
       { text: `원맨팀 소리 듣긴 싫은데 반박이 안 되네 ㅠㅠ` },
       { text: `ㄴ 에이스가 넣고 나머지가 받쳐주는 게 원래 강팀임 ㅋㅋ`, isReply: true },
@@ -1269,12 +1637,160 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     id: 'gr-7',
     fits: (c) => c.playerPlayedLast !== false && c.goals >= 5 && c.playerPosition !== 'DF',
     boardTag: '개념글',
-    title: (c) => `${c.player} 골 넣는 자리 모아 보니까 다 비슷하더라`,
-    body: (c) =>
-      `${c.goals}골 하나씩 돌려봤는데 공 오기 전에 이미 수비 등 뒤로 돌아가 있음. 운으로 넣은 골이 별로 없다`,
+    title: (c) => `${c.player} 골 ${c.goals}개, 들어갈 거 아는데도 볼 때마다 일어난다`,
+    body: () =>
+      `첫 골부터 다시 돌려봤음. 결과를 다 아는데 손은 왜 올라가냐. 소파 스프링이 먼저 나가게 생겼다`,
     comments: () => [
       { text: `이걸 다 돌려본 사람이 더 대단함` },
-      { text: `수비수가 공 보는 순간 사라지는 타입` },
+      { text: `ㄴ 지금 두 바퀴째다`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-8',
+    fits: (c) => nightToEnjoy(c) && c.playerApps !== undefined && c.playerApps >= 5 && c.goals * 2 >= c.playerApps,
+    boardTag: '실시간',
+    title: (c) => `${c.player} ${c.playerApps}경기 ${c.goals}골이라 아랫집이 결과를 먼저 안다`,
+    body: () => `골 들어갈 때마다 바닥을 구르니까 계단에서 만나면 몇 골 넣었냐고 물어보심. 과일 들고 내려갔다 왔음`,
+    comments: () => [
+      { text: `매트 깔아라. 이 선수는 앞으로도 넣는다` },
+      { text: `ㄴ 매트값은 구단에 청구함`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-9',
+    // he scored in the match everybody has just seen
+    fits: inLastMatch((last) => last.goals >= 1),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전에도 ${c.player} 골. ${goalsCountedIn(c)} ${c.goals}골째`,
+    body: () => `이쯤 되면 골이 아니라 알람임. 나는 이 사람 골 넣는 시간에 시계를 맞춘다`,
+    comments: () => [
+      { text: `시계가 하루에 한 번만 맞겠네` },
+      { text: `ㄴ 두 골 넣는 날은 두 번`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-10',
+    fits: inLastMatch((last) => last.goals === 0 && last.minutes >= 60),
+    boardTag: '경기후기',
+    title: (c) => `${c.player} ${c.opp}전은 골 없이 끝났다`,
+    body: (c) => `${goalsCountedIn(c)} ${c.goals}골 넣은 선수도 하루는 빈손일 수 있지. 나는 낚시 3년 다녔는데 매번 빈손임`,
+    comments: () => [
+      { text: `3년이면 물고기가 네 얼굴을 안다` },
+      { text: `매 경기 넣으면 그게 사람이냐` },
+    ],
+  },
+  {
+    id: 'gr-11',
+    fits: (c) => c.assists >= 3,
+    boardTag: '갈드컵',
+    title: (c) => `${c.player} 골만 세던 사람들 이리 와봐라. 도움이 ${c.assists}개다`,
+    body: (c) => `${goalAssistText(c.goals, c.assists)}. 나는 감자튀김 하나도 안 나눠 먹는데 이 사람은 골을 나눠 준다`,
+    comments: () => [
+      { text: `감자튀김은 원래 안 나누는 거다` },
+      { text: `ㄴ 케첩까지는 줄 수 있음`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-12',
+    boardTag: '개념글',
+    title: (c) => `폰 알림을 ${c.player} 골일 때만 다른 소리로 바꿔놨다`,
+    body: (c) => `${goalsCountedIn(c)} ${c.goals}골이니까 ${c.goals}번 울렸음. 도서관에서 울린 날은 맞은편 사람이 입 모양으로 누가 넣었냐고 물어보더라`,
+    comments: () => [
+      { text: `무슨 소리로 해놨는지가 중요하다` },
+      { text: `ㄴ 소 울음소리`, isReply: true },
+      { text: `도서관에 소가 들어왔네` },
+    ],
+  },
+  {
+    id: 'gr-13',
+    // our top scorer does not play up front
+    fits: (c) => c.playerPosition === 'MF' || c.playerPosition === 'DF',
+    boardTag: '갈드컵',
+    title: (c) => `지금 우리 팀 득점 1위가 ${c.playerPosition === 'MF' ? '미드필더' : '수비수'} ${c.player}인 게 웃기다`,
+    body: (c) => `혼자 ${c.goals}골. 이번 회식비는 공격수들이 내고 메뉴는 ${josa(c.player, '이/가')} 고르는 걸로 하자`,
+    comments: () => [
+      { text: `공격수들이 수비를 끌고 나가 줘서 넣은 거라고 우길 듯` },
+      { text: `ㄴ 그럼 반씩 내라`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-14',
+    fits: (c) => nightToEnjoy(c) && inLastMatch((last) => last.goals >= 2)(c),
+    boardTag: '실시간',
+    title: (c) => `${c.player} ${c.playerLast?.goals ?? 2}골에 박수 치다가 반지가 날아갔다`,
+    body: (c) => `${c.opp}전 나머지는 소파 밑에서 소리로 들었음. 찾긴 찾았는데 먼지도 같이 나왔다`,
+    comments: () => [
+      { text: `반지보다 다시보기를 먼저 틀었지` },
+      { text: `ㄴ 아니다. 여보 진짜 아니야`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-15',
+    fits: (c) => c.goals >= 9,
+    boardTag: '실시간',
+    title: (c) => `${c.player} 한 골에 계단 한 층씩 오르기로 했는데`,
+    body: (c) => `${c.goals}골이 될 줄은 몰랐지. 우리 아파트로는 모자라서 옆 동까지 빌렸다`,
+    comments: () => [
+      { text: `수비수 골로 정했으면 편했을 텐데` },
+      { text: `ㄴ 내려올 때는 엘리베이터 타도 되냐고 물어보는 중`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-16',
+    // the others did it without him: he was on the pitch and did not score
+    fits: (c) =>
+      c.result === 'W' && nightToEnjoy(c) && hasMoreToPlay(c) && (c.ourGoals ?? 0) >= 2 && inLastMatch((last) => last.goals === 0)(c),
+    boardTag: '개념글',
+    title: (c) => `오늘 ${c.ourGoals}골 중에 ${c.player} 골이 하나도 없다`,
+    body: (c) => `우리 팀에서 ${c.goals}골 넣은 사람이 조용해도 이긴다는 거잖아. 상대 팀 숙제가 두 배로 늘었다`,
+    comments: () => [
+      { text: `숙제 검사는 누가 하냐` },
+      { text: `ㄴ 다음 라운드에 우리가`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-17',
+    fits: (c) =>
+      !c.inEurope && hasMoreToPlay(c) && c.rivalScorerKnown === true && c.otherGoals > 0 && Math.abs(c.otherGoals - c.goals) <= 3,
+    boardTag: '갈드컵',
+    title: (c) => `${c.otherPlayer} ${c.otherGoals}골, ${c.player} ${c.goals}골. 남의 경기까지 본다`,
+    body: (c) => `${c.otherClub} 경기를 왜 보고 있냐길래 정찰 중이라고 했다. 담요 덮고 귤 까면서 하는 정찰임`,
+    comments: () => [
+      { text: `쌍안경은 챙겼냐` },
+      { text: `ㄴ 티비가 1미터 앞이라 필요 없음`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-18',
+    fits: (c) => c.goals >= 6,
+    boardTag: '갈드컵',
+    title: (c) => `올해 책 ${c.goals}권 읽기가 목표였는데 ${c.player}한테 졌다`,
+    body: (c) => `이 사람은 벌써 ${c.goals}골 채웠고 나는 두 권째 머리말 읽는 중. 머리말이 생각보다 길다`,
+    comments: () => [
+      { text: `머리말은 넘겨도 된다` },
+      { text: `ㄴ 그러면 차례에서 막힘`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-19',
+    fits: (c) => nightToEnjoy(c) && inLastMatch((last) => last.goals > 0)(c),
+    boardTag: '경기후기',
+    title: (c) => `${c.player} 골 들어가고 옆집이랑 벽으로 하이파이브했다`,
+    body: () => `내가 쿵 하니까 저쪽에서도 쿵 함. 누군지는 모르는데 우리 팀 팬인 건 확실하다`,
+    comments: () => [
+      { text: `시끄럽다는 뜻일 수도 있다` },
+      { text: `ㄴ 두 번 쳤더니 두 번 돌아왔는데?`, isReply: true },
+    ],
+  },
+  {
+    id: 'gr-20',
+    fits: (c) => !c.inEurope && c.remainingRounds !== undefined && c.remainingRounds <= 8 && c.goals >= 8,
+    boardTag: '실시간',
+    title: (c) => `${c.player} ${c.goals}골 모음 영상 만드는 중인데 노래가 떨어졌다`,
+    body: () => `골마다 다른 노래를 깔기로 한 내가 잘못이지. 지금 "곰 세 마리"까지 나왔다`,
+    comments: () => [
+      { text: `그 골이 제일 보고 싶다` },
+      { text: `ㄴ 아기 곰에서 들어감`, isReply: true },
     ],
   },
 ];
@@ -1284,7 +1800,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'uh-1',
     // "stop praising the forwards" cannot be about a forward
-    fits: (c) => c.playerPosition !== 'FW' && !(c.playerLast && c.playerLast.goals > 0),
+    fits: all(havingFairSeason, notHeavilyBeaten, (c) => c.playerPosition !== 'FW' && !(c.playerLast && c.playerLast.goals > 0)),
     boardTag: '개념글',
     title: (c) => `맨날 공격수만 빨지 말고 ${c.player}(평점 ${c.playerRating}) 좀 봐라`,
     body: (c) =>
@@ -1317,7 +1833,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'uh-3',
     // our top provider, and at a rate worth a post: about one every six rounds
-    fits: (c) => c.assists >= 3 && c.playerLeadsAssists !== false && c.assists * 6 >= c.round,
+    fits: (c) => havingFairSeason(c) && c.assists >= 3 && c.playerLeadsAssists !== false && c.assists * 6 >= c.round && !(c.playerLast && c.playerLast.goals > 0 && c.playerLast.assists === 0),
     boardTag: '경기후기',
     title: (c) => `어시스트 ${c.assists}개 뿌리는 ${josa(c.player, '이/가')} 진짜 본체 아니냐??`,
     body: (c) =>
@@ -1329,7 +1845,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'uh-4',
-    fits: all(quietLastMatch, (c) => (c.playerApps ?? 5) >= 5),
+    fits: all(quietLastMatch, havingFairSeason, notHeavilyBeaten, (c) => (c.playerApps ?? 5) >= 5),
     boardTag: '개념글',
     title: (c) => `오늘도 조용히 1인분 하고 간 ${c.player}… 이런 선수가 오래 감`,
     body: (c) =>
@@ -1341,6 +1857,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'uh-5',
+    fits: all(havingFairSeason, notHeavilyBeaten),
     boardTag: '실시간',
     title: (c) => `${c.player} 이름 마킹한 사람 나 말고 또 있냐`,
     body: (c) =>
@@ -1353,7 +1870,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'uh-6',
-    fits: (c) => c.playerPlayedLast !== false && c.playerPosition !== 'FW' && !c.playerIsGk && (c.playerLast?.minutes ?? 90) >= 90,
+    fits: (c) => havingFairSeason(c) && c.playerPlayedLast !== false && c.playerPosition !== 'FW' && !c.playerIsGk && (c.playerLast?.minutes ?? 90) >= 90,
     boardTag: '경기후기',
     title: (c) => `오늘 공 말고 ${c.player}만 따라다니면서 봤다`,
     body: (c) =>
@@ -1361,6 +1878,197 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `이렇게 보면 경기가 완전히 다르게 보임` },
       { text: `다음엔 누구 따라다닐 거냐. 신청 받아라` },
+    ],
+  },
+  {
+    id: 'uh-7',
+    fits: (c) => c.playerIsGk === true && c.playerPlayedLast !== false && notHeavilyBeaten(c) && ratedAtLeast(6.5)(c),
+    boardTag: '개념글',
+    title: (c) =>
+      (c.ourGoals ?? 0) > 0 ? `우리가 골 넣을 때 화면 구석에서 ${c.player} 찾는 사람` : `우리 골이 없는 날에도 ${c.player} 따로 보는 사람`,
+    body: (c) =>
+      (c.ourGoals ?? 0) > 0
+        ? `다들 저쪽에서 껴안고 있는데 골키퍼는 혼자 주먹 쥐고 뛰어다님. 시즌 평점 ${c.playerRating}, 나는 이 사람 보려고 돌려본다`
+        : `다들 앞만 볼 때 뒤에서 혼자 계속 소리 지르고 있음. 시즌 평점 ${c.playerRating}, 나는 이 사람 보려고 돌려본다`,
+    comments: () => [
+      { text: `키퍼는 원래 외로운 자리다. 나도 조기축구 키퍼라 앎` },
+      { text: `ㄴ 너는 가위바위보 져서 하는 거잖아`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-8',
+    fits: all(havingFairSeason, notHeavilyBeaten, (c) => c.playerPosition === 'DF' && c.playerPlayedLast === true),
+    boardTag: '경기후기',
+    title: (c) => `조기축구 수비수가 ${c.player} 보고 느낀 점`,
+    body: (c) => `나는 한 명 따라가다 숨차서 손 드는데 시즌 평점 ${c.playerRating} 받는 사람은 숨을 언제 쉬는지 모르겠음`,
+    comments: () => [
+      { text: `우리 조기축구 수비수는 경기 중에 전화도 받는다` },
+      { text: `ㄴ 급한 전화였다`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-9',
+    // league matches only: in Europe the count is the European one
+    fits: (c) => !c.inEurope && c.playerApps !== undefined && c.playerApps >= 8 && c.playerApps + 2 >= c.round,
+    boardTag: '실시간',
+    title: (c) => `${c.player} 올 시즌 ${c.playerApps}경기. 이 정도면 개근상이다`,
+    body: (c) => `${c.round}라운드까지 하는 동안 ${(c.playerApps ?? 0) >= c.round ? '한 번도 안 빠졌네' : '거의 안 빠졌네'}. 나는 수영 석 달 끊어놓고 세 번 갔다`,
+    comments: () => [
+      { text: `세 번이면 물은 봤네` },
+      { text: `ㄴ 탈의실까지만 간 날도 포함임`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-10',
+    fits: ratedAtLeast(7),
+    boardTag: '개념글',
+    title: (c) => `평점표 내려 보다가 ${c.player}에서 손가락이 멈췄다`,
+    body: (c) => `시즌 평균 ${c.playerRating}. 이름 보고 한 번, 숫자 보고 한 번 더 봤음. 하이라이트만 본 내가 미안해진다`,
+    comments: () => [
+      { text: `5분짜리 영상 보고 선수 평가하는 거 나도 끊는다` },
+      { text: `알 만한 사람은 다 아는 선수임` },
+    ],
+  },
+  {
+    id: 'uh-11',
+    fits: (c) => nightToEnjoy(c) && c.assists >= 3,
+    boardTag: '갈드컵',
+    title: (c) => `도움 ${c.assists}개면 커피 쿠폰이라도 줘야 되는 거 아니냐`,
+    body: (c) => `골은 전광판에 이름이 크게 뜨는데 ${josa(c.player, '은/는')} 옆에서 박수 치고 끝남. 도장 열 개 모으면 한 잔, 이런 거라도 만들자`,
+    comments: (c) => [
+      { text: c.assists >= 10 ? `그럼 벌써 한 잔 받아야 됨` : `${10 - c.assists}개만 더 찍으면 되네` },
+      { text: `곱빼기 짜장면으로 하자. 커피는 약하다` },
+    ],
+  },
+  {
+    id: 'uh-12',
+    fits: (c) => c.oppGoals === 0 && c.playerPlayedLast === true && (c.playerPosition === 'DF' || c.playerPosition === 'GK'),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 무실점인데 ${c.player} 얘기가 왜 없냐`,
+    body: () => `골 먹으면 뒷줄 이름부터 부르면서 안 먹은 날은 아무도 안 부름. 그래서 내가 부르러 왔다`,
+    comments: () => [
+      { text: `한 줄 추가요` },
+      { text: `ㄴ 두 줄`, isReply: true },
+      { text: `뒷줄은 조용할수록 잘한 거라 우리도 조용했던 거임` },
+    ],
+  },
+  {
+    id: 'uh-13',
+    fits: nightToEnjoy,
+    boardTag: '실시간',
+    title: (c) => `${c.player} 응원가 하나 만들자`,
+    body: () => `박자는 내가 젓가락으로 맞춰놨다. 가사만 있으면 됨. 네 마디 넘어가면 나는 숨차서 못 부름`,
+    comments: () => [
+      { text: `이름만 여덟 번 부르는 걸로 가자` },
+      { text: `ㄴ 작사가 등판했네 ㅋㅋ`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-14',
+    // a night when everybody is shouted at: he played, and his season is a fair one
+    fits: (c) => c.result === 'L' && (c.goalDiff ?? -1) <= -2 && c.playerPlayedLast !== false && ratedAtLeast(6.8)(c) && (c.playerLast?.rating ?? 6) >= 5.5,
+    boardTag: '갈드컵',
+    title: (c) => `욕할 거면 ${josa(c.player, '은/는')} 빼고 하자`,
+    body: (c) => `${c.score} 진 날인 건 아는데 시즌 평점 ${c.playerRating}인 사람까지 끌고 들어가면 남는 사람이 없다`,
+    comments: () => [
+      { text: `그럼 누구를 욕하냐` },
+      { text: `ㄴ 오늘은 우리 집 티비 위치 탓으로 하자`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-15',
+    fits: (c) => havingFairSeason(c) && c.playerPlayedLast === false,
+    boardTag: '실시간',
+    title: (c) => `${c.opp}전에 ${c.player} 안 나와서 나만 허전했냐`,
+    body: (c) => `시즌 평점 ${c.playerRating}. 어디가 비었는지 설명은 못 하겠는데 아무튼 비었음`,
+    comments: () => [
+      { text: `앞니 빠진 거랑 비슷하네` },
+      { text: `ㄴ 씹히긴 하는데 혀가 자꾸 그리로 감`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-16',
+    fits: (c) =>
+      notHeavilyBeaten(c) &&
+      c.playerIsGk !== true &&
+      inLastMatch((last) => last.rating >= 7.5 && last.goals + last.assists === 0 && !last.isMom)(c),
+    boardTag: '경기후기',
+    title: (c) => `${c.player} 평점 ${(c.playerLast?.rating ?? 7.5).toFixed(1)}인데 골도 도움도 없다`,
+    body: (c) => `${c.opp}전 숫자는 높은데 왜 높은지 아는 사람이 없음. 아는 척하려고 처음부터 다시 돌려 보는 중`,
+    comments: () => [
+      { text: `결과 나오면 공유 부탁` },
+      { text: `ㄴ "위치 선정이 좋다"로 밀고 가기로 했다`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-17',
+    fits: (c) => c.playerIsGk === true && notHeavilyBeaten(c) && ratedAtLeast(6.5)(c),
+    boardTag: '실시간',
+    title: (c) => `${c.player} 때문에 골키퍼 유니폼을 샀는데`,
+    body: () => `경기장에서 나 혼자 색이 다르니까 안전요원인 줄 알고 화장실이 어디냐고 물어봄. 다섯 명째다`,
+    comments: () => [
+      { text: `그래서 알려줬냐` },
+      { text: `ㄴ 이제 매점 위치까지 외웠음`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-18',
+    fits: (c) =>
+      c.playerPosition === 'DF' &&
+      c.cleanSheets >= 3 &&
+      c.playerApps !== undefined &&
+      c.cleanSheets * 4 >= c.playerApps &&
+      (c.oppGoals ?? 0) <= 1,
+    boardTag: '개념글',
+    title: (c) => `우리 집 현관도 ${c.player}한테 맡기고 싶다`,
+    body: (c) => `무실점 ${c.cleanSheets}경기인 사람이면 믿을 만하지. 우리 집은 옆집 고양이한테도 뚫린다`,
+    comments: () => [
+      { text: `고양이는 원래 막기 어렵다` },
+      { text: `ㄴ 1대1로 붙었는데 내가 안고 들어왔음`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-19',
+    fits: (c) => c.playerPosition === 'MF' && c.playerPlayedLast === true && notHeavilyBeaten(c) && ratedAtLeast(6.8)(c),
+    boardTag: '개념글',
+    title: (c) => `${c.player} 패스 길을 따라 그렸더니 지하철 노선도가 나왔다`,
+    body: (c) => `한가운데가 환승역임. 시즌 평점 ${c.playerRating}, 여기서 내리면 어디로든 갈아탈 수 있다`,
+    comments: () => [
+      { text: `막차는 몇 시냐` },
+      { text: `ㄴ 90분. 가끔 연장 운행함`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-20',
+    fits: (c) => nightToEnjoy(c) && inLastMatch((last) => last.assists > 0)(c),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.player} 도움, 패스 나가는 데서 영상 끊었다`,
+    body: () => `친구한테 보내니까 골은 어디 있냐고 물어봄. 골은 남들이 다 올리니까 나는 앞부분만 모은다`,
+    comments: (c) => [
+      { text: `예고편만 모으는 사람이네` },
+      { text: c.assists >= 2 ? `ㄴ 벌써 ${c.assists}편 나왔다` : `ㄴ 이제 1편 나왔다`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-21',
+    fits: (c) => notHeavilyBeaten(c) && ratedAtLeast(6.8)(c) && c.playerIsGk !== true,
+    boardTag: '실시간',
+    title: (c) => `동네 풋살에서 등에 ${c.player} 이름 붙이고 뛰었다`,
+    body: (c) => `시즌 평점 ${c.playerRating} 받는 사람 이름인데 5분 만에 떨어짐. 종이가 나보다 먼저 지쳤다`,
+    comments: () => [
+      { text: `뭘로 붙였길래` },
+      { text: `ㄴ 밥풀`, isReply: true },
+    ],
+  },
+  {
+    id: 'uh-22',
+    fits: (c) => notHeavilyBeaten(c) && havingFairSeason(c),
+    boardTag: '개념글',
+    title: (c) => `${c.player} 칭찬 글 쓰려고 가입했다`,
+    body: (c) => `새 회원은 댓글 열 개를 먼저 달아야 된대서 열 개 다 이 선수 얘기로 채웠음. 시즌 평점 ${c.playerRating}, 할 말은 많더라`,
+    comments: () => [
+      { text: `어쩐지 아까부터 같은 이름만 보이더라` },
+      { text: `ㄴ 열한 번째 댓글입니다. 잘 부탁드립니다`, isReply: true },
     ],
   },
 ];
@@ -1406,7 +2114,7 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'tr-4',
-    fits: (c) => !hasMoreToPlay(c) || (titleNotWon(c) && c.rank <= 8 && (c.topFourGap ?? 0) <= 9),
+    fits: (c) => !hasMoreToPlay(c) || (titleNotWon(c) && c.rank <= 8 && (c.topFourGap ?? 0) <= Math.min(9, (c.remainingRounds ?? 3) * 3)),
     boardTag: '속보',
     title: (c) => 
       hasMoreToPlay(c) ? `[순위표 정리] ${c.round}라운드 TOP 4 싸움 볼만하네` : `[순위표 정리] TOP 4 다 정해졌다`,
@@ -1421,8 +2129,14 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'tr-5',
+    // sums are for a side within reach of fourth, and for the part of the season where the sum can still come true
     fits: (c) =>
-      hasMoreToPlay(c) && c.rank > 4 && (c.topFourGap ?? 0) > 0 && (c.topFourGap ?? 0) <= (c.remainingRounds ?? 0) * 3,
+      c.round >= 10 &&
+      c.rank > 4 &&
+      c.rank <= 12 &&
+      c.topFourGap !== undefined &&
+      c.topFourGap > 0 &&
+      c.topFourGap <= (c.remainingRounds ?? 0),
     boardTag: '개념글',
     title: (c) => `4위까지 승점 ${c.topFourGap}점. 계산기 두드려 본 사람?`,
     body: (c) =>
@@ -1434,7 +2148,8 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'tr-6',
-    fits: (c) => hasMoreToPlay(c) && titleNotWon(c) && c.rank >= 2 && c.rank <= 4 && (c.topFourGap ?? 0) > 0,
+    fits: (c) =>
+      hasMoreToPlay(c) && titleNotWon(c) && c.rank >= 2 && c.rank <= 4 && (c.topFourGap ?? 0) > 0 && (c.topFourGap ?? 0) <= Math.min(9, (c.remainingRounds ?? 3) * 3),
     boardTag: '실시간',
     title: (c) => `5위랑 승점 ${c.topFourGap}점 차… 이게 넉넉한 거냐 빠듯한 거냐`,
     body: (c) =>
@@ -1448,9 +2163,12 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     id: 'tr-7',
     fits: (c) => hasMoreToPlay(c) && c.rank >= 11,
     boardTag: '갈드컵',
-    title: (c) => `${c.round}라운드 ${c.rank}위. 솔직히 몇 위까지 보고 있냐`,
+    title: (c) =>
+      topHalfInReach(c) ? `${c.round}라운드 ${c.rank}위. 솔직히 몇 위까지 보고 있냐` : `${c.round}라운드 ${c.rank}위. 여기서 한 칸이라도 올라갈까`,
     body: (c) =>
-      `승점 ${c.points}점. 나는 한 자릿수 순위만 돼도 만족한다. 욕심 있는 사람은 댓글에 숫자 적어봐라`,
+      topHalfInReach(c)
+        ? `승점 ${c.points}점. 나는 한 자릿수 순위만 돼도 만족한다. 욕심 있는 사람은 댓글에 숫자 적어봐라`
+        : `승점 ${c.points}점에 남은 건 ${c.remainingRounds ?? 1}경기. 목표를 낮추고 낮추다가 이제 순위표 한 칸까지 왔다. 다들 기대치 적어봐라`,
     comments: () => [
       { text: `적었다가 지웠다. 부정 탈까 봐` },
       { text: `일단 다음 경기 이기고 다시 물어봐라` },
@@ -1468,13 +2186,218 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `맨 위부터 보면 배 아파서 나도 우리 줄부터 봄` },
     ],
   },
+  {
+    id: 'tr-9',
+    fits: (c) => c.rank === 1 && c.otherRank === 2 && c.rivalGap !== undefined && c.rivalGap <= 9 && c.title === 'open' && hasMoreToPlay(c),
+    boardTag: '실시간',
+    title: (c) => (c.rivalGap === 0 ? `${josa(c.otherClub, '과/와')} 승점이 똑같은데 1위는 우리` : `2위 ${josa(c.otherClub, '과/와')} ${c.rivalGap}점 차`),
+    body: (c) =>
+      c.rivalGap === 0
+        ? `${c.points}점 대 ${c.points}점. 순위표 맨 윗줄을 손가락으로 가리고 하나씩 내려 봤다. 우리 이름이 먼저 나옴`
+        : `어제는 ${c.otherClub} 경기까지 챙겨 봤음. 우리 경기보다 손에 땀이 더 났다`,
+    comments: () => [
+      { text: `남의 경기 보면서 상대 팀 응원가까지 외웠다` },
+      { text: `ㄴ 나도. 유니폼 살 뻔했음`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-10',
+    fits: (c) =>
+      c.title === 'open' &&
+      c.rank >= 2 &&
+      c.rank <= 4 &&
+      c.titleGap !== undefined &&
+      c.remainingRounds !== undefined &&
+      c.titleGap <= Math.min(9, c.remainingRounds * 2),
+    boardTag: '개념글',
+    title: (c) => (c.titleGap === 0 ? `1위랑 승점이 같은데 왜 우리가 ${c.rank}위냐` : `1위까지 ${c.titleGap}점, 남은 건 ${c.remainingRounds}경기`),
+    body: (c) => `승점 ${c.points}점이라고 종이에 써서 냉장고에 붙여놨는데 아내가 그 위에 장보기 목록을 붙임`,
+    comments: () => [
+      { text: `우유 계란 승점 3점` },
+      { text: `ㄴ 셋 다 이번 주말까지`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-11',
+    // the league is ours with matches in hand
+    fits: (c) => c.title === 'won' && c.remainingRounds !== undefined && c.remainingRounds > 0,
+    boardTag: '갈드컵',
+    title: (c) => `1등 정해놓고 보는 ${c.remainingRounds}경기, 뭐 하면서 보냐`,
+    body: () => `어제는 처음으로 경기 틀어놓고 설거지를 했다. 그릇도 안 깨짐. 이런 주말이 나한테도 오네`,
+    comments: () => [
+      { text: `나는 발톱 깎으면서 봤다` },
+      { text: `벤치 선수들 이름 외우기 좋은 때다` },
+    ],
+  },
+  {
+    id: 'tr-12',
+    // on the last page of a season the final summary has the same average
+    fits: (c) => !c.inEurope && c.points > 0 && c.round >= 6 && c.rank <= 10 && hasMoreToPlay(c),
+    boardTag: '개념글',
+    title: (c) => `승점 ${c.points}점 나누기 ${c.round}, 경기당 ${(c.points / c.round).toFixed(1)}점`,
+    body: (c) =>
+      c.points / c.round >= 2
+        ? `엑셀로 뽑아봤음. ${c.rank}위 팀 숫자로 어디 내놔도 안 부끄럽다. 이거 하느라 세탁소 문 닫는 시간을 놓쳤다`
+        : `엑셀로 뽑아봤음. ${josa(`${c.rank}위`, '이/가')} 딱 이 정도구나 싶더라. 이거 하느라 세탁소 문 닫는 시간을 놓쳤다`,
+    comments: () => [
+      { text: `표에 색도 칠했냐` },
+      { text: `ㄴ 우리 줄만 빨간색`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-13',
+    // the last table of the league season
+    fits: (c) => c.remainingRounds === 0 && !c.inEurope,
+    boardTag: '개념글',
+    title: (c) =>
+      c.rank <= 6 ? `최종 순위표에서 ${c.club} 줄만 오려서 지갑에 넣었다` : `최종 순위표는 접어서 책 사이에 넣었다. 안 읽는 책으로`,
+    body: (c) =>
+      c.rank <= 6 ? `가위질하는 거 보고 딸이 숙제냐고 물어봄` : `딸이 뭐 넣었냐고 묻길래 단풍잎이라고 했음`,
+    comments: (c) =>
+      c.rank <= 6
+        ? [{ text: `코팅까지 해야 완성이다` }, { text: `지갑에 돈은 있냐` }]
+        : [{ text: `무슨 책인지는 알려줘라. 실수로 빌릴까 봐` }, { text: `ㄴ 영어 문법책. 3장부터는 아무도 못 본 데다`, isReply: true }],
+  },
+  {
+    id: 'tr-14',
+    // fourth place is out of reach by plain arithmetic; further down another line of the table counts
+    fits: (c) =>
+      c.rank > 4 &&
+      c.rank <= 12 &&
+      c.topFourGap !== undefined &&
+      c.remainingRounds !== undefined &&
+      c.remainingRounds > 0 &&
+      c.topFourGap > c.remainingRounds * 3,
+    boardTag: '경기후기',
+    title: (c) => `4위까지 ${c.topFourGap}점, 남은 건 ${c.remainingRounds}경기. 산수는 끝났다`,
+    body: (c) => `계산기는 서랍에 넣었음. 이제 ${c.rank}위보다 한 칸 위로 끝나면 내가 나한테 상장 주기로 함`,
+    comments: () => [
+      { text: `시상식 사진 올려라` },
+      { text: `ㄴ 두 칸 올라가면 꽃다발도 산다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-15',
+    fits: (c) => !c.otherAbroad && hasMoreToPlay(c) && titleNotWon(c) && c.rivalGap !== undefined && c.rivalGap >= 1 && c.rivalGap <= 6,
+    boardTag: '실시간',
+    title: (c) => `우리 ${c.rank}위, ${c.otherClub} ${c.otherRank}위. 겨우 ${c.rivalGap}점 차`,
+    body: (c) => `${c.otherClub} 팬인 미용실 원장님이랑 순위표 얘기만 하다가 앞머리가 너무 짧아졌다`,
+    comments: () => [
+      { text: `머리는 가만있어도 자라는데 승점은 안 자란다` },
+      { text: `ㄴ 오늘 들은 말 중에 제일 아프네`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-16',
+    fits: (c) => c.rank <= 6 && hasMoreToPlay(c),
+    boardTag: '실시간',
+    title: () => `프로필 사진을 순위표 캡처로 바꿨다`,
+    body: (c) => `${c.club} ${c.rank}위에 빨간 동그라미까지 쳐놨음. 큰아버지가 이게 무슨 표냐고 전화하셨다`,
+    comments: () => [
+      { text: `주식 하는 줄 아셨나 보네` },
+      { text: `ㄴ 오르는 중이냐고 물어보심`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-17',
+    fits: (c) => c.rank === 1 && c.title === 'open' && hasMoreToPlay(c),
+    boardTag: '갈드컵',
+    title: (c) => `1위 자리 따뜻하냐고 묻는 ${c.otherClub} 팬한테 답한다`,
+    body: () => `따뜻하다. 창가고 콘센트도 있음. 짐도 다 풀어놔서 비켜줄 생각 없다`,
+    comments: (c) => [
+      { text: `음료는 시키고 앉아 있냐` },
+      { text: `ㄴ 승점 ${c.points}점짜리로 시켰다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-18',
+    fits: (c) =>
+      c.title === 'open' && hasMoreToPlay(c) && c.rank >= 2 && c.rank <= 4 && c.titleGap !== undefined && c.titleGap >= 1 && c.titleGap <= 6,
+    boardTag: '실시간',
+    title: (c) => `1위까지 승점 ${c.titleGap}점. 까치발 들면 보인다`,
+    body: (c) => `${c.rank}위에서 계속 까치발 들고 있음. 종아리에 쥐 나기 전에 한 번만 미끄러져 줘라`,
+    comments: () => [
+      { text: `누구한테 하는 말이냐` },
+      { text: `ㄴ 1위한테. 우리 선수들은 듣지 마라`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-19',
+    fits: (c) => c.rank >= 6 && c.rank <= 11,
+    boardTag: '개념글',
+    title: (c) => `${c.rank}위는 자랑하기도 놀리기도 애매하다`,
+    body: () => `동창회에서 "요즘 뭐 하냐" 들었을 때랑 똑같음. 하고는 있는데 설명이 길어진다`,
+    comments: (c) => [
+      { text: `승점 ${c.points}점이라고 하면 되잖아` },
+      { text: `ㄴ 그럼 그게 많은 거냐고 되물어봄`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-20',
+    fits: (c) => !c.inEurope && c.rank >= 14,
+    boardTag: '갈드컵',
+    title: () => `순위표가 길면 위에서부터 잘려서 우리가 안 나온다`,
+    body: (c) => `아래에서부터 자르니까 바로 나옴. ${c.rank}위의 장점을 하나 찾았다`,
+    comments: () => [
+      { text: `긍정적이라 추천 누름` },
+      { text: `ㄴ 단점은 열일곱 개까지 세다 말았다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-21',
+    fits: (c) => c.remainingRounds !== undefined && c.remainingRounds >= 1 && c.remainingRounds <= 6 && titleNotWon(c),
+    boardTag: '실시간',
+    title: (c) => `${c.remainingRounds}경기 남으니까 경기 없는 날이 제일 길다`,
+    body: (c) => `지금 ${c.rank}위. 화요일이 이렇게 길 일이냐. 기다리다가 달팽이를 키우기 시작했다`,
+    comments: () => [
+      { text: `달팽이 이름은 뭐냐` },
+      { text: `ㄴ 추가시간`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-22',
+    fits: (c) =>
+      hasMoreToPlay(c) && titleNotWon(c) && c.rivalGap !== undefined && c.rivalGap <= 2 && Math.abs(c.rank - c.otherRank) === 1,
+    boardTag: '갈드컵',
+    title: (c) =>
+      c.rivalGap === 0
+        ? `${josa(c.otherClub, '과/와')} 승점이 똑같다. 이 정도면 룸메이트다`
+        : `${josa(c.otherClub, '과/와')} 승점 ${c.rivalGap}점 차. 이 정도면 룸메이트다`,
+    body: (c) => `우리가 ${c.rank}위 방, 저쪽이 ${c.otherRank}위 방. 벽이 얇아서 한숨 소리까지 다 들린다`,
+    comments: () => [
+      { text: `누가 먼저 방 빼냐` },
+      { text: `ㄴ 보증금은 골득실로 정산하기로 함`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-23',
+    fits: (c) => c.remainingRounds === 0 && !c.inEurope,
+    boardTag: '개념글',
+    title: () => `이제 순위표를 아무리 눌러도 안 바뀐다`,
+    body: () => `아는데도 세 번 눌러봤다. 손가락한테는 아직 말을 못 했다`,
+    comments: () => [
+      { text: `네 번째는 다를 수도 있다` },
+      { text: `ㄴ 눌렀다. 똑같다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tr-24',
+    fits: (c) => c.round >= 17 && c.round <= 22 && (c.remainingRounds ?? 0) >= 12,
+    boardTag: '개념글',
+    title: (c) => `절반쯤 왔는데 ${c.rank}위. 개막 전 예상 글 찾아봤다`,
+    body: () => `다들 자신 있게 써놨더라. 읽다 보니 내 글도 나와서 거기서 멈췄음`,
+    comments: () => [
+      { text: `내 글은 찾지 마라` },
+      { text: `ㄴ 이미 캡처했다`, isReply: true },
+    ],
+  },
 ];
 
 /** 7. Rival slump & "will they sell him" talk */
 export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'rs-1',
-    fits: marketAhead,
+    fits: all(marketAhead, mayLaughAtOther),
     boardTag: '속보',
     hotWeight: 2,
     title: (c) => `${c.otherClub} 리그 ${c.otherRank}위 근황 ㅋㅋㅋㅋ ${c.otherPlayer} 불쌍해서 눈물난다`,
@@ -1488,7 +2411,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'rs-2',
-    fits: marketAhead,
+    fits: all(marketAhead, isAboveOther),
     boardTag: '이적루머',
     title: (c) => `[찌라시] ${c.otherClub}(${c.otherRank}위) 라커룸 분위기 험악… ${c.otherPlayer} 이적 요청설`,
     body: (c) =>
@@ -1500,6 +2423,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'rs-3',
+    fits: mayLaughAtOther,
     boardTag: '갈드컵',
     title: (c) => `오늘도 웃음벨 담당 ${c.otherClub}(${c.otherRank}위) 팬들 생존신고 좀 해봐라 ㅋㅋ`,
     body: (c) =>
@@ -1516,7 +2440,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'rs-4',
-    fits: marketAhead,
+    fits: all(marketAhead, isAboveOther),
     boardTag: '이적루머',
     title: (c) => 
       `${c.nextWinRound ? `${c.nextWinRound}라운드 이적시장 때` : '여름에'} ${c.otherClub}에 전화할 사람?`,
@@ -1529,6 +2453,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'rs-5',
+    fits: isAboveOther,
     boardTag: '실시간',
     title: (c) => `${c.otherClub} 팬인 직장 동료가 요즘 축구 얘기를 안 꺼낸다`,
     body: (c) =>
@@ -1547,6 +2472,49 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `웃다가 이 글 보고 자세 고쳐 앉음` },
       { text: `우리 걱정부터 하는 거 보니 진짜 팬이네` },
+    ],
+  },
+  {
+    id: 'rs-7',
+    fits: mayLaughAtOther,
+    boardTag: '갈드컵',
+    title: (c) => `우리 ${c.rank}위, ${c.otherClub} ${c.otherRank}위. 이 캡처 액자 가능?`,
+    body: (c) => `맡기러 갔더니 액자집 사장님이 ${c.otherClub} 팬이셨다. ${josa(c.otherPlayer, '이/가')} 있는데 저 자리라 더 속상하신 듯. 견적이 두 배로 나옴`,
+    comments: () => [
+      { text: `유리에 금 가서 올 수도 있다` },
+      { text: `사장님 이 글 보시면 힘내세요` },
+    ],
+  },
+  {
+    id: 'rs-8',
+    boardTag: '실시간',
+    title: (c) => `옆집 아저씨 아직도 ${c.otherPlayer} 유니폼 입고 분리수거 하심`,
+    body: (c) => `${josa(c.otherClub, '이/가')} ${c.otherRank}위인데도 꿋꿋하게 입고 나오신다. 나는 ${c.club} 팬이지만 이건 인정함`,
+    comments: () => [
+      { text: `진짜 팬은 순위표 아래쪽에서 나온다` },
+      { text: `ㄴ 캔 하나 대신 버려드려라`, isReply: true },
+    ],
+  },
+  {
+    id: 'rs-9',
+    fits: (c) => c.remainingRounds !== undefined && c.remainingRounds > 0,
+    boardTag: '개념글',
+    title: (c) => `${c.otherClub} 최종 순위 한번 맞혀 봐라. 현재 ${c.otherRank}위`,
+    body: (c) => `${c.remainingRounds}경기 남았음. 나는 두 칸 올라간다고 본다. ${c.otherPlayer} 하나 믿고`,
+    comments: () => [
+      { text: `그대로 있는다에 한 표` },
+      { text: `나는 세 칸 올라간다고 본다. 근거는 없음` },
+      { text: `ㄴ 캡처했다. 시즌 끝나고 보자`, isReply: true },
+    ],
+  },
+  {
+    id: 'rs-10',
+    boardTag: '실시간',
+    title: (c) => `검색창에 ${c.otherClub} 쳤다가 새로고침 세 번 함`,
+    body: (c) => `${josa(`${c.otherRank}위`, '이라/라')}길래 다른 리그 들어온 줄 알았음. ${c.otherPlayer} 뛰는 그 팀 맞더라`,
+    comments: () => [
+      { text: `나는 순위표를 거꾸로 든 줄 알았다` },
+      { text: `ㄴ 폰은 돌려도 똑같이 나옴`, isReply: true },
     ],
   },
 ];
@@ -1747,6 +2715,59 @@ export const VETERAN_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `본인이 뛰겠다는데 누가 말리냐` },
     ],
   },
+  {
+    id: 'vt-5',
+    fits: (c) => !c.inEurope && c.playerApps !== undefined && c.playerApps >= 8 && c.playerApps * 2 >= c.round,
+    boardTag: '실시간',
+    title: (c) => `${c.playerAge}세 ${c.player}, 올 시즌 벌써 ${c.playerApps}경기`,
+    body: () => `나는 조기축구 한 번 나가면 사흘을 누워 있는데. 병원에서 무릎 나이가 예순이라고 했음`,
+    comments: () => [
+      { text: `무릎은 환갑인데 마음은 스무 살이지?` },
+      { text: `ㄴ 마음도 요즘은 일찍 잔다`, isReply: true },
+    ],
+  },
+  {
+    id: 'vt-6',
+    fits: all(ratedAtLeast(7), (c) => c.playerApps !== undefined && c.playerApps >= 3),
+    boardTag: '개념글',
+    title: (c) => `${c.playerAge}세에 시즌 평점 ${josa(c.playerRating, '이면/면')} 나이 칸은 지워도 된다`,
+    body: (c) => `나는 신발 끈 묶다가 허리를 삐끗했는데 ${josa(c.player, '은/는')} 주말마다 저러고 있음`,
+    comments: () => [
+      { text: `이 글 읽다가 허리 폈다` },
+      { text: `ㄴ 신발은 이제 찍찍이로 사라`, isReply: true },
+    ],
+  },
+  {
+    id: 'vt-7',
+    fits: inLastMatch((last) => last.goals + last.assists > 0),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.player}(${c.playerAge}세) ${goalAssistText(c.playerLast?.goals ?? 0, c.playerLast?.assists ?? 0)}`,
+    body: () => `나이 때문에 바꾸자고 했던 글 지우러 왔음. 이미 캡처한 사람 있으면 커피로 합의하자`,
+    comments: () => [
+      { text: `캡처했다. 아이스로` },
+      { text: `ㄴ 나는 디저트까지`, isReply: true },
+    ],
+  },
+  {
+    id: 'vt-8',
+    boardTag: '갈드컵',
+    title: (c) => `${c.player}보다 나이 많은 사람 손 들어봐라`,
+    body: (c) => `나 먼저 든다. ${c.playerAge}세 선수가 나한테는 동생이라는 걸 오늘 계산해 보고 알았음`,
+    comments: () => [
+      { text: `들었다가 조용히 내렸다` },
+      { text: `감독님이랑 나이 비교하면 마음이 편해진다` },
+    ],
+  },
+  {
+    id: 'vt-9',
+    boardTag: '개념글',
+    title: (c) => `${josa(c.player, '은/는')} 지금까지 축구화 몇 켤레 신었을까`,
+    body: (c) => `${c.playerAge}세까지 뛰었으면 신발장 하나로는 모자랄 듯. 나는 한 켤레로 6년째 버티는 중임. 밑창은 테이프로 감았다`,
+    comments: () => [
+      { text: `그건 이제 신발이 아니라 테이프임` },
+      { text: `ㄴ 테이프도 두 번 갈았음`, isReply: true },
+    ],
+  },
 ];
 
 /** 10. Official Transfer / World Big Deal (4 angles) */
@@ -1836,10 +2857,10 @@ export const OWN_STAR_LEFT_TEMPLATES: readonly CommunityPostTemplate[] = [
       (c.feeM ?? 0) > 0
         ? `우리 유니폼 입던 사람이 ${c.otherClub} 머플러 들고 웃고 있네. 판 돈 €${c.feeM}M으로 누구를 데려올지나 지켜보자`
         : `우리 유니폼 입던 사람이 ${c.otherClub} 머플러 들고 웃고 있네. 이적료도 못 받고 보낸 거라 더 쓰림`,
-    comments: (c) => [
+    comments: () => [
       { text: `유니폼 아직 옷장에 있는데 이걸 어쩌냐 ㅠㅠ` },
       { text: `가서 잘하면 배 아프고 못하면 마음 아플 듯` },
-      { text: `ㄴ ${c.otherPlayer} 자리나 빨리 메워라`, isReply: true },
+      { text: `ㄴ 그럼 딱 벤치에서 웃고만 있는 걸로 하자`, isReply: true },
     ],
   },
 ];
@@ -1856,7 +2877,7 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `ㄹㅇ 포메이션 하나만 바꿔도 상대가 헷갈려 하던데. 바로 원래대로 돌아오면 소용없고` },
       { text: `상대 감독 메모지에 우리 선발 명단 이미 적혀 있을 듯` },
-      { text: `ㄴ 후반에 안 풀리면 템포라도 바꿔라`, isReply: true },
+      { text: `ㄴ 우리 집 냉장고에도 붙어 있다. 그만큼 안 바뀜`, isReply: true },
     ],
   },
   {
@@ -1866,15 +2887,15 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     title: (c) => `${c.club} 다음 경기 뭐 들고 나올지 나도 맞힘`,
     body: (c) =>
       `${c.tacticName} 좋은 건 아는데 ${c.streak}경기 연속은 심하지. 상대 분석팀이 할 일이 없겠다. 만만한 상대일 때 플랜 B 한 번 써보자`,
-    comments: () => [
+    comments: (c) => [
       { text: `3-2-4-1이든 4-2-3-1이든 한 경기만 바꿔도 숨통 트이더라` },
-      { text: `수석코치가 옆에서 말 좀 해줘라` },
-      { text: `ㄴ 플랜 B 없는 팀은 시즌 끝까지 못 버틴다 ㅇㅈ`, isReply: true },
+      { text: `코치 중에 누가 옆에서 말 좀 해줘라` },
+      { text: `ㄴ 했는데 ${c.streak}경기째 못 들으신 듯`, isReply: true },
     ],
   },
   {
     id: 'ta-3',
-    fits: all(sameSetupForLong, hasMoreToPlay, (c) => (c.goalDiff ?? 0) <= 1),
+    fits: all(sameSetupForLong, hasMoreToPlay, (c) => (c.goalDiff ?? 0) <= 0),
     boardTag: '실시간',
     title: (c) => `상대가 ${c.club} ${c.formation} 다 알고 나온 거 나만 보임?`,
     body: (c) =>
@@ -1894,6 +2915,139 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `감독님 전술판 한 번만 뒤집어주세요 제발 ㅋㅋ` },
       { text: `이 글 프린트해서 훈련장에 붙여놔라` },
+    ],
+  },
+  {
+    id: 'ta-5',
+    fits: hasMoreToPlay,
+    boardTag: '갈드컵',
+    title: (c) => `${c.formation} ${c.tacticName}, 요즘 너무 자주 꺼내는 거 아니냐`,
+    body: () => `단골집 가서 앉자마자 늘 먹던 거 나오는 느낌임. 나는 좋은데 상대 감독도 메뉴를 외웠을 거 같아서 불안하다`,
+    comments: () => [
+      { text: `가끔은 옆 테이블 메뉴도 시켜보자` },
+      { text: `ㄴ 시켰다가 후회하는 날이 더 많던데`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-6',
+    // the setup of the lost match is the one on the board now
+    fits: (c) => c.result === 'L' && c.streak >= 2 && hasMoreToPlay(c),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 지고 나서 전술판을 직접 샀다`,
+    body: (c) => `${c.formation}에 ${c.tacticName}, 상대 눈으로 놓고 보니까 어디로 갈지 다 보이더라. 자석 하나는 벌써 소파 밑으로 들어감`,
+    comments: () => [
+      { text: `그 자석이 누구였는지가 중요하다` },
+      { text: `ㄴ 골키퍼`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-7',
+    fits: (c) => c.result === 'W' && c.streak >= 2 && hasMoreToPlay(c),
+    boardTag: '개념글',
+    title: () => `이긴 날이라 욕먹을 각오 하고 쓰는 전술 얘기`,
+    body: (c) => `${c.tacticName} 잘 통한 건 맞는데 자꾸 쓰면 상대가 외운다. 지고 나서 말하면 늦으니까 웃고 있을 때 말함`,
+    comments: () => [
+      { text: `이긴 날은 귀가 잘 안 들린다. 내일 다시 말해줘라` },
+      { text: `반박하고 싶은데 맞는 말이라 추천만 누르고 감` },
+    ],
+  },
+  {
+    id: 'ta-8',
+    fits: hasMoreToPlay,
+    boardTag: '실시간',
+    title: (c) => `우리 동네 앵무새가 ${c.formation} 따라 한다`,
+    body: (c) => `문방구 앞에 있는 애인데 내가 볼 때마다 중얼거렸나 봄. ${c.tacticName}까지 외우면 상대 팀에 팔려 갈 듯`,
+    comments: () => [
+      { text: `앵무새가 외울 정도면 상대 감독은 진작 외웠다` },
+      { text: `ㄴ 과자로 입 막아 놨음`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-9',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '갈드컵',
+    title: (c) => `급식도 ${c.streak}번 연속 같은 반찬이면 난리 난다`,
+    body: (c) => `${c.formation} ${c.tacticName} ${c.streak}경기째. 맛없다는 게 아니라 상대가 젓가락 어디로 갈지 안다는 거임`,
+    comments: () => [
+      { text: `비유가 이상한데 이해가 돼서 화난다` },
+      { text: `감독님 영양사님이랑 상담 좀 하세요` },
+    ],
+  },
+  {
+    id: 'ta-10',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '실시간',
+    title: (c) => `${c.tacticName} ${c.streak}회 재방송 보고 있는 기분이다`,
+    body: () => `다음 장면에 누가 나오는지 나도 안다. 상대 팀은 대본까지 받아 본 것 같고`,
+    comments: () => [
+      { text: `재방송은 중간 광고라도 바뀐다` },
+      { text: `ㄴ 이번 주는 결방하고 특집으로 가자`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-11',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '갈드컵',
+    title: () => `숨바꼭질할 때마다 커튼 뒤에 숨던 애가 생각난다`,
+    body: (c) => `걔는 매번 발이 다 보였거든. ${c.formation} ${c.streak}경기째 보고 있으니까 자꾸 그 발이 보임`,
+    comments: () => [
+      { text: `그거 나였는데` },
+      { text: `ㄴ 이제라도 말해준다. 다 보였다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-12',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '개념글',
+    title: (c) => `같은 모자에서 토끼가 ${c.streak}번째 나오는 중`,
+    body: (c) => `처음 꺼냈을 때는 나도 박수 쳤지. 이제는 ${c.tacticName} 시작하기도 전에 앞줄에서 "또 토끼다" 하고 있음`,
+    comments: () => [
+      { text: `비둘기로 바꿔보자` },
+      { text: `ㄴ 모자부터 새로 사야 됨`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-13',
+    fits: (c) => c.result === 'D' && !c.uclKnockout && sameSetupForLong(c) && hasMoreToPlay(c),
+    boardTag: '경기후기',
+    title: (c) => `${josa(c.opp, '이/가')} 우리 패스 갈 자리에 먼저 가 있더라`,
+    body: (c) => `${c.score}. ${c.tacticName} ${c.streak}경기째니까 그럴 만도 한데, 누가 초대장이라도 보낸 줄 알았다`,
+    comments: () => [
+      { text: `날짜랑 약도까지 넣어서 보냈겠지` },
+      { text: `ㄴ 답례품도 받아 간 듯. 승점 1점`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-14',
+    fits: (c) => c.result === 'L' && sameSetupForLong(c) && hasMoreToPlay(c),
+    boardTag: '경기후기',
+    title: (c) => `다음 장면을 맞혔다. 문제는 ${c.opp}도 맞혔다는 거`,
+    body: (c) => `소파에서 "저기로 간다" 하면 진짜 거기로 감. ${c.formation} ${c.streak}경기째면 나도 이 정도는 한다`,
+    comments: () => [
+      { text: `감독님한테 전화해서 알려드려라` },
+      { text: `ㄴ 다른 팬들도 다 거는지 계속 통화 중임`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-15',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '실시간',
+    title: () => `우리 다음 상대는 예습을 5분이면 끝내겠다`,
+    body: (c) => `최근 ${c.streak}경기 영상을 틀어도 ${c.formation}에 ${c.tacticName}만 나옴. 첫 번째 거 보고 나머지는 낮잠 자도 된다`,
+    comments: () => [
+      { text: `벼락치기도 필요 없는 시험이네` },
+      { text: `ㄴ 우리가 시험 범위를 안 바꿔줌`, isReply: true },
+    ],
+  },
+  {
+    id: 'ta-16',
+    fits: all(sameSetupForLong, hasMoreToPlay),
+    boardTag: '개념글',
+    title: () => `라디오로 들었는데도 어디로 차는지 다 보였다`,
+    body: (c) => `눈 감고 있어도 ${josa(c.formation, '이/가')} 그려짐. ${c.streak}경기째 같은 그림이라 이제 색칠만 하면 된다`,
+    comments: () => [
+      { text: `크레파스 빌려줄까` },
+      { text: `ㄴ 상대 팀은 이미 액자에 걸었을 듯`, isReply: true },
     ],
   },
 ];
@@ -1978,7 +3132,7 @@ export const WORLD_BIG_TRANSFER_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: (c) => [
       { text: `${c.otherClub} 또 하나 긁어가네 ㅋㅋㅋ 이번 시즌 작정했냐` },
       { text: `${c.fromClub ?? '그쪽'} 팬들 오늘은 건드리지 말자 ㅠㅠ` },
-      { text: `ㄴ 이제 젊은 애들 위주로 다시 짜겠지 뭐`, isReply: true },
+      { text: `ㄴ 이미 건드렸다가 열 명한테 혼나고 왔음`, isReply: true },
       { text: `저기 선발 명단 적어보니까 장난 아니네 ㄷㄷ` },
     ],
   },
@@ -1987,11 +3141,17 @@ export const WORLD_BIG_TRANSFER_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '이적루머',
     title: (c) => `${c.otherClub}에 ${c.otherPlayer}(OVR ${c.playerOvr}) 합류… 자리 있긴 하냐`,
     body: (c) =>
-      `약하던 자리를 ${josa(c.otherPlayer, '으로/로')} 채워버렸네. 이름만 보고 데려온 건 아닌 듯. 저 팀 선발 명단 다시 써봐야겠다`,
+      (c.feeM ?? 0) > 0
+        ? `€${c.feeM}M 쓰고 벤치에 앉히지는 않을 테니 누구 하나는 밀려난다. 그 누구한테 위로 문자라도 보내야 되나`
+        : `이적료 안 들었다고 편하게 벤치에 앉히려나. 저 팀 선발 명단 다시 써 보다가 종이가 모자랐다`,
     comments: (c) => [
-      { text: `저런 거 보면 우리도 가만히 있으면 안 되겠다` },
-      { text: `${c.otherClub} 축구랑 잘 맞는 유형이더라 무섭네` },
-      { text: `ㄴ 그래도 발 맞춘 시간은 우리가 더 길다. 쫄지 마라`, isReply: true },
+      { text: `저 팀은 벤치 의자부터 좋은 걸로 바꿔야겠네` },
+      { text: `ㄴ 우리는 의자만이라도 따라가자`, isReply: true },
+      {
+        text: c.fromClub
+          ? `${c.fromClub} 팬들은 오늘 유니폼 서랍 정리하고 있겠다`
+          : `발표 사진에서 혼자 웃고 있던데 밀려날 사람은 못 웃겠다`,
+      },
     ],
   },
   {
@@ -2000,10 +3160,84 @@ export const WORLD_BIG_TRANSFER_TEMPLATES: readonly CommunityPostTemplate[] = [
     title: (c) => `${c.otherClub} ${josa(c.otherPlayer, '을/를')} 데려왔던데 우리 팀보다 세졌냐?`,
     body: (c) =>
       `선발 명단 써보니까 ${c.otherClub} 장난 아니네 ㅋㅋㅋ ${c.club} 팬으로서 배 아프다`,
-    comments: (c) => [
+    comments: () => [
       { text: `이름값만 보면 무서운데 결국 붙어봐야 앎` },
-      { text: `만나게 되면 ${c.otherPlayer} 옆에 한 명 딱 붙여놓으면 조용해짐` },
-      { text: `ㄴ 센 팀 잡고 드는 트로피가 더 맛있는 법`, isReply: true },
+      { text: `한 명 산다고 다 세지면 나는 벌써 부자다` },
+      { text: `ㄴ 네가 산 건 과자 한 봉지잖아`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-4',
+    fits: (c) => (c.feeM ?? 0) >= 20,
+    boardTag: '실시간',
+    title: (c) => `€${c.feeM}M이면 동네에 놀이터를 몇 개 짓냐`,
+    body: (c) => `그네까지 세다가 포기했다. ${josa(c.otherClub, '은/는')} 그 돈으로 ${c.otherPlayer} 한 명 데려감`,
+    comments: () => [
+      { text: `미끄럼틀도 하나 넣어줘라` },
+      { text: `ㄴ 예산이 남아서 두 개 넣었다`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-5',
+    fits: (c) => c.fromClub !== undefined,
+    boardTag: '갈드컵',
+    title: (c) => `${c.fromClub} 팬인 친구한테 연락할까 말까`,
+    body: (c) => `${c.otherPlayer} ${c.otherClub}행 기사 보고 "야 괜"까지 썼다가 지웠음. 지금 30분째 커서만 깜빡임`,
+    comments: () => [
+      { text: `우는 고양이 사진 하나만 보내라` },
+      { text: `ㄴ 보냈더니 읽고 나갔다`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-6',
+    boardTag: '갈드컵',
+    title: (c) => `${c.otherClub}에 OVR ${c.playerOvr}짜리가 하나 늘었다. ${c.otherPlayer}`,
+    body: () => `저 팀 만나게 되면 나는 티비 앞에서 기도하는 쪽을 맡을게. 뛰는 건 선수들이 해줘라`,
+    comments: () => [
+      { text: `소리 지르는 쪽은 자리 남았냐` },
+      { text: `ㄴ 마감됐다. 물 떠 오는 쪽만 남음`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-7',
+    boardTag: '실시간',
+    title: (c) => `${c.otherPlayer} 입단 사진 보고 우리 구단 계정에 들어가 봤다`,
+    body: (c) => `${josa(c.otherClub, '은/는')} 꽃다발에 악수에 난리인데 우리는 스프링클러 돌아가는 사진 올라와 있음. 좋아요는 눌렀다`,
+    comments: () => [
+      { text: `그 스프링클러 OVR 몇이냐` },
+      { text: `ㄴ 활동량은 리그 최고임`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-8',
+    fits: (c) => !(c.feeM && c.feeM > 0),
+    boardTag: '속보',
+    title: (c) => `${c.otherClub}, ${c.otherPlayer} 이적료 0원이라고?`,
+    body: (c) => `OVR ${josa(c.playerOvr, '을/를')} 그냥 데려갔네. 나는 마트에서 하나 사면 하나 더 주는 것만 찾아도 20분 걸리는데`,
+    comments: () => [
+      { text: `그거 유통기한 봤냐` },
+      { text: `ㄴ 내일까지였다`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-9',
+    fits: (c) => c.fromClub !== undefined && c.playerOvr >= 80,
+    boardTag: '속보',
+    title: (c) => `${c.otherPlayer} ${c.fromClub} 떠나 ${c.otherClub}행`,
+    body: (c) => `유니폼 가게 사장님 오늘 야근하시겠다. 저쪽은 이름표 떼느라, 이쪽은 붙이느라. OVR ${josa(c.playerOvr, '이/가')} 움직이면 다리미도 바쁨`,
+    comments: () => [
+      { text: `떼는 게 붙이는 것보다 어렵다던데` },
+      { text: `ㄴ 드라이기로 살살 녹이면 됨. 해봤다`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-10',
+    boardTag: '이적루머',
+    title: (c) => `${c.otherClub} 영입 기사 읽다가 우리 구단 채용 공고까지 봤다`,
+    body: (c) => `저쪽은 ${c.otherPlayer}(OVR ${c.playerOvr}), 우리는 구내식당 조리원 한 분 구하심. 둘 다 중요한 자리다`,
+    comments: () => [
+      { text: `지원해라. 식단으로 이기자` },
+      { text: `ㄴ 계란 프라이까지만 가능하다고 썼다`, isReply: true },
     ],
   },
 ];
@@ -2018,9 +3252,9 @@ export const FA_CONTRACT_DRAMA_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: (c) =>
       `${josa(c.player, '과/와')} 구단 재계약 얘기가 아직 안 끝났다. 재계약에 쓸 돈을 남겨두지 않으면 이적료 한 푼 없이 라이벌한테 보낼 수도 있음`,
     comments: (c) => [
-      { text: `제발 돈 아껴놔라!! ${josa(c.player, '을/를')} 공짜로 뺏기면 진짜 피눈물 난다` },
+      { text: `${c.player} 다른 팀 유니폼 입은 사진 뜨면 나 그날 저녁 굶는다 ㅠㅠ` },
       { text: `직접 키운 선수면 정 때문에 좀 깎아준다더라` },
-      { text: `ㄴ 네다섯 명이 한꺼번에 만료되면 한두 명은 못 잡음 ㅠㅠ`, isReply: true },
+      { text: `ㄴ 그것도 한두 명이지. 네다섯 명이 한꺼번에 만료되면 다는 못 잡음 ㅠㅠ`, isReply: true },
       { text: `상금 많이 타서 재계약부터 하자` },
     ],
   },
@@ -2044,7 +3278,58 @@ export const FA_CONTRACT_DRAMA_TEMPLATES: readonly CommunityPostTemplate[] = [
       `${c.club}에서 ${josa(c.player, '을/를')} 두고 재계약 줄다리기가 길어지고 있음. 결국 시즌 끝날 때 돈이 얼마나 남아 있느냐가 문제`,
     comments: () => [
       { text: `이적시장 막판에 괜히 지르지 말고 이 돈부터 챙겨놔라` },
-      { text: `떠나면 라커룸에서 제일 시끄러운 사람이 없어지는 건데…` },
+      { text: `떠나면 유니폼 새로 사야 되는데… 지금 입는 것도 할부 덜 끝났다` },
+    ],
+  },
+  {
+    id: 'fa-4',
+    boardTag: '실시간',
+    title: (c) => `${c.player} 계약 끝나는 날이 내 적금 만기보다 빠르다`,
+    body: () => `둘 다 놓치면 안 되는데 은행은 문자라도 보내준다. 우리 구단은 조용함`,
+    comments: () => [
+      { text: `적금은 자동 연장이라도 되지` },
+      { text: `ㄴ 선수도 그 버튼 좀 만들어줘라`, isReply: true },
+    ],
+  },
+  {
+    id: 'fa-5',
+    boardTag: '이적루머',
+    title: (c) => `구단 로비에 볼펜 두고 왔다. ${c.player} 사인하시라고`,
+    body: (c) => `잘 나오는지 확인도 했음. OVR ${c.playerOvr}짜리 계약이 끝나 가는데 펜이 없어서 못 했다는 말은 안 나와야지`,
+    comments: () => [
+      { text: `그거 안내 데스크에서 쓰고 계시던데` },
+      { text: `ㄴ 뚜껑에 이름 써 붙일걸`, isReply: true },
+    ],
+  },
+  {
+    id: 'fa-6',
+    boardTag: '실시간',
+    title: (c) => `${c.player} 재계약 기사인 줄 알고 눌렀는데 주차 안내였다`,
+    body: () => `구단 알림만 뜨면 심장부터 내려앉는데 세 번 연속 홈경기 주차 얘기임. 나 차도 없다`,
+    comments: () => [
+      { text: `그래서 어디에 대면 되냐` },
+      { text: `ㄴ 북문 쪽이 빨리 빠진대. 왜 외웠지 나`, isReply: true },
+    ],
+  },
+  {
+    id: 'fa-7',
+    boardTag: '갈드컵',
+    title: (c) => `${c.player} 재계약 협상 내가 대신 해줄 수 있다`,
+    body: () => `중고 거래 8년 차라 안 깎이는 게 없음. "쿨거래 하시죠" 한마디면 도장 찍는다`,
+    comments: () => [
+      { text: `그러다 계약서를 문고리에 걸어두고 가라는 거 아니냐` },
+      { text: `ㄴ 비대면도 된다고 전해줘라`, isReply: true },
+    ],
+  },
+  {
+    id: 'fa-8',
+    fits: (c) => !c.inEurope && c.remainingRounds !== undefined && c.remainingRounds >= 1 && c.remainingRounds <= 10,
+    boardTag: '이적루머',
+    title: (c) => `리그 ${c.remainingRounds}경기 남았는데 ${c.player} 계약은 아직이다`,
+    body: () => `이어달리기로 치면 마지막 주자가 뛰고 있는데 구단은 아직 신발 끈 묶는 중임`,
+    comments: () => [
+      { text: `맨발로라도 뛰어라` },
+      { text: `ㄴ 바통 말고 펜 들고`, isReply: true },
     ],
   },
 ];
@@ -2107,6 +3392,7 @@ export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'dc-2',
+    fits: countsForPoints,
     boardTag: '실시간',
     hotWeight: 2,
     title: (c) => `오늘 ${c.club} vs ${c.opp}(${c.score}) 안 본 사람 지금이라도 다시보기 틀어라`,
@@ -2132,7 +3418,7 @@ export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'dc-4',
-    fits: scoredAtMost(2),
+    fits: all(countsForPoints, scoredAtMost(2)),
     boardTag: '개념글',
     title: (c) => `${c.club} 특: 비길 것 같은 경기도 끝내 ${josa(c.score, '으로/로')} 이겨버림 ㅋㅋ`,
     body: (c) =>
@@ -2200,11 +3486,56 @@ export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `이적료 0원이라는 게 제일 무섭다` },
     ],
   },
+  {
+    id: 'yd-5',
+    fits: all(stillAProspect, inLastMatch(() => true)),
+    boardTag: '경기후기',
+    title: (c) => `${c.player}(${c.playerAge}세) ${c.opp}전 ${c.playerLast?.minutes ?? 0}분 뛴 거 적어놨다`,
+    body: () => `유스 때부터 출전 시간을 수첩에 적는 중임. 볼펜 색도 정해놨다. 우리 아들 키는 언제 쟀는지 기억이 안 나는데`,
+    comments: () => [
+      { text: `아들 키부터 재고 와라` },
+      { text: `ㄴ 재고 왔다. 2cm 컸더라`, isReply: true },
+    ],
+  },
+  {
+    id: 'yd-6',
+    fits: inLastMatch((last) => last.goals > 0),
+    boardTag: '실시간',
+    title: (c) => `유스 출신 ${josa(c.player, '이/가')} 넣은 골은 두 골로 쳐주자`,
+    body: (c) => `${c.opp}전 그 골 우리 아파트에서 내가 제일 크게 소리 질렀음. 경비실에서 인터폰 옴`,
+    comments: () => [
+      { text: `경비 아저씨도 보고 계셨을 듯` },
+      { text: `심판한테 규칙 바꾸자고 전화해 본다` },
+    ],
+  },
+  {
+    id: 'yd-7',
+    boardTag: '개념글',
+    title: (c) => `${c.club} 유스 경기 보러 가는 사람 있냐`,
+    body: (c) => `${c.player} 나온 데라서 한 번 가봤는데 관중석에 학부모랑 나밖에 없더라. 귤 두 개 얻어먹고 옴`,
+    comments: () => [
+      { text: `학부모인 척했냐` },
+      { text: `ㄴ 삼촌이라고 했음`, isReply: true },
+      { text: `다음 유망주 이름은 여기에 먼저 적어라` },
+    ],
+  },
+  {
+    id: 'yd-8',
+    fits: (c) => c.playerAge <= 21 && stillAProspect(c),
+    boardTag: '갈드컵',
+    title: (c) => `${c.playerAge}살 때 뭐 했는지 적고 가라. ${josa(c.player, '은/는')} 1군에 있음`,
+    body: () => `나는 운전면허 필기에서 두 번 떨어졌다. 세 번째에 붙은 건 엄마도 아직 모르심`,
+    comments: () => [
+      { text: `급식 두 번 받는 방법 연구했다` },
+      { text: `피시방 야간 정액권 끊고 거기서 아침을 맞았음` },
+    ],
+  },
 ];
 
 export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'tt-1',
+    fits: nightToEnjoy,
     boardTag: '개념글',
     title: (c) => `[전술 칼럼] ${c.opp}전에서 본 ${c.club} 감독의 수싸움`,
     body: (c) =>
@@ -2259,12 +3590,12 @@ export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
       `${c.formation}에서 골문 앞을 다 잠갔더라. 상대는 유효슈팅 몇 번 못 해보고 끝남`,
     comments: () => [
       { text: `발로 그린 것 같은데 이해는 잘 됨 ㅋㅋ` },
-      { text: `무실점이면 수비수들 밥 사줘야지` },
+      { text: `무실점이면 수비수들 업고 동네 한 바퀴 돌아야지` },
     ],
   },
   {
     id: 'tt-6',
-    fits: (c) => (c.ourGoals ?? 0) >= 2,
+    fits: (c) => nightToEnjoy(c) && (c.ourGoals ?? 0) >= 2,
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 골 장면은 들어가기 20초 전부터 봐야 제맛이다`,
     body: (c) =>
@@ -2272,6 +3603,303 @@ export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `골키퍼한테도 도움 반 개씩 줘라` },
       { text: `이런 거 짚어주는 사람 있어서 게시판 온다` },
+    ],
+  },
+  {
+    id: 'tt-7',
+    fits: (c) => c.ourPossession !== undefined && c.ourPossession >= 55,
+    boardTag: '개념글',
+    title: (c) => `${c.opp}전 점유율 ${c.ourPossession}%, 화장실 갈 틈이 없었다`,
+    body: (c) => `${c.formation}에서 공이 계속 우리 발밑에 있더라. 뺏기면 가려고 했는데 안 뺏겨서 못 감`,
+    comments: () => [
+      { text: `그래서 어떻게 됐냐` },
+      { text: `ㄴ 하프타임에 뛰어갔다. 기록 세움`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-8',
+    fits: (c) => c.result === 'W' && nightToEnjoy(c) && c.ourPossession !== undefined && c.ourPossession <= 45,
+    boardTag: '갈드컵',
+    title: (c) => `점유율 ${c.ourPossession}%인데 이겼다. 축구교실에서 배운 거랑 다른데`,
+    body: (c) => `패스 많이 한 쪽이 이긴다고 배웠거든. ${c.opp}전 ${c.score} 보고 수강료 돌려받으러 간다`,
+    comments: () => [
+      { text: `환불 되면 나도 좀 알려줘` },
+      { text: `ㄴ 유소년반이라 안 된대. 나 서른넷인데`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-9',
+    // few shots are a compliment only while most of them stayed out
+    fits: (c) =>
+      nightToEnjoy(c) &&
+      c.oppShotsOnTarget !== undefined &&
+      c.oppShotsOnTarget > 0 &&
+      c.oppShotsOnTarget <= 2 &&
+      c.oppGoals !== undefined &&
+      c.oppGoals < c.oppShotsOnTarget,
+    boardTag: '경기후기',
+    title: (c) => `${josa(c.opp, '이/가')} 골문 안으로 찬 게 딱 ${c.oppShotsOnTarget}개`,
+    body: (c) =>
+      c.oppGoals === 0
+        ? `${c.formation}에서 줄 간격 맞추는 거 보는 게 요즘 제일 재밌다. 우리 골키퍼 유니폼은 빨래통에 안 넣고 다시 걸어도 될 듯`
+        : `${c.formation}에서 줄 간격 맞추는 거 보는 게 요즘 제일 재밌다. 한 골 먹은 건 운이 없었던 걸로 치자`,
+    comments: (c) => [
+      { text: c.oppGoals === 0 ? `그래도 빨아라. 땀은 났다` : `골키퍼는 할 일도 없었는데 억울하겠네` },
+      { text: `수비 간격 얘기하는 사람 처음 봐서 추천 누름` },
+    ],
+  },
+  {
+    id: 'tt-10',
+    // level on the night, but in a tie over two legs one goal more may not have been what was missing
+    fits: (c) => c.result === 'D' && !c.uclKnockout,
+    boardTag: '개념글',
+    title: (c) => `${c.opp}전 ${c.score}, 감독이면 어디를 바꿨을까`,
+    body: (c) => `${c.tacticName} 자체는 나쁘지 않았는데 한 골이 모자랐음. 샤워하면서 교체를 세 번 해봤다. 물값만 나왔음`,
+    comments: () => [
+      { text: `샤워하면서 하는 감독은 전승임` },
+      { text: `ㄴ 나는 양치할 때 우승도 했다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-11',
+    fits: (c) => c.result === 'W' && c.goalDiff === 1 && nightToEnjoy(c),
+    boardTag: '실시간',
+    title: () => `한 골 차 경기는 감독보다 내가 먼저 늙는다`,
+    body: (c) => `${c.score}. 벤치에서 교체 준비만 해도 벌떡벌떡 일어났더니 만보기가 3천 보 찍혔다. 거실에서만`,
+    comments: () => [
+      { text: `운동까지 시켜주는 팀이네` },
+      { text: `ㄴ 다음엔 두 골 차로 부탁드립니다. 다리 아픔`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-12',
+    fits: (c) => nightToEnjoy(c) && c.scoredAt !== undefined && c.scoredAt.some((minute) => minute <= 12),
+    boardTag: '경기후기',
+    title: (c) => `${Math.min(...(c.scoredAt ?? [1]))}분 골 못 본 사람 나 말고 있냐`,
+    body: (c) => `${c.opp}전 킥오프하고 안경 가지러 갔는데 거실에서 함성이 들림. ${c.tacticName} 준비한 거 시작하자마자 꺼냈더라`,
+    comments: () => [
+      { text: `안경은 찾았냐` },
+      { text: `ㄴ 머리 위에 있었다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-13',
+    fits: (c) => nightToEnjoy(c) && c.scoredAt !== undefined && c.scoredAt.some((minute) => minute >= 80),
+    boardTag: '경기후기',
+    title: (c) => `${Math.max(...(c.scoredAt ?? [90]))}분 골 보려고 막차 보냈다`,
+    body: (c) => `${c.opp}전 중간에 일어났으면 평생 후회할 뻔. 택시비 이만 원 나왔는데 기사님이랑 전술 얘기하느라 금방 옴`,
+    comments: () => [
+      { text: `기사님은 뭐라시냐` },
+      { text: `ㄴ 교체를 좀 더 빨리 하라고 하심`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-14',
+    boardTag: '개념글',
+    title: (c) => `친구한테 ${c.formation} 설명하다가 집에 있는 컵을 다 썼다`,
+    body: () => `식탁에 열한 개 세워야 되는데 컵이 여덟 개뿐이라 나머지는 귤로 채웠음. 설명 끝나기 전에 귤 자리가 다 비었음`,
+    comments: () => [
+      { text: `친구가 먹은 거냐` },
+      { text: `ㄴ 까서 나눠줬다`, isReply: true },
+      { text: `골키퍼는 컵으로 했지?` },
+    ],
+  },
+  {
+    id: 'tt-15',
+    boardTag: '실시간',
+    title: (c) => `아파트 주차장에 차가 ${josa(c.formation, '으로/로')} 서 있다`,
+    body: () => `신기해서 사진 찍고 있으니까 경비 아저씨가 나오심. 설명해 드렸더니 맨 앞줄은 소화전 앞이라 빼라고 하신다`,
+    comments: () => [
+      { text: `공격수 빠지면 골은 누가 넣냐` },
+      { text: `ㄴ 소화전`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-16',
+    fits: (c) => c.result === 'W' && nightToEnjoy(c),
+    boardTag: '실시간',
+    title: (c) => `${c.opp}전 이긴 기념으로 세차했다`,
+    body: (c) => `${c.score} 보고 기분이 좋아서 왁스까지 발랐음. 물기 닦고 돌아서니까 새가 벌써 다녀갔다`,
+    comments: (c) => [
+      { text: `그 새 ${c.opp} 팬이다` },
+      { text: `ㄴ 조준은 유효슈팅이었음`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-17',
+    fits: (c) => nightToEnjoy(c) && c.oppGoals === 0,
+    boardTag: '실시간',
+    title: () => `[팝니다] 우리 골대 그물. 90분 사용, 하자 없음`,
+    body: (c) => `${c.opp}전에 걸어만 놨던 거라 새것이나 다름없음. ${josa(c.formation, '이/가')} 앞에서 다 막아줘서 공 구경을 못 했다고 함`,
+    comments: () => [
+      { text: `택포냐` },
+      { text: `ㄴ 직접 와서 뜯어 가야 됨`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-18',
+    fits: (c) => c.result === 'W' && nightToEnjoy(c) && (c.goalDiff ?? 0) >= 2,
+    boardTag: '경기후기',
+    title: () => `두 골 차 되니까 옆에서 코 고는 소리가 들린다`,
+    body: (c) => `${c.opp}전 ${c.score}. 우리 집에서 감독을 제일 믿는 사람임. 불안하면 못 자는 사람이거든`,
+    comments: () => [
+      { text: `한 골 먹으면 깨냐` },
+      { text: `ㄴ 골키퍼보다 먼저 일어남`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-19',
+    fits: (c) => c.ourGoals === 0 && c.oppGoals === 0,
+    boardTag: '경기후기',
+    title: () => `0-0인데 목이 쉬었다`,
+    body: () => `골도 없는데 왜 그러냐고 묻길래 설명을 못 했음. 90분 동안 "어어어"만 했다`,
+    comments: () => [
+      { text: `"어어어 어! 아…" 이거 맞지` },
+      { text: `ㄴ 우리 집에 있었냐`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-20',
+    fits: (c) => c.result === 'D' && (c.ourGoals ?? 0) > 0 && !c.uclKnockout,
+    boardTag: '갈드컵',
+    title: (c) => `약수터에서 모르는 어르신이랑 ${c.opp}전 교체 얘기함`,
+    body: (c) => `${c.score}. 나는 더 빨리 바꿨어야 된다, 그분은 끝까지 놔뒀어야 된다. 얘기하느라 물통이 둘 다 넘쳤음`,
+    comments: () => [
+      { text: `결론은 났냐` },
+      { text: `ㄴ 내일 아침 여섯 시에 2차전이다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-21',
+    fits: (c) => nightToEnjoy(c) && c.ourPossession !== undefined && c.ourPossession >= 58,
+    boardTag: '경기후기',
+    title: (c) => `점유율 ${c.ourPossession}%, 게임 패드 안 넘겨주던 우리 형 같았다`,
+    body: (c) => `${josa(c.opp, '은/는')} 90분 내내 "나도 한 번만" 하는 동생이었음. 우리는 계속 "이 판만 끝나고" 했고`,
+    comments: () => [
+      { text: `동생이 곧 운다` },
+      { text: `ㄴ 충전기 꽂힌 쪽 패드를 줬다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-22',
+    fits: (c) => nightToEnjoy(c) && c.scoredAt !== undefined && c.scoredAt.some((minute) => minute >= 47 && minute <= 53),
+    boardTag: '실시간',
+    title: (c) => `${(c.scoredAt ?? [47]).find((minute) => minute >= 47 && minute <= 53) ?? 47}분 골, 아직 자세도 못 잡았는데`,
+    body: () => `쿠션 두 개 중에 뭘 허리에 댈지 고르고 있었다. 하프타임에 무슨 얘기를 했는지 나한테도 미리 알려줘라`,
+    comments: () => [
+      { text: `쿠션은 전반에 정해놔야지` },
+      { text: `ㄴ 전반 끝나면 꺼진다. 교체가 필요함`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-23',
+    fits: (c) => nightToEnjoy(c) && c.streak >= 5,
+    boardTag: '개념글',
+    title: (c) => `${c.formation} ${c.streak}경기 봤더니 이제 나도 저기서 뛸 수 있다`,
+    body: () => `누가 언제 어디로 가는지 다 외웠음. 실전 테스트로 마을버스 잡으러 뛰어봤는데 30미터에서 끝났다`,
+    comments: () => [
+      { text: `교체 투입용이네` },
+      { text: `ㄴ 90분 말고 90초용`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-24',
+    fits: (c) => c.venue === 'away' && isNotLoss(c),
+    boardTag: '경기후기',
+    title: (c) => `${c.opp} 원정에서 우리 벤치 바로 뒤에 앉았다`,
+    body: () => `감독 목소리가 거기까지 들림. 다 알아들은 척 고개를 끄덕였는데 한마디도 못 알아들었다`,
+    comments: () => [
+      { text: `뭐라고 하는 것 같았냐` },
+      { text: `ㄴ "저 사람은 왜 자꾸 끄덕이냐"`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-25',
+    fits: (c) => c.venue === 'home',
+    boardTag: '개념글',
+    title: () => `우리 팀 전술은 잔디 관리하는 분이 제일 잘 알 듯`,
+    body: (c) => `${c.tacticName} 하면 어디가 제일 많이 밟히는지 매주 보시잖아. 칼럼 하나만 써주셨으면 좋겠다`,
+    comments: () => [
+      { text: `첫 문장이 "들어가지 마시오"일 듯` },
+      { text: `ㄴ 마지막 문장도`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-26',
+    // league places only: in Europe the number would come from another table
+    fits: (c) => c.result === 'W' && !c.inEurope && c.oppRank !== undefined && c.oppRank <= 5 && c.oppRank < c.rank,
+    boardTag: '개념글',
+    title: (c) => `${c.oppRank}위 잡는 법 정리해 봤다. 준비물 ${c.formation}`,
+    body: (c) => `1. ${josa(c.tacticName, '을/를')} 한다. 2. ${c.opp}보다 골을 많이 넣는다. 2번이 어려운데 오늘 해버림`,
+    comments: () => [
+      { text: `3번은 뭐냐` },
+      { text: `ㄴ 자랑한다. 지금 하는 중`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-27',
+    fits: (c) =>
+      c.result === 'W' &&
+      nightToEnjoy(c) &&
+      (c.concededAt?.length ?? 0) > 0 &&
+      (c.scoredAt?.length ?? 0) > 0 &&
+      Math.min(...(c.concededAt ?? [0])) < Math.min(...(c.scoredAt ?? [0])),
+    boardTag: '개념글',
+    title: (c) => `${Math.min(...(c.concededAt ?? [1]))}분에 욕하려고 쓴 글, 안 올리길 잘했다`,
+    body: (c) => `먼저 먹고 세 문단 썼는데 ${josa(c.score, '으로/로')} 끝나서 다 지웠음. 감독님은 영영 모르실 거다`,
+    comments: () => [
+      { text: `방금 여기서 자백했는데` },
+      { text: `ㄴ 이 글도 지운다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-28',
+    fits: (c) => c.result === 'W' && nightToEnjoy(c) && (c.ourGoals ?? 0) >= 3,
+    boardTag: '실시간',
+    title: (c) => `${c.opp}전 끝나고 보니 거실 천장에 손자국이 ${c.ourGoals}개`,
+    body: (c) => `골 들어갈 때마다 뛰어서 찍힌 거다. ${josa(c.tacticName, '이/가')} 잘 되는 날마다 도배할 날이 빨라짐`,
+    comments: () => [
+      { text: `천장이 낮은 거냐 네가 높이 뛴 거냐` },
+      { text: `ㄴ 둘 다임. 그래서 헤딩은 안 한다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-29',
+    fits: (c) => c.oppShotsOnTarget === 0 && c.oppGoals === 0,
+    boardTag: '경기후기',
+    title: (c) => `${c.opp} 유효슈팅 0개. 우리 골키퍼는 출석만 했다`,
+    body: (c) => `이런 날은 ${c.formation} 뒤에 안락의자 하나 놔드려도 됨. 스탠드랑 책 한 권도`,
+    comments: () => [
+      { text: `책은 무슨 장르로` },
+      { text: `ㄴ 추리소설. 공이 어디 갔는지 찾는 내용`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-30',
+    fits: (c) => c.ourGoals !== undefined && c.ourGoals <= 1,
+    boardTag: '갈드컵',
+    title: (c) => `놀이터에서 초등학생한테 ${c.tacticName} 설명한 후기`,
+    body: () => `모래에 그림까지 그려가며 10분 했음. 끝까지 듣더니 "그래서 골은 언제 넣어요" 하고 그네 타러 감`,
+    comments: () => [
+      { text: `해설위원 시켜라` },
+      { text: `ㄴ 나도 그게 궁금했다고 말해줬음`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-31',
+    // level, and the last goal of the night was theirs
+    fits: (c) =>
+      c.result === 'D' &&
+      !c.uclKnockout &&
+      (c.concededAt?.length ?? 0) > 0 &&
+      Math.max(...(c.concededAt ?? [0])) >= 82 &&
+      Math.max(...(c.concededAt ?? [0])) > Math.max(0, ...(c.scoredAt ?? [])),
+    boardTag: '경기후기',
+    title: (c) => `${Math.max(...(c.concededAt ?? [90]))}분에 따라잡힌 날은 벽지 무늬를 센다`,
+    body: (c) => `${c.score}. 세 번째 줄까지 셌는데 잠이 안 온다. 안 진 거라고 머리는 아는데 베개가 모름`,
+    comments: () => [
+      { text: `나는 천장 센다. 그쪽이 더 촘촘함` },
+      { text: `ㄴ 우리 집 천장은 민무늬라 3초면 끝난다`, isReply: true },
     ],
   },
 ];
@@ -2363,6 +3991,28 @@ export const TICKET_SELLOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `올 시즌 티켓은 안 버리고 모으는 중` },
     ],
   },
+  {
+    id: 'tk-boom-7',
+    fits: (c) => c.venue === 'home' && (c.ourGoals ?? 0) >= 1,
+    boardTag: '경기후기',
+    title: () => `표를 못 구해서 경기장 담벼락에 기대고 들었다`,
+    body: (c) => `함성으로 골을 셌는데 ${c.opp}전 ${c.score}, 내가 센 거랑 딱 맞음. 다음에는 돗자리 가져간다`,
+    comments: () => [
+      { text: `담벼락에도 자리 있냐` },
+      { text: `ㄴ 거기도 이제 줄 선다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-boom-8',
+    fits: (c) => c.venue === 'home' && (c.ourGoals ?? 0) >= 1 && isNotLoss(c),
+    boardTag: '실시간',
+    title: () => `옆자리 아저씨랑 90분 동안 무릎이 붙어 있었다`,
+    body: (c) => `관중률 ${c.attendancePct ?? 96}%면 이렇게 됨. 이름도 모르는데 골 들어갈 때 끌어안았다`,
+    comments: () => [
+      { text: `결혼식 하면 불러야 되는 사이네` },
+      { text: `ㄴ 축의금은 매점 커피로 받기로 했음`, isReply: true },
+    ],
+  },
 ];
 
 /** 19. Matchday Empty Seats / Slump / Ticket Price Backlash */
@@ -2388,7 +4038,7 @@ export const TICKET_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: (c) =>
       `${c.opp} 상대로 ${c.score}… 끝까지 있으려고 했는데 옆자리 사람들이 하나둘 일어나더라. 내려오는 계단에 사람이 벌써 많았음`,
     comments: () => [
-      { text: `왕복 네 시간 걸려 갔는데 진짜 허탈하더라…` },
+      { text: `갈 때는 금방이었는데 집에 오는 길이 두 배로 길더라…` },
       { text: `다음 홈 경기에서는 뛰는 모습이라도 보여줘라` },
     ],
   },
@@ -2397,22 +4047,52 @@ export const TICKET_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '갈드컵',
     title: (c) => `${c.club} 홈경기 표가 당일에도 남아 있네`,
     body: () =>
-      `퇴근하고 충동적으로 예매했는데 자리를 골라 앉음. 옆자리에 가방 놓고 봐도 됨`,
+      `예매 창에 빈 좌석이 너무 많아서 고르는 데 15분 걸렸음. 이렇게 고민하면서 골라본 건 처음이다`,
     comments: () => [
-      { text: `편한데 하나도 안 기쁨 ㅠㅠ` },
-      { text: `연승 한 번만 타면 다시 꽉 찰 팬들임` },
+      { text: `자리 고르는 재미는 있는데 하나도 안 기쁨 ㅠㅠ` },
+      { text: `재밌는 경기 몇 번이면 다시 꽉 찰 팬들임` },
     ],
   },
   {
     id: 'tk-slump-4',
     fits: hasMoreToPlay,
     boardTag: '실시간',
-    title: () => `"이 경기에 이 티켓값이면 안 간다" 서포터즈 게시판 난리 남`,
+    title: () => `서포터즈 게시판에 "이번 주는 쉰다" 글이 세 개째다`,
     body: (c) =>
-      `지금 ${c.rank}위에 홈 빈자리는 자꾸 늘고. 응원가 부르던 형들도 이번 주는 쉰다더라`,
+      `지금 ${c.rank}위에 홈 빈자리는 자꾸 늘고. 북 치던 형까지 쉰다는데 박자는 누가 맞추냐`,
     comments: () => [
       { text: `팬들 지갑은 공짜가 아니다` },
       { text: `다음 경기 이기면 또 다 온다. 내가 그럼` },
+    ],
+  },
+  {
+    id: 'tk-slump-5',
+    boardTag: '실시간',
+    title: () => `우리 경기장 안내 방송이 메아리로 한 번 더 들린다`,
+    body: (c) => `관중률 ${c.attendancePct ?? 68}%면 이렇게 됨. 선수 소개도 두 번씩 들어서 명단을 다 외웠다`,
+    comments: () => [
+      { text: `메아리가 우리 구역보다 응원 크게 하더라` },
+      { text: `ㄴ 걔는 한 경기도 안 빠진다. 시즌권인 듯`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-slump-6',
+    boardTag: '경기후기',
+    title: () => `파도타기가 내 옆에서 끊겼다`,
+    body: (c) => `관중률 ${c.attendancePct ?? 68}%면 받아줄 사람이 없음. 혼자 일어났다가 기지개 켜는 척하고 앉았다`,
+    comments: () => [
+      { text: `맞은편에서 봤는데 자연스러웠다` },
+      { text: `ㄴ 하품까지 했으면 완벽했음`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-slump-7',
+    boardTag: '갈드컵',
+    title: () => `우리 구역 응원단장이 확성기를 내려놨다`,
+    body: () => `앞줄 몇 명뿐이라 그냥 말로 해도 다 들린다고 하심. 응원이 아니라 반상회 같았다`,
+    comments: () => [
+      { text: `안건은 뭐였냐` },
+      { text: `ㄴ 북 누가 칠 거냐. 만장일치로 아무도 안 함`, isReply: true },
     ],
   },
 ];
@@ -2451,7 +4131,7 @@ export const COMMERCIAL_EVENT_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: (c) =>
       `욕심내더니 결국 ${c.commercialCashDeltaM ? `€${Math.abs(c.commercialCashDeltaM)}M 손해` : '손해'} 봤네 ㅋㅋㅋㅋ 시즌 끝나면 ${c.isLastSeason ? '구단 통장' : '재계약에 쓸 돈'}에서 그대로 빠진다는데 어쩔 거임`,
     comments: () => [
-      { text: `안전한 계약 갈 걸 왜 베팅했냐고 ㅠㅠ` },
+      { text: `안전한 계약 갈 걸 왜 모험을 했냐고 ㅠㅠ` },
       { text: `타팀 팬인데 팝콘 가져옴 ㅋㅋㅋㅋ` },
       { text: `ㄴ 우승 상금으로 메꾸면 되거든? …되겠지? ㅠㅠ`, isReply: true },
     ],
@@ -2556,7 +4236,7 @@ export const SQUAD_EXODUS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `그 수비진 해체한 날은 달력에서 지우고 싶다 ㅠㅠ` },
       { text: `옆 사람 숨소리만 들어도 알던 사이를 갈라놨네` },
-      { text: `ㄴ 마킹해 놓은 유니폼 벌써 몇 벌째 못 입는 거냐고`, isReply: true },
+      { text: `ㄴ 새로 온 사람들은 서로 이름부터 외워야 됨`, isReply: true },
       { text: `이러니까 정을 못 붙이지…` },
     ],
   },

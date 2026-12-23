@@ -27,6 +27,7 @@ import {
   resolveFfpPenaltyTier,
 } from '../../engine/budgetEngine';
 import { didUserWinCup, getUserCupResultLabel } from '../../engine/cupEngine';
+import { countUnreadMessages } from '../../engine/managerPhoneEngine';
 import { getLeagueById, LEAGUES } from '../../engine/dataLoader';
 import {
   buildCompactMatchHistory,
@@ -69,6 +70,7 @@ import {
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
+import { collectSeasonBridgeStory } from '../../engine/dynastyChronicleEngine';
 import { buildDynastyHallOfFameEntryFromState } from '../../store/dynastyReducerHelpers';
 import { ClubTierBadge } from '../club/ClubTierBadge';
 import { InfoHelpButton } from '../common/InfoHelpButton';
@@ -133,6 +135,8 @@ import { SeasonBridgeStoryModal } from '../dynasty/SeasonBridgeStoryModal';
 import { DynastyArchiveDetailView } from '../legacy/DynastyArchiveDetailView';
 import { GlobalTop15CelebrationModal } from '../legacy/GlobalTop15CelebrationModal';
 import { StorySummaryCard } from '../story/StorySummaryCard';
+import { ManagerPhoneSheet, type PhoneTarget } from '../phone/ManagerPhoneSheet';
+import { PhoneButton } from '../phone/PhoneButton';
 import { UclBracketTree } from '../ucl/UclBracketTree';
 import { CupBracketView } from './CupBracketView';
 import { CupChampionModal } from './CupChampionModal';
@@ -368,6 +372,9 @@ export function SeasonSummary() {
     getSeenTrophyCount(trophySeenKey),
   );
   const [bridgeStoryOpen, setBridgeStoryOpen] = useState(false);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneTarget | null>(null);
+  // stays until the screen is left once it was used, or the row would jump when the last text has been read
+  const [phoneUsed, setPhoneUsed] = useState(false);
   const season = state.season;
 
   const summarySwipeHandlers = useTabSwipeAndKeys({
@@ -1184,6 +1191,20 @@ export function SeasonSummary() {
                   </button>
                 );
               })()}
+
+              {/* v13.1.0 a text that came after the last match can still be read here */}
+              {!isStoryMode &&
+                state.dynasty &&
+                season.managerInbox &&
+                (phoneUsed || countUnreadMessages(season.clubBusiness?.events, season.managerInbox) > 0) && (
+                  <PhoneButton
+                    className="min-h-10"
+                    onOpen={() => {
+                      setPhoneUsed(true);
+                      setPhoneTarget({ tab: 'messages' });
+                    }}
+                  />
+                )}
 
               {/* Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}
               {!isStoryMode &&
@@ -3532,9 +3553,12 @@ export function SeasonSummary() {
               }
               highlightBadges={badges}
               retiringCandidate={retiringCandidate}
+              story={isStoryMode ? undefined : collectSeasonBridgeStory({ season, dynasty: state.dynasty, squad: allSquad, clubTier: state.clubTier })}
             />
           );
         })()}
+
+      {phoneTarget && <ManagerPhoneSheet target={phoneTarget} onClose={() => setPhoneTarget(null)} />}
     </div>
   );
 }

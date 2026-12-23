@@ -49,7 +49,7 @@ export function ManagerChoiceCards({
           >
             <span className="flex items-baseline justify-between gap-2">
               <span className="min-w-0 text-[13px] font-extrabold text-white break-keep">{choice.label}</span>
-              <span className={`shrink-0 text-[11px] font-bold tabular-nums whitespace-nowrap ${TIER_TEXT[tier]}`}>
+              <span className={`shrink-0 text-[11px] font-bold tabular-nums whitespace-nowrap ${TIER_TEXT[typeof choice.successChance === 'number' && choice.failEffect ? tier : 'safe']}`}>
                 {typeof choice.successChance === 'number' && choice.failEffect ? (
                   <>성공 {Math.round(choice.successChance * 100)}%</>
                 ) : (

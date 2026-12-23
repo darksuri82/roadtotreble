@@ -102,16 +102,7 @@ export function buildPhase2HandoffState(params: {
   };
 }
 
-export function savePhase2Handoff(payload: Phase2HandoffState): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(PHASE2_STORAGE_KEY, JSON.stringify(payload));
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
+/** v13.1.0: the season-end handoff is no longer written to a key of its own (nothing read it); old copies are removed */
 export function clearPhase2Handoff(): void {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {

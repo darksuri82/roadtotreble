@@ -107,6 +107,7 @@ import {
   shouldRenderLiveMatchBroadcast,
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
+import { OpponentHistoryLine } from './OpponentHistoryLine';
 import { MatchReportPanel } from './MatchReportPanel';
 import {
   SquadManagerModal,
@@ -1671,6 +1672,7 @@ export function SeasonDashboard() {
               <MatchDayTacticsRoom
                 opponent={nextOpponent}
                 opponentRoster={nextOpponentRoster}
+                opponentHistory={<OpponentHistoryLine opponent={nextOpponent} roster={nextOpponentRoster} />}
                 isHome={isNextHome}
                 neutralVenue={isNextCupFinal}
                 locked={isAutoSimBottomLocked}

@@ -21,6 +21,8 @@ export type NextFixtureKind = 'league' | 'cup' | 'ucl_league' | 'ucl_knockout';
 export interface NextFixtureContext {
   kind: NextFixtureKind;
   opponentName: string;
+  /** v13.1.0 the club behind the name (the multiplayer league builds this type without it) */
+  opponentId?: string;
   /** league table place, null when the opponent is not in the user's table */
   opponentRank: number | null;
   isHome: boolean;

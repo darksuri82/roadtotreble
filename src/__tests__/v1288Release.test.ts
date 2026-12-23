@@ -39,10 +39,12 @@ describe('v12.88.0 release', () => {
       expect(note).toContain(w);
     }
 
-    const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.88.0"'), whatsNewSrc.indexOf("activeTab === 'v12870'"));
-    expect(sheet.length).toBeGreaterThan(500);
-    expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(sheet).toContain('끝까지 달려');
+    if (isInReleaseWindow('v12.88.0')) {
+      const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.88.0"'), whatsNewSrc.indexOf("activeTab === 'v12870'"));
+      expect(sheet.length).toBeGreaterThan(500);
+      expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
+      expect(sheet).toContain('끝까지 달려');
+    }
 
     expect(systemGuideSrc).toContain('끝까지 달립니다');
     expect(systemGuideSrc).toContain('실제로 뛴 선발과 교체 선수만');

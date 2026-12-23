@@ -268,6 +268,11 @@ const STYLES: Readonly<Record<PhoneChannelId, ChannelStyle>> = {
   },
 };
 
+/** Which of the three reporters asks for a paper ('프리미어 데일리'): the picture of the interview shows the same head. */
+export function getPressCastIndex(paper: string): number {
+  return hashSeed(`press:${paper.replace(/ 기자$/, '')} 기자`) % STYLES.press.casts.length;
+}
+
 /** The darkest tone takes one step of light, or closed eyes and mouth lines sink into it at 32px. */
 function portraitSkin(tone: PlayerSkinTone): SkinPalette {
   const skin = PLAYER_SKIN_PALETTES[tone];
@@ -299,7 +304,7 @@ function resolveLook(input: PhonePortraitInput): Look {
   const style = STYLES[channel];
   const accent = normalizeHex(input.accentColor, style.accent);
   const trim = luminance(accent) > 165 ? '#273349' : '#f1f5f9';
-  const coach = channel === 'staff' ? input.coach : undefined;
+  const coach = channel === 'staff' || channel === 'rival_manager' ? input.coach : undefined;
   if (coach) return { channel, ...coachLook(coach), accent, trim, style };
   const cast = style.casts[hashSeed(input.seed) % style.casts.length];
   return {
@@ -1148,7 +1153,7 @@ const CACHE = new Map<string, PhonePortraitArt>();
 export function getPhonePortraitArt(input: PhonePortraitInput): PhonePortraitArt {
   const mood = resolvePhonePortraitMood(input.mood);
   const channel = resolvePhonePortraitChannel(input.channel);
-  if (channel === 'player' || channel === 'captain') {
+  if (channel === 'player' || channel === 'captain' || (channel === 'former_player' && input.player)) {
     const accent = normalizeHex(input.accentColor, STYLES[channel].accent);
     const player = input.player ?? {
       id: input.seed,

@@ -41,6 +41,7 @@ import {
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { appendBusinessEvent } from '../engine/clubBusinessEngine';
 import { isClubTier } from '../engine/clubTierEngine';
+import { collectSeasonChronicleFacts } from '../engine/dynastyChronicleEngine';
 import { carryManagerEventsToNewSeason } from '../engine/conditionEngine';
 import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
 import {
@@ -329,6 +330,12 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
   });
   const trophyItems = collectSeasonTrophyItems(state);
   const epilogueFacts = collectSeasonEpilogueFacts(season, USER_CLUB_ID);
+  const chronicleFacts = collectSeasonChronicleFacts({
+    season,
+    dynasty: state.dynasty,
+    squad: [...state.starters, ...state.bench],
+    clubTier: state.clubTier,
+  });
 
   const allMatches = [
     ...(season.userMatchHistory ?? []),
@@ -405,6 +412,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     benchSnapshot,
     trophyItems,
     ...(epilogueFacts ? { epilogueFacts } : {}),
+    ...(chronicleFacts ? { chronicleFacts } : {}),
     ...(allCompRecord ? { allCompRecord } : {}),
   };
 }
@@ -2423,6 +2431,14 @@ export function handleOffseasonAttemptSummerTrade(
   };
 }
 
+/** v13.1.0: the player who makes room for a Bosman or buyout signing moves to another club instead of leaving the game */
+function placeReleasedForSigning(state: GameState, season: SeasonState, released: Player | null): SeasonState {
+  return released ? registerUserReleasedPlayer(state, season, released) : season;
+}
+function offseasonFaPool(season: SeasonState): Pick<DynastyCareerState, 'freeAgentPool' | 'releasedToFaIds'> {
+  return { freeAgentPool: season.freeAgentPool ?? [], releasedToFaIds: season.releasedToFaIds ?? [] };
+}
+
 /**
  * v11.2.0: Signs a Summer Bosman Free Agent (€0 transfer fee, signing bonus only).
  * - If archetype === 'bosman_marquee', GUARANTEES a 2~3 Big-Club signing-bonus bidding war (pendingHijack)!
@@ -2522,6 +2538,7 @@ export function handleOffseasonSignBosman(
   // Execute clean Bosman FA signing
   let nextStarters = [...state.starters];
   let nextBench = [...state.bench];
+  let released: Player | null = null;
   let nextFormer = { ...state.dynasty.formerUserPlayers };
   const signedPlayer: Player = {
     ...target.player,
@@ -2539,6 +2556,7 @@ export function handleOffseasonSignBosman(
   } else if (releasePlayerId) {
     const removed = removePlayerFromSquadById(nextStarters, nextBench, releasePlayerId);
     if (removed.removed) {
+      released = removed.removed;
       nextFormer = {
         ...nextFormer,
         [removed.removed.id]: buildFormerUserPlayerRecord({
@@ -2558,20 +2576,26 @@ export function handleOffseasonSignBosman(
   const nextBosman = bosmanList.map((b) =>
     b.id === bosmanTargetId ? { ...b, status: 'signed' as const } : b,
   );
-
-  return {
-    ...state,
-    starters: nextStarters,
-    bench: nextBench,
-    season: recordAcquiredInCurrentWindow(
+  const nextSeason = placeReleasedForSigning(
+    state,
+    recordAcquiredInCurrentWindow(
       {
         ...state.season,
         budgetState: deductTransferCash(state.season.budgetState, target.signingBonusM),
       },
       target.player.id,
     ),
+    released,
+  );
+
+  return {
+    ...state,
+    starters: nextStarters,
+    bench: nextBench,
+    season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      ...(released ? offseasonFaPool(nextSeason) : {}),
       formerUserPlayers: nextFormer,
       offseason: {
         ...off,
@@ -2684,6 +2708,7 @@ export function handleOffseasonTriggerBuyout(
   // Direct buyout success!
   let nextStarters = [...state.starters];
   let nextBench = [...state.bench];
+  let released: Player | null = null;
   let nextFormer = { ...state.dynasty.formerUserPlayers };
   const signedPlayer: Player = {
     ...target.player,
@@ -2701,6 +2726,7 @@ export function handleOffseasonTriggerBuyout(
   } else if (releasePlayerId) {
     const removed = removePlayerFromSquadById(nextStarters, nextBench, releasePlayerId);
     if (removed.removed) {
+      released = removed.removed;
       nextFormer = {
         ...nextFormer,
         [removed.removed.id]: buildFormerUserPlayerRecord({
@@ -2720,16 +2746,20 @@ export function handleOffseasonTriggerBuyout(
   const ownedIds = new Set(
     [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  const nextSeason = recordAcquiredInCurrentWindow(
-    removePlayerFromSellingAiClub({
-      season: {
-        ...state.season,
-        budgetState: deductTransferCash(state.season.budgetState, target.buyoutFeeM),
-      },
-      playerId: target.player.id,
-      excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-    }),
-    target.player.id,
+  const nextSeason = placeReleasedForSigning(
+    state,
+    recordAcquiredInCurrentWindow(
+      removePlayerFromSellingAiClub({
+        season: {
+          ...state.season,
+          budgetState: deductTransferCash(state.season.budgetState, target.buyoutFeeM),
+        },
+        playerId: target.player.id,
+        excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+      }),
+      target.player.id,
+    ),
+    released,
   );
 
   const nextBuyouts = buyoutList.map((b) =>
@@ -2743,6 +2773,7 @@ export function handleOffseasonTriggerBuyout(
     season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      ...(released ? offseasonFaPool(nextSeason) : {}),
       formerUserPlayers: nextFormer,
       offseason: {
         ...off,
@@ -2831,6 +2862,9 @@ export function handleOffseasonResolveHijack(
 
     let nextStarters = [...state.starters];
     let nextBench = [...state.bench];
+    let released: Player | null = null;
+    /** the player of ours who goes the other way in a swap */
+    let traded: Player | null = null;
     let nextFormer = { ...state.dynasty.formerUserPlayers };
     const signedPlayer: Player = {
       ...hijack.targetPlayer,
@@ -2852,6 +2886,7 @@ export function handleOffseasonResolveHijack(
     } else if (hijack.releaseUserPlayerId) {
       const removed = removePlayerFromSquadById(nextStarters, nextBench, hijack.releaseUserPlayerId);
       if (removed.removed) {
+        released = removed.removed;
         nextFormer = {
           ...nextFormer,
           [removed.removed.id]: buildFormerUserPlayerRecord({
@@ -2868,6 +2903,7 @@ export function handleOffseasonResolveHijack(
       nextBench = ins.bench;
     } else if (hijack.userSentPlayerIds.length > 0) {
       const outId = hijack.userSentPlayerIds[0];
+      traded = [...nextStarters, ...nextBench].find((p) => p?.id === outId) ?? null;
       const sIdx = nextStarters.findIndex((p) => p?.id === outId);
       if (sIdx !== -1) nextStarters[sIdx] = signedPlayer;
       else {
@@ -2883,16 +2919,47 @@ export function handleOffseasonResolveHijack(
       ...state.season,
       budgetState: deductTransferCash(state.season.budgetState, totalCost),
     };
-    const nextSeason = recordAcquiredInCurrentWindow(
-      hijack.isBosmanAuction
-        ? baseSeasonWithBudget
-        : removePlayerFromSellingAiClub({
-            season: baseSeasonWithBudget,
-            playerId: hijack.targetPlayer.id,
-            excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-          }),
-      hijack.targetPlayer.id,
+    const signedSeason = placeReleasedForSigning(
+      state,
+      recordAcquiredInCurrentWindow(
+        hijack.isBosmanAuction
+          ? baseSeasonWithBudget
+          : removePlayerFromSellingAiClub({
+              season: baseSeasonWithBudget,
+              playerId: hijack.targetPlayer.id,
+              excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+            }),
+        hijack.targetPlayer.id,
+      ),
+      released,
     );
+    let nextSeason = signedSeason;
+    if (traded) {
+      const buyerLeagueId = hijack.sellingLeagueId === 'LEGEND' ? state.season.leagueId : hijack.sellingLeagueId;
+      const buyer = (
+        buyerLeagueId === state.season.leagueId
+          ? state.season.clubs
+          : (state.season.otherLeagues?.[buyerLeagueId]?.clubs ?? [])
+      ).find((c) => c.name === hijack.sellingClubName);
+      // v13.1.0: he joins the club that sold to us; before, he was in nobody's squad afterwards
+      nextSeason = buyer
+        ? addPlayerToAiClubRoster({ season: signedSeason, targetClub: buyer, targetLeagueId: buyerLeagueId, player: traded })
+        : registerUserReleasedPlayer(state, signedSeason, traded);
+      nextFormer = {
+        ...nextFormer,
+        [traded.id]: buildFormerUserPlayerRecord({
+          player: traded,
+          departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+          departureType: 'trade',
+          cumulativeStats: state.dynasty.cumulativeUserClubStats,
+          wonTrophyWithUser: Boolean(
+            state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1]?.trophies.length,
+          ),
+          youthGraduateIds: state.dynasty.youthGraduateIds,
+          ...(buyer ? { initialDestinationClubName: buyer.name } : {}),
+        }),
+      };
+    }
 
     const nextBosman = (off.bosmanPool ?? []).map((b) =>
       (hijack.bosmanTargetId && b.id === hijack.bosmanTargetId) ||
@@ -2918,6 +2985,7 @@ export function handleOffseasonResolveHijack(
       season: nextSeason,
       dynasty: {
         ...state.dynasty,
+        ...(released ? offseasonFaPool(nextSeason) : {}),
         formerUserPlayers: nextFormer,
         offseason: {
           ...off,
@@ -3693,6 +3761,8 @@ export function handleStartNextDynastySeason(
     newsFeed: {
       ...createInitialNewsFeedState(),
       usedTemplateIds: [...(state.dynasty.usedNewsTemplateIds ?? [])],
+      // v13.1.0: the fixed lines read last season stay at the back of the queue
+      ...(prevSeason.newsFeed?.recentLineKeys ? { recentLineKeys: prevSeason.newsFeed.recentLineKeys } : {}),
     },
     // v11.5.0: everything seeded here happened in the just-finished offseason → stamp it explicitly
     worldTransferLogs: [...(state.dynasty.recentWorldTransfers ?? [])]
@@ -3722,6 +3792,7 @@ export function handleStartNextDynastySeason(
     commercialEventsTriggeredCount: 0,
     matchesSinceLastCommercialEvent: 0,
     pendingCommercialNews: [],
+    pendingPhoneNews: [],
     seasonOriginalSquadIds: all16.map((p) => p.id),
     seasonTurnoverCount: 0,
     // Carry forward any severe offseason dumping of Season-1 original/core stars (e.g. FA release / big-club sale)

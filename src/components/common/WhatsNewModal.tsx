@@ -14,7 +14,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.88.0 ~ v13.0.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.89.0 ~ v13.1.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -49,18 +49,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1300' | 'v12910' | 'v12900' | 'v12890' | 'v12880';
+type WhatsNewTabId = 'v1310' | 'v1300' | 'v12910' | 'v12900' | 'v12890';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
   { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
   { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
   { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
   { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
-  { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -150,7 +150,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1300');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1310');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -266,10 +266,93 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1310' && (
+            <UpdateSheet
+              version="v13.1.0"
+              isLatest
+              headline="라이벌이 생기고, 옛 제자가 돌아옵니다"
+              dek="맞붙은 기록으로 라이벌이 정해집니다. 뉴스와 커뮤니티를 새로 썼고, 커리어의 끝에는 왕조 기행록이 열립니다."
+              sections={[
+                {
+                  title: '라이벌과 옛 제자',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {[
+                          ['신경전', '한 번 크게 부딪친 상대', 'text-slate-200'],
+                          ['라이벌', '만날 때마다 일이 생기는 상대', 'text-amber-300'],
+                          ['숙적', '몇 번이고 맞붙은 앙숙', 'text-rose-300'],
+                        ].map(([label, note, tone]) => (
+                          <div key={label} className="rounded-md bg-raised px-1.5 py-2">
+                            <div className={`text-[12px] font-extrabold ${tone}`}>{label}</div>
+                            <div className="mt-0.5 text-[10px] leading-snug text-slate-400">{note}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 정해진 라이벌은 없습니다. 극장골, 역전, 컵 탈락, 순위 싸움이 쌓이면 <strong className="text-emerald-300">커리어마다 다른 라이벌</strong>이 생깁니다.
+                      </p>
+                      <p>
+                        • 떠나보낸 선수가 상대 팀에서 골을 넣으면 기사와 댓글이 그 이야기를 합니다. 전술 화면에서 상대 전적을 미리 봅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '새로 쓴 뉴스와 커뮤니티',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {[
+                          ['기사', '967'],
+                          ['커뮤니티 글', '524'],
+                          ['댓글', '2,448'],
+                        ].map(([label, count]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-1.5">
+                            <div className="font-mono text-[12px] font-extrabold text-white tabular-nums">{count}</div>
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 시간, 득점자, 순위, 승점 차는 그 경기의 기록 그대로입니다.</p>
+                      <p>• 세 시즌 동안 같은 댓글이 다시 나오는 비율이 52% → 4%로 줄었습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '핸드폰에 온 새 사람들',
+                  body: (
+                    <>
+                      <p>• <strong className="text-emerald-300">상대 감독, 옛 제자, 기자</strong>가 연락합니다. 답한 말은 바로 기사가 됩니다.</p>
+                      <p>• 상대 감독에게 큰소리를 쳤다면 이겨야 합니다. 이기면 팀 사기가 오르고 지면 떨어집니다.</p>
+                      <p>• 한 시즌에 여섯 번까지이고, 답하지 않아도 불이익은 없습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '왕조 기행록',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 3이 끝나면 숙적, 최고의 경기, 알짜 영입 같은 <strong className="text-emerald-300">커리어의 장면 6~10장</strong>을 도트 삽화와 기록으로 봅니다.
+                      </p>
+                      <p>• 왕조 명예의 전당의 [기행록]에 있습니다. 예전에 끝낸 왕조에서도 기록이 남은 장면은 볼 수 있습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 문제',
+                  body: (
+                    <p>• 자유계약이나 바이아웃 영입 때 내보낸 선수가 게임에서 없어지던 문제를 고쳤습니다. 다른 구단이나 FA 시장에서 다시 만납니다.</p>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1300' && (
             <UpdateSheet
               version="v13.0.0"
-              isLatest
               headline="2D 경기의 움직임이 새로워졌습니다"
               dek="발이 잔디를 딛는 만큼만 몸이 나아갑니다. 새 동작 115종과 또렷한 도트, 새 화면 효과와 경기 소리가 들어왔습니다."
               sections={[
@@ -597,71 +680,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 방출 · 매각 · 계약 만료로 떠난 선수가 자유 계약 시장에 다시 나오던 문제를 고쳤습니다. 다음 시즌이 끝날 때까지 나오지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12880' && (
-            <UpdateSheet
-              version="v12.88.0"
-              headline="모든 모드의 화면을 다시 정리했습니다"
-              dek="휴대폰 폭에서 잘리던 이름 · 탭 · 칩을 바로잡고, 경기 기록과 평점이 실제로 뛴 선수만큼 남습니다. 측면 수비의 오버래핑도 끝까지 달립니다."
-              sections={[
-                {
-                  title: '화면',
-                  body: (
-                    <>
-                      <p>
-                        • 싱글 · 챔피언스리그 · 스토리 · 드림 매치 · 멀티플레이의 모든 화면을 휴대폰 폭과 PC 폭에서 다시 확인했습니다. 잘리던 구단 · 선수 이름은 <strong className="text-emerald-300">줄을 바꿔 다 보이고</strong>, 좁은 화면의 탭 · 칩은 짧은 이름으로 바뀝니다.
-                      </p>
-                      <p>
-                        • 입문 튜토리얼은 긴 설명 대신 도식으로, 가이드북은 짧은 카드로 정리했습니다. 「감독 감독」처럼 겹치던 직함과 조사를 바로잡았습니다.
-                      </p>
-                      <p>
-                        • 리그 · 챔피언스리그가 시작되기 전에는 순위 대신 「개막 전」이 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 기록 · 평점',
-                  body: (
-                    <>
-                      <p>
-                        • 상대 팀 평점은 <strong className="text-emerald-300">실제로 뛴 선발과 교체 선수</strong>만 받습니다. 전에는 벤치 선수까지 90분 뛴 것으로 남았습니다.
-                      </p>
-                      <p>
-                        • 하프타임 교체가 두 번 기록되던 문제, 선방이 상대 팀 기록으로 남던 문제, 추가 시간 중에 「전반 종료」가 먼저 뜨던 문제를 고쳤습니다.
-                      </p>
-                      <p>
-                        • 하프타임 조언이 지금 쓰는 전술을 다시 권하던 문제를 고쳤습니다. 연장 전 브리핑은 한 줄 요약과 승부차기 키커 후보를 보여 줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2D 경기장',
-                  body: (
-                    <>
-                      <p>
-                        • 측면 수비가 오버래핑을 시작하면 공과 나란해지거나 윙어가 안쪽으로 파고들어도 <strong className="text-sky-300">끝까지 달려</strong> 패스를 받을 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '시즌 · 멀티플레이',
-                  body: (
-                    <>
-                      <p>
-                        • 내가 방출한 선수가 다른 구단과 계약합니다. 득점자 목록이 선수별로 묶이고, 베스트 11 · 우승 확률 표시를 바로잡았습니다.
-                      </p>
-                      <p>
-                        • 멀티플레이에서 상대 감독의 팀 능력치가 미리 보이지 않고, 챔피언스리그 토너먼트 결과가 중계 전에 먼저 나오지 않습니다.
                       </p>
                     </>
                   ),

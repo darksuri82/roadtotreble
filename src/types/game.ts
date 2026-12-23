@@ -917,6 +917,8 @@ export interface SeasonState {
   matchesSinceLastCommercialEvent?: number;
   /** v11.4.0: Pending commercial outcome cues consumed by newsEngine */
   pendingCommercialNews?: import('./dynasty').CommercialNewsCue[];
+  /** v13.1.0: answers given on the phone, printed with the next round (newest 3) */
+  pendingPhoneNews?: import('./managerPhone').PhoneNewsCue[];
   /** v11.4.0: Opening 16-player IDs for this season (tracks heavy mid-season churn) */
   seasonOriginalSquadIds?: string[];
   /** v11.4.0: Total outgoing transfers/sales/releases in this season */

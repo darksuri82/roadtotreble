@@ -8,9 +8,12 @@ import { ClubTierBadge } from '../club/ClubTierBadge';
 import { PixelSenderPortrait } from '../common/PixelSenderPortrait';
 
 /** The chair's line: where the club stands against the target, in one breath. */
-function boardLine(rank: number, target: number, started: boolean): { text: string; mood: PhoneMood } {
+function boardLine(rank: number, target: number, started: boolean, over: boolean): { text: string; mood: PhoneMood } {
   if (!started) return { text: `이번 시즌 목표는 ${target}위입니다. 믿고 맡기겠습니다.`, mood: 'neutral' };
   const gap = target - rank;
+  // nothing is left to keep or to watch once the league has been played
+  if (over && gap >= 0) return { text: '리그를 목표 순위 안에서 마쳤습니다. 수고하셨습니다.', mood: 'pleased' };
+  if (over && gap >= -3) return { text: '리그는 목표에 조금 모자란 채 끝났습니다. 수고하셨습니다.', mood: 'troubled' };
   if (gap >= 3) return { text: '기대보다 훨씬 위에 있군요. 이사들 표정이 밝습니다.', mood: 'pleased' };
   if (gap >= 0) return { text: '목표 순위 안에 있습니다. 끝까지 지켜 주세요.', mood: 'hopeful' };
   if (gap >= -3) return { text: '목표까지 조금 모자랍니다. 남은 경기를 지켜보겠습니다.', mood: 'troubled' };
@@ -42,7 +45,7 @@ export function PhoneClubTab() {
     tier && biz
       ? computeBoardReview({ tier, leagueId: season.leagueId, finalRank: Math.max(1, rank), reputation: biz.reputation })
       : null;
-  const line = review ? boardLine(rank, review.targetRank, started) : null;
+  const line = review ? boardLine(rank, review.targetRank, started, season.currentRound >= season.totalRounds) : null;
 
   return (
     <div className="space-y-4">

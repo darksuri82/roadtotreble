@@ -9,7 +9,7 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { newsTimeOrder } from '../../engine/newsEngine';
 import { collectPlayerArtSources } from '../../engine/playerArtIdentity';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -97,6 +97,20 @@ function cleanFanText<T extends string | undefined>(text: T): T {
   let out: string = text;
   for (const [re, to] of LEGACY_FAN_SITE_NAMES) out = out.replace(re, to);
   return keepScoreTogether(out) as T;
+}
+
+/** '사실 · 사실': a line that is too short breaks between two facts first */
+function FactLine({ text }: { text: string }) {
+  return (
+    <span className="min-w-0">
+      {keepScoreTogether(text).split(' · ').map((fact, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="inline-block">{i > 0 ? `· ${fact}` : fact}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 function cleanComments<T extends { author: string; text: string }>(
@@ -586,8 +600,8 @@ export function NewsFeedPanel({
                       >
                         {CATEGORY_BADGE[headlineItem.category].label}
                       </span>
-                      <span className="min-w-0 truncate font-bold text-slate-400">
-                        {headlineItem.sourceLabel}
+                      <span className="min-w-0 break-keep font-bold text-slate-400">
+                        <FactLine text={headlineItem.sourceLabel} />
                       </span>
                     </div>
 
@@ -600,7 +614,7 @@ export function NewsFeedPanel({
 
                     {headlineItem.spoilerTag && (
                       <div>
-                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-300">{headlineItem.spoilerTag}</span>
+                        <span className="hud-chip max-w-full whitespace-normal break-keep border-emerald-500/40 bg-emerald-500/12 text-emerald-300"><FactLine text={headlineItem.spoilerTag} /></span>
                       </div>
                     )}
 
@@ -670,8 +684,8 @@ export function NewsFeedPanel({
                               >
                                 {meta.label}
                               </span>
-                              <span className="min-w-0 truncate font-bold text-slate-400">
-                                {item.sourceLabel}
+                              <span className="min-w-0 break-keep font-bold text-slate-400">
+                                <FactLine text={item.sourceLabel} />
                               </span>
                             </div>
                             <span className="tabular-nums text-slate-500 whitespace-nowrap">
@@ -688,7 +702,7 @@ export function NewsFeedPanel({
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                             {item.spoilerTag ? (
-                              <span className="hud-chip border-emerald-500/35 bg-emerald-500/10 text-emerald-300">{item.spoilerTag}</span>
+                              <span className="hud-chip max-w-full whitespace-normal break-keep border-emerald-500/35 bg-emerald-500/10 text-emerald-300"><FactLine text={item.spoilerTag} /></span>
                             ) : (
                               <span />
                             )}

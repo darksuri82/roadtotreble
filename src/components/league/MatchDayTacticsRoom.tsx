@@ -99,6 +99,8 @@ interface MatchDayTacticsRoomProps {
   /** The match-day squad: the first eleven start the match (`resolveOpponentMatchdayRoster` in solo). */
   opponentRoster: Player[];
   opponentSubtitle?: string;
+  /** v13.1.0 solo only: rivalry and old pupils, under the opponent's name */
+  opponentHistory?: React.ReactNode;
   opponentManagerOverride?: {
     name: string;
     ovr: number;
@@ -225,6 +227,7 @@ function MatchDayTacticsRoomView({
   opponent,
   opponentRoster,
   opponentSubtitle,
+  opponentHistory,
   opponentManagerOverride,
   isHome,
   neutralVenue = false,
@@ -1022,6 +1025,8 @@ function MatchDayTacticsRoomView({
             />
           </div>
         </div>
+
+        {opponentHistory}
 
         {/* Dual Stat Comparison Bar (OUR vs OPP) */}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">

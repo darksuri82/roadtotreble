@@ -9,6 +9,7 @@ import {
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES, getBoardTarget } from '../../engine/clubTierEngine';
 import { LEAGUES } from '../../engine/dataLoader';
 import { INBOX_ANSWER_WINDOW } from '../../engine/managerPhoneEngine';
+import { PLEDGE_STAKES, STORY_SEASON_CAP } from '../../engine/narrativePhoneEngine';
 import type { ClubTierProfile } from '../../engine/clubTierEngine';
 import { GuideRule, GuideRules } from './GuideRules';
 
@@ -95,9 +96,13 @@ export function GuideClubTierSection() {
         </p>
         <GuideRules>
           <GuideRule name="메시지">
-            홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 지난 경기나 다음
+            홍보팀, 주장, 선수, 코치진, 사업팀, 기자, 상대 감독이 묻고 이사회, 스폰서, 에이전트, 옛 제자가 소식을 전합니다. 지난 경기나 다음
             경기를 두고 한 질문은 다음 경기 전까지, 나머지는 {INBOX_ANSWER_WINDOW}경기 안에 답하면 됩니다. 답하지 않아도
             불이익은 없습니다.
+          </GuideRule>
+          <GuideRule name="상대 감독, 옛 제자, 기자">
+            셋을 합쳐 한 시즌에 {STORY_SEASON_CAP}번까지 연락합니다. 답한 말은 바로 기사로 나옵니다. 상대 감독에게 큰소리를 쳤다면 그
+            경기에서 이겼을 때 팀 사기 +{PLEDGE_STAKES.win}, 졌을 때 {PLEDGE_STAKES.loss}입니다.
           </GuideRule>
           <GuideRule name="구단 업무">
             스폰서, 친선, 유스, 수지를 봅니다. 구단 체급을 고르고 시작한 커리어에만 있습니다.

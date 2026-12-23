@@ -12,6 +12,7 @@ import type { ManagerExpressionId, ManagerPoseId } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
+import { resolveMeetingKits, type ClubKitColors, type MatchKit } from '../../engine/playerArtIdentity';
 import { PixelEventScene } from './pixelEventScenes/PixelEventScene';
 import { SCENE_ARTS } from './pixelEventScenes/sceneArts';
 import { SceneStaging, StudioDoorPlates } from './pixelEventScenes/SceneStaging';
@@ -145,6 +146,10 @@ interface PixelEventSceneBannerProps {
   mood?: SceneMood;
   /** result of the match the scene follows: it decides the manager's face */
   matchOutcome?: 'W' | 'D' | 'L';
+  /** v13.1.0 the manager of the other bench, face to face with ours */
+  rival?: ManagerAvatarConfig;
+  /** `away`: the match is on their ground, so they keep their own shirt and we change when it clashes */
+  rivalColors?: ClubKitColors & { readonly away?: true };
   /** the picture alone, without the place and player strips (attached to a phone message) */
   bare?: boolean;
 }
@@ -1652,6 +1657,8 @@ export function PixelEventSceneBanner({
   compact = false,
   mood,
   matchOutcome,
+  rival,
+  rivalColors,
   bare = false,
 }: PixelEventSceneBannerProps) {
   const meta = SCENE_META[sceneId] ?? SCENE_META.press_official;
@@ -1677,6 +1684,21 @@ export function PixelEventSceneBanner({
   // one manager size for every scene, so he does not grow between two events
   const spriteFit = compact ? 'h-auto w-[52px] sm:w-[68px]' : 'h-auto w-16 sm:w-[90px]';
   const look = getManagerSceneLook(sceneId, matchOutcome);
+  const x = MANAGER_X[sceneId] ?? 180;
+  const ours = { avatar, primary: rawPrimary, secondary: rawSecondary, expression: look.expression, pose: look.pose };
+  // the players wear what they will wear in that match, the two managers their club's colours
+  const theirGround = rivalColors?.away === true;
+  const kits = rivalColors && resolveMeetingKits({ primary: rawPrimary, secondary: rawSecondary }, rivalColors, theirGround);
+  const worn = (kit: MatchKit) => ({ ...kit, secondary: guardClubKitContrast(kit.primary, kit.secondary).trim });
+  const meeting = kits && { ours: worn(kits.ours), theirs: worn(kits.theirs), ground: theirGround ? ('theirs' as const) : ('ours' as const) };
+  // two managers share the middle: each steps aside by half a man
+  const bench =
+    rival && rivalColors
+      ? [
+          { ...ours, x: x - 34 },
+          { x: x + 34, avatar: rival, primary: rivalColors.primary, secondary: rivalColors.secondary, expression: 'smug_wink' as const, pose: 'default' as const },
+        ]
+      : [{ ...ours, x }];
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
   // the player named under the picture is the one drawn in it, as he looks in a match
   const subject =
@@ -1743,7 +1765,7 @@ export function PixelEventSceneBanner({
       >
         <div className="absolute inset-0">
           {repainted ? (
-            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} eventId={eventId} />
+            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} eventId={eventId} meeting={meeting} />
           ) : (
             <SceneBackgroundSvg {...sceneProps} />
           )}
@@ -1751,29 +1773,32 @@ export function PixelEventSceneBanner({
         </div>
 
         {/* Custom User Manager Pixel Avatar: in the middle, or beside what the scene has to show there */}
-        <div
-          className={`absolute -translate-x-1/2 z-10 flex flex-col items-center ${
-            isDeskScene ? (compact ? 'bottom-1 sm:bottom-1.5' : 'bottom-3.5 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
-          }`}
-          style={{ left: `${((MANAGER_X[sceneId] ?? 180) / 360) * 100}%` }}
-        >
-          {!isDeskScene && (
-            <svg viewBox="0 0 28 4" shapeRendering="crispEdges" className="absolute -bottom-0.5 left-1/2 w-3/5 -translate-x-1/2" aria-hidden="true">
-              <path d="M4 0h20v1h3v2h-3v1h-20v-1h-3v-2h3z" fill="#05080f" opacity="0.55" />
-            </svg>
-          )}
-          <div className="relative">
-            <PixelManagerAvatar
-              avatar={avatar}
-              clubPrimaryColor={rawPrimary}
-              clubSecondaryColor={rawSecondary}
-              size={compact ? 56 : 80}
-              className={spriteFit}
-              expression={look.expression}
-              pose={look.pose}
-            />
+        {bench.map((man) => (
+          <div
+            key={man.x}
+            className={`absolute -translate-x-1/2 z-10 flex flex-col items-center ${
+              isDeskScene ? (compact ? 'bottom-1 sm:bottom-1.5' : 'bottom-3.5 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
+            }`}
+            style={{ left: `${(man.x / 360) * 100}%` }}
+          >
+            {!isDeskScene && (
+              <svg viewBox="0 0 28 4" shapeRendering="crispEdges" className="absolute -bottom-0.5 left-1/2 w-3/5 -translate-x-1/2" aria-hidden="true">
+                <path d="M4 0h20v1h3v2h-3v1h-20v-1h-3v-2h3z" fill="#05080f" opacity="0.55" />
+              </svg>
+            )}
+            <div className="relative">
+              <PixelManagerAvatar
+                avatar={man.avatar}
+                clubPrimaryColor={man.primary}
+                clubSecondaryColor={man.secondary}
+                size={compact ? 56 : 80}
+                className={spriteFit}
+                expression={man.expression}
+                pose={man.pose}
+              />
+            </div>
           </div>
-        </div>
+        ))}
 
         {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
         <div className="pointer-events-none absolute inset-0 z-[15]">

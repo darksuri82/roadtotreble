@@ -177,7 +177,8 @@ describe('v12.66 community posts match the result', () => {
     for (const rout of ['bw-1', 'bw-2', 'bw-5']) expect(fitsNarrow).not.toContain(rout);
     expect(fitsNarrow.length).toBeGreaterThanOrEqual(4);
     expect(TICKET_SELLOUT_TEMPLATES.find((t) => t.id === 'tk-boom-4')!.fits!(matchCtx('W', 'away', 2))).toBe(false);
-    expect(newsEngineSrc).toContain("pickUnusedTemplate(matchPool, recentPostTemplateIds, `${genKey}-cmatch`, baseCtx)");
+    // the post about our match is picked by the one helper that asks `fits`
+    expect(newsEngineSrc).toMatch(/pushTemplatePost\(\{\s*pool: matchPool,\s*ctx: baseCtx,/);
   });
 
   it('the tactics column waits three rounds unless the warning level rises, and varies its lines', () => {

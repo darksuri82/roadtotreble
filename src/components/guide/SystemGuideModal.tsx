@@ -1426,6 +1426,10 @@ export function SystemGuideContent({
               <GuideRule name="시즌 3을 마치면">
                 왕조 에필로그와 왕조 명예의 전당이 열립니다. 3년 누적 기록, 부문별 1위, 세 시즌을 모두 뛴 선수, 베스트 11을 봅니다.
               </GuideRule>
+              <GuideRule name="기행록">
+                왕조 명예의 전당의 [기행록]에 커리어의 장면이 최대 10장 모입니다. 숙적, 최고의 경기, 알짜 영입, 옛 제자처럼 기록이 남은
+                장면만 나옵니다.
+              </GuideRule>
             </GuideRules>
 
             <GuideFold title="돈 계산 자세히">
@@ -1482,6 +1486,10 @@ export function SystemGuideContent({
               <GuideRule name="매치데이 터널">
                 2D 경기 전에 대기실과 터널을 걸어 나갑니다. [항상], [빅매치만], [건너뛰기]에서 고릅니다.
               </GuideRule>
+              <GuideRule name="라이벌">
+                정해진 라이벌은 없습니다. 극장골, 역전, 대승과 대패, 퇴장, 컵 탈락, 순위가 걸린 맞대결, 이적 갈등이 쌓이면 신경전,
+                라이벌, 숙적 순서로 깊어집니다. 전술 화면에 상대 전적과 그 팀에서 뛰는 옛 제자가 나옵니다. 경기력에는 영향이 없습니다.
+              </GuideRule>
               <GuideRule name="감독 문자와 팝업">
                 질문은 대부분 핸드폰 문자로 옵니다. 팝업은 연패, 역전승, 큰 경기 전날처럼 일이 있을 때만 뜹니다.
               </GuideRule>
@@ -1504,7 +1512,8 @@ export function SystemGuideContent({
                 골이나 도움이 같으면 공동 수상입니다. 골든 글러브도 무실점 경기가 같으면 함께 받습니다.
               </GuideRule>
               <GuideRule name="뉴스">
-                경기 결과, 이적 소문, 관중 분위기를 다룹니다. 다른 구단끼리의 이적도 실제 명단에 남습니다.
+                경기 결과, 이적 소문, 관중 분위기를 다룹니다. 다른 구단끼리의 이적도 실제 명단에 남습니다. 기사와 댓글에 나오는 시간,
+                득점자, 순위, 상대 전적은 실제 기록입니다.
               </GuideRule>
               <GuideRule name="🏆 트로피함">우승컵과 개인상을 시즌별로 모아 봅니다.</GuideRule>
             </GuideRules>

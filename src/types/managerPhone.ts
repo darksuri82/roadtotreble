@@ -1,9 +1,10 @@
 import type { MatchCompetition } from './managerMoment';
+import type { RivalStance } from './rivalry';
+import type { StoryQuote } from './storyContext';
 
 /**
  * v12.91 the manager's phone.
- * Channels the game writes to today come first; the last three only reserve their place
- * (nothing sends to them yet, and an unknown channel from a newer save falls back to 'staff').
+ * The last three write since v13.1.0 (an unknown channel from a newer save falls back to 'staff').
  */
 export type PhoneChannelId =
   | 'board'
@@ -68,6 +69,43 @@ export interface ManagerInboxItem {
   cashDeltaM?: number;
   /** the ticket part of cashDeltaM */
   ticketDeltaM?: number;
+  /** v13.1.0 what an answer to a reporter did to the club's reputation (tier careers) */
+  reputationDelta?: number;
+  /** v13.1.0 what a scripted text names, frozen when it was sent (a score, a season, how many goals) */
+  facts?: Record<string, string | number>;
+  /** v13.1.0 the club it is about: the rival manager's own, an old pupil's new one, a reporter's next opponent */
+  clubId?: string;
+}
+
+/** v13.1.0 an answer on its way to the papers; `StoryQuote` is what the texts read */
+export interface PhoneNewsCue {
+  /** the item id of the phone message */
+  id: string;
+  season: number;
+  competition: MatchCompetition;
+  round: number;
+  channel: StoryQuote['channel'];
+  stance: StoryQuote['stance'];
+  quote: string;
+  who: string;
+  /** the rival's or the old pupil's club */
+  clubId?: string;
+  clubName?: string;
+  playerId?: string;
+  topic?: StoryQuote['topic'];
+  /** he answered with a joke */
+  light?: true;
+}
+
+/** v13.1.0 what our manager told a rival before their match; settled by that match */
+export interface PhonePledge {
+  clubId: string;
+  stance: RivalStance;
+  season: number;
+  /** given to a reporter, in these words */
+  press?: string;
+  /** set once the match has been played: the report of that match still quotes it */
+  settled?: { competition: MatchCompetition; round: number };
 }
 
 export interface ManagerInboxState {
@@ -78,4 +116,12 @@ export interface ManagerInboxState {
   matchesSinceQuestion: number;
   /** user matches played so far (how long an open question still waits) */
   matchIndex?: number;
+  /** v13.1.0 texts of rivals, old pupils and reporters: this season's count and the match of the last one */
+  storyCount?: Partial<Record<'rival_manager' | 'former_player' | 'press', number>>;
+  lastStoryAt?: number;
+  /** what was already told, over the whole run (script id, plus the club or player it was about) */
+  toldStories?: string[];
+  pledge?: PhonePledge;
+  /** how the last talk with an old pupil ended (player id) */
+  exMoods?: Record<string, 'warm' | 'edgy'>;
 }
