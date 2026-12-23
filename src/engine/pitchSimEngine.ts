@@ -8,6 +8,7 @@ import type {
   ShotAngleType,
 } from '../types/league';
 import type {
+  PitchNetBallState,
   ActivePhysicalDuelState,
   PitchAddedTimeState,
   BallFlightType,
@@ -30,7 +31,7 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { advanceLocomotionAnimPhase, computeAgentAnimTimerRate } from './pitchSimTypes';
-import { createRefereeState, stepReferee } from './pitchReferee';
+import { createRefereeState, placeRefereeForKickoff, stepReferee } from './pitchReferee';
 import {
   buildPitchBookingEvent,
   createPitchDisciplineState,
@@ -75,7 +76,11 @@ import {
   isKickoffHoldActive,
   isLiveOpenPlay,
   applyAgentSteering,
+  applyBlockLunge,
   applyContactLunge,
+  applyKeeperDive,
+  BALL_GRAVITY,
+  GOAL_CROSSBAR_Z,
   GOAL_POST_Y_MAX,
   GOAL_POST_Y_MIN,
   resolveFoulContactReachM,
@@ -93,7 +98,6 @@ import {
   FOUL_STYLE_LABELS,
   resolveFoulStyle,
   atkX,
-  BLOCK_LUNGE_SPEED,
   catchBallInKeeperHands,
   clamp,
   CONTACT_LUNGE_WINDOW_SEC,
@@ -122,7 +126,6 @@ import {
   FIRST_TOUCH_INCOMING_KEEP,
   FIRST_TOUCH_RECEIVER_KEEP,
   GK_DIVE_CONTACT_RADIUS,
-  GK_DIVE_LUNGE_SPEED,
   SHOT_BLOCK_CONTACT_RADIUS,
   LOOSE_BALL_COLLECT_MAX_Z,
   TRAP_LOW_BALL_Z,
@@ -178,6 +181,7 @@ import {
   resolveRunUpFacing,
   GK_BODY_SAVE_POSES,
   KEEPER_STRIP_TIMER_RATE,
+  GK_DIVE_BEATEN_MS,
   GK_DIVE_CONTACT_SEC,
   GK_DIVE_POSE_GAP,
   predictShotZ,
@@ -205,6 +209,8 @@ import {
   stepMotionDress,
 } from './pitchMotionDress';
 import { stepMotionEmotes } from './pitchMotionEmotes';
+import { stepGaitDresses } from './pitchGaitDress';
+import { stepMotionDressV2 } from './pitchMotionDressV2';
 import {
   classifyBallOutOfPlay,
   GOAL_MOUTH_MAX_Y,
@@ -1325,6 +1331,9 @@ export const KICKOFF_SHAPE_BASE_DEPTH = 0.09;
 export const KICKOFF_SHAPE_DEPTH_SCALE = 0.78;
 /** Extra clearance the defending side keeps outside the centre circle. */
 export const KICKOFF_RING_MARGIN = 0.012;
+/** v13.0 two men of a side are never closer than this as the kick-off is staged; the deeper one waits this far behind (m). */
+const KICKOFF_MIN_GAP_M = 3;
+const KICKOFF_SPREAD_M = 5;
 /** v12.48 first pass of a kick-off: a firm tap back to a team-mate, not a driven pass. */
 export const KICKOFF_FIRST_PASS_SPEED = 0.14;
 /** v12.48 after the first pass no highlight cue may take the ball over for this long ... */
@@ -1381,6 +1390,34 @@ function pickKickoffTrio(agents: PlayerAgentState[], coords: SimVec2[], isHome: 
 export function isPeriodKickoffMinute(startMinute: number): boolean {
   const m = Math.floor(startMinute);
   return m <= 1 || m === 46 || m === 91 || m === 106;
+}
+
+/**
+ * v13.0 no two men of a side line up on one spot: the ring pushed the striker and the man behind him (4-2-3-1)
+ * back to the very same place, one figure for two men. The deeper of the two waits a few metres behind.
+ */
+function spreadKickoffLine(state: PitchSimState, isHome: boolean, trio: { takerIdx: number; firstIdx: number; secondIdx: number } | null): void {
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const coords = (isHome ? state.homeFormationCache : state.awayFormationCache).coords;
+  const back = (isHome ? -1 : 1) / PITCH_LENGTH_M;
+  const roleDepth = (i: number) => getAttackDepth(isHome, (coords[i] ?? agents[i]).x);
+  const fixed = (i: number) => trio !== null && (i === trio.takerIdx || i === trio.firstIdx || i === trio.secondIdx);
+  const order = agents
+    .map((_, i) => i)
+    .filter((i) => i !== 0 && !agents[i].sentOff)
+    .sort((a, b) => Number(fixed(b)) - Number(fixed(a)) || roleDepth(b) - roleDepth(a) || b - a);
+  const placed: PlayerAgentState[] = [];
+  for (const i of order) {
+    const a = agents[i];
+    if (!fixed(i)) {
+      for (let pass = 0; pass < 3; pass += 1) {
+        const near = placed.find((p) => meterDist(p.x - a.x, p.y - a.y) < KICKOFF_MIN_GAP_M);
+        if (!near) break;
+        placeAgentForSetPiece(a, near.x + back * KICKOFF_SPREAD_M, a.y, a.facingAngle);
+      }
+    }
+    placed.push(a);
+  }
 }
 
 /**
@@ -1454,6 +1491,8 @@ export function stageKickoffFormation(state: PitchSimState, kickoffIsHome: boole
   };
   const homeTrio = stageSide(true);
   const awayTrio = stageSide(false);
+  spreadKickoffLine(state, true, homeTrio);
+  spreadKickoffLine(state, false, awayTrio);
   const trio = kickoffIsHome ? homeTrio : awayTrio;
   if (!trio) return;
 
@@ -1472,6 +1511,7 @@ export function stageKickoffFormation(state: PitchSimState, kickoffIsHome: boole
   state.globalStallTimer = 0;
   state.possessionIsHome = kickoffIsHome;
   resetBallToSpot(state, 0.5, 0.5, kickoffIsHome, trio.takerIdx);
+  placeRefereeForKickoff(state);
   state.carrierHoldTimer = 0;
   state.carrierDecisionDelay = 0.52;
   state.kickoffPending = {
@@ -2382,22 +2422,23 @@ function stepPendingKeepIn(state: PitchSimState, dt: number): void {
   slider.spriteActionLockTimer = Math.max(slider.spriteActionLockTimer, 0.2);
 }
 
+/** v13.0 the last of the slide runs onto the hooked ball in this long (s), never quicker than this (m/s). */
+const KEEP_IN_HOOK_GLIDE_SEC = 0.13;
+const KEEP_IN_HOOK_GLIDE_MAX_MS = 7;
+
 /** v12.58 the hook: his stretching boot turns the ball back infield (the run along the line partly kept). */
 function hookKeepIn(state: PitchSimState, slider: PlayerAgentState, side: boolean): boolean {
   const ball = state.ball;
   const out = resolveKeepInLineRun(ball);
   if (!out) return false;
   const gap = bodyGapM(slider, ball.x, ball.y);
-  // his body ends at the ball along the turf (bounded, never a teleport)
+  // his body slides the last of the way onto the ball (v13.0: over the hook's beat, it used to jump there)
   const into = Math.max(0, gap - LOOSE_CONTROL_REACH_M * 0.8);
   const ux = ((ball.x - slider.x) * PITCH_LENGTH_M) / Math.max(1e-6, gap);
   const uy = ((ball.y - slider.y) * PITCH_WIDTH_M) / Math.max(1e-6, gap);
-  slider.prevX = slider.x;
-  slider.prevY = slider.y;
-  slider.x = clamp(slider.x + (ux * into) / PITCH_LENGTH_M, 0.007, 0.993);
-  slider.y = clamp(slider.y + (uy * into) / PITCH_WIDTH_M, 0.01, 0.99);
-  slider.vx *= 0.35;
-  slider.vy *= 0.35;
+  const intoMs = Math.min(into / KEEP_IN_HOOK_GLIDE_SEC, KEEP_IN_HOOK_GLIDE_MAX_MS);
+  slider.vx = slider.vx * 0.35 + (ux * intoMs) / PITCH_LENGTH_M;
+  slider.vy = slider.vy * 0.35 + (uy * intoMs) / PITCH_WIDTH_M;
   // the slide ends on the hook: he is down on the turf a beat (the pose), then up and on
   slider.slideCommitTimer = Math.min(slider.slideCommitTimer ?? 0, 0.18);
   const face = Math.atan2(ball.y - slider.y, ball.x - slider.x);
@@ -3666,7 +3707,7 @@ function stepCornerEarnDeflection(state: PitchSimState, dirCue: DirectorCueState
     noArriveSlowdown: true,
     isDefendingTeam: true,
   });
-  if (gap <= 0.08) applyContactLunge(blocker, ball.x, ball.y, BLOCK_LUNGE_SPEED, dt);
+  if (gap <= 0.08) applyBlockLunge(blocker, ball.x, ball.y, 0.12, dt);
 }
 
 /**
@@ -3890,7 +3931,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
   });
   if (commit && Math.hypot(fouler.x - ball.x, fouler.y - ball.y) <= 0.1) {
     // Bounded lunge: the tackle has to physically arrive at the ball
-    applyContactLunge(fouler, ball.x, ball.y, BLOCK_LUNGE_SPEED, dt);
+    applyBlockLunge(fouler, ball.x, ball.y, 0.1, dt);
   }
 
   // v12.48 after the advantage beat the defender goes through the man (no whistle for thin air)
@@ -3898,7 +3939,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
   const forceDue = dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC;
   const forceChallenge = forceDue && (!isPk || pkSpotOk);
   if (forceChallenge) {
-    applyContactLunge(fouler, actor.x, actor.y, BLOCK_LUNGE_SPEED, dt);
+    applyBlockLunge(fouler, actor.x, actor.y, 0.1, dt);
   }
   // the challenge has to reach the man himself (a toe on a ball he knocked two strides ahead is no foul)
   const contact = Math.hypot(fouler.x - actor.x, fouler.y - actor.y) <= EARN_FOUL_CONTACT_RADIUS;
@@ -4081,10 +4122,12 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
   }
   state.director = cue;
   state.localPaceMult = 1.0;
-  state.goalRipple = { side: scoringIsHome ? 'right' : 'left', intensity: 1.0, impactY };
   state.pitchFlashAlpha = 0.22;
-  // the ball rests in the back of the net
-  resetBallToSpot(state, atkX(scoringIsHome, 1.012), impactY, null, null);
+  // the ball rests in the back of the net (v13.0 it flies into the mesh and drops there)
+  const intoNet = createNetBall(state, scoringIsHome, impactY);
+  state.goalRipple = { side: intoNet.side, intensity: 1.0, impactY: intoNet.meshY, impactZ: intoNet.fromZ, power: resolveNetPower(state) };
+  resetBallToSpot(state, intoNet.restX, intoNet.restY, null, null);
+  state.netBall = intoNet;
   return true;
 }
 
@@ -6373,12 +6416,13 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           agent: assister,
           targetX: kickPoint.x,
           targetY: kickPoint.y,
-          sprintDemand: 0.7,
+          sprintDemand: 0.8,
           teammates: atkAgents,
           jockeyBallPos: { x: spot.x, y: spot.y },
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
+          noArriveSlowdown: true,
           allowOutsideLines: true,
         });
       }
@@ -7642,13 +7686,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           const tLeft = (1 - state.ball.flightProgress) * state.ball.flightDuration;
           if (tLeft <= CONTACT_LUNGE_WINDOW_SEC) {
             if (stopper === defGk) setAgentPose(defGk, 'gk_dive', 0.42, 'none');
-            applyContactLunge(
-              stopper,
-              state.ball.destX,
-              state.ball.destY,
-              stopper === defGk ? GK_DIVE_LUNGE_SPEED : BLOCK_LUNGE_SPEED,
-              dt,
-            );
+            if (stopper === defGk) applyKeeperDive(stopper, state.ball.destX, state.ball.destY, tLeft, 0, dt);
+            else applyBlockLunge(stopper, state.ball.destX, state.ball.destY, tLeft, dt);
           }
         }
       }
@@ -8412,8 +8451,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       const dives = Math.abs(diveToY - dirCue.gkSetY) > GK_DIVE_POSE_GAP;
       const diving = defGk.spriteAction === 'gk_dive' || (dives && eta <= GK_DIVE_CONTACT_SEC + dt);
       if (diving) {
-        const left = Math.hypot(diveToX - defGk.x, diveToY - defGk.y);
-        applyContactLunge(defGk, diveToX, diveToY, left / Math.max(dt, eta), dt);
+        // v13.0 a ball that is going in beats him: he throws himself as far as a man gets, never onto it
+        applyKeeperDive(defGk, diveToX, diveToY, eta, 0, dt, saveDive ? undefined : GK_DIVE_BEATEN_MS);
         defGk.vx = 0;
         defGk.vy = 0;
         stepKeeperShotSavePose(defGk, Math.abs(diveToY - dirCue.gkSetY), side, eta, predictShotZ(state.ball, eta), dt);
@@ -8423,7 +8462,16 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           agent: defGk,
           targetX: diveToX,
           targetY: shortY,
-          sprintDemand: dives ? 0.45 : 1.0,
+          // v13.0 a corner further off is stepped across to in time (what is left is the dive's own length)
+          sprintDemand: dives
+            ? clamp(
+                meterDist(diveToX - defGk.x, shortY - defGk.y) /
+                  Math.max(0.05, eta - GK_DIVE_CONTACT_SEC) /
+                  (defGk.profile.baseMaxSpeed * PITCH_LENGTH_M),
+                0.45,
+                1,
+              )
+            : 1.0,
           teammates: defAgents,
           jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
@@ -8465,9 +8513,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
     const timeToImpact = (1 - state.ball.flightProgress) * state.ball.flightDuration;
     if (timeToImpact <= CONTACT_LUNGE_WINDOW_SEC) {
       if (dirCue.outcome === 'save' && defGk) {
-        applyContactLunge(defGk, dirCue.shotEnd.x, dirCue.shotEnd.y, GK_DIVE_LUNGE_SPEED, dt);
+        // v13.0 a dive is already carrying him there (above); a set behind the ball closes the last of it
+        if (defGk.spriteAction !== 'gk_dive') applyKeeperDive(defGk, dirCue.shotEnd.x, dirCue.shotEnd.y, timeToImpact, 0, dt);
       } else if (dirCue.outcome === 'blocked' && defender) {
-        applyContactLunge(defender, dirCue.shotEnd.x, dirCue.shotEnd.y, BLOCK_LUNGE_SPEED, dt);
+        applyBlockLunge(defender, dirCue.shotEnd.x, dirCue.shotEnd.y, timeToImpact, dt);
       }
     }
 
@@ -8525,13 +8574,18 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         });
         // Immediately update late-game Game State Urgency when score changes!
         refreshLiveUrgencyDoctrines(state);
+        const intoNet = createNetBall(state, isH, dirCue.targetY);
         state.goalRipple = {
-          side: isH ? 'right' : 'left',
+          side: intoNet.side,
           intensity: 1.0,
-          impactY: clamp(dirCue.shotEnd.y, 0.05, 0.95),
+          impactY: intoNet.meshY,
+          impactZ: intoNet.fromZ,
+          power: resolveNetPower(state),
         };
         state.pitchFlashAlpha = 0.22;
-        resetBallToSpot(state, atkX(isH, 0.996), dirCue.targetY, null, null);
+        // v13.0 in the net, not lying on the goal line
+        resetBallToSpot(state, intoNet.restX, intoNet.restY, null, null);
+        state.netBall = intoNet;
       } else if (dirCue.outcome === 'var_offside') {
         state.goalRipple = {
           side: isH ? 'right' : 'left',
@@ -9292,6 +9346,11 @@ export const DUEL_JOSTLE_SIDE_M = 0.85;
 /** v12.56 how much quicker than the run (m/s) a defender closes onto the carrier's shoulder in a jostle. */
 export const DUEL_JOSTLE_CATCH_UP_MS = 2.2;
 
+/** v13.0 the pitch edge a duel stays inside; a man already nearer the line than that is not pulled off it. */
+function keepInside(v: number, from: number, margin: number): number {
+  return clamp(v, Math.min(margin, from), Math.max(1 - margin, from));
+}
+
 function stepJostleDuelBodies(
   duel: ActivePhysicalDuelState,
   carrier: PlayerAgentState,
@@ -9303,8 +9362,8 @@ function stepJostleDuelBodies(
   const vy = (duel.jostleVy ?? 0) * keep;
   carrier.vx = vx;
   carrier.vy = vy;
-  carrier.x = clamp(carrier.x + vx * dt, 0.04, 0.96);
-  carrier.y = clamp(carrier.y + vy * dt, 0.05, 0.95);
+  carrier.x = keepInside(carrier.x + vx * dt, carrier.x, 0.04);
+  carrier.y = keepInside(carrier.y + vy * dt, carrier.y, 0.05);
   // the shoulder spot: beside him across the run, on the defender's side of it
   const runXm = vx * PITCH_LENGTH_M;
   const runYm = vy * PITCH_WIDTH_M;
@@ -9315,8 +9374,8 @@ function stepJostleDuelBodies(
   const sx = carrier.x + (side * nxm * DUEL_JOSTLE_SIDE_M) / PITCH_LENGTH_M;
   const sy = carrier.y + (side * nym * DUEL_JOSTLE_SIDE_M) / PITCH_WIDTH_M;
   const pull = Math.min(1, dt * 10);
-  let ndx = clamp(lerp(defender.x, sx, pull), 0.04, 0.96);
-  let ndy = clamp(lerp(defender.y, sy, pull), 0.05, 0.95);
+  let ndx = keepInside(lerp(defender.x, sx, pull), defender.x, 0.04);
+  let ndy = keepInside(lerp(defender.y, sy, pull), defender.y, 0.05);
   // v12.56 he gets to the shoulder at a body's pace (the run plus a catch-up burst), never pulled
   // across 2-3 m in a blink by the spring
   const stepM = Math.hypot((ndx - defender.x) * PITCH_LENGTH_M, (ndy - defender.y) * PITCH_WIDTH_M);
@@ -9335,6 +9394,8 @@ function stepJostleDuelBodies(
 /** v12.58 a face-on shoulder duel: the defender's body this far goal-side of the carrier and to his side (m). */
 export const DUEL_CLASH_FRONT_M = 0.8;
 export const DUEL_CLASH_SIDE_M = 0.55;
+/** v13.0 the pace he steps into the clash at (m/s): a hard run in, never a snap. */
+export const DUEL_CLASH_CLOSE_MS = 9.5;
 
 function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   const duel = state.activeDuel;
@@ -9373,22 +9434,22 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     stepJostleDuelBodies(duel, carrier, defender, dt);
   } else {
     // Shoulder-to-shoulder contest progression
-    carrier.x = clamp(carrier.x + atkDir * dt * 0.045, 0.04, 0.96);
+    carrier.x = keepInside(carrier.x + atkDir * dt * 0.045, carrier.x, 0.04);
     // v12.58 shoulder to shoulder means touching: ~1 m centre to centre (was ~2.1 m, a visible gap)
-    defender.x = clamp(
-      lerp(defender.x, carrier.x + (atkDir * DUEL_CLASH_FRONT_M) / PITCH_LENGTH_M, Math.min(1, dt * 10)),
-      0.04,
-      0.96,
-    );
-    defender.y = clamp(
-      lerp(
-        defender.y,
-        carrier.y + ((defender.y >= carrier.y ? 1 : -1) * DUEL_CLASH_SIDE_M) / PITCH_WIDTH_M,
-        Math.min(1, dt * 10),
-      ),
-      0.05,
-      0.95,
-    );
+    // v13.0 ... and he gets there at a body's pace: the spring alone pulled him 2 m in a blink (30 m/s)
+    const pull = Math.min(1, dt * 10);
+    const clashX = carrier.x + (atkDir * DUEL_CLASH_FRONT_M) / PITCH_LENGTH_M;
+    const clashY = carrier.y + ((defender.y >= carrier.y ? 1 : -1) * DUEL_CLASH_SIDE_M) / PITCH_WIDTH_M;
+    let stepX = (clashX - defender.x) * pull;
+    let stepY = (clashY - defender.y) * pull;
+    const stepM = Math.hypot(stepX * PITCH_LENGTH_M, stepY * PITCH_WIDTH_M);
+    const maxStepM = DUEL_CLASH_CLOSE_MS * dt;
+    if (stepM > maxStepM) {
+      stepX *= maxStepM / stepM;
+      stepY *= maxStepM / stepM;
+    }
+    defender.x = keepInside(defender.x + stepX, defender.x, 0.04);
+    defender.y = keepInside(defender.y + stepY, defender.y, 0.05);
   }
 
   const dx = defender.x - carrier.x;
@@ -9845,11 +9906,156 @@ function readAgentStyleLegMult(state: PitchSimState, isHome: boolean, enteredAtM
   );
 }
 
+/** v13.0 the goal is this deep on the pitch axis: the mesh, and where the dead ball settles in front of it. */
+export const NET_MESH_DEPTH_X = 0.0168;
+export const NET_REST_DEPTH_X = 0.0118;
+/** the ball drops off the mesh with one small hop and has settled by then (s) */
+export const NET_BALL_SETTLE_SEC = 1.1;
+
+function resolveNetPower(state: PitchSimState): number {
+  return clamp(Math.hypot(state.ball.vx * PITCH_LENGTH_M, state.ball.vy * PITCH_WIDTH_M) / 32, 0.35, 1.25);
+}
+
+/** v13.0 the path of a scored ball from the goal line into the mesh and down to rest (play is dead). */
+export function createNetBall(state: PitchSimState, scoringIsHome: boolean, aimY: number): PitchNetBallState {
+  const b = state.ball;
+  const fromX = scoringIsHome ? Math.max(b.x, 0.985) : Math.min(b.x, 0.015);
+  const inMs = clamp(Math.hypot(b.vx * PITCH_LENGTH_M, b.vy * PITCH_WIDTH_M), 9, 34);
+  const meshX = atkX(scoringIsHome, 1 + NET_MESH_DEPTH_X);
+  const drift = clamp(b.vy * 0.05, -0.012, 0.012);
+  const meshY = clamp(aimY + drift, GOAL_POST_Y_MIN + 0.012, GOAL_POST_Y_MAX - 0.012);
+  return {
+    side: scoringIsHome ? 'right' : 'left',
+    fromX,
+    fromY: b.y,
+    fromZ: clamp(b.z, 0, GOAL_CROSSBAR_Z - 0.03),
+    meshX,
+    meshY,
+    restX: atkX(scoringIsHome, 1 + NET_REST_DEPTH_X),
+    restY: clamp(aimY, GOAL_POST_Y_MIN + 0.015, GOAL_POST_Y_MAX - 0.015),
+    hitSec: Math.max(FIXED_DT, meterDist(meshX - fromX, meshY - b.y) / inMs),
+    t: 0,
+  };
+}
+
+/** v13.0 where the scored ball is `t` s after it crossed the line: into the mesh, off it, down, one hop, still. */
+export function resolveNetBallAt(n: PitchNetBallState, t: number): { x: number; y: number; z: number } {
+  if (t < n.hitSec) {
+    const u = clamp(t / n.hitSec, 0, 1);
+    return { x: lerp(n.fromX, n.meshX, u), y: lerp(n.fromY, n.meshY, u), z: n.fromZ };
+  }
+  const after = t - n.hitSec;
+  const roll = 1 - Math.exp(-after * 5.5);
+  const x = lerp(n.meshX, n.restX, roll);
+  const y = lerp(n.meshY, n.restY, roll);
+  const fallSec = Math.sqrt((2 * n.fromZ) / BALL_GRAVITY);
+  if (after <= fallSec) return { x, y, z: Math.max(0, n.fromZ - 0.5 * BALL_GRAVITY * after * after) };
+  // one dead hop off the grass (the mesh took the pace out of it)
+  const hopV = Math.sqrt(2 * BALL_GRAVITY * n.fromZ) * 0.3;
+  const h = after - fallSec;
+  return { x, y, z: Math.max(0, hopV * h - 0.5 * BALL_GRAVITY * h * h) };
+}
+
+/** v13.0 the scored ball plays out inside the goal while the goal is celebrated (dead ball, no RNG). */
+function stepNetBall(state: PitchSimState, dt: number): void {
+  const n = state.netBall;
+  if (!n) return;
+  const cue = state.director;
+  if (!cue || cue.stage !== 'reveal' || cue.outcome !== 'goal' || state.ball.ownerIdx !== null) {
+    state.netBall = null;
+    return;
+  }
+  const from = resolveNetBallAt(n, n.t);
+  n.t += dt;
+  const at = resolveNetBallAt(n, n.t);
+  const b = state.ball;
+  b.prevX = from.x;
+  b.prevY = from.y;
+  b.prevZ = from.z;
+  b.x = at.x;
+  b.y = at.y;
+  b.z = at.z;
+}
+
+/** v13.0 where every body stood when the step began (22 men, x then y) - one shared scratch, no allocation. */
+const STEP_START_XY = new Float64Array(44);
+/** v13.0 a body further than this from where the step found it was re-placed (kick-off cut): no blend across it. */
+export const RENDER_PREV_SNAP_M = 2;
+
+function captureStepStartBodies(state: PitchSimState): void {
+  for (let t = 0; t < 2; t += 1) {
+    const team = t === 0 ? state.homeAgents : state.awayAgents;
+    for (let i = 0; i < team.length && i < 11; i += 1) {
+      STEP_START_XY[(t * 11 + i) * 2] = team[i].x;
+      STEP_START_XY[(t * 11 + i) * 2 + 1] = team[i].y;
+    }
+  }
+}
+
+/**
+ * v13.0 one man covers one man's ground a step. In a scripted move the director steers a runner and the
+ * team's own shape steered him again in the same step, so he flashed forward at 25-30 m/s: whatever moved a
+ * running man, the step ends at the pace of the fastest man alive (the ball at his feet comes back with
+ * him). A dive / a cut (no run in it) is left alone.
+ */
+export const STEP_PACE_MIN_RUN_MS = 3;
+function capRunnerStepPace(state: PitchSimState, dt: number): void {
+  const maxM = LOCO_ABS_MAX_SPEED_MS * dt;
+  for (let t = 0; t < 2; t += 1) {
+    const team = t === 0 ? state.homeAgents : state.awayAgents;
+    for (let i = 0; i < team.length && i < 11; i += 1) {
+      const a = team[i];
+      const sx = STEP_START_XY[(t * 11 + i) * 2];
+      const sy = STEP_START_XY[(t * 11 + i) * 2 + 1];
+      const movedM = meterDist(a.x - sx, a.y - sy);
+      if (movedM <= maxM * 1.02 || movedM > RENDER_PREV_SNAP_M) continue;
+      if (Math.hypot(a.vx * PITCH_LENGTH_M, a.vy * PITCH_WIDTH_M) < STEP_PACE_MIN_RUN_MS) continue;
+      const back = 1 - maxM / movedM;
+      const dx = (sx - a.x) * back;
+      const dy = (sy - a.y) * back;
+      a.x += dx;
+      a.y += dy;
+      if (state.ball.ownerIdx === i && state.ball.ownerTeamIsHome === (t === 0)) {
+        state.ball.x += dx;
+        state.ball.y += dy;
+      }
+    }
+  }
+}
+
+/**
+ * v13.0 `prevX / prevY` is what the renderer blends from, so it must be the spot the body held when this
+ * step began. Bodies on a committed movement (a slide, a dive, a stumble, a man held at a restart) used
+ * to keep the spot their run-up ended on, and were drawn up to two metres behind themselves. Nothing in
+ * play reads it across steps (each mover writes its own before use), so results are untouched.
+ */
+function settleRenderPrevBodies(state: PitchSimState): void {
+  for (let t = 0; t < 2; t += 1) {
+    const team = t === 0 ? state.homeAgents : state.awayAgents;
+    for (let i = 0; i < team.length && i < 11; i += 1) {
+      const a = team[i];
+      const sx = STEP_START_XY[(t * 11 + i) * 2];
+      const sy = STEP_START_XY[(t * 11 + i) * 2 + 1];
+      const replaced = meterDist(a.x - sx, a.y - sy) > RENDER_PREV_SNAP_M;
+      a.prevX = replaced ? a.x : sx;
+      a.prevY = replaced ? a.y : sy;
+    }
+  }
+}
+
 export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.completed) return;
   // v12.57 the pass ledger reads the step from outside (no RNG, no effect on play)
   const ledgerPre = capturePassLedgerPre(state);
+  captureStepStartBodies(state);
   stepPitchSimCore(state, dt);
+  capRunnerStepPace(state, dt);
+  settleRenderPrevBodies(state);
+  // v13.0 the second motion library reads what the step just did (render-only; play never reads it)
+  stepMotionDressV2(state);
+  // v13.0 the steps every body is drawn taking follow where the step really left it (render-only)
+  stepGaitDresses(state, dt);
+  stepNetBall(state, dt);
   updatePassLedger(state, ledgerPre);
   // v12.84.0 regains per man (the defensive core axis line of the report; read-only)
   updateCoreAxisLedger(state);
@@ -10745,6 +10951,9 @@ function blowFinalWhistle(state: PitchSimState, reason: NonNullable<PitchAddedTi
   }
 }
 
+/** v13.0 how fast a ball left ahead of its carrier is gathered once the whistle has gone (m/s, on top of his walk). */
+const FINAL_WHISTLE_GATHER_MS = 7;
+
 /** v12.56 after the final whistle: nobody plays on, everybody eases down to a walk and the cards come out. */
 function stepFinalWhistleCalm(state: PitchSimState, dt: number): void {
   const at = addedTimeOf(state);
@@ -10783,10 +10992,17 @@ function stepFinalWhistleCalm(state: PitchSimState, dt: number): void {
   if (b.ownerIdx !== null && b.ownerTeamIsHome !== null) {
     const owner = (b.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[b.ownerIdx];
     if (owner) {
-      b.x = owner.x + Math.cos(owner.heading) * 0.006;
-      b.y = owner.y + Math.sin(owner.heading) * 0.006;
+      // v13.0 he brings it under his foot as he slows (it used to jump there, up to 3 m, on the whistle)
+      const toX = owner.x + Math.cos(owner.heading) * 0.006 - b.x;
+      const toY = owner.y + Math.sin(owner.heading) * 0.006 - b.y;
+      const gapM = meterDist(toX, toY);
+      const paceMs = Math.hypot(owner.vx * PITCH_LENGTH_M, owner.vy * PITCH_WIDTH_M) + Math.min(FINAL_WHISTLE_GATHER_MS, gapM * 6);
+      const k = gapM > 1e-6 ? Math.min(1, (paceMs * dt) / gapM) : 1;
+      b.x += toX * k;
+      b.y += toY * k;
       b.vx = owner.vx;
       b.vy = owner.vy;
+      if (b.z > 0 && !owner.gkBallInHands) b.z = Math.max(0, b.z - 2.2 * dt);
     }
   }
   stepPendingBookings(state, dt);

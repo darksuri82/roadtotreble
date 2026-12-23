@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import liveMatchBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import { FORMATIONS } from '../data/formations';
@@ -82,6 +82,7 @@ import {
   PLAYER_SKIN_TONES,
   type PlayerAppearance,
 } from '../types/appearance';
+import { V13_AIRBORNE_ACTIONS, V13_GAIT_FRAME_COUNTS, V13_NEW_FRAME_COUNTS, isV13LyingFrame } from './v1300TestKit';
 
 // v12.45: the motion library adds keeper claims / punches / the collapse save / the punt, the header
 // cushion, the in-front lift and scoop turns, and the scissors volley / diving header
@@ -335,7 +336,6 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   walk_scan: 8,
   tempo_stride: 8,
   dribble_slow_stalk: 8,
-  stop_and_go_burst: 10,
   decel_plant_cut: 8,
   backpedal_track: 8,
   // v12.45 turns, elite skills, special passes and strikes
@@ -498,11 +498,17 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   mate_thumbs_up: 6,
   mate_clap_encourage: 6,
   mate_hand_raise_sorry: 6,
+  // v13.0: the gaits run at 16 frames, +127 strips
+  ...V13_GAIT_FRAME_COUNTS,
+  ...V13_NEW_FRAME_COUNTS,
 };
 
 // ----------------------------------------------------------------------------
 // tests
 // ----------------------------------------------------------------------------
+
+// v13.0: 337 strips to bake for each height (210 before)
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig & real ball physics', () => {
   it('1. ships the 64x64 hero SD sheet: 25 actions / 186 frames, foot line 58, single outline colour', () => {
@@ -515,7 +521,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -557,7 +563,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne).map((f) => f.action),
     );
     for (const a of airborneActions) {
-      expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS]).toContain(a);
+      expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS, ...V13_AIRBORNE_ACTIONS]).toContain(a);
     }
   });
 
@@ -605,7 +611,14 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'near_post_flick_header' ||
           action === 'wall_jump_block' ||
           // v12.85: the power clearance header springs off both feet like the header jump
-          action === 'clearance_header_power';
+          action === 'clearance_header_power' ||
+          // v13.0: the new dives, the overhead, the two headers and the body thrown at a cross
+          action === 'gk_low_corner_full_stretch' ||
+          action === 'gk_top_corner_onehand' ||
+          action === 'shot_overhead_fall_back' ||
+          action === 'shot_diving_header_low' ||
+          action === 'shot_header_power_neck' ||
+          action === 'shot_bundle_chest_in';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.
@@ -642,6 +655,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       // v12.73: the longer-limbed rig lies flat as the fouled man starts to rise
       if (f.action === 'foul_get_up' && f.localFrame === 1) continue;
       // v12.76: the wrong-footed defender sits on the turf, and the sprawl lies out then kneels up
+      if (isV13LyingFrame(f)) continue;
       if ((f.action === 'slip_sit_fall' && f.localFrame === 3) || (f.action === 'slip_sprawl_fall' && [4, 6, 7].includes(f.localFrame))) continue;
       const top = (h: PlayerAppearance['height']) =>
         computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
@@ -1092,8 +1106,8 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(pitchMatch2dSrc).toContain('crowdExcitement');
 
     // v12.38.0 caps: 1x 28 -> 40Hz, 2x 28 -> 32Hz, 4x 12 -> 16Hz
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(60); // v13.0: 42 -> 60; v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(60); // v13.0: 36 -> 60; v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },

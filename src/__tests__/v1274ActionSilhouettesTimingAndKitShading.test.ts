@@ -33,6 +33,7 @@ import type { SdPose } from '../engine/pitchSdSpriteRig';
 import { SKILL_MOVE_CATALOG, SKILL_TOUCH_BEATS } from '../engine/pitchSkillBallPhysics';
 import { makePlayerAppearance } from '../types/appearance';
 import type { PitchSpriteAction } from '../engine/pitchSimTypes';
+import { V13_NEW_FRAME_COUNTS } from './v1300TestKit';
 
 /** The actions the v12.74 brief names, family by family (running and duels to keepers and celebrations). */
 const BRIEF_ACTIONS: readonly PitchSpriteAction[] = [
@@ -203,7 +204,7 @@ describe('v12.74 action silhouettes (render only)', () => {
     const contact = (Object.keys(PITCH_ACTION_KEY_FRAMES) as PitchSpriteAction[]).filter(
       (a) => PITCH_ACTION_STRIKE_FRAME[a] === undefined && !isSkillBodyAction(a),
     );
-    expect(contact).toHaveLength(65); // v12.76 +7 (shoulder bump and six escape reads; the chip over a tackle is a strike); v12.85 +21 (the library's traps, carries, shields and standing tackles)
+    expect(contact).toHaveLength(114); // v13.0 +49 (its touches, dribbles, throws and challenges); v12.76 +7 (shoulder bump and six escape reads; the chip over a tackle is a strike); v12.85 +21 (the library's traps, carries, shields and standing tackles)
     for (const a of ['receive_trap', 'chest_trap', 'trap_thigh', 'dummy_leave', 'slide_tackle', 'block_lunge', 'mastery_shoulder_drop', 'escape_spin_turn', 'celebrate_knee_slide'] as const) {
       expect(contact).toContain(a);
     }
@@ -223,7 +224,8 @@ describe('v12.74 action silhouettes (render only)', () => {
       const frames = sweepFrames((p) => resolveStrikeTimedFrame(action, p));
       for (let i = 1; i < frames.length; i += 1) expect(frames[i]).toBeGreaterThanOrEqual(frames[i - 1]);
       expect(new Set(frames).size, action).toBe(n);
-      if (!CONTACT_WITHOUT_FX_CUE.has(action)) {
+      // v13.0: the new bodies raise their dust where the boot plants, not on every touch
+      if (!CONTACT_WITHOUT_FX_CUE.has(action) && !(action in V13_NEW_FRAME_COUNTS)) {
         const cueFrames = (PITCH_ACTION_KEYFRAME_FX[action] ?? []).map((c) => c.frame);
         expect(keys.some((k) => cueFrames.includes(k)), action).toBe(true);
       }

@@ -13,6 +13,7 @@ import { CROWD_BED_B_SECONDS, CROWD_BED_RATE, PITCH_SFX_IDS, PITCH_SFX_RECIPES, 
 import type { PitchSfxId } from './pitchMatchSfxSynth';
 import type { PitchFeedEvent } from './pitchMatchEventFeed';
 import type { CrowdReaction } from './pitchCrowdDirector';
+import type { PitchContactCue } from './pitchContactSound';
 
 export const PITCH_SFX_TAKES = 4;
 export const PITCH_SFX_MAX_VOICES = 6;
@@ -55,6 +56,31 @@ export const PITCH_SFX_COOLDOWN: Record<PitchSfxId, number> = {
   enc_demand: 0.3,
   enc_calm: 0.3,
   enc_player: 0.25,
+  kick_curl: 0.1,
+  kick_volley: 0.1,
+  kick_toe: 0.1,
+  kick_chip: 0.1,
+  kick_heel: 0.1,
+  header_power: 0.12,
+  trap_chest: 0.1,
+  trap_sole: 0.1,
+  shoulder_bump: 0.35,
+  slide_skid: 0.35,
+  poke_win: 0.15,
+  turf_land: 0.3,
+  gk_fingertip: 0.2,
+  gk_punch: 0.2,
+  gk_smother: 0.2,
+  glove_clap: 0.8,
+  post_thud: 0.25,
+  crossbar_ring: 0.25,
+  net_slap: 0.4,
+  whistle_offside: 0.5,
+  whistle_penalty: 1.5,
+  card_show: 1,
+  crowd_groan: 1.6,
+  save_roar: 2,
+  late_drum: 6,
 };
 
 /** Base level of each kind (before the master). */
@@ -95,12 +121,87 @@ const LEVEL: Record<PitchSfxId, number> = {
   enc_demand: 0.5,
   enc_calm: 0.44,
   enc_player: 0.42,
+  kick_curl: 0.68,
+  kick_volley: 0.84,
+  kick_toe: 0.62,
+  kick_chip: 0.6,
+  kick_heel: 0.55,
+  header_power: 0.74,
+  trap_chest: 0.44,
+  trap_sole: 0.4,
+  shoulder_bump: 0.42,
+  slide_skid: 0.4,
+  poke_win: 0.48,
+  turf_land: 0.42,
+  gk_fingertip: 0.72,
+  gk_punch: 0.72,
+  gk_smother: 0.66,
+  glove_clap: 0.34,
+  post_thud: 0.78,
+  crossbar_ring: 0.74,
+  net_slap: 0.72,
+  whistle_offside: 0.28,
+  whistle_penalty: 0.38,
+  card_show: 0.3,
+  crowd_groan: 0.52,
+  save_roar: 0.6,
+  late_drum: 0.34,
 };
 
 /** The small, frequent sounds: halved at 2x, dropped at 4x. */
-const LIGHT: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['touch', 'keeper_touch', 'pass', 'bounce', 'tackle', 'chain_beat', 'take_on']);
+const LIGHT: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>([
+  'touch',
+  'keeper_touch',
+  'pass',
+  'bounce',
+  'tackle',
+  'chain_beat',
+  'take_on',
+  'trap_chest',
+  'trap_sole',
+  'shoulder_bump',
+  'slide_skid',
+  'poke_win',
+  'turf_land',
+  'glove_clap',
+  'card_show',
+]);
 /** v12.71 also gone at 4x: the long balls, the blocks and the foul whistle (kick-off / half / full time / PK stay). */
-const FAST_SKIP: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['pass_long', 'block', 'whistle_foul']);
+const FAST_SKIP: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['pass_long', 'block', 'whistle_foul', 'whistle_offside', 'kick_chip', 'kick_heel', 'late_drum']);
+
+/**
+ * v13.0 sounds of one family share a gap as well (s): two men colliding on the ball is one thud, not four, and
+ * the stands answer a moment once.
+ */
+type SfxFamily = 'boot' | 'body' | 'glove' | 'stand';
+const FAMILY: Partial<Record<PitchSfxId, SfxFamily>> = {
+  touch: 'boot',
+  pass: 'boot',
+  pass_long: 'boot',
+  kick_curl: 'boot',
+  kick_volley: 'boot',
+  kick_toe: 'boot',
+  kick_chip: 'boot',
+  kick_heel: 'boot',
+  trap_chest: 'boot',
+  trap_sole: 'boot',
+  tackle: 'body',
+  poke_win: 'body',
+  shoulder_bump: 'body',
+  slide_skid: 'body',
+  turf_land: 'body',
+  save: 'glove',
+  catch: 'glove',
+  gk_fingertip: 'glove',
+  gk_punch: 'glove',
+  gk_smother: 'glove',
+  crowd_oh: 'stand',
+  crowd_groan: 'stand',
+};
+export const PITCH_SFX_FAMILY_GAP: Record<SfxFamily, number> = { boot: 0.04, body: 0.09, glove: 0.12, stand: 0.6 };
+/** v13.0 while a big moment sounds, the small ones step back (s, level). */
+const DUCK_SEC = 0.45;
+const DUCK_LEVEL = 0.5;
 
 /** The big moments: they may take a voice from anything lighter. */
 const PRIORITY: Partial<Record<PitchSfxId, number>> = {
@@ -125,6 +226,22 @@ const PRIORITY: Partial<Record<PitchSfxId, number>> = {
   enc_demand: 3,
   enc_calm: 3,
   enc_player: 3,
+  kick_curl: 2,
+  kick_volley: 3,
+  kick_toe: 2,
+  kick_chip: 2,
+  kick_heel: 2,
+  header_power: 3,
+  gk_fingertip: 3,
+  gk_punch: 3,
+  gk_smother: 3,
+  post_thud: 4,
+  crossbar_ring: 4,
+  net_slap: 4,
+  whistle_offside: 2,
+  whistle_penalty: 4,
+  crowd_groan: 2,
+  save_roar: 3,
 };
 
 export interface PitchSfxPlayOptions {
@@ -136,6 +253,8 @@ export interface PitchSfxPlayOptions {
   pan?: number;
   /** v12.71 fade out and stop after this many seconds (fast-forward keeps the crowd short) */
   maxDur?: number;
+  /** v13.0 a small moment whatever its sound (a curled pass, not a curled shot): thinned at 2x, gone at 4x */
+  light?: boolean;
 }
 
 /**
@@ -144,26 +263,31 @@ export interface PitchSfxPlayOptions {
  */
 export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opts: PitchSfxPlayOptions }[] {
   const pan = 'x' in e ? Math.max(-0.55, Math.min(0.55, (e.x - 0.5) * 1.1)) : 0;
+  // v13.0 the near touchline is closer to the microphone than the far one
+  const near = 'y' in e ? 0.88 + 0.24 * Math.max(0, Math.min(1, e.y)) : 1;
   switch (e.kind) {
     case 'pass':
+      // v13.0 what the ball really met (the curl, the volley, the heel ...) has its own sound
+      if (e.tone) return [{ id: e.tone, opts: { pan, gain: (e.zip ? 1.1 : 1) * (e.toneGain ?? 1) * near, light: true } }];
       return [{ id: e.flight === 'ground_pass' ? 'pass' : 'pass_long', opts: { pan, gain: e.zip ? 1.1 : 1, semitones: e.flight === 'ground_pass' ? Math.min(2, e.speed * 2) : 0 } }];
     case 'touch':
-      return [{ id: e.keeper ? 'keeper_touch' : 'touch', opts: { pan } }];
+      return [{ id: e.tone ?? (e.keeper ? 'keeper_touch' : 'touch'), opts: { pan, gain: near } }];
     case 'steal':
-      return [{ id: 'tackle', opts: { pan } }];
+      return [{ id: e.tone ?? 'tackle', opts: { pan, gain: near } }];
     case 'shot':
-      return [{ id: e.header ? 'header' : e.power ? 'shot_power' : 'shot', opts: { pan } }];
+      return [{ id: e.tone ?? (e.header ? 'header' : e.power ? 'shot_power' : 'shot'), opts: { pan } }];
     case 'goal':
-      return [{ id: 'net', opts: { pan } }];
+      return [{ id: e.tone ?? 'net', opts: { pan } }];
     case 'save':
-      return [{ id: e.caught ? 'catch' : 'save', opts: { pan } }];
+      return [{ id: e.tone ?? (e.caught ? 'catch' : 'save'), opts: { pan } }];
     case 'woodwork':
-      return [{ id: 'woodwork', opts: { pan } }];
+      return [{ id: e.tone ?? 'woodwork', opts: { pan } }];
     case 'block':
       return [{ id: 'block', opts: { pan } }];
     case 'whistle':
       // v12.71 a goal kick, a throw-in or a corner is not whistled
       if (e.call === 'restart') return [];
+      if (e.tone) return [{ id: e.tone, opts: {} }];
       return [
         {
           id:
@@ -186,7 +310,9 @@ export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opt
       return out;
     }
     case 'bounce':
-      return [{ id: 'bounce', opts: { pan } }];
+      return [{ id: 'bounce', opts: { pan, gain: near } }];
+    case 'card':
+      return e.tone ? [{ id: e.tone, opts: {} }] : [];
     default:
       return [];
   }
@@ -228,6 +354,8 @@ export class PitchMatchSfxPlayer {
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly lastTake = new Map<PitchSfxId, number>();
   private readonly lastAt = new Map<PitchSfxId, number>();
+  private readonly familyAt = new Map<SfxFamily, number>();
+  private duckUntil = 0;
   private readonly takeCounter = new Map<PitchSfxId, number>();
   private voices: Voice[] = [];
   private muted = readStoredMute();
@@ -308,6 +436,12 @@ export class PitchMatchSfxPlayer {
     for (const e of events) for (const s of mapPitchFeedEventToSfx(e)) this.play(s.id, s.opts);
   }
 
+  /** v13.0 bodies on the pitch the feed does not report (a slide, a shoulder, a fall, the gloves). */
+  playContacts(cues: readonly PitchContactCue[]): void {
+    if (this.muted || !this.active || cues.length === 0) return;
+    for (const c of cues) this.play(c.id, { pan: c.pan, gain: c.gain });
+  }
+
   /** v12.71 the crowd director's reactions (already fitted to the playback speed). */
   playCrowd(reactions: readonly CrowdReaction[]): void {
     if (this.muted || !this.active || reactions.length === 0) return;
@@ -342,7 +476,7 @@ export class PitchMatchSfxPlayer {
 
   play(id: PitchSfxId, opts: PitchSfxPlayOptions = {}): void {
     if (this.muted || !this.active) return;
-    if (this.speed >= 3.5 && (LIGHT.has(id) || FAST_SKIP.has(id))) return;
+    if (this.speed >= 3.5 && (opts.light || LIGHT.has(id) || FAST_SKIP.has(id))) return;
     const ctx = this.ctx;
     if (!ctx || !this.master) {
       void this.ensureContext();
@@ -359,10 +493,14 @@ export class PitchMatchSfxPlayer {
   private playNow(ctx: AudioContext, id: PitchSfxId, opts: PitchSfxPlayOptions): void {
     if (!this.master) return;
     const now = ctx.currentTime;
-    const cool = PITCH_SFX_COOLDOWN[id] * (this.speed >= 1.5 && LIGHT.has(id) ? 2 : 1);
+    const light = opts.light === true || LIGHT.has(id);
+    const cool = PITCH_SFX_COOLDOWN[id] * (this.speed >= 1.5 && light ? 2 : 1);
     const last = this.lastAt.get(id);
     if (last !== undefined && now - last < cool) return;
-    const priority = PRIORITY[id] ?? 1;
+    const priority = opts.light ? 1 : (PRIORITY[id] ?? 1);
+    const family = FAMILY[id];
+    const familyLast = family === undefined ? undefined : this.familyAt.get(family);
+    if (family !== undefined && familyLast !== undefined && now - familyLast < PITCH_SFX_FAMILY_GAP[family]) return;
     this.voices = this.voices.filter((v) => v.startedAt + (v.src.buffer?.duration ?? 0) > now);
     if (this.voices.length >= PITCH_SFX_MAX_VOICES) {
       // the oldest of the lowest priority gives way; a light sound never steals
@@ -385,8 +523,10 @@ export class PitchMatchSfxPlayer {
       const semis = (opts.semitones ?? 0) + (this.hashJitter(id, take) - 0.5) * 0.6;
       src.playbackRate.value = Math.pow(2, semis / 12);
       const gain = ctx.createGain();
-      const lightCut = this.speed >= 1.5 && LIGHT.has(id) ? 0.6 : 1;
-      gain.gain.value = LEVEL[id] * (opts.gain ?? 1) * lightCut;
+      const lightCut = this.speed >= 1.5 && light ? 0.6 : 1;
+      const duck = light && now < this.duckUntil ? DUCK_LEVEL : 1;
+      gain.gain.value = LEVEL[id] * (opts.gain ?? 1) * lightCut * duck;
+      if (priority >= 4) this.duckUntil = now + DUCK_SEC;
       src.connect(gain);
       let tail: AudioNode = gain;
       if (opts.pan && typeof ctx.createStereoPanner === 'function') {
@@ -404,6 +544,7 @@ export class PitchMatchSfxPlayer {
         src.stop(end + 0.1);
       }
       this.lastAt.set(id, now);
+      if (family !== undefined) this.familyAt.set(family, now);
       const voice: Voice = { src, gain, id, priority, startedAt: now };
       this.voices.push(voice);
       src.onended = () => {
@@ -614,7 +755,15 @@ export class PitchMatchSfxPlayer {
       limiter.ratio.value = 4;
       limiter.attack.value = 0.003;
       limiter.release.value = 0.2;
-      limiter.connect(ctx.destination);
+      // v13.0 a second, hard stage: whatever still gets through never reaches full scale
+      const ceiling = ctx.createDynamicsCompressor();
+      ceiling.threshold.value = -4;
+      ceiling.knee.value = 0;
+      ceiling.ratio.value = 20;
+      ceiling.attack.value = 0.001;
+      ceiling.release.value = 0.09;
+      limiter.connect(ceiling);
+      ceiling.connect(ctx.destination);
       const master = ctx.createGain();
       master.gain.value = 0.6;
       master.connect(limiter);

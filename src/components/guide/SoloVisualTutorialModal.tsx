@@ -371,6 +371,15 @@ function Step3Visual() {
   );
 }
 
+/** Trail colours of the 2D pitch. */
+const SHOT_TRAIL_KEYS = [
+  ['낮게 깔린 슛', 'bg-sky-300'],
+  ['강슛', 'bg-orange-500'],
+  ['무회전', 'bg-purple-400'],
+  ['발리', 'bg-yellow-300'],
+  ['칩샷', 'bg-slate-100'],
+] as const;
+
 function Step4Visual() {
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-2.5">
@@ -417,6 +426,22 @@ function Step4Visual() {
             <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">내 팀 2 : 1 · 68&apos;</span>
             <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">2D로 지휘</span>
           </div>
+        </div>
+
+        {/* Shot trails on the 2D pitch */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-raised px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
+          <span className="text-slate-500">슈팅 궤적:</span>
+          {SHOT_TRAIL_KEYS.map(([label, tone]) => (
+            <span key={label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+                <span className={`h-1 w-1 ${tone} opacity-40`} />
+                <span className={`h-1 w-2 ${tone} opacity-70`} />
+                <span className={`h-1.5 w-2.5 ${tone}`} />
+                <span className="h-2 w-2 rounded-full border border-slate-500 bg-white" />
+              </span>
+              {label}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -663,6 +688,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${josa(String(EXPOSURE_DANGER_THRESHOLD), '을/를')} 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
       '2D 중계에서는 [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
       '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 전력이 좋은 팀은 공격을 더 자주 만듭니다.',
+      '공이 남기는 색으로 어떤 슈팅인지 알 수 있습니다. 지친 선수는 걸음이 무거워지니 교체할 때를 살핍니다.',
     ],
     visual: <Step4Visual />,
   },

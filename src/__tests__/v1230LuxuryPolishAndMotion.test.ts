@@ -249,11 +249,11 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
 
   it('2. eliminates shield_scan head-snap (6f single stable view), enforces locomotion hysteresis, widened facing deadband, and unified timer rate', () => {
     // v12.36.0 frame budget (146f): 13x8f + 7x6f
-    expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(8);
-    expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(8);
-    expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(16); // v13.0: gaits 8 -> 16
+    expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(16);
+    expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(16);
     expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(8); // v12.45: +2 key in-betweens, still one stable view
-    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(16);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.duel_clash.frameCount).toBe(6);
@@ -315,8 +315,8 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(103168); // v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);

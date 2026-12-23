@@ -50,8 +50,19 @@ export const CAMERA_SHAKE_MAX_OFFSET_PX = 4.0;
 export const CAMERA_SHAKE_RECOIL_HZ = 3.4;
 export const CAMERA_SHAKE_KICK_X = 0.34;
 export const CAMERA_SHAKE_KICK_Y = 0.94;
+/** v13.0 how far a hit leans the thump toward the way the ball went. */
+export const CAMERA_PUNCH_ALONG = 0.55;
 /** v12.84 a later cue of the same strike (fx cue, director stage) only restarts the thump when clearly bigger. */
 export const CAMERA_SHAKE_RETRIGGER_MARGIN = 0.12;
+
+/**
+ * v13.0 the far stand: with the action up by the far touchline the frame may rise this far (world px) past the
+ * edge of the grass, so a man standing on that line (the taker of a throw-in) is seen whole. It opens as the
+ * action comes within `CAMERA_TOP_ROOM_FROM` of the world's top and is fully open at `CAMERA_TOP_ROOM_FULL`.
+ */
+export const CAMERA_TOP_ROOM_WORLD_PX = 56;
+export const CAMERA_TOP_ROOM_FROM = 0.32;
+export const CAMERA_TOP_ROOM_FULL = 0.12;
 
 export type PitchCameraSpeedMult = 1 | 2 | 4;
 export type PitchCameraMode = 'wide_tv' | 'action_zoom';
@@ -68,6 +79,9 @@ export interface PitchCameraState {
   shakeClock: number;
   /** v12.84 seconds since the current thump started (its single push and counter-sway) */
   shakeAge: number;
+  /** v13.0 which way this thump pushes the frame first (the way the ball went, softened). */
+  shakeKickX: number;
+  shakeKickY: number;
   shakeOffsetX: number;
   shakeOffsetY: number;
   lastTargetX: number;
@@ -78,6 +92,8 @@ export interface PitchCameraState {
   pixelScale: number;
   scaleX: number;
   scaleY: number;
+  /** v13.0 how far (world px) the frame may rise past the top of the world now. */
+  topRoom: number;
 }
 
 export interface PitchCameraStepInput {
@@ -97,6 +113,8 @@ export interface PitchCameraStepInput {
   framingBlend?: number;
   /** v12.50 brief push-in at the whistle (1 = none, capped at 1.2) */
   zoomBoost?: number;
+  /** v13.0 there is a stand to show past the far touchline: the frame may rise to it. */
+  farStand?: boolean;
 }
 
 export interface PitchCameraProjection {
@@ -220,6 +238,8 @@ export function createPitchCameraState(
     trauma: 0,
     shakeClock: 0,
     shakeAge: 0,
+    shakeKickX: CAMERA_SHAKE_KICK_X,
+    shakeKickY: CAMERA_SHAKE_KICK_Y,
     shakeOffsetX: 0,
     shakeOffsetY: 0,
     lastTargetX: clamp(initialX, 0, 1),
@@ -230,6 +250,7 @@ export function createPitchCameraState(
     pixelScale: 1,
     scaleX: 1,
     scaleY: 1,
+    topRoom: 0,
   };
 }
 
@@ -260,6 +281,7 @@ export function resetPitchCamera(
   cam.shakeOffsetY = 0;
   cam.lastTargetX = cx;
   cam.lastTargetY = cy;
+  cam.topRoom = 0;
   cam.initialized = false;
 }
 
@@ -272,7 +294,11 @@ export function addCameraTrauma(
     cam.trauma = 0;
     return;
   }
-  if (cam.trauma <= 0.05) cam.shakeAge = 0;
+  if (cam.trauma <= 0.05) {
+    cam.shakeAge = 0;
+    cam.shakeKickX = CAMERA_SHAKE_KICK_X;
+    cam.shakeKickY = CAMERA_SHAKE_KICK_Y;
+  }
   cam.trauma = clamp(cam.trauma + Math.max(0, amount), 0, 1);
 }
 
@@ -294,6 +320,8 @@ export function triggerMicroCameraShake(
   cam: PitchCameraState,
   kind: PitchMicroShakeKind,
   speedMult: PitchCameraSpeedMult,
+  /** v13.0 the way the ball was travelling (radians on the pitch): the frame gives with it a little. */
+  alongAngle?: number,
 ): void {
   if (speedMult === 4) {
     cam.trauma = 0;
@@ -303,6 +331,17 @@ export function triggerMicroCameraShake(
   if (amount <= cam.trauma + CAMERA_SHAKE_RETRIGGER_MARGIN) return;
   cam.trauma = clamp(amount, 0, 1);
   cam.shakeAge = 0;
+  if (alongAngle === undefined || !Number.isFinite(alongAngle)) {
+    cam.shakeKickX = CAMERA_SHAKE_KICK_X;
+    cam.shakeKickY = CAMERA_SHAKE_KICK_Y;
+  } else {
+    // still one thump of the same weight, only leaned toward the way the ball went
+    const kx = CAMERA_SHAKE_KICK_X * 0.4 + CAMERA_PUNCH_ALONG * Math.cos(alongAngle);
+    const ky = CAMERA_SHAKE_KICK_Y * 0.62 + CAMERA_PUNCH_ALONG * Math.sin(alongAngle);
+    const k = 1 / Math.max(1, Math.hypot(kx, ky));
+    cam.shakeKickX = kx * k;
+    cam.shakeKickY = ky * k;
+  }
 }
 
 function clampCameraCenterToBounds(
@@ -310,10 +349,12 @@ function clampCameraCenterToBounds(
   cy: number,
   halfViewX: number,
   halfViewY: number,
+  topRoom: number,
 ): SimVec2 {
+  const top = topRoom / PITCH_WORLD_H;
   return {
     x: halfViewX >= 0.5 ? 0.5 : clamp(cx, halfViewX, 1 - halfViewX),
-    y: halfViewY >= 0.5 ? 0.5 : clamp(cy, halfViewY, 1 - halfViewY),
+    y: halfViewY >= 0.5 ? 0.5 - top : clamp(cy, halfViewY - top, 1 - halfViewY),
   };
 }
 
@@ -409,6 +450,11 @@ export function stepPitchCamera(
     cam.lastTargetY = rawY;
   }
 
+  // v13.0 room above the far touchline, opened and closed at the frame's own pace
+  const near = clamp((CAMERA_TOP_ROOM_FROM - rawY) / (CAMERA_TOP_ROOM_FROM - CAMERA_TOP_ROOM_FULL), 0, 1);
+  const roomGoal = input.farStand ? CAMERA_TOP_ROOM_WORLD_PX * near * near * (3 - 2 * near) : 0;
+  cam.topRoom = lerp(cam.topRoom, roomGoal, 1 - Math.exp(-resolveCameraFollowRate(input.speedMult) * dt));
+
   // 5) Isotropic pixel density + strict view-rect bounds clamping
   const baseFitScale = Math.max(viewW / PITCH_WORLD_W, viewH / PITCH_WORLD_H);
   const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
@@ -421,7 +467,7 @@ export function stepPitchCamera(
   cam.halfViewX = halfViewX;
   cam.halfViewY = halfViewY;
 
-  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY);
+  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY, cam.topRoom);
   cam.x = clamped.x;
   cam.y = clamped.y;
 
@@ -446,8 +492,8 @@ export function stepPitchCamera(
         speedShakeMult;
       // v12.84 a single push and a soft counter-sway (low frequency: the whole frame moves as one)
       const wave = Math.cos(cam.shakeAge * CAMERA_SHAKE_RECOIL_HZ * Math.PI * 2);
-      cam.shakeOffsetX = mag * CAMERA_SHAKE_KICK_X * wave;
-      cam.shakeOffsetY = mag * CAMERA_SHAKE_KICK_Y * wave;
+      cam.shakeOffsetX = mag * cam.shakeKickX * wave;
+      cam.shakeOffsetY = mag * cam.shakeKickY * wave;
     }
   }
 
@@ -465,7 +511,7 @@ export function computeCameraProjection(
   const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
   const halfViewX = safeW / (2 * pixelScale * PITCH_WORLD_W);
   const halfViewY = safeH / (2 * pixelScale * PITCH_WORLD_H);
-  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY);
+  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY, cam.topRoom);
 
   // v12.84 the shake moves the frame by whole pixels, so every sprite shifts together (no shimmer)
   const originWorldX =

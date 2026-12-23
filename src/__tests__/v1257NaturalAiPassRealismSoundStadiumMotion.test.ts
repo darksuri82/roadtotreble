@@ -382,7 +382,7 @@ function zeroCrossHz(s: Float32Array, sr: number): number {
 }
 
 describe('v12.57.0 the match sounds', () => {
-  it('7. every sound renders clean: finite, under full scale, silent at both ends, four different takes, repeatable', () => {
+  it('7. every sound renders clean: finite, under full scale, silent at both ends, four different takes, repeatable', { timeout: 60_000 }, () => {
     for (const id of PITCH_SFX_IDS) {
       const recipe = PITCH_SFX_RECIPES[id];
       const sr = recipe.rate ?? 32000;
@@ -789,10 +789,9 @@ describe('v12.57.0 the players move like people', () => {
     expect(SD_ACTION_POSES.header_jump.some((p) => (p.stretch ?? 0) > 0 || (p.headBob ?? 0) !== 0)).toBe(true);
   });
 
-  it('16. foot-locked strides: every gait frame gets the share its planted foot travels, the skate halves, and a flight frame never flashes by', () => {
-    let even = 0;
-    let locked = 0;
-    let contacts = 0;
+  it('16. foot-locked strides: every gait frame gets the share its planted foot travels, the planted boot moves with the ground, and a flight frame never flashes by', () => {
+    let drift = 0;
+    let step = 0;
     for (const action of GAIT_FOOT_LOCK_ACTIONS) {
       const { travel, strideWorldPx } = measureGaitFootTravel(action);
       const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
@@ -800,18 +799,13 @@ describe('v12.57.0 the players move like people', () => {
       expect(strideWorldPx).toBeGreaterThan(0);
       const shares = resolveGaitFrameShares(action, n);
       expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
-      expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.07);
-      let e = 0;
-      let l = 0;
+      // v13.0: 16 frames a cycle, the strip itself carries the lock
+      expect(Math.min(...shares)).toBeGreaterThanOrEqual(1 / 16 - 1e-9);
       travel.forEach((t, i) => {
         if (t === null) return;
-        e += Math.abs(strideWorldPx / n - t);
-        l += Math.abs(shares[i] * strideWorldPx - t);
-        contacts += 1;
+        drift += Math.abs(shares[i] * strideWorldPx - t);
+        step += shares[i] * strideWorldPx;
       });
-      expect(l).toBeLessThanOrEqual(e + 1e-9);
-      even += e;
-      locked += l;
       // the cycle walks every frame in order
       let last = 0;
       const hit = new Set<number>();
@@ -823,7 +817,7 @@ describe('v12.57.0 the players move like people', () => {
       }
       expect(hit.size).toBe(n);
     }
-    expect(locked / contacts).toBeLessThan((even / contacts) * 0.5);
+    expect(drift / step).toBeLessThan(0.3);
     // a strip outside the forward gaits keeps the even split
     expect(resolveGaitFrameShares('backpedal_track', 8).every((s) => Math.abs(s - 1 / 8) < 1e-12)).toBe(true);
   });

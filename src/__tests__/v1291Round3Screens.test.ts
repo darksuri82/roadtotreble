@@ -48,7 +48,7 @@ describe('v12.91.0 last recheck · screens', () => {
   });
 
   it('the patch note tells the monthly award the way it runs: one story per award', () => {
-    const news = PATCH_NOTES[0]!.sections.flatMap((s) => s.items).find((i) => i.startsWith('**뉴스**'))!;
+    const news = PATCH_NOTES.find((n) => n.version === 'v12.91.0')!.sections.flatMap((s) => s.items).find((i) => i.startsWith('**뉴스**'))!;
     expect(news).not.toContain('한 시즌에 한 번만');
     expect(news).toContain('되풀이되지 않습니다');
   });

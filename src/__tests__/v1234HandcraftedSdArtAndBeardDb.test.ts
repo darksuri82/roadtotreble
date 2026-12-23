@@ -81,6 +81,7 @@ import {
   type PlayerBeardStyleId,
 } from '../types/appearance';
 import { RELEASE_LATEST, RELEASE_WINDOW } from './releaseWindow';
+import { isV13LyingFrame } from './v1300TestKit';
 
 // ----------------------------------------------------------------------------
 // Helpers
@@ -356,8 +357,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -401,6 +402,7 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
         // v12.73: the longer-limbed rig lies flat as the fouled man starts to rise and at the bicycle strike
         if ((f.action === 'foul_get_up' && f.localFrame === 1) || (f.action === 'shot_bicycle_kick' && f.localFrame === 4)) continue;
         // v12.76: the wrong-footed defender sits on the turf, and the sprawl lies out then kneels up
+        if (isV13LyingFrame(f)) continue;
         if ((f.action === 'slip_sit_fall' && f.localFrame === 3) || (f.action === 'slip_sprawl_fall' && [4, 6, 7].includes(f.localFrame))) continue;
         const top = (tier: 'S' | 'M' | 'L') =>
           computePixelGridBounds(
@@ -456,7 +458,7 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     }
   });
 
-  it('10. the kicks carry a one-frame smear into the strike and the run is an 8-frame contact / flight cycle', () => {
+  it('10. the kicks carry a one-frame smear into the strike and the run is a 16-frame contact / flight cycle', () => {
     const smearFrames = (action: PitchSpriteAction) =>
       SD_ACTION_POSES[action].map((p, k) => (p.smear ? k : -1)).filter((k) => k >= 0);
     expect(smearFrames('pass_kick')).toEqual([2]);
@@ -464,10 +466,10 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     expect(smearFrames('volley_kick')).toEqual([3]);
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
-      expect(spec.frameCount).toBe(8);
+      expect(spec.frameCount).toBe(16); // v13.0: 8 -> 16 (foot-locked gaits)
       const lifts = spec.frames.map((f) => f.bobLift);
       // two steps per cycle: both halves have a grounded contact and a lifted flight frame
-      for (const half of [lifts.slice(0, 4), lifts.slice(4)]) {
+      for (const half of [lifts.slice(0, 8), lifts.slice(8)]) {
         expect(Math.min(...half), action).toBe(0);
         expect(Math.max(...half), action).toBeGreaterThanOrEqual(1);
         // v12.38.0 bolder flight split on the 64px rig (jog +3 / sprint +4 / dribble +2, was <= 2)
@@ -528,28 +530,29 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
 
   it('12. sprite frames follow the gait phase; 1x plays up to 40Hz, 2x up to 32Hz and 4x up to 16Hz', () => {
     // v12.38.0 ceilings (were 28 / 28 / 12Hz) and phase scale (was 1 / 7/12 / 0.125)
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(60); // v13.0: 42 -> 60; v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(60); // v13.0: 36 -> 60; v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 1, 4: 0.45 });
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
-      // 1x: the 8 frames are visited in order over exactly one cycle, never skipping or repeating
-      // (v12.42: strides x0.8 for the 1500px turf, so 0.12/s keeps jog cadence under the 40Hz ceiling)
+      // 1x: the 16 frames are visited in order over exactly one cycle, never skipping or repeating
+      // (v12.42: strides x0.8 for the 1500px turf, so 0.12/s keeps jog cadence under the 40Hz ceiling;
+      // v13.0: 16 frames a cycle, read at a real jog of 0.055/s = 5.8 m/s)
       const seen: number[] = [];
       for (let k = 0; k < 64; k += 1) {
         const r = resolveAgentSpriteFrame(
-          { spriteAction: action, spriteAnimTimer: 999, facingRight: true, vx: 0.12, vy: 0, animPhase: 3 + k / 64 },
+          { spriteAction: action, spriteAnimTimer: 999, facingRight: true, vx: 0.055, vy: 0, animPhase: 3 + k / 64 },
           1,
         );
         if (seen[seen.length - 1] !== r.localFrame) seen.push(r.localFrame);
       }
-      expect(seen, action).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      expect(seen, action).toEqual(Array.from({ length: 16 }, (_, k) => k));
       // the timer is irrelevant: only the phase picks the frame
       const a = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: 0.12, vy: 0, animPhase: 0.4 }, 1);
       const b = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 77, facingRight: true, vx: 0.12, vy: 0, animPhase: 0.4 }, 1);
       expect(a.localFrame).toBe(b.localFrame);
     }
-    // 2x keeps the full 8-frame cycle while its cadence fits under the 32Hz ceiling (1:1 phase)
+    // 2x keeps the full 16-frame cycle while its cadence fits under the 32Hz ceiling (1:1 phase)
     const frames2x = new Set<number>();
     for (let k = 0; k < 64; k += 1) {
       frames2x.add(
@@ -559,7 +562,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
         ).localFrame,
       );
     }
-    expect(frames2x.size).toBe(8);
+    expect(frames2x.size).toBe(16);
     // v12.38.0: above the ceiling it snaps to every 2nd / 4th key pose of the SAME cycle, so the shown
     // pose never runs ahead of the true gait phase, nor a full step (4 frames) behind it
     const snapped2x = new Set<number>();
@@ -570,7 +573,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
         2,
       );
       // v12.57: the true frame of a phase is the foot-locked one (each frame holds its planted foot's share)
-      const truth = resolveGaitFrameForCycle('sprint', phase % 1, 8);
+      const truth = resolveGaitFrameForCycle('sprint', phase % 1, 16);
       expect(r.localFrame % 2).toBe(0);
       expect(r.localFrame).toBeLessThanOrEqual(truth);
       expect(truth - r.localFrame).toBeLessThan(4);

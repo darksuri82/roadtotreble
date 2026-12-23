@@ -55,6 +55,7 @@ import {
 } from './pitchBallMastery';
 import type { BallMasteryProfile, BallMasteryStyle, BallMasteryTouchPlan, PressEscapeRead } from './pitchBallMastery';
 import { resolveIndividualLicense, resolveTrickFlairShare } from './pitchIndividualLicense';
+import { V13_ONE_SHOT_IDS } from './pitchMotionV2Timing';
 import { recordPassOffsideSnapshot, recordShotOffsideSnapshot } from './pitchOffsideEngine';
 import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
 import {
@@ -873,6 +874,10 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   // v12.57 the bicycle kick and the knee slide
   'shot_bicycle_kick',
   'celebrate_knee_slide',
+  // v13.0 the reach / hop / cushion across him: their clock ran on from the gait before, only the last frame was seen
+  'lateral_stretch_reach',
+  'quick_hop_adjust',
+  'side_trap_cushion',
   // v12.59 ball mastery (each body plays out once from its first frame)
   'mastery_magnet_touch',
   'mastery_shoulder_drop',
@@ -981,6 +986,8 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'gk_calm_fake_cut',
   'gk_getup_with_ball',
   'gk_wave_push_up',
+  // v13.0 the second motion library (all but its running cycles)
+  ...V13_ONE_SHOT_IDS,
 ]);
 
 export function setAgentPose(
@@ -1359,6 +1366,7 @@ export function triggerPitchCallout(
   fxCue: PitchFxCueId,
   duration = 1.25,
 ) {
+  const man = (isHome ? state.homeAgents : state.awayAgents).find((a) => !a.sentOff && meterDist(a.x - x, a.y - y) < 0.8);
   state.activeCallout = {
     label,
     x,
@@ -1367,6 +1375,7 @@ export function triggerPitchCallout(
     fxCue,
     ttl: duration,
     maxTtl: duration,
+    idx: man?.slotIndex,
   };
 }
 
@@ -1699,7 +1708,6 @@ function agentFlatIndex(isHome: boolean, idx: number): number {
 /** Last instants before a shot arrives: the keeper dives / the blocker lunges onto the ball's path. */
 export const CONTACT_LUNGE_WINDOW_SEC = 0.24;
 export const GK_DIVE_LUNGE_SPEED = 0.42;
-export const BLOCK_LUNGE_SPEED = 0.36;
 
 /**
  * In-play players stay on the pitch. v12.52: up to the white lines themselves (about 0.7 m inside;
@@ -1829,6 +1837,43 @@ export function applyContactLunge(
     agent.y + ((ty - agent.y) / d) * step,
     false,
   );
+}
+
+/** v13.0 a keeper goes across his goal no slower than this once he has read it, his gloves reaching this far (m). */
+export const GK_DIVE_MIN_MS = 4.5;
+export const GK_DIVE_GLOVE_M = 1.3;
+/** v13.0 the pace a scripted match's shots leave its keeper to need, once he has read them (m/s). */
+export const GK_SCRIPT_DIVE_MS = 12;
+/** v13.0 a keeper who is beaten goes at a man's pace and falls short of it (m/s). */
+export const GK_DIVE_BEATEN_MS = 9.5;
+
+/**
+ * v13.0 a keeper whose save is settled (a scripted highlight, a scripted match's own shots) goes across at
+ * the pace that has his gloves on the ball as it gets there - one movement over the time he has, instead of
+ * a 30 m/s dart and a wait. `gloveM`: how much of the way his stretch covers. Bounded by the old dart.
+ */
+export function applyKeeperDive(gk: PlayerAgentState, tx: number, ty: number, etaSec: number, gloveM: number, dt: number, maxMs = GK_DIVE_LUNGE_SPEED * PITCH_WIDTH_M): void {
+  const gapM = meterDist(tx - gk.x, ty - gk.y);
+  const goM = gapM - gloveM;
+  if (goM < 0.005) return;
+  const ms = clamp(goM / Math.max(dt, etaSec), GK_DIVE_MIN_MS, maxMs);
+  const k = Math.min(goM, ms * dt) / gapM;
+  commitAgentPosition(gk, gk.x + (tx - gk.x) * k, gk.y + (ty - gk.y) * k, false);
+}
+
+/** v13.0 the quickest a man throws his body at a ball / a challenge, on top of his run (m/s). */
+export const BLOCK_LUNGE_MAX_MS = 12.5;
+
+/**
+ * v13.0 a block / a committed challenge at a body's pace: he is there when the ball is (`etaSec`), never
+ * slid 2-3 m across the grass in a couple of ticks (the old lunge ran at 25-38 m/s, standing up).
+ */
+export function applyBlockLunge(agent: PlayerAgentState, tx: number, ty: number, etaSec: number, dt: number): void {
+  const gapM = meterDist(tx - agent.x, ty - agent.y);
+  if (gapM < 0.005) return;
+  const ms = clamp(gapM / Math.max(dt, etaSec), 3, BLOCK_LUNGE_MAX_MS);
+  const k = Math.min(1, (ms * dt) / gapM);
+  commitAgentPosition(agent, agent.x + (tx - agent.x) * k, agent.y + (ty - agent.y) * k, false);
 }
 
 /** Diagnostic: counts kicks whose kicker is not at the ball (must stay 0). */
@@ -3159,6 +3204,12 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     state.activeSkillMove = null;
     return;
   }
+  // v13.0 the move is over the moment the ball has left him (struck out of the trick, taken off him): the
+  // trick used to go on rolling a ball the flight was already carrying, and it flew at twice its speed
+  if (state.ball.ownerIdx !== move.actorIdx || state.ball.ownerTeamIsHome !== move.isHome) {
+    state.activeSkillMove = null;
+    return;
+  }
 
   const spec = SKILL_MOVE_CATALOG[move.id];
   const prevP = move.progress;
@@ -3461,7 +3512,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     fxCue: 'knuckle_wake',
     spinZMag: 0,
     spinY: -3.4,
-    wobbleAmp: 0.024,
+    wobbleAmp: 0.012,
     preferredMaxArcZ: 0.56,
     baseSpeed: 1.04,
   },
@@ -3702,13 +3753,31 @@ export interface BallStepKinematics {
   vz: number;
 }
 
+/**
+ * v13.0 how often a knuckle ball changes its mind on the way (half waves): one wander out, one back across,
+ * one home, about 0.8 m of it. It used to snake 1.6 m either side five times over, at up to 40 m/s sideways.
+ */
+export const KNUCKLE_HALF_WAVES = 3;
+
+/**
+ * v13.0 the way square across a shot's line, for a swerve given in pitch heights: square on the grass
+ * (metres), not on the 0..1 square - a slanting shot used to be sped up and dragged backwards by its wobble.
+ */
+export function resolveShotAcross(dx: number, dy: number): { x: number; y: number } {
+  const mx = dx * PITCH_LENGTH_M;
+  const my = dy * PITCH_WIDTH_M;
+  const d = Math.max(1e-6, Math.hypot(mx, my));
+  return { x: ((-my / d) * PITCH_WIDTH_M) / PITCH_LENGTH_M, y: mx / d };
+}
+
 function knuckleWaveDeriv(progress: number, amp: number, duration: number): number {
   if (amp <= 0 || duration <= 0) return 0;
-  // W(u) = amp * sin(pi*u) * sin(5*pi*u) vanishes cleanly at u=0 and u=1 -> zero net endpoint error!
+  // W(u) = amp * sin(pi*u) * sin(n*pi*u) vanishes cleanly at u=0 and u=1 -> zero net endpoint error!
   const u = clamp(progress, 0, 1);
+  const n = KNUCKLE_HALF_WAVES;
   const dWdu =
-    Math.PI * Math.cos(Math.PI * u) * Math.sin(5 * Math.PI * u) +
-    5 * Math.PI * Math.sin(Math.PI * u) * Math.cos(5 * Math.PI * u);
+    Math.PI * Math.cos(Math.PI * u) * Math.sin(n * Math.PI * u) +
+    n * Math.PI * Math.sin(Math.PI * u) * Math.cos(n * Math.PI * u);
   return (amp * dWdu) / duration;
 }
 
@@ -4001,9 +4070,7 @@ export function solveGuidedShotBallistics(params: {
 
   const dx = end.x - origin.x;
   const dy = end.y - origin.y;
-  const dist = Math.max(1e-4, Math.hypot(dx, dy));
-  const perpX = -dy / dist;
-  const perpY = dx / dist;
+  const { x: perpX, y: perpY } = resolveShotAcross(dx, dy);
 
   const styleDefaultZ0 =
     shotStyle === 'power_header'
@@ -4745,6 +4812,14 @@ export function resolveFeetPassLead(params: {
   };
 }
 
+/**
+ * v13.0 the 50:50 is over the moment one of them strikes the ball. It used to stay open under the flight:
+ * the scrum turned the striker back round to face his rival and slowed the shot he had just hit to a loose ball.
+ */
+function endContestedDuelOnStrike(state: PitchSimState): void {
+  if (state.activeDuel?.contested) state.activeDuel = null;
+}
+
 export function launchBallFlight(params: {
   state: PitchSimState;
   flightType: BallFlightType;
@@ -4794,6 +4869,7 @@ export function launchBallFlight(params: {
   } = params;
 
   const ball = state.ball;
+  endContestedDuelOnStrike(state);
   const actualFromX = ball.x;
   const actualFromY = ball.y;
   // v12.85 struck first time: he had it for a blink, or it was still coming to him (the body only)
@@ -5038,6 +5114,12 @@ export const SIGNATURE_SHOT_CALLOUT_LABELS: Partial<Record<PitchShotStyleId, str
   finesse_curler: '감아차기!',
 };
 
+/** v13.0 the mean pace (m/s) of the hardest strike over its whole flight. */
+export const SHOT_MAX_MEAN_MS = 44;
+
+/** v13.0 a man who has just struck a shot cannot play the ball again for this long (s). */
+export const SHOT_FOLLOW_THROUGH_SEC = 0.22;
+
 /**
  * Launches a 2.5D Magnus + gravity + knuckleball guided shot synced cleanly to endpoint.
  */
@@ -5072,8 +5154,11 @@ export function launchBallisticShot(params: {
 
   const spec = SHOT_STYLE_CATALOG[shotStyle];
   const dist = Math.hypot(toX - fromX, toY - fromY);
-  const rawDur =
-    params.duration ?? resolveShotFlightDuration(shotStyle, dist);
+  // v13.0 no strike leaves the boot faster than a man can hit it (a 35 m shot used to cross at 78 m/s)
+  const rawDur = Math.max(
+    params.duration ?? resolveShotFlightDuration(shotStyle, dist),
+    meterDist(toX - fromX, toY - fromY) / SHOT_MAX_MEAN_MS,
+  );
   const incomingZ =
     state.ball.z > 0.04 ? clamp(state.ball.z, 0.04, 0.95) : undefined;
 
@@ -5102,6 +5187,7 @@ export function launchBallisticShot(params: {
   // v12.85 the ball as it came to him (the strike below overwrites it) - for the body only
   const shotDressPre = captureShotDressPre(state, shooter);
   noteKickContact(state, shooter, fromX, fromY);
+  endContestedDuelOnStrike(state);
   const ball = state.ball;
   ball.x = fromX;
   ball.y = fromY;
@@ -5127,6 +5213,8 @@ export function launchBallisticShot(params: {
   ball.flightElapsed = 0;
   state.openPlayShot = null;
   recordBallTouch(ball, shooter.isHome, shooter.slotIndex);
+  // v13.0 his foot has to come back down: a ball blocked at his toe is not struck again within the same step
+  shooter.touchCooldown = Math.max(shooter.touchCooldown, SHOT_FOLLOW_THROUGH_SEC);
   // v12.58 Law 11: the shot is the ball played by a team-mate - a rebound off the keeper / the frame to
   // a man who stood offside as it was struck is an offence
   recordShotOffsideSnapshot(state, shooter.isHome, shooter.slotIndex);
@@ -5341,7 +5429,8 @@ export const GK_HELD_BALL_AHEAD = 0.005;
 /** It is eased there from where it was caught (never a position snap). */
 const GK_HELD_BALL_PULL = 22;
 const GK_HELD_BALL_Z_PULL = 9;
-const GK_HELD_BALL_MAX_SPEED = 0.9;
+/** ... no faster than his arms bring it in (m/s over his own movement). */
+const GK_HELD_BALL_MAX_MS = 20;
 
 function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number): void {
   // in front of his chest: along his walk when he moves, toward the pitch when he stands
@@ -5350,13 +5439,16 @@ function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number
   const fy = ownerSpeed > 0.03 ? owner.vy / ownerSpeed : 0;
   const hx = owner.x + fx * GK_HELD_BALL_AHEAD;
   const hy = owner.y + fy * GK_HELD_BALL_AHEAD;
-  let vx = owner.vx + (hx - ball.x) * GK_HELD_BALL_PULL;
-  let vy = owner.vy + (hy - ball.y) * GK_HELD_BALL_PULL;
-  const sp = Math.hypot(vx, vy);
-  if (sp > GK_HELD_BALL_MAX_SPEED) {
-    vx *= GK_HELD_BALL_MAX_SPEED / sp;
-    vy *= GK_HELD_BALL_MAX_SPEED / sp;
+  // v13.0 gathered in at a hand's pace: a ball caught at full stretch comes in over 3-4 frames (it was one, at 78+ m/s)
+  let pullX = (hx - ball.x) * GK_HELD_BALL_PULL;
+  let pullY = (hy - ball.y) * GK_HELD_BALL_PULL;
+  const pullMs = meterDist(pullX, pullY);
+  if (pullMs > GK_HELD_BALL_MAX_MS) {
+    pullX *= GK_HELD_BALL_MAX_MS / pullMs;
+    pullY *= GK_HELD_BALL_MAX_MS / pullMs;
   }
+  const vx = owner.vx + pullX;
+  const vy = owner.vy + pullY;
   ball.x += vx * dt;
   ball.y += vy * dt;
   ball.vx = vx;
@@ -7067,9 +7159,7 @@ function stepBallPhysicsCore(
       const tEnd = Math.min(dur, tStart + dt);
       const dx = ball.destX - ball.originX;
       const dy = ball.destY - ball.originY;
-      const dist = Math.max(1e-4, Math.hypot(dx, dy));
-      const perpX = -dy / dist;
-      const perpY = dx / dist;
+      const { x: perpX, y: perpY } = resolveShotAcross(dx, dy);
 
       const k: BallStepKinematics = {
         x: ball.x,
@@ -7106,7 +7196,7 @@ function stepBallPhysicsCore(
       ball.vx = k.vx;
       ball.vy = k.vy;
       ball.vz = k.vz;
-      ball.wobblePhase = (tEnd / dur) * Math.PI * 5;
+      ball.wobblePhase = (tEnd / dur) * Math.PI * KNUCKLE_HALF_WAVES;
       ball.flightProgress = tEnd >= dur - 1e-6 ? 1 : clamp(tEnd / dur, 0, 1);
     } else {
       // v12.35 rigid-body pass / cross / switch / clearance: the launch velocity is all it was given,
@@ -7303,7 +7393,7 @@ function stepBallPhysicsCore(
     // Record motion trail ONLY while ball is genuinely moving in flight
     if (Math.hypot(ball.x - ball.prevX, ball.y - ball.prevY) > 0.0015) {
       ball.trail.push({ x: ball.x, y: ball.y, z: ball.z, flightType: ball.flightType });
-      const maxTrail = state.director?.stage === 'shot_flight' ? 16 : 10;
+      const maxTrail = state.director?.stage === 'shot_flight' || ball.flightType === 'shot' ? 16 : 10;
       while (ball.trail.length > maxTrail) {
         ball.trail.shift();
       }

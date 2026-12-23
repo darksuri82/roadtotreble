@@ -1027,7 +1027,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(regSwitches).toBeGreaterThanOrEqual(baseSwitches);
     });
 
-    it('advances Overlapping WB attacking x-position, increases crosses, leaves transition_defend recovery lag, and stages designated set-piece takers', { timeout: 60000 }, () => {
+    it('advances Overlapping WB attacking x-position, increases crosses, leaves transition_defend recovery lag, and stages designated set-piece takers', { timeout: 240_000 }, () => {
       const homeSquad = buildStandard433Squad('wb2d-h');
       homeSquad[1] = makePlayer({
         id: 'wb-slot1',
@@ -1162,7 +1162,8 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       // v12.37: live open play is sampled from a mid-half resume (a period start is a staged kick-off)
       // v12.39: 20 seeds (was 5) - wing-back crosses are rare events (0-2 a run); the touch-impulse
       // dribble makes single runs noisier, so the role effect is read over a real sample
-      for (let s = 1; s <= 20; s += 1) {
+      // v13.0: 40 seeds - over 60 of them the lead reads 0.051 (v12.91) and 0.052 (v13.0), single twenties 0.027 - 0.06
+      for (let s = 1; s <= 40; s += 1) {
         const simA = createPitchSimState({
           seed: `wb-run-${s}`,
           homeTeamId: USER_CLUB_ID,

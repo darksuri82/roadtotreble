@@ -24,6 +24,9 @@ export const REFEREE_FOUL_STAND_M = 4.5;
 /** The whistle + point gesture after a foul, and the card held up (s). */
 export const REFEREE_SIGNAL_SEC = 0.95;
 
+/** v13.0 no player this near him as a kick-off is staged (m). */
+const KICKOFF_REFEREE_ROOM_M = 3.5;
+
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 export function createRefereeState(): PitchRefereeState {
@@ -83,6 +86,24 @@ function standOff(fromX: number, fromY: number, spotX: number, spotY: number, ur
     y: clamp(spotY + (dym / d) * (REFEREE_FOUL_STAND_M / PITCH_WIDTH_M), 0.03, 0.97),
     urgent,
   };
+}
+
+/** v13.0 a kick-off is staged: he waits where he will run from, by the circle, on the first side with room for him. */
+export function placeRefereeForKickoff(state: PitchSimState): void {
+  const ref = state.referee;
+  if (!ref) return;
+  const spot = resolveRefereeTarget(state);
+  const men = [...state.homeAgents, ...state.awayAgents];
+  const roomAt = (x: number, y: number) =>
+    Math.min(...men.map((a) => Math.hypot((a.x - x) * PITCH_LENGTH_M, (a.y - y) * PITCH_WIDTH_M)));
+  const sides = [
+    [spot.x, spot.y],
+    [1 - spot.x, spot.y],
+    [spot.x, 1 - spot.y],
+    [1 - spot.x, 1 - spot.y],
+  ] as const;
+  const [x, y] = sides.find(([sx, sy]) => roomAt(sx, sy) > KICKOFF_REFEREE_ROOM_M) ?? sides[0];
+  Object.assign(ref, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, spriteAction: 'idle', spriteAnimTimer: 0, signalTimer: 0 });
 }
 
 /** One fixed step of the referee (moved after the players, before rendering). */

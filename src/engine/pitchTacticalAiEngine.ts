@@ -10,7 +10,7 @@ import type {
   TeamRelationalPlanCache,
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
-import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
+import { isBallOutOfPlay, isRestartActor, resolveFreeKickRetreat, wasSteeredByRestartThisTick } from './pitchRestartEngine';
 import {
   resolveStyleFinishingShotLean,
   STYLE_FINISHING_EXTRA_PASS_EDGE,
@@ -112,14 +112,14 @@ import {
   resolveVisionReach,
 } from './pitchEpvDecision';
 import {
-  BLOCK_LUNGE_SPEED,
   INTERCEPT_MAX_PROGRESS,
   BALL_GRAVITY,
   INTERCEPT_MAX_Z,
   INTERCEPT_MIN_PROGRESS,
   CONTACT_LUNGE_WINDOW_SEC,
   GK_DIVE_CONTACT_RADIUS,
-  GK_DIVE_LUNGE_SPEED,
+  GK_DIVE_GLOVE_M,
+  GK_SCRIPT_DIVE_MS,
   INTERCEPT_FOOT_RADIUS,
   PASS_RECEPTION_RADIUS,
   planPassFlight,
@@ -130,7 +130,9 @@ import {
   resolveKeeperDiveProfile,
   resolveLiveKeeperDiveProfile,
   applyAgentSteering,
+  applyBlockLunge,
   applyContactLunge,
+  applyKeeperDive,
   atkX,
   clamp,
   getAttackDepth,
@@ -1406,6 +1408,16 @@ export function launchOpenPlayShotOnGoal(
     const lineY = fromY + (aimY - fromY) * toKeeperShare;
     const need = Math.abs(lineY - gk.y) - GK_DIVE_CONTACT_RADIUS * 0.8;
     const available = dive.diveSpeed * Math.max(0, dur * toKeeperShare - dive.reactionSec);
+    const manly = (GK_SCRIPT_DIVE_MS / PITCH_WIDTH_M) * Math.max(0, dur * toKeeperShare - dive.reactionSec);
+    if (need > manly && need <= available) {
+      // v13.0 he would have to fly for it: struck near enough that a real dive has it (the same save)
+      const lineTarget = gk.y + Math.sign(lineY - gk.y) * (manly + GK_DIVE_CONTACT_RADIUS * 0.8);
+      aimY = clamp(
+        fromY + (lineTarget - fromY) / toKeeperShare,
+        GOAL_POST_Y_MIN + GOAL_POST_RADIUS * 2,
+        GOAL_POST_Y_MAX - GOAL_POST_RADIUS * 2,
+      );
+    }
     if (need > available) {
       // v12.37: a finish the keeper could not reach is no longer steered onto the post nearly half
       // the time. Mostly it is struck nearer the keeper (a real save), sometimes it slides narrowly
@@ -5400,14 +5412,20 @@ export function updateTeamAgentsTactical(params: {
           sb.flightElapsed >= dive.reactionSec + (state.openPlayShot.curlReadDelaySec ?? 0)
         ) {
           const share = Math.abs(sdx) > 1e-4 ? clamp((agent.x - sb.x) / sdx, 0, 1) : 0;
-          const lineY = sb.y + sdy * share;
+          // v13.0 a scripted match's keeper reads the bend as well (its slope now and where it ends), so he
+          // goes once and smoothly instead of standing in his dive until the curler has straightened
+          const bend = state.liveResolve || Math.abs(sb.vx) < 1e-4 ? 0 : (sb.vy / sb.vx) * sdx - sdy;
+          const lineY = sb.y + sdy * share + bend * share * (1 - share);
           const gap = Math.abs(lineY - agent.y);
           const fromY = agent.y;
-          applyContactLunge(agent, agent.x, lineY, dive.diveSpeed, effDt);
+          const reachM = state.liveResolve ? LIVE_GK_TUNING.reachM : GK_DIVE_REACH_M;
+          if (state.liveResolve) applyContactLunge(agent, agent.x, lineY, dive.diveSpeed, effDt);
+          // v13.0 a scripted match knows he gets a glove to it: he goes across in the time the ball leaves
+          // him, his gloves reaching the rest (he used to flash 3 m over the grass at 30 m/s, then wait)
+          else applyKeeperDive(agent, agent.x, lineY, resolveShotEtaAtKeeper(sb, agent.x), GK_DIVE_GLOVE_M, effDt);
           agent.vx = 0;
           agent.vy = 0;
           // v12.78 the step across, then the take-off timed so his full stretch meets the ball
-          const reachM = state.liveResolve ? LIVE_GK_TUNING.reachM : GK_DIVE_REACH_M;
           const eta = resolveShotEtaAtKeeper(sb, agent.x, resolveKeeperReachAlongX(reachM, Math.abs(lineY - agent.y) * PITCH_WIDTH_M));
           stepKeeperShotSavePose(agent, gap, resolveKeeperDiveSide(fromY, lineY), eta, predictShotZ(sb, eta), effDt);
         } else {
@@ -5425,7 +5443,7 @@ export function updateTeamAgentsTactical(params: {
           const off = Math.hypot(px - agent.x, py - agent.y);
           const ballEta = t * (1 - sb.flightProgress) * sb.flightDuration;
           if (off < 0.03 && ballEta <= CONTACT_LUNGE_WINDOW_SEC + 0.06) {
-            applyContactLunge(agent, px, py, BLOCK_LUNGE_SPEED, effDt);
+            applyBlockLunge(agent, px, py, ballEta, effDt);
           }
         }
       }
@@ -5600,14 +5618,13 @@ export function updateTeamAgentsTactical(params: {
         state.ball.flightProgress < 1 &&
         (1 - state.ball.flightProgress) * state.ball.flightDuration <= CONTACT_LUNGE_WINDOW_SEC
       ) {
-        applyContactLunge(
-          agent,
-          state.ball.destX,
-          state.ball.destY,
-          i === 0 ? GK_DIVE_LUNGE_SPEED : BLOCK_LUNGE_SPEED,
-          effDt,
-        );
-        if (i === 0) setAgentPose(agent, 'gk_dive', 0.4, 'none');
+        if (i === 0) {
+          applyKeeperDive(agent, state.ball.destX, state.ball.destY, (1 - state.ball.flightProgress) * state.ball.flightDuration, 0, effDt);
+          setAgentPose(agent, 'gk_dive', 0.4, 'none');
+        } else {
+          const left = (1 - state.ball.flightProgress) * state.ball.flightDuration;
+          applyBlockLunge(agent, state.ball.destX, state.ball.destY, left, effDt);
+        }
       }
       continue;
     }
@@ -6753,6 +6770,16 @@ export function updateTeamAgentsTactical(params: {
         if (lifted > sprintDemand + 0.02) state.stats.recoveryRunTicks = (state.stats.recoveryRunTicks ?? 0) + 1;
         sprintDemand = Math.max(sprintDemand, lifted);
       }
+    }
+
+    // v13.0 ten yards at a free kick: nobody but the kicker's side stands over the ball
+    if (state.restart && i !== 0) {
+      const back = resolveFreeKickRetreat(state.restart, isHome, { x: targetX, y: targetY });
+      if (back) {
+        targetX = back.x;
+        targetY = back.y;
+      }
+      if (resolveFreeKickRetreat(state.restart, isHome, agent)) sprintDemand = Math.max(sprintDemand, 0.62);
     }
 
     applyBreakChaseSteering(breakChase, breakCarrier, isHome, i, {

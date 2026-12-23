@@ -9,9 +9,12 @@ import {
   PITCH_WORLD_TURF_W,
   PITCH_WORLD_W,
   PITCH_GOAL_CROSSBAR_LIFT_PX,
+  PITCH_GOAL_CROSSBAR_Z,
   resolvePitchBallLiftPx,
   type PitchCameraProjection,
 } from './pitchCameraEngine';
+import { computeNetWaveOffset, netRippleAgeSec } from './pitchImpactFx';
+import { V13_AIRBORNE_BODIES, V13_ALONG_LINE_BODIES, V13_GROUNDED_SLIDE_BODIES } from './pitchMotionV2Timing';
 import type { PitchFinalTheme, PitchSpriteAction } from './pitchSimTypes';
 
 // ============================================================================
@@ -386,6 +389,8 @@ export class PitchStadiumRenderer {
   private baseCanvas: StadiumCanvasLike | null = null;
   private multiplyCanvas: StadiumCanvasLike | null = null;
   private screenCanvas: StadiumCanvasLike | null = null;
+  private farStandCanvas: StadiumCanvasLike | null = null;
+  private farStandKey = '';
   private baseKey = '';
   private lightKey = '';
   private lastProfile: StadiumThemeLightingProfile = resolveStadiumThemeProfile('none', false);
@@ -428,6 +433,22 @@ export class PitchStadiumRenderer {
       }
     }
     return this.baseCanvas;
+  }
+
+  /** v13.0 the stand past the far touchline (baked the first time the frame rises to it). */
+  public ensureFarStandCanvas(params: StadiumBaseBakeParams): StadiumCanvasLike | null {
+    const homeColor = params.homeColor ?? '#10b981';
+    const awayColor = params.awayColor ?? '#38bdf8';
+    const isBigMatch = Boolean(params.isBigMatch);
+    const nextKey = `${params.theme}|${homeColor}|${awayColor}|${isBigMatch}`;
+    if (this.farStandCanvas && this.farStandKey === nextKey) return this.farStandCanvas;
+    this.farStandCanvas ??= this.createCanvas(PITCH_WORLD_W, FAR_STAND_H_PX);
+    const ctx = this.farStandCanvas?.getContext('2d');
+    if (ctx) {
+      bakeFarStand(ctx, resolveStadiumThemeProfile(params.theme, isBigMatch), homeColor, awayColor);
+      this.farStandKey = nextKey;
+    }
+    return this.farStandCanvas;
   }
 
   public ensureLightmapCanvases(params: {
@@ -506,8 +527,14 @@ export class PitchStadiumRenderer {
       this.screenCanvas.height = 0;
       this.screenCanvas = null;
     }
+    if (this.farStandCanvas) {
+      this.farStandCanvas.width = 0;
+      this.farStandCanvas.height = 0;
+      this.farStandCanvas = null;
+    }
     this.baseKey = '';
     this.lightKey = '';
+    this.farStandKey = '';
   }
 
   private bakeStaticStadiumBase(
@@ -1119,7 +1146,15 @@ export interface StadiumShadowPlayerInput {
   readonly facingRight: boolean;
   /** v12.78 a keeper's dive along his line (-1 / +1): his shadow lies along it too */
   readonly diveSide?: number;
+  /** v13.0 how high (sprite px) his boots are off the turf in the frame he is drawn in; absent: told by the action. */
+  readonly liftPx?: number;
+  /** v13.0 screen px the figure is set off its spot by the foot lock: the shadow stays under the boots. */
+  readonly shiftX?: number;
+  readonly shiftY?: number;
 }
+
+/** v13.0 boots this high (sprite px) count as off the turf: a jump, not a running stride. */
+export const STADIUM_SHADOW_AIR_LIFT_PX = 3;
 
 export interface StadiumShadowPassParams {
   readonly players: readonly StadiumShadowPlayerInput[];
@@ -1153,9 +1188,11 @@ export function drawStadiumWorldShadows(
   for (let i = 0; i < players.length; i += 1) {
     const pl = players[i];
     const sp = proj.pitchToScreen(pl.nx, pl.ny);
-    const fx = Math.round(sp.x);
-    const fy = Math.round(sp.y);
-    const isAirborne =
+    const fx = Math.round(sp.x + (pl.shiftX ?? 0));
+    const fy = Math.round(sp.y + (pl.shiftY ?? 0));
+    const lift = pl.liftPx;
+    const listedAirborne =
+      V13_AIRBORNE_BODIES.has(pl.spriteAction) ||
       pl.spriteAction === 'header_jump' ||
       pl.spriteAction === 'gk_dive' ||
       pl.spriteAction === 'gk_dive_catch' ||
@@ -1167,19 +1204,27 @@ export function drawStadiumWorldShadows(
       pl.spriteAction === 'gk_starfish_jump' ||
       pl.spriteAction === 'gk_fingertip_post' ||
       pl.spriteAction === 'gk_double_punch';
-    const isSlide = pl.spriteAction === 'slide_tackle' || pl.spriteAction === 'shot_stretch_slide_finish';
+    // the frame he is drawn in knows better than the name of the pose: the shadow parts as he leaves the turf
+    const isAirborne = lift !== undefined ? lift >= STADIUM_SHADOW_AIR_LIFT_PX : listedAirborne;
+    const rise = lift !== undefined ? Math.min(1, Math.max(0, lift) / 18) : 0;
+    const isSlide =
+      !isAirborne &&
+      (pl.spriteAction === 'slide_tackle' ||
+        pl.spriteAction === 'shot_stretch_slide_finish' ||
+        V13_GROUNDED_SLIDE_BODIES.has(pl.spriteAction));
     // v12.78 the keeper laid out along his goal line: the shadow runs up / down the screen with him
     const alongLine =
       Boolean(pl.diveSide) &&
       (pl.spriteAction === 'gk_dive' ||
         pl.spriteAction === 'gk_dive_catch' ||
         pl.spriteAction === 'gk_fingertip_post' ||
-        pl.spriteAction === 'gk_strong_parry');
+        pl.spriteAction === 'gk_strong_parry' ||
+        V13_ALONG_LINE_BODIES.has(pl.spriteAction));
 
     // Tight ground contact AO directly under boots
     const aoRx = Math.max(
       4,
-      Math.round((isSlide ? 12.5 : isAirborne ? 6.2 : 7.8) * spriteScale),
+      Math.round((isSlide ? 12.5 : isAirborne ? 6.2 : 7.8) * (1 - rise * 0.34) * spriteScale),
     );
     const aoRy = Math.max(2, Math.round(aoRx * 0.36));
     ctx.fillStyle = isAirborne ? 'rgba(8, 16, 12, 0.24)' : 'rgba(8, 16, 12, 0.42)';
@@ -1196,14 +1241,16 @@ export function drawStadiumWorldShadows(
       const tierMult = pl.heightTier === 'L' ? 1.12 : pl.heightTier === 'S' ? 0.90 : 1.0;
       const castLen = (isSlide ? 13 : isAirborne ? 14 : 15.5) * tierMult * spriteScale;
       const castOffX = Math.round(
-        castLen * STADIUM_SHADOW_CAST_DX * (isAirborne ? 1.15 : 0.72),
+        castLen * STADIUM_SHADOW_CAST_DX * (isAirborne && lift === undefined ? 1.15 : 0.72) +
+          (lift ?? 0) * spriteScale * STADIUM_SHADOW_CAST_DX * 1.4,
       );
       const castOffY = Math.round(
-        castLen * STADIUM_SHADOW_CAST_DY * (isAirborne ? 1.15 : 0.72),
+        castLen * STADIUM_SHADOW_CAST_DY * (isAirborne && lift === undefined ? 1.15 : 0.72) +
+          (lift ?? 0) * spriteScale * STADIUM_SHADOW_CAST_DY * 1.4,
       );
       const bodyRx = Math.max(
         5,
-        Math.round((isSlide ? 15 : 9.5) * tierMult * spriteScale),
+        Math.round((isSlide ? 15 : 9.5) * (1 - rise * 0.28) * tierMult * spriteScale),
       );
       const bodyRy = Math.max(2.5, Math.round(bodyRx * 0.40));
       const tiltRad = isSlide ? (pl.facingRight ? 0.14 : -0.14) : 0.26;
@@ -1646,6 +1693,15 @@ export interface PitchGoalRippleLike {
   readonly side: 'left' | 'right';
   readonly intensity: number;
   readonly impactY?: number;
+  /** v13.0 the height it went in at (sim z) and how hard (0 .. 1): where the pocket is and how deep. */
+  readonly impactZ?: number;
+  readonly power?: number;
+}
+
+/** v13.0 a struck frame still ringing: whole px its top stands off its place. */
+export interface PitchGoalFrameShake {
+  readonly side: 'left' | 'right';
+  readonly px: number;
 }
 
 /** Spring-net bulge (world px, >= 0) of the back-net slice at rowFrac (0 top .. 1 bottom of the goal) */
@@ -1771,6 +1827,7 @@ function drawNetMesh(
   d: Pt,
   color: string,
   bulge?: (u: number, v: number) => Pt,
+  SEG = 6,
 ): void {
   const lenU = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - d.x, c.y - d.y));
   const lenV = Math.max(Math.hypot(d.x - a.x, d.y - a.y), Math.hypot(c.x - b.x, c.y - b.y));
@@ -1782,7 +1839,6 @@ function drawNetMesh(
     const o = bulge(u, v);
     return { x: p.x + o.x, y: p.y + o.y };
   };
-  const SEG = 6;
   for (let i = 1; i < nU; i += 1) {
     const u = i / nU;
     for (let k = 0; k < SEG; k += 1) pixelLine(ctx, at(u, k / SEG), at(u, (k + 1) / SEG), color);
@@ -1833,16 +1889,28 @@ function resolveGoalRipple(goalRipple: PitchGoalRippleLike | null, side: 'left' 
   const impactWorldY =
     active && goalRipple && goalRipple.impactY !== undefined ? PITCH_WORLD_PAD_Y + goalRipple.impactY * PITCH_WORLD_TURF_H : midY;
   const impactFrac = Math.min(0.95, Math.max(0.05, (impactWorldY - goalTop) / (STADIUM_GOAL_HALF_H_PX * 2)));
-  return { active, intensity, impactFrac };
+  // up the sloping panel: 0 at the rear bar, 1 on the turf
+  const z = active && goalRipple ? goalRipple.impactZ ?? 0.12 : 0.12;
+  const impactV = Math.min(0.95, Math.max(0.06, 1 - z / (PITCH_GOAL_CROSSBAR_Z * GOAL_REAR_TOP_HEIGHT_FRAC)));
+  const power = active && goalRipple ? goalRipple.power ?? 0.6 : 0;
+  return { active, intensity, impactFrac, impactV, power, ageSec: netRippleAgeSec(intensity) };
+}
+
+/** v13.0 the ringing frame: the bars' tops move, the feet stay in the turf. */
+function shakeGoalFrame(g: GoalScreenFrame, side: 'left' | 'right', shake: PitchGoalFrameShake | null | undefined): GoalScreenFrame {
+  if (!shake || shake.side !== side || shake.px === 0) return g;
+  const off = (p: Pt, k: number): Pt => ({ x: p.x + Math.round(shake.px * k), y: p.y });
+  return { ...g, ft: off(g.ft, 1), nt: off(g.nt, 1), fbt: off(g.fbt, 0.5), nbt: off(g.nbt, 0.5) };
 }
 
 export function drawPixelGoalsBackLayer(
   ctx: CanvasRenderingContext2D,
   proj: PitchCameraProjection,
   goalRipple: PitchGoalRippleLike | null,
+  shake?: PitchGoalFrameShake | null,
 ): void {
   for (const side of ['left', 'right'] as const) {
-    const g = resolveGoalScreenFrame(proj, side);
+    const g = shakeGoalFrame(resolveGoalScreenFrame(proj, side), side, shake);
     const rip = resolveGoalRipple(goalRipple, side);
     const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();
@@ -1867,9 +1935,18 @@ export function drawPixelGoalsBackLayer(
     // the back net slopes from the rear top bar to the ground; a goal bulges it outward at the impact
     const bulge = (u: number, v: number): Pt => {
       if (!rip.active) return { x: 0, y: 0 };
-      const push = computeNetRippleOffset(rip.intensity, u, rip.impactFrac) * g.scale * Math.sin(Math.PI * Math.min(1, v * 1.15));
-      return { x: g.out * push, y: 0 };
+      // v13.0 a pocket where the ball went in and a wave running out from it through the whole mesh
+      const push = computeNetWaveOffset(rip.ageSec, u, v, rip.impactFrac, rip.impactV, rip.power) * g.scale;
+      return { x: g.out * push, y: -push * 0.22 };
     };
+    /** the roof and the side nets are laced to the back net: they shiver with it, less and a beat later */
+    const shiver = (edge: number): ((u: number, v: number) => Pt) | undefined =>
+      rip.active
+        ? (u, v) => {
+            const w = computeNetWaveOffset(rip.ageSec - 0.07, edge, u, rip.impactFrac, rip.impactV, rip.power) * g.scale * 0.34 * Math.sin(Math.PI * v);
+            return { x: g.out * w * 0.5, y: w };
+          }
+        : undefined;
     const backFill = rip.active ? `rgba(255, 251, 235, ${(0.08 + flash * 0.05).toFixed(2)})` : 'rgba(241, 245, 249, 0.07)';
     const SL = 12;
     for (let k = 0; k < SL; k += 1) {
@@ -1884,13 +1961,13 @@ export function drawPixelGoalsBackLayer(
       fillQuad(ctx, { x: a0.x + m0.x * 0.6, y: a0.y }, { x: a1.x + m1.x * 0.6, y: a1.y }, { x: b1.x + m1.x * 0.2, y: b1.y }, { x: b0.x + m0.x * 0.2, y: b0.y }, backFill);
     }
     const strand = rip.active ? `rgba(255, 251, 235, ${(0.38 + flash * 0.16).toFixed(2)})` : 'rgba(241, 245, 249, 0.34)';
-    drawNetMesh(ctx, g.fbt, g.nbt, g.nbg, g.fbg, strand, bulge);
+    drawNetMesh(ctx, g.fbt, g.nbt, g.nbg, g.fbg, strand, rip.active ? bulge : undefined, rip.active ? 12 : 6);
 
     // the far side net and the roof (both behind anything in the goal mouth)
     fillQuad(ctx, g.fg, g.ft, g.fbt, g.fbg, 'rgba(241, 245, 249, 0.06)');
-    drawNetMesh(ctx, g.ft, g.fbt, g.fbg, g.fg, 'rgba(241, 245, 249, 0.3)');
+    drawNetMesh(ctx, g.ft, g.fbt, g.fbg, g.fg, 'rgba(241, 245, 249, 0.3)', shiver(0.08));
     fillQuad(ctx, g.ft, g.nt, g.nbt, g.fbt, 'rgba(241, 245, 249, 0.05)');
-    drawNetMesh(ctx, g.ft, g.nt, g.nbt, g.fbt, 'rgba(241, 245, 249, 0.22)');
+    drawNetMesh(ctx, g.ft, g.nt, g.nbt, g.fbt, 'rgba(241, 245, 249, 0.22)', shiver(rip.impactFrac));
 
     // rear supports: the far side's top bar and stay, the rear top bar, the rear ground bar
     const sup = Math.max(1, g.post - 1);
@@ -1910,9 +1987,10 @@ export function drawPixelGoalsFrontLayer(
   ctx: CanvasRenderingContext2D,
   proj: PitchCameraProjection,
   goalRipple: PitchGoalRippleLike | null,
+  shake?: PitchGoalFrameShake | null,
 ): void {
   for (const side of ['left', 'right'] as const) {
-    const g = resolveGoalScreenFrame(proj, side);
+    const g = shakeGoalFrame(resolveGoalScreenFrame(proj, side), side, shake);
     const rip = resolveGoalRipple(goalRipple, side);
     const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();
@@ -1938,6 +2016,86 @@ export function drawPixelGoalsFrontLayer(
 // ============================================================================
 // 6. Multi-Pass Stadium Lightmap Compositor (multiply + screen, 4x Skipped)
 // ============================================================================
+
+/** v13.0 the far stand (world px): rows of seats climbing away from the boards. */
+export const FAR_STAND_H_PX = 64;
+const FAR_STAND_ROW_PX = 11;
+const FAR_STAND_SEAT_PX = 9;
+const FAR_STAND_SKIN = ['#e2bfa3', '#c99a76', '#a9744f', '#7a5138'] as const;
+const FAR_STAND_HAIR = ['#2a1c16', '#4a3020', '#15110f', '#8a6a3a'] as const;
+const FAR_STAND_COATS = ['#475569', '#64748b', '#334155', '#7c8aa0', '#57534e'] as const;
+
+function bakeFarStand(
+  ctx: CanvasRenderingContext2D,
+  profile: StadiumThemeLightingProfile,
+  homeColor: string,
+  awayColor: string,
+): void {
+  const back = mixHex(profile.surroundBg, '#0c121e', 0.6);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, PITCH_WORLD_W, FAR_STAND_H_PX);
+  const rows = Math.ceil(FAR_STAND_H_PX / FAR_STAND_ROW_PX);
+  for (let r = rows - 1; r >= 0; r -= 1) {
+    // the front row is the nearest to the light; every row behind it sinks further into the dark
+    const dim = (profile.isNightMatch ? 0.4 : 0.26) + r * 0.1;
+    const footY = FAR_STAND_H_PX - 4 - r * FAR_STAND_ROW_PX;
+    ctx.fillStyle = mixHex('#26324a', back, dim);
+    ctx.fillRect(0, footY - 1, PITCH_WORLD_W, 1);
+    for (let k = 0; k * FAR_STAND_SEAT_PX < PITCH_WORLD_W; k += 1) {
+      const h = Math.imul(k * 31 + r * 101 + 7, 2654435761) >>> 0;
+      // stairways every so often, and a few seats nobody took
+      if (k % 23 === 0 || h % 17 === 0) continue;
+      const x = k * FAR_STAND_SEAT_PX + (r % 2) * 4 + (h % 2);
+      const away = x > PITCH_WORLD_W * 0.8;
+      const fan = (h >>> 8) % 10 < 5;
+      const coat = fan ? (away ? awayColor : homeColor) : FAR_STAND_COATS[(h >>> 12) % FAR_STAND_COATS.length];
+      const skin = FAR_STAND_SKIN[(h >>> 16) % FAR_STAND_SKIN.length];
+      ctx.fillStyle = mixHex(coat, back, dim);
+      ctx.fillRect(x, footY - 5, 7, 4);
+      ctx.fillStyle = mixHex(skin, back, dim);
+      ctx.fillRect(x + 1, footY - 8, 5, 3);
+      ctx.fillStyle = mixHex(FAR_STAND_HAIR[(h >>> 20) % FAR_STAND_HAIR.length], back, dim * 0.6);
+      ctx.fillRect(x + 1, footY - 10, 5, 2);
+    }
+  }
+  // the wall behind the boards, with its rail
+  ctx.fillStyle = mixHex(back, '#000000', 0.25);
+  ctx.fillRect(0, FAR_STAND_H_PX - 4, PITCH_WORLD_W, 4);
+  ctx.fillStyle = mixHex('#94a3b8', back, 0.35);
+  ctx.fillRect(0, FAR_STAND_H_PX - 5, PITCH_WORLD_W, 1);
+}
+
+/** v13.0 draws the far stand where the frame has risen past the top of the world (nothing otherwise). */
+export function drawFarStand(
+  ctx: CanvasRenderingContext2D,
+  proj: PitchCameraProjection,
+  stand: StadiumCanvasLike | null,
+  simTime: number,
+  excitement: number,
+  viewW: number,
+): void {
+  const bottom = Math.round(proj.originWorldY);
+  if (!stand || bottom <= 0) return;
+  const k = proj.pixelScale;
+  const left = Math.round(proj.originWorldX);
+  const h = Math.round(FAR_STAND_H_PX * k);
+  ctx.drawImage(stand as unknown as CanvasImageSource, left, bottom - h, Math.round(PITCH_WORLD_W * k), h);
+  if (excitement <= 0.05) return;
+  // arms go up along the front rows as the noise runs round
+  const u = Math.max(1, Math.round(k * 2));
+  ctx.fillStyle = 'rgba(226, 191, 163, 0.78)';
+  const from = Math.max(0, Math.floor(-left / (k * FAR_STAND_SEAT_PX)));
+  const to = Math.min(Math.floor(PITCH_WORLD_W / FAR_STAND_SEAT_PX), Math.ceil((viewW - left) / (k * FAR_STAND_SEAT_PX)));
+  for (let seat = from; seat < to; seat += 1) {
+    if (seat % 23 === 0 || !isCrowdColumnCheering(seat * 5, simTime, excitement)) continue;
+    const row = seat % 3;
+    const x = Math.round(left + (seat * FAR_STAND_SEAT_PX + (row % 2) * 4) * k);
+    const y = Math.round(bottom - (4 + row * FAR_STAND_ROW_PX + 13) * k);
+    ctx.fillRect(x, y, u, u * 2);
+    ctx.fillRect(x + Math.round(7 * k) - u, y, u, u * 2);
+  }
+}
 
 export function applyStadiumLightingPass(
   ctx: CanvasRenderingContext2D,

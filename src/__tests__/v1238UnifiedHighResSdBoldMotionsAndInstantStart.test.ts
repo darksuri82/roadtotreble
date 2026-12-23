@@ -145,20 +145,20 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(103168); // v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     let next = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.startFrame).toBe(next);
       next += spec.frameCount;
     }
-    expect(next).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch / block lunge (18f); v12.57 +bicycle kick / knee slide (18f); v12.47 +12 actions, v12.48 +2, v12.54 +jostle_sprint (8f) +6 team-play actions (6f) +12 keeper actions (88f); v12.56 +5 get-up / agile actions (34f)
+    expect(next).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch / block lunge (18f); v12.57 +bicycle kick / knee slide (18f); v12.47 +12 actions, v12.48 +2, v12.54 +jostle_sprint (8f) +6 team-play actions (6f) +12 keeper actions (88f); v12.56 +5 get-up / agile actions (34f)
 
     // v12.45: + 6 skill bodies (v-drag, Berbatov, McGeady, chop, scoop, fake shot); the Berbatov turn runs 10 frames
     expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(14);
@@ -206,11 +206,11 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_LOCOMOTION_PHASE_SCALE[1]).toBe(1);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[2]).toBe(1);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[4]).toBeCloseTo(0.45, 5);
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(60); // v13.0: 42 -> 60; v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(60); // v13.0: 36 -> 60; v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
-    expect(resolvePitchSpriteMaxHz(1)).toBe(42);
-    expect(resolvePitchSpriteMaxHz(2)).toBe(36);
+    expect(resolvePitchSpriteMaxHz(1)).toBe(60);
+    expect(resolvePitchSpriteMaxHz(2)).toBe(60);
     expect(resolvePitchSpriteMaxHz(4)).toBe(16);
 
     // strides re-tuned to the measured 64px foot travel per gait cycle (M tier),
@@ -265,7 +265,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     }
   });
 
-  it('6. instant start: lazy strips bake nothing up front, prewarm the standing frames, then stream in', () => {
+  it('6. instant start: lazy strips bake nothing up front, prewarm the standing frames, then stream in', { timeout: 60_000 }, () => {
     const factory = recordingCanvasFactory();
     const cache = new PitchSpriteSheetCache({ lazy: true, createCanvas: factory.createCanvas });
     expect(cache.isLazy).toBe(true);
@@ -323,7 +323,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 actions, v12.48 +2; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(runnerRecs.size).toBe(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 actions, v12.48 +2; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;
@@ -348,7 +348,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     pair.dispose();
   });
 
-  it('7. lazy and eager strips hold identical frames; colours pack to RGBA words', { timeout: 30_000 }, () => {
+  it('7. lazy and eager strips hold identical frames; colours pack to RGBA words', { timeout: 90_000 }, () => {
     const req = squadRequests()[5];
     const eager = new PitchSpriteSheetCache({ createCanvas: recordingCanvasFactory().createCanvas });
     const lazy = new PitchSpriteSheetCache({ lazy: true, createCanvas: recordingCanvasFactory().createCanvas });

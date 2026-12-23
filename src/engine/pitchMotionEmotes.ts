@@ -13,7 +13,9 @@
  * Nothing here draws a random number (the cosmetic roll is a hash of the tick and the man).
  */
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
+import type { V13GestureId } from './pitchMotionActionIdsV2';
 import { isV1285Emote, V1285_EMOTE_SEC } from './pitchMotionLibrary';
+import { dressStartTimer, isV13Gesture, resolveV13StripSec, V13_LOOP_GESTURES } from './pitchMotionV2Timing';
 import type {
   PitchFoulStyle,
   PitchMotionEmoteCue,
@@ -62,7 +64,12 @@ const LOOP_EMOTES: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
   'celebrate_airplane',
   'celebrate_point_sky',
   'celebrate_teammate_clap',
+  ...V13_LOOP_GESTURES,
 ]);
+/** v13.0 the hurt man's walk: a cycle, but only ever over an unhurried gait. */
+const SLOW_LOOP: PitchSpriteAction = 'story_injury_limp';
+/** v13.0 how long (s) he limps before he runs it off. */
+const LIMP_HOLD_SEC = 3.6;
 
 const speedMs = (a: Pick<PlayerAgentState, 'vx' | 'vy'>): number =>
   Math.hypot(a.vx * PITCH_LENGTH_M, a.vy * PITCH_WIDTH_M);
@@ -87,7 +94,9 @@ export function isMotionEmoteLoop(action: PitchSpriteAction): boolean {
 
 /** How long (s) a gesture is kept on before it is dropped. */
 export function resolveEmoteHoldSec(action: PitchSpriteAction): number {
+  if (action === SLOW_LOOP) return LIMP_HOLD_SEC;
   if (LOOP_EMOTES.has(action)) return EMOTE_LOOP_HOLD_SEC;
+  if (isV13Gesture(action)) return resolveV13StripSec(action);
   return isV1285Emote(action) ? V1285_EMOTE_SEC[action] : 0;
 }
 
@@ -97,9 +106,11 @@ export function isMotionEmoteShown(
     Partial<Pick<PlayerAgentState, 'vx' | 'vy'>>,
 ): boolean {
   const v = agent.motionVariant;
-  if (!v || !isV1285Emote(v)) return false;
-  if (agent.motionVariantBase) return agent.spriteAction === agent.motionVariantBase;
-  if (LOOP_EMOTES.has(v)) return RUN_HOSTS.has(agent.spriteAction);
+  if (!v || (!isV1285Emote(v) && !isV13Gesture(v))) return false;
+  if (agent.motionVariantBase && agent.spriteAction === agent.motionVariantBase) return true;
+  // a V1285 gesture ends with the pose it dresses, a longer one of the second library is seen out
+  if (agent.motionVariantBase && !isV13Gesture(v)) return false;
+  if (LOOP_EMOTES.has(v) && v !== SLOW_LOOP) return RUN_HOSTS.has(agent.spriteAction);
   if (!STANDING_HOSTS.has(agent.spriteAction)) return false;
   return speedMs({ vx: agent.vx ?? 0, vy: agent.vy ?? 0 }) < EMOTE_DRAW_MAX_MS;
 }
@@ -127,10 +138,15 @@ function isOnBall(state: PitchSimState, a: PlayerAgentState): boolean {
   return state.ball.ownerTeamIsHome === a.isHome && state.ball.ownerIdx === a.slotIndex;
 }
 
+/** On his feet and unhurried: a gesture can go on over his own stance. */
+export function isStandingHost(a: PlayerAgentState): boolean {
+  return STANDING_HOSTS.has(a.spriteAction) && speedMs(a) < EMOTE_DRESS_MAX_MS;
+}
+
 /** He is free to gesture: on his feet in a standing pose (a run for a celebration), off the ball, unhurried. */
 function isFree(state: PitchSimState, a: PlayerAgentState, emote: PitchSpriteAction): boolean {
   if (a.sentOff || a.motionVariant || isOnBall(state, a)) return false;
-  if (LOOP_EMOTES.has(emote)) return RUN_HOSTS.has(a.spriteAction);
+  if (LOOP_EMOTES.has(emote) && emote !== SLOW_LOOP) return RUN_HOSTS.has(a.spriteAction);
   return STANDING_HOSTS.has(a.spriteAction) && speedMs(a) < EMOTE_DRESS_MAX_MS;
 }
 
@@ -144,7 +160,7 @@ function putEmote(
 ): void {
   a.motionVariant = emote;
   a.motionVariantBase = base;
-  a.motionVariantTimer = base ? Math.max(0, a.spriteAnimTimer) : 0;
+  a.motionVariantTimer = dressStartTimer(a, base);
   a.motionVariantKeyLead = undefined;
   a.motionVariantFaceRight = faceX !== null && Math.abs(faceX - a.x) > 0.004 ? faceX > a.x : undefined;
   em.manAt[flat(a.isHome, a.slotIndex)] = state.simTime + EMOTE_MAN_GAP_SEC;
@@ -161,9 +177,11 @@ function cue(
   windowSec: number,
   faceX: number | null = null,
   goalsAt?: number,
+  own = false,
 ): void {
   if (!a || a.sentOff) return;
   if (em.manAt[flat(a.isHome, a.slotIndex)] > state.simTime) return;
+  if (!own && em.queue.some((q) => q.own === true && q.isHome === a.isHome && q.idx === a.slotIndex)) return;
   // one cue per man at a time (the newest event wins)
   for (let i = em.queue.length - 1; i >= 0; i -= 1) {
     const q = em.queue[i];
@@ -177,9 +195,41 @@ function cue(
     until: state.simTime + delaySec + windowSec,
     faceX,
     goalsAt,
+    own,
   };
   em.queue.push(c);
   if (em.queue.length > 12) em.queue.shift();
+}
+
+/** v13.0 a gesture of the second library waits for its man to be free, like the others. */
+export function cueGesture(
+  state: PitchSimState,
+  a: PlayerAgentState,
+  gesture: V13GestureId,
+  delaySec: number,
+  windowSec: number,
+  faceX: number | null = null,
+  /** The moment is his (a card, a goal let in): it does not wait for his gap to the last gesture. */
+  own = false,
+): void {
+  if (!MOTION_EMOTE_CONFIG.enabled) return;
+  const em = state.motionEmote ?? (state.motionEmote = initEmoteState(state));
+  if (own) em.manAt[flat(a.isHome, a.slotIndex)] = state.simTime;
+  cue(state, em, a, gesture, delaySec, windowSec, faceX, undefined, own);
+}
+
+/** v13.0 ... or goes on at once: a set piece's own ritual, a celebration over its pose. */
+export function gestureNow(
+  state: PitchSimState,
+  a: PlayerAgentState,
+  gesture: V13GestureId,
+  base: PitchSpriteAction | null,
+  faceX: number | null = null,
+): void {
+  if (!MOTION_EMOTE_CONFIG.enabled || a.sentOff) return;
+  const em = state.motionEmote ?? (state.motionEmote = initEmoteState(state));
+  const onPose = base ?? (STANDING_HOSTS.has(a.spriteAction) ? null : a.spriteAction);
+  putEmote(state, em, a, gesture, onPose, faceX);
 }
 
 /** The nearest team-mate of `a` (keeper left out unless asked) within `maxM`, not in `skip`. */
@@ -240,7 +290,8 @@ function watchGoals(state: PitchSimState, em: PitchMotionEmoteState): void {
   if (scoredHome === scoredAway) return;
   const scoringIsHome = scoredHome;
   const conceding = teamOf(state, !scoringIsHome);
-  em.queue.length = 0;
+  // the goal wipes out what was waiting, except the moments that are a man's own
+  for (let i = em.queue.length - 1; i >= 0; i -= 1) if (em.queue[i].own !== true) em.queue.splice(i, 1);
   // the beaten keeper and the two men nearest his goal
   const gk = conceding[0];
   if (gk) {

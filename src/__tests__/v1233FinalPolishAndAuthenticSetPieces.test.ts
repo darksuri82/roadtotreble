@@ -41,7 +41,7 @@ import {
   beginOpenPlayFreeKick,
   FREE_KICK_BOX_DELIVERY_DEPTH,
   FREE_KICK_COOLDOWN_SEC,
-  FREE_KICK_WALL_DISTANCE,
+  FREE_KICK_WALL_M,
   freeKickWallSpot,
   isInsideOwnPenaltyArea,
   resolveOpenPlayFoulChance,
@@ -392,14 +392,14 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
     // v12.39.0: the 6f receive_trap follows skill_sombrero and closes the sheet
     // v12.45: + 8 key in-between frames before the volley (idle, shield_scan, gk_ready, gk_dive) -> 154
-    expect(volley.startFrame + volley.frameCount).toBe(154);
+    expect(volley.startFrame + volley.frameCount).toBe(186); // v13.0: four 16-frame gaits before it
     expect(PITCH_SPRITE_ACTION_SPECS.skill_elastico.startFrame).toBe(volley.startFrame + volley.frameCount);
     const sombrero = PITCH_SPRITE_ACTION_SPECS.skill_sombrero;
     const trap = PITCH_SPRITE_ACTION_SPECS.receive_trap;
@@ -408,9 +408,9 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(PITCH_SPRITE_ACTION_SPECS.dribble_cut.startFrame).toBe(trap.startFrame + trap.frameCount);
     const sweep = PITCH_SPRITE_ACTION_SPECS.gk_sweep_clear;
     // v12.45: + 18 key in-between frames up to the keeper sweep (216 -> 234)
-    expect(sweep.startFrame + sweep.frameCount).toBe(234);
+    expect(sweep.startFrame + sweep.frameCount).toBe(266); // v13.0
     // v12.44.0: the 6 team-play one-shots + 3 sprint variants follow it
-    expect(PITCH_SPRITE_ACTION_SPECS.backheel_pass.startFrame).toBe(234);
+    expect(PITCH_SPRITE_ACTION_SPECS.backheel_pass.startFrame).toBe(266);
     const chase = PITCH_SPRITE_ACTION_SPECS.chase_sprint;
     // v12.45: the 35-action motion library follows the sprint variants and closes the sheet
     expect(PITCH_SPRITE_ACTION_SPECS.gk_sidestep_shuffle.startFrame).toBe(chase.startFrame + chase.frameCount);
@@ -436,7 +436,12 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     const lastMotion = PITCH_SPRITE_ACTION_SPECS.gk_double_punch;
     expect(PITCH_SPRITE_ACTION_SPECS.react_fist_clench.startFrame).toBe(lastMotion.startFrame + lastMotion.frameCount);
     const lastAction = PITCH_SPRITE_ACTION_SPECS.mate_hand_raise_sorry;
-    expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
+    // v13.0 the twelve gaits follow the gestures, then the second library closes the sheet
+    expect(PITCH_SPRITE_ACTION_SPECS.gait_accel_drive.startFrame).toBe(lastAction.startFrame + lastAction.frameCount);
+    const lastGait = PITCH_SPRITE_ACTION_SPECS.gait_shield_run;
+    expect(PITCH_SPRITE_ACTION_SPECS.trap_turn_press_roll.startFrame).toBe(lastGait.startFrame + lastGait.frameCount);
+    const closing = PITCH_SPRITE_ACTION_SPECS[PITCH_SPRITE_ACTIONS[PITCH_SPRITE_ACTIONS.length - 1]];
+    expect(closing.startFrame + closing.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);
     // v12.38.0: the volley spring is a bob lift (up to +6px) instead of an airborne-flagged air lift
@@ -547,7 +552,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(sim.stats.openPlayFreeKicks).toBe(1);
     // The wall stands 0.09 toward the defended goal
     const w = freeKickWallSpot(r.spotX, r.spotY, true, 0, 1);
-    expect(Math.hypot(w.x - r.spotX, w.y - r.spotY)).toBeCloseTo(FREE_KICK_WALL_DISTANCE, 3);
+    expect(Math.hypot((w.x - r.spotX) * 105, (w.y - r.spotY) * 68)).toBeCloseTo(FREE_KICK_WALL_M, 3);
+    expect(FREE_KICK_WALL_M).toBeGreaterThanOrEqual(9.15);
     expect(w.x).toBeGreaterThan(r.spotX);
 
     // A second foul inside the cooldown is played on
