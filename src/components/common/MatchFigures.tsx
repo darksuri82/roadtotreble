@@ -20,6 +20,8 @@ export interface MatchPlayerFigureProps extends MatchSpriteArtInput {
   flip?: boolean;
   scale?: FigureScale;
   shadow?: boolean;
+  /** recolours every dot (a statue, a newspaper photo) */
+  tint?: (fill: string) => string;
 }
 
 /** A player inside a scene SVG: a frame of his match sprite, dot for dot. */
@@ -29,6 +31,7 @@ export function MatchPlayerFigure({
   flip = false,
   scale = 1,
   shadow = true,
+  tint,
   ...sprite
 }: MatchPlayerFigureProps) {
   const { paths } = getMatchSpriteArt(sprite);
@@ -47,7 +50,7 @@ export function MatchPlayerFigure({
         }
       >
         {paths.map((p) => (
-          <path key={p.fill} d={p.d} fill={p.fill} />
+          <path key={p.fill} d={p.d} fill={tint ? tint(p.fill) : p.fill} />
         ))}
       </g>
     </g>

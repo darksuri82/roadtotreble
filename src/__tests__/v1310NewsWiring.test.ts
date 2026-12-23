@@ -427,7 +427,7 @@ describe('v13.1.0 그림에 적힌 글자', () => {
     expect(theirs).toBeGreaterThan(10);
   });
 
-  it('골잡이 그림은 그 선수가 넣은 골만큼 공을 그리라고 한다', () => {
+  it('골잡이 그림은 그 선수가 그 경기에 넣은 골 수를 안다', () => {
     const seen = new Set<number>();
     for (const c of nights()) {
       for (const it of nightOf(c, new StoryDesk(), rainyPage(c.round)).items) {

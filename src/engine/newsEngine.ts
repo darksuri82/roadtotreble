@@ -229,7 +229,7 @@ function storyVisual(
 ): NewsHeroVisualMeta {
   const { story } = from;
   const ours = picture.playerName ? from.squad.find((p) => p.name === picture.playerName) : undefined;
-  // the scorer's picture holds a ball for each of his goals
+  // the caption of the scorer's picture counts his goals
   const scored =
     picture.kind === 'hattrick_blitz' ? (story?.goals.filter((goal) => !goal.ownGoal && goal.name === picture.playerName).length ?? 0) : 0;
   return {
@@ -3152,6 +3152,7 @@ export function generateRoundNewsFeed(
           leftColor: userClubPrimaryColor,
           rightColor: finOppColor,
           scoreText: '결승',
+          venue: 'neutral',
           playerName: ourTopScorer?.p.name ?? momPlayerObj?.name ?? userClubName,
           playerSeed: ourTopScorer?.p.id ?? momPlayerObj?.id ?? 'ucl-final',
           playerOvr: ourTopScorer?.p.ovr ?? momPlayerObj?.ovr,
@@ -7400,7 +7401,7 @@ export function generateSeasonEndNewsFeed(
         playerName: retiringVet.name,
         playerSeed: retiringVet.id,
         playerAge: getPlayerAge(retiringVet),
-        badgeText: `${getPlayerAge(retiringVet)}세 베테랑`,
+        badgeText: `${getPlayerAge(retiringVet)}세 · ${retiringVet.isRetiringThisSeason ? '은퇴' : '거취 미정'}`,
       },
       comments: mkComments(`${genKey}-vet-c`, [
         { text: `그 나이에 끝까지 뛰어준 ${retiringVet.name} 진짜 존경한다 ㅠㅠ` },

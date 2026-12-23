@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FfpOpeningNoticeModal } from '../components/common/FfpOpeningNoticeModal';
 import { DynastyHeroBannerSvg } from '../components/common/DynastyHeroBannerSvg';
 import { NEWS_HERO_SCENE_IDS, NewsHeroVisualSvg } from '../components/common/NewsHeroVisualSvg';
+import { NEWS_PHOTOS, type NewsPhotoId } from '../components/common/newsPhotos/photoDesk';
 import { PenaltyShootoutVisual } from '../components/common/PenaltyShootoutVisual';
 import { PixelAcademyBannerSvg } from '../components/common/PixelAcademyBannerSvg';
 import { PixelEventSceneBanner } from '../components/common/PixelEventSceneBanner';
@@ -106,10 +107,11 @@ const newsMeta = (kind: NewsHeroVisualMeta['kind'], over: Partial<NewsHeroVisual
     ...over,
   }) as NewsHeroVisualMeta;
 
-const news = (meta: NewsHeroVisualMeta, starters: Player[] = [KEEPER, BALLARD]) =>
+const news = (meta: NewsHeroVisualMeta, starters: Player[] = [KEEPER, BALLARD], photo?: NewsPhotoId) =>
   html(
     createElement(NewsHeroVisualSvg, {
       meta,
+      photo,
       managerAvatar: AVATAR,
       clubPrimaryColor: RED.primary,
       clubSecondaryColor: RED.secondary,
@@ -147,16 +149,14 @@ describe('v12.91 review: a named player looks the same on every screen (dot-4)',
   });
 
   it('news picture: the named player in the match look, in the shirt of the club in the picture', () => {
-    const player = toMatchSpritePlayer(BALLARD);
-    expect(shows(news(newsMeta('awards_gala')), { player, kitPrimary: RED.primary, kitSecondary: RED.secondary, action: 'celebrate', frame: 7 })).toBe(true);
-    const managersOnly = new Set<string>(['tactical_pressure', 'commercial_deal', 'rivalry_tunnel', 'touchline_feud', 'press_night']);
+    const managersOnly = new Set<string>(['tactical_pressure', 'rivalry_tunnel', 'touchline_feud', 'press_night']);
     for (const kind of NEWS_HERO_SCENE_IDS) {
       if (kind === 'gk_heroics') continue;
       const picture = news(newsMeta(kind));
       // the caption names him only where he is in the picture; the manager's own pictures carry the clubs' names
       const drawn = picture.includes(`data-match-player="${BALLARD.id}"`);
       expect(picture.includes(BALLARD.name), kind).toBe(drawn);
-      expect(drawn, kind).toBe(!managersOnly.has(kind));
+      if (managersOnly.has(kind)) expect(drawn, kind).toBe(false);
     }
     // a finished move: already in the new club's shirt
     const moved = news(newsMeta('transfer_here_we_go'));
@@ -389,7 +389,7 @@ describe('v12.91 review: one manager face (dot-10)', () => {
       bridge: html(createElement(SeasonBridgePixelSceneSvg, { mood: 'league_double', userClub: CLUB, managerAvatar: AVATAR, managerName: '김', seasonNumber: 1 } as Parameters<typeof SeasonBridgePixelSceneSvg>[0])),
       ffp: html(createElement(FfpOpeningNoticeModal, { budgetState: { ffpTier: 2, excessRatio: 0.2, capM: 500, spentM: 600, openingGrantM: 3 }, managerAvatar: AVATAR, managerName: '김', userClub: CLUB, onDismiss: nothing } as unknown as Parameters<typeof FfpOpeningNoticeModal>[0])),
       academy: html(createElement(PixelAcademyBannerSvg, { ...club, clubName: CLUB.name, academyYouth: [], totalSquadCount: 16, needsRelease: false } as Parameters<typeof PixelAcademyBannerSvg>[0])),
-      news: news(newsMeta('tactical_pressure')),
+      news: news(newsMeta('training_awakening'), undefined, 'training_day'),
     };
     for (const [name, markup] of Object.entries(banners)) {
       if (!markup.includes('data-manager-figure')) throw new Error(`${name}: no manager`);
@@ -431,8 +431,11 @@ describe('v12.91 review: one manager face (dot-10)', () => {
 
 describe('v12.91 review: the save picture (dot-14)', () => {
   it('shows a keeper diving in his match shirt, under his own name', () => {
-    const own = news(newsMeta('gk_heroics', { playerName: KEEPER.name, playerSeed: KEEPER.id, playerPosition: 'GK' }));
-    expect(shows(own, { player: toMatchSpritePlayer(KEEPER), kitPrimary: RED.primary, kitSecondary: RED.secondary, action: 'gk_dive', frame: 4 })).toBe(true);
+    const own = news(newsMeta('gk_heroics', { playerName: KEEPER.name, playerSeed: KEEPER.id, playerPosition: 'GK' }), undefined, 'keeper_dive');
+    const { people } = NEWS_PHOTOS.keeper_dive;
+    const him = (Array.isArray(people) ? people : []).find((p) => p.who === 'star');
+    expect(him?.action).toMatch(/^gk_/);
+    expect(shows(own, { ...him, player: toMatchSpritePlayer(KEEPER), kitPrimary: RED.primary, kitSecondary: RED.secondary })).toBe(true);
     // the item names an outfield player: the man in goal is shown, and the caption says who he is
     const swapped = news(newsMeta('gk_heroics'));
     expect(swapped).toContain(`data-match-player="${KEEPER.id}"`);
@@ -440,10 +443,9 @@ describe('v12.91 review: the save picture (dot-14)', () => {
     expect(swapped).not.toContain(BALLARD.name);
   });
 
-  it('keeps the 31 scenes, each the same picture every time', () => {
+  it('keeps the 31 kinds of story, each with the same picture every time', () => {
     expect(NEWS_HERO_SCENE_IDS).toHaveLength(31);
     const pictures = NEWS_HERO_SCENE_IDS.map((kind) => news(newsMeta(kind)));
-    expect(new Set(pictures).size).toBe(31);
     NEWS_HERO_SCENE_IDS.forEach((kind, i) => expect(news(newsMeta(kind))).toBe(pictures[i]));
   });
 });

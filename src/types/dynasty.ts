@@ -812,7 +812,7 @@ export interface NewsHeroVisualMeta {
   foeName?: string;
   /** v13.1.0 where our match was played: who wore the change kit and whose stand it is. Missing: at home */
   venue?: 'home' | 'away' | 'neutral';
-  /** v13.1.0 hattrick_blitz: his goals in that match, two for a brace. Missing: three */
+  /** v13.1.0 hattrick_blitz: his goals in that match, for the caption */
   goalCount?: number;
   /** v13.1.0 how our manager answered on the phone (rivalry_tunnel, touchline_feud, press_night) */
   stance?: 'calm' | 'bold' | 'silent' | 'warm' | 'edgy';

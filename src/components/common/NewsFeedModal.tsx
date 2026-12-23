@@ -26,6 +26,7 @@ import type { ManagerAvatarConfig } from '../../types/game';
 import { keepScoreTogether } from '../../utils/numberFormat';
 import { InfoHelpButton } from './InfoHelpButton';
 import { NewsHeroVisualSvg } from './NewsHeroVisualSvg';
+import { photosOfLeads, type NewsPhotoId } from './newsPhotos/photoDesk';
 
 interface NewsFeedModalProps {
   open: boolean;
@@ -347,12 +348,14 @@ function buildFallbackHeroVisual(
 /** The headline picture, cast from the save's own squads: the player named under it is the one drawn. */
 function HeadlinePicture({
   meta,
+  photo,
   clubName,
   managerAvatar,
   clubPrimaryColor,
   clubSecondaryColor,
 }: {
   meta: NewsHeroVisualMeta;
+  photo?: NewsPhotoId;
   clubName: string;
   managerAvatar?: Partial<ManagerAvatarConfig> | null;
   clubPrimaryColor?: string;
@@ -375,6 +378,7 @@ function HeadlinePicture({
   return (
     <NewsHeroVisualSvg
       meta={meta}
+      photo={photo}
       managerAvatar={managerAvatar}
       clubPrimaryColor={primary}
       clubSecondaryColor={secondary}
@@ -436,7 +440,7 @@ export function NewsFeedPanel({
     onEscape: !embedded ? onEscape : undefined,
   });
 
-  const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
+  const { headlineItem, headlinePhoto, otherNewsItems, communityPosts } = useMemo(() => {
     const rawItems = (feed?.items ?? []).map(cleanNewsItem);
     const newsOnly = rawItems.filter((it) => it.category !== 'community');
 
@@ -449,6 +453,11 @@ export function NewsFeedPanel({
 
     const top = sortedNews[0] ?? null;
     const rest = sortedNews.slice(1);
+    // the lead story of every round still in the feed: this one must not come with a picture we just had
+    const leads = sortedNews.filter((it, i) => i === 0 || newsTimeOrder(it) !== newsTimeOrder(sortedNews[i - 1])).reverse();
+    const photos = photosOfLeads(
+      leads.map((it) => ({ meta: buildFallbackHeroVisual(it, clubName), round: it.round, competition: it.competition })),
+    );
 
     const posts: CommunityBoardPost[] =
       feed?.communityPosts && feed.communityPosts.length > 0
@@ -477,10 +486,11 @@ export function NewsFeedPanel({
 
     return {
       headlineItem: top,
+      headlinePhoto: photos.at(-1),
       otherNewsItems: rest,
       communityPosts: posts,
     };
-  }, [feed]);
+  }, [feed, clubName]);
 
   const toggleExpand = (id: string) => {
     setExpandedNewsIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -575,6 +585,7 @@ export function NewsFeedPanel({
                 <div className="relative border-b border-line">
                   <HeadlinePicture
                     meta={heroMeta}
+                    photo={headlinePhoto}
                     clubName={clubName}
                     managerAvatar={managerAvatar}
                     clubPrimaryColor={clubPrimaryColor}

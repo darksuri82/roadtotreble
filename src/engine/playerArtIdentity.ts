@@ -163,6 +163,9 @@ export interface NewsHeroCast {
 const PLAIN_TRIM = '#f8fafc';
 
 /** A club's own two colours from the name printed in the picture ("아스널?" included), else the news item's shirt. */
+/** no second club in the story: a grey that no real club is taken for */
+const NO_CLUB = '#64748b';
+
 function clubKit(label: string | undefined, shirt: string, sources: NewsHeroCastSources): ClubKitColors {
   const own: ClubKitColors = { primary: sources.clubPrimaryColor, secondary: sources.clubSecondaryColor };
   const name = (label ?? '').replace(/\?$/, '').trim();
@@ -183,7 +186,6 @@ const WEARS_NEW_SHIRT: ReadonlySet<string> = new Set(['transfer_here_we_go', 'ri
 /** Pictures with only the manager in them: a player's name does not belong under these. */
 const MANAGER_ONLY: ReadonlySet<string> = new Set([
   'tactical_pressure',
-  'commercial_deal',
   'rivalry_tunnel',
   'touchline_feud',
   'press_night',
@@ -207,8 +209,9 @@ function wallCast(
 export function resolveNewsHeroCast(meta: NewsHeroVisualMeta, sources: NewsHeroCastSources): NewsHeroCast {
   const clubs = {
     left: clubKit(meta.leftLabel, meta.leftColor ?? sources.clubPrimaryColor, sources),
-    right: clubKit(meta.rightLabel, meta.rightColor ?? '#10b981', sources),
-    wears: WEARS_NEW_SHIRT.has(meta.kind) ? 'right' : 'left',
+    right: clubKit(meta.rightLabel, meta.rightColor ?? NO_CLUB, sources),
+    // the man who got away was never ours: he is in the shirt of the club that signed him
+    wears: WEARS_NEW_SHIRT.has(meta.kind) || (meta.kind === 'transfer_war_hijack' && meta.badgeText?.startsWith('영입 무산')) ? 'right' : 'left',
   } as const;
   const wall = meta.kind === 'ex_player_wall';
   const named = findPlayerForArt(sources, { id: meta.playerSeed, name: meta.playerName });

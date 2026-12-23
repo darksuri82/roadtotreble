@@ -2,10 +2,11 @@ import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
-import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
+import { NewsPhotoStill } from './newsPhotos/NewsPhotoStill';
+import type { NewsPhotoId } from './newsPhotos/photoDesk';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -14,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.89.0 ~ v13.1.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.90.0 ~ v13.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -49,21 +50,30 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1310' | 'v1300' | 'v12910' | 'v12900' | 'v12890';
+type WhatsNewTabId = 'v1320' | 'v1310' | 'v1300' | 'v12910' | 'v12900';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
   { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
   { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
   { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
   { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
-  { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+const SAMPLE_PHOTOS: ReadonlyArray<readonly [NewsPhotoId, string]> = [
+  ['bus_night', '원정 버스'],
+  ['front_page', '신문 1면'],
+  ['old_town', '원정 도시'],
+  ['snow_training', '눈 온 날 훈련'],
+  ['locker_quiet', '진 날의 라커룸'],
+  ['bus_parade', '우승 퍼레이드'],
+];
 
 interface UpdateSheetProps {
   version: string;
@@ -150,7 +160,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1310');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1320');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -266,10 +276,57 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1320' && (
+            <UpdateSheet
+              version="v13.2.0"
+              isLatest
+              headline="뉴스 그림을 전부 새로 그렸습니다"
+              dek="실제 축구 사진 535장을 보고 구도를 잡은 100장입니다. 기사마다 장소와 카메라 위치가 다릅니다."
+              sections={[
+                {
+                  title: '100장, 100곳',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                        {SAMPLE_PHOTOS.map(([id, label]) => (
+                          <figure key={id} className="overflow-hidden rounded-md border border-line bg-canvas">
+                            <NewsPhotoStill id={id} />
+                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                      <p>
+                        • 밤 경기장 하나로 돌려 쓰던 배경 대신 <strong className="text-emerald-300">구단 버스, 공항, 신문 1면, 라커룸, 펍, 눈 덮인 훈련장</strong>이 나옵니다.
+                      </p>
+                      <p>• 사람은 경기장에서 뛰는 그 선수 도트 그대로입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이어서 봐도 다른 그림',
+                  body: (
+                    <>
+                      <p>• 기사 종류마다 그림이 여러 장이고, 최근 뉴스에 나온 그림은 건너뜁니다.</p>
+                      <p>• 같은 기사를 다시 열면 같은 그림입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기와 맞는 그림',
+                  body: (
+                    <>
+                      <p>• 전광판에는 그 경기의 실제 스코어가 나오고, 관중석은 홈 팀 색입니다.</p>
+                      <p>• 진 경기에 우리 선수가 환호하는 그림은 나오지 않습니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1310' && (
             <UpdateSheet
               version="v13.1.0"
-              isLatest
               headline="라이벌이 생기고, 옛 제자가 돌아옵니다"
               dek="맞붙은 기록으로 라이벌이 정해집니다. 뉴스와 커뮤니티를 새로 썼고, 커리어의 끝에는 왕조 기행록이 열립니다."
               sections={[
@@ -611,77 +668,6 @@ export function WhatsNewModal({
                     <p>
                       • 체급 규정이 생기기 전에 오른 글로벌 기록을 정리했습니다. <strong className="text-amber-200">내 명예의 전당 기록은 그대로입니다.</strong>
                     </p>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12890' && (
-            <UpdateSheet
-              version="v12.89.0"
-              headline="스몰클럽으로 시작해 직접 벌어 우승하세요"
-              dek="새 커리어는 세 체급 중 하나로 시작합니다. 자금은 스폰서 협상과 발품으로 벌고, 글로벌 랭킹은 스몰클럽끼리 겨룹니다."
-              sections={[
-                {
-                  title: '구단 체급',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
-                        {CLUB_TIER_ORDER.map((id) => {
-                          const p = CLUB_TIER_PROFILES[id];
-                          return (
-                            <div key={id} className="rounded-md border border-line bg-canvas px-1 py-2">
-                              <div className="text-[11px] font-extrabold text-white whitespace-nowrap">{p.label}</div>
-                              <div className="font-display text-base font-black text-emerald-300">€{p.draftCapM}M</div>
-                              <div className="text-[10px] text-slate-400 break-keep">{p.boardTargetSummary}</div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <p>
-                        • 드래프트 예산, 스폰서, 재정 여유, 이사회 목표가 체급마다 다릅니다. <strong className="text-emerald-300">상대 구단의 전력은 모두 같습니다.</strong>
-                      </p>
-                      <p>
-                        • 진행 중인 커리어는 예전 규칙 그대로 이어지며, 글로벌 랭킹에는 오르지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '구단 업무',
-                  body: (
-                    <>
-                      <p>
-                        • 감독 핸드폰의 <strong className="text-emerald-300">[구단 업무]</strong>에서 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다. 행동은 구간마다 두 번입니다.
-                      </p>
-                      <p>
-                        • 성과형 계약은 보너스가 크지만 목표를 놓치면 <strong className="text-rose-300">위약금</strong>을 냅니다. 친선 경기에 주전을 보내면 두 경기 동안 피로가 남습니다.
-                      </p>
-                      <p>
-                        • 매각 이적료와 재계약 요구액도 밀고 당길 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '글로벌 랭킹',
-                  body: (
-                    <>
-                      <p>
-                        • 단일 시즌 · 3시즌 왕조 랭킹에는 <strong className="text-amber-200">스몰클럽 기록만</strong> 오릅니다. 다른 체급의 기록은 내 명예의 전당에 체급 배지와 함께 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '떠난 선수',
-                  body: (
-                    <>
-                      <p>
-                        • 방출 · 매각 · 계약 만료로 떠난 선수가 자유 계약 시장에 다시 나오던 문제를 고쳤습니다. 다음 시즌이 끝날 때까지 나오지 않습니다.
-                      </p>
-                    </>
                   ),
                 },
               ]}

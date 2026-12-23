@@ -551,6 +551,8 @@ interface TitleCandidate {
   hero?: { name: string; id?: string; rating: string };
   isWin?: boolean;
   isLoss?: boolean;
+  /** the preview: where the next match is played */
+  venue?: 'home' | 'away';
   /** The match this story is about */
   match?: MatchResult;
   margin?: number;
@@ -796,7 +798,7 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
         oppRank <= 4 &&
         isTitleDuel(leader.points, userRow.points, table[oppRank - 1].points, remaining)
       ) {
-        candidates.push({ kind: 'six_preview', priority: 92, rivalId: oppId });
+        candidates.push({ kind: 'six_preview', priority: 92, rivalId: oppId, venue: nextFixture.homeTeamId === USER_CLUB_ID ? 'home' : 'away' });
       }
     }
   }
@@ -1009,7 +1011,7 @@ function buildTitleVisual(
   };
   switch (cand.kind) {
     case 'six_preview':
-      return { ...base, kind: 'derby_clash', playerName: t.ourStar, scoreText: 'VS', badgeText: `선두권 맞대결 · ${t.gapTag}` };
+      return { ...base, kind: 'derby_clash', venue: cand.venue, playerName: t.ourStar, scoreText: 'VS', badgeText: `선두권 맞대결 · ${t.gapTag}` };
     case 'six_win':
       return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: '선두권 맞대결 승리', isWin: true };
     case 'six_draw':
