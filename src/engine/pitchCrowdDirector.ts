@@ -19,7 +19,11 @@ export type CrowdReactionId =
   | 'boo'
   | 'cheer_small'
   | 'applause'
-  | 'derision';
+  | 'derision'
+  /** v13.0 a home end's shoulders dropping, a keeper cheered to the roof, the drum of the last ten minutes */
+  | 'crowd_groan'
+  | 'save_roar'
+  | 'late_drum';
 
 export interface CrowdReaction {
   id: CrowdReactionId;
@@ -71,6 +75,9 @@ export interface CrowdDirectorState {
   serial: number;
   /** the final whistle has gone: no more chants for the end */
   ended: boolean;
+  /** v13.0 late pushes so far (the hands, then the drum), and the match second the next build-up may be heard */
+  pushes: number;
+  nextSwellAt: number;
 }
 
 /**
@@ -105,12 +112,14 @@ const AWAY_END_PAN = 0.72;
 const EXCITEMENT_DECAY_PER_SEC = 0.32;
 const STUN_RECOVERY_SEC = 12;
 const LATE_CALL_GAP_SEC = 22;
+/** v13.0 a build-up is answered at most this often (match s) */
+const BUILD_UP_GAP_SEC = 40;
 /** reactions kept at 4x (the big moments), each cut short */
-const FAST_KEEP: ReadonlySet<CrowdReactionId> = new Set<CrowdReactionId>(['goal_roar', 'away_roar', 'crowd_oh', 'relief', 'boo']);
+const FAST_KEEP: ReadonlySet<CrowdReactionId> = new Set<CrowdReactionId>(['goal_roar', 'away_roar', 'crowd_oh', 'relief', 'boo', 'save_roar']);
 const FAST_MAX_DUR = 2.2;
 
 export function createCrowdDirector(ctx: CrowdMatchContext): CrowdDirectorState {
-  return { ctx, time: 0, excitement: 0, stun: 0, nextLateCallAt: 0, pending: [], serial: 0, ended: false };
+  return { ctx, time: 0, excitement: 0, stun: 0, nextLateCallAt: 0, pending: [], serial: 0, ended: false, pushes: 0, nextSwellAt: 0 };
 }
 
 /** Context loudness (dB-ish 0..1 lift): a final, a derby, a big match. */
@@ -177,13 +186,18 @@ export function resolveCrowdReactions(
       } else {
         // the away end in its corner; the home stands go quiet (and boo in a derby / a big match)
         now.push({ id: 'away_roar', gain: awayGain * (1 + decisive), pan: AWAY_END_PAN });
+        if (decisive > 0) later.push({ delay: 0.5, reaction: { id: 'crowd_groan', gain: 0.9, pan: -0.15 } });
         if (ctx.derby || ctx.bigMatch) later.push({ delay: 3, reaction: { id: 'boo', gain: 0.45, pan: -0.2 } });
       }
       break;
     }
     case 'save':
       if (e.shooterIsHome) now.push({ id: 'crowd_oh', gain: 0.85, pan: 0 });
-      else now.push({ id: 'applause', gain: 0.62, pan: 0 }, { id: 'cheer_small', gain: 0.5, pan: 0 });
+      else if (e.big) {
+        // a save the whole ground gets up for
+        now.push({ id: 'save_roar', gain: 0.95 + boost * 0.4, pan: 0 });
+        later.push({ delay: 1.6, reaction: { id: 'applause', gain: 0.7, pan: 0 } });
+      } else now.push({ id: 'applause', gain: 0.62, pan: 0 }, { id: 'cheer_small', gain: 0.5, pan: 0 });
       break;
     case 'woodwork':
       if (e.shooterIsHome) now.push({ id: 'crowd_oh', gain: 1, pan: 0, semitones: 1 });
@@ -195,7 +209,11 @@ export function resolveCrowdReactions(
     case 'chance_end': {
       // "oh!" in proportion to how good it was; the visitors missing is a sigh of relief
       const size = Math.max(0.42, Math.min(1, 0.42 + e.xg * 1.6));
-      if (e.isHome) now.push({ id: 'crowd_oh', gain: size, pan: 0, semitones: e.xg >= 0.3 ? 1 : 0 });
+      if (e.isHome) {
+        now.push({ id: 'crowd_oh', gain: size, pan: 0, semitones: e.xg >= 0.3 ? 1 : 0 });
+        // one that had to go in: the hands go to the heads
+        if (e.xg >= 0.45) later.push({ delay: 0.9, reaction: { id: 'crowd_groan', gain: 0.75, pan: 0 } });
+      }
       else now.push({ id: 'relief', gain: Math.max(0.5, size * 0.9), pan: 0 });
       break;
     }
@@ -294,11 +312,24 @@ export function stepCrowdDirector(
       push({ id: 'derision', gain: 0.42, pan: 0 });
       state.nextLateCallAt = state.time + LATE_CALL_GAP_SEC + (state.serial % 3) * 3;
     } else if (diff === -1 || diff === 0) {
-      push({ id: 'applause', gain: 0.55, pan: 0 });
+      push(state.pushes % 2 === 0 ? { id: 'applause', gain: 0.55, pan: 0 } : { id: 'late_drum', gain: 0.9, pan: -0.2 });
+      state.pushes += 1;
       state.nextLateCallAt = state.time + LATE_CALL_GAP_SEC + 4 + (state.serial % 3) * 3;
     } else {
       state.nextLateCallAt = state.time + LATE_CALL_GAP_SEC;
     }
+  }
+  // the ground lifting as the home side come into the last quarter of the pitch (1x, not too often)
+  if (
+    input.speed < 1.5 &&
+    !state.ended &&
+    input.homeInPossession === true &&
+    input.ballX > 0.76 &&
+    state.stun < 0.3 &&
+    state.time >= state.nextSwellAt
+  ) {
+    push({ id: 'crowd_rise', gain: 0.42, pan: 0.15 });
+    state.nextSwellAt = state.time + BUILD_UP_GAP_SEC;
   }
   state.serial += out.length;
   return { reactions: out, bed: resolveCrowdBedLevel(state, input) };

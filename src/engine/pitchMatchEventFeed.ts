@@ -7,6 +7,7 @@
  * the `1x / 2x / 4x` simulation is untouched. At 4x several steps run per frame; the feed still sees
  * every counter that moved (goals, saves, woodwork, beats) and the latest flight.
  */
+import type { PitchSfxId } from './pitchMatchSfxSynth';
 import type { BallFlightType, PitchSimState, PitchSkillMoveId } from './pitchSimTypes';
 
 /**
@@ -18,18 +19,19 @@ export type PitchFeedWhistle = 'kickoff' | 'foul' | 'offside' | 'penalty' | 'res
 /** v12.71 how a big chance that did not go in ended (a save / the woodwork / a goal have their own events). */
 export type PitchFeedChanceOutcome = 'wide' | 'blocked' | 'cleared';
 
+/** `tone` (v13.0, `pitchContactSound`): what it sounded like, read from the body and the ball; absent, the plain sound. */
 export type PitchFeedEvent =
-  | { kind: 'pass'; flight: BallFlightType; x: number; y: number; speed: number; zip: boolean }
-  | { kind: 'touch'; x: number; y: number; keeper: boolean; speed: number }
-  | { kind: 'steal'; x: number; y: number }
-  | { kind: 'shot'; x: number; y: number; power: boolean; header: boolean; isHome: boolean }
-  | { kind: 'goal'; x: number; y: number; isHome: boolean }
-  | { kind: 'save'; x: number; y: number; caught: boolean; shooterIsHome: boolean }
-  | { kind: 'woodwork'; x: number; y: number; shooterIsHome: boolean }
+  | { kind: 'pass'; flight: BallFlightType; x: number; y: number; speed: number; zip: boolean; tone?: PitchSfxId; toneGain?: number }
+  | { kind: 'touch'; x: number; y: number; keeper: boolean; speed: number; tone?: PitchSfxId }
+  | { kind: 'steal'; x: number; y: number; tone?: PitchSfxId }
+  | { kind: 'shot'; x: number; y: number; power: boolean; header: boolean; isHome: boolean; tone?: PitchSfxId }
+  | { kind: 'goal'; x: number; y: number; isHome: boolean; tone?: PitchSfxId }
+  | { kind: 'save'; x: number; y: number; caught: boolean; shooterIsHome: boolean; tone?: PitchSfxId; big?: boolean }
+  | { kind: 'woodwork'; x: number; y: number; shooterIsHome: boolean; tone?: PitchSfxId }
   | { kind: 'block'; x: number; y: number; shooterIsHome: boolean }
-  | { kind: 'whistle'; call: PitchFeedWhistle }
+  | { kind: 'whistle'; call: PitchFeedWhistle; tone?: PitchSfxId }
   /** `isHome`: the side of the booked player */
-  | { kind: 'card'; red: boolean; isHome: boolean }
+  | { kind: 'card'; red: boolean; isHome: boolean; tone?: PitchSfxId }
   /** v12.71 a corner to this side */
   | { kind: 'corner'; isHome: boolean }
   /** v12.71 the assistant's flag against this attacking side */

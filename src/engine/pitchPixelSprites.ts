@@ -1,10 +1,21 @@
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
+import { makePlayerAppearance } from '../types/appearance';
 import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier, PlayerSkinTone } from '../types/appearance';
 import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './pixelGrid';
 import { isMotionDressShown, MOTION_DRESS_TIMER_RATE } from './pitchMotionDress';
 import { isV1285Emote, V1285_SCORER_CELEBRATIONS } from './pitchMotionLibrary';
+import {
+  isV13Gesture,
+  V13_ACTION_TIMING,
+  V13_CONTACT_FRAMES,
+  V13_KEEPER_DIVE_ROLL_WEIGHTS,
+  V13_KEYFRAME_FX,
+  V13_SCREEN_LIFT,
+} from './pitchMotionV2Timing';
+import { V13_GAITS } from './pitchGaitStrips';
+import { isGaitDressShown, isGaitSetShown } from './pitchGaitDress';
 import { resolvePitchBallLiftPx } from './pitchCameraEngine';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
@@ -19,6 +30,7 @@ import {
   SD_SPRITE_OUTLINE,
   SD_TIER_METRICS,
   resolveSdPoseLift,
+  resolveSdGaitViewPose,
   sdKeyToFrame,
   type SdBeardStyle,
   type SdCharacterSpec,
@@ -67,8 +79,8 @@ export const PITCH_SPRITE_FRAME_COUNT = PITCH_SPRITE_ACTIONS.reduce(
 );
 export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT;
 export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 128 (Row 0: right, Row 1: left)
-export const PITCH_SPRITE_OUTLINE = SD_SPRITE_OUTLINE; // '#1e1a26'
-export const MAX_PITCH_FX_SLOTS = 48;
+export const PITCH_SPRITE_OUTLINE = SD_SPRITE_OUTLINE; // SD_ART_OUTLINE '#141016' (sdArtDna)
+export const MAX_PITCH_FX_SLOTS = 72;
 /** Sprite timer units advanced per second for non-locomotion actions (see computeAgentAnimTimerRate). */
 const PITCH_DEFAULT_TIMER_RATE = 1.4;
 
@@ -365,6 +377,21 @@ const ACTION_TIMING: Readonly<
   lateral_stretch_reach: { loop: false, baseHz: 15.0, durationSec: 0.4 },
   quick_hop_adjust: { loop: false, baseHz: 16.0, durationSec: 0.38 },
   side_trap_cushion: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  // v13.0 the gaits solved from the planted boot (16f a stride; distance drives them, the Hz is the floor)
+  gait_accel_drive: { loop: true, baseHz: 26.0, durationSec: 0.62 },
+  gait_curve_lean_in: { loop: true, baseHz: 29.0, durationSec: 0.55 },
+  gait_curve_lean_out: { loop: true, baseHz: 29.0, durationSec: 0.55 },
+  gait_walk_back: { loop: true, baseHz: 16.0, durationSec: 1.0 },
+  gait_side_walk: { loop: true, baseHz: 16.0, durationSec: 1.0 },
+  gait_side_shuffle: { loop: true, baseHz: 23.0, durationSec: 0.7 },
+  gait_jockey_press: { loop: true, baseHz: 23.0, durationSec: 0.7 },
+  gait_jockey_retreat: { loop: true, baseHz: 23.0, durationSec: 0.7 },
+  gait_tired_walk: { loop: true, baseHz: 14.5, durationSec: 1.1 },
+  gait_tired_jog: { loop: true, baseHz: 20.0, durationSec: 0.8 },
+  gait_call_run: { loop: true, baseHz: 25.0, durationSec: 0.64 },
+  gait_shield_run: { loop: true, baseHz: 24.0, durationSec: 0.67 },
+  // v13.0 the second motion library
+  ...V13_ACTION_TIMING,
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1078,10 +1105,16 @@ export function buildSdPaintPalette(
     mixHex(hairTok.shadow, skin.sh, 0.3),
     skin.deep,
   );
+  const stubbleSoft = makeRamp(
+    skin.base,
+    mixHex(skin.base, hairTok.shadow, 0.2),
+    mixHex(skin.sh, hairTok.shadow, 0.24),
+    skin.deep,
+  );
   const brow =
     computeHexLuminance(hairTok.base) > 0.55
       ? shadeHex(hairTok.shadow, 0.72)
-      : mixHex(hairTok.shadow, '#1e1a26', 0.35);
+      : mixHex(hairTok.shadow, SD_SPRITE_OUTLINE, 0.35);
   const darkSkin = computeHexLuminance(skin.base) < 0.22;
   // warm rose-terracotta lips that sit on the skin tone instead of reading as a dark dot
   const lipTone = mixHex(skin.sh, darkSkin ? '#b0504a' : '#c2574f', 0.6);
@@ -1090,6 +1123,8 @@ export function buildSdPaintPalette(
     hair,
     hairTip,
     stubble,
+    stubbleSoft,
+    beard: { ...hair, hi: mixHex(hair.base, skin.sh, 0.28) },
     shirt: makeRamp(kit.topRim, kit.topMain, kit.topShade, kit.topDeep),
     shorts: makeRamp(kit.bottomRim, kit.bottomMain, kit.bottomShade, kit.bottomDeep),
     sock: makeRamp(kit.sockRim, kit.sockMain, kit.sockShade, kit.sockDeep),
@@ -1130,6 +1165,8 @@ export interface PitchSpriteFrameBakeInput {
   readonly faceShape?: SdFaceShape;
   readonly beardStyle?: SdBeardStyle;
   readonly faceMood?: SdFaceMood;
+  /** v13.0 he wears the captain's armband. */
+  readonly isCaptain?: boolean;
 }
 
 /**
@@ -1163,6 +1200,7 @@ export function resolveSdCharacterSpec(
     faceShape: input.faceShape ?? resolveSdFaceShape(input.appearance.height, seed),
     // v12.34: facial hair comes from the player's appearance (real-player DB), never a sprite hash
     beardStyle: input.beardStyle ?? tokens.beardStyle,
+    ...(input.isCaptain ? { captain: true } : null),
   };
 }
 
@@ -1214,6 +1252,9 @@ export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set
   'gk_backpedal_track',
   'gk_hold_walk_cradle',
   'gk_hold_jog_scan',
+  // v13.0 the keeper across his line, and the solved gaits
+  'gk_sidestep_shuffle',
+  ...V13_GAITS,
 ]);
 const VIEW_ACTION_FLAG = new Uint8Array(PITCH_SPRITE_ACTIONS.length);
 PITCH_SPRITE_ACTIONS.forEach((a, i) => {
@@ -1235,9 +1276,11 @@ function actionMeanYaw(action: PitchSpriteAction): number {
 export function poseForFrameView(frameIndex: number, view: number): SdPose {
   const base = poseForFrame(frameIndex);
   if (view <= 0 || view >= PITCH_SPRITE_VIEW_COUNT) return base;
-  const action = PITCH_SPRITE_FRAMES[clampFrameIndex(frameIndex)].action;
+  const { action, localFrame } = PITCH_SPRITE_FRAMES[clampFrameIndex(frameIndex)];
   const off = PITCH_SPRITE_VIEW_TARGET_YAW[view] - actionMeanYaw(action);
-  return { ...base, yaw: base.yaw + off, headYaw: base.headYaw + off, elev: PITCH_SPRITE_VIEW_ELEV[view] };
+  // v13.0 a gait's legs are solved again for the ground of each view
+  const gait = resolveSdGaitViewPose(action, localFrame, view, off) ?? base;
+  return { ...gait, yaw: base.yaw + off, headYaw: base.headYaw + off, elev: PITCH_SPRITE_VIEW_ELEV[view] };
 }
 
 
@@ -1373,6 +1416,8 @@ export interface PitchSpriteBakeRequest {
   readonly kitShorts?: string;
   readonly appearance?: PlayerAppearance;
   readonly player?: AppearanceInputPlayer;
+  /** v13.0 he wears the captain's armband. */
+  readonly isCaptain?: boolean;
 }
 
 export interface PitchSpriteFrameSource {
@@ -1648,7 +1693,8 @@ interface SpriteStripBakeState {
 }
 
 /** Action index (into PITCH_SPRITE_ACTIONS) and local frame of every global frame index. */
-const FRAME_ACTION_INDEX = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+// v13.0 16-bit: the library has more than 255 actions
+const FRAME_ACTION_INDEX = new Uint16Array(PITCH_SPRITE_FRAME_COUNT);
 const FRAME_LOCAL_INDEX = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
 PITCH_SPRITE_ACTIONS.forEach((action, ai) => {
   const spec = PITCH_SPRITE_ACTION_SPECS[action];
@@ -1662,6 +1708,35 @@ function releaseStripSurface(surface: SpriteStripSurface | null | undefined): vo
   if (!surface) return;
   surface.canvas.width = 0;
   surface.canvas.height = 0;
+}
+
+/** Throwaway figures drawn while the browser idles, so the kick-off squad does not pay for the painter's first runs. */
+const IDLE_WARM_UP_FIGURES = 16;
+const WARM_UP_HEIGHTS: readonly PlayerHeightTier[] = ['S', 'M', 'L'];
+let idleWarmUpStarted = false;
+
+/**
+ * v13.0 the first figures a browser session draws cost several times the later ones (cold code). Once, in
+ * idle time and one at a time, a few are drawn and thrown away. Without `requestIdleCallback`: nothing.
+ */
+export function warmSpritePainterWhenIdle(): void {
+  if (idleWarmUpStarted || typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') return;
+  idleWarmUpStarted = true;
+  let n = 0;
+  const step = () => {
+    const spec = resolveSdCharacterSpec({
+      appearance: makePlayerAppearance(WARM_UP_HEIGHTS[n % 3], (((n * 2) % 6) + 1) as PlayerSkinTone, 'short_neat', 'dark_brown', 'normal'),
+      kitPrimary: '#334155',
+      kitSecondary: '#e2e8f0',
+      isGk: n % 8 === 7,
+      playerId: 'warm-up',
+    });
+    const stand = n % 8 === 7 ? PITCH_SPRITE_ACTION_SPECS.gk_ready : PITCH_SPRITE_ACTION_SPECS.idle;
+    renderSdCharacterFrame(spec, poseForFrame(stand.startFrame));
+    n += 1;
+    if (n < IDLE_WARM_UP_FIGURES) window.requestIdleCallback(step);
+  };
+  window.requestIdleCallback(step);
 }
 
 /**
@@ -1858,13 +1933,14 @@ export class PitchSpriteSheetCache {
   }
 
   public getOrBake(request: PitchSpriteBakeRequest): BakedPitchSpriteEntry {
-    const cacheKey = makePitchSpriteCacheKey(
+    const kitKey = makePitchSpriteCacheKey(
       request.playerId,
       request.kitPrimary,
       request.kitSecondary,
       request.isGk,
       request.kitShorts,
     );
+    const cacheKey = request.isCaptain ? `${kitKey}|captain` : kitKey;
     const existing = this.cache.get(cacheKey);
     if (existing) return existing;
 
@@ -1891,6 +1967,7 @@ export class PitchSpriteSheetCache {
       isGk: request.isGk,
       playerId: request.playerId,
       kitShorts: request.kitShorts,
+      isCaptain: request.isCaptain,
     });
 
     // v12.38.1: a lazy entry allocates nothing here (each action gets its own small canvas on its first
@@ -2082,6 +2159,93 @@ export function resolvePitchSpriteFrameSource(
   return { canvas: entry.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: (row & 1) * PITCH_SPRITE_CELL_H };
 }
 
+/** v13.0 half-step sizes: figures already resampled to their device size (small fixed pool, no garbage). */
+const HALF_STEP_SLOTS = 64;
+interface HalfStepSlot {
+  source: PitchSpriteStripCanvas | null;
+  sx: number;
+  sy: number;
+  scale: number;
+  canvas: HTMLCanvasElement | null;
+}
+const halfStepSlots: HalfStepSlot[] = [];
+const halfStepSalts = new WeakMap<object, number>();
+let halfStepSaltSeq = 0;
+let halfStepWork: HTMLCanvasElement | null = null;
+
+/** Frees the half-step pool (the pitch unmounts). */
+export function releaseHalfStepSpritePool(): void {
+  for (const slot of halfStepSlots) {
+    if (slot.canvas) slot.canvas.width = 0;
+  }
+  halfStepSlots.length = 0;
+  if (halfStepWork) halfStepWork.width = 0;
+  halfStepWork = null;
+}
+
+/**
+ * v13.0 one figure at a half-step size (1.5, 2.5 device px per art pixel): blown up a whole number of
+ * times and then halved exactly, so every art pixel is the same width (a plain nearest draw makes them
+ * one and two pixels wide in turns).
+ */
+function resolveHalfStepFrame(src: PitchSpriteFrameSource, deviceScale: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const out = Math.round(PITCH_SPRITE_CELL_W * deviceScale);
+  // keyed by the strip cell itself, so a stand-in frame is never kept under the name of the real one
+  let salt = halfStepSalts.get(src.canvas);
+  if (salt === undefined) {
+    halfStepSaltSeq += 29;
+    salt = halfStepSaltSeq;
+    halfStepSalts.set(src.canvas, salt);
+  }
+  const pick = ((src.sx / PITCH_SPRITE_CELL_W) * 7 + (src.sy / PITCH_SPRITE_CELL_H) * 13 + salt) % HALF_STEP_SLOTS;
+  let slot = halfStepSlots[pick];
+  if (!slot) {
+    slot = { source: null, sx: -1, sy: -1, scale: 0, canvas: null };
+    halfStepSlots[pick] = slot;
+  }
+  if (slot.canvas && slot.source === src.canvas && slot.sx === src.sx && slot.sy === src.sy && slot.scale === deviceScale) {
+    return slot.canvas;
+  }
+  const up = Math.round(deviceScale * 2);
+  const work = PITCH_SPRITE_CELL_W * up;
+  if (!halfStepWork) halfStepWork = document.createElement('canvas');
+  if (halfStepWork.width !== work) {
+    halfStepWork.width = work;
+    halfStepWork.height = work;
+  }
+  if (!slot.canvas) slot.canvas = document.createElement('canvas');
+  if (slot.canvas.width !== out) {
+    slot.canvas.width = out;
+    slot.canvas.height = out;
+  }
+  const wctx = halfStepWork.getContext('2d');
+  const octx = slot.canvas.getContext('2d');
+  if (!wctx || !octx) return null;
+  wctx.imageSmoothingEnabled = false;
+  wctx.clearRect(0, 0, work, work);
+  wctx.drawImage(
+    src.canvas as unknown as CanvasImageSource,
+    src.sx,
+    src.sy,
+    PITCH_SPRITE_CELL_W,
+    PITCH_SPRITE_CELL_H,
+    0,
+    0,
+    work,
+    work,
+  );
+  octx.imageSmoothingEnabled = true;
+  octx.clearRect(0, 0, out, out);
+  octx.drawImage(halfStepWork, 0, 0, work, work, 0, 0, out, out);
+  slot.source = src.canvas;
+  slot.sx = src.sx;
+  slot.sy = src.sy;
+  slot.scale = deviceScale;
+  return slot.canvas;
+}
+
+/** v13.0 `deviceRatio` is the canvas backing ratio: the figure's corner lands on a whole device pixel. */
 export function drawBakedPitchSpriteFrame(
   ctx: CanvasRenderingContext2D,
   entry: BakedPitchSpriteEntry,
@@ -2090,15 +2254,25 @@ export function drawBakedPitchSpriteFrame(
   footX: number,
   footY: number,
   scale = 1,
+  deviceRatio = 1,
 ): boolean {
   const src = resolvePitchSpriteFrameSource(entry, frameIndex, row);
   if (!src) return false;
-  const dw = Math.round(PITCH_SPRITE_CELL_W * scale);
-  const dh = Math.round(PITCH_SPRITE_CELL_H * scale);
-  const dx = Math.round(footX - PITCH_SPRITE_CENTER_X * scale);
-  const dy = Math.round(footY - PITCH_SPRITE_FOOT_Y * scale);
+  const device = scale * deviceRatio;
+  const dw = Math.round(PITCH_SPRITE_CELL_W * device) / deviceRatio;
+  const dh = Math.round(PITCH_SPRITE_CELL_H * device) / deviceRatio;
+  const dx = Math.round((footX - PITCH_SPRITE_CENTER_X * scale) * deviceRatio) / deviceRatio;
+  const dy = Math.round((footY - PITCH_SPRITE_FOOT_Y * scale) * deviceRatio) / deviceRatio;
 
   ctx.imageSmoothingEnabled = false;
+  const halfStep = Math.abs(device * 2 - Math.round(device * 2)) < 1e-6 && Math.round(device * 2) % 2 === 1;
+  if (halfStep) {
+    const ready = resolveHalfStepFrame(src, Math.round(device * 2) / 2);
+    if (ready) {
+      ctx.drawImage(ready, 0, 0, ready.width, ready.height, dx, dy, dw, dh);
+      return true;
+    }
+  }
   ctx.drawImage(
     src.canvas as unknown as CanvasImageSource,
     src.sx,
@@ -2127,30 +2301,19 @@ export function drawBakedPitchSpriteGlovePatch(
   scale: number,
   cx: number,
   cy: number,
+  deviceRatio = 1,
 ): boolean {
-  const src = resolvePitchSpriteFrameSource(entry, frameIndex, row);
-  if (!src) return false;
-  const dx = Math.round(footX - PITCH_SPRITE_CENTER_X * scale);
-  const dy = Math.round(footY - PITCH_SPRITE_FOOT_Y * scale);
-  const px = (v: number) => Math.round(v * scale);
+  if (!resolvePitchSpriteFrameSource(entry, frameIndex, row)) return false;
+  const dx = Math.round((footX - PITCH_SPRITE_CENTER_X * scale) * deviceRatio) / deviceRatio;
+  const dy = Math.round((footY - PITCH_SPRITE_FOOT_Y * scale) * deviceRatio) / deviceRatio;
+  const px = (v: number) => Math.round(v * scale * deviceRatio) / deviceRatio;
   ctx.save();
   ctx.beginPath();
   // plus-shaped clip in whole sprite pixels: the round glove, not the shirt at the square's corners
   ctx.rect(dx + px(cx - 2), dy + px(cy - 1), px(5), px(3));
   ctx.rect(dx + px(cx - 1), dy + px(cy - 2), px(3), px(5));
   ctx.clip();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    src.canvas as unknown as CanvasImageSource,
-    src.sx,
-    src.sy,
-    PITCH_SPRITE_CELL_W,
-    PITCH_SPRITE_CELL_H,
-    dx,
-    dy,
-    Math.round(PITCH_SPRITE_CELL_W * scale),
-    Math.round(PITCH_SPRITE_CELL_H * scale),
-  );
+  drawBakedPitchSpriteFrame(ctx, entry, frameIndex, row, footX, footY, scale, deviceRatio);
   ctx.restore();
   return true;
 }
@@ -2191,6 +2354,8 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   gk_tip_over_bar: [0, 1, 3, 5, 5, 4, 2, 0],
   // v12.59 the skip over a sliding leg: a real little hop
   mastery_tackle_hurdle: [0, 2, 4, 2, 0, 0],
+  // v13.0 the real leaps of the second library
+  ...V13_SCREEN_LIFT,
 };
 
 function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
@@ -2224,6 +2389,23 @@ for (const action of PITCH_SPRITE_ACTIONS) {
 export function resolvePitchSpriteScreenLift(frameIndex: number): number {
   const f = Math.floor(frameIndex);
   return f >= 0 && f < PITCH_SPRITE_FRAME_COUNT ? FRAME_SCREEN_LIFT[f] : 0;
+}
+
+const FRAME_SOLE_LIFT: Float32Array = (() => {
+  const out = new Float32Array(PITCH_SPRITE_FRAME_COUNT);
+  for (const action of PITCH_SPRITE_ACTIONS) {
+    const start = PITCH_SPRITE_ACTION_SPECS[action].startFrame;
+    SD_ACTION_POSES[action].forEach((pose, i) => {
+      out[start + i] = Math.max(0, pose.air ?? 0) + FRAME_SCREEN_LIFT[start + i];
+    });
+  }
+  return out;
+})();
+
+/** v13.0 how high (sprite px) his boots are off the turf on a frame: what parts him from his shadow. */
+export function resolvePitchSpriteSoleLiftPx(frameIndex: number): number {
+  const f = Math.floor(frameIndex);
+  return f >= 0 && f < PITCH_SPRITE_FRAME_COUNT ? FRAME_SOLE_LIFT[f] : 0;
 }
 
 /** Sprite-pixel height of the head centre above the foot line on a frame (incl. its screen lift). */
@@ -2277,11 +2459,6 @@ export function isKeyframeFxCueShownAtSpeed(cue: PitchActionKeyframeFx, speedMul
 
 /** v12.45 the one strike hitstop of the bicycle scissors and the flying header. */
 export const PITCH_STRIKE_HITSTOP_SEC = 0.036;
-/**
- * v12.75 render-only hitstop on a struck power shot (power drive / knuckleball / first-time volley) at
- * 1x / 2x: the frame of contact holds a beat, the fixed-step sim itself is untouched.
- */
-export const PITCH_POWER_SHOT_HITSTOP_SEC = 0.03;
 
 /** v12.52 metres / s a sprinter must hold before the silhouette afterimage trails him (only the genuinely quick reach it). */
 export const PITCH_SPRINT_AFTERIMAGE_MIN_MS = 11.2;
@@ -3375,6 +3552,31 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 1, kind: 'turf_spray', count: 3, ahead: -0.004, sizeMult: 0.9 },
     { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 8.5, only1x: true },
   ],
+  // v13.0 the solved gaits: the boots land on frames 0 and 8 and push off half a stance later
+  gait_accel_drive: [
+    { frame: 6, kind: 'turf_shard', count: 1, turn: BEHIND, ahead: -0.003, sizeMult: 0.8, minSpeed: 3 },
+    { frame: 14, kind: 'turf_shard', count: 1, turn: BEHIND, ahead: -0.003, sizeMult: 0.8, minSpeed: 3 },
+    { frame: 6, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 14, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+  ],
+  gait_curve_lean_in: [
+    { frame: 1, kind: 'turf_spray', count: 2, sizeMult: 0.7, minSpeed: 6 },
+    { frame: 9, kind: 'turf_spray', count: 2, sizeMult: 0.7, minSpeed: 6 },
+  ],
+  gait_curve_lean_out: [
+    { frame: 1, kind: 'turf_spray', count: 2, sizeMult: 0.7, minSpeed: 6 },
+    { frame: 9, kind: 'turf_spray', count: 2, sizeMult: 0.7, minSpeed: 6 },
+  ],
+  gait_side_shuffle: [
+    { frame: 0, kind: 'dust_burst', count: 1, sizeMult: 0.6, minSpeed: 2, only1x: true },
+    { frame: 8, kind: 'dust_burst', count: 1, sizeMult: 0.6, minSpeed: 2, only1x: true },
+  ],
+  gait_shield_run: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 9, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  // v13.0 the second motion library
+  ...V13_KEYFRAME_FX,
 };
 
 export const PITCH_ACTION_KEYFRAME_FX: Readonly<
@@ -3428,9 +3630,9 @@ export interface ResolvedAgentSpriteFrame {
   readonly effectiveHz: number;
 }
 
-/** Visual frame-rate ceilings: v12.45 1x 42Hz (a foot-locked 5 cycle/s sprint), 2x 36Hz, 4x 16Hz (light). */
-export const PITCH_SPRITE_MAX_HZ_NORMAL = 42;
-export const PITCH_SPRITE_MAX_HZ_2X = 36;
+/** Visual frame-rate ceilings: v13.0 1x / 2x 60Hz (16-pose strides, one pose a screen frame), 4x 16Hz (light). */
+export const PITCH_SPRITE_MAX_HZ_NORMAL = 60;
+export const PITCH_SPRITE_MAX_HZ_2X = 60;
 export const PITCH_SPRITE_MAX_HZ_FAST = 16;
 /**
  * v12.38 gait cycles shown per distance-driven cycle at each playback speed. 1x and 2x play every
@@ -3482,15 +3684,7 @@ export function resolveSkillBodyFrame(progress: number, frameCount = 8): number 
   return Math.floor(t * frameCount);
 }
 
-/**
- * v12.57 foot-locked gait timing. A uniform split of the stride cycle over the frames let the planted
- * foot skate (sprint: the rig moves it 3.5 / 9.7 / 8.3 px over its contact frames while the body moved
- * an even 6.1 px a frame). Each contact frame now gets the share of the cycle its own planted-foot travel
- * needs (measured from the rig, M tier, 1 sprite px = 1 world px at PLAYER_SPRITE_SCALE_MULT 1), the
- * flight frames split the rest, blended with the even split so a flight frame never flashes by.
- */
-export const GAIT_FOOT_LOCK_BLEND = 0.6;
-/** The forward gaits that take the foot-locked timing (lateral / backward / burst strips keep the even split). */
+/** The authored forward gaits whose planted boots are locked to the ground. */
 export const GAIT_FOOT_LOCK_ACTIONS: readonly PitchSpriteAction[] = [
   'sprint',
   'dribble_run',
@@ -3536,25 +3730,13 @@ export function measureGaitFootTravel(action: PitchSpriteAction): GaitFootTravel
   return { travel, strideWorldPx: stride * GAIT_WORLD_PX_PER_PITCH_X };
 }
 
-/** Each frame's share of the stride cycle (sums to 1): even for a strip outside the foot-locked gaits. */
+/**
+ * Each frame's share of the stride cycle (sums to 1). v13.0 the strips themselves are locked to the ground
+ * (every pose moves the planted boot by one frame of the stride), so the split is even for all of them.
+ */
 export function resolveGaitFrameShares(action: PitchSpriteAction, frameCount: number): readonly number[] {
-  const even = Array.from({ length: frameCount }, () => 1 / frameCount);
-  if (!GAIT_FOOT_LOCK_ACTIONS.includes(action)) return even;
-  const { travel, strideWorldPx } = measureGaitFootTravel(action);
-  if (travel.length !== frameCount || !(strideWorldPx > 0)) return even;
-  let contact = 0;
-  let flights = 0;
-  for (const t of travel) {
-    if (t === null) flights += 1;
-    else contact += t;
-  }
-  if (contact <= 0 || contact >= strideWorldPx || flights === 0) return even;
-  const flightShare = (1 - contact / strideWorldPx) / flights;
-  const shares = travel.map((t, i) =>
-    (1 - GAIT_FOOT_LOCK_BLEND) * even[i] + GAIT_FOOT_LOCK_BLEND * (t === null ? flightShare : t / strideWorldPx),
-  );
-  const sum = shares.reduce((a, b) => a + b, 0);
-  return shares.map((v) => v / sum);
+  void action;
+  return Array.from({ length: frameCount }, () => 1 / frameCount);
 }
 
 const GAIT_FRAME_BOUNDS = new Map<PitchSpriteAction, Float64Array>();
@@ -3624,9 +3806,11 @@ export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
     action === 'jostle_sprint' ||
-    isV1245PaceGait(action)
+    isV1245PaceGait(action) ||
+    V13_GAIT_SET.has(action)
   );
 }
+const V13_GAIT_SET: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>(V13_GAITS);
 
 /** v12.45 pace gaits + the keeper shuffle: all distance-synced 1:1 with the ground covered. */
 export const PITCH_V1245_PACE_GAITS: readonly PitchSpriteAction[] = [
@@ -3669,6 +3853,18 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   gk_hold_walk_cradle: 0.02,
   gk_hold_jog_scan: 0.05,
   walk_scan: 0.025,
+  gait_accel_drive: 0.12,
+  gait_curve_lean_in: 0.16,
+  gait_curve_lean_out: 0.16,
+  gait_walk_back: 0.02,
+  gait_side_walk: 0.02,
+  gait_side_shuffle: 0.05,
+  gait_jockey_press: 0.05,
+  gait_jockey_retreat: 0.05,
+  gait_tired_walk: 0.02,
+  gait_tired_jog: 0.07,
+  gait_call_run: 0.09,
+  gait_shield_run: 0.08,
 };
 
 /**
@@ -3804,6 +4000,8 @@ const CONTACT_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly nu
   standing_block_tackle: [3],
   recovery_hook_tackle: [3],
   block_sideon_brace: [3],
+  // v13.0 the second motion library's touches
+  ...V13_CONTACT_FRAMES,
 };
 
 /**
@@ -3978,16 +4176,60 @@ export interface MotionDrawView {
   facingRight: boolean;
   vx: number;
   vy: number;
+  /** v13.0 a drawn gait brings its own row and stride phase (absent: a motion-library body) */
+  spriteRow?: number;
+  animPhase?: number;
 }
 
 export function createMotionDrawView(): MotionDrawView {
-  return { spriteAction: 'idle', spriteAnimTimer: 0, facingRight: true, vx: 0, vy: 0 };
+  return {
+    spriteAction: 'idle',
+    spriteAnimTimer: 0,
+    facingRight: true,
+    vx: 0,
+    vy: 0,
+    spriteRow: undefined,
+    animPhase: undefined,
+  };
+}
+
+/**
+ * v13.0 the steps a body is drawn taking (null: his engine pose). `alpha` is where between the last two
+ * steps he is being drawn: the stride phase is blended exactly as his place on the pitch is.
+ */
+export function resolveGaitDrawView(
+  body: Pick<PlayerAgentState, 'vx' | 'vy'> &
+    Partial<Pick<PlayerAgentState, 'gaitDress' | 'spriteAnimTimer' | 'facingRight'>>,
+  out: MotionDrawView,
+  alpha = 1,
+): MotionDrawView | null {
+  const g = body.gaitDress;
+  if (!isGaitDressShown(g)) {
+    if (!isGaitSetShown(g)) return null;
+    // standing his man up: both boots down, knees bent, breathing - not a stopped step
+    out.spriteAction = 'gk_ready';
+    out.spriteAnimTimer = body.spriteAnimTimer ?? 0;
+    out.facingRight = body.facingRight ?? true;
+    out.spriteRow = undefined;
+    out.animPhase = undefined;
+    out.vx = 0;
+    out.vy = 0;
+    return out;
+  }
+  out.spriteAction = g.action;
+  out.spriteAnimTimer = body.spriteAnimTimer ?? 0;
+  out.facingRight = (g.row & 1) === 0;
+  out.spriteRow = g.row;
+  out.animPhase = g.phase - (1 - alpha) * g.phaseStep;
+  out.vx = body.vx;
+  out.vy = body.vy;
+  return out;
 }
 
 const MOTION_KEY_START = new Map<PitchSpriteAction, number>();
 
 /** Timer (one-shot units) at which a strip enters its first key frame (0: no key frames). */
-function resolveMotionKeyStartTimer(action: PitchSpriteAction): number {
+export function resolveMotionKeyStartTimer(action: PitchSpriteAction): number {
   const hit = MOTION_KEY_START.get(action);
   if (hit !== undefined) return hit;
   const keys = PITCH_ACTION_KEY_FRAMES[action];
@@ -4015,20 +4257,45 @@ export function resolveMotionDrawView(
     | 'facingRight'
     | 'vx'
     | 'vy'
-  >,
+  > &
+    Partial<Pick<PlayerAgentState, 'spriteAnimTimer' | 'gaitDress' | 'downFaceRight'>>,
+  out: MotionDrawView,
+  alpha = 1,
+): MotionDrawView | null {
+  return resolveMotionBodyView(agent, out) ?? resolveGaitDrawView(agent, out, alpha) ?? resolveDownBodyView(agent, out);
+}
+
+/** v13.0 an engine body on the turf, still on the side he went down on (null: he faces that way anyway). */
+function resolveDownBodyView(agent: Parameters<typeof resolveMotionDrawView>[0], out: MotionDrawView): MotionDrawView | null {
+  if (agent.downFaceRight === undefined || agent.downFaceRight === agent.facingRight) return null;
+  out.spriteAction = agent.spriteAction;
+  out.spriteAnimTimer = agent.spriteAnimTimer ?? 0;
+  out.facingRight = agent.downFaceRight;
+  out.spriteRow = undefined;
+  out.animPhase = undefined;
+  out.vx = agent.vx;
+  out.vy = agent.vy;
+  return out;
+}
+
+/** The motion-library body / gesture he is dressed in now (null: none, or its strip has played out). */
+function resolveMotionBodyView(
+  agent: Parameters<typeof resolveMotionDrawView>[0],
   out: MotionDrawView,
 ): MotionDrawView | null {
   const v = agent.motionVariant;
   if (!v || !isMotionDressShown(agent)) return null;
   const spec = PITCH_SPRITE_ACTION_SPECS[v];
   if (!spec) return null;
+  out.spriteRow = undefined;
+  out.animPhase = undefined;
   // v12.85+ a small gesture plays from its start, turned to its target; a celebration run loops on
-  if (isV1285Emote(v)) {
+  if (isV1285Emote(v) || isV13Gesture(v)) {
     const t = agent.motionVariantTimer ?? 0;
     if (!spec.loop && t >= spec.durationSec * MOTION_DRESS_TIMER_RATE) return null;
     out.spriteAction = v;
     out.spriteAnimTimer = Math.max(0, t);
-    out.facingRight = agent.motionVariantFaceRight ?? agent.facingRight;
+    out.facingRight = agent.motionVariantFaceRight ?? agent.downFaceRight ?? agent.facingRight;
     out.vx = agent.vx;
     out.vy = agent.vy;
     return out;
@@ -4036,16 +4303,22 @@ export function resolveMotionDrawView(
   const base = agent.motionVariantBase;
   // over a base strip: its key frame on the base's; put on at a touch: its key frame just after it
   const keyLead = agent.motionVariantKeyLead;
-  const offset = base
-    ? resolveMotionKeyStartTimer(v) - resolveMotionKeyStartTimer(base)
-    : keyLead !== undefined
+  const offset =
+    keyLead !== undefined
       ? Math.max(0, resolveMotionKeyStartTimer(v) - keyLead)
-      : 0;
-  const timer = (agent.motionVariantTimer ?? 0) + offset;
-  if (timer >= spec.durationSec * MOTION_DRESS_TIMER_RATE) return null;
+      : base
+        ? resolveMotionKeyStartTimer(v) - resolveMotionKeyStartTimer(base)
+        : 0;
+  const end = spec.durationSec * MOTION_DRESS_TIMER_RATE;
+  let timer = (agent.motionVariantTimer ?? 0) + offset;
+  if (timer >= end) {
+    // done before the engine's own one-shot body is: he holds his finish, he does not jump back into that strip
+    if (!base || agent.spriteAction !== base || spec.loop || PITCH_SPRITE_ACTION_SPECS[base].loop) return null;
+    timer = end - 1e-4;
+  }
   out.spriteAction = v;
   out.spriteAnimTimer = Math.max(0, timer);
-  out.facingRight = agent.facingRight;
+  out.facingRight = agent.motionVariantFaceRight ?? agent.downFaceRight ?? agent.facingRight;
   out.vx = agent.vx;
   out.vy = agent.vy;
   return out;
@@ -5113,6 +5386,14 @@ export const PITCH_FIELD_FX_KINDS = [
   // of a first-time pass
   'strike_shockwave',
   'touch_spark',
+  // v13.0 grains thrown along a hard strike, sparks off the frame of the goal, torn turf, the arc of a
+  // glove, a small burst over the stand and falling paper in a final
+  'strike_grain',
+  'metal_spark',
+  'turf_shard',
+  'save_arc',
+  'sky_burst',
+  'final_paper',
 ] as const;
 export type PitchFieldFxKind = (typeof PITCH_FIELD_FX_KINDS)[number];
 export type PitchFxKind = ActivePitchFxCueId | PitchFieldFxKind | PitchRoleFxKind;
@@ -5138,7 +5419,11 @@ export type PitchFxDrawShape =
   | 'starburst'
   | 'speed_line'
   | 'confetti'
-  | 'shockwave';
+  | 'shockwave'
+  | 'cone'
+  | 'shard'
+  | 'sky_burst'
+  | 'paper';
 
 export interface PitchFxVisualSpec {
   readonly kind: PitchFxKind;
@@ -5519,6 +5804,72 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     drag: 0,
     gravityZ: 0,
   },
+  strike_grain: {
+    kind: 'strike_grain',
+    shape: 'cone',
+    defaultColor: '#fef3c7',
+    defaultTtl: 0.28,
+    baseSize: 3,
+    burstCount: 5,
+    baseSpeed: 0.24,
+    drag: 5.2,
+    gravityZ: 0.5,
+  },
+  metal_spark: {
+    kind: 'metal_spark',
+    shape: 'cone',
+    defaultColor: '#fde68a',
+    defaultTtl: 0.46,
+    baseSize: 3.2,
+    burstCount: 7,
+    baseSpeed: 0.17,
+    drag: 2.8,
+    gravityZ: 1.1,
+  },
+  turf_shard: {
+    kind: 'turf_shard',
+    shape: 'shard',
+    defaultColor: '#6b4f2c',
+    defaultTtl: 0.46,
+    baseSize: 2.2,
+    burstCount: 4,
+    baseSpeed: 0.1,
+    drag: 2.4,
+    gravityZ: 1.0,
+  },
+  save_arc: {
+    kind: 'save_arc',
+    shape: 'crescent',
+    defaultColor: '#e0f2fe',
+    defaultTtl: 0.22,
+    baseSize: 7.2,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  sky_burst: {
+    kind: 'sky_burst',
+    shape: 'sky_burst',
+    defaultColor: '#fde68a',
+    defaultTtl: 1.1,
+    baseSize: 30,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  final_paper: {
+    kind: 'final_paper',
+    shape: 'paper',
+    defaultColor: '#f8fafc',
+    defaultTtl: 3.4,
+    baseSize: 2,
+    burstCount: 1,
+    baseSpeed: 0.012,
+    drag: 0.2,
+    gravityZ: 0,
+  },
   touch_spark: {
     kind: 'touch_spark',
     shape: 'spark',
@@ -5582,6 +5933,8 @@ export const PITCH_FX_4X_LIGHT_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFx
 export const PITCH_FX_4X_LIGHT_SIZE = 0.8;
 
 export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
+  'save_arc',
+  'sky_burst',
   'kick_arc',
   'strike_shockwave',
   'touch_spark',
@@ -5776,9 +6129,14 @@ export class PitchFxPool {
 
       const spread = (i / Math.max(1, spawnCount)) * Math.PI * 2;
       const jitter = (this.nextUnitRng() - 0.5) * 0.55;
-      const anchored = spec.shape === 'crescent' || spec.shape === 'ring' || spec.shape === 'starburst';
+      const anchored =
+        spec.shape === 'crescent' || spec.shape === 'ring' || spec.shape === 'starburst' || spec.shape === 'sky_burst';
+      // v13.0 thrown one way, in a fan about it
+      const fan = spec.shape === 'cone' || spec.shape === 'shard';
       const dirAngle = anchored
         ? baseAngle
+        : fan
+          ? baseAngle + (spawnCount > 1 ? i / (spawnCount - 1) - 0.5 : 0) * 1.5 + jitter * 0.6
         : spec.shape === 'skid' || spec.shape === 'streak' || spec.shape === 'chevron'
           ? baseAngle + jitter * 0.35
           : spec.shape === 'spray' || spec.shape === 'speed_line'
@@ -5799,7 +6157,7 @@ export class PitchFxPool {
       slot.z0 = z0;
       slot.vx = Math.cos(dirAngle) * spd;
       slot.vy = Math.sin(dirAngle) * spd;
-      slot.vz = spec.gravityZ > 0 ? 0.16 + this.nextUnitRng() * 0.18 : 0;
+      slot.vz = spec.gravityZ > 0 ? 0.16 + this.nextUnitRng() * 0.18 : params.kind === 'final_paper' ? -0.72 : 0;
       slot.angle = dirAngle;
       slot.age = 0;
       slot.ttl = (params.ttl ?? spec.defaultTtl) * (0.85 + this.nextUnitRng() * 0.3);
@@ -6083,6 +6441,44 @@ export class PitchFxPool {
           }
           break;
         }
+        case 'cone': {
+          // a grain of light with a one-dot tail, thinning as it goes
+          const d = Math.max(1, Math.round(sz * (0.5 + 0.5 * life)));
+          ctx.fillRect(px, py, d, d);
+          ctx.globalAlpha = Math.min(1, life * 0.5);
+          ctx.fillRect(Math.round(px - Math.cos(p.angle) * d * 1.6), Math.round(py - Math.sin(p.angle) * d * 1.1), d, d);
+          break;
+        }
+        case 'shard': {
+          // a clod turning over: earth under, grass on top
+          const d = Math.max(1, Math.round(sz * 0.6));
+          const flip = Math.floor(p.age * 14) % 2 === 0;
+          ctx.fillRect(px - (flip ? d : 0), py, flip ? d * 2 : d, flip ? d : d * 2);
+          ctx.fillStyle = '#8fce74';
+          ctx.fillRect(px - (flip ? d : 0), py - (flip ? d : 0), d, d);
+          break;
+        }
+        case 'sky_burst': {
+          // one ring of points opening and sinking, brightest as it breaks
+          const grow = 1 - life;
+          const rad = sz * (0.25 + Math.sqrt(grow) * 1.35);
+          const dot = Math.max(1, Math.round(scale * 2.6));
+          for (let k = 0; k < 14; k += 1) {
+            const a = (Math.PI * 2 * k) / 14 + 0.2;
+            const r = rad * (k % 2 === 0 ? 1 : 0.62);
+            if (life < 0.35 && (k + Math.floor(p.age * 18)) % 3 === 0) continue;
+            ctx.fillStyle = k % 4 === 0 ? '#ffffff' : p.color;
+            ctx.fillRect(Math.round(px + Math.cos(a) * r), Math.round(py + Math.sin(a) * r * 0.8 + grow * grow * sz * 0.7), dot, dot);
+          }
+          break;
+        }
+        case 'paper': {
+          const d = Math.max(1, Math.round(sz * 0.7));
+          const turn = Math.floor(p.age * 7 + p.angle * 5) % 3;
+          const sway = Math.round(Math.sin(p.age * 3.4 + p.angle * 7) * sz * 1.6);
+          ctx.fillRect(px + sway, py, turn === 0 ? d * 2 : d, turn === 2 ? d * 2 : d);
+          break;
+        }
         case 'confetti': {
           const d = Math.max(2, Math.round(sz));
           const wobble = Math.round(Math.sin(p.age * 16 + p.angle * 3) * 2);
@@ -6127,6 +6523,8 @@ export const PITCH_BALL_STREAK_MIN_SPEED = 0.32;
 
 export interface BakedPixelBallStrip {
   readonly canvas: PitchSpriteStripCanvas | null;
+  /** v13.0 the same ball drawn afresh in a `cell` px square (a ball in the air grows without uneven dots). */
+  readonly sized?: (cell: number) => PitchSpriteStripCanvas | null;
   readonly frameGrids: readonly PixelGrid[];
   readonly dispose: () => void;
 }
@@ -6136,6 +6534,19 @@ const BALL_DISC_SPANS: readonly (readonly [number, number])[] = [
   [5, 10], [3, 12], [2, 13], [2, 13], [1, 14], [1, 14], [1, 14],
   [1, 14], [1, 14], [1, 14], [2, 13], [2, 13], [3, 12], [5, 10],
 ];
+
+/** v13.0 the disc rows of a ball in any other cell size (a 1px outline margin all round). */
+function resolveBallDiscSpans(cell: number): readonly (readonly [number, number])[] {
+  const mid = (cell - 1) / 2;
+  const r = cell / 2 - 1;
+  const rows: (readonly [number, number])[] = [];
+  for (let y = 1; y <= cell - 2; y += 1) {
+    const half = Math.sqrt(Math.max(0, r * r - (y - mid) * (y - mid)));
+    const x0 = Math.max(1, Math.ceil(mid - half));
+    rows.push([x0, cell - 1 - x0]);
+  }
+  return rows;
+}
 
 /** Pentagon panel centres of a classic 32-panel ball (unit vectors, x right / y down / z to camera). */
 const BALL_PANEL_CENTRES: readonly (readonly [number, number, number])[] = (() => {
@@ -6163,11 +6574,13 @@ const BALL_PANEL_CENTRES: readonly (readonly [number, number, number])[] = (() =
  * One frame of the rolling ball: white body, dark pentagons that travel across the face, a cool
  * lower-right crescent and a 2px top-left glint. Eight frames make one full forward roll.
  */
-export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
+export function bakePixelBallFrameGrid(frameIndex: number, cell: number = PITCH_BALL_CELL_SIZE): PixelGrid {
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
-  const g = new PixelGrid(PITCH_BALL_CELL_SIZE, PITCH_BALL_CELL_SIZE);
+  const g = new PixelGrid(cell, cell);
+  const spans = cell === PITCH_BALL_CELL_SIZE ? BALL_DISC_SPANS : resolveBallDiscSpans(cell);
+  const mid = (cell - 1) / 2;
   const base = '#ffffff';
   const coolMid = '#c9d4e8';
   const coolDeep = '#8f9dbd';
@@ -6177,13 +6590,13 @@ export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
   const angle = (f / PITCH_BALL_FRAME_COUNT) * Math.PI * 2;
   const ca = Math.cos(angle);
   const sa = Math.sin(angle);
-  const R = 7;
-  for (let row = 0; row < BALL_DISC_SPANS.length; row += 1) {
+  const R = cell / 2 - 1;
+  for (let row = 0; row < spans.length; row += 1) {
     const y = row + 1;
-    const [x0, x1] = BALL_DISC_SPANS[row];
+    const [x0, x1] = spans[row];
     for (let x = x0; x <= x1; x += 1) {
-      const nx = (x - 7.5) / R;
-      const ny = (y - 7.5) / R;
+      const nx = (x - mid) / R;
+      const ny = (y - mid) / R;
       const d2 = nx * nx + ny * ny;
       const nz = Math.sqrt(Math.max(0, 1 - d2));
       // un-rotate the surface point back into ball space
@@ -6206,9 +6619,11 @@ export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
     }
   }
   // crisp top-left glint always on top of the pattern
-  g.set(4, 3, '#ffffff');
-  g.set(5, 3, '#ffffff');
-  g.set(4, 4, '#ffffff');
+  const gx = Math.round(cell * 0.25);
+  const gy = Math.round(cell * 0.19);
+  g.set(gx, gy, '#ffffff');
+  g.set(gx + 1, gy, '#ffffff');
+  g.set(gx, gy + 1, '#ffffff');
 
   g.applyOuterOutline(PITCH_BALL_OUTLINE);
   return g;
@@ -6244,38 +6659,62 @@ export function bakePixelBallAllFrameGrids(): PixelGrid[] {
   return frames;
 }
 
+function paintBallStrip(
+  createCanvas: (w: number, h: number) => PitchSpriteStripCanvas | null,
+  cell: number,
+  grids: readonly PixelGrid[],
+): PitchSpriteStripCanvas | null {
+  const canvas = createCanvas(cell * grids.length, cell);
+  const ctx = canvas?.getContext('2d');
+  if (!canvas || !ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, cell * grids.length, cell);
+  for (let f = 0; f < grids.length; f += 1) {
+    const g = grids[f];
+    for (let y = 0; y < g.h; y += 1) {
+      for (let x = 0; x < g.w; x += 1) {
+        const col = g.get(x, y);
+        if (!col) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(f * cell + x, y, 1, 1);
+      }
+    }
+  }
+  return canvas;
+}
+
+/** v13.0 cell sizes the ball is drawn afresh in (a far trail dot ... the top of a long kick). */
+const PITCH_BALL_SIZED_MIN = 8;
+const PITCH_BALL_SIZED_MAX = 48;
+
 export function bakePixelBallStrip(
   createCanvas: (w: number, h: number) => PitchSpriteStripCanvas | null = defaultCreateStripCanvas,
 ): BakedPixelBallStrip {
   const frameGrids = bakePixelBallAllFrameGrids();
-  const canvas = createCanvas(PITCH_BALL_STRIP_W, PITCH_BALL_STRIP_H);
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, PITCH_BALL_STRIP_W, PITCH_BALL_STRIP_H);
-      for (let f = 0; f < frameGrids.length; f += 1) {
-        const g = frameGrids[f];
-        const destX = f * PITCH_BALL_CELL_SIZE;
-        for (let y = 0; y < g.h; y += 1) {
-          for (let x = 0; x < g.w; x += 1) {
-            const col = g.get(x, y);
-            if (!col) continue;
-            ctx.fillStyle = col;
-            ctx.fillRect(destX + x, y, 1, 1);
-          }
-        }
-      }
-    }
-  }
+  const canvas = paintBallStrip(createCanvas, PITCH_BALL_CELL_SIZE, frameGrids);
+  const sizedStrips = new Map<number, PitchSpriteStripCanvas | null>();
   return {
     canvas,
     frameGrids,
-    dispose: () => {
-      if (canvas) {
-        canvas.width = 0;
-        canvas.height = 0;
+    sized: (cell) => {
+      if (cell === PITCH_BALL_CELL_SIZE) return canvas;
+      if (cell < PITCH_BALL_SIZED_MIN || cell > PITCH_BALL_SIZED_MAX) return null;
+      let strip = sizedStrips.get(cell);
+      if (strip === undefined) {
+        const grids: PixelGrid[] = [];
+        for (let f = 0; f < PITCH_BALL_FRAME_COUNT; f += 1) grids.push(bakePixelBallFrameGrid(f, cell));
+        strip = paintBallStrip(createCanvas, cell, grids);
+        sizedStrips.set(cell, strip);
       }
+      return strip;
+    },
+    dispose: () => {
+      for (const c of [canvas, ...sizedStrips.values()]) {
+        if (!c) continue;
+        c.width = 0;
+        c.height = 0;
+      }
+      sizedStrips.clear();
     },
   };
 }
@@ -6309,6 +6748,10 @@ export class PitchRenderAssetCache {
   }
 }
 
+/**
+ * v13.0 `deviceRatio` is the canvas backing ratio and `dotScale` the figures' own size (CSS px per art
+ * pixel): the ball is drawn afresh in its size, so its dots are as wide as the players' at any height.
+ */
 export function drawBakedPixelBall(
   ctx: CanvasRenderingContext2D,
   strip: BakedPixelBallStrip,
@@ -6317,25 +6760,29 @@ export function drawBakedPixelBall(
   cy: number,
   bz: number,
   pixelScale: number,
+  deviceRatio = 1,
+  dotScale = pixelScale,
 ): boolean {
   if (!strip.canvas) return false;
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
   // v12.34: 16x16 art at 1.0 scale on the turf, growing to 1.38x at the top of a lofted flight
-  const drawSize = Math.max(
-    8,
-    Math.round(PITCH_BALL_CELL_SIZE * pixelScale * resolvePixelBallAirScale(bz)),
-  );
-  const dx = Math.round(cx - drawSize * 0.5);
-  const dy = Math.round(cy - drawSize * 0.5);
+  const wantPx = Math.max(8, PITCH_BALL_CELL_SIZE * pixelScale * resolvePixelBallAirScale(bz)) * deviceRatio;
+  const dot = Math.max(1, Math.floor(dotScale * deviceRatio + 1e-6));
+  const wantCell = Math.round(wantPx / dot);
+  const sized = strip.sized?.(wantCell) ?? null;
+  const cell = sized ? wantCell : PITCH_BALL_CELL_SIZE;
+  const drawSize = (sized ? wantCell * dot : Math.round(wantPx)) / deviceRatio;
+  const dx = Math.round((cx - drawSize * 0.5) * deviceRatio) / deviceRatio;
+  const dy = Math.round((cy - drawSize * 0.5) * deviceRatio) / deviceRatio;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
-    strip.canvas as unknown as CanvasImageSource,
-    f * PITCH_BALL_CELL_SIZE,
+    (sized ?? strip.canvas) as unknown as CanvasImageSource,
+    f * cell,
     0,
-    PITCH_BALL_CELL_SIZE,
-    PITCH_BALL_CELL_SIZE,
+    cell,
+    cell,
     dx,
     dy,
     drawSize,
@@ -6364,6 +6811,16 @@ export const PITCH_KEEPER_HANDS_HOLD_ACTIONS: ReadonlySet<PitchSpriteAction> = n
   'gk_tip_over_bar',
   'gk_one_v_one_spread',
 ]);
+
+/** v13.0 the two-handed throws: the ball is drawn in the hands the strip draws, above the head, never over the face. */
+export const PITCH_THROW_IN_HOLD_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'throw_in',
+  'long_throw_in',
+  'throw_in_quick_release',
+  'throw_in_runup_hurl',
+]);
+/** The ball's centre (at its held size) clears the skull by this much (cell px). */
+const THROW_IN_BALL_CLEAR_PX = 5;
 
 export interface PitchSpriteHeldBallAnchor {
   /** Ball centre in sprite-cell pixels of the drawn row. */
@@ -6413,7 +6870,20 @@ export function resolvePitchSpriteHeldBallAnchor(
     const front = (pose.armFront ?? 0) > 0;
     let x: number;
     let y: number;
-    if (!PITCH_KEEPER_HANDS_HOLD_ACTIONS.has(action)) {
+    if (PITCH_THROW_IN_HOLD_ACTIONS.has(action)) {
+      // short arms, big head: the ball sits where the hands point, pushed out until the face is clear
+      x = (an.handR.x + an.handL.x) / 2;
+      y = (an.handR.y + an.handL.y) / 2;
+      const ux = (x - an.headCenter.x) / (an.headRx + THROW_IN_BALL_CLEAR_PX);
+      const uy = (y - an.headCenter.y) / (an.headRy + THROW_IN_BALL_CLEAR_PX);
+      const out = Math.hypot(ux, uy);
+      if (out < 1) {
+        // straight up when the hands are level with the middle of the head
+        const ang = out > 0.05 ? Math.atan2(Math.min(uy, -0.35), ux) : -Math.PI / 2;
+        x = an.headCenter.x + Math.cos(ang) * (an.headRx + THROW_IN_BALL_CLEAR_PX);
+        y = an.headCenter.y + Math.sin(ang) * (an.headRy + THROW_IN_BALL_CLEAR_PX);
+      }
+    } else if (!PITCH_KEEPER_HANDS_HOLD_ACTIONS.has(action)) {
       // any other body (a run, the set position): tucked against his chest
       const fwd = Math.cos(an.yawRad) >= 0 ? 1 : -1;
       x = an.torsoCenter.x + fwd * 3;
@@ -6458,7 +6928,15 @@ export const PITCH_KEEPER_DIVE_ROLL_WEIGHTS: Readonly<Partial<Record<PitchSprite
   gk_fingertip_post: [0, 0, 0.5, 0.85, 1, 1, 1, 1, 1, 1],
   gk_strong_parry: [0, 0, 0.45, 0.8, 1, 1, 1, 1],
   gk_getup_with_ball: [0.6, 0.35, 0.15, 0, 0, 0, 0, 0],
+  // v13.0 the second library's dives
+  ...V13_KEEPER_DIVE_ROLL_WEIGHTS,
 };
+
+/**
+ * v13.0 how far a dive is turned at its flattest (rad): on a slant along the line. A quarter turn stood him
+ * upright going up the screen and on his head, boots in the air, coming down it.
+ */
+export const PITCH_KEEPER_DIVE_MAX_ROLL_RAD = (46 * Math.PI) / 180;
 
 export interface PitchKeeperDiveRoll {
   /** canvas rotation (rad, + clockwise on screen) */
@@ -6483,7 +6961,7 @@ export function resolveKeeperDiveRoll(
   if (!weights || !side) return null;
   const w = weights[Math.max(0, Math.min(weights.length - 1, Math.floor(localFrame)))] ?? 0;
   if (w <= 0) return null;
-  const angle = (isHome ? -1 : 1) * (Math.PI / 2) * w;
+  const angle = (isHome ? -1 : 1) * PITCH_KEEPER_DIVE_MAX_ROLL_RAD * w;
   const row = isHome ? (side < 0 ? 0 : 1) : side < 0 ? 1 : 0;
   return { angle, row, weight: w };
 }
@@ -6514,6 +6992,27 @@ export function resolvePitchSpriteBodyPivot(
   return (row & 1) === 1 ? { x: PITCH_SPRITE_CELL_W - 1 - p.x, y: p.y } : p;
 }
 
+const diveHeightShares = new Map<PitchSpriteAction, readonly number[]>();
+
+/**
+ * v13.0 how much of the dive's height he still has on this frame: all of it up to the top of the spring,
+ * then down with the strip's own fall and onto the turf (he used to hang at the ball's height to the end).
+ */
+export function resolveKeeperDiveHeightShare(action: PitchSpriteAction, localFrame: number): number {
+  let shares = diveHeightShares.get(action);
+  if (!shares) {
+    const spec = PITCH_SPRITE_ACTION_SPECS[action];
+    const n = spec.frameCount;
+    const lifts = Array.from({ length: n }, (_, k) => resolvePitchSpriteSoleLiftPx(spec.startFrame + k));
+    const top = Math.max(...lifts);
+    const peak = top >= 3 ? lifts.lastIndexOf(top) : Math.floor(n * 0.5);
+    const down = Math.max(peak + 1, Math.round(n * 0.75));
+    shares = lifts.map((l, k) => (k <= peak ? 1 : Math.min(top >= 3 ? l / top : 1, Math.max(0, 1 - (k - peak) / (down - peak)))));
+    diveHeightShares.set(action, shares);
+  }
+  return shares[Math.max(0, Math.min(shares.length - 1, Math.floor(localFrame)))];
+}
+
 /** The lowest a laid-out keeper's body centre is drawn above his spot (sprite px: a dive along the turf). */
 export const PITCH_KEEPER_DIVE_MIN_LIFT_PX = 6;
 
@@ -6521,7 +7020,8 @@ export const PITCH_KEEPER_DIVE_MIN_LIFT_PX = 6;
  * Where the turned body sits on screen: about its own centre, slid over the keeper's spot as he lays
  * out, at the height the ball he goes for is drawn at (`diveZ`, sim z: a low dive skims the turf, a
  * top-corner one flies) - so his gloves meet the ball where the broadcast shows it. `footY` carries
- * the frame's own lift, `groundY` is his spot on the turf.
+ * the frame's own lift, `groundY` is his spot on the turf. v13.0 `liftScale` is the scale the ball's own
+ * height is drawn at, `heightShare` how much of it he still has (`resolveKeeperDiveHeightShare`).
  */
 export function resolveKeeperDiveRollPivotScreen(
   footX: number,
@@ -6531,13 +7031,15 @@ export function resolveKeeperDiveRollPivotScreen(
   scale: number,
   groundY: number = footY,
   diveZ?: number,
+  liftScale: number = scale,
+  heightShare = 1,
 ): { x: number; y: number } {
   const baseX = footX + (pivot.x - PITCH_SPRITE_CENTER_X) * scale;
   const baseY = footY + (pivot.y - PITCH_SPRITE_FOOT_Y) * scale;
   const laidY =
     diveZ === undefined
       ? baseY
-      : groundY - Math.max(PITCH_KEEPER_DIVE_MIN_LIFT_PX, resolvePitchBallLiftPx(diveZ)) * scale;
+      : groundY - Math.max(PITCH_KEEPER_DIVE_MIN_LIFT_PX * scale, resolvePitchBallLiftPx(diveZ) * liftScale * heightShare);
   return { x: Math.round(baseX + (footX - baseX) * weight), y: Math.round(baseY + (laidY - baseY) * weight) };
 }
 
@@ -6551,6 +7053,7 @@ export function drawBakedPitchSpriteFrameRolled(
   pivot: { x: number; y: number },
   angle: number,
   scale = 1,
+  deviceRatio = 1,
 ): boolean {
   ctx.save();
   ctx.translate(pivotScreen.x, pivotScreen.y);
@@ -6563,6 +7066,7 @@ export function drawBakedPitchSpriteFrameRolled(
     (PITCH_SPRITE_CENTER_X - pivot.x) * scale,
     (PITCH_SPRITE_FOOT_Y - pivot.y) * scale,
     scale,
+    deviceRatio,
   );
   ctx.restore();
   return drawn;

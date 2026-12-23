@@ -1,3 +1,4 @@
+import { V13_MOTION_IDS } from './pitchMotionActionIdsV2';
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../types/game';
 import type { PassLedger, PassLedgerPending } from './pitchPassLedger';
 import type {
@@ -482,6 +483,21 @@ export const PITCH_SPRITE_ACTIONS = [
   'mate_thumbs_up',
   'mate_clap_encourage',
   'mate_hand_raise_sorry',
+  // v13.0 gaits solved from the planted boot up (render-only: pitchGaitDress picks them)
+  'gait_accel_drive',
+  'gait_curve_lean_in',
+  'gait_curve_lean_out',
+  'gait_walk_back',
+  'gait_side_walk',
+  'gait_side_shuffle',
+  'gait_jockey_press',
+  'gait_jockey_retreat',
+  'gait_tired_walk',
+  'gait_tired_jog',
+  'gait_call_run',
+  'gait_shield_run',
+  // v13.0 the second motion library: 115 bodies in seven families (render-only)
+  ...V13_MOTION_IDS,
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -588,7 +604,8 @@ export const PITCH_STRIDE_LENGTHS = {
   sprint: 0.0387,
   dribble_run: 0.0268,
   jog: 0.0311,
-  jockey_defend: 0.0288,
+  // v13.0 the sideways / backward steps are solved from the planted boot: 1 px of stride = 1 px of ground
+  jockey_defend: 0.017,
   // v12.44 measured on the M-tier 64px rig like the four above (planted-foot travel per gait cycle):
   // the knock-on drive reaches further than a sprint, the ball-glued run sits between dribble and sprint,
   // the chase is a quicker, lower-flight sprint
@@ -605,7 +622,7 @@ export const PITCH_STRIDE_LENGTHS = {
   decel_plant_cut: 0.0244,
   backpedal_track: 0.019,
   // the keeper's set-feet shuffle: short lateral steps, shorter than the outfield jockey
-  gk_sidestep_shuffle: 0.0226,
+  gk_sidestep_shuffle: 0.016,
   // v12.54 keeper gaits on the same rig: the rush is a chase stride with the gloves carried open, the
   // retreat a shorter backpedal than the outfield one, the walk / jog with the ball held are a walk and a
   // short jog (the arms hold the ball, so the hips swing a little less)
@@ -613,6 +630,19 @@ export const PITCH_STRIDE_LENGTHS = {
   gk_backpedal_track: 0.0182,
   gk_hold_walk_cradle: 0.0185,
   gk_hold_jog_scan: 0.0244,
+  // v13.0 the solved gaits (V13_GAIT_STRIDE_PX / 1500)
+  gait_accel_drive: 47 / 1500,
+  gait_curve_lean_in: 56 / 1500,
+  gait_curve_lean_out: 56 / 1500,
+  gait_walk_back: 22 / 1500,
+  gait_side_walk: 17 / 1500,
+  gait_side_shuffle: 25 / 1500,
+  gait_jockey_press: 26 / 1500,
+  gait_jockey_retreat: 25 / 1500,
+  gait_tired_walk: 24 / 1500,
+  gait_tired_jog: 40 / 1500,
+  gait_call_run: 44 / 1500,
+  gait_shield_run: 42 / 1500,
 } as const;
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
 export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
@@ -628,14 +658,18 @@ export const FACING_OCTANT_HYSTERESIS_DEG = 12;
  * v12.50 ground facing octant (0 E, 1 SE toward the camera, 2 S, 3 SW, 4 W, 5 NW, 6 N away, 7 NE)
  * of a normalized-space facing angle, measured on the real 105 x 68 ground, with hysteresis.
  */
-export function resolveFacingOctant(facingAngle: number, prev: number | undefined): number {
+export function resolveFacingOctant(
+  facingAngle: number,
+  prev: number | undefined,
+  hysteresisDeg = FACING_OCTANT_HYSTERESIS_DEG,
+): number {
   const deg = (Math.atan2(Math.sin(facingAngle) * 68, Math.cos(facingAngle) * 105) * 180) / Math.PI;
   const oct = ((Math.round(deg / 45) % 8) + 8) % 8;
   if (prev === undefined || prev === oct) return oct;
   let d = deg - prev * 45;
   while (d > 180) d -= 360;
   while (d < -180) d += 360;
-  return Math.abs(d) < 22.5 + FACING_OCTANT_HYSTERESIS_DEG ? prev : oct;
+  return Math.abs(d) < 22.5 + hysteresisDeg ? prev : oct;
 }
 
 /**
@@ -665,30 +699,7 @@ export function resolvePitchSpriteRowForOctant(octant: number, facingRight: bool
 }
 
 export function resolveLocomotionStrideLength(action: PitchSpriteAction): number {
-  if (action === 'sprint') return PITCH_STRIDE_LENGTHS.sprint;
-  if (action === 'knock_on_sprint') return PITCH_STRIDE_LENGTHS.knock_on_sprint;
-  if (action === 'dribble_sprint') return PITCH_STRIDE_LENGTHS.dribble_sprint;
-  if (action === 'chase_sprint') return PITCH_STRIDE_LENGTHS.chase_sprint;
-  if (action === 'jostle_sprint') return PITCH_STRIDE_LENGTHS.jostle_sprint;
-  if (action === 'dribble_run') return PITCH_STRIDE_LENGTHS.dribble_run;
-  if (action === 'jog') return PITCH_STRIDE_LENGTHS.jog;
-  if (action === 'jockey_defend') return PITCH_STRIDE_LENGTHS.jockey_defend;
-  if (
-    action === 'walk_scan' ||
-    action === 'tempo_stride' ||
-    action === 'dribble_slow_stalk' ||
-    action === 'stop_and_go_burst' ||
-    action === 'decel_plant_cut' ||
-    action === 'backpedal_track' ||
-    action === 'gk_sidestep_shuffle' ||
-    action === 'gk_sprint_rush' ||
-    action === 'gk_backpedal_track' ||
-    action === 'gk_hold_walk_cradle' ||
-    action === 'gk_hold_jog_scan'
-  ) {
-    return PITCH_STRIDE_LENGTHS[action];
-  }
-  return 0;
+  return (PITCH_STRIDE_LENGTHS as Readonly<Partial<Record<PitchSpriteAction, number>>>)[action] ?? 0;
 }
 
 /** Gait phase (in cycles) after moving `stepDistance` pitch units in `dt` seconds. */
@@ -914,6 +925,8 @@ export interface ActivePitchCallout {
   fxCue: PitchFxCueId;
   ttl: number;
   maxTtl: number;
+  /** v13.0 whose moment it is (slot of his side): the label goes along with him. */
+  idx?: number;
 }
 
 /** v12.35 TV broadcast ribbon: one clear banner per restart / foul / card / goal. */
@@ -1060,6 +1073,8 @@ export interface PitchRefereeState {
   signalTimer: number;
   /** the foul / card the current gesture belongs to (one gesture per event). */
   signalKey: string;
+  /** v13.0 render-only: the steps he is drawn taking (pitchGaitDress). */
+  gaitDress?: import('./pitchGaitDress').GaitDressState;
 }
 
 /** v12.56 why the referee booked a foul (the record line and the ribbon follow it). */
@@ -1262,6 +1277,10 @@ export interface PlayerAgentState {
   motionCutbackAt?: number;
   /** v12.85+ render-only: a gesture turned to its target (a team-mate, a runner, the stand); absent: his facing. */
   motionVariantFaceRight?: boolean;
+  /** v13.0 render-only: the side a man on the turf is drawn on, kept until he is up (undefined: on his feet). */
+  downFaceRight?: boolean;
+  /** v13.0 render-only: the steps he is drawn taking (pitchGaitDress); play never reads it. */
+  gaitDress?: import('./pitchGaitDress').GaitDressState;
   actionHoldTimer: number;
   facingFlipCooldown: number;
   fxCue: PitchFxCueId;
@@ -1989,6 +2008,8 @@ export interface PitchMotionEmoteCue {
   faceX: number | null;
   /** dropped if this team's live goals have changed since (a miss that was not one). */
   goalsAt?: number;
+  /** v13.0 the moment is his own (a card, a goal let in): a passing gesture never takes its place. */
+  own?: boolean;
 }
 
 /** v12.85+ the small gestures' watcher state (render-only: play never reads it). */
@@ -2007,6 +2028,21 @@ export interface PitchMotionEmoteState {
   /** sim time each team's next call (keeper / centre-back) may come */
   callAt: [number, number];
   queue: PitchMotionEmoteCue[];
+}
+
+/** v13.0 the scored ball inside the goal (play is dead; nothing in the match reads it). */
+export interface PitchNetBallState {
+  readonly side: 'left' | 'right';
+  readonly fromX: number;
+  readonly fromY: number;
+  readonly fromZ: number;
+  readonly meshX: number;
+  readonly meshY: number;
+  readonly restX: number;
+  readonly restY: number;
+  /** seconds from the line to the mesh */
+  readonly hitSec: number;
+  t: number;
 }
 
 export interface PitchSimState {
@@ -2115,7 +2151,9 @@ export interface PitchSimState {
   lastShotAirborne: boolean;
   runIndicators: RunIndicatorVisual[];
   /** impactY: normalized pitch Y where the ball struck the net (spring ripple centre) */
-  goalRipple: { side: 'left' | 'right'; intensity: number; impactY?: number } | null;
+  goalRipple: { side: 'left' | 'right'; intensity: number; impactY?: number; impactZ?: number; power?: number } | null;
+  /** v13.0 a goal's ball on its way into the net: it hits the mesh, drops and comes to rest (dead ball). */
+  netBall?: PitchNetBallState | null;
   impactRing: { x: number; y: number; alpha: number; color: string } | null;
   pitchFlashAlpha: number;
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */
@@ -2234,6 +2272,8 @@ export interface PitchSimState {
   motionDressSeenSeq?: number;
   /** v12.85+ the small gestures' watcher: what it has seen and who may gesture next (render-only). */
   motionEmote?: PitchMotionEmoteState;
+  /** v13.0 what the second motion library's watcher saw a tick ago (render-only). */
+  motionV2?: import('./pitchMotionDressV2').MotionV2Memory;
   /** v12.58 a keep-in slide on its way to a ball running out (the slide reaches it, or it is too late). */
   pendingKeepIn?: { isHome: boolean; idx: number; timer: number } | null;
   /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */

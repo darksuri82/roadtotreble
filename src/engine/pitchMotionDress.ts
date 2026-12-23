@@ -13,6 +13,7 @@
  */
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { resolveLineGuardMargins, resolveSecondsToLineBand } from './pitchLineAwareness';
+import type { V13MotionId } from './pitchMotionActionIdsV2';
 import { isMotionEmoteShown, noteDefensiveWin, resolveEmoteHoldSec } from './pitchMotionEmotes';
 import {
   isV1285Emote,
@@ -29,7 +30,9 @@ import {
   resolveTackleBodyVariant,
   V1285_MOTION_LOCK_SEC,
 } from './pitchMotionLibrary';
+import { dressStartTimer, isV13Body, isV13Gesture, resolveV13StripSec } from './pitchMotionV2Timing';
 import type { BallFlightType, PitchShotStyleId, PitchSimState, PitchSpriteAction, PlayerAgentState } from './pitchSimTypes';
+import { GOAL_POST_Y_MAX, GOAL_POST_Y_MIN } from './pitchSkillBallPhysics';
 
 /** One-shot strips advance at this timer rate (the renderer's default one-shot rate). */
 export const MOTION_DRESS_TIMER_RATE = 1.4;
@@ -111,11 +114,51 @@ function dress(
   if (!MOTION_DRESS_CONFIG.enabled || !isV1285Motion(variant) || variant === base) return false;
   agent.motionVariant = variant;
   agent.motionVariantBase = base;
-  agent.motionVariantTimer = base ? Math.max(0, agent.spriteAnimTimer) : 0;
+  agent.motionVariantTimer = dressStartTimer(agent, base);
   agent.motionVariantKeyLead = undefined;
   const counts = state.stats.motionDressCounts ?? (state.stats.motionDressCounts = {});
   counts[variant] = (counts[variant] ?? 0) + 1;
   return true;
+}
+
+export interface V13DressOptions {
+  /** Its key frame is drawn this long (timer units) from now (absent: on the key frame of the pose it dresses). */
+  readonly keyLead?: number;
+  /** The side it is seen from (a turning body: the side he turns to); absent: his own facing. */
+  readonly faceRight?: boolean;
+  /** The same body going on over his next pose: not counted again. */
+  readonly keep?: boolean;
+}
+
+/** v13.0 a body of the second library goes on (over a V1285 body this step put on: that one is not counted). */
+export function dressV13(
+  state: PitchSimState,
+  agent: PlayerAgentState,
+  variant: V13MotionId,
+  base: PitchSpriteAction | null,
+  opts: V13DressOptions = {},
+): boolean {
+  if (!MOTION_DRESS_CONFIG.enabled || !isV13Body(variant)) return false;
+  const counts = state.stats.motionDressCounts ?? (state.stats.motionDressCounts = {});
+  const had = agent.motionVariant;
+  if (had && had !== variant && isV1285Motion(had) && (counts[had] ?? 0) > 0) counts[had] = (counts[had] ?? 1) - 1;
+  agent.motionVariant = variant;
+  agent.motionVariantBase = base;
+  agent.motionVariantTimer = opts.keyLead === undefined ? dressStartTimer(agent, base) : 0;
+  agent.motionVariantKeyLead = opts.keyLead;
+  agent.motionVariantFaceRight = opts.faceRight;
+  if (!opts.keep) counts[variant] = (counts[variant] ?? 0) + 1;
+  return true;
+}
+
+/** An engine strip itself played on over his next step (the rest of a slide, a man getting up): never counted. */
+export function playStripOver(agent: PlayerAgentState, strip: PitchSpriteAction, fromTimer: number): void {
+  if (!MOTION_DRESS_CONFIG.enabled) return;
+  agent.motionVariant = strip;
+  agent.motionVariantBase = null;
+  agent.motionVariantTimer = Math.max(0, fromTimer);
+  agent.motionVariantKeyLead = undefined;
+  agent.motionVariantFaceRight = agent.downFaceRight ?? agent.facingRight;
 }
 
 /**
@@ -136,7 +179,7 @@ export function isMotionDressShown(
   const v = agent.motionVariant;
   if (!v) return false;
   // v12.85+ a small gesture: over its engine pose, or over a host while he is unhurried
-  if (isV1285Emote(v)) return isMotionEmoteShown(agent);
+  if (isV1285Emote(v) || isV13Gesture(v)) return isMotionEmoteShown(agent);
   return agent.spriteAction === agent.motionVariantBase || MOTION_OVERLAY_HOSTS.has(agent.spriteAction);
 }
 
@@ -168,9 +211,11 @@ export function stepMotionDress(state: PitchSimState, dt: number): void {
       }
       const timer = (a.motionVariantTimer ?? 0) + dt * MOTION_DRESS_TIMER_RATE;
       // a gesture is gone once played (a celebration run once held); a library body a while after
-      const limit = isV1285Emote(v)
+      const limit = isV1285Emote(v) || isV13Gesture(v)
         ? resolveEmoteHoldSec(v) * MOTION_DRESS_TIMER_RATE
-        : (isV1285Motion(v) ? V1285_MOTION_LOCK_SEC[v] : 0.5) * MOTION_DRESS_TIMER_RATE * MOTION_DRESS_GC_MULT;
+        : (isV1285Motion(v) ? V1285_MOTION_LOCK_SEC[v] : isV13Body(v) ? resolveV13StripSec(v) : 0.5) *
+          MOTION_DRESS_TIMER_RATE *
+          MOTION_DRESS_GC_MULT;
       if (timer > limit) clearDress(a);
       else a.motionVariantTimer = timer;
     }
@@ -615,8 +660,8 @@ export function dressKeeperSave(
 ): void {
   if (!MOTION_DRESS_CONFIG.enabled || gk.slotIndex !== 0 || gk.spriteAction !== parryPose) return;
   const ball = state.ball;
-  const postHalf = 7.32 / 2 / PITCH_WIDTH_M;
-  const postGap = Math.min(Math.abs(ball.y - (0.5 - postHalf)), Math.abs(ball.y - (0.5 + postHalf))) * PITCH_WIDTH_M;
+  // v13.0 the posts of the pitch itself (the goal is drawn and played wider than a real 7.32 m one)
+  const postGap = Math.min(Math.abs(ball.y - GOAL_POST_Y_MIN), Math.abs(ball.y - GOAL_POST_Y_MAX)) * PITCH_WIDTH_M;
   const variant = resolveKeeperSaveBodyVariant({
     basePose: parryPose,
     postGapM: postGap,

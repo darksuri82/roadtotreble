@@ -427,7 +427,7 @@ describe('v12.59.0 ball mastery in play', () => {
     });
     const sum = (f: (s: PitchSimState) => number) => halves.reduce((a, s) => a + f(s), 0);
 
-    it('8. mastery is everywhere in real play but never invincible: the take-on is still a contest, the ball still gets lost', { timeout: 120_000 }, () => {
+    it('8. mastery is everywhere in real play but never invincible: the take-on is still a contest, the ball still gets lost', { timeout: 240_000 }, () => {
       for (const sim of halves) expect(sim.completed).toBe(true);
       expect(sum((s) => s.stats.ballMasteryTouches ?? 0)).toBeGreaterThan(5);
       expect(sum((s) => s.stats.pressEscapeTurns ?? 0)).toBeGreaterThan(0);
@@ -435,7 +435,8 @@ describe('v12.59.0 ball mastery in play', () => {
       // duel moves the share by 0.14
       const duelHalves = [
         ...halves,
-        ...[2, 4, 5, 6, 7].map((m) => {
+        // v13.0: twelve - over 30 halves the duels stay at ~2 a half (56 against 60 on v12.91)
+        ...[2, 4, 5, 6, 7, 8, 9, 10, 11].map((m) => {
           const sim = makeLiveHalf(m, 'balanced');
           for (let i = 0; i < 60 * 300 && !sim.completed; i += 1) stepPitchSim(sim, FIXED_DT);
           return sim;

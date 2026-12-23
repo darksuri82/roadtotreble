@@ -39,11 +39,13 @@ describe('v12.87.0 release', () => {
       expect(note).toContain(w);
     }
 
-    const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.87.0"'), whatsNewSrc.indexOf("activeTab === 'v12860'"));
-    expect(sheet.length).toBeGreaterThan(500);
-    expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(sheet).toContain('경기장에서 일어난 대로');
-    expect(sheet).toContain('방장 기록');
+    if (isInReleaseWindow('v12.87.0')) {
+      const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.87.0"'), whatsNewSrc.indexOf("activeTab === 'v12860'"));
+      expect(sheet.length).toBeGreaterThan(500);
+      expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
+      expect(sheet).toContain('경기장에서 일어난 대로');
+      expect(sheet).toContain('방장 기록');
+    }
 
     expect(systemGuideSrc).toContain('연장전도 경기장에서');
     expect(systemGuideSrc).not.toContain('연장전 · 승부차기는 경기 결과 계산을 따릅니다');

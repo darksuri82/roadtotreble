@@ -41,7 +41,7 @@ describe('v12.85.0 release', () => {
     // the counts in the notes are the registry's own
     expect(V1285_MOTIONS).toHaveLength(52);
     expect(V1285_EMOTES).toHaveLength(18);
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits
     const famCounts = Object.values(V1285_MOTION_FAMILIES).map((f) => f.length);
     expect(famCounts).toEqual([7, 8, 5, 14, 8, 5, 5]);
     expect(note).toContain('퍼스트 터치 7종');

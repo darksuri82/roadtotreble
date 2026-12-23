@@ -88,6 +88,9 @@ export const GK_BOX_MATE_CLEARLY_CLOSER_SEC = 0.12;
 /** A cross with an opponent this close to the drop is punched, not caught. */
 export const GK_PUNCH_CONTEST_DIST = 0.042;
 export const GK_PUNCH_MIN_Z = 0.18;
+/** How hard a punch leaves the fists: up the pitch and toward his side (m/s). */
+export const GK_PUNCH_OUT_MS = 19;
+export const GK_PUNCH_WIDE_MS = 8;
 /** 1v1: he spreads himself (star block) once the carrier is this close. */
 export const GK_SPREAD_CARRIER_DIST = 0.06;
 /**
@@ -240,8 +243,9 @@ function keeperPunchClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState): voi
   ball.passTargetIdx = null;
   ball.passPattern = null;
   ball.shotStyle = null;
-  ball.vx = (isHome ? 1 : -1) * 0.6;
-  ball.vy = side * 0.24;
+  // v13.0 a fist sends it about twenty metres, not the length of the pitch (it used to leave at 65 m/s)
+  ball.vx = (isHome ? 1 : -1) * GK_PUNCH_OUT_MS / PITCH_LENGTH_M;
+  ball.vy = (side * GK_PUNCH_WIDE_MS) / PITCH_WIDTH_M;
   ball.vz = 0.85;
   ball.spinZ = 0;
   ball.spinY = 0;
@@ -464,12 +468,14 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     if ((dir.stage === 'approach' || dir.stage === 'execute_route') && steerKeeperOntoDirectorLooseBall(ctx, gk)) {
       return true;
     }
-    const p = resolveKeeperBisectorPoint(isHome, ball.x, ball.y, resolveKeeperTrackingDepth(ballOwnDepth));
+    // v13.0 beaten: he stays down where the dive left him (he used to jump up and jog after the ball)
+    const beaten = dir.stage === 'reveal' && dir.outcome === 'goal';
+    const p = beaten ? gk : resolveKeeperBisectorPoint(isHome, ball.x, ball.y, resolveKeeperTrackingDepth(ballOwnDepth));
     applyAgentSteering({
       agent: gk,
       targetX: p.x,
       targetY: p.y,
-      sprintDemand: 0.55,
+      sprintDemand: beaten ? 0 : 0.55,
       teammates: agents,
       jockeyBallPos: { x: ball.x, y: ball.y },
       doctrine,

@@ -64,7 +64,7 @@ import {
   resolveMoraleRecoveryRate,
   resolveTacticalAdaptation,
 } from '../engine/managerCommandEngine';
-import { resolveKeeperDiveRoll, PITCH_KEEPER_DIVE_ROLL_WEIGHTS } from '../engine/pitchPixelSprites';
+import { PITCH_KEEPER_DIVE_MAX_ROLL_RAD, resolveKeeperDiveRoll, PITCH_KEEPER_DIVE_ROLL_WEIGHTS } from '../engine/pitchPixelSprites';
 import { planCornerTacticalRoutine } from '../engine/pitchSetPieceTactics';
 import { commitLiveFoul, createPitchSimState, FIXED_DT, stepPitchSim } from '../engine/pitchSimEngine';
 import {
@@ -582,8 +582,11 @@ describe('v12.78 keeper save choreography', () => {
     const homeLeft = resolveKeeperDiveRoll('gk_dive', 4, true, -1);
     const homeRight = resolveKeeperDiveRoll('gk_dive', 4, true, 1);
     const awayLeft = resolveKeeperDiveRoll('gk_dive', 4, false, -1);
-    expect(homeLeft?.angle).toBeCloseTo(-Math.PI / 2, 9);
-    expect(awayLeft?.angle).toBeCloseTo(Math.PI / 2, 9);
+    // v13.0: laid out on a slant along the line (a quarter turn read as a handstand)
+    expect(homeLeft?.angle).toBeCloseTo(-PITCH_KEEPER_DIVE_MAX_ROLL_RAD, 9);
+    expect(awayLeft?.angle).toBeCloseTo(PITCH_KEEPER_DIVE_MAX_ROLL_RAD, 9);
+    expect(PITCH_KEEPER_DIVE_MAX_ROLL_RAD).toBeGreaterThan(Math.PI / 5);
+    expect(PITCH_KEEPER_DIVE_MAX_ROLL_RAD).toBeLessThan(Math.PI / 3);
     expect(homeLeft?.row).toBe(0);
     expect(homeRight?.row).toBe(1);
     expect(awayLeft?.row).toBe(1);

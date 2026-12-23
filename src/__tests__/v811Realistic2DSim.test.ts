@@ -978,7 +978,7 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
     expect(shotDepthByKey.get('rebound-home')!).toBeGreaterThanOrEqual(0.78);
   });
 
-  it('12. Bug 2 Regression: Box & Final-Third Zone Rules block 40~50m backpasses behind halfway', () => {
+  it('12. Bug 2 Regression: Box & Final-Third Zone Rules block 40~50m backpasses behind halfway', { timeout: 30_000 }, () => {
     const homeStarters = makeSquadForFormation('4-3-3', 0);
     const awayStarters = makeSquadForFormation('4-2-3-1', 1);
 

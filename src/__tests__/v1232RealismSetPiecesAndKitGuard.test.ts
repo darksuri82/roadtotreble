@@ -301,7 +301,7 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
 
   it('6. throw_in is a 6-frame grounded strip and the sheet holds 186 frames', () => {
     // v12.38.0: 146 -> 186 frames (+5 dedicated 8f skill bodies)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
@@ -489,7 +489,8 @@ describe('v12.32.0 contact realism and restarts', () => {
           // v12.33.0: ... then the ball follows the hands on the throw_in strip (behind the head -> overhead)
           expect(sim.ball.z).toBeGreaterThanOrEqual(0.14);
         }
-        expect(sim.ball.z).toBeLessThanOrEqual(0.25);
+        // v13.0: up over his head at arm's length, no longer in front of his face
+        expect(sim.ball.z).toBeLessThanOrEqual(0.301);
         expect(sim.awayAgents[sim.restart.takerIdx].spriteAction).toBe('throw_in');
       }
       px = sim.ball.x;
@@ -505,7 +506,8 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(sim.ball.passTargetTeamIsHome).toBe(false);
     expect(r.offerIdxs).toContain(sim.ball.passTargetIdx);
     expect(sim.ball.maxArcZ).toBeGreaterThanOrEqual(THROW_IN_ARC_MIN_Z);
-    expect(sim.ball.maxArcZ).toBeLessThanOrEqual(THROW_IN_ARC_MAX_Z);
+    // v13.0: it leaves his hands over his head (0.3), so the top of the arc sits a touch above the band
+    expect(sim.ball.maxArcZ).toBeLessThanOrEqual(THROW_IN_ARC_MAX_Z + 0.03);
 
     // A second throw-in inside the cooldown is taken quickly (no showcase, no callout)
     placeDeadBall(sim, 0.6, -0.004, false);

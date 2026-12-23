@@ -11,16 +11,21 @@ import {
   PITCH_WORLD_W,
   pitchNormToWorldNorm,
   resetPitchCamera,
+  PITCH_BALL_REST_Z,
   resolvePitchBallLiftPx,
   stepPitchCamera,
   triggerMicroCameraShake,
+  type PitchMicroShakeKind,
 } from '../../engine/pitchCameraEngine';
+import { resolveAgentFootLock, type GaitFootLockShift } from '../../engine/pitchGaitFootLock';
 import {
   createPitchMatchEventFeed,
   pollPitchMatchEventFeed,
   primePitchMatchEventFeed,
   type PitchFeedEvent,
 } from '../../engine/pitchMatchEventFeed';
+import { createContactSoundMemory, pollContactSounds, toneFeedEvents } from '../../engine/pitchContactSound';
+import type { PitchContactCue } from '../../engine/pitchContactSound';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import { createCrowdDirector, isPitchDerby, stepCrowdDirector, type CrowdDirectorState } from '../../engine/pitchCrowdDirector';
 import {
@@ -39,6 +44,7 @@ import {
   resolveCelebrationDisplayAction,
   bakePixelBallStrip,
   drawBakedPixelBall,
+  releaseHalfStepSpritePool,
   resolvePixelBallRestLiftPx,
   PITCH_BALL_FRAME_COUNT,
   resolvePixelBallStreakSteps,
@@ -53,6 +59,7 @@ import {
   PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_CENTER_X,
   PITCH_SPRITE_FOOT_Y,
+  PITCH_THROW_IN_HOLD_ACTIONS,
   resolvePitchSpriteHeldBallAnchor,
   PITCH_SPRITE_HEAD_TOP_Y,
   PitchFxPool,
@@ -63,10 +70,10 @@ import {
   resolveAgentSpriteFrame,
   resolveMotionDrawView,
   createMotionDrawView,
+  resolveGaitDrawView,
   resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
-  PITCH_POWER_SHOT_HITSTOP_SEC,
   isKeyframeFxCueShownAtSpeed,
   PITCH_KNOCK_ON_AFTERIMAGE_TINT,
   resolveSprintAfterimageKind,
@@ -79,6 +86,7 @@ import {
   resolvePitchSpriteHeadLiftPx,
   resolvePitchSpriteFrameSource,
   resolvePitchSpriteScreenLift,
+  resolvePitchSpriteSoleLiftPx,
   resolveBroadcastBannerAlpha,
   resolveBroadcastBannerVisual,
   resolveCardFlashAlpha,
@@ -111,10 +119,12 @@ import {
   drawFoulSpotHighlight,
   drawBakedPitchSpriteFrameRolled,
   resolveKeeperDiveRoll,
+  resolveKeeperDiveHeightShare,
   resolveKeeperDiveRollPivotScreen,
   resolvePitchSpriteBodyPivot,
   rollPitchSpriteCellPoint,
   PITCH_SPRITE_VIEW_ACTIONS,
+  warmSpritePainterWhenIdle,
 } from '../../engine/pitchPixelSprites';
 import type { BakedPitchSpriteEntry, PitchRenderAssetCache, PitchScreenTrailPoint } from '../../engine/pitchPixelSprites';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from '../../engine/pitchBallRoll';
@@ -123,6 +133,7 @@ import {
   drawPixelGoalsBackLayer,
   drawPixelGoalsFrontLayer,
   resolveStadiumMowPattern,
+  drawFarStand,
   drawStadiumLiveDetails,
   LED_GOAL_BOARD_SEC,
   drawStadiumWorldShadows,
@@ -141,7 +152,25 @@ import {
   syncPitchSimConfig,
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
+import { isV13Gesture, V13_ALONG_LINE_BODIES, V13_GROUNDED_SLIDE_BODIES } from '../../engine/pitchMotionV2Timing';
+import { findSquadCaptain } from '../../engine/managerMomentEngine';
 import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
+import { resolveCrispSpriteScale, resolvePitchBackingDpr, snapToDevicePx } from '../../engine/pitchCrispScale';
+import {
+  drawBallTrail,
+  FINAL_PAPER_EVERY_SEC,
+  FINAL_PAPER_SEC,
+  IMPACT_HITSTOP_GAP_SEC,
+  planFinalGoalBursts,
+  resolveBallTrailStyle,
+  resolveImpactHitstopSec,
+  resolveWoodworkShakePx,
+  TURF_SCAR_BODIES,
+  TurfScarLayer,
+  type FinalSkyBurst,
+  type ImpactHitstopKind,
+  type TrailScreenPoint,
+} from '../../engine/pitchImpactFx';
 import { mixHex } from '../../engine/clubhousePixelAtlas';
 import { extractPitchSideTrace, mergeLivePitchTrace } from '../../engine/liveTacticTrace';
 import {
@@ -199,6 +228,10 @@ function isPixelBroadcastMode(mode: PitchViewMode): boolean {
   return mode !== 'tactical';
 }
 
+/** v13.0 the set-piece pill keeps this far (px) to the side of the taker, and counts him this tall. */
+const PREP_PILL_CLEAR = 30;
+const PREP_PILL_TAKER_H = 58;
+
 // v12.38 64px SD cells already carry the taller athletic figure: draw them 1:1 on the projection scale
 const PLAYER_SPRITE_SCALE_MULT = 1.0;
 /** v12.55 afterimages kept per player, how often one is laid down and how long it fades (render s). */
@@ -210,6 +243,13 @@ const AGENT_GHOST_MAX_AGE_SEC = 0.16;
 const AGENT_GHOST_PEAK_ALPHA = 0.22;
 /** v12.84 the least gap (sprite px) between an afterimage and the body for it to be drawn at all. */
 const AGENT_GHOST_MIN_SEP_SPRITE_PX = 9;
+/** v13.0 a skill / shot callout sits this far (sprite px) over the head it belongs to: the pointer fits between. */
+const CALLOUT_HEAD_CLEAR_PX = 16;
+/** ... and where there is no room above, this far under his boots / under the name plate at them (px). */
+const CALLOUT_UNDER_BOOTS_PX = 8;
+const CALLOUT_UNDER_PLATE_PX = 28;
+/** Half a head (sprite px): where the head's centre is below its crown. */
+const HEAD_MARK_RADIUS_PX = 13;
 /** v12.84 a locomotion facing row shows once it has held this long (s, sim): no A → B → A flicker. */
 const AGENT_ROW_SETTLE_SEC = 0.09;
 /** v12.84 the least time (s, sim) between two duel sparks on screen (the duel ticks every 0.1s). */
@@ -237,9 +277,19 @@ const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteA
   'shot_stretch_slide_finish',
   'recovery_hook_tackle',
   'gk_fingertip_post',
+  // v13.0 the second library's dives, slides and full-stretch finishes
+  ...V13_ALONG_LINE_BODIES,
+  ...V13_GROUNDED_SLIDE_BODIES,
+  'shot_diving_volley',
+  'shot_diving_header_low',
+  'shot_overhead_fall_back',
 ]);
-/** v12.55 a ball in the keeper's hands is drawn at this share of its turf size: held, not hovering. */
-const HELD_BALL_DRAW_SCALE = 0.64;
+/** v12.55 a ball in the hands is drawn at this share of its turf size: held, not hovering (12 of its 16 px). */
+const HELD_BALL_DRAW_SCALE = 0.75;
+/** v13.0 a thrower's ball is fully in his hands from this sim height; on its way up from the turf it eases there. */
+const THROWN_BALL_IN_HANDS_Z = 0.12;
+/** v13.0 a stop from this fast (m/s) digs the planted boot into the grass. */
+const PITCH_HARD_STOP_SCAR_MS = 5.6;
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -452,6 +502,9 @@ const FULLSCREEN_NOTICE_FADE_MS = 180;
 /** v12.76 the most backing pixels the pitch canvas allocates (a 1080p fullscreen at DPR ~1.5). */
 const PITCH_CANVAS_MAX_BACKING_PX = 4_400_000;
 
+// v13.0 the sprite painter's first runs are paid for before a match, while the browser idles
+warmSpritePainterWhenIdle();
+
 // v12.50 whistle beat: a short slow-motion ease (1x only) and a push-in on the foul spot
 const WHISTLE_SLOWMO_SEC = 0.4;
 // v12.84 `0.5 → 0.74`: a whistle is a beat, not a slow-motion
@@ -545,7 +598,7 @@ function resolveDisplayPhaseLabel(sim: PitchSimState): {
     return {
       label: moment.outcome
         ? LIVE_MOMENT_OUTCOME_LABELS[moment.outcome]
-        : `SLOW · ${LIVE_MOMENT_KIND_LABELS[moment.kind]}`,
+        : `슬로모션 · ${LIVE_MOMENT_KIND_LABELS[moment.kind]}`,
       isRoleHighlight: true,
     };
   }
@@ -800,6 +853,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   /** v12.62 the last input the sim was synced to (a parent re-render with the same input does nothing) */
   const syncSigRef = useRef<string | null>(null);
   const accumulatorRef = useRef<number>(0);
+  // v13.0 who wears the armband on each side (the captain the manager's phone knows)
+  const captainIdsRef = useRef<{ home: string | null; away: string | null }>({ home: null, away: null });
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
   /** v12.82.0 my side's counts of earlier sessions of this half (a sub or a skip starts a new one) */
   const traceCarryRef = useRef<LivePitchTrace | null>(null);
@@ -1003,6 +1058,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       for (const p of awayStarters) {
         if (p) playerLookupRef.current.set(p.id, p);
       }
+      captainIdsRef.current = {
+        home: findSquadCaptain(homeStarters)?.id ?? null,
+        away: findSquadCaptain(awayStarters)?.id ?? null,
+      };
       simRef.current = createPitchSimState({
         seed: simSeed,
         homeTeamId: homeClub.id,
@@ -1038,6 +1097,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       for (const p of awayStarters) {
         if (p) playerLookupRef.current.set(p.id, p);
       }
+      captainIdsRef.current = {
+        home: findSquadCaptain(homeStarters)?.id ?? null,
+        away: findSquadCaptain(awayStarters)?.id ?? null,
+      };
       syncPitchSimConfig(simRef.current, {
         home: homeTeamInput,
         away: awayTeamInput,
@@ -1117,7 +1180,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
     let width = container.clientWidth || 640;
     let height = container.clientHeight || 250;
-    let currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+    let currentDpr = resolvePitchBackingDpr(window.devicePixelRatio, width, height, PITCH_CANVAS_MAX_BACKING_PX);
+    // v13.0 device pixels per art pixel of every figure (whole, or a clean half step on dense screens)
+    let crispScale = 0;
+    let crispScaleKey = '';
     let pitchCacheCanvas: HTMLCanvasElement | null = null;
     let pitchCacheKey = '';
     const stadiumRenderer = new PitchStadiumRenderer();
@@ -1162,6 +1228,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.85 the motion-library body each man is drawn in (render-only views, reused every frame)
     const fxMotionViews = Array.from({ length: 22 }, createMotionDrawView);
     const drawMotionViews = Array.from({ length: 22 }, createMotionDrawView);
+    const refMotionView = createMotionDrawView();
+    const footLockScratch: GaitFootLockShift = { x: 0, y: 0 };
     const trailMotionViews = Array.from({ length: 22 }, createMotionDrawView);
     const prevAgentFxCues: PitchFxCueId[] = Array.from(
       { length: 22 },
@@ -1184,6 +1252,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.78 the turn of a keeper's dive frame onto his line (0 = upright strip)
     const agentGhostRoll = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostRollW = new Float32Array(22 * AGENT_GHOST_SLOTS);
+    const agentGhostRollH = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostAge = new Float32Array(22 * AGENT_GHOST_SLOTS).fill(AGENT_GHOST_MAX_AGE_SEC);
     const agentGhostSampleT = new Float32Array(22);
     // v12.84 the facing row on screen, a new one waiting to settle, and how long it has held (render-only)
@@ -1261,6 +1330,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       spriteAction: PitchSpriteAction;
       facingRight: boolean;
       diveSide: number;
+      liftPx: number;
+      shiftX: number;
+      shiftY: number;
     }
     const shadowPlayerBuffer: MutableShadowPlayerInput[] = Array.from(
       { length: 23 },
@@ -1271,6 +1343,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         spriteAction: 'idle',
         facingRight: true,
         diveSide: 0,
+        liftPx: 0,
+        shiftX: 0,
+        shiftY: 0,
       }),
     );
 
@@ -1281,6 +1356,54 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.45 render-only hitstop (scissors volley / diving header strike): the sim clock simply
     // waits, so the tick sequence (and 1x:2x:4x determinism) is untouched
     let renderHitstopTimer = 0;
+    // v13.0 the feel of a hit: seconds since the last hold, the struck frame still ringing, the scars in
+    // the turf, a final's bursts waiting to go up (all render-only, fixed size)
+    let sinceHitstop = 99;
+    let ringingFrame: 'left' | 'right' | null = null;
+    let ringingAge = 99;
+    const turfScars = new TurfScarLayer();
+    const ballTrailPts: TrailScreenPoint[] = [];
+    const skyBursts: { at: FinalSkyBurst; wait: number }[] = [];
+    /** just under the top of what the camera shows */
+    let skyBurstY = 0;
+    let finalPaperLeft = -1;
+    let finalPaperTick = 0;
+    let finalPaperSeq = 0;
+    const calmQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const isCalm = () => calmQuery?.matches === true;
+    const holdOnHit = (kind: ImpactHitstopKind, curSpeed: 1 | 2 | 4, paceMs = 0) => {
+      if (sinceHitstop < IMPACT_HITSTOP_GAP_SEC) return;
+      const hold = resolveImpactHitstopSec(kind, curSpeed, isCalm(), paceMs);
+      if (hold <= 0) return;
+      renderHitstopTimer = Math.max(renderHitstopTimer, hold);
+      sinceHitstop = 0;
+    };
+    /** One thump of the frame, the way the ball went (none for anyone who asked for less motion). */
+    const punchCamera = (kind: PitchMicroShakeKind, curSpeed: 1 | 2 | 4, along?: number) => {
+      if (!isCalm()) triggerMicroCameraShake(cameraState, kind, curSpeed, along);
+    };
+    /** The ball met a glove: the arc the glove swept, thrown back the way the ball came. */
+    const spawnSaveArc = (sim: PitchSimState, x: number, y: number, curSpeed: 1 | 2 | 4) => {
+      const back = x > 0.5 ? Math.PI : 0;
+      fxPool.spawn({ kind: 'save_arc', x, y, z: sim.ball.z, angle: back, speedMult: curSpeed });
+      fxPool.spawn({ kind: 'glove_spark', x, y, z: sim.ball.z, angle: back, count: 3, speedMult: curSpeed });
+    };
+    /** Off the frame: sparks back into play, the bar left ringing. */
+    const strikeWoodwork = (sim: PitchSimState, x: number, y: number, curSpeed: 1 | 2 | 4) => {
+      fxPool.spawn({ kind: 'metal_spark', x, y, z: sim.ball.z, angle: x > 0.5 ? Math.PI : 0, speedMult: curSpeed });
+      ringingFrame = x > 0.5 ? 'right' : 'left';
+      ringingAge = 0;
+      holdOnHit('woodwork', curSpeed);
+    };
+    const celebrateFinal = (goalX: number, curSpeed: 1 | 2 | 4) => {
+      const theme = livePropsRef.current.finalTheme ?? 'none';
+      if (theme === 'none' || curSpeed === 4 || isCalm()) return;
+      skyBursts.length = 0;
+      for (const b of planFinalGoalBursts(goalX, theme)) skyBursts.push({ at: b, wait: b.delaySec });
+    };
     let prevThrowInReleaseMask = 0;
     let prevBallZ = 0;
     let oneTwoFlashTimer = 0;
@@ -1401,6 +1524,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.71 the crowd director: side, score, clock and match context -> reactions and the bed level,
     // counted in match time so 1x / 2x / 4x and the tactical view hear the same crowd
     let crowdDirector: CrowdDirectorState | null = null;
+    // v13.0 the slides, shoulders, falls and gloves the feed does not report
+    let contactSounds = createContactSoundMemory();
+    const contactCues: PitchContactCue[] = [];
     let crowdBed = 0;
     const makeCrowdDirector = (s: PitchSimState) =>
       createCrowdDirector({
@@ -1427,6 +1553,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       iy: number;
     }
     let heldBallKeeper: PlayerAgentState | null = null;
+    let heldBallThrower: PlayerAgentState | null = null;
+    let heldBallScale = HELD_BALL_DRAW_SCALE;
     let heldBallScreen: { x: number; y: number } | null = null;
     let heldBallGrip: {
       entry: BakedPitchSpriteEntry;
@@ -1489,11 +1617,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       width = Math.max(240, Math.round(container.clientWidth || rect.width));
       height = Math.max(140, Math.round(container.clientHeight || rect.height));
       // v12.76 a big fullscreen keeps its backing store under PITCH_CANVAS_MAX_BACKING_PX (DPR eases down)
-      currentDpr = Math.min(
-        window.devicePixelRatio || 1,
-        2,
-        Math.max(1, Math.sqrt(PITCH_CANVAS_MAX_BACKING_PX / Math.max(1, width * height))),
-      );
+      // v13.0 a dense phone screen gets its own ratio (a 2x canvas on a 3x screen made uneven dots)
+      currentDpr = resolvePitchBackingDpr(window.devicePixelRatio, width, height, PITCH_CANVAS_MAX_BACKING_PX);
       canvas.width = Math.round(width * currentDpr);
       canvas.height = Math.round(height * currentDpr);
       pitchCacheKey = '';
@@ -2119,18 +2244,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ledGoalAt = sim.simTime;
           fxPool.spawn({ kind: 'goal_confetti', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
           fxPool.spawn({ kind: 'impact_flash', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
-          triggerMicroCameraShake(cameraState, 'goal', curSpeed);
+          punchCamera('goal', curSpeed, e.isHome ? 0 : Math.PI);
           renderImpactFlashTimer = 0.06;
+          celebrateFinal(e.x > 0.5 ? 1 : 0, curSpeed);
         } else if (e.kind === 'save') {
           crowdExcitement = Math.max(crowdExcitement, 0.8);
           fxPool.spawn({ kind: 'save_starburst', x: e.x, y: e.y, z: sim.ball.z, speedMult: curSpeed });
-          triggerMicroCameraShake(cameraState, 'gk_save', curSpeed);
+          spawnSaveArc(sim, e.x, e.y, curSpeed);
+          holdOnHit('save', curSpeed);
+          punchCamera('gk_save', curSpeed, e.x > 0.5 ? 0 : Math.PI);
           renderImpactFlashTimer = 0.05;
         } else if (e.kind === 'woodwork') {
           crowdExcitement = Math.max(crowdExcitement, 0.6);
           fxPool.spawn({ kind: 'woodwork_spark', x: e.x, y: e.y, z: sim.ball.z, speedMult: curSpeed });
           fxPool.spawn({ kind: 'impact_flash', x: e.x, y: e.y, z: sim.ball.z, speedMult: curSpeed });
-          triggerMicroCameraShake(cameraState, 'woodwork', curSpeed);
+          strikeWoodwork(sim, e.x, e.y, curSpeed);
+          punchCamera('woodwork', curSpeed, e.x > 0.5 ? 0 : Math.PI);
           renderImpactFlashTimer = 0.056;
         } else if (e.kind === 'big_chance') {
           crowdExcitement = Math.max(crowdExcitement, 0.5);
@@ -2147,6 +2276,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         // v12.58 4x is light, not bare: what was on screen from 1x / 2x goes once, then the strike arc
         // (or the header shock) of each shot is the one effect drawn while play runs at 4x
         if (lastFxSpeed !== 4) fxPool.clear();
+        turfScars.clear();
+        skyBursts.length = 0;
         lastFxSpeed = 4;
         prevPassLaunchSeq = sim.passLaunchSeq ?? 0;
         if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
@@ -2251,9 +2382,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   if (cue.frame !== entered) continue;
                   // v12.54 1x full, 2x restrained (no decorative flourish), 4x none
                   if (!isKeyframeFxCueShownAtSpeed(cue, curSpeed)) continue;
-                  if (cue.hitstopSec !== undefined) {
-                    renderHitstopTimer = Math.max(renderHitstopTimer, cue.hitstopSec);
-                  }
+                  if (cue.hitstopSec !== undefined) holdOnHit(cue.atHead ? 'header' : 'acrobatic', curSpeed);
                   if (cue.skipOnShot && agentShotStruck[flatIdx] !== 0) continue;
                   if (cue.minSpeed !== undefined && moveSpeed < cue.minSpeed) continue;
                   if (cue.once) {
@@ -2395,6 +2524,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
           // v12.52 push-off: a walk or jog that bursts into a sprint throws a clean puff of turf behind
           const speedMs = Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M);
+          // v13.0 the slide tears a mark that stays; a hard stop digs a short one under the planted boot
+          const braking = ag.spriteAction === 'decel_plant_cut' && speedMs > PITCH_HARD_STOP_SCAR_MS;
+          if ((TURF_SCAR_BODIES.has(drawnAction) && speedMs > 1.4) || braking) {
+            turfScars.drag(flatIdx, ag.x, ag.y, !braking);
+            if (actionChanged) {
+              fxPool.spawn({
+                kind: braking ? 'dust_burst' : 'turf_shard',
+                x: ag.x,
+                y: ag.y,
+                angle: Math.atan2(ag.vy, ag.vx),
+                count: braking ? 2 : 4,
+                speedMult: curSpeed,
+              });
+            }
+          } else {
+            turfScars.lift(flatIdx);
+          }
           if (speedMs < PITCH_SPRINT_START_FROM_MS) {
             sprintStartWindows[flatIdx] = 0.7;
           } else if (sprintStartWindows[flatIdx] > 0) {
@@ -2534,6 +2680,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             kitShorts: isH ? cachedKitColors.homeShorts : cachedKitColors.awayShorts,
             isGk: idx === 0,
             player: resolvePlayerObj(ag.profile.playerId),
+            isCaptain: ag.profile.playerId === (isH ? captainIdsRef.current.home : captainIdsRef.current.away),
           });
           const resolved = resolveAgentSpriteFrame(
             trailView ?? ag,
@@ -2588,11 +2735,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const strikerTeam = sim.ball.lastTouchTeamIsHome ? sim.homeAgents : sim.awayAgents;
         const striker =
           sim.ball.lastTouchIdx >= 0 && sim.ball.lastTouchIdx < 11 ? strikerTeam[sim.ball.lastTouchIdx] : null;
+        const strikeMs = Math.hypot(sim.ball.vx * PITCH_LENGTH_M, sim.ball.vy * PITCH_WIDTH_M);
         const burst = resolveShotImpactFxBurst(
           sim.ball.shotStyle,
           sim.lastShotAirborne,
           striker?.spriteAction ?? null,
-          Math.hypot(sim.ball.vx * PITCH_LENGTH_M, sim.ball.vy * PITCH_WIDTH_M),
+          strikeMs,
         );
         for (const fx of burst) {
           fxPool.spawn({
@@ -2614,10 +2762,29 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           sim.ball.shotStyle === 'first_time_volley' ||
           sim.ball.shotStyle === 'power_header'
         ) {
-          triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
+          punchCamera('power_shot', curSpeed, ballSpeedAngle);
           renderImpactFlashTimer = 0.052;
-          if (sim.ball.shotStyle !== 'power_header') {
-            renderHitstopTimer = Math.max(renderHitstopTimer, PITCH_POWER_SHOT_HITSTOP_SEC);
+          holdOnHit(
+            sim.ball.shotStyle === 'power_header' ? 'header' : sim.ball.shotStyle === 'first_time_volley' ? 'acrobatic' : 'strike',
+            curSpeed,
+            strikeMs,
+          );
+        }
+        // v13.0 a ball hit hard (or bent with the outside of the boot) throws grains of light its own way,
+        // and off the turf a hard one takes a divot with it
+        if (strikeMs > 21 || sim.ball.shotStyle === 'trivela_curler') {
+          fxPool.spawn({
+            kind: 'strike_grain',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            angle: ballSpeedAngle,
+            count: strikeMs > 27 ? 7 : 5,
+            color: sim.ball.shotStyle === 'trivela_curler' ? '#fcd34d' : undefined,
+            speedMult: curSpeed,
+          });
+          if (strikeMs > 25 && sim.ball.z < 0.05) {
+            fxPool.spawn({ kind: 'turf_shard', x: sim.ball.x, y: sim.ball.y, angle: ballSpeedAngle, count: 3, speedMult: curSpeed });
           }
         }
       }
@@ -2695,7 +2862,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               sim.ball.shotStyle === 'first_time_volley' ||
               sim.ball.shotStyle === 'power_header')
           ) {
-            triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
+            punchCamera('power_shot', curSpeed, ballSpeedAngle);
             renderImpactFlashTimer = 0.052;
           }
         }
@@ -2717,6 +2884,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
 
       crowdExcitement = Math.max(0, crowdExcitement - stepDt * 0.32);
+      turfScars.step(stepDt);
+      for (let b = skyBursts.length - 1; b >= 0; b -= 1) {
+        const q = skyBursts[b];
+        q.wait -= stepDt;
+        if (q.wait > 0) continue;
+        fxPool.spawn({ kind: 'sky_burst', x: q.at.x, y: skyBurstY, color: q.at.color, speedMult: curSpeed });
+        skyBursts.splice(b, 1);
+      }
       const shotSig = sim.director
         ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
         : '';
@@ -2733,7 +2908,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             sim.director.shotStyle === 'first_time_volley' ||
             sim.director.shotStyle === 'power_header')
         ) {
-          triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
+          punchCamera('power_shot', curSpeed, ballSpeedAngle);
           fxPool.spawnFromCue('volley_spark', {
             x: sim.ball.x,
             y: sim.ball.y,
@@ -2774,7 +2949,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             z: sim.ball.z,
             speedMult: curSpeed,
           });
-          triggerMicroCameraShake(cameraState, 'gk_save', curSpeed);
+          spawnSaveArc(sim, sim.ball.x, sim.ball.y, curSpeed);
+          holdOnHit('save', curSpeed);
+          punchCamera('gk_save', curSpeed, sim.ball.x > 0.5 ? 0 : Math.PI);
           renderImpactFlashTimer = 0.052;
         } else if (sim.director?.outcome === 'woodwork') {
           fxPool.spawn({
@@ -2791,7 +2968,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             z: sim.ball.z,
             speedMult: curSpeed,
           });
-          triggerMicroCameraShake(cameraState, 'woodwork', curSpeed);
+          strikeWoodwork(sim, sim.ball.x, sim.ball.y, curSpeed);
+          punchCamera('woodwork', curSpeed, sim.ball.x > 0.5 ? 0 : Math.PI);
           renderImpactFlashTimer = 0.056;
         } else if (sim.director?.outcome === 'goal') {
           fxPool.spawn({
@@ -2808,8 +2986,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             z: Math.max(0.08, sim.ball.z),
             speedMult: curSpeed,
           });
-          triggerMicroCameraShake(cameraState, 'goal', curSpeed);
+          punchCamera('goal', curSpeed, sim.ball.x > 0.5 ? 0 : Math.PI);
           renderImpactFlashTimer = 0.06;
+          celebrateFinal(sim.ball.x > 0.5 ? 1 : 0, curSpeed);
         }
       } else if (!revealKey) {
         prevRevealTraumaKey = '';
@@ -2819,7 +2998,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const drawDirectorBanners = (
       bctx: CanvasRenderingContext2D,
       viewW: number,
-      viewH: number,
       padYTop: number,
       sim: PitchSimState,
       hClub: Club,
@@ -2848,7 +3026,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const bw = Math.min(viewW * 0.80, 320);
           const bh = dirCue.event.assistName ? 58 : 48;
           const bLeft = (viewW - bw) / 2;
-          const bTop = (viewH - bh) / 2;
+          // v13.0 up in the top slot: the finish, the net and the celebration stay in view
+          const bTop = padYTop + 7;
+          topSlotBottom = bTop + bh;
 
           bctx.fillStyle = 'rgba(11, 16, 24, 0.94)';
           bctx.strokeStyle = '#fbbf24';
@@ -2863,7 +3043,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           bctx.textAlign = 'center';
           bctx.textBaseline = 'middle';
           bctx.fillText(
-            `GOAL · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
+            `골 · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
             viewW / 2,
             bTop + 15,
           );
@@ -2902,7 +3082,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const bw = Math.min(viewW * 0.80, 320);
             const bh = 52;
             const bLeft = (viewW - bw) / 2;
-            const bTop = (viewH - bh) / 2;
+            const bTop = padYTop + 7;
+            topSlotBottom = bTop + bh;
 
             bctx.fillStyle = 'rgba(20, 12, 34, 0.95)';
             bctx.strokeStyle = '#c084fc';
@@ -3172,6 +3353,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       homeColor: string,
       awayColor: string,
       hideForRibbon: boolean,
+      taker: { x: number; y: number } | null,
     ): number => {
       const r = sim.restart;
       if (sim.director || !r || r.quick || r.muted || r.phase === 'release' || hideForRibbon) return 0;
@@ -3181,11 +3363,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         fkTier: r.fkTier,
         goalKickMode: r.goalKickMode,
       });
-      const bw = Math.min(viewW * 0.76, 250);
       const bh = 24;
-      const bLeft = (viewW - bw) / 2;
       const bTop = padYTop + 7;
       pctx.save();
+      pctx.font = '700 10.5px system-ui, sans-serif';
+      // v13.0 as wide as its words, and off to one side of a taker who stands under it at the far touchline
+      const bw = Math.min(viewW * 0.76, Math.max(110, Math.ceil(pctx.measureText(label).width) + 46));
+      let bLeft = Math.round((viewW - bw) / 2);
+      if (taker && taker.y - PREP_PILL_TAKER_H < bTop + bh && taker.x > bLeft - PREP_PILL_CLEAR && taker.x < bLeft + bw + PREP_PILL_CLEAR) {
+        const left = taker.x - PREP_PILL_CLEAR - bw;
+        const right = taker.x + PREP_PILL_CLEAR;
+        if (left >= 6 || right + bw <= viewW - 6) bLeft = Math.round(left >= 6 ? left : right);
+      }
       pctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
       pctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
       pctx.lineWidth = 1.3;
@@ -3201,10 +3390,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       pctx.fill();
       pctx.globalAlpha = 1;
       pctx.fillStyle = '#bae6fd';
-      pctx.font = '700 10.5px system-ui, sans-serif';
       pctx.textAlign = 'center';
       pctx.textBaseline = 'middle';
-      pctx.fillText(label, viewW / 2 + 4, bTop + bh / 2 + 0.5);
+      pctx.fillText(label, bLeft + bw / 2 + 4, bTop + bh / 2 + 0.5);
       pctx.restore();
       return bTop + bh;
     };
@@ -3339,6 +3527,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         feedSim = sim;
         primePitchMatchEventFeed(eventFeed, sim);
         crowdDirector = makeCrowdDirector(sim);
+        contactSounds = createContactSoundMemory();
         crowdBed = 0;
       }
 
@@ -3489,6 +3678,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           momentPace *
           resolveSetPieceVisualPaceMult(sim, curSpeed) *
           resolveWhistleSlowMoPace(sim, curSpeed);
+        sinceHitstop += frameDelta;
         const hitstopHold = Math.min(frameDelta, renderHitstopTimer);
         renderHitstopTimer -= hitstopHold;
         accumulatorRef.current += (frameDelta - hitstopHold) * curSpeed * visualPaceMult;
@@ -3501,9 +3691,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // v12.57 what just happened on the pitch: the sound, and the live-play impact effects
           pollPitchMatchEventFeed(eventFeed, sim, feedEvents);
           if (feedEvents.length > 0) {
+            toneFeedEvents(feedEvents, sim);
             pitchMatchSfx.playEvents(feedEvents);
             if (isPixelBroadcastMode(curViewMode)) applyFeedImpactFx(sim, feedEvents, curSpeed);
           }
+          pitchMatchSfx.playContacts(pollContactSounds(contactSounds, sim, contactCues));
           if (crowdDirector) {
             const crowd = stepCrowdDirector(
               crowdDirector,
@@ -3681,7 +3873,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ctx.imageSmoothingEnabled = false;
 
         // v12.58 4x steps / draws its light tier too (the pool only takes the strike / goal / save kinds there)
-        fxPool.step(isLiveRunning ? frameDelta : 0);
+        fxPool.step(isLiveRunning || finalPaperLeft >= 0 ? frameDelta : 0);
 
         const ballWorldTarget = pitchNormToWorldNorm(bx, by);
         let framingPitchX: number | null = null;
@@ -3751,6 +3943,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           flightType: sim.ball.flightType,
           cameraMode: curViewMode === 'action_zoom' ? 'action_zoom' : 'wide_tv',
           isBoxAction,
+          farStand: true,
           framingAnchorX: framingWorld ? framingWorld.x : null,
           framingAnchorY: framingWorld ? framingWorld.y : null,
           zoomBoost:
@@ -3785,6 +3978,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             Math.round(proj.originWorldY),
             Math.round(PITCH_WORLD_W * proj.pixelScale),
             Math.round(PITCH_WORLD_H * proj.pixelScale),
+          );
+        }
+
+        if (proj.originWorldY > 0) {
+          drawFarStand(
+            ctx,
+            proj,
+            stadiumRenderer.ensureFarStandCanvas({
+              theme: curFinalTheme,
+              homeColor: homeFill,
+              awayColor: awayFill,
+              isBigMatch: sim.isBigMatch,
+            }),
+            sim.simTime,
+            curSpeed === 4 ? 0 : crowdExcitement,
+            width,
           );
         }
 
@@ -3841,7 +4050,35 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           }
         }
 
-        drawPixelGoalsBackLayer(ctx, proj, sim.goalRipple);
+        // v13.0 a final is over: strips of paper come down over the pitch for a few seconds
+        if ((curFinalTheme ?? 'none') !== 'none' && sim.half === 2 && sim.addedTime?.finalWhistle === true) {
+          if (finalPaperLeft < 0) finalPaperLeft = FINAL_PAPER_SEC;
+        }
+        if (finalPaperLeft > 0 && curSpeed !== 4 && !isCalm()) {
+          finalPaperLeft = Math.max(0, finalPaperLeft - frameDelta);
+          finalPaperTick -= frameDelta;
+          if (finalPaperTick <= 0) {
+            finalPaperTick = FINAL_PAPER_EVERY_SEC;
+            finalPaperSeq += 1;
+            const span = proj.viewMaxPitchX - proj.viewMinPitchX;
+            fxPool.spawn({
+              kind: 'final_paper',
+              x: proj.viewMinPitchX + span * ((finalPaperSeq * 0.618) % 1),
+              y: 0.12 + 0.7 * ((finalPaperSeq * 0.377) % 1),
+              z: 0.9,
+              color: curFinalTheme === 'ucl_final' ? ['#e2e8f0', '#93c5fd', '#f8fafc'][finalPaperSeq % 3] : ['#fde68a', '#f8fafc', '#fca5a5'][finalPaperSeq % 3],
+              speedMult: curSpeed,
+            });
+          }
+        }
+        // v13.0 the frame that was struck rings on for half a second
+        ringingAge += frameDelta;
+        skyBurstY = proj.viewMinPitchY + (proj.viewMaxPitchY - proj.viewMinPitchY) * 0.13;
+        const frameShake = ringingFrame
+          ? { side: ringingFrame, px: resolveWoodworkShakePx(ringingAge, curSpeed, isCalm()) }
+          : null;
+        if (curSpeed !== 4) turfScars.draw(ctx, proj.pitchToScreen);
+        drawPixelGoalsBackLayer(ctx, proj, sim.goalRipple, frameShake);
 
         if (sim.pitchFlashAlpha > 0.01) {
           const tl = proj.pitchToScreen(0, 0);
@@ -4178,7 +4415,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
 
         // Unified 42-deg directional cast shadows + contact AO pass (World Pass)
-        const agentSpriteScale = proj.pixelScale * PLAYER_SPRITE_SCALE_MULT;
+        const crispKey = `${width}|${currentDpr}|${curViewMode}`;
+        if (crispKey !== crispScaleKey) {
+          crispScaleKey = crispKey;
+          crispScale = 0;
+        }
+        crispScale = resolveCrispSpriteScale(
+          proj.pixelScale * PLAYER_SPRITE_SCALE_MULT * currentDpr,
+          currentDpr,
+          crispScale,
+        );
+        const agentSpriteScale = crispScale / currentDpr;
         for (let i = 0; i < 11; i += 1) {
           const ha = sim.homeAgents[i];
           const hEntry = spriteCache.getOrBake({
@@ -4188,6 +4435,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             kitShorts: homeShorts,
             isGk: i === 0,
             player: resolvePlayerObj(ha.profile.playerId),
+            isCaptain: ha.profile.playerId === captainIdsRef.current.home,
           });
           const hShadow = shadowPlayerBuffer[i];
           hShadow.nx = lerp(ha.prevX, ha.x, alpha);
@@ -4205,6 +4453,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             kitShorts: awayShorts,
             isGk: i === 0,
             player: resolvePlayerObj(aa.profile.playerId),
+            isCaptain: aa.profile.playerId === captainIdsRef.current.away,
           });
           const aShadow = shadowPlayerBuffer[11 + i];
           aShadow.nx = lerp(aa.prevX, aa.x, alpha);
@@ -4255,7 +4504,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
             const tctx = tintScratchCanvas.getContext('2d');
             if (tctx) {
-              const ghostScale = proj.pixelScale * PLAYER_SPRITE_SCALE_MULT;
+              const ghostScale = agentSpriteScale;
               const dw = Math.round(PITCH_SPRITE_CELL_W * ghostScale);
               const dh = Math.round(PITCH_SPRITE_CELL_H * ghostScale);
               ctx.save();
@@ -4339,6 +4588,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             : null;
         if (heldBallKeeper) {
           ballSlot.sortY = lerp(heldBallKeeper.prevY, heldBallKeeper.y, alpha) + 1e-6;
+        }
+        // v13.0 a throw-in: the ball goes with the taker's hands, above his head and clear of his face
+        const throwIn = sim.restart?.kind === 'throw_in' && sim.restart.phase === 'ready' ? sim.restart : null;
+        const thrower = throwIn ? (throwIn.teamIsHome ? sim.homeAgents : sim.awayAgents)[throwIn.takerIdx] : null;
+        heldBallThrower =
+          thrower && PITCH_THROW_IN_HOLD_ACTIONS.has(thrower.motionVariant ?? thrower.spriteAction) && bz > PITCH_BALL_REST_Z
+            ? thrower
+            : null;
+        heldBallScale = HELD_BALL_DRAW_SCALE;
+        if (heldBallThrower) {
+          ballSlot.sortY = lerp(heldBallThrower.prevY, heldBallThrower.y, alpha) + 1e-6;
         }
         const refSlot = ySortBuffer[23];
         refSlot.kind = 'referee';
@@ -4660,6 +4920,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         const footRingRadiusPx = Math.max(6, 10.5 * proj.pixelScale);
 
+        // v13.0 the head (screen) and feet of the man the callout belongs to: the label goes along with him
+        let calloutMan: { x: number; headY: number; underY: number } | null = null;
         let userCarrierPointer: { fx: number; fy: number; headDx: number; headDy: number } | null =
           null;
         let userPassTargetHint: { fx: number; fy: number; headDx: number; headDy: number } | null =
@@ -4705,8 +4967,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               sim.ball.ownerTeamIsHome === item.isHome &&
               sim.ball.ownerIdx === item.idx;
             const sp = proj.pitchToScreen(item.ix, item.iy);
-            const footX = Math.round(sp.x);
-            const footY = Math.round(sp.y);
+            const footX = snapToDevicePx(sp.x, currentDpr);
+            const footY = snapToDevicePx(sp.y, currentDpr);
             const teamPrimary = item.isHome ? homeFill : awayFill;
             const teamSecondary = item.isHome ? homeStroke : awayStroke;
             const isUserTeamAgent =
@@ -4772,6 +5034,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               kitShorts: item.isHome ? homeShorts : awayShorts,
               isGk,
               player: resolvePlayerObj(agent.profile.playerId),
+              isCaptain:
+                agent.profile.playerId === (item.isHome ? captainIdsRef.current.home : captainIdsRef.current.away),
             });
             const skillMoveForActor =
               sim.activeSkillMove &&
@@ -4792,7 +5056,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 : agent.spriteAction;
             // v12.85 ... and any man may be drawn in the motion-library body he was dressed in (render-only)
             const motionDraw =
-              celebrationAction === agent.spriteAction ? resolveMotionDrawView(agent, drawMotionViews[flatIdx]) : null;
+              celebrationAction === agent.spriteAction || (agent.motionVariant && isV13Gesture(agent.motionVariant))
+                ? resolveMotionDrawView(agent, drawMotionViews[flatIdx], alpha)
+                : null;
             const resolvedFrame = resolveAgentSpriteFrame(
               motionDraw ?? (celebrationAction === agent.spriteAction ? agent : { ...agent, spriteAction: celebrationAction }),
               curSpeed,
@@ -4824,8 +5090,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
             const drawRow = diveRoll ? diveRoll.row : viewRow;
             // v12.38.1: jump flight frames also rise on screen above the (grounded) foot ring
-            const airLiftPx = Math.round(
+            const airLiftPx = snapToDevicePx(
               resolvePitchSpriteScreenLift(resolvedFrame.frameIndex) * agentSpriteScale,
+              currentDpr,
             );
             // v12.55 afterimages: a reflex lunge / slide / dive / burst / trick leaves its last spots
             // behind for a blink, so the quickness reads at a glance (render-only)
@@ -4849,8 +5116,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               }
               ctx.save();
               ctx.globalAlpha = AGENT_GHOST_PEAK_ALPHA * life * life;
-              const ghostFootX = Math.round(gs.x);
-              const ghostFootY = Math.round(gs.y - agentGhostLift[gi] * agentSpriteScale);
+              const ghostFootX = snapToDevicePx(gs.x, currentDpr);
+              const ghostFootY = snapToDevicePx(gs.y - agentGhostLift[gi] * agentSpriteScale, currentDpr);
               if (agentGhostRoll[gi] !== 0) {
                 const gPivot = resolvePitchSpriteBodyPivot(entry.appearance, agentGhostFrame[gi], agentGhostRow[gi]);
                 drawBakedPitchSpriteFrameRolled(
@@ -4866,10 +5133,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     agentSpriteScale,
                     Math.round(gs.y),
                     agent.gkDiveZ,
+                    proj.pixelScale,
+                    agentGhostRollH[gi],
                   ),
                   gPivot,
                   agentGhostRoll[gi],
                   agentSpriteScale,
+                  currentDpr,
                 );
               } else {
                 drawBakedPitchSpriteFrame(
@@ -4880,6 +5150,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   ghostFootX,
                   ghostFootY,
                   agentSpriteScale,
+                  currentDpr,
                 );
               }
               ctx.restore();
@@ -4899,9 +5170,35 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               agentGhostRow[oldest] = drawRow;
               agentGhostRoll[oldest] = diveRoll ? diveRoll.angle : 0;
               agentGhostRollW[oldest] = diveRoll ? diveRoll.weight : 0;
+              agentGhostRollH[oldest] = diveRoll
+                ? resolveKeeperDiveHeightShare(resolvedFrame.action, resolvedFrame.localFrame)
+                : 1;
               agentGhostAge[oldest] = 0;
             }
-            const drawFootY = footY - airLiftPx;
+            // v13.0 the planted boot holds its spot on the turf: the figure is set over it, not over the glide
+            const lock = diveRoll
+              ? null
+              : resolveAgentFootLock(
+                  resolvedFrame,
+                  drawRow,
+                  motionDraw,
+                  agent.gaitDress,
+                  proj.pixelScale / agentSpriteScale,
+                  curSpeed,
+                  footLockScratch,
+                );
+            const bodyX = lock ? snapToDevicePx(sp.x + lock.x * agentSpriteScale, currentDpr) : footX;
+            // what the next frame's shadow pass needs to know of the figure drawn here
+            const ownShadow = shadowPlayerBuffer[flatIdx];
+            ownShadow.liftPx = diveRoll
+              ? ((resolvePitchBallLiftPx(agent.gkDiveZ ?? 0) * proj.pixelScale) / agentSpriteScale) *
+                diveRoll.weight *
+                resolveKeeperDiveHeightShare(resolvedFrame.action, resolvedFrame.localFrame)
+              : resolvePitchSpriteSoleLiftPx(resolvedFrame.frameIndex);
+            ownShadow.shiftX = lock ? lock.x * agentSpriteScale : 0;
+            ownShadow.shiftY = lock ? lock.y * agentSpriteScale : 0;
+            const drawFootY =
+              (lock ? snapToDevicePx(sp.y + lock.y * agentSpriteScale, currentDpr) : footY) - airLiftPx;
             const rollPivot = diveRoll ? resolvePitchSpriteBodyPivot(entry.appearance, resolvedFrame.frameIndex, drawRow) : null;
             const rollPivotScreen =
               diveRoll && rollPivot
@@ -4913,6 +5210,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     agentSpriteScale,
                     footY,
                     agent.gkDiveZ,
+                    proj.pixelScale,
+                    resolveKeeperDiveHeightShare(resolvedFrame.action, resolvedFrame.localFrame),
                   )
                 : null;
             if (diveRoll && rollPivot && rollPivotScreen) {
@@ -4925,16 +5224,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 rollPivot,
                 diveRoll.angle,
                 agentSpriteScale,
+                currentDpr,
               );
             } else {
               drawBakedPitchSpriteFrame(
                 ctx,
                 entry,
                 resolvedFrame.frameIndex,
-                resolvedFrame.row,
-                footX,
+                drawRow,
+                bodyX,
                 drawFootY,
                 agentSpriteScale,
+                currentDpr,
               );
             }
             if (heldBallKeeper === agent) {
@@ -4950,19 +5251,32 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 heldBallGrip = null;
               } else {
                 heldBallScreen = {
-                  x: footX + (hand.x - PITCH_SPRITE_CENTER_X) * agentSpriteScale,
+                  x: bodyX + (hand.x - PITCH_SPRITE_CENTER_X) * agentSpriteScale,
                   y: drawFootY + (hand.y - PITCH_SPRITE_FOOT_Y) * agentSpriteScale,
                 };
                 heldBallGrip = {
                   entry,
                   frameIndex: resolvedFrame.frameIndex,
-                  row: resolvedFrame.row,
-                  footX,
+                  row: drawRow,
+                  footX: bodyX,
                   footY: drawFootY,
                   scale: agentSpriteScale,
                   grips: hand.grips,
                 };
               }
+            }
+
+            if (heldBallThrower === agent) {
+              const hand = resolvePitchSpriteHeldBallAnchor(entry.appearance, resolvedFrame.frameIndex, drawRow);
+              const inHands = Math.min(1, (bz - PITCH_BALL_REST_Z) / (THROWN_BALL_IN_HANDS_Z - PITCH_BALL_REST_Z));
+              const turfBall = proj.pitchToScreen(bx, by);
+              const turfBallY =
+                turfBall.y - resolvePitchBallLiftPx(bz) * proj.pixelScale - resolvePixelBallRestLiftPx(agentSpriteScale);
+              heldBallScreen = {
+                x: lerp(turfBall.x, bodyX + (hand.x - PITCH_SPRITE_CENTER_X) * agentSpriteScale, inHands),
+                y: lerp(turfBallY, drawFootY + (hand.y - PITCH_SPRITE_FOOT_Y) * agentSpriteScale, inHands),
+              };
+              heldBallScale = lerp(1, HELD_BALL_DRAW_SCALE, inHands);
             }
 
             const hasRoleBadge = Boolean(
@@ -4983,17 +5297,40 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
             const headDxPx =
               (drawRow & 1) === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
+            // v13.0 the marks over a man go with his head: up with a jump, along with a keeper laid out in a dive
+            let markX = footX;
+            let markY = footY - airLiftPx;
+            if (diveRoll && rollPivot && rollPivotScreen) {
+              const headTopCell = PITCH_SPRITE_HEAD_TOP_Y + resolvedFrame.headAnchor.dy;
+              const head = rollPitchSpriteCellPoint(
+                { x: PITCH_SPRITE_CENTER_X + headDxPx, y: headTopCell + HEAD_MARK_RADIUS_PX },
+                rollPivotScreen,
+                rollPivot,
+                diveRoll.angle,
+                agentSpriteScale,
+              );
+              markX = head.x - headDxPx * agentSpriteScale;
+              markY = head.y + (PITCH_SPRITE_FOOT_Y - headTopCell - HEAD_MARK_RADIUS_PX) * agentSpriteScale;
+            }
+            if (sim.activeCallout?.idx === agent.slotIndex && sim.activeCallout.isHome === agent.isHome) {
+              calloutMan = {
+                x: markX + headDxPx * agentSpriteScale,
+                headY: resolveHeadTopScreenY(markY, resolvedFrame.headAnchor.dy),
+                // under his boots, and under the name plate the man on the ball wears there
+                underY: Math.round(footY + (isCarrier ? CALLOUT_UNDER_PLATE_PX : CALLOUT_UNDER_BOOTS_PX)),
+              };
+            }
             if (isCarrier && isUserTeamAgent === true) {
               userCarrierPointer = {
-                fx: footX,
-                fy: footY,
+                fx: markX,
+                fy: markY,
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
               };
             } else if (isCarrier) {
               opponentCarrierPointer = {
-                fx: footX,
-                fy: footY,
+                fx: markX,
+                fy: markY,
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
               };
@@ -5004,22 +5341,21 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               sim.ball.passTargetIdx === item.idx
             ) {
               userPassTargetHint = {
-                fx: footX,
-                fy: footY,
+                fx: markX,
+                fy: markY,
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
               };
             } else if (isUserTeamAgent === true) {
               userMicroPips.push({
-                x: footX + headDxPx * agentSpriteScale,
-                headTopY:
-                  resolveHeadTopScreenY(footY, resolvedFrame.headAnchor.dy) - airLiftPx,
+                x: markX + headDxPx * agentSpriteScale,
+                headTopY: resolveHeadTopScreenY(markY, resolvedFrame.headAnchor.dy),
               });
             }
             if (cardFlash && cardFlash.isHome === item.isHome && cardFlash.idx === item.idx) {
               cardFlashAnchor = {
-                fx: footX,
-                fy: footY,
+                fx: markX,
+                fy: markY,
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
                 hasPointer: isCarrier,
@@ -5032,8 +5368,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               encFx.playerId === agent.profile.playerId
             ) {
               encourageAnchor = {
-                fx: footX,
-                fy: footY - airLiftPx,
+                fx: markX,
+                fy: markY,
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
                 hasPointer: isCarrier || userPassTargetHint !== null,
@@ -5050,15 +5386,28 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 kitShorts: cachedRefereeKit.shorts,
                 isGk: false,
               });
-              const refFrame = resolveAgentSpriteFrame(ref, curSpeed, null);
+              const refView = resolveGaitDrawView(ref, refMotionView, alpha);
+              const refFrame = resolveAgentSpriteFrame(refView ?? ref, curSpeed, null);
+              const refLock = resolveAgentFootLock(
+                refFrame,
+                refFrame.row,
+                refView,
+                ref.gaitDress,
+                proj.pixelScale / agentSpriteScale,
+                curSpeed,
+                footLockScratch,
+              );
+              shadowPlayerBuffer[22].shiftX = refLock.x * agentSpriteScale;
+              shadowPlayerBuffer[22].shiftY = refLock.y * agentSpriteScale;
               drawBakedPitchSpriteFrame(
                 ctx,
                 refEntry,
                 refFrame.frameIndex,
                 refFrame.row,
-                Math.round(rp.x),
-                Math.round(rp.y),
+                snapToDevicePx(rp.x + refLock.x * agentSpriteScale, currentDpr),
+                snapToDevicePx(rp.y + refLock.y * agentSpriteScale, currentDpr),
                 agentSpriteScale,
+                currentDpr,
               );
             }
           } else {
@@ -5067,7 +5416,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             // v12.45: the ball is drawn exactly where the rigid body is (render === physics, no foot snap):
             // the carrier's touches and shin keep it in front of him for real
             const bp = proj.pitchToScreen(bx, by);
-            const ballRestPx = resolvePixelBallRestLiftPx(proj.pixelScale);
+            const ballRestPx = resolvePixelBallRestLiftPx(agentSpriteScale);
             const liftPx = resolvePitchBallLiftPx(bz) * proj.pixelScale + ballRestPx;
 
             if (heldBallScreen) {
@@ -5079,7 +5428,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 heldBallScreen.x,
                 heldBallScreen.y,
                 0,
-                proj.pixelScale * HELD_BALL_DRAW_SCALE,
+                agentSpriteScale * heldBallScale,
+                currentDpr,
+                agentSpriteScale,
               );
               if (heldBallGrip) {
                 for (const g of heldBallGrip.grips) {
@@ -5093,6 +5444,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     heldBallGrip.scale,
                     g.x,
                     g.y,
+                    currentDpr,
                   );
                 }
               }
@@ -5102,31 +5454,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               const pts = sim.ball.trail;
               const style = sim.ball.shotStyle;
 
-              if (style === 'power_drive' || style === 'low_driven') {
-                for (let i = 1; i < pts.length; i += 1) {
-                  const prevPt = pts[i - 1];
-                  const curPt = pts[i];
-                  if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
-                  const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
-                  const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - resolvePitchBallLiftPx(prevPt.z) * proj.pixelScale - ballRestPx;
-                  const y1 = p1.y - resolvePitchBallLiftPx(curPt.z) * proj.pixelScale - ballRestPx;
-                  const frac = i / pts.length;
-                  ctx.strokeStyle = `rgba(249, 115, 22, ${(frac * 0.78).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1.5, (1.8 + frac * 2.6) * proj.pixelScale);
-                  ctx.beginPath();
-                  ctx.moveTo(p0.x, y0);
-                  ctx.lineTo(p1.x, y1);
-                  ctx.stroke();
-
-                  ctx.strokeStyle = `rgba(255, 255, 255, ${(frac * 0.85).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1, frac * 1.6 * proj.pixelScale);
-                  ctx.beginPath();
-                  ctx.moveTo(p0.x, y0);
-                  ctx.lineTo(p1.x, y1);
-                  ctx.stroke();
-                }
-              } else if (style === 'finesse_curler' || style === 'trivela_curler') {
+              // v13.0 every kind of strike is told by its own whole-pixel line (the curl keeps its ribbon)
+              const trailStyle = resolveBallTrailStyle(
+                style,
+                sim.ball.flightType,
+                Math.hypot((sim.ball.destX - sim.ball.originX) * PITCH_LENGTH_M, (sim.ball.destY - sim.ball.originY) * PITCH_WIDTH_M),
+                sim.ball.maxArcZ,
+              );
+              if (style === 'finesse_curler' || style === 'trivela_curler') {
                 // v12.59 the curl ribbon: the bend drawn as a tapered band (a hair at its tail, full width
                 // at the ball) leaning to the outside of the swerve; 1x adds the bright inner edge and a
                 // few glints along the band, 2x the band and its edge only (crisp)
@@ -5144,55 +5479,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   });
                 }
                 drawCurlRibbon(ctx, screenPts, primaryRgb, secondaryRgb, proj.pixelScale, curSpeed === 1);
-              } else if (style === 'knuckleball') {
-                for (let i = 1; i < pts.length; i += 1) {
-                  const prevPt = pts[i - 1];
-                  const curPt = pts[i];
-                  if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
-                  const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
-                  const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - resolvePitchBallLiftPx(prevPt.z) * proj.pixelScale - ballRestPx;
-                  const y1 = p1.y - resolvePitchBallLiftPx(curPt.z) * proj.pixelScale - ballRestPx;
-                  const frac = i / pts.length;
-                  const j0 = ((i - 1) % 2 === 0 ? 1 : -1) * 2.4 * proj.pixelScale;
-                  const j1 = (i % 2 === 0 ? 1 : -1) * 2.4 * proj.pixelScale;
-                  ctx.strokeStyle = `rgba(192, 132, 252, ${(frac * 0.85).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1.3, 1.8 * proj.pixelScale);
-                  ctx.beginPath();
-                  ctx.moveTo(p0.x, y0 + j0);
-                  ctx.lineTo(p1.x, y1 + j1);
-                  ctx.stroke();
-                  ctx.strokeStyle = `rgba(255, 255, 255, ${(frac * 0.72).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1, 1.0 * proj.pixelScale);
-                  ctx.stroke();
-                }
-              } else if (style === 'chip_lob') {
-                ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-                ctx.lineWidth = Math.max(1.2, 1.6 * proj.pixelScale);
-                ctx.setLineDash([4 * proj.pixelScale, 3 * proj.pixelScale]);
-                ctx.beginPath();
-                let started = false;
+              } else if (trailStyle) {
+                ballTrailPts.length = 0;
                 for (let i = 0; i < pts.length; i += 1) {
-                  const curPt = pts[i];
-                  if (i > 0 && Math.hypot(curPt.x - pts[i - 1].x, curPt.y - pts[i - 1].y) > 0.14) {
-                    started = false;
-                    continue;
-                  }
-                  const p = proj.pitchToScreen(curPt.x, curPt.y);
-                  const pyLift = p.y - resolvePitchBallLiftPx(curPt.z) * proj.pixelScale - ballRestPx;
-                  if (!started) {
-                    ctx.moveTo(p.x, pyLift);
-                    started = true;
-                  } else {
-                    ctx.lineTo(p.x, pyLift);
-                  }
+                  const tp = proj.pitchToScreen(pts[i].x, pts[i].y);
+                  ballTrailPts.push({
+                    x: tp.x,
+                    y: tp.y - resolvePitchBallLiftPx(pts[i].z) * proj.pixelScale - ballRestPx,
+                    groundY: tp.y,
+                    gap: i > 0 && Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > 0.14,
+                  });
                 }
-                ctx.stroke();
-                ctx.setLineDash([]);
+                drawBallTrail(ctx, ballTrailPts, trailStyle, agentSpriteScale, sim.simTime);
               } else {
-                const isSpecialBurst =
-                  style === 'first_time_volley' || style === 'power_header';
-                if (isSpecialBurst && sim.ball.flightProgress < 0.25) {
+                if (style === 'power_header' && sim.ball.flightProgress < 0.25) {
                   const origP = proj.pitchToScreen(sim.ball.originX, sim.ball.originY);
                   const arm = 8 * proj.pixelScale * (1 - sim.ball.flightProgress * 3.5);
                   if (arm > 1) {
@@ -5223,7 +5523,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   }
                   drawPassTrail(ctx, trailPts, passTrail, proj.pixelScale);
                 }
-                const styleTrailRgb = isSpecialBurst
+                const styleTrailRgb = style === 'power_header'
                   ? '253, 224, 71'
                   : inShotFlight
                     ? '254, 240, 138'
@@ -5272,7 +5572,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   sp.x,
                   sp.y - liftPx,
                   bz,
-                  proj.pixelScale * (1 - k * 0.12),
+                  agentSpriteScale * (1 - k * 0.12),
+                  currentDpr,
+                  agentSpriteScale,
                 );
               }
               ctx.restore();
@@ -5284,7 +5586,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               bp.x,
               bp.y - liftPx,
               bz,
-              proj.pixelScale,
+              agentSpriteScale,
+              currentDpr,
+              agentSpriteScale,
             );
             }
           }
@@ -5397,7 +5701,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           drawPixelCardFlash(ctx, cardX, cardBottomY, cu, cardFlash.color, cardScale, cardAlpha);
         }
 
-        drawPixelGoalsFrontLayer(ctx, proj, sim.goalRipple);
+        drawPixelGoalsFrontLayer(ctx, proj, sim.goalRipple, frameShake);
 
         // v12.48 goal -> kick-off broadcast cut (both sides walk back off camera)
         const goalCutAlpha = resolveSceneCutAlpha(sim.sceneCut);
@@ -5415,9 +5719,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               const lift = resolvePitchBallLiftPx(nz0) + (nz - nz0) * 28;
               return { x: p.x, y: p.y - Math.max(0, lift) * proj.pixelScale };
             },
-            proj.pixelScale,
+            // v13.0 as large as the figures they come off (whose size is snapped to whole pixels)
+            agentSpriteScale / PLAYER_SPRITE_SCALE_MULT,
           );
-          if (renderImpactFlashTimer > 0) {
+          if (renderImpactFlashTimer > 0 && !isCalm()) {
             ctx.save();
             // v12.84 `0.14 → 0.07`: a soft lift of the light, not a white strobe over the players
             const flashAlpha = Math.min(0.07, (renderImpactFlashTimer / 0.06) * 0.07);
@@ -5492,11 +5797,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           homeFill,
           awayFill,
           ribbonActive,
+          sim.restart ? proj.pitchToScreen(sim.restart.spotX, sim.restart.spotY) : null,
         );
         const directorPillBottom = drawDirectorBanners(
           ctx,
           width,
-          height,
           topBannerPad,
           sim,
           hClub,
@@ -5540,23 +5845,32 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const textW = ctx.measureText(co.label).width;
           const pwPill = Math.round(textW + 14);
           const phPill = 17;
+          const owner = calloutMan as { x: number; headY: number; underY: number } | null;
           const cxPill = Math.max(
             pwPill / 2 + 8,
-            Math.min(width - pwPill / 2 - 8, Math.round(anchor.x)),
+            Math.min(width - pwPill / 2 - 8, Math.round(owner?.x ?? anchor.x)),
           );
           // v12.33: the callout never covers the top tactical / director banner band
           const minTopY = topBannerPad + 36;
           const maxBotY = height - radarReserveH - phPill - 6;
-          let cyPill = Math.max(
-            minTopY,
-            Math.min(maxBotY, Math.round(anchor.y - Math.max(48, 48 * proj.pixelScale))),
+          // v13.0 clear of his head and the pointer over it, whatever size he is drawn at
+          const overHead = Math.round(
+            (owner?.headY ?? anchor.y - (PITCH_SPRITE_FOOT_Y - PITCH_SPRITE_HEAD_TOP_Y) * agentSpriteScale) -
+              CALLOUT_HEAD_CLEAR_PX * agentSpriteScale -
+              phPill,
           );
+          // no room above him at the far touchline: under his boots, never over his face
+          const besideHim = owner && overHead < minTopY ? owner.underY : overHead;
+          let cyPill = Math.max(minTopY, Math.min(maxBotY, besideHim));
           // v12.35: the callout steps aside (above, else below) rather than cover the ball
           const calloutCoversBall = (topY: number): boolean =>
             Math.abs(ballHudPos.x - cxPill) < pwPill / 2 + 9 &&
             ballHudY > topY - 9 &&
             ballHudY < topY + phPill + 9;
-          if (calloutCoversBall(cyPill)) {
+          if (owner && calloutCoversBall(cyPill) && !calloutCoversBall(Math.min(maxBotY, owner.underY))) {
+            // v13.0 ... under his boots rather than down over his face
+            cyPill = Math.min(maxBotY, owner.underY);
+          } else if (calloutCoversBall(cyPill)) {
             const aboveBall = Math.round(ballHudY - phPill - 14);
             const belowBall = Math.round(ballHudY + 14);
             cyPill =
@@ -5983,12 +6297,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           homeFill,
           awayFill,
           isRibbonVisible(sim),
+          null,
         );
         if (encFx) drawEncourageChip(padY + 6);
         const discPillBottom = drawDirectorBanners(
           ctx,
           width,
-          height,
           padY,
           sim,
           hClub,
@@ -6067,6 +6381,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         pitchCacheCanvas = null;
       }
       stadiumRenderer.dispose();
+      releaseHalfStepSpritePool();
     };
   }, []);
 

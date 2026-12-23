@@ -5,9 +5,23 @@ import type {
 } from '../types/appearance';
 import { createNullCells, PixelGrid } from './pixelGrid';
 import { SD_ART_OUTLINE, SD_EYE_COLORS, SD_MOUTH_COLORS } from './sdArtDna';
+import {
+  buildV13GaitStrip,
+  buildV13GaitViewStrip,
+  isV13SolvedGait,
+  lockGaitLegs,
+  V13_GAITS,
+  V13_SOLVED_LEGS,
+} from './pitchGaitStrips';
+import type { SolvedLegSpec, V13GaitAction, V13SolvedGait } from './pitchGaitStrips';
+import { PITCH_STRIDE_LENGTHS } from './pitchSimTypes';
 import type { PitchSpriteAction } from './pitchSimTypes';
 import { buildV1285MotionPoses } from './pitchSdMotionLibraryPoses';
 import { buildV1285EmotePoses } from './pitchSdEmotePoses';
+import { V13_DEFEND_IDS, V13_DRIBBLE_IDS, V13_FIRST_TOUCH_IDS, V13_PASS_IDS, V13_SHOT_IDS } from './pitchMotionActionIdsV2';
+import { isV13Gesture } from './pitchMotionV2Timing';
+import { buildV13EmotePoses } from './pitchSdEmoteV2Poses';
+import { buildV13MotionPoses } from './pitchSdMotionV2Poses';
 
 // ============================================================================
 // v12.34.0 — 52x52 2.2-Head SD Pitch Rig, hand-crafted 2D pixel clusters
@@ -51,6 +65,8 @@ export interface SdArmPose {
   readonly sh: number;
   readonly el: number;
   readonly ab?: number;
+  /** v13.0 length multiplier of this one arm (a hand put up has to clear the SD head next to it). */
+  readonly reach?: number;
 }
 
 /** v12.85 squint: screwed shut in pain; low: the lids heavy, the eyes on the turf (crestfallen). */
@@ -316,6 +332,11 @@ export interface SdPose {
    */
   readonly elev?: number;
   /**
+   * v13.0 the tilt of the legs alone (default `elev`): the ground is seen from higher up than the bodies
+   * are drawn, so a boot planted ahead of him really lands lower on the screen and one behind him higher.
+   */
+  readonly legElev?: number;
+  /**
    * v12.57 overlapping action: the head's follow-through offset in px (+ = down) against the neck - it
    * trails the body's rise and fall by a frame (set by `applySdOverlappingAction`, not authored).
    */
@@ -453,6 +474,10 @@ export interface SdPaintPalette {
   readonly hair: SdRamp;
   readonly hairTip: SdRamp | null;
   readonly stubble: SdRamp;
+  /** v13.0 the cheek of a five-o'clock shadow: one step between the bare skin and the cropped hair. */
+  readonly stubbleSoft?: SdRamp;
+  /** v13.0 the hair ramp with a quieter sheen (black hair's blue highlight read as blue lips on a goatee). */
+  readonly beard?: SdRamp;
   readonly shirt: SdRamp;
   readonly shorts: SdRamp;
   readonly sock: SdRamp;
@@ -501,6 +526,8 @@ export interface SdCharacterSpec {
   readonly palette: SdPaintPalette;
   readonly faceShape?: SdFaceShape;
   readonly beardStyle?: SdBeardStyle;
+  /** v13.0 the captain's armband on the left sleeve. */
+  readonly captain?: boolean;
 }
 
 // ----------------------------------------------------------------------------
@@ -642,8 +669,9 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const armReach = pose.armReach ?? 1;
   const arm = (s: V3, a: SdArmPose, side: 1 | -1) => {
     const ab = a.ab ?? 14;
-    const elbow = add3(s, limbDir(a.sh, ab, side), m.upperArm * armReach);
-    const hand = add3(elbow, limbDir(a.sh + a.el, ab * 0.7, side), m.foreArm * armReach);
+    const len = armReach * (a.reach ?? 1);
+    const elbow = add3(s, limbDir(a.sh, ab, side), m.upperArm * len);
+    const hand = add3(elbow, limbDir(a.sh + a.el, ab * 0.7, side), m.foreArm * len);
     return { elbow, hand };
   };
   const armR = arm(shoulderR, pose.armR, 1);
@@ -669,6 +697,14 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
 
   const elev = pose.elev ?? 0;
   const P = (p: V3) => projectPoint(p, yawRad, elev);
+  const legTilt = (pose.legElev ?? elev) - elev;
+  /** a leg joint: the extra ground tilt grows from nothing at the hip */
+  const PL = (p: V3, hipZ: number): SdScreenPoint => {
+    const q = P(p);
+    return legTilt === 0 ? q : { x: q.x, y: q.y + (q.z - hipZ) * legTilt, z: q.z };
+  };
+  const hipRS = P(hipR);
+  const hipLS = P(hipL);
   const pelvisS = P(pelvis);
   const neckS = P(neck);
   const headS = P(headCenter);
@@ -692,16 +728,16 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
     elbowL: P(armL.elbow),
     handR: P(armR.hand),
     handL: P(armL.hand),
-    hipR: P(hipR),
-    hipL: P(hipL),
-    kneeR: P(legR.knee),
-    kneeL: P(legL.knee),
-    ankleR: P(legR.ankle),
-    ankleL: P(legL.ankle),
-    heelR: P(legR.heel),
-    heelL: P(legL.heel),
-    toeR: P(legR.toe),
-    toeL: P(legL.toe),
+    hipR: hipRS,
+    hipL: hipLS,
+    kneeR: PL(legR.knee, hipRS.z),
+    kneeL: PL(legL.knee, hipLS.z),
+    ankleR: PL(legR.ankle, hipRS.z),
+    ankleL: PL(legL.ankle, hipLS.z),
+    heelR: PL(legR.heel, hipRS.z),
+    heelL: PL(legL.heel, hipLS.z),
+    toeR: PL(legR.toe, hipRS.z),
+    toeL: PL(legL.toe, hipLS.z),
   };
 }
 
@@ -876,6 +912,7 @@ function drawTaperedPixelLimb(
   zone: LimbZone,
   collect?: number[],
   lit = false,
+  underHead = false,
 ): void {
   const dx = bx - ax;
   const dy = by - ay;
@@ -885,6 +922,11 @@ function drawTaperedPixelLimb(
     if (collect) {
       const ci = B.index(x, y);
       if (ci >= 0) collect.push(ci);
+    }
+    // v13.0 a bowed head hangs in front of its own shoulder: the sleeve never covers the face or the hair
+    if (underHead) {
+      const hi = B.index(x, y);
+      if (hi >= 0 && (B.layer[hi] === L_HEAD || B.layer[hi] === L_HAIR)) return;
     }
     if (z.detail) {
       B.detail(x, y, z.detail, layer);
@@ -2051,7 +2093,9 @@ function paintEye(
       // the outer extension follows the outer eye corner: a foreshortened far eye drops it too
       if (k < dropOuter - (browExt ? 1 : 0)) continue;
       const bx = place(k);
-      const by = top + dy + knit;
+      // v13.0 the brow slants with the mood: a scowl keeps its outer end up, a hung head lifts the inner end
+      const slant = (mood === 'focus' && k <= dropOuter) || (mood === 'low' && k >= w - 2) ? -1 : 0;
+      const by = top + dy + knit + slant;
       if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
     }
   }
@@ -2323,15 +2367,15 @@ function paintBeard(
   for (const [x, y] of cells) mask.add(key(x, y));
   const has = (x: number, y: number) => mask.has(key(x, y));
   const stubble = beard === 'stubble';
-  const ramp = stubble ? pal.stubble : pal.hair;
+  const ramp = stubble ? pal.stubble : (pal.beard ?? pal.hair);
+  const soft = pal.stubbleSoft ?? pal.skin;
   for (const [x, y] of cells) {
     if (stubble) {
-      // v12.73 a five-o'clock shadow: dithered over the cheeks, solid only on the lip line and the chin
-      // (the solid v12.38 patch read as a dirty mask on the narrower face)
-      const solid = y >= HEAD_H - 3 || y === 15;
-      if (!solid && (x + y) % 2 !== 0) continue;
+      // v13.0 a five-o'clock shadow in two clean clusters: a soft cheek tone and the cropped hair
+      // along the jaw (the v12.73 checkerboard read as noise once every dot is a whole screen pixel)
+      const dense = y >= HEAD_H - 2;
       const shaded = !has(x + 1, y) || y === HEAD_H - 1 || x >= skull[y][1] - 1;
-      art.put(x, y, ramp, shaded ? TONE_SH : TONE_BASE, K_BEARD);
+      art.put(x, y, dense ? ramp : soft, shaded ? TONE_SH : TONE_BASE, K_BEARD);
       continue;
     }
     let tone = TONE_BASE;
@@ -2565,9 +2609,15 @@ export function resolveSdCrestColor(shirtBase: string): string {
   return dist < 110 || lum > 0.72 ? '#1e293b' : '#facc15';
 }
 
+/** v13.0 the armband: gold, or white on a gold / yellow shirt (the same rule as the phone portrait). */
+export function resolveSdArmbandColors(shirtBase: string): { readonly hi: string; readonly sh: string } {
+  const [r, g, b] = hexRgb(shirtBase);
+  return r > 170 && g > 130 && b < 120 ? { hi: '#f8fafc', sh: '#a9b3c4' } : { hi: '#ffd43b', sh: '#c98a12' };
+}
+
 const GLYPHS: Readonly<Record<SdNumberGlyph, readonly string[]>> = {
-  // a name strip high on the back (three letters' worth of ink, a gap, then the shirt)
-  name: ['000', '111', '000', '000', '000'],
+  // a name strip across the shoulder blades (two short words of ink; the player DB has no squad numbers)
+  name: ['00000', '11011', '00000'],
 };
 
 interface IPoint {
@@ -2649,16 +2699,36 @@ function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec):
   for (let k = -1; k <= 1; k += 1) {
     if (B.filled(collar.x + k + collarShift, collar.y)) B.detail(collar.x + k + collarShift, collar.y, pal.accent, L_TORSO);
   }
+  // v13.0 the neckline shows under the jaw: a V with a little skin from the front, a band from behind
+  const vNeck = at(0.97 - 1.4 / len, 0);
+  for (let k = -1; k <= 1; k += 1) {
+    const x = vNeck.x + k + collarShift;
+    if (!B.filled(x, vNeck.y)) continue;
+    B.detail(x, vNeck.y, k === 0 && facing > 0.2 ? pal.skin.sh : pal.accent, L_TORSO);
+  }
+  // v13.0 creases: a leaning body folds the shirt on its short side, a standing one keeps one small crease
+  const bent = Math.abs(ux) > 0.14;
+  const foldSide = ux > 0 ? 1 : -1;
+  for (let k = 0; k < (bent ? 3 : 2); k += 1) {
+    const c = at(tShorts + (2 + k) / len, bent ? foldSide * (waistW / 2 - 2 - k) : (shadowPositive ? 1 : -1) * (waistW / 2 - 2.6 - k));
+    if (B.filled(c.x, c.y)) B.put(c.x, c.y, pal.shirt, TONE_SH, L_TORSO);
+  }
+  // v13.0 the loose hem lifts one pixel behind a man at pace, in time with his legs
+  if (bent && front < 0.75 && an.kneeR.x > an.kneeL.x) {
+    const hem = at(tShorts + 0.6 / len, 0);
+    const back = hem.x - Math.ceil(waistW / 2) - 1;
+    if (B.filled(back + 1, hem.y)) B.put(back, hem.y, pal.shirt, TONE_SH, L_TORSO);
+  }
   if (facing > 0.35) {
     const badge = at(0.7, shadowPositive ? 2 : -2);
     if (B.filled(badge.x, badge.y)) B.detail(badge.x, badge.y, resolveSdCrestColor(pal.shirt.base), L_TORSO);
   } else if (facing < -0.5) {
     const glyph = GLYPHS[pal.numberGlyph];
     const c = at(0.72, 0);
-    for (let gy = 0; gy < 5; gy += 1) {
-      for (let gx = 0; gx < 3; gx += 1) {
+    for (let gy = 0; gy < glyph.length; gy += 1) {
+      for (let gx = 0; gx < glyph[gy].length; gx += 1) {
         if (glyph[gy][gx] !== '1') continue;
-        const x = c.x - 1 + gx;
+        const x = c.x - 2 + gx;
         const y = c.y + gy - 1;
         if (B.filled(x, y)) B.detail(x, y, pal.numberColor, L_TORSO);
       }
@@ -2724,10 +2794,12 @@ function paintBoot(B: SdLayerBuffer, layer: number, heel: IPoint, toe: IPoint, b
   }
   const dir = Math.sign(toe.x - heel.x);
   const toeBx = toe.x + BUF_PAD;
+  // v13.0 a boot tipped off the turf shows its studs (every other sole pixel)
+  const studs = !far && Math.abs(toe.y - heel.y) >= 2;
   for (const [bx, yTop] of top) {
     const yBottom = bottom.get(bx) ?? yTop;
     const height = yBottom - yTop + 1;
-    B.tone[yBottom * BUF_W + bx] = TONE_DEEP;
+    B.tone[yBottom * BUF_W + bx] = studs && (bx & 1) === 1 && height >= 3 ? TONE_BASE : TONE_DEEP;
     if (height < 3) continue;
     const ahead = dir === 0 ? bx <= toeBx : (bx - toeBx) * dir >= -1;
     const i = yTop * BUF_W + bx;
@@ -2755,13 +2827,16 @@ function paintArm(
   const shirt = tone(pal.shirt);
   const skin = tone(pal.skin);
   const upperLen = Math.max(1, Math.hypot(el.x - sh.x, el.y - sh.y));
+  const band = spec.captain === true && side === -1 ? resolveSdArmbandColors(pal.shirt.base) : null;
   drawTaperedPixelLimb(B, layer, sh.x, sh.y, el.x, el.y, 4.4, 3.4, (t) => {
-    if (pal.isGk) return { ramp: shirt };
     const d = t * upperLen;
+    // v13.0 the captain's band round the left sleeve, just over the cuff
+    if (band && d >= upperLen * 0.7 - 3 && d < upperLen * 0.7 - 1) return { ramp: shirt, detail: far ? band.sh : band.hi };
+    if (pal.isGk) return { ramp: shirt };
     if (d < upperLen * 0.7 - 1) return { ramp: shirt };
     if (d < upperLen * 0.7) return { ramp: shirt, detail: far ? undefined : pal.accent };
     return { ramp: skin };
-  }, undefined, !far);
+  }, undefined, !far, true);
   drawTaperedPixelLimb(B, layer, el.x, el.y, hand.x, hand.y, 3, 3, () => ({ ramp: pal.isGk ? shirt : skin }));
   if (pal.isGk) {
     const glove = tone(pal.glove);
@@ -3018,6 +3093,9 @@ export function resolveSdPoseLift(pose: SdPose): number {
   return Math.max(0, Math.round(pose.bob ?? 0));
 }
 
+/** v13.0 the most spine (px) a frame gives up to keep the crown and its outline inside the cell. */
+const SD_CROWN_TUCK_MAX = 5;
+
 function shiftAnchors(an: SdPoseAnchors, dx: number, dy: number): SdPoseAnchors {
   const s = (p: SdScreenPoint): SdScreenPoint => ({ x: p.x + dx, y: p.y + dy, z: p.z });
   return {
@@ -3125,6 +3203,13 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
       return renderSdCharacterFrame(spec, { ...pose, stretch: 0, headBob: Math.max(0, pose.headBob ?? 0) });
     }
   }
+  // v13.0 a tall man at the top of his stride keeps his whole crown: the legs stay as they are planted and
+  // the spine gives up the row or two he is short of (never more than SD_CROWN_TUCK_MAX)
+  const tucked = -Math.min(0, pose.stretch ?? 0);
+  const crownShort = 2 + ((pose.air ?? 0) > 0 ? 1 : 0) - (minY + groundShift);
+  if (crownShort > 0 && tucked < SD_CROWN_TUCK_MAX) {
+    return renderSdCharacterFrame(spec, { ...pose, stretch: -Math.min(SD_CROWN_TUCK_MAX, tucked + crownShort) });
+  }
   let shiftY = groundShift - Math.max(0, Math.round(pose.air ?? 0)) - resolveSdPoseLift(pose);
   // tall hair on a jump never clips: each tier keeps its own head-room row so L < M < S still reads
   // v12.38: a 2px safe margin keeps the 1px outline itself off the cell edge
@@ -3151,6 +3236,8 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
       const c = B.colorAt(y * BUF_W + bx);
       if (!c) continue;
       const tx = bx - BUF_PAD + shiftX;
+      // a low swing's smear stops at the turf, it is not cut by the cell
+      if (ty > SD_SPRITE_FOOT_Y && B.layer[y * BUF_W + bx] === L_SMEAR) continue;
       if (ty < 1 || ty >= SD_SPRITE_CELL - 1 || tx < 1 || tx >= SD_SPRITE_CELL - 1) {
         clippedPixels += 1;
         continue;
@@ -3473,6 +3560,9 @@ function tweenArm(a: SdArmPose, b: SdArmPose, c: SdArmPose, d: SdArmPose, t: num
     sh: r1(crSpline(a.sh, b.sh, c.sh, d.sh, t)),
     el: r1(Math.max(0, crSpline(a.el, b.el, c.el, d.el, t))),
     ab: crOpt(a.ab, b.ab, c.ab, d.ab, t, 14),
+    ...(b.reach !== undefined || c.reach !== undefined
+      ? { reach: Math.max(1, crOpt(a.reach, b.reach, c.reach, d.reach, t, 1) ?? 1) }
+      : {}),
   };
 }
 
@@ -3499,6 +3589,7 @@ export function tweenSdPose(a: SdPose, b: SdPose, c: SdPose, d: SdPose, t: numbe
     air: air !== undefined ? Math.max(0, r1(air)) : undefined,
     bob: crOpt(a.bob, b.bob, c.bob, d.bob, t, 0),
     torsoYaw: crOpt(a.torsoYaw, b.torsoYaw, c.torsoYaw, d.torsoYaw, t, 0),
+    hipSwing: crOpt(a.hipSwing, b.hipSwing, c.hipSwing, d.hipSwing, t, 1),
     legR: tweenLeg(a.legR, b.legR, c.legR, d.legR, t),
     legL: tweenLeg(a.legL, b.legL, c.legL, d.legL, t),
     armR: tweenArm(a.armR, b.armR, c.armR, d.armR, t),
@@ -3569,7 +3660,33 @@ export const SD_KEY_INBETWEENS: Readonly<Partial<Record<PitchSpriteAction, reado
   chip_dink: [1, 3],
   diving_tap_in: [0, 4],
   knockdown_header: [0, 4],
+  // v13.0 every gait doubled (8 -> 16 poses a stride, the burst 10 -> 20): a jog showed ten poses a second,
+  // so the planted boot rode along with the body between two of them
+  sprint: [0, 1, 2, 3, 4, 5, 6, 7],
+  jog: [0, 1, 2, 3, 4, 5, 6, 7],
+  dribble_run: [0, 1, 2, 3, 4, 5, 6, 7],
+  knock_on_sprint: [0, 1, 2, 3, 4, 5, 6, 7],
+  dribble_sprint: [0, 1, 2, 3, 4, 5, 6, 7],
+  chase_sprint: [0, 1, 2, 3, 4, 5, 6, 7],
+  jostle_sprint: [0, 1, 2, 3, 4, 5, 6, 7],
+  walk_scan: [0, 1, 2, 3, 4, 5, 6, 7],
+  tempo_stride: [0, 1, 2, 3, 4, 5, 6, 7],
+  dribble_slow_stalk: [0, 1, 2, 3, 4, 5, 6, 7],
+  stop_and_go_burst: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  decel_plant_cut: [0, 1, 2, 3, 4, 5, 6, 7],
+  backpedal_track: [0, 1, 2, 3, 4, 5, 6, 7],
+  jockey_defend: [0, 1, 2, 3, 4, 5, 6, 7],
+  gk_sidestep_shuffle: [0, 1, 2, 3, 4, 5, 6, 7],
+  gk_sprint_rush: [0, 1, 2, 3, 4, 5, 6, 7],
+  gk_backpedal_track: [0, 1, 2, 3, 4, 5, 6, 7],
+  gk_hold_walk_cradle: [0, 1, 2, 3, 4, 5, 6, 7],
+  gk_hold_jog_scan: [0, 1, 2, 3, 4, 5, 6, 7],
 };
+
+/** v13.0 a gait whose every key has its in-between (its strip wraps round). */
+function isSdDoubledGait(action: PitchSpriteAction): boolean {
+  return SD_LOOP_ACTIONS.has(action) && (SD_KEY_INBETWEENS[action]?.length ?? 0) >= 8;
+}
 
 /** New local frame of hand-made key `key` once the in-betweens are inserted. */
 export function sdKeyToFrame(action: PitchSpriteAction, key: number): number {
@@ -3607,7 +3724,7 @@ function insertKeyInbetweens(keys: readonly SdPose[], after: readonly number[], 
   return out;
 }
 
-/** Compact authoring for the v12.45 strips: legs [hip, knee, ab?, toe?], arms [sh, el, ab?]. */
+/** Compact authoring for the v12.45 strips: legs [hip, knee, ab?, toe?], arms [sh, el, ab?, reach?]. */
 export interface SdKeySpec {
   readonly y?: number;
   readonly hy?: number;
@@ -3650,8 +3767,8 @@ function K(o: SdKeySpec): SdPose {
     smear: o.sm,
     legR: { hip: o.R[0], knee: o.R[1], ab: o.R[2], toe: o.R[3] },
     legL: { hip: o.L[0], knee: o.L[1], ab: o.L[2], toe: o.L[3] },
-    armR: { sh: o.aR[0], el: o.aR[1], ab: o.aR[2] },
-    armL: { sh: o.aL[0], el: o.aL[1], ab: o.aL[2] },
+    armR: { sh: o.aR[0], el: o.aR[1], ab: o.aR[2], ...(o.aR[3] !== undefined ? { reach: o.aR[3] } : {}) },
+    armL: { sh: o.aL[0], el: o.aL[1], ab: o.aL[2], ...(o.aL[3] !== undefined ? { reach: o.aL[3] } : {}) },
   };
 }
 
@@ -3713,31 +3830,6 @@ const BURST_KEYS: readonly GaitKey[] = [
   [0.875, 54, 98],
   [1.0, 66, 54],
 ];
-/** Deceleration: braking strides, the front leg reaching out straight to plant (+58 / -18). */
-const DECEL_KEYS: readonly GaitKey[] = [
-  [0.0, 58, 6],
-  [0.125, 42, 18],
-  [0.25, 22, 34],
-  [0.375, 0, 40],
-  [0.5, -18, 44],
-  [0.625, -6, 80],
-  [0.75, 22, 74],
-  [0.875, 46, 30],
-  [1.0, 58, 6],
-];
-/** Backpedal: stepping backwards, the free foot reaching behind (-30 / +18), knees soft. */
-const BACKPEDAL_KEYS: readonly GaitKey[] = [
-  [0.0, -30, 34],
-  [0.125, -18, 30],
-  [0.25, -4, 36],
-  [0.375, 8, 40],
-  [0.5, 18, 46],
-  [0.625, 6, 76],
-  [0.75, -14, 84],
-  [0.875, -26, 58],
-  [1.0, -30, 34],
-];
-
 /**
  * v12.57 the looping strips (gaits, idles, stances): the overlapping-action pass wraps their seam.
  * Mirrors the loop flags of the timing table in pitchPixelSprites (a test keeps the two in step).
@@ -3751,6 +3843,9 @@ export const SD_LOOP_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpri
   'call_for_ball', 'duel_clash', 'skill_spin', 'skill_stepover',
   // v12.85+ the celebration runs
   'celebrate_fist_pump', 'celebrate_airplane', 'celebrate_point_sky', 'celebrate_teammate_clap',
+  // v13.0 the solved gaits, the runs of the second library
+  ...V13_GAITS,
+  'story_run_to_fans', 'story_badge_kiss', 'story_injury_limp',
 ]);
 
 /** Height (screen px, + = down) the head would ride at from the body alone: the lift of a jump / flight
@@ -3809,6 +3904,25 @@ const AMP_CELEBRATE: SdAmplifyGains = { leg: 1.14, knee: 1.08, arm: 1.36, spread
 /** Gaits: arms, lean and twist only (legs stay on the foot-locked stride). */
 /** v12.85 the headed finishes / clearances: the header_jump gains (the neck and arms, not the legs). */
 const AMP_HEADER: SdAmplifyGains = { ...AMP_SHOT, leg: 1.1, knee: 1.06, arm: 1.2, lean: 1, twist: 1, split: 1.3, sideArmAb: 0.8 };
+/**
+ * v13.0 the second library is written at (nearly) its final angles: only the legs a touch longer, and in
+ * a side strip the arms out of the camera's line into a front / back split that reads in profile. The
+ * bodies laid out along the turf or upside down keep exactly what was written.
+ */
+const AMP_V13_TOUCH: SdAmplifyGains = { leg: 1.2, knee: 1.1, arm: 1.16, spread: 0.92, lean: 1.22, twist: 1.2, profile: 0.7, split: 1.55, elbow: 0.62, sideArmAb: 0.42 };
+const AMP_V13_STRIKE: SdAmplifyGains = { leg: 1.08, knee: 1.03, arm: 1.12, spread: 0.96, lean: 1.14, twist: 1.12, profile: 0.76, split: 1.4, elbow: 0.7, sideArmAb: 0.42 };
+const AMP_V13_DEFEND: SdAmplifyGains = { leg: 1.12, knee: 1.05, arm: 1.12, spread: 1, lean: 1.14, twist: 1.1, profile: 0.78, split: 1.35, elbow: 0.78, sideArmAb: 0.5 };
+const V13_KEEP_AS_WRITTEN: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'trap_sliding_toe_rescue', 'pass_slide_cross_byline', 'shot_diving_volley', 'shot_overhead_fall_back',
+  'shot_diving_header_low', 'shot_bundle_chest_in', 'shot_header_power_neck', 'def_recovery_slide_long',
+  'def_block_hands_behind', 'def_block_full_body', 'def_high_jump_cross_cut', 'def_scramble_up_rush',
+  'def_slide_hook_sweep', 'throw_in_quick_release', 'throw_in_runup_hurl',
+]);
+function amplifyV13(ids: readonly PitchSpriteAction[], gains: SdAmplifyGains): Partial<Record<PitchSpriteAction, SdAmplifyGains>> {
+  const out: Partial<Record<PitchSpriteAction, SdAmplifyGains>> = {};
+  for (const id of ids) if (!V13_KEEP_AS_WRITTEN.has(id) && !isV13Gesture(id)) out[id] = gains;
+  return out;
+}
 const AMP_GAIT: SdAmplifyGains = { leg: 1, knee: 1, arm: 1.12, spread: 1.0, lean: 1.14, twist: 1.3, split: 1.3 };
 
 export const SD_ACTION_AMPLIFY: Readonly<Partial<Record<PitchSpriteAction, SdAmplifyGains>>> = {
@@ -3969,6 +4083,12 @@ export const SD_ACTION_AMPLIFY: Readonly<Partial<Record<PitchSpriteAction, SdAmp
   // celebrations
   celebrate: AMP_CELEBRATE,
   celebrate_knee_slide: AMP_CELEBRATE,
+  // v13.0 the second library (its keeper and its gestures keep their authored size)
+  ...amplifyV13(V13_FIRST_TOUCH_IDS, AMP_V13_TOUCH),
+  ...amplifyV13(V13_DRIBBLE_IDS, AMP_V13_TOUCH),
+  ...amplifyV13(V13_PASS_IDS, AMP_V13_STRIKE),
+  ...amplifyV13(V13_SHOT_IDS, AMP_V13_STRIKE),
+  ...amplifyV13(V13_DEFEND_IDS, AMP_V13_DEFEND),
 };
 
 const clampAngle = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -4042,6 +4162,7 @@ export function applySdOverlappingAction(poses: readonly SdPose[], loop: boolean
 }
 
 function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[]>> {
+  const solved = (a: V13SolvedGait): SdPose[] => buildV13GaitStrip(a, SD_TIER_METRICS.M);
   // 6f idle: straight, proud A-frame stance (pitch 0~1, roll 0, yaw 55~68) with a soft breath
   const idle: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: [58, 60, 62, 62, 60, 58][k],
@@ -4128,28 +4249,6 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armL: { sh: [28, 34, 38, 30, 24, 30][k], el: 54, ab: 34 },
   }));
 
-  // 8f jockey: v12.54 a side-on, staggered stance - front foot toward the man, back foot behind,
-  // hips low, arms tucked and bent for balance; short springy shuffles on the balls of the feet
-  // (the v12.38 wide crab splay - legs abducted to 48deg, arms out to 84deg - is gone)
-  const jockey: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
-    const s = Math.sin((k / 8) * Math.PI * 2);
-    const c = Math.cos((k / 8) * Math.PI * 2);
-    return {
-      yaw: 38,
-      headYaw: 46,
-      headTilt: 6,
-      pitch: 18,
-      dx: s * 1.6,
-      bob: [-1.2, 0, 1.5, 0, -1.2, 0, 1.5, 0][k],
-      torsoYaw: s * 6,
-      faceMood: 'determined' as const,
-      hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
-      legR: { hip: 16 + s * 8, knee: 52 + c * 10, ab: 20 + s * 2 },
-      legL: { hip: -14 - s * 8, knee: 56 - c * 10, ab: 20 - s * 2 },
-      armR: { sh: 18 + c * 8, el: 72, ab: 44 + s * 4 },
-      armL: { sh: 26 - c * 8, el: 70, ab: 40 - s * 4 },
-    };
-  });
 
   // 6f call_for_ball: upright (pitch 0~1, roll 0) -> arm shoots high -> beckoning wave -> lower
   const callForBall: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
@@ -5367,31 +5466,13 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // ==========================================================================
   // --- keeper ---------------------------------------------------------------
   // lateral shuffle along the line: set low, gloves out, the feet open and close without crossing
-  const gkSidestepShuffle: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
-    const s = Math.sin((k / 8) * Math.PI * 2);
-    const c = Math.cos((k / 8) * Math.PI * 2);
-    return {
-      yaw: 66,
-      headYaw: 72,
-      headTilt: 6,
-      pitch: 9,
-      dx: r1(s * 2.2),
-      bob: [-0.8, 0.2, 1.4, 0.2, -0.8, 0.2, 1.4, 0.2][k],
-      faceMood: 'determined' as const,
-      hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
-      legR: { hip: r1(26 + s * 7), knee: r1(56 + c * 12), ab: r1(26 + s * 16) },
-      legL: { hip: r1(28 - s * 7), knee: r1(58 - c * 12), ab: r1(26 - s * 16) },
-      armR: { sh: r1(50 + c * 8), el: r1(50 - s * 6), ab: r1(64 + s * 6) },
-      armL: { sh: r1(52 - c * 8), el: r1(50 + s * 6), ab: r1(64 - s * 6) },
-    };
-  });
   // low scoop: drops into the long barrier (knee behind the ball), palms scoop it into the chest
   const gkLowScoopCollect = sdFramesFromKeys(8, [
     [0, K({ y: 54, p: 18, bob: -0.6, R: [30, 52, 24], L: [12, 44, 24], aR: [62, 40, 50], aL: [58, 42, 50] })],
     [2, K({ y: 50, p: 36, bob: -2.2, ht: 14, R: [80, 124, 24], L: [-50, 104, 24], aR: [-4, 62, -28], aL: [-6, 64, -28], hl: [0, 1] })],
     [4, K({ y: 50, p: 30, bob: -2.0, ht: 18, R: [78, 120, 24], L: [-46, 100, 24], aR: [-30, 116, -26], aL: [-32, 118, -26] })],
     [6, K({ y: 52, p: 14, bob: -0.8, ht: 10, R: [30, 58, 24], L: [20, 44, 24], aR: [-8, 108, -26], aL: [-10, 110, -26] })],
-    [7, K({ y: 54, p: 6, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [0, 102, -26], aL: [-2, 104, -26] })],
+    [7, K({ y: 55, p: 8, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [0, 102, -26], aL: [-2, 104, -26] })],
   ], false);
   // chest-high catch: the open W set behind the ball, the gloves meet it, give with it, clutch it to the chest
   const gkMidCatch = sdFramesFromKeys(6, [
@@ -5572,34 +5653,6 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     headTilt: () => 6,
     bob: [3.0, -1.2, -0.4, 0.6, 2.0],
     torsoGain: 0.4,
-  });
-  const decelPlantCut = gaitFrames(DECEL_KEYS, 8, {
-    yaw: 30,
-    headYaw: 56,
-    pitch: -6,
-    armGain: 0.62,
-    armOffset: 30,
-    elbow: 40,
-    armAb: 34,
-    faceMood: 'determined',
-    headTilt: () => 8,
-    legAb: 8,
-    bob: [-1.2, -0.6, 0.2, 0.0],
-    torsoGain: 0.18,
-  });
-  const backpedalTrack = gaitFrames(BACKPEDAL_KEYS, 8, {
-    yaw: 34,
-    headYaw: 50,
-    pitch: -3,
-    armGain: 0.8,
-    armOffset: 14,
-    elbow: 70,
-    armAb: 30,
-    faceMood: 'determined',
-    headTilt: () => 6,
-    legAb: 8,
-    bob: [0.9, -0.6, 0.2, 0.7],
-    torsoGain: 0.22,
   });
 
   // --- turns / skills / specials ---------------------------------------------
@@ -5940,7 +5993,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [0, K({ y: 62, hy: 70, p: 6, bob: -0.4, R: [22, 44, 22], L: [24, 46, 22], aR: [40, 56, 56], aL: [42, 54, 56] })],
     [1, K({ y: 62, hy: 70, p: 6, bob: 1.0, ht: 4, R: [18, 38, 18], L: [20, 40, 18], aR: [48, 50, 62], aL: [50, 48, 62] })],
     [2, K({ y: 64, hy: 70, p: 6, bob: 1.4, ht: 4, R: [14, 30, 26, 30], L: [16, 32, 26, 30], aR: [52, 46, 66], aL: [54, 44, 66] })],
-    [3, K({ y: 64, hy: 70, ht: 8, p: 10, bob: -1.6, R: [34, 70, 30], L: [36, 72, 30], aR: [46, 52, 66], aL: [48, 50, 66], hl: [0, -1] })],
+    [3, K({ y: 64, hy: 70, ht: 8, p: 9, bob: -1, R: [29, 58, 30], L: [31, 60, 30], aR: [46, 52, 66], aL: [48, 50, 66], hl: [0, -1] })],
     [5, K({ y: 64, hy: 72, ht: 6, p: 8, bob: -1.0, R: [30, 62, 28], L: [32, 64, 28], aR: [44, 54, 62], aL: [46, 52, 62] })],
   ], false);
   // sprint rush off the line: a chase stride, the eyes on the ball and the gloves carried open
@@ -5958,20 +6011,6 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     torsoGain: 0.3,
   });
   // backpedal back to his line: square to the ball, short quick steps, the gloves up at the chest
-  const gkBackpedalTrack = gaitFrames(BACKPEDAL_KEYS, 8, {
-    yaw: 56,
-    headYaw: 66,
-    pitch: 5,
-    armGain: 0.3,
-    armOffset: 46,
-    elbow: 56,
-    armAb: 58,
-    faceMood: 'determined',
-    headTilt: () => 5,
-    legAb: 12,
-    bob: [0.6, -0.6, 0.2, 0.5],
-    torsoGain: 0.12,
-  });
   // walking with it cradled: a walk under the ball held in both arms, the head sweeping the pitch
   const gkHoldWalkCradle = gaitFrames(WALK_SCAN_KEYS, 8, {
     yaw: 40,
@@ -6368,7 +6407,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     sprint,
     dribble_run: dribbleRun,
     shield_scan: shieldScan,
-    jockey_defend: jockey,
+    jockey_defend: solved('jockey_defend'),
     call_for_ball: callForBall,
     pass_kick: passKick,
     power_kick: powerKick,
@@ -6403,7 +6442,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     dribble_sprint: dribbleSprint,
     chase_sprint: chaseSprint,
     // v12.45 keeper
-    gk_sidestep_shuffle: gkSidestepShuffle,
+    gk_sidestep_shuffle: solved('gk_sidestep_shuffle'),
     gk_low_scoop_collect: gkLowScoopCollect,
     gk_mid_catch: gkMidCatch,
     gk_high_claim: gkHighClaim,
@@ -6424,8 +6463,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     tempo_stride: tempoStride,
     dribble_slow_stalk: dribbleSlowStalk,
     stop_and_go_burst: stopAndGoBurst,
-    decel_plant_cut: decelPlantCut,
-    backpedal_track: backpedalTrack,
+    decel_plant_cut: solved('decel_plant_cut'),
+    backpedal_track: solved('backpedal_track'),
     // v12.45 turns / skills / specials
     turn_hook_inside_out: turnHookInsideOut,
     turn_sole_drag_spin: turnSoleDragSpin,
@@ -6470,7 +6509,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     give_and_go_spin: giveAndGoSpin,
     gk_split_step_set: gkSplitStepSet,
     gk_sprint_rush: gkSprintRush,
-    gk_backpedal_track: gkBackpedalTrack,
+    gk_backpedal_track: solved('gk_backpedal_track'),
     gk_hold_walk_cradle: gkHoldWalkCradle,
     gk_tip_over_bar: gkTipOverBar,
     gk_foot_sole_bait: gkFootSoleBait,
@@ -6515,12 +6554,17 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     ...buildV1285MotionPoses({ K, frames: sdFramesFromKeys, wrapYaw }),
     // v12.85+ the small gestures
     ...buildV1285EmotePoses({ K, frames: sdFramesFromKeys, wrapYaw }),
+    // v13.0 the second library: 91 play bodies, 24 gestures
+    ...buildV13MotionPoses({ K, frames: sdFramesFromKeys, wrapYaw }),
+    ...buildV13EmotePoses({ K, frames: sdFramesFromKeys, wrapYaw }),
+    // v13.0 the gaits solved from the ground up
+    ...(Object.fromEntries(V13_GAITS.map((a) => [a, solved(a)])) as Record<V13GaitAction, SdPose[]>),
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];
   for (const action of Object.keys(SD_KEY_INBETWEENS) as PitchSpriteAction[]) {
     const ins = SD_KEY_INBETWEENS[action];
-    if (ins) base[action] = insertKeyInbetweens(base[action], ins, loops.includes(action));
+    if (ins && !isV13SolvedGait(action)) base[action] = insertKeyInbetweens(base[action], ins, loops.includes(action) || isSdDoubledGait(action));
   }
   // v12.74 every action family pushed to a bolder, clearer silhouette
   for (const action of Object.keys(SD_ACTION_AMPLIFY) as PitchSpriteAction[]) {
@@ -6540,7 +6584,70 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   for (const action of Object.keys(base) as PitchSpriteAction[]) {
     base[action] = applySdOverlappingAction(base[action], SD_LOOP_ACTIONS.has(action));
   }
+  // v13.0 every running strip puts its boots on the ground (the views lock theirs from the same raw strip)
+  for (const action of SD_GROUND_LOCKED_GAITS) {
+    SD_GAIT_RAW.set(action, base[action]);
+    base[action] = lockGaitLegs({
+      poses: base[action],
+      stridePx: PITCH_STRIDE_LENGTHS[action] * SD_GAIT_WORLD_PX,
+      rig: SD_TIER_METRICS.M,
+      view: 0,
+      bodyYaw: (k) => base[action][k].yaw,
+      legs: solvedLegsOf(action),
+    });
+  }
   return base;
+}
+
+/** World px of the pitch length the strides are measured on. */
+const SD_GAIT_WORLD_PX = 1500;
+/** v13.0 the authored forward gaits whose planted boots are locked to the ground (the rest are solved outright). */
+export const SD_GROUND_LOCKED_GAITS = [
+  'sprint',
+  'jog',
+  'dribble_run',
+  'knock_on_sprint',
+  'dribble_sprint',
+  'chase_sprint',
+  'jostle_sprint',
+  'walk_scan',
+  'tempo_stride',
+  'dribble_slow_stalk',
+  'decel_plant_cut',
+  'stop_and_go_burst',
+  'gk_sprint_rush',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
+] as const satisfies readonly (keyof typeof PITCH_STRIDE_LENGTHS)[];
+const solvedLegsOf = (action: PitchSpriteAction): SolvedLegSpec | undefined =>
+  (V13_SOLVED_LEGS as Readonly<Partial<Record<PitchSpriteAction, SolvedLegSpec>>>)[action];
+const SD_GAIT_RAW = new Map<PitchSpriteAction, readonly SdPose[]>();
+const SD_GAIT_VIEW_LEGS = new Map<string, readonly SdPose[]>();
+
+/**
+ * v13.0 a gait frame turned into a view, its legs solved for that view's own ground (null: not a gait).
+ * `yawOffset` is the turn the view gives the strip.
+ */
+export function resolveSdGaitViewPose(action: PitchSpriteAction, localFrame: number, view: number, yawOffset: number): SdPose | null {
+  const key = `${action}:${view}`;
+  let strip = SD_GAIT_VIEW_LEGS.get(key);
+  if (!strip) {
+    const raw = SD_GAIT_RAW.get(action);
+    if (raw) {
+      strip = lockGaitLegs({
+        poses: raw,
+        stridePx: PITCH_STRIDE_LENGTHS[action as (typeof SD_GROUND_LOCKED_GAITS)[number]] * SD_GAIT_WORLD_PX,
+        rig: SD_TIER_METRICS.M,
+        view,
+        bodyYaw: (k) => raw[k].yaw + yawOffset,
+        legs: solvedLegsOf(action),
+      });
+    } else if (isV13SolvedGait(action)) {
+      strip = buildV13GaitViewStrip(action, SD_TIER_METRICS.M, view, yawOffset);
+    } else return null;
+    SD_GAIT_VIEW_LEGS.set(key, strip);
+  }
+  return strip[localFrame] ?? null;
 }
 
 export const SD_ACTION_POSES: Readonly<Record<PitchSpriteAction, readonly SdPose[]>> =

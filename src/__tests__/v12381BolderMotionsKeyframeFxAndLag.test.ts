@@ -156,8 +156,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(Math.max(...hips('volley_kick'))).toBeGreaterThanOrEqual(110);
     expect(Math.min(...SD_ACTION_POSES.volley_kick.map((p) => p.pitch))).toBeLessThanOrEqual(-36);
     expect(Math.max(...knees('celebrate'))).toBeGreaterThanOrEqual(110);
-    // the jockey shuffle hops on each cross-over
-    expect(Math.max(...SD_ACTION_POSES.jockey_defend.map((p) => p.bob ?? 0))).toBeGreaterThanOrEqual(1.5);
+    // v13.0 the jockey no longer hops: he stays low and one boot is always on the turf (foot-locked strip)
+    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frames.every((f) => !f.airborne && f.bobLift === 0)).toBe(true);
   });
 
   it('3. jumps rise at least 1.5x higher than v12.37 (baked lift + render-only screen lift)', () => {
@@ -184,8 +184,10 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // v12.59: + the little hop over a sliding leg
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
+      'def_high_jump_cross_cut', // v13.0
       'diving_tap_in',
       'foul_trip_fall',
+      'gk_claim_two_hand_land', // v13.0
       'gk_dive',
       'gk_dive_catch',
       'gk_high_claim',
@@ -198,8 +200,11 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       'near_post_flick_header',
       'shot_bicycle_kick',
       'shot_diving_header',
+      'shot_header_power_neck', // v13.0
+      'shot_overhead_fall_back', // v13.0
       'shot_scissors_volley',
       'trap_header_cushion',
+      'trap_jump_instep_pluck', // v13.0
       'volley_kick',
       'wall_jump_block',
     ]);
@@ -211,7 +216,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
         action === 'diving_tap_in' ||
           action === 'trap_header_cushion' ||
           action === 'foul_trip_fall' ||
-          action === 'gk_split_step_set'
+          action === 'gk_split_step_set' ||
+          action === 'trap_jump_instep_pluck'
           ? 2
           : 4,
       );

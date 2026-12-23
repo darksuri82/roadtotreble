@@ -16,12 +16,10 @@ import {
   PITCH_ACTION_STRIKE_FRAME,
   PITCH_FAST_MIN_INBETWEEN_FRAMES,
   PITCH_KICK_SMEAR_RADIUS_MULT,
-  PITCH_POWER_SHOT_HITSTOP_SEC,
   PITCH_SKILL_BODY_TOUCH_FRAMES,
   PITCH_SKILL_SPIN_FACING_HOLD,
   PITCH_SKILL_SPIN_FACING_HOLD_FAST,
   PITCH_SPRITE_ACTION_SPECS,
-  PITCH_STRIKE_HITSTOP_SEC,
   PITCH_STRIKE_HOLD_FRAMES,
   PITCH_STRIKE_HOLD_FRAMES_FAST,
   PitchFxPool,
@@ -47,6 +45,7 @@ import type { SdPose } from '../engine/pitchSdSpriteRig';
 import { PITCH_STRIDE_LENGTHS } from '../engine/pitchSimTypes';
 import type { PitchSpriteAction } from '../engine/pitchSimTypes';
 import { makePlayerAppearance } from '../types/appearance';
+import { resolveImpactHitstopSec } from '../engine/pitchImpactFx';
 
 /** The open-field runs whose legs swing wider in v12.75 and the planted-foot share each kept (v12.74). */
 const OPEN_GAITS = {
@@ -120,13 +119,11 @@ describe('v12.75 wider strides, re-measured (render only)', () => {
     expect(PITCH_STRIDE_LENGTHS.sprint).toBeGreaterThan(PITCH_STRIDE_LENGTHS.dribble_sprint);
   });
 
-  it('2. the wider swing is one table: open runs above the base scale, the dribbles keep the narrow one', () => {
+  it('2. the wider swing is one table: open runs above the base scale (v13.0: the legs are then solved from the planted boot)', () => {
     for (const [action, scale] of Object.entries(SD_GAIT_OPEN_HIP_SCALE) as [PitchSpriteAction, number][]) {
       expect(scale, action).toBeGreaterThan(SD_GAIT_HIP_SCALE);
-      expect(SD_ACTION_POSES[action].every((p) => p.hipSwing === scale), action).toBe(true);
     }
     expect(SD_GAIT_OPEN_HIP_SCALE.jog).toBe(1.16);
-    expect(SD_ACTION_POSES.dribble_run.every((p) => (p.hipSwing ?? 1) < 1)).toBe(true);
   });
 });
 
@@ -278,8 +275,10 @@ describe('v12.75 FX (render only)', () => {
     // the skill mover's cues read the same move progress his body is drawn on
     // v12.85 (the drawn body may be a motion-library dressing of the engine pose)
     expect(pitchMatchSrc).toContain('resolveAgentSpriteFrame(motionView ?? ag, curSpeed, fxSkillMove)');
-    expect(pitchMatchSrc).toMatch(/renderHitstopTimer = Math\.max\(renderHitstopTimer, PITCH_POWER_SHOT_HITSTOP_SEC\)/);
-    expect(PITCH_POWER_SHOT_HITSTOP_SEC).toBeLessThan(PITCH_STRIKE_HITSTOP_SEC);
+    // v13.0 every hold goes through one rule: 2-4 frames by the hit, none at 4x or for reduced motion
+    expect(pitchMatchSrc).toMatch(/const hold = resolveImpactHitstopSec\(kind, curSpeed, isCalm\(\), paceMs\)/);
+    expect(resolveImpactHitstopSec('strike', 1, false, 30)).toBeGreaterThan(0);
+    expect(resolveImpactHitstopSec('strike', 4, false, 30)).toBe(0);
   });
 
   it('12. the kick smear is a bold tapered crescent: wider and taller, thicker in the middle', () => {

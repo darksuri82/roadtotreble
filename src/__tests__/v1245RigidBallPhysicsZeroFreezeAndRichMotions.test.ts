@@ -257,7 +257,8 @@ function nullCanvasFactory() {
 
 /** The 35 actions of the v12.45 motion library with their frame counts. */
 const V1245_NEW_ACTIONS: Readonly<Record<string, number>> = {
-  gk_sidestep_shuffle: 8,
+  // v13.0: the seven gaits run at 16 frames (the burst 20)
+  gk_sidestep_shuffle: 16,
   gk_low_scoop_collect: 8,
   gk_mid_catch: 6,
   gk_high_claim: 8,
@@ -272,12 +273,12 @@ const V1245_NEW_ACTIONS: Readonly<Record<string, number>> = {
   trap_thigh: 8,
   trap_aerial_dead_kill: 8,
   trap_header_cushion: 8,
-  walk_scan: 8,
-  tempo_stride: 8,
-  dribble_slow_stalk: 8,
-  stop_and_go_burst: 10,
-  decel_plant_cut: 8,
-  backpedal_track: 8,
+  walk_scan: 16,
+  tempo_stride: 16,
+  dribble_slow_stalk: 16,
+  stop_and_go_burst: 20,
+  decel_plant_cut: 16,
+  backpedal_track: 16,
   turn_hook_inside_out: 8,
   turn_sole_drag_spin: 8,
   turn_infront_lift: 8,
@@ -698,14 +699,14 @@ describe('v12.45.0 zero-freeze loose balls', () => {
 
 describe('v12.45.0 64x64 motion library', () => {
   it('10. 35 new actions are registered: 1-connected frames, no repeated neighbour, wider than v12.37 idle', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62
     expect(Object.keys(V1245_NEW_ACTIONS)).toHaveLength(35);
     // v12.47: the 12 new actions join the on-demand set too (every v12.45 body stays on demand)
     for (const action of Object.keys(V1245_NEW_ACTIONS)) expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toContain(action);
-    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(171); // v12.85 +52 motion-library bodies, +18 small gestures; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(298); // v13.0 +115 motions, +12 gaits; v12.85 +52 motion-library bodies, +18 small gestures; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame));
     const idleW = idle.maxX - idle.minX + 1;
     for (const [action, frames] of Object.entries(V1245_NEW_ACTIONS) as [PitchSpriteAction, number][]) {
@@ -733,8 +734,8 @@ describe('v12.45.0 64x64 motion library', () => {
     // pace gaits are distance-synced (1:1 with the stride table), the one-shots are not
     for (const gait of PITCH_V1245_PACE_GAITS) expect(isDistanceSyncedLocomotion(gait), gait).toBe(true);
     expect(isDistanceSyncedLocomotion('gk_punch_clear')).toBe(false);
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42);
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(60);
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(60);
   });
 
   it('11. memory budget: the new bodies bake on demand only; the kick-off prewarm stays under 40 ms', () => {

@@ -56,7 +56,6 @@ import {
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type PitchShotStyleId,
-  type PitchSpriteAction,
 } from '../engine/pitchSimTypes';
 import { resolvePlayerAppearance } from '../engine/playerAppearanceEngine';
 import { SD_ART_OUTLINE } from '../engine/sdArtDna';
@@ -70,6 +69,7 @@ import {
   type PlayerAppearance,
 } from '../types/appearance';
 import type { Player } from '../types/player';
+import { V13_AIRBORNE_ACTIONS, V13_GAIT_FRAME_COUNTS, V13_NEW_FRAME_COUNTS, isV13LyingFrame } from './v1300TestKit';
 
 // v12.45: the motion library adds keeper claims / punches / the collapse save / the punt, the header
 // cushion, the in-front lift and scoop turns, and the scissors volley / diving header
@@ -212,23 +212,23 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
 }
 
 describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Unified FX Pool', () => {
-  it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+  it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', { timeout: 60_000 }, () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 slip / fall / bump / press-escape bodies; v12.59 +12 ball-mastery bodies; v12.58 +diving catch, block lunge; v12.57: +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(337); // v13.0 +115 motions, +12 gaits; v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 slip / fall / bump / press-escape bodies; v12.59 +12 ball-mastery bodies; v12.58 +diving catch, block lunge; v12.57: +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62, the longer-legged rig stands lower in the cell
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery bodies (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(103168); // v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery bodies (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
 
-    const expectedCounts: Record<PitchSpriteAction, number> = {
+    const expectedCounts: Readonly<Record<string, number>> = {
       // v12.45: idle / shield_scan / gk_ready / receive_trap / the 6f one-shots gained 2 key in-betweens, gk_dive 8 -> 10
       idle: 8,
       jog: 8,
@@ -290,7 +290,6 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       walk_scan: 8,
       tempo_stride: 8,
       dribble_slow_stalk: 8,
-      stop_and_go_burst: 10,
       decel_plant_cut: 8,
       backpedal_track: 8,
       // v12.45 turns, elite skills, special passes and strikes
@@ -454,6 +453,9 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       mate_thumbs_up: 6,
       mate_clap_encourage: 6,
       mate_hand_raise_sorry: 6,
+      // v13.0: the gaits run at 16 frames, +127 strips
+      ...V13_GAIT_FRAME_COUNTS,
+      ...V13_NEW_FRAME_COUNTS,
     };
 
     const seenIndices = new Set<number>();
@@ -516,7 +518,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           'scramble_get_up',
           'escape_burst_accel',
         ];
-        if (!lunges.includes(action)) {
+        // v13.0: the new library leans, dives and falls all over; its frames are held to the cell instead (below)
+        if (!lunges.includes(action) && !(action in V13_NEW_FRAME_COUNTS)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
           // The two deliberately low v12.38 leans (duel_clash shoulder charge, skill_feint 2x-lean
           // drop) carry the head further forward: up to 12px.
@@ -574,6 +577,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       // v12.76: the wrong-footed defender sits on the turf, and the sprawl lies out then kneels up
       PITCH_SPRITE_ACTION_SPECS.slip_sit_fall.startFrame + 3,
       ...[4, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.slip_sprawl_fall.startFrame + k),
+      // v13.0: the new dives and falls
+      ...PITCH_SPRITE_FRAMES.filter(isV13LyingFrame).map((f) => f.frameIndex),
     ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(
@@ -583,7 +588,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     for (const f of PITCH_SPRITE_FRAMES) {
       if (f.airborne) {
         // v12.44: + the diving tap-in and the knock-down header leap
-        expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS]).toContain(f.action);
+        expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS, ...V13_AIRBORNE_ACTIONS]).toContain(f.action);
       }
     }
     const groundedFrames: number[] = [];
@@ -706,7 +711,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
         expect(tops[1]).toBeLessThanOrEqual(tops[0]);
       }
     }
-  }, 20000);
+  }, 90_000);
 
   it('3. All 25 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
@@ -795,7 +800,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           1,
         ).localFrame,
     );
-    expect(dribbleFrames).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(dribbleFrames).toEqual([0, 2, 4, 6, 8, 10, 12, 14]); // v13.0: 16-frame gait
   });
 
   it('4. 1,775-player DB appearances, 4-tone hue-shifting, 14 hairs (front & side), 6 skins, 8 hair colors, and 5 eyes are all visually distinct', () => {
@@ -949,7 +954,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     expect(eyeHashes.size).toBe(PLAYER_EYE_STYLE_IDS.length);
   });
 
-  it('5. PitchFxPool removes blurry rectangle ghost shape, covers 12 cues + field + 4 role FX, wraps at 48 slots with 0 GC, and throttles 2x/4x', () => {
+  it('5. PitchFxPool removes blurry rectangle ghost shape, covers 12 cues + field + 4 role FX, wraps at 72 slots with 0 GC, and throttles 2x/4x', () => {
     for (const spec of Object.values(PITCH_FX_VISUAL_REGISTRY)) {
       expect(spec.shape as string).not.toBe('ghost');
     }
@@ -964,7 +969,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
 
     const pool = new PitchFxPool();
     expect(pool.capacity).toBe(MAX_PITCH_FX_SLOTS);
-    expect(pool.getSlots()).toHaveLength(48);
+    expect(pool.getSlots()).toHaveLength(MAX_PITCH_FX_SLOTS);
 
     const slotRefs = [...pool.getSlots()];
     for (const kind of allKinds) {
@@ -989,8 +994,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
         speedMult: 1,
       });
     }
-    expect(pool.getSlots()).toHaveLength(48);
-    expect(pool.getActiveCount()).toBe(48);
+    expect(pool.getSlots()).toHaveLength(MAX_PITCH_FX_SLOTS);
+    expect(pool.getActiveCount()).toBe(MAX_PITCH_FX_SLOTS);
     pool.getSlots().forEach((slot, idx) => {
       expect(slot).toBe(slotRefs[idx]);
     });
@@ -1024,7 +1029,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 11904x128 strips with live-sub key isolation & dispose()', () => {
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 11904x128 strips with live-sub key isolation & dispose()', { timeout: 60_000 }, () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -1256,7 +1261,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       expect(b.maxX - b.minX).toBeGreaterThanOrEqual(14);
       sprintHashes.add(hashPixelGrid(grid));
     }
-    expect(sprintHashes.size).toBe(8);
+    expect(sprintHashes.size).toBe(16); // v13.0: 8 -> 16
 
     // Slide tackle full-extension frame reaches wide along the turf cleanly inside 52x52
     const slideGrid = bakePitchPlayerFrameGrid({

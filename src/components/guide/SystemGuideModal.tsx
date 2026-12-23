@@ -1283,6 +1283,7 @@ export function SystemGuideContent({
                   <GuideRule name="코너킥">
                     수비수에게 맞고 골라인을 넘은 공에만 줍니다. 공격수들은 니어포스트·파포스트·페널티 스폿으로 나눠 뛰어듭니다.
                   </GuideRule>
+                  <GuideRule name="프리킥">상대 선수는 공에서 9.15m 물러납니다. 빠르게 이어 차는 프리킥은 기다리지 않습니다.</GuideRule>
                   <GuideRule name="골키퍼">
                     잡은 공을 6초까지 들고 있습니다. 전술, 스코어, 자기 킥 실력에 따라 짧게 굴려 주거나 길게 찹니다.
                   </GuideRule>
@@ -1310,6 +1311,12 @@ export function SystemGuideContent({
                   <GuideRule name="오버래핑">
                     앞이 막힌 윙어는 공을 지키며 풀백을 기다립니다. 한번 올라간 풀백은 끝까지 달립니다.
                   </GuideRule>
+                  <GuideRule name="지친 선수">
+                    체력이 떨어지면 걸음이 무거워지고 플레이가 멈출 때 무릎을 짚습니다. 세게 걷어차인 선수는 잠시 절뚝입니다.
+                  </GuideRule>
+                  <GuideRule name="표정과 세리머니">
+                    점수와 시간에 따라 다릅니다. 76분 뒤의 동점골이나 결승골은 무릎으로 미끄러지는 세리머니가 많습니다.
+                  </GuideRule>
                   <GuideRule name="수비">
                     제쳐진 수비수는 두 명까지 골문 쪽으로 쫓아옵니다. 한 발 늦은 태클은 반칙이 되기 쉽습니다.
                   </GuideRule>
@@ -1332,7 +1339,11 @@ export function SystemGuideContent({
                     발밑의 밝은 고리와 머리 위 하늘색 ▼가 우리 선수입니다. 이름이 늘 보이는 선수는 역할이나 중심축을 맡았습니다.
                   </GuideRule>
                   <GuideRule name="공의 궤적">
-                    금빛은 수비 여럿을 가르는 패스, 은빛은 원터치 패스, 휘는 띠는 감아 찬 슈팅입니다.
+                    금빛은 수비 여럿을 가르는 패스, 은빛은 원터치 패스, 휘는 띠는 감아 찬 슈팅입니다. 하늘색 선은 낮게 깔린 슈팅, 주황 불꽃은 강슛,
+                    보라색 점은 무회전, 노란 선은 논스톱 발리, 그림자가 따로 떨어진 흰 점은 칩샷과 긴 전환 패스입니다.
+                  </GuideRule>
+                  <GuideRule name="부딪힘 효과">
+                    강슛, 선방, 태클에서 화면이 잠깐 멈칫합니다. 배속을 올리면 줄고 4배속에서는 흔들리지 않습니다. 기기에서 동작 줄이기를 켜면 빠집니다.
                   </GuideRule>
                   <GuideRule name="슬로모션">큰 찬스의 슈팅에만 짧게 걸립니다. 4배속에는 없습니다.</GuideRule>
                   <GuideRule name="관중">

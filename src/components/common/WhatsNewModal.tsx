@@ -14,7 +14,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.87.0 ~ v12.91.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.88.0 ~ v13.0.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -49,18 +49,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12910' | 'v12900' | 'v12890' | 'v12880' | 'v12870';
+type WhatsNewTabId = 'v1300' | 'v12910' | 'v12900' | 'v12890' | 'v12880';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
   { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
   { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
   { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
   { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
-  { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -150,7 +150,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12910');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1300');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -266,10 +266,115 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1300' && (
+            <UpdateSheet
+              version="v13.0.0"
+              isLatest
+              headline="2D 경기의 움직임이 새로워졌습니다"
+              dek="발이 잔디를 딛는 만큼만 몸이 나아갑니다. 새 동작 115종과 또렷한 도트, 새 화면 효과와 경기 소리가 들어왔습니다."
+              sections={[
+                {
+                  title: '미끄러지지 않는 발',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {[
+                          ['전체', '58.0%', '18.2%'],
+                          ['전력 질주', '49.3%', '10.7%'],
+                          ['골키퍼 옆걸음', '102.0%', '10.6%'],
+                        ].map(([label, before, after]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 font-mono text-[11px] tabular-nums whitespace-nowrap">
+                              <span className="text-slate-500">{before}</span>
+                              <span className="px-0.5 text-slate-600">→</span>
+                              <span className="font-extrabold text-emerald-300">{after}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 디딘 발이 잔디 위에서 밀리던 비율입니다. 가속, 방향 전환, 옆걸음, 지친 걸음까지 <strong className="text-emerald-300">걸음 12가지</strong>가 새로 생겼습니다.
+                      </p>
+                      <p>
+                        • 헤더와 다이빙에서는 몸만 떠오르고 그림자는 잔디에 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '새 동작 115종',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-4 gap-1.5 text-center max-sm:grid-cols-3">
+                        {[
+                          ['퍼스트 터치', 15],
+                          ['드리블', 19],
+                          ['패스·세트피스', 17],
+                          ['슈팅·공중볼', 19],
+                          ['수비', 15],
+                          ['골키퍼', 13],
+                          ['감정·이야기', 17],
+                        ].map(([label, count]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-1.5">
+                            <div className="font-mono text-[12px] font-extrabold text-white tabular-nums">+{count}</div>
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 압박 거리, 공 높이, 시간과 점수에 맞는 동작이 나옵니다. 종료 직전 결승골에는 무릎으로 미끄러지고, 골대를 맞히면 머리를 감쌉니다.
+                      </p>
+                      <p>
+                        • 페널티킥 동작은 멀티 리그 경기에서만 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '도트와 화면 효과',
+                  body: (
+                    <>
+                      <p>
+                        • 선수 그림을 화면 픽셀에 꼭 맞춰 흐려지지 않습니다. PC에서 약 10%, 휴대폰에서 약 18% 커졌습니다.
+                      </p>
+                      <p>
+                        • 슈팅 종류마다 궤적이 다르고, 공이 닿은 자리부터 골망이 출렁입니다. 득점자 카드는 위쪽에 떠서 세리머니를 가리지 않습니다.
+                      </p>
+                      <p>
+                        • 배속을 올리면 효과가 줄고, 기기에서 동작 줄이기를 켜면 흔들림이 빠집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 소리',
+                  body: (
+                    <p>
+                      • 패스, 강슛, 헤더, 골대, 장갑, 슬라이딩 소리를 다시 만들었습니다. 난 자리에 따라 왼쪽과 오른쪽에서 들립니다.
+                    </p>
+                  ),
+                },
+                {
+                  title: '바로잡은 장면',
+                  body: (
+                    <>
+                      <p>
+                        • 공과 선수가 순간 이동하던 장면, 골대를 등지고 강슛을 때리던 장면을 거의 없앴습니다.
+                      </p>
+                      <p>
+                        • 프리킥에서 상대가 <strong className="text-emerald-300">9.15m</strong> 물러납니다. 경기당 골과 슈팅 수는 예전과 같은 수준입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12910' && (
             <UpdateSheet
               version="v12.91.0"
-              isLatest
               headline="감독 핸드폰이 생겼습니다"
               dek="큰 경기에는 감독 장면이, 평소에는 문자가 옵니다. 게임 안의 문장도 전부 다시 썼습니다."
               sections={[
@@ -557,61 +662,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 멀티플레이에서 상대 감독의 팀 능력치가 미리 보이지 않고, 챔피언스리그 토너먼트 결과가 중계 전에 먼저 나오지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12870' && (
-            <UpdateSheet
-              version="v12.87.0"
-              headline="연장전도 경기장에서 정해집니다"
-              dek="연장 전 · 후반의 골 · 선방 · 카드도 2D 경기장에서 일어난 대로 결과가 됩니다. 120분 점수가 같을 때만 승부차기로 갑니다."
-              sections={[
-                {
-                  title: '연장 전 · 후반',
-                  body: (
-                    <>
-                      <p>
-                        • 91 ~ 105분, 106 ~ 120분도 <strong className="text-emerald-300">경기장에서 일어난 대로</strong> 정해집니다. 연장 전반은 90분의 점수 · 슈팅 · xG에서, 연장 후반은 105분 기록에서 이어 갑니다.
-                      </p>
-                      <p>
-                        • 경기장의 120분 점수(두 경기 합산 포함)가 같을 때만 승부차기로 갑니다. 차는 순서와 결과는 지금처럼 키커 · 골키퍼 능력으로 정해지고, 퇴장당한 선수는 차지 않습니다.
-                      </p>
-                      <p>
-                        • 연장 중에 바로 종료하면 본 구간은 경기장 결과, 남은 시간은 기존 계산입니다. 문자 중계로 보다가 연장 중에 2D로 들어와도 들어온 뒤부터 경기장에서 정해집니다.
-                      </p>
-                      <p>
-                        • 승부차기를 한 명씩 공개하는 동안 경기 기록에 승부차기 점수가 먼저 나오던 문제를 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '모드별',
-                  body: (
-                    <>
-                      <p>
-                        • 싱글 시즌의 리그 · 컵 · 챔피언스리그, 스토리 모드, 드림 매치가 모두 같습니다.
-                      </p>
-                      <p>
-                        • 멀티플레이는 두 화면이 같은 경기를 보도록 <strong className="text-sky-300">방장 기록</strong>을 함께 보는 방식을 그대로 둡니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '짧은 구간의 공격',
-                  body: (
-                    <>
-                      <p>
-                        • 연장처럼 짧은 구간이나 늦게 2D로 들어온 구간에서 약팀도 평균 팀만큼 공격하던 문제를 고쳤습니다. 최소 공격량이 구간 길이에 비례합니다.
-                      </p>
-                      <p>
-                        • 120분까지 비겨 승부차기로 가는 빈도는 예전과 같습니다.
                       </p>
                     </>
                   ),

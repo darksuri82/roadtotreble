@@ -97,8 +97,8 @@ export const CORNER_ARC_SPOT_Y_MAX = 0.992;
 export const CORNER_KICKER_START_DEPTH = 1.016;
 export const CORNER_KICKER_START_Y_MIN = -0.016;
 export const CORNER_KICKER_START_Y_MAX = 1.016;
-/** v12.38 the last part of the corner's ready beat is the kicker's run-up to the ball. */
-export const CORNER_RUN_UP_SEC = 0.3;
+/** v12.38 the last part of the corner's ready beat is the kicker's run-up to the ball (v13.0 0.3 -> 0.55: he gets there). */
+export const CORNER_RUN_UP_SEC = 0.55;
 /**
  * v12.38 a ball played in from outside the lines (throw-in from the apron, corner from the arc) is
  * not "out" while it is still this close to where it was struck, on its way to a spot on the pitch.
@@ -761,8 +761,8 @@ export const LONG_THROW_FAR_POST = { depth: 0.925, y: 0.565 } as const;
 /** Overhead throw arc peak height band. */
 export const THROW_IN_ARC_MIN_Z = 0.22;
 export const THROW_IN_ARC_MAX_Z = 0.32;
-/** Ball height while the taker holds it behind his head (throw_in frame 1). */
-const THROW_IN_HOLD_Z = 0.2;
+/** Ball height while the taker holds it behind his head (throw_in frame 1): v13.0 over it (~1.8 m), not at his chin. */
+const THROW_IN_HOLD_Z = 0.28;
 /** v12.36 throw_in strip: 6 frames over 0.56s (0 chest, 1 behind head, 2 coil, 3 release, 4 follow, 5 recover). */
 export const THROW_IN_STRIP_SEC = 0.56;
 export const THROW_IN_STRIP_FRAMES = 6;
@@ -771,8 +771,10 @@ export const THROW_IN_RELEASE_FRAME = 3;
 /** v12.33 open-play free kick: whistle for a rough tackle at most once per this many sim seconds. */
 // v12.56 24 -> 16: a half has room for the fouls it really has (the cards come from them)
 export const FREE_KICK_COOLDOWN_SEC = 16;
-/** Wall 9.15m from the ball. */
-export const FREE_KICK_WALL_DISTANCE = 0.09;
+/** The wall stands this far from the ball (m): ten yards and a step the referee allows for. */
+export const FREE_KICK_WALL_M = 9.45;
+/** ... shoulder to shoulder at this spacing (m). */
+const FREE_KICK_WALL_GAP_M = 1.5;
 /** From this attacking depth on the free kick is delivered into the box (otherwise a build-up pass). */
 export const FREE_KICK_BOX_DELIVERY_DEPTH = 0.62;
 /**
@@ -885,11 +887,20 @@ const CORNER_SHORT_SPOT = { depth: 0.955, y: 0.15 } as const;
 export const OPEN_PLAY_FOUL_BASE_CHANCE = 0.16;
 /** Taker must be this close to his stand point before the restart can be taken. */
 const RESTART_STAND_RADIUS = 0.02;
-/** v12.35: the thrower picks the dead ball up from the line at this speed (no jump into the hands). */
-export const THROW_IN_PICKUP_SPEED = 1.2;
+/**
+ * v12.35: the thrower picks the dead ball up from the line at this speed (no jump into the hands).
+ * v13.0 in pitch units / s: about 10-15 m/s of hands gathering it (it was 80-126 m/s, one tick).
+ */
+export const THROW_IN_PICKUP_SPEED = 0.14;
 const THROW_IN_PICKUP_LIFT_SPEED = 1.6;
-/** The dead ball is brought back to the restart spot at this speed (never teleported). */
-const BALL_FETCH_SPEED = 0.55;
+/**
+ * v13.0 the dead ball is thrown / rolled back to the spot at a ball's pace (m/s): quick enough to be there
+ * before the taker is set, never the ~55 m/s streak it was.
+ */
+const BALL_FETCH_MIN_MS = 7;
+const BALL_FETCH_MAX_MS = 26;
+/** ... and it is on the spot this long before the walk-up ends (s). */
+const BALL_FETCH_SETTLE_SEC = 0.12;
 
 export type BallOutOfPlayZone = 'sideline' | 'goal_line' | 'goal_mouth';
 
@@ -1010,10 +1021,10 @@ export function resolveThrowInLocalFrame(spriteAnimTimer: number): number {
  * `behind` is the distance behind the taker toward the touch line, `z` the ball height.
  */
 export function resolveThrowInHandHold(localFrame: number): { behind: number; z: number } {
-  if (localFrame <= 0) return { behind: 0.003, z: 0.14 };
+  if (localFrame <= 0) return { behind: 0.003, z: 0.18 };
   if (localFrame === 1) return { behind: 0.013, z: THROW_IN_HOLD_Z };
   if (localFrame === 2) return { behind: 0.008, z: THROW_IN_HOLD_Z + 0.02 };
-  return { behind: 0.004, z: 0.25 };
+  return { behind: 0.004, z: 0.31 };
 }
 
 /**
@@ -1104,6 +1115,34 @@ export function settleBallOutOfPlay(state: PitchSimState): void {
   b.passPattern = null;
   b.receptionWindow = 0;
   b.trail = [];
+}
+
+/** v13.0 a man asked to give ten yards settles this far off the spot (m): just outside the 9.15 m. */
+export const FREE_KICK_RETREAT_M = 9.6;
+
+/**
+ * v13.0 Law 13: at a free kick that is not taken quickly every opponent goes ten yards off, not only the
+ * wall. A place inside the circle is slid straight out of it (a place on the spot itself: goal side).
+ */
+export function resolveFreeKickRetreat(
+  r: Pick<PitchRestartState, 'kind' | 'quick' | 'phase' | 'teamIsHome' | 'spotX' | 'spotY'>,
+  isHome: boolean,
+  place: { readonly x: number; readonly y: number },
+): { x: number; y: number } | null {
+  if (r.kind !== 'free_kick' || r.quick || r.phase === 'release' || r.teamIsHome === isHome) return null;
+  let dx = (place.x - r.spotX) * 105;
+  let dy = (place.y - r.spotY) * 68;
+  let d = Math.hypot(dx, dy);
+  if (d >= FREE_KICK_RETREAT_M) return null;
+  if (d < 0.5) {
+    dx = r.teamIsHome ? 1 : -1;
+    dy = 0;
+    d = 1;
+  }
+  return {
+    x: clamp(r.spotX + ((dx / d) * FREE_KICK_RETREAT_M) / 105, 0.015, 0.985),
+    y: clamp(r.spotY + ((dy / d) * FREE_KICK_RETREAT_M) / 68, 0.02, 0.98),
+  };
 }
 
 /** True when this agent is moved by the restart routine (tactical AI leaves him alone). */
@@ -1276,7 +1315,10 @@ function offerSpot(r: PitchRestartState, k: number): { x: number; y: number } {
   };
 }
 
-/** v12.33: wall slot k of n, 9.15m (0.09) from the ball on the line to the defended goal. */
+/**
+ * v12.33: wall slot k of n, ten yards from the ball on the line to the defended goal.
+ * v13.0 measured in metres: across the pitch the wall used to stand only 6-7 m off.
+ */
 export function freeKickWallSpot(
   spotX: number,
   spotY: number,
@@ -1285,15 +1327,15 @@ export function freeKickWallSpot(
   n: number,
 ): { x: number; y: number } {
   const goalX = attackingIsHome ? 1 : 0;
-  const gx = goalX - spotX;
-  const gy = 0.5 - spotY;
+  const gx = (goalX - spotX) * 105;
+  const gy = (0.5 - spotY) * 68;
   const g = Math.max(1e-5, Math.hypot(gx, gy));
   const ux = gx / g;
   const uy = gy / g;
-  const off = (k - (n - 1) * 0.5) * 0.022;
+  const off = (k - (n - 1) * 0.5) * FREE_KICK_WALL_GAP_M;
   return {
-    x: clamp(spotX + ux * FREE_KICK_WALL_DISTANCE - uy * off, 0.03, 0.97),
-    y: clamp(spotY + uy * FREE_KICK_WALL_DISTANCE + ux * off, 0.04, 0.96),
+    x: clamp(spotX + (ux * FREE_KICK_WALL_M - uy * off) / 105, 0.03, 0.97),
+    y: clamp(spotY + (uy * FREE_KICK_WALL_M + ux * off) / 68, 0.04, 0.96),
   };
 }
 
@@ -1555,6 +1597,9 @@ export function resolveCurledCrossCtrl(params: {
 }
 
 /** v12.39 the defending side of a corner: zonal spots, goal-side markers and the outlet. */
+/** v13.0 the room a man takes on his spot in the box (m). */
+const CORNER_ZONE_BODY_M = 1.05;
+
 function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: number): void {
   const opps = teamOf(state, !r.teamIsHome);
   const agents = teamOf(state, r.teamIsHome);
@@ -1568,9 +1613,11 @@ function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: num
   for (const z of r.cornerZonal ?? []) {
     const d = opps[z.idx];
     if (!d) continue;
+    // v13.0 a runner waiting on that very spot: he stands goal side of him, not inside him
+    const taken = agents.some((a) => !a.sentOff && meterDist(a.x - z.x, a.y - z.y) < CORNER_ZONE_BODY_M);
     applyAgentSteering({
       agent: d,
-      targetX: z.x,
+      targetX: taken ? z.x + ((r.teamIsHome ? 1 : -1) * CORNER_ZONE_BODY_M) / 105 : z.x,
       targetY: z.y,
       sprintDemand: 0.85,
       teammates: opps,
@@ -1590,9 +1637,11 @@ function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: num
     const a = agents[m.atkIdx];
     if (!d || !a) continue;
     const mark = resolveCornerMarkerSpot(r, a);
+    // v13.0 ... and beside another of theirs who stands on his mark
+    const taken = agents.some((o) => o !== a && !o.sentOff && meterDist(o.x - mark.x, o.y - mark.y) < CORNER_ZONE_BODY_M);
     applyAgentSteering({
       agent: d,
-      targetX: mark.x,
+      targetX: taken ? mark.x + ((r.teamIsHome ? 1 : -1) * CORNER_ZONE_BODY_M) / 105 : mark.x,
       targetY: mark.y,
       sprintDemand: screened && m.atkIdx === freedIdx ? 0.55 : 0.95,
       teammates: opps,
@@ -2423,19 +2472,23 @@ function fetchDeadBallToward(
   y: number,
   dt: number,
   restartTouch: { isHome: boolean; idx: number },
+  leftSec: number,
 ): boolean {
   const b = state.ball;
   settleBallOutOfPlay(state);
-  const d = Math.hypot(x - b.x, y - b.y);
-  const step = BALL_FETCH_SPEED * dt;
-  if (d <= step || d < 1e-5) {
+  const gapM = meterDist(x - b.x, y - b.y);
+  const ms = clamp(gapM / Math.max(dt, leftSec - BALL_FETCH_SETTLE_SEC), BALL_FETCH_MIN_MS, BALL_FETCH_MAX_MS);
+  if (gapM <= ms * dt || gapM < 0.01) {
     resetBallToSpot(state, x, y, null, null, restartTouch);
     return true;
   }
-  b.x += ((x - b.x) * step) / d;
-  b.y += ((y - b.y) * step) / d;
-  b.prevX = b.x;
-  b.prevY = b.y;
+  const k = (ms * dt) / gapM;
+  const fromX = b.x;
+  const fromY = b.y;
+  b.x += (x - b.x) * k;
+  b.y += (y - b.y) * k;
+  b.prevX = fromX;
+  b.prevY = fromY;
   return false;
 }
 
@@ -2786,6 +2839,19 @@ function stepSetPieceFormationGate(state: PitchSimState, r: PitchRestartState, t
   }
 }
 
+/** v13.0 a free kick played short: the last step onto the ball (s). */
+const SHORT_FREE_KICK_STEP_SEC = 0.35;
+
+/** v13.0 the time a set taker still gets once the restart has run into its cap: his run-up / his throw (s). */
+const CAP_RUN_UP_GRACE_SEC = 0.9;
+
+/** ... and how much of the ready beat is that run-up. */
+function capRunUpSec(r: PitchRestartState): number {
+  if (r.kind === 'corner_kick') return CORNER_RUN_UP_SEC;
+  if (r.kind === 'free_kick') return FREE_KICK_RUN_UP_SEC;
+  return r.kind === 'throw_in' ? THROW_IN_STRIP_SEC : 0;
+}
+
 /** Advances the active restart: walk to the spot -> set -> take it (the taker is at the ball). */
 export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: OpenPlayRestartHooks = {}): void {
   const r = state.restart;
@@ -2914,11 +2980,16 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     if (r.kind === 'goal_kick' && r.phase === 'ready' && !r.goalKickRunUp) {
       // v12.58 a keeper set over his goal kick decides it now and runs onto it (never put on his mark)
       r.timer = Math.max(r.timer, r.readyDuration);
+    } else if (r.phase === 'ready' && (r.elapsed ?? 0) < restartCapSec + CAP_RUN_UP_GRACE_SEC) {
+      // v13.0 the wait is over: he takes his run-up and plays it (he used to be put on the mark behind the
+      // flag, a metre away in one tick, and to strike the ball from there)
+      r.formationPassed = true;
+      r.timer = Math.max(r.timer, r.readyDuration - capRunUpSec(r));
     } else {
       // v12.53 a taker already set over the ball (the ready beat) just plays it now: a long walk at real
       // speed (a slower man coming over from deep) is not a stuck restart
       if (r.phase !== 'ready') state.stats.restartFailsafes += 1;
-      placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
+      if (r.phase !== 'ready') placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
       resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
       r.phase = 'release';
       capForced = true;
@@ -2926,10 +2997,14 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
   }
 
   if (r.phase === 'walk') {
-    const ballAtSpot = fetchDeadBallToward(state, r.spotX, r.spotY, dt, {
-      isHome: r.teamIsHome,
-      idx: r.takerIdx,
-    });
+    const ballAtSpot = fetchDeadBallToward(
+      state,
+      r.spotX,
+      r.spotY,
+      dt,
+      { isHome: r.teamIsHome, idx: r.takerIdx },
+      r.walkDuration - r.timer,
+    );
     const dist = Math.hypot(taker.x - stand.x, taker.y - stand.y);
     const remaining = Math.max(0.12, r.walkDuration - r.timer);
     const need = dist / (Math.max(0.08, taker.profile.baseMaxSpeed) * remaining);
@@ -3069,12 +3144,13 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
         agent: taker,
         targetX: kickPoint.x,
         targetY: kickPoint.y,
-        sprintDemand: 0.7,
+        sprintDemand: 0.8,
         teammates: agents,
         jockeyBallPos: { x: r.spotX, y: r.spotY },
         doctrine,
         dt,
         skipSeparation: true,
+        noArriveSlowdown: true,
         allowOutsideLines: true,
       });
     } else if (r.kind === 'corner_kick') {
@@ -3094,6 +3170,23 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     } else if (r.kind === 'goal_kick') {
       // v12.58 he backs off to his run-up mark facing the ball
       stepGoalKickSetup(state, r, taker, agents, doctrine, dt);
+    } else if (r.kind === 'free_kick') {
+      // v13.0 a free kick played short: he settles behind the ball, then steps onto it (he used to stand
+      // still wherever his walk had ended, up to 2.7 m off it, and to pass it from there)
+      const onIt = r.timer >= r.readyDuration - SHORT_FREE_KICK_STEP_SEC;
+      const back = onIt ? 0.45 : 1;
+      applyAgentSteering({
+        agent: taker,
+        targetX: r.spotX + (stand.x - r.spotX) * back,
+        targetY: r.spotY + (stand.y - r.spotY) * back,
+        sprintDemand: onIt ? 0.6 : 0.35,
+        teammates: agents,
+        jockeyBallPos: { x: r.spotX, y: r.spotY },
+        doctrine,
+        dt,
+        skipSeparation: true,
+      });
+      faceAgentToward(taker, facing, dt);
     } else {
       taker.vx = 0;
       taker.vy = 0;
