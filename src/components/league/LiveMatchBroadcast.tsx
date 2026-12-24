@@ -108,7 +108,7 @@ import type {
 } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
 import { createDefaultPlayerTacticsConfig, MAX_INDIVIDUAL_ROLES, PLAYER_ROLE_DEFINITIONS } from '../../types/tactics';
-import type { PlayerRoleId, PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
+import type { PlayerRoleId, PlayerTacticsConfig, RoleFamiliarityMap, TeamStyleTweaks } from '../../types/tactics';
 import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import { LiveRoleQuickPanel } from '../tactics/LiveRoleQuickPanel';
 import { ClubTag } from '../common/ClubTag';
@@ -222,6 +222,13 @@ export interface LiveMatchBroadcastOverride {
   /** v12.77 my own editable roles (locker tab + in-match role strip); edits go to onEditPlayerTactics */
   myPlayerTactics?: PlayerTacticsConfig | null;
   onEditPlayerTactics?: (edit: PlayerTacticsEdit) => void;
+  /** v14.1 how well my men know their roles (the locker's role tab) */
+  myRoleFamiliarity?: RoleFamiliarityMap | null;
+  /**
+   * v14.1 one manager against a side the game runs (the tournament): the encouragement tab, the moments in
+   * the commentary and the role chips of the locker board work as in the season
+   */
+  soloControls?: boolean;
   /** v12.77 synced PvP mid-half orders: my pending one, and every played one (both managers) */
   liveOrderStatus?: {
     pending: { label: string; atMinute: number | null; note?: string } | null;
@@ -436,6 +443,7 @@ export function LiveMatchBroadcast({
 }: LiveMatchBroadcastProps) {
   const gameCtx = useGame();
   const state = override ? override.state : gameCtx.state;
+  const hasSoloControls = !override || Boolean(override.soloControls);
   const chemistry = override ? override.chemistry : gameCtx.chemistry;
   const changeFormation = override
     ? override.changeFormation
@@ -2566,7 +2574,7 @@ export function LiveMatchBroadcast({
 
   // v12.78 encouragement (solo: the order rides the touchline directives, resim + hot sync like the others)
   const myEncouragements = currentTouchline.encouragements ?? [];
-  const canEncourageUi = !override && canUseTouchline && isLivePlayPhase && !isSecondHalfDone;
+  const canEncourageUi = hasSoloControls && canUseTouchline && isLivePlayPhase && !isSecondHalfDone;
   const encourageAvail = resolveEncouragementAvailability(myEncouragements, minute);
   const activeTeamOrder = resolveActiveTeamOrder(myEncouragements, minute);
   const activeTeamOrderLeft = activeTeamOrder
@@ -2735,7 +2743,7 @@ export function LiveMatchBroadcast({
   // v12.78 manager moments in the commentary (my orders as they landed; display only; v12.79.1 without the
   // grade tag - it never changes within a match and the 감독·효과 tab shows it)
   const managerMoments: { minute: number; text: string }[] = [];
-  if (!override) {
+  if (hasSoloControls) {
     const nameOf = (id: string | null | undefined) =>
       id ? ([...state.starters, ...state.bench].find((p) => p?.id === id)?.name ?? null) : null;
     for (const r of myEncouragements) {
@@ -4693,6 +4701,7 @@ export function LiveMatchBroadcast({
                     activeTactic={selectedTactic}
                     managerTraitId={state.manager.traitId}
                     locked={isLockerLocked}
+                    hidesGrowth={Boolean(override?.soloControls)}
                     nextOpponent={{
                       opponent: {
                         ...oppClub,
@@ -4709,7 +4718,7 @@ export function LiveMatchBroadcast({
                     externalPickerPlayerId={htRolePickerPlayerId}
                     onClearExternalPicker={() => setHtRolePickerPlayerId(null)}
                     focusedPlayerIds={!override ? gameCtx.state.season?.focusedDevelopmentPlayerIds : undefined}
-                    roleFamiliarity={!override ? gameCtx.state.season?.roleFamiliarity : undefined}
+                    roleFamiliarity={!override ? gameCtx.state.season?.roleFamiliarity : override.myRoleFamiliarity}
                     onSetPlayerIndividualRole={(playerId, roleId) =>
                       editPlayerTactics({ kind: 'role', playerId, roleId })
                     }
@@ -5084,7 +5093,7 @@ export function LiveMatchBroadcast({
                     override?.waitingForOpponentLabel ? undefined : performHalftimeSwap
                   }
                   onStarterRoleChipClick={
-                    override || isLockerLocked
+                    !hasSoloControls || isLockerLocked
                       ? undefined
                       : (player) => {
                           setSwapPick(null);

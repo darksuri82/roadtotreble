@@ -116,6 +116,8 @@ export interface PlayerTacticsPanelProps {
   defaultSection?: PlayerTacticsSectionId;
   /** Optional focused development player IDs (highlights youth/dev tags in substitution protection) */
   focusedPlayerIds?: readonly string[];
+  /** v14.1 no one grows here (the tournament): the season's progress lines are left out */
+  hidesGrowth?: boolean;
   onSetPlayerIndividualRole: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
   onSetSetPieceTaker: (kind: SetPieceKind, playerId: string | null) => void;
@@ -177,6 +179,7 @@ export function PlayerTacticsPanel({
   onClearExternalPicker,
   defaultSection = 'roles',
   focusedPlayerIds = [],
+  hidesGrowth = false,
   onSetPlayerIndividualRole,
   onSetFocalPoint,
   onSetSetPieceTaker,
@@ -665,55 +668,57 @@ export function PlayerTacticsPanel({
                   </div>
 
                   {/* Role-Specialized Growth & 3-Gate Playstyle Mastery Strip */}
-                  <div className="rounded-md bg-panel/70 px-2 py-1.5 space-y-1 text-[11px] tabular-nums">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-300 truncate">
-                        {statProg.cappedReason
-                          ? statProg.cappedReason
-                          : `${statProg.targetStatsLabel} +1까지 ${statProg.progressPct}%`}
-                      </span>
-                      <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0">
-                        시즌 {statProg.seasonStatGains}/3 · 누적 {statProg.careerStatGains}/6
-                      </span>
-                    </div>
-                    {!statProg.cappedReason && (
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
-                        <div
-                          className="h-full rounded-full bg-sky-400 transition-[width]"
-                          style={{ width: `${Math.max(4, statProg.progressPct)}%` }}
-                        />
+                  {!hidesGrowth && (
+                    <div className="rounded-md bg-panel/70 px-2 py-1.5 space-y-1 text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-300 truncate">
+                          {statProg.cappedReason
+                            ? statProg.cappedReason
+                            : `${statProg.targetStatsLabel} +1까지 ${statProg.progressPct}%`}
+                        </span>
+                        <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0">
+                          시즌 {statProg.seasonStatGains}/3 · 누적 {statProg.careerStatGains}/6
+                        </span>
                       </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
-                      <span className="font-semibold text-slate-300 whitespace-nowrap">
-                        {mastery.targetPlaystyleName} 익히기
-                      </span>
-                      {mastery.eligible ? (
-                        <span className="truncate">
-                          호흡{' '}
-                          <strong className={mastery.gateAPassed ? 'text-emerald-300' : 'text-slate-200'}>
-                            {mastery.qualityPoints.toFixed(1)}/{mastery.qualityTarget}
-                          </strong>
-                          {' · '}
-                          평점{' '}
-                          <strong className={mastery.gateBPassed ? 'text-emerald-300' : 'text-slate-200'}>
-                            {mastery.matches > 0 ? mastery.avgRating.toFixed(2) : '-'}
-                          </strong>
-                          {' · '}
-                          <strong className={mastery.gateCPassed ? 'text-emerald-300' : 'text-slate-200'}>
-                            {mastery.impactLabel}
-                          </strong>
-                          {mastery.matches < mastery.minMatches
-                            ? ` (${mastery.matches}/${mastery.minMatches}G)`
-                            : ''}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 whitespace-nowrap">
-                          {mastery.alreadyOwned ? '✓ 보유 중' : mastery.blockedReason}
-                        </span>
+                      {!statProg.cappedReason && (
+                        <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
+                          <div
+                            className="h-full rounded-full bg-sky-400 transition-[width]"
+                            style={{ width: `${Math.max(4, statProg.progressPct)}%` }}
+                          />
+                        </div>
                       )}
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+                        <span className="font-semibold text-slate-300 whitespace-nowrap">
+                          {mastery.targetPlaystyleName} 익히기
+                        </span>
+                        {mastery.eligible ? (
+                          <span className="truncate">
+                            호흡{' '}
+                            <strong className={mastery.gateAPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                              {mastery.qualityPoints.toFixed(1)}/{mastery.qualityTarget}
+                            </strong>
+                            {' · '}
+                            평점{' '}
+                            <strong className={mastery.gateBPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                              {mastery.matches > 0 ? mastery.avgRating.toFixed(2) : '-'}
+                            </strong>
+                            {' · '}
+                            <strong className={mastery.gateCPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                              {mastery.impactLabel}
+                            </strong>
+                            {mastery.matches < mastery.minMatches
+                              ? ` (${mastery.matches}/${mastery.minMatches}G)`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 whitespace-nowrap">
+                            {mastery.alreadyOwned ? '✓ 보유 중' : mastery.blockedReason}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* 2-line IP / OOP summary */}
                   <div className="space-y-0.5 border-t border-line pt-1.5 text-[11px] leading-snug">
@@ -1016,26 +1021,28 @@ export function PlayerTacticsPanel({
                 </div>
 
                 {/* Focal Stat Progress */}
-                <div className="rounded bg-panel/70 px-2 py-1 text-[11px] tabular-nums space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-300 truncate">
-                      {focalStatProg.cappedReason
-                        ? focalStatProg.cappedReason
-                        : `${focalStatProg.targetStatsLabel} +1까지 ${focalStatProg.progressPct}%`}
-                    </span>
-                    <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                      시즌 {focalStatProg.seasonStatGains}/3 · 누적 {focalStatProg.careerStatGains}/6
-                    </span>
-                  </div>
-                  {!focalStatProg.cappedReason && (
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
-                      <div
-                        className="h-full rounded-full bg-amber-400 transition-[width]"
-                        style={{ width: `${Math.max(4, focalStatProg.progressPct)}%` }}
-                      />
+                {!hidesGrowth && (
+                  <div className="rounded bg-panel/70 px-2 py-1 text-[11px] tabular-nums space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-300 truncate">
+                        {focalStatProg.cappedReason
+                          ? focalStatProg.cappedReason
+                          : `${focalStatProg.targetStatsLabel} +1까지 ${focalStatProg.progressPct}%`}
+                      </span>
+                      <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                        시즌 {focalStatProg.seasonStatGains}/3 · 누적 {focalStatProg.careerStatGains}/6
+                      </span>
                     </div>
-                  )}
-                </div>
+                    {!focalStatProg.cappedReason && (
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
+                        <div
+                          className="h-full rounded-full bg-amber-400 transition-[width]"
+                          style={{ width: `${Math.max(4, focalStatProg.progressPct)}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* v12.84.0 mode toggle: attacking (3) / defensive (2) core axis */}
                 <div className="space-y-1 pt-0.5">

@@ -7,9 +7,11 @@ import type { ManagerTraitId, PlayerSlotSynergy } from '../../types/game';
 import type { MatchResult } from '../../types/league';
 import type { TourneyRun } from '../../types/mixedTournament';
 import type { Player, SubPosition } from '../../types/player';
+import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
+import { opponentRolePlan } from './knockoutMatch';
 import { useKnockoutLiveMatch } from './useKnockoutLiveMatch';
 
 export interface TourneyMatchRoomProps {
@@ -21,6 +23,8 @@ export interface TourneyMatchRoomProps {
   onFinish: (result: MatchResult) => void;
   onBack: () => void;
 }
+
+const NOTHING_SET = createDefaultPlayerTacticsConfig();
 
 interface Inspected {
   player: Player;
@@ -35,6 +39,7 @@ export function TourneyMatchRoom({ run, onChange, onFinish, onBack }: TourneyMat
   const match = useKnockoutLiveMatch({ run, onChange, onFinish });
   const { tie, chemistry, override } = match;
   const [inspected, setInspected] = useState<Inspected | null>(null);
+  const rolePlan = useMemo(() => (tie ? opponentRolePlan(tie) : undefined), [tie]);
   const roundLine = useMemo(() => getTourneyRoundHook(run), [run]);
 
   const opponent = tie?.opponent ?? null;
@@ -111,6 +116,19 @@ export function TourneyMatchRoom({ run, onChange, onFinish, onBack }: TourneyMat
         bench={match.bench}
         chemistry={chemistry}
         managerTraitId={run.squad.manager.traitId}
+        opponentRolePlan={rolePlan}
+        playerTactics={run.squad.playerTactics ?? NOTHING_SET}
+        roleFamiliarity={run.squad.roleFamiliarity}
+        onSetPlayerIndividualRole={(playerId, roleId) => match.editPlayerTactics({ kind: 'role', playerId, roleId })}
+        onSetFocalPoint={(focalPoint) => match.editPlayerTactics({ kind: 'focal', focalPoint })}
+        onSetSetPieceTaker={(setPiece, playerId) => match.editPlayerTactics({ kind: 'set_piece', setPiece, playerId })}
+        onSetSubstitutionPolicy={(patch) => match.editPlayerTactics({ kind: 'sub_policy', patch })}
+        onResetPlayerTactics={() => match.editPlayerTactics({ kind: 'reset' })}
+        teamStyleControl={{
+          tweaks: run.squad.teamStyle,
+          onSetAxis: match.setStyleAxis,
+          onReset: match.resetStyle,
+        }}
         onSelectTactic={match.selectTactic}
         onChangeFormation={match.changeFormation}
         onSwapSquad={match.swapSquad}

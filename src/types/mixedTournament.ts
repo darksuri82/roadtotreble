@@ -2,6 +2,7 @@ import type { FormationId, ManagerRouletteState, UserClubProfile } from './game'
 import type { Club, LeagueId, LiveHalftimeState, TacticId } from './league';
 import type { MasteryId } from './mastery';
 import type { Player } from './player';
+import type { PlayerTacticsConfig, RoleFamiliarityMap, TeamStyleTweaks } from './tactics';
 
 /** v14.0 the 16-team tournament where current clubs and historical teams share one bracket. */
 export type TourneyStage = 'r16' | 'qf' | 'sf' | 'final';
@@ -93,6 +94,12 @@ export interface TourneySquad {
   defaultTactic: TacticId;
   starters: Player[];
   bench: Player[];
+  /** v14.1 the roles, the core axis, the takers and the substitution plan; absent or null = nothing set */
+  playerTactics?: PlayerTacticsConfig | null;
+  /** v14.1 the team style; absent or null = the tactic's own */
+  teamStyle?: TeamStyleTweaks | null;
+  /** v14.1 how well the season's men know their roles (only the season's team brings it) */
+  roleFamiliarity?: RoleFamiliarityMap | null;
 }
 
 /** A user match in progress, saved at the start of each period. */
@@ -106,6 +113,8 @@ export interface TourneyLiveSave {
   /** the line-up to go back to when the match is over */
   kickoff: { formation: FormationId; starters: Player[]; bench: Player[] };
   etSubIds: string[];
+  /** v14.1 the squad's `playerTactics` as this match has them now */
+  playerTactics?: PlayerTacticsConfig | null;
 }
 
 export interface TourneyRun {

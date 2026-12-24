@@ -5,6 +5,7 @@ import { ALL_CLUBS_WITH_LEAGUE, getPlayerById, LEAGUES } from '../../engine/data
 import { reconstructHallOfFameSquad } from '../../engine/legacyEngine';
 import { createLiveMatchSeed, createMatchRng } from '../../engine/matchSeed';
 import { createTourneySetup } from '../../engine/mixedTournamentEngine';
+import { readSquadOrders } from '../../engine/mixedTournamentSave';
 import { TACTICS } from '../../engine/tacticEngine';
 import { readCareerSaveSummary } from '../../store/GameContext';
 import { readCareerInMatch } from '../../store/saveRecovery';
@@ -22,6 +23,7 @@ import type { LeagueId, TacticId } from '../../types/league';
 import type { HallOfFameEntry, LegacyStorageState } from '../../types/legacy';
 import type { TourneySetup, TourneySquad, TourneySquadSource } from '../../types/mixedTournament';
 import type { Player } from '../../types/player';
+import type { PlayerTacticsConfig, RoleFamiliarityMap, TeamStyleTweaks } from '../../types/tactics';
 import { normalizeClubProfile, normalizeManagerAvatar } from '../../utils/clubPresets';
 import { formatCupCode, parseCupCode } from '../../utils/cupLink';
 import { findCareerWithSquad } from '../dream/careerSquad';
@@ -48,6 +50,9 @@ interface SquadParts {
   tactic: TacticId;
   starters: readonly (Player | null)[];
   bench: readonly (Player | null)[];
+  playerTactics?: PlayerTacticsConfig;
+  teamStyle?: TeamStyleTweaks;
+  roleFamiliarity?: RoleFamiliarityMap;
 }
 
 const isUsable = (p: Player | null | undefined): p is Player =>
@@ -85,6 +90,7 @@ function buildSquad(parts: SquadParts): TourneySquad | null {
     defaultTactic: Object.hasOwn(TACTICS, parts.tactic) ? parts.tactic : 'balanced',
     starters: structuredClone(starters),
     bench: structuredClone(bench),
+    ...structuredClone(readSquadOrders(parts, starters, bench)),
   };
 }
 
@@ -100,6 +106,10 @@ export function buildCareerSquad(career: GameState): TourneySquad | null {
     tactic: career.season?.defaultTactic ?? career.defaultTactic,
     starters: career.starters,
     bench: career.bench,
+    // the roles, takers and style of the season come along; from here on they are the tournament's own
+    playerTactics: career.playerTactics,
+    teamStyle: career.teamStyle,
+    roleFamiliarity: career.season?.roleFamiliarity,
   });
 }
 
