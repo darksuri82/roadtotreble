@@ -12,14 +12,39 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v14.0.0';
+export const CURRENT_APP_VERSION = 'v14.0.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v14.0.1',
+    codename: '2D 경기 끊김 수정',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary: '2D 경기에서 화면이 잠깐씩 끊기던 문제를 고쳤습니다. 선수 그림과 경기 결과는 그대로입니다.',
+    sections: [
+      {
+        category: '1. 끊김 수정',
+        items: [
+          '**경기 초반**: 선수들의 새 동작을 준비하느라 킥오프 뒤 십몇 초 동안 화면이 자주 끊기던 문제를 고쳤습니다.',
+          '**소리가 날 때**: 휘슬, 슈팅, 함성이 처음 날 때마다 화면이 멈칫하던 문제를 고쳤습니다.',
+          '**골망**: 화면에 보이지 않는 골대까지 매번 그리던 것을 없앴습니다. 보이는 골망도 같은 모양을 더 빨리 그립니다.',
+          '**휴대폰**: 선수들의 크기를 화면에 맞추는 작업이 겹쳐 되풀이되던 문제를 고쳤습니다.',
+        ],
+      },
+      {
+        category: '2. 그대로인 것',
+        items: [
+          '**경기 결과**: 선수의 움직임과 판정, 골이 나올 확률은 바뀌지 않았습니다. 1배속, 2배속, 4배속 모두 같습니다.',
+          '**슈팅과 선방의 멈춤**: 강한 슈팅이나 선방 순간에 아주 짧게 멈추는 것은 타격감을 위한 연출이라 남겨 두었습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v14.0.0',
     codename: '16강 혼합 토너먼트 · 마스터리 도감',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '지금의 팀과 역대 강팀이 한 대진표에서 만나는 16강 토너먼트가 생겼습니다. 지금까지의 기록으로 채우는 마스터리 도감도 열립니다.',
     sections: [

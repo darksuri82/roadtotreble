@@ -20,7 +20,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.0.0 ~ v14.0.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.1.0 ~ v14.0.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -55,21 +55,28 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1400' | 'v1330' | 'v1320' | 'v1310' | 'v1300';
+type WhatsNewTabId = 'v1401' | 'v1400' | 'v1330' | 'v1320' | 'v1310';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
   { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
   { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
   { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
   { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
-  { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+/** v14.0.1 pictures drawn per second right after the kick-off, before and after, in the test browser */
+const SMOOTHNESS: ReadonlyArray<readonly [string, string, string]> = [
+  ['PC 1배속', '51', '59'],
+  ['PC 4배속', '49', '58'],
+  ['휴대폰 화면', '37', '59'],
+];
 
 const CUP_ROAD = [
   { stage: '16강', teams: 16 },
@@ -192,7 +199,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1400');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1401');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -308,10 +315,50 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1401' && (
+            <UpdateSheet
+              version="v14.0.1"
+              isLatest
+              headline="2D 경기의 끊김을 고쳤습니다"
+              dek="경기 초반과 소리가 나는 순간에 화면이 잠깐씩 멈칫하던 문제를 고쳤습니다."
+              sections={[
+                {
+                  title: '끊김 수정',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {SMOOTHNESS.map(([label, before, after]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 font-mono text-[11px] tabular-nums whitespace-nowrap">
+                              <span className="text-slate-500">{before}</span>
+                              <span className="px-0.5 text-slate-600">→</span>
+                              <span className="font-extrabold text-emerald-300">{after}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 킥오프 직후 1초에 그리는 장면 수입니다. 시험용 PC에서 쟀고, 기기에 따라 다릅니다.</p>
+                      <p>• 휴대폰에서 선수 크기를 맞추는 작업이 되풀이되던 문제도 고쳤습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '그대로인 것',
+                  body: (
+                    <>
+                      <p>• 선수 그림, 움직임, 경기 결과는 바뀌지 않았습니다.</p>
+                      <p>• 강한 슈팅이나 선방 순간의 아주 짧은 멈춤은 타격감을 위한 연출입니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1400' && (
             <UpdateSheet
               version="v14.0.0"
-              isLatest
               headline="지금의 팀과 역대 강팀이 한 대진표에서 만납니다"
               dek="네 번 이기면 우승하는 16강 토너먼트와, 지금까지의 기록으로 채우는 마스터리 도감이 생겼습니다."
               sections={[
@@ -549,110 +596,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v1300' && (
-            <UpdateSheet
-              version="v13.0.0"
-              headline="2D 경기의 움직임이 새로워졌습니다"
-              dek="발이 잔디를 딛는 만큼만 몸이 나아갑니다. 새 동작 115종과 또렷한 도트, 새 화면 효과와 경기 소리가 들어왔습니다."
-              sections={[
-                {
-                  title: '미끄러지지 않는 발',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {[
-                          ['전체', '58.0%', '18.2%'],
-                          ['전력 질주', '49.3%', '10.7%'],
-                          ['골키퍼 옆걸음', '102.0%', '10.6%'],
-                        ].map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 font-mono text-[11px] tabular-nums whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 디딘 발이 잔디 위에서 밀리던 비율입니다. 가속, 방향 전환, 옆걸음, 지친 걸음까지 <strong className="text-emerald-300">걸음 12가지</strong>가 새로 생겼습니다.
-                      </p>
-                      <p>
-                        • 헤더와 다이빙에서는 몸만 떠오르고 그림자는 잔디에 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '새 동작 115종',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-4 gap-1.5 text-center max-sm:grid-cols-3">
-                        {[
-                          ['퍼스트 터치', 15],
-                          ['드리블', 19],
-                          ['패스·세트피스', 17],
-                          ['슈팅·공중볼', 19],
-                          ['수비', 15],
-                          ['골키퍼', 13],
-                          ['감정·이야기', 17],
-                        ].map(([label, count]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-1.5">
-                            <div className="font-mono text-[12px] font-extrabold text-white tabular-nums">+{count}</div>
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 압박 거리, 공 높이, 시간과 점수에 맞는 동작이 나옵니다. 종료 직전 결승골에는 무릎으로 미끄러지고, 골대를 맞히면 머리를 감쌉니다.
-                      </p>
-                      <p>
-                        • 페널티킥 동작은 멀티 리그 경기에서만 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '도트와 화면 효과',
-                  body: (
-                    <>
-                      <p>
-                        • 선수 그림을 화면 픽셀에 꼭 맞춰 흐려지지 않습니다. PC에서 약 10%, 휴대폰에서 약 18% 커졌습니다.
-                      </p>
-                      <p>
-                        • 슈팅 종류마다 궤적이 다르고, 공이 닿은 자리부터 골망이 출렁입니다. 득점자 카드는 위쪽에 떠서 세리머니를 가리지 않습니다.
-                      </p>
-                      <p>
-                        • 배속을 올리면 효과가 줄고, 기기에서 동작 줄이기를 켜면 흔들림이 빠집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 소리',
-                  body: (
-                    <p>
-                      • 패스, 강슛, 헤더, 골대, 장갑, 슬라이딩 소리를 다시 만들었습니다. 난 자리에 따라 왼쪽과 오른쪽에서 들립니다.
-                    </p>
-                  ),
-                },
-                {
-                  title: '바로잡은 장면',
-                  body: (
-                    <>
-                      <p>
-                        • 공과 선수가 순간 이동하던 장면, 골대를 등지고 강슛을 때리던 장면을 거의 없앴습니다.
-                      </p>
-                      <p>
-                        • 프리킥에서 상대가 <strong className="text-emerald-300">9.15m</strong> 물러납니다. 경기당 골과 슈팅 수는 예전과 같은 수준입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
           </div>
         </div>
 
