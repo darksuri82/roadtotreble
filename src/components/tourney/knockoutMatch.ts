@@ -336,9 +336,10 @@ function withBreakSubs(tie: KnockoutTie, live: TourneyLiveSave, result: MatchRes
 }
 
 /**
- * The rating rows as the record has the goals. Extra time needs it at every step: its first half is worked
- * out without touching the rows, the pitch then writes its own goals on them, and the second half adds all
- * of extra time to them once more.
+ * The rating rows as the record has the goals. The second half of extra time needs it: the pitch has written
+ * the first half's goals on the rows, and the engine then adds all of extra time to them once more. The
+ * first half itself is worked out without touching the rows, and they stay as they were at 90' until the
+ * pitch has played it (v14.2: what was only planned never moves a rating).
  */
 const withCredits = (result: MatchResult): MatchResult => reconcileMatchCreditRatings(result, () => undefined);
 
@@ -716,7 +717,7 @@ export function applyTouchlineOrder(
     userContext: side.context,
     rng: stream(tie, `ret-${minute}`),
   });
-  const result = tagged(tie, withCredits(played));
+  const result = tagged(tie, phase === 'extra_time' ? played : withCredits(played));
   return withHalftime(ordered, {
     fullMatchResult: result,
     ...(phase === 'extra_time' ? { etFirstHalfResult: result } : {}),
@@ -763,7 +764,7 @@ export function startExtraTime(tie: KnockoutTie, live: TourneyLiveSave, tactic: 
     extraTimeSubIds: ready.etSubIds,
     rng: stream(tie, 'et1'),
   });
-  const result = tagged(tie, withCredits(withBreakSubs(tie, live, played, 90)));
+  const result = tagged(tie, withBreakSubs(tie, live, played, 90));
   return withHalftime(ready, {
     phase: 'extra_time',
     etFirstHalfResult: result,

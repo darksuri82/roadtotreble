@@ -1544,6 +1544,11 @@ export function SystemGuideContent({
               <GuideRule name="드림 매치">
                 역대 강팀 {historicalCount}팀, 연도별 베스트 11 {eraBestXiCount}팀, 랭킹에 오른 팀, 예전 내 팀과 겨룹니다.
               </GuideRule>
+              <GuideRule name="드림 매치 전술">
+                중심축, 개별 역할, 키커, 교체 정책, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 이번 시즌 팀은 시즌의 설정과
+                호흡을 가져오고, 다른 팀은 빈 상태로 시작합니다. 다시 붙거나 상대를 바꿔도 설정이 남고, 내 팀을 바꾸면
+                새로 시작합니다. 시즌에는 영향을 주지 않고, 능력치와 호흡은 오르지 않습니다.
+              </GuideRule>
               <GuideRule name="16강 토너먼트">
                 현역 {TOURNEY_CURRENT_CLUB_COUNT}팀과 역대 강팀, 연도별 베스트 11 가운데 15팀이 내 팀과 함께 나옵니다. 중립
                 구장 단판 네 경기이고, 비기면 연장과 승부차기로 갑니다. 이번 주 대진은 월요일 0시에 바뀌고 테마{' '}
