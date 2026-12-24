@@ -375,7 +375,7 @@ export class PitchMatchSfxPlayer {
   private port: PitchSfxRenderPort | null = null;
   private portQueue: PitchSfxRenderRequest[] = [];
   private portOut: PitchSfxRenderRequest[] = [];
-  private bedWaiting: { id: PitchSfxRenderRequest['id']; use: (data: Float32Array) => void } | null = null;
+  private bedWaiting: { id: PitchSfxRenderRequest['id']; onData: (data: Float32Array) => void } | null = null;
   private readonly latePlays = new Map<PitchSfxId, { opts: PitchSfxPlayOptions; at: number }>();
   private readonly openPort: OpenPitchSfxRenderPort;
 
@@ -711,7 +711,7 @@ export class PitchMatchSfxPlayer {
       const bed = this.bedWaiting;
       if (bed && bed.id === reply.id) {
         this.bedWaiting = null;
-        bed.use(reply.data);
+        bed.onData(reply.data);
       }
     } else if (req) {
       const key = `${reply.id}#${reply.take}`;
@@ -739,7 +739,7 @@ export class PitchMatchSfxPlayer {
     this.bedWaiting = null;
     this.latePlays.clear();
     if (this.ctx !== ctx) return;
-    if (bed) bed.use(this.renderBedHere(bed.id));
+    if (bed) bed.onData(this.renderBedHere(bed.id));
     const takes: [PitchSfxId, number][] = [];
     for (const r of left) if (r.id !== 'bed_a' && r.id !== 'bed_b') takes.push([r.id, r.take]);
     this.warmHere(ctx, takes);
@@ -750,13 +750,13 @@ export class PitchMatchSfxPlayer {
   }
 
   /** The samples of a crowd bed: from the worker when it is up, else rendered here at once. */
-  private withBed(id: 'bed_a' | 'bed_b', use: (data: Float32Array) => void): void {
+  private withBed(id: 'bed_a' | 'bed_b', onData: (data: Float32Array) => void): void {
     if (this.port) {
-      this.bedWaiting = { id, use };
+      this.bedWaiting = { id, onData };
       this.askPort({ id, take: 0, rate: CROWD_BED_RATE }, true);
       return;
     }
-    use(this.renderBedHere(id));
+    onData(this.renderBedHere(id));
   }
 
   /** Renders every take a few at a time in idle moments after the context starts (no frame hitch). */
