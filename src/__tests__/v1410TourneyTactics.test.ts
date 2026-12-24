@@ -569,6 +569,8 @@ describe('v14.1 the tactics room of the tournament', () => {
       );
     expect(room({})).not.toMatch(/상대[^<]{0,12}역할/);
     expect(room({ opponentRolePlan: opponentRolePlan(tie) })).toMatch(/상대[^<]{0,12}역할/);
+    expect(room({ opponentRolePlan: opponentRolePlan(tie), blindOpponentStatus: true })).not.toContain('match-preview-opp-roles-tab-btn');
+    expect(room({})).not.toContain('match-preview-opp-roles-tab-btn');
   });
 
   it('the encouragement tab opens in the season and the tournament, not in a match against another person', () => {
