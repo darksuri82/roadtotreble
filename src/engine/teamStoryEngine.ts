@@ -1526,7 +1526,7 @@ function findTitleClinchingMatch(params: {
 
 /** What separated two clubs that finished level on points (same order as `sortStandings`). */
 function levelPointsTiebreak(a: StandingRow, b: StandingRow): string {
-  return a.goalDifference !== b.goalDifference ? '골 득실' : '다득점';
+  return a.goalDifference !== b.goalDifference ? '골득실' : '다득점';
 }
 
 interface CrisisAftermathContext {
@@ -3602,7 +3602,7 @@ export function generateSoloSeasonTeamStory(
                   )
                 : `${input.leagueName} 1위로 시즌을 마쳤다.`
           }${rankDelta >= 3 ? ` 개막 전 예상은 ${expectedRank}위였다.` : ''}`,
-          metric: `골 득실 ${userRow.goalDifference >= 0 ? '+' : ''}${userRow.goalDifference}`,
+          metric: `골득실 ${userRow.goalDifference >= 0 ? '+' : ''}${userRow.goalDifference}`,
         },
       });
     } else if (finalRank === 2 && gapToFirst <= 4 && leader) {
@@ -3646,7 +3646,7 @@ export function generateSoloSeasonTeamStory(
           period: '리그 종료',
           tag: finalRank <= 4 ? 'UCL 진출권' : '최종 순위',
           title: `${input.leagueName} ${finalRank}위 (${userRow.points}점)`,
-          detail: `${userRow.played}경기를 ${userRow.won}승 ${userRow.drawn}무 ${userRow.lost}패(골 득실 ${userRow.goalDifference >= 0 ? '+' : ''}${userRow.goalDifference})로 마쳤다. ${finalRank <= 4 ? '4위 안에 들어 챔피언스리그 진출권을 땄다.' : `순위표의 자리는 ${finalRank}위였다.`}`,
+          detail: `${userRow.played}경기를 ${userRow.won}승 ${userRow.drawn}무 ${userRow.lost}패(골득실 ${userRow.goalDifference >= 0 ? '+' : ''}${userRow.goalDifference})로 마쳤다. ${finalRank <= 4 ? '4위 안에 들어 챔피언스리그 진출권을 땄다.' : `순위표의 자리는 ${finalRank}위였다.`}`,
           metric: `${userRow.points}점`,
         },
       });
@@ -4596,7 +4596,7 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
       detail:
         r.lost >= 10 && input.leagueRank !== 1
           ? `${r.lost}번을 졌다. ${r.goalsFor}골을 넣고 ${r.goalsAgainst}골을 내준 시즌이었다.`
-          : `${r.goalsFor}골을 넣고 ${r.goalsAgainst}골을 내줬다. 골 득실 ${r.goalDifference >= 0 ? '+' : ''}${r.goalDifference}, ${input.leagueRank}위로 리그를 마쳤다.`,
+          : `${r.goalsFor}골을 넣고 ${r.goalsAgainst}골을 내줬다. 골득실 ${r.goalDifference >= 0 ? '+' : ''}${r.goalDifference}, ${input.leagueRank}위로 리그를 마쳤다.`,
       metric: `${r.points}점`,
     });
   }

@@ -13,6 +13,11 @@ export function withRo(value: string | number): string {
   return `${text}${useEuro ? '으로' : '로'}`;
 }
 
+/** The same score told from the other side: "0 - 2 (PK 3-4)" is "2 - 0 (PK 4-3)" for them */
+function flipped(score: string): string {
+  return score.replace(/(\d+)( ?- ?)(\d+)/g, '$3$2$1');
+}
+
 type JosaPair = '은/는' | '이/가' | '을/를' | '과/와';
 
 /** Returns only the particle for `word` (e.g. `이`/`가`) so it can follow a parenthesised stat. */
@@ -44,7 +49,7 @@ export interface CupStoryContext {
   oppRank: number;
   userRank: number;
   rankGap: number;
-  /** Score from the user's perspective (incl. extra time), or winner perspective for other-club stories */
+  /** Our goals first (incl. extra time), or the winner's goals first in stories about other clubs */
   score: string;
   /** Penalty shootout score (`5-4`) or empty string */
   pens: string;
@@ -66,6 +71,29 @@ export interface CupStoryContext {
   loser: string;
   winnerRank: number;
   loserRank: number;
+  /** v13.1.0 facts of an ordinary win. Missing: the match data does not hold it, so nothing is said about it */
+  venue?: 'home' | 'away';
+  /** "김철수(12분·55분), 이영희(70분)" — our own scorers in the order of their first goal */
+  scorers?: string;
+  /** Minutes of the goals the opponents put into their own net: "34분" */
+  ownGoals?: string;
+  /** Our goal that broke the level score for good; `level` = goals of each side before it */
+  ahead?: { name: string; minute: number; level: number };
+  /** The next tie: the bracket has it from the moment this stage is over */
+  next?: {
+    stage: string;
+    opp: string;
+    oppRank: number;
+    isHome: boolean;
+    /** played after this league round */
+    round: number;
+    /** whom they beat to get there */
+    beat?: { name: string; score: string; pens: string };
+  };
+  /** The club we beat in the stage before */
+  beaten?: string;
+  /** Of the clubs still in the cup the one highest in the league */
+  bestLeft?: { name: string; rank: number };
 }
 
 export interface TitleRaceContext {
@@ -109,6 +137,9 @@ export interface TitleRaceContext {
   clinchTag: string;
   /** no summer window and no contracts to renew after this season */
   isLastSeason?: boolean;
+  /** Points between the top of the table and us / the rival. Missing: not known, so nothing is claimed about it */
+  topGap?: number;
+  rivalTopGap?: number;
 }
 
 export interface StoryArticleTemplate<C> {
@@ -170,6 +201,38 @@ function ifLeft(t: TitleRaceContext, left: string, done: string): string {
   return t.remaining > 0 ? left : done;
 }
 
+/** Points a club may be off the top and still be called a rival for the title in plain words */
+const TITLE_REACH = 6;
+
+/** Both clubs are close enough to the top that beating the other one is half a title */
+function bothInReach(t: TitleRaceContext): boolean {
+  return (t.topGap ?? Infinity) <= TITLE_REACH && (t.rivalTopGap ?? Infinity) <= TITLE_REACH;
+}
+
+/** "2 - 2" of "2 - 2 (PK 4-3)": the shoot-out gets a sentence of its own */
+function playScore(c: CupStoryContext): string {
+  return c.score.replace(/\s*\(PK [^)]*\)$/, '');
+}
+
+/** The sentences that have something to say, one space between them */
+function told(...sentences: ReadonlyArray<string | false | undefined>): string {
+  return sentences.filter(Boolean).join(' ');
+}
+
+/** Who scored for us, in the words of the article; an own goal has no scorer of ours */
+function goalsTold(c: CupStoryContext, words: (scorers: string) => string): string {
+  return told(
+    c.scorers && words(c.scorers),
+    c.ownGoals && (c.scorers ? `${c.ownGoals}에는 상대 자책골도 나왔습니다.` : `${c.club}의 골은 ${c.ownGoals}에 나온 상대 자책골입니다.`),
+  );
+}
+
+/** Goals of an ordinary win: [ours, theirs] */
+function goalsOfScore(c: CupStoryContext): [number, number] {
+  const [us, them] = playScore(c).split('-').map((n) => Number(n));
+  return [us, them];
+}
+
 /** Closing sentence of a title-race article. */
 function restLine(t: TitleRaceContext): string {
   return ifLeft(t, `남은 경기는 ${t.remaining}경기입니다.`, '올 시즌 리그 경기는 이제 없습니다.');
@@ -196,7 +259,8 @@ export type CupStoryKind =
   | 'extra_time_loss'
   | 'cup_exit'
   | 'cup_exit_rotation'
-  | 'other_champion';
+  | 'other_champion'
+  | 'plain_win';
 
 export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTemplate<CupStoryContext>[]> = {
   giant_kill_win: articles<CupStoryContext>('cup-a-gkw', [
@@ -231,30 +295,36 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
       (c) => `순위표 ${c.rankGap}계단 차이가 90분 안에 지워졌습니다. ${josa(c.opp, '은/는')} 물러서지 않았고, ${josa(c.club, '은/는')} ${c.cup}에서 일찍 짐을 쌌습니다.`,
     ],
     [
-      (c) => `${c.oppRank}위 팀에 발목 잡혔다, ${c.club} ${c.cup} ${c.stage}에서 끝`,
+      (c) => `${c.oppRank}위 ${c.opp}에 발목 잡혔다, ${c.club} ${c.cup} ${c.stage}에서 끝`,
       (c) => `리그 ${c.userRank}위 ${josa(c.club, '이/가')} ${withRo(c.score)} 졌습니다. 팬 게시판은 밤새 시끄러웠습니다.`,
     ],
     [
       (c) => `${c.opp}의 밤, ${c.club}의 침묵… ${c.cup} ${c.stage}`,
-      (c) => `${c.oppRank}위 ${josa(c.opp, '이/가')} ${c.userRank}위 ${josa(c.club, '을/를')} ${withRo(c.score)} 꺾었습니다. ${josa(c.club, '은/는')} 노릴 수 있던 트로피 하나를 놓쳤습니다.`,
+      (c) => `${c.oppRank}위 ${josa(c.opp, '이/가')} ${c.userRank}위 ${josa(c.club, '을/를')} ${withRo(flipped(c.score))} 꺾었습니다. ${josa(c.club, '은/는')} 노릴 수 있던 트로피 하나를 놓쳤습니다.`,
     ],
   ]),
   other_upset: articles<CupStoryContext>('cup-a-ups', [
     [
       (c) => `리그 ${c.winnerRank}위 ${c.winner}, ${c.loserRank}위 ${c.loser} 잡았다… ${c.cup} ${c.stage} 이변`,
-      (c) => `${josa(c.winner, '이/가')} ${withRo(c.score)} ${josa(c.loser, '을/를')} 꺾고 다음 라운드에 올랐습니다.${c.decider} 두 팀의 리그 순위는 ${c.rankGap}계단 차이였습니다.`,
+      (c) => c.pens
+        ? `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} 승부차기로 꺾고 다음 라운드에 올랐습니다. 120분은 ${playScore(c)}, 승부차기는 ${withRo(c.pens)} 끝났습니다. 두 팀의 리그 순위는 ${c.rankGap}계단 차이였습니다.`
+        : `${josa(c.winner, '이/가')} ${withRo(c.score)} ${josa(c.loser, '을/를')} 꺾고 다음 라운드에 올랐습니다.${c.decider} 두 팀의 리그 순위는 ${c.rankGap}계단 차이였습니다.`,
     ],
     [
-      (c) => `${c.loser} 떨어졌다, ${c.winner}에 ${c.score} 패배`,
+      (c) => `${c.loser} 떨어졌다, ${c.winner}에 ${flipped(c.score)} 패배`,
       (c) => `리그 ${c.loserRank}위 ${josa(c.loser, '이/가')} 떨어지면서 ${c.cup} 대진이 활짝 열렸습니다.${c.decider} 리그 ${c.winnerRank}위 ${josa(c.winner, '은/는')} 다음 상대를 기다립니다.`,
     ],
     [
       (c) => `"이래서 컵대회 본다" ${c.winner}, ${c.cup}에서 ${c.loser} 격파`,
-      (c) => `리그 ${c.loserRank}위 ${josa(c.loser, '을/를')} 상대로 ${josa(c.winner, '이/가')} ${c.score} 승리를 따냈습니다.${c.decider} 대진표에 남은 팀들도 마음을 놓을 수 없게 됐습니다.`,
+      (c) => c.pens
+        ? `리그 ${c.loserRank}위 ${josa(c.loser, '과/와')} 120분 동안 ${playScore(c)}. ${josa(c.winner, '이/가')} 승부차기 ${withRo(c.pens)} 이겼습니다. 대진표에 남은 팀들도 마음을 놓을 수 없게 됐습니다.`
+        : `리그 ${c.loserRank}위 ${josa(c.loser, '을/를')} 상대로 ${josa(c.winner, '이/가')} ${c.score} 승리를 따냈습니다.${c.decider} 대진표에 남은 팀들도 마음을 놓을 수 없게 됐습니다.`,
     ],
     [
       (c) => `${c.loser} 팬들 말없이 경기장 떠났다… ${c.cup} ${c.stage} 탈락`,
-      (c) => `리그 ${c.winnerRank}위 ${c.winner}에 ${withRo(c.score)} 졌습니다.${c.decider}`,
+      (c) => c.pens
+        ? `${josa(c.loser, '이/가')} 리그 ${c.winnerRank}위 ${josa(c.winner, '과/와')} ${withRo(flipped(playScore(c)))} 비긴 뒤 승부차기에서 ${withRo(flipped(c.pens))} 져 탈락했습니다.`
+        : `${josa(c.loser, '이/가')} 리그 ${c.winnerRank}위 ${c.winner}에 ${withRo(flipped(c.score))} 져 탈락했습니다.${c.decider}`,
     ],
   ]),
   sf_preview: articles<CupStoryContext>('cup-a-sfp', [
@@ -308,7 +378,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.hero} 날았다! ${c.club}, ${c.opp} 넘어 ${c.cup} 결승 무대로`,
-      (c) => `${c.hero}(평점 ${c.heroRating})${pt(c.hero, '이/가')} 경기 내내 앞장섰습니다. ${josa(c.club, '은/는')} ${c.score} 승리로 결승 날짜를 달력에 적어 넣었습니다. ${c.ambition}`,
+      (c) => `평점 ${c.heroRating}의 ${josa(c.hero, '이/가')} 경기 내내 앞장섰습니다. ${josa(c.club, '은/는')} ${c.score} 승리로 결승 날짜를 달력에 적어 넣었습니다. ${c.ambition}`,
     ],
   ]),
   sf_loss: articles<CupStoryContext>('cup-a-sfl', [
@@ -322,7 +392,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.opp} 벽 높았다, ${c.club} ${c.cup} 결승행 무산`,
-      (c) => `${josa(c.oppStar, '이/가')} 있는 ${josa(c.opp, '이/가')} ${withRo(c.score)} 이겼습니다. ${josa(c.club, '은/는')} 트로피 하나를 내려놓고 리그로 돌아갑니다.`,
+      (c) => `${josa(c.oppStar, '이/가')} 있는 ${josa(c.opp, '이/가')} ${withRo(flipped(c.score))} 이겼습니다. ${josa(c.club, '은/는')} 트로피 하나를 내려놓고 리그로 돌아갑니다.`,
     ],
     [
       (c) => `"트로피 하나가 날아갔다" ${c.club}, ${c.cup} 4강에서 고배`,
@@ -347,7 +417,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
       (c) => `두 팀 간판이 결승에서 만납니다. ${josa(c.ourStar, '은/는')} 마지막 훈련이 끝난 뒤에도 한참 훈련장에 남았습니다. ${c.ambition}`,
     ],
     [
-      (c) => `리그 ${c.userRank}위 vs ${c.oppRank}위, ${c.cup} 결승은 순위대로 갈까`,
+      (c) => `리그 ${c.userRank}위 ${c.club}, ${c.oppRank}위 ${c.opp}… ${c.cup} 결승은 순위대로 갈까`,
       (c) => `순위와 상관없이 결승은 한 경기로 끝납니다. ${c.club} 코칭스태프는 연장과 승부차기 키커 순서까지 정해 뒀습니다. ${c.ambition}`,
     ],
   ]),
@@ -358,7 +428,9 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.club}, ${c.cup} 챔피언! ${c.trophyTag}`,
-      (c) => `${josa(c.opp, '과/와')} 만난 결승에서 ${withRo(c.score)} 이겼습니다.${c.decider} ${c.ambition}`,
+      (c) => c.pens
+        ? `결승에서 ${josa(c.opp, '과/와')} 120분 동안 ${withRo(playScore(c))} 맞섰고, 승부차기에서 ${withRo(c.pens)} 이겼습니다. ${c.ambition}`
+        : `${josa(c.opp, '과/와')} 만난 결승에서 ${withRo(c.score)} 이겼습니다.${c.decider} ${c.ambition}`,
     ],
     [
       (c) => `"${c.hero}의 밤" ${c.club}, ${c.cup} 결승에서 ${c.opp} 제압`,
@@ -380,7 +452,9 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.opp} 우승 세리머니 지켜본 ${c.club}, 설욕 다짐`,
-      (c) => `${c.cup} 결승에서 ${withRo(c.score)} 진 ${josa(c.club, '은/는')} 상대의 세리머니를 끝까지 지켜봤습니다.${c.decider}`,
+      (c) => c.pens
+        ? `120분 동안 ${withRo(playScore(c))} 맞선 ${josa(c.club, '은/는')} 승부차기에서 ${withRo(c.pens)} 졌습니다. 선수들은 상대의 세리머니를 끝까지 지켜봤습니다.`
+        : `${c.cup} 결승에서 ${withRo(c.score)} 진 ${josa(c.club, '은/는')} 상대의 세리머니를 끝까지 지켜봤습니다.${c.decider}`,
     ],
     [
       (c) => `한 경기가 모자랐다… ${c.club}, ${c.cup} 준우승`,
@@ -474,7 +548,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `"리그에 집중하라는 뜻?" ${c.club}, ${c.cup} ${c.stage} 탈락`,
-      (c) => `${josa(c.opp, '이/가')} ${withRo(c.score)} 이겨 다음 라운드로 갔습니다. ${josa(c.club, '은/는')} 일정이 가벼워진 대신 노릴 트로피가 하나 줄었습니다.`,
+      (c) => `${josa(c.opp, '이/가')} ${withRo(flipped(c.score))} 이겨 다음 라운드로 갔습니다. ${josa(c.club, '은/는')} 일정이 가벼워진 대신 노릴 트로피가 하나 줄었습니다.`,
     ],
   ]),
   cup_exit_rotation: articles<CupStoryContext>('cup-a-rot', [
@@ -487,7 +561,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
       (c) => `${c.rotatedNames} 등을 쉬게 한 날 ${c.score} 패배가 나왔습니다. 리그를 생각하면 맞는 선택이었다는 쪽과 트로피를 버렸다는 쪽이 갈렸습니다.`,
     ],
     [
-      (c) => `${c.club}, 힘 아끼다 ${c.cup} ${c.stage}에서 ${c.opp}에 덜미`,
+      (c) => `${c.club}, 힘 아끼다 ${c.cup} ${c.stage}에서 ${c.opp}에 졌다`,
       (c) => `주축 ${c.rotated}명을 쉬게 한 날, 결과는 ${c.score} 패배였습니다. 다리는 아꼈지만 트로피 하나를 잃었습니다.`,
     ],
     [
@@ -502,7 +576,9 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.cup} 트로피는 ${c.winner}에게… ${c.loser} 준우승`,
-      (c) => `결승에서 ${josa(c.winner, '이/가')} ${withRo(c.score)} 웃었습니다.${c.decider} ${c.club} 팬들은 채널을 일찍 돌렸습니다.`,
+      (c) => c.pens
+        ? `120분 동안 ${playScore(c)}, 승부차기에서 ${josa(c.winner, '이/가')} ${withRo(c.pens)} 웃었습니다. ${c.club} 팬들은 채널을 일찍 돌렸습니다.`
+        : `결승에서 ${josa(c.winner, '이/가')} ${withRo(c.score)} 웃었습니다.${c.decider} ${c.club} 팬들은 채널을 일찍 돌렸습니다.`,
     ],
     [
       (c) => `리그 ${c.winnerRank}위 ${c.winner}, ${c.cup} 우승`,
@@ -510,7 +586,89 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.cup} 막 내렸다: 챔피언은 ${c.winner}`,
-      (c) => `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} ${withRo(c.score)} 꺾고 ${josa(c.cup, '을/를')} 가져갔습니다.${c.decider} 시상식이 끝난 뒤에도 관중석 한쪽은 비지 않았습니다.`,
+      (c) => c.pens
+        ? `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} 승부차기로 꺾고 ${josa(c.cup, '을/를')} 가져갔습니다. 120분은 ${playScore(c)}, 승부차기는 ${withRo(c.pens)} 끝났습니다. 시상식이 끝난 뒤에도 관중석 한쪽은 비지 않았습니다.`
+        : `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} ${withRo(c.score)} 꺾고 ${josa(c.cup, '을/를')} 가져갔습니다.${c.decider} 시상식이 끝난 뒤에도 관중석 한쪽은 비지 않았습니다.`,
+    ],
+  ]),
+  // A last-16 or quarter-final win over a club of our size. Six of them fit in one career, and each closes with
+  // another fact about the way ahead: who, when, where, how high in the table, who else is left, how they came through.
+  plain_win: articles<CupStoryContext>('cup-a-pln', [
+    [
+      (c) => `${c.club}, ${josa(c.opp, '을/를')} ${withRo(c.score)} 이기고 ${c.cup} ${c.nextStep}`,
+      (c) => told(
+        `${c.cup} ${c.stage}에서 할 일을 했습니다.`,
+        goalsTold(c, (scorers) => `골은 ${josa(scorers, '이/가')} 넣었습니다.`),
+        c.next && `${c.next.stage} 상대는 ${c.next.opp}입니다.`,
+      ),
+    ],
+    [
+      (c) => !c.ahead
+        ? `${c.cup} ${c.stage} 끝, ${josa(c.club, '이/가')} ${c.opp}전 ${withRo(c.score)} 올라간다`
+        : c.ahead.level === 0
+          ? `${c.ahead.minute}분 ${c.ahead.name} 선제골, ${c.club} ${c.cup} ${c.nextStep}`
+          : `${c.ahead.minute}분 ${c.ahead.name}의 골로 갈렸다, ${c.club} ${c.cup} ${c.nextStep}`,
+      (c) => told(
+        c.ahead && (c.ahead.level === 0
+          ? `${josa(c.ahead.name, '이/가')} 골문을 연 뒤로 ${josa(c.club, '은/는')} 동점을 한 번도 내주지 않았습니다.`
+          : `${c.ahead.level}-${c.ahead.level} 동점에서 ${josa(c.ahead.name, '이/가')} 골을 넣었고, 그 뒤로는 동점이 없었습니다.`),
+        `${josa(c.opp, '과/와')} 만난 경기는 ${withRo(c.score)} 끝났습니다.`,
+        c.next && `${josa(c.next.stage, '은/는')} 리그 ${c.next.round}라운드를 마친 뒤에 열립니다.`,
+      ),
+    ],
+    [
+      (c) => `${c.venue === 'away' ? '원정에서' : c.venue === 'home' ? '안방에서' : `${c.stage}에서`} ${c.opp} 돌려세운 ${c.club}, ${c.cup} ${c.nextStep}`,
+      (c) => told(
+        c.venue === 'away'
+          ? `${c.opp}의 안방에서 치른 ${c.cup} ${c.stage}, 결과는 ${c.score} 승리였습니다.`
+          : `${c.cup} ${josa(c.stage, '을/를')} ${withRo(c.score)} 이겼습니다.`,
+        bestLine(c),
+        c.next && (c.next.isHome
+          ? `${c.next.stage}에서는 ${josa(c.next.opp, '을/를')} 안방으로 불러들입니다.`
+          : `${c.next.stage}에서는 ${c.next.opp} 원정을 떠납니다.`),
+      ),
+    ],
+    [
+      (c) => {
+        const [us, them] = goalsOfScore(c);
+        return them === 0
+          ? `실점 없이 ${c.nextStep}, ${c.club} ${c.opp}전 ${c.score}`
+          : us - them === 1
+            ? `한 골 차로 넘은 ${c.stage}, ${c.club} ${c.cup} ${c.nextStep}`
+            : `${c.stage}에서 ${us}골 넣은 ${c.club}, ${c.cup} ${c.nextStep}`;
+      },
+      (c) => {
+        const [, them] = goalsOfScore(c);
+        return told(
+          them === 0
+            ? `${josa(c.opp, '은/는')} 끝까지 ${c.club}의 골문을 열지 못했습니다.`
+            : `${josa(c.opp, '을/를')} ${withRo(c.score)} 이겼습니다.`,
+          goalsTold(c, (scorers) => `득점자 칸에는 ${josa(scorers, '이/가')} 적혔습니다.`),
+          c.next && `${c.next.stage}에서 만날 ${c.next.opp}의 리그 순위는 ${c.next.oppRank}위입니다.`,
+        );
+      },
+    ],
+    [
+      (c) => `${c.cup}에 남은 ${c.stage === '16강' ? '여덟 팀' : c.stage === '8강' ? '네 팀' : '팀'}, ${c.club}도 있다`,
+      (c) => told(
+        `${josa(c.club, '은/는')} ${c.stage}에서 ${josa(c.opp, '을/를')} ${withRo(c.score)} 이겼습니다.`,
+        c.bestLeft && (c.bestLeft.name === c.club
+          ? `남은 팀 가운데 리그 순위는 ${c.bestLeft.rank}위 ${josa(c.club, '이/가')} 가장 높습니다.`
+          : `남은 팀 가운데 리그 순위가 가장 높은 팀은 ${c.bestLeft.rank}위 ${c.bestLeft.name}입니다.`),
+      ),
+    ],
+    [
+      (c) => c.beaten
+        ? `${c.beaten} 다음은 ${c.opp}, ${c.club} ${c.cup} ${c.nextStep}`
+        : `올 시즌 ${c.cup} 첫 경기, ${josa(c.club, '이/가')} ${josa(c.opp, '을/를')} 넘었다`,
+      (c) => told(
+        c.beaten
+          ? `${josa(c.beaten, '을/를')} 떨어뜨리고 올라온 ${c.club}, 이번에는 ${josa(c.opp, '을/를')} ${withRo(c.score)} 이겼습니다.`
+          : `${c.stage}부터 시작한 ${c.club}의 첫 경기는 ${c.score} 승리로 끝났습니다.`,
+        c.next?.beat && (c.next.beat.pens
+          ? `${c.next.stage} 상대 ${josa(c.next.opp, '은/는')} ${josa(c.next.beat.name, '과/와')} 승부차기까지 가서 올라왔습니다.`
+          : `${c.next.stage} 상대 ${josa(c.next.opp, '은/는')} ${josa(c.next.beat.name, '을/를')} ${withRo(c.next.beat.score)} 이기고 올라왔습니다.`),
+      ),
     ],
   ]),
 };
@@ -519,7 +677,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
 // 2) DOMESTIC CUP COMMUNITY COMMENT VOICE POOLS
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type CupToneGroup = 'preview' | 'up' | 'down' | 'neutral';
+export type CupToneGroup = 'preview' | 'up' | 'down' | 'neutral' | 'plain';
 
 type CupC = (c: CupStoryContext) => string;
 
@@ -537,9 +695,9 @@ const CUP_PREVIEW_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
   rival: [
     (c) => `${c.opp} 팬인데 솔직히 ${c.oppStar}만 살아나면 해볼 만하다고 봄 ㅋ`,
     (c) => `${c.club} 팬들 김칫국 그만 마셔라. ${josa(c.stage, '은/는')} 순위표랑 상관없다`,
-    (c) => `우리 ${josa(c.oppStar, '이/가')} 큰 경기에 강해서 쫄릴 텐데? ㅋㅋ`,
-    (c) => `이번엔 다르다. ${josa(c.opp, '이/가')} ${c.cup} 들 차례임`,
-    (c) => `${c.club} 뒷공간 넓은 거 우리도 다 봤다 ㅋ 각오해라`,
+    (c) => `${c.opp} 팬인데 우리 ${c.oppStar} 막을 사람은 있냐? ㅋㅋ`,
+    (c) => `이번엔 ${josa(c.opp, '이/가')} ${c.cup} 들 차례임`,
+    (c) => `${c.club} 뒷공간 넓은 거 ${c.opp} 팬들도 다 봤다 ㅋ 각오해라`,
     () => `단판이라 한 번 삐끗하면 끝인데 자신 있나 보네 ㅎㅎ`,
     () => `경기 끝나고도 그 자신감 유지하길 ㅋㅋ`,
     (c) => `${c.oppStar} 한 방이면 끝나는 경기다 기억해 둬라`,
@@ -548,7 +706,7 @@ const CUP_PREVIEW_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     (c) => `${c.oppStar} 옆에 한 명 붙이느냐, 패스 길을 막느냐가 관건. 중원에서 밀리면 위험하다`,
     () => `단판은 먼저 넣은 팀이 유리함. 초반 20분을 버티는 게 아니라 이겨야 된다`,
     () => `연장까지 갈 수 있으니 교체 카드 한 장은 남겨둬야 함`,
-    (c) => `리그로는 ${c.userRank}위 vs ${c.oppRank}위지만 컵은 누가 덜 지쳤느냐가 더 큼`,
+    (c) => `리그로는 우리 ${c.userRank}위, ${c.opp} ${c.oppRank}위지만 컵은 누가 덜 지쳤느냐가 더 큼`,
     () => `세트피스 조심해야 됨. 큰 경기일수록 코너킥 하나로 갈린다`,
     (c) => `${c.ourStar} 쪽으로만 공 몰아주면 금방 막힌다. 반대쪽도 써야 함`,
     () => `승부차기 갈 수도 있으니까 키커 순서 미리 정해놔라`,
@@ -562,7 +720,7 @@ const CUP_PREVIEW_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `치킨 두 마리 예약함. 이기면 축하, 지면 위로 치킨 ㅋㅋ`,
     () => `심장약 챙겨라. 단판은 원래 이렇게 보는 거다`,
     () => `이 경기 지면 나 일주일 커뮤 안 들어온다 ㅋㅋ`,
-    (c) => `${c.oppStar} 경기 날 배탈 나게 해주세요 (진심)`,
+    (c) => `${c.oppStar} 축구화 한 짝만 경기 날 없어지게 해주세요 (진심)`,
   ],
 };
 
@@ -574,8 +732,8 @@ const CUP_UP_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     (c) => `${c.nextStep}!! 이 기세 그대로 가자`,
     () => `중계 끝났는데 아직 TV 앞에 앉아 있음 ㅠㅠ`,
     () => `우리 애들 큰 경기에서 안 쫄더라. 많이 컸다`,
-    () => `오늘 경기 보고 다시 반했다. 시즌권 연장한다`,
-    () => `리그도 컵도 다 먹자. 욕심 좀 내보자`,
+    () => `오늘 경기 보고 다시 반했다. 유니폼 하나 더 산다`,
+    () => `오늘만큼은 꿈 좀 크게 꿔도 된다`,
     () => `다들 오늘은 그냥 즐겨라 ㅋㅋ 분석은 내일 하자`,
     (c) => `${c.score}. 이 숫자 평생 기억할 듯`,
   ],
@@ -587,9 +745,9 @@ const CUP_UP_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `단판이라 그런 거임. 다음에 다시 붙자`,
     () => `판정 몇 개 이상하던데 그건 그냥 넘어가냐?`,
     (c) => `${c.club} 축하는 해줌… 근데 이 기세 오래 못 간다 ㅋㅋ`,
-    () => `우리 팀 게시판 오늘부로 문 닫습니다 ㅠ`,
+    (c) => `${c.opp} 팬인데 우리 게시판 오늘 문 닫습니다 ㅠ`,
     (c) => `솔직히 ${c.club} 오늘 잘했다. 질 만해서 졌음`,
-    () => `우리 수비 왜 저렇게 허둥대냐…`,
+    (c) => `${c.opp} 팬인데 우리 수비 보다가 10년은 늙었다…`,
   ],
   analyst: [
     () => `들어갈 때 들어가고 쉴 때 쉬더라. 완급 조절이 좋았다`,
@@ -622,8 +780,8 @@ const CUP_DOWN_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `너무 아프다… 그래도 다음 경기 또 본다`,
     (c) => `오늘은 잠 안 올 듯. ${josa(c.cup, '은/는')} 진짜 들고 싶었는데`,
     () => `선수들 고개 숙이지 마라. 아직 리그 있다`,
-    (c) => `져도 우리 팀이다. ${josa(c.cup, '은/는')} 다음에 다시 도전하자`,
-    (c) => `이번 패배 꼭 갚자. ${c.opp} 이름 기억해둔다`,
+    (c) => `져도 우리 팀이다. ${c.cup} 얘기만 며칠 하지 말자`,
+    (c) => `${c.opp} 이름은 수첩에 적어 뒀다. 오늘은 여기까지만 함`,
     (c) => `${c.hero} 혼자 애쓰는 거 보고 미안했다`,
     () => `오늘도 끝까지 남아서 박수 쳐주고 왔다`,
     () => `이제 리그에서 다 쏟아붓자`,
@@ -634,13 +792,13 @@ const CUP_DOWN_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     (c) => `${c.opp} 팬입니다~ 오늘 잘 먹었습니다 ㅋㅋ`,
     (c) => `${c.club} 꼴좋다 ㅋㅋㅋ 그러게 왜 까불어`,
     (c) => `${c.club} 팬들 경기 전 자신감 다 어디 갔냐 ㅋ`,
-    (c) => `우리한테 ${josa(c.oppStar, '이/가')} 있는데 되겠냐 ㅋ`,
-    () => `트레블 타령하던 사람들 지금 조용하네 ㅋㅋㅋ`,
+    (c) => `${c.opp}에 ${josa(c.oppStar, '이/가')} 있는데 되겠냐 ㅋ`,
+    () => `우승 타령하던 사람들 지금 조용하네 ㅋㅋㅋ`,
     () => `단판은 이렇게 한 방에 간다. 교훈 얻어가라 ㅋ`,
-    () => `미안한데 오늘 밤은 우리가 주인공이다 ㅎㅎ`,
+    (c) => `미안한데 오늘 밤은 ${josa(c.opp, '이/가')} 주인공이다 ㅎㅎ`,
     (c) => `${c.club} 오늘 같으면 리그도 걱정해라 ㅋ`,
     () => `솔직히 이렇게 웃게 될 줄은 몰랐다 ㅎㅎ`,
-    () => `우리 팀 게시판 오늘 축제다 ㅋㅋ 놀러 와라`,
+    (c) => `${c.opp} 팬입니다. 우리 게시판 오늘 축제인데 놀러 오세요 ㅋㅋ`,
   ],
   analyst: [
     () => `안 풀릴 때 꺼낼 플랜 B가 안 보였음. 단판에서 이게 치명적`,
@@ -670,7 +828,7 @@ const CUP_DOWN_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
 
 const CUP_NEUTRAL_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
   diehard: [
-    (c) => `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} 이기네. 단판은 진짜 모른다`,
+    (c) => c.winnerRank > c.loserRank ? `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} 이기네. 단판은 진짜 모른다` : `${josa(c.winner, '이/가')} 끝까지 갔네. 단판도 이길 팀이 이기긴 한다`,
     () => `남 일 아니다. 우리도 컵만 가면 심장이 쪼그라듦`,
     (c) => `${c.winner} 기세 무섭네. 만나면 조심해야겠다`,
     () => `남의 팀 경기는 마음 편하게 봐서 좋다 ㅋㅋ`,
@@ -680,15 +838,25 @@ const CUP_NEUTRAL_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
   rival: [
     (c) => `${c.loser} 팬인데 오늘 경기 그냥 지우고 싶다…`,
     (c) => `${c.loser} 감독 오늘 선발 왜 그렇게 냈냐 진짜`,
-    (c) => `${c.winner} 상대로 이걸 지냐… 할 말이 없다`,
-    () => `리그에서 잘하면 뭐 하냐 컵에서 이렇게 무너지는데`,
+    (c) =>
+      c.winnerRank > c.loserRank
+        ? `${c.loser} 팬인데 ${c.winner}한테 이걸 지냐… 할 말이 없다`
+        : c.stage === '결승'
+          ? `${c.loser} 팬인데 ${josa(c.winner, '이/가')} 역시 강하더라. 그래도 결승 구경은 잘했다`
+          : `${c.loser} 팬인데 ${c.winner} 만난 것부터가 대진 운이 없었다`,
+    (c) =>
+      c.loserRank <= 6
+        ? `리그에서 잘하면 뭐 하냐 컵에서 이렇게 무너지는데`
+        : c.loserRank >= 14
+          ? `${c.loser} 팬입니다. 리그도 급한데 컵까지 이러면 갈 데가 없다`
+          : `${c.loser} 팬인데 이 컵이 제일 가까운 트로피였다…`,
     (c) => `${c.loser} 게시판 새 글이 안 올라옴 ㅠㅠ`,
     (c) => `솔직히 ${c.winner} 오늘 잘하긴 했다 인정`,
   ],
   analyst: [
-    (c) => `${c.winner} 수비 간격이 끝까지 안 벌어지더라`,
-    (c) => `리그로는 ${c.winnerRank}위 대 ${c.loserRank}위. 단판은 준비 많이 한 쪽이 이긴다`,
-    (c) => `${josa(c.loser, '은/는')} 따라가야 할 때 꺼낼 카드가 없었다`,
+    (c) => `${josa(c.winner, '은/는')} 급할 때도 공을 막 걷어내지는 않더라`,
+    (c) => `리그로는 ${c.winner} ${c.winnerRank}위, ${c.loser} ${c.loserRank}위. 단판은 준비 많이 한 쪽이 이긴다`,
+    (c) => `${josa(c.loser, '은/는')} 급해졌을 때 꺼낼 카드가 없었다`,
     (c) => `체력 관리 잘한 팀이 웃는 게 토너먼트임. ${c.winner} 운영이 영리했다`,
     () => `컵은 벤치까지 잘해야 이기는 대회임`,
     (c) => `${c.winner} 공 뺏고 나가는 속도 좋더라`,
@@ -699,7 +867,54 @@ const CUP_NEUTRAL_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
     () => `내 예측은 오늘도 틀렸습니다 ㅋㅋ`,
     (c) => `${c.winner} 선수들 오늘 밤 회식 각이네 ㅋㅋ`,
     () => `남의 집 불구경이 제일 재밌다 ㅋㅋ`,
-    () => `스코어만 보고 앱 고장 난 줄 ㅋㅋㅋ`,
+    (c) => c.winnerRank > c.loserRank ? `스코어만 보고 앱 고장 난 줄 ㅋㅋㅋ` : `우승 퍼레이드 때문에 내일 길 막히겠네 ㅋㅋ`,
+  ],
+};
+
+/** Under an ordinary win: a good evening, no miracle. Our own side speaks up to twice under one story. */
+const CUP_PLAIN_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
+  diehard: [
+    () => `컵은 이렇게 티 안 나게 하나씩 올라가는 게 제일 좋다`,
+    () => `평일 저녁 하나 통째로 썼는데 이겼으니 됐다`,
+    () => `이런 경기 안 놓치는 게 은근히 어렵다. 잘했다`,
+    (c) => `${c.nextStep} 확인했으니 이제 잔다. 다들 고생했다`,
+    () => `올 시즌은 컵도 마지막까지 보고 싶다`,
+    (c) => `${c.opp}전 앞두고 걱정했던 거 다 취소함`,
+    (c) => c.next ? `${c.next.stage} 상대 ${c.next.opp}. 일정표에 벌써 적어 놨다` : `다음 컵 경기 날짜부터 찾아본다`,
+    (c) => `크게 신날 일은 아닌데 스코어를 자꾸 다시 본다. ${c.score}`,
+    (c) => c.venue === 'away' ? `원정 버스에서 자다 깼는데 이긴 게 꿈이 아니네` : `이긴 날은 유니폼 빨래도 안 귀찮다`,
+    (c) => `${c.hero} 오늘도 제일 먼저 눈에 들어오더라`,
+    () => `리그 보랴 컵 보랴 바쁘다. 이런 걸로 바쁜 건 환영`,
+    (c) => `${c.cup}에서 우리 이름 안 지워지는 거 보는 재미로 산다`,
+  ],
+  rival: [
+    (c) => `${c.opp} 팬인데 이제 리그만 본다. 저녁 하나 비었네`,
+    (c) => `${c.opp} 팬인데 우리 떨어뜨렸으면 끝까지 가라. 중간에 지면 더 억울하다`,
+    () => `우승까지는 아직 멀었다 ㅋ 대진표나 한 번 더 봐라`,
+    (c) => `${c.opp} 팬인데 끝나자마자 유니폼 위에 점퍼부터 입었다`,
+    (c) => `${c.opp} 팬인데 졌는데 화도 안 난다. 그게 더 무섭다`,
+    (c) => `${c.opp} 팬인데 컵은 원래 안 챙겨 본다 (방금 다 봤음)`,
+    (c) => c.next ? `${c.next.opp} 팬인데 ${josa(c.next.stage, '은/는')} 이렇게 안 끝난다. 상대가 우리잖아` : `${c.opp} 팬인데 하이라이트 알림부터 껐다`,
+  ],
+  analyst: [
+    () => `컵은 한 번 지면 일정표에서 통째로 사라진다. 이긴 걸로 할 일은 한 거임`,
+    (c) => c.oppRank > c.userRank
+      ? `리그 ${c.oppRank}위 ${c.opp}, 이겨야 하는 상대였고 이겼음. 그거면 됨`
+      : `리그에서는 ${josa(c.opp, '이/가')} ${c.oppRank}위로 우리보다 위다. 가볍게 볼 승리는 아님`,
+    (c) => c.next ? `${c.next.opp} 최근 경기부터 찾아본다. ${josa(c.next.stage, '은/는')} 또 다른 경기임` : `다음 상대 최근 경기부터 찾아봐야 됨`,
+    (c) => goalsOfScore(c)[1] === 0 ? `안 먹히면 안 떨어진다. 무실점이 제일 큼` : `이기긴 했는데 내준 골 장면은 한 번 더 봐야 됨`,
+    () => `컵 일정이 하나 더 생겼으니 다음 리그 경기 선발부터 다시 따져 봐야 됨`,
+    (c) => c.rotated >= 3 ? `주전 ${c.rotated}명 선발에서 빼고 이겼음. 리그까지 편해진다` : `선발 명단만 봐도 컵을 어떻게 생각하는지 보이더라`,
+    () => `나중에 돌아보면 이런 날 이겨 둔 게 컸다는 말이 꼭 나온다`,
+  ],
+  meme: [
+    () => `컵 대진표에 색칠 한 칸 더 했다`,
+    (c) => `친구가 어디 이겼냐고 묻길래 ${josa(c.opp, '이라/라')}고 또박또박 말해줌`,
+    () => `대진표 접어서 휴대폰 케이스 뒤에 넣고 다니는 중`,
+    () => `이겼는데 다들 왜 이렇게 침착하냐. 나만 소리 질렀냐`,
+    (c) => goalsOfScore(c)[0] <= 2 ? `${goalsOfScore(c)[0]}골 넣은 기념으로 ${goalsOfScore(c)[0]}+1 음료 사 왔다` : `넣은 골 수대로 만두 쪘다가 배 터지는 중`,
+    () => `컵 하는 날인 줄 모르고 약속 잡았다가 화장실에서 문자 중계로 봄`,
+    (c) => c.next ? `${c.next.stage} 날짜 보고 회식 있는 날인지부터 확인함` : `다음 경기 날짜 보고 회식 있는 날인지부터 확인함`,
   ],
 };
 
@@ -723,6 +938,7 @@ export const CUP_COMMENT_POOLS: Record<
   up: buildVoicePools('cup-c-up', CUP_UP_LINES),
   down: buildVoicePools('cup-c-down', CUP_DOWN_LINES),
   neutral: buildVoicePools('cup-c-neu', CUP_NEUTRAL_LINES),
+  plain: buildVoicePools('cup-c-pln', CUP_PLAIN_LINES),
 };
 
 export const CUP_KIND_TONE: Record<CupStoryKind, CupToneGroup> = {
@@ -743,6 +959,7 @@ export const CUP_KIND_TONE: Record<CupStoryKind, CupToneGroup> = {
   cup_exit: 'down',
   cup_exit_rotation: 'down',
   other_champion: 'neutral',
+  plain_win: 'plain',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -795,7 +1012,7 @@ export const CUP_POST_TEMPLATES: Record<'up' | 'down', readonly StoryPostTemplat
       comments: (c) => [
         { text: `거품론자들 오늘 다 숨었음 ㅋㅋ` },
         { text: `${c.opp} 팬인데 오늘은 인정한다` },
-        { text: `ㄴ 오 훈훈하네 ㅋㅋ 리그에서 보자`, isReply: true },
+        { text: `ㄴ 오 훈훈하네 ㅋㅋ 추천 하나 누르고 간다`, isReply: true },
       ],
     },
     {
@@ -815,8 +1032,8 @@ export const CUP_POST_TEMPLATES: Record<'up' | 'down', readonly StoryPostTemplat
       title: (c) => `${c.cup} ${c.stage} 보고 왔다 ㅠㅠ 아직도 손 떨림`,
       body: (c) => `${c.score}, 끝나는 휘슬 울리는 순간 모르는 옆 사람이랑 껴안음 ㅋㅋ 목 다 쉬었다`,
       comments: () => [
-        { text: `부럽다 ㅠㅠ 다음엔 나도 간다` },
         { text: `이 맛에 축구 보는 거지` },
+        { text: `부럽다 ㅠㅠ 다음엔 나도 간다` },
         { text: `ㄴ 다음엔 같이 가자. 나도 모르는 사람 껴안아 보고 싶다`, isReply: true },
       ],
     },
@@ -854,7 +1071,7 @@ export const CUP_POST_TEMPLATES: Record<'up' | 'down', readonly StoryPostTemplat
       comments: () => [
         { text: `2번 ㄹㅇ 거기서 계속 불안했음` },
         { text: `쓰느라 고생했다. 두 번은 못 읽겠다 ㅠ` },
-        { text: `ㄴ 맨날 똑같이 나오니까 상대가 다 읽는 것도 넣어라`, isReply: true },
+        { text: `ㄴ 나는 세 번 읽었다. 읽을수록 화난다`, isReply: true },
       ],
     },
     {
@@ -887,7 +1104,7 @@ export const CUP_POST_TEMPLATES: Record<'up' | 'down', readonly StoryPostTemplat
       comments: () => [
         { text: `정신승리 같지만 맞는 말이긴 함` },
         { text: `쉬는 날 늘어서 좋다는 선수는 한 명도 없을걸` },
-        { text: `ㄴ 리그 우승하면 다 잊는다 ㅋㅋ`, isReply: true },
+        { text: `ㄴ 대신 우리도 저녁이 하루 비잖아 ㅋㅋ`, isReply: true },
       ],
     },
   ],
@@ -917,7 +1134,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `${t.rank}위 ${josa(t.club, '과/와')} ${t.rivalRank}위 ${josa(t.rival, '이/가')} 맞붙습니다. ${t.gapLine} 최근 5경기 ${t.club} ${t.form}, ${t.rival} ${t.rivalForm}. 경계 대상은 ${t.rivalStar}(${t.rivalStarStat})입니다.`,
     ],
     [
-      (t) => `${t.club}-${t.rival} ${t.gapTag}, 다음 경기에서 직접 붙는다`,
+      (t) => `${t.club}-${t.rival} ${t.gapTag}, 다음 리그 경기에서 직접 붙는다`,
       (t) => `${t.gapLine} ${t.rival}에는 ${t.rivalStar}(${t.rivalStarStat})${pt(t.rivalStar, '이/가')}, ${t.club}에는 ${t.ourStar}(${t.ourStarStat})${pt(t.ourStar, '이/가')} 있습니다. 이기는 쪽은 승점 3점을 벌고 상대의 3점까지 막습니다.`,
     ],
     [
@@ -975,7 +1192,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `우승을 다투는 상대에게 직접 승점을 내줬습니다. ${t.gapLine} ${restLine(t)}`,
     ],
     [
-      (t) => `뼈아픈 맞대결 패배, ${t.club} 우승 경쟁 빨간불`,
+      (t) => t.rank === 1 ? `뼈아픈 맞대결 패배, ${josa(t.club, '은/는')} 그래도 1위` : `뼈아픈 맞대결 패배, ${t.club} 우승 경쟁 빨간불`,
       (t) => `${josa(t.rival, '을/를')} 상대로 ${withRo(t.score)} 졌습니다. ${t.gapLine} 최근 5경기 성적은 ${t.form}입니다.`,
     ],
     [
@@ -1015,7 +1232,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `최근 5경기 ${t.form}. 2위 ${josa(t.chaser, '과/와')}의 간격이 한 라운드 만에 더 벌어졌습니다.`,
     ],
     [
-      (t) => `격차 ${t.lead}점! ${t.round}R 순위표 맨 위는 ${t.club}`,
+      (t) => `2위와 격차 ${t.lead}점! ${t.round}R 순위표 맨 위는 ${t.club}`,
       (t) => `${t.ourStar}(${t.ourStarStat})${pt(t.ourStar, '을/를')} 앞세운 ${josa(t.club, '이/가')} 승점을 차곡차곡 쌓고 있습니다. 2위는 ${t.chaser}입니다.`,
     ],
     [
@@ -1037,7 +1254,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `${t.chaser}의 ${t.rivalStar}(${t.rivalStarStat})${pt(t.rivalStar, '이/가')} 추격에 앞장섰습니다. 이제 선두와는 ${t.leadTag}입니다.`,
     ],
     [
-      (t) => `${t.club}, 이제 한 경기만 삐끗하면 1위 내준다`,
+      (t) => `${t.club}, 이제 한 경기만 삐끗해도 1위가 흔들린다`,
       (t) => `남은 ${t.remaining}경기, 2위 ${josa(t.chaser, '과/와')} ${t.leadTag}. ${t.club} 선수들은 경기가 끝난 뒤 다른 구장 결과부터 물었습니다.`,
     ],
   ]),
@@ -1125,8 +1342,8 @@ type TrC = (t: TitleRaceContext) => string;
 
 const TITLE_PREVIEW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   diehard: [
-    (t) => `${t.rival}만 잡으면 우승 반은 먹고 들어간다. 무조건 승리`,
-    (t) => `${t.ourStar} 믿는다. 큰 경기에서 해줄 선수임`,
+    (t) => bothInReach(t) ? `${t.rival}만 잡으면 우승 반은 먹고 들어간다. 무조건 승리` : `${t.rival} 잡으면 순위표 보는 맛이 달라진다. 무조건 승리`,
+    (t) => `큰 경기는 ${t.ourStar} 같은 선수가 해결하는 거다`,
     (t) => `최근 5경기 ${t.form}인데 기세 그대로 가자`,
     () => `승점 6점짜리 경기다. 선수들도 다 알 거다`,
     () => `이번 주 내내 이 경기만 기다렸다`,
@@ -1140,19 +1357,19 @@ const TITLE_PREVIEW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     (t) => `${t.rival} 팬인데 우리 최근 5경기 ${t.rivalForm}. 자신 있냐? ㅋ`,
     (t) => `${josa(t.rivalStar, '이/가')} 이번에도 해결해 줄 거다. 각오해라`,
     () => `이번 맞대결 끝나고 순위표 다시 보자 ㅋ`,
-    (t) => `${t.club} 팬들 순위표 캡처해 둬라. 다음 주엔 바뀌어 있을 테니 ㅋㅋ`,
+    (t) => t.points >= t.rivalPoints && t.gap <= 2 ? `${t.club} 팬들 순위표 캡처해 둬라. 다음 주엔 바뀌어 있을 테니 ㅋㅋ` : `${t.club} 팬들 주말에 약속 잡아 둬라. 이 경기 보면 속만 상한다 ㅋㅋ`,
     (t) => `솔직히 너희 수비로 ${t.rivalStar} 못 막는다`,
-    () => `우승 경쟁은 이제부터 시작이다 ㅋ 쫄리지?`,
-    () => `이번엔 우리가 웃는다. 내기해도 됨`,
+    (t) => bothInReach(t) ? `우승 경쟁은 끝까지 간다 ㅋ 쫄리지?` : `${t.rival} 팬인데 이 경기 하나만 기다렸다 ㅋ 쫄리지?`,
+    (t) => `${t.rival} 팬인데 이번엔 우리가 웃는다. 이 댓글 성지 될 예정`,
     () => `너네 게시판 벌써 불안해하는 거 다 보인다 ㅋㅋ`,
-    () => `우리 감독이 이런 경기 준비는 기가 막히게 함`,
+    (t) => `${t.rival} 벤치도 이 경기만 준비했을걸? 만만하게 보지 마라`,
     (t) => `${t.club} 상대로 질 생각 1도 없음 ㅎㅎ`,
   ],
   analyst: [
     (t) => `${t.rivalStar}(${t.rivalStarStat}) 못 막으면 답 없음. 수미 한 명은 붙여야 된다`,
     (t) => `최근 5경기 ${t.form} 대 ${t.rivalForm}. 분위기는 숫자에 다 나온다`,
-    () => `비겨도 나쁘지 않은 경기라고 봄. 지는 것만 피하자`,
-    (t) => `지금 ${t.gapTag}. 초반에 먼저 누르는 쪽이 끌고 간다`,
+    (t) => t.rank < t.rivalRank ? `비겨도 나쁘지 않은 경기라고 봄. 지는 것만 피하자` : `비기면 저쪽이 웃는다. 후반엔 한 명 더 올려야 됨`,
+    (t) => `지금 ${josa(t.rival, '과/와')} ${t.gapTag}. 초반에 먼저 누르는 쪽이 끌고 간다`,
     () => `측면 뒤로 한 번 뚫리면 끝이다. 올라갈 때 눈치 봐야 함`,
     (t) => `${t.ourStar}(${t.ourStarStat})${pt(t.ourStar, '이/가')} 편하게 공 받는 장면이 몇 번 나오느냐가 관건`,
     () => `이런 경기는 코너킥 하나로 갈리는 경우가 많다. 키커 잘 골라라`,
@@ -1164,7 +1381,7 @@ const TITLE_PREVIEW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     () => `이번 주말은 약속 다 취소다 ㅋㅋ`,
     () => `심장약, 치킨, 맥주 3종 세트 준비 완료`,
     () => `경기 전날 설레발 치는 사람은 강퇴합니다 ㅋㅋ`,
-    (t) => `${t.rival} 팬 친구랑 내기 걸었다. 지면 상대 팀 유니폼 입고 출근함 ㅠ`,
+    (t) => `${t.rival} 팬 친구랑 약속했다. 지는 쪽이 상대 팀 유니폼 입고 출근함 ㅠ`,
     () => `벌써 손에 땀 난다 ㅋㅋㅋ 아직 경기 시작도 안 했는데`,
     () => `이날 게시판 서버 터질 듯 ㅋㅋ`,
     (t) => `${t.rivalStar} 그날만 늦잠 자게 해주세요 제발`,
@@ -1183,7 +1400,7 @@ const TITLE_UP_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     () => `선수들 진짜 고맙다. 이런 날 때문에 응원한다`,
     (t) => `승점 ${t.points}점! 숫자만 봐도 배부르다`,
     () => `우승 경쟁 이런 맛에 하는 거지 ㅠㅠ`,
-    () => `예전 같았으면 이런 고비에서 미끄러졌을 텐데`,
+    () => `이런 고비에서 안 미끄러지는 게 제일 무서운 거다`,
     (t) => `${t.ourStar} 없었으면 어쩔 뻔했냐`,
     (t) => ifLeft(t, `남은 ${t.remaining}경기도 이대로만 하자`, `마지막 경기까지 잘 버텼다`),
     () => `오늘부터 행복 회로 풀가동한다 ㅋㅋ`,
@@ -1191,20 +1408,24 @@ const TITLE_UP_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   ],
   rival: [
     (t) => `${t.rival} 팬인데 진짜 할 말이 없다…`,
-    () => `우리 감독 지금 무슨 생각하는지 모르겠다 ㅠㅠ`,
+    (t) => `${t.rival} 팬인데 우리 감독 무슨 생각인지 모르겠다 ㅠㅠ`,
     (t) => `${t.rivalStar} 혼자로는 안 되더라`,
-    (t) => ifLeft(t, `아직 안 끝났다. 남은 경기에서 뒤집는다`, `이렇게 끝나네… 할 말이 없다`),
+    (t) => ifLeft(t, `${t.rival} 팬인데 아직 안 끝났다. 남은 ${t.remaining}경기 누가 먼저 미끄러지나 보자`, `${t.rival} 팬인데 이렇게 끝나네… 할 말이 없다`),
     () => `운으로 오래 못 간다 ㅋ 두고 보자`,
-    () => `우리 게시판 지금 초상집이다 ㅠ 보드진 나가라`,
+    (t) => `${t.rival} 팬인데 우리 게시판 지금 초상집이다 ㅠ`,
     (t) => `솔직히 ${t.club} 요즘 너무 잘하긴 한다. 인정할 건 인정`,
-    () => `순위표 보기 싫어서 앱 지웠다`,
-    () => `판정 한두 개만 달랐어도 지금 순위 달랐다 진짜`,
+    (t) => `${t.rival} 팬인데 순위표 보기 싫어서 앱 지웠다`,
+    (t) => `${t.rival} 팬인데 오늘 축구 얘기는 안 하련다… 속만 쓰리다`,
     (t) => ifLeft(t, `${t.club} 팬들 너무 좋아하지 마라. 아직 ${t.remaining}경기 남음`, `${t.club} 팬들 오늘 하루는 봐준다`),
-    () => `솔직히 쉽지 않네… 그래도 끝까지 본다`,
-    () => `우리 팀 이적시장 때 뭐 했냐… 거기서 갈렸다`,
+    (t) => `${t.rival} 응원하기 쉽지 않네… 그래도 끝까지 본다`,
+    (t) => `${t.rival} 팬인데 우리는 이적시장 때 뭐 했냐… 거기서 갈렸다`,
   ],
   analyst: [
-    (t) => ifLeft(t, `남은 ${t.remaining}경기, 하던 대로만 하면 주도권은 우리 쪽이다`, `끝까지 안 무너진 게 제일 컸다`),
+    (t) => ifLeft(
+      t,
+      t.rank === 1 ? `남은 ${t.remaining}경기, 하던 대로만 하면 주도권은 우리 쪽이다` : `남은 ${t.remaining}경기, 위에서 미끄러지는 날 우리가 이겨 놔야 한다`,
+      `끝까지 안 무너진 게 제일 컸다`,
+    ),
     (t) => `다들 ${t.hero} 얘기만 하는데 옆에서 받쳐주는 애들도 봐야 됨`,
     () => `이기고 있을 때 안 흔들리는 게 우승팀이랑 아닌 팀 차이임`,
     () => `승점 같아지면 득실차로 갈린다. 한 골이라도 더 넣어둬라`,
@@ -1248,11 +1469,11 @@ const TITLE_DRAW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   rival: [
     (t) => `${t.rival} 팬인데 우리도 아쉽다. 오늘은 서로 조용히 가자`,
     (t) => `${t.club} 오늘 살았네 ㅋ 봐준 거다`,
-    (t) => `우리 ${t.rivalStar} 한 번만 더 잡았으면 끝났다`,
+    (t) => `${t.rival} 팬인데 우리 ${t.rivalStar} 한 번만 더 잡았으면 끝났다`,
     () => `비기고 좋아하는 거 보니 급하긴 급했나 봐 ㅋㅋ`,
     () => `솔직히 둘 다 지기 싫어서 벌벌 떨던데`,
     () => `우리끼리 비기면 제일 좋은 건 다른 팀이지 뭐`,
-    () => `난 이 결과 우리가 이득이라고 보는데 ㅎㅎ`,
+    (t) => `${t.rival} 팬인데 난 이 결과 우리가 이득이라고 봄 ㅎㅎ`,
     (t) => `다음엔 ${t.club} 그냥 안 보낸다`,
   ],
   analyst: [
@@ -1261,14 +1482,14 @@ const TITLE_DRAW_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     () => `맞대결이 비기면 결국 다른 경기 승점이 순위를 정한다`,
     (t) => `다들 ${t.rivalStar} 얘기만 했는데 경기는 열한 명이 하는 거더라`,
     () => `비기고 나면 놓친 공 하나하나가 다 아까워 보임`,
-    (t) => `비겼으니 격차는 그대로. ${t.gapTag}`,
+    (t) => `비겼으니 ${josa(t.rival, '과/와')} 격차는 그대로. ${t.gapTag}`,
     () => `안 지는 운영으로는 나쁘지 않았음. 이기는 운영은 아니었고`,
     () => `끝나고 양쪽 벤치 표정이 똑같더라`,
   ],
   meme: [
     () => `이긴 것도 진 것도 아니라서 표정을 못 정하겠음`,
     (t) => `${t.rival} 팬 친구랑 동시에 한숨 쉼 ㅋㅋ`,
-    () => `친구랑 내기했는데 비겨서 각자 계산함`,
+    () => `시켜 둔 치킨이 축하용인지 위로용인지 아직 못 정함`,
     () => `90분 소리 지르고 남은 건 1점과 쉰 목`,
     () => `비긴다고 맞힌 우리 아빠 하루 종일 자랑 중`,
     () => `미지근한 맥주 같은 경기였다`,
@@ -1291,14 +1512,18 @@ const TITLE_DOWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     (t) => `그래도 ${t.round}R까지 우승 경쟁하고 있는 게 어디냐`,
   ],
   rival: [
-    (t) => ifLeft(t, `${t.rival} 팬입니다 ㅋㅋ 이제 진짜 우승 경쟁 시작이다`, `${t.rival} 팬입니다 ㅋㅋ 마지막 날 잘 먹고 갑니다`),
+    (t) => ifLeft(
+      t,
+      (t.rivalTopGap ?? Infinity) <= TITLE_REACH ? `${t.rival} 팬입니다 ㅋㅋ 이제 진짜 우승 경쟁 시작이다` : `${t.rival} 팬입니다 ㅋㅋ 오늘은 저희가 웃습니다`,
+      `${t.rival} 팬입니다 ㅋㅋ 마지막 날 잘 먹고 갑니다`,
+    ),
     (t) => `${t.club} 팬들 설레발 치던 거 어디 갔냐 ㅋㅋ`,
-    (t) => `우리 ${t.rivalStar} 보고 좀 배워라 ㅋ`,
+    (t) => `${t.rival} 팬인데 우리 ${t.rivalStar} 보고 좀 배워라 ㅋ`,
     () => `거품 빠지는 소리 들린다~ ㅋㅋㅋ`,
-    () => `순위표 다시 봐라. 숨소리 들리지? ㅋㅋ`,
+    (t) => t.gap <= 3 ? `순위표 다시 봐라. ${t.rival} 숨소리 들리지? ㅋㅋ` : `${t.rival} 팬인데 순위표는 매주 바뀐다 ㅋㅋ 방심하지 마라`,
     () => `우승은 꾸준한 팀이 하는 거다 ㅎㅎ`,
     (t) => `${t.club} 최근 5경기 ${t.form} 실화냐 ㅋㅋ`,
-    () => `이제 쫄리지? 우리 팀 요즘 장난 아니다 ㅋㅋ`,
+    (t) => `${t.rival} 팬인데 이제 좀 쫄리지? ㅋㅋ`,
     () => `너네 게시판 구경 왔다 ㅋㅋ 왜 이렇게 조용해`,
     () => `벌써 트로피 닦던 사람들 걸레 내려놔라 ㅋ`,
   ],
@@ -1309,7 +1534,7 @@ const TITLE_DOWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     (t) => `공이 ${t.ourStar} 쪽으로만 간다. 거기 막히면 답이 없음`,
     () => `한 번 흐름이 넘어가면 되찾는 데 너무 오래 걸린다`,
     (t) => `상대한텐 ${t.rivalStar}(${t.rivalStarStat})${pt(t.rivalStar, '이/가')} 있고 우리한텐 없다는 게 차이`,
-    (t) => ifLeft(t, `지금 ${t.gapTag}. 이제부턴 약팀 상대로 안 흘리는 싸움이다`, `결국 ${t.gapTag}. 중간에 흘린 경기들이 떠오른다`),
+    (t) => ifLeft(t, `지금 ${josa(t.rival, '과/와')} ${t.gapTag}. 이제부턴 약팀 상대로 안 흘리는 싸움이다`, `결국 ${josa(t.rival, '과/와')} ${t.gapTag}. 중간에 흘린 경기들이 떠오른다`),
     () => `코너킥 줄 때마다 불안한 거 나만 그러냐`,
     () => `상대가 우리보다 준비를 더 해 온 느낌이었음`,
     () => `다들 몸이 굳었더라. 부담이 큰 건 알겠는데`,
@@ -1339,11 +1564,11 @@ const TITLE_CROWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
   ],
   rival: [
     (t) => `${t.rival} 팬인데… 축하한다. 올 시즌은 너네가 더 강했다`,
-    (t) => (t.isLastSeason ? `축하는 하는데 박수는 한 손으로 친다 ㅋ` : `내년엔 우리가 뺏어온다 기다려라`),
+    (t) => (t.isLastSeason ? `축하는 하는데 박수는 한 손으로 친다 ㅋ` : `내년엔 ${josa(t.rival, '이/가')} 뺏어온다 기다려라`),
     (t) => `인정하기 싫은데 ${t.club} 우승 자격 있다`,
-    () => `우리 보드진은 이걸 보고도 가만히 있냐`,
+    (t) => `${t.rival} 보드진은 이걸 보고도 가만히 있냐`,
     () => `우승 축하는 해줌. 근데 너무 시끄럽게 굴지는 마라 ㅋ`,
-    () => `이 격차를 못 좁힌 우리 팀이 문제다…`,
+    (t) => `${t.rival} 팬인데 오늘은 순위표 안 본다…`,
   ],
   analyst: [
     () => `질 경기 비기고 비길 경기 이긴 게 결국 우승이다`,
@@ -1351,7 +1576,7 @@ const TITLE_CROWN_LINES: Record<StoryCommentVoice, readonly TrC[]> = {
     (t) => `승점 ${t.points}점. 한두 경기 반짝해서는 못 따는 점수임`,
     () => `고비 때마다 안 무너진 게 제일 컸다`,
     () => `벤치까지 다 같이 딴 트로피다`,
-    () => `이제 관심은 하나. 이 선수들 다 지킬 수 있냐`,
+    (t) => (t.isLastSeason ? `이 선수들 이름, 등번호 순서대로 다 외울 수 있다` : `이제 관심은 하나. 이 선수들 다 지킬 수 있냐`),
   ],
   meme: [
     () => `오늘 동네 치킨집 매출 우리가 다 올림 ㅋㅋ`,
@@ -1425,6 +1650,13 @@ export const TITLE_HOT_FORM_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'trc-p-lead-3',
 ]);
 
+/** Speak of the match against that rival: not under a story about the table */
+export const TITLE_HEAD_TO_HEAD_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'trc-c-up-rival-3',
+  'trc-c-down-analyst-3',
+  'trc-c-down-analyst-6',
+]);
+
 /** Says the rival has a scorer and we have none: used only when he really has more league goals than our best man. */
 export const TITLE_RIVAL_SCORER_TEMPLATE_IDS: ReadonlySet<string> = new Set(['trc-c-down-analyst-6']);
 
@@ -1479,7 +1711,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       boardTag: '실시간',
       hotWeight: 2,
       title: (t) => `${t.rival}전 ${t.score}!! 순위표 보러 가자 ㅋㅋㅋ`,
-      body: (t) => `${t.hero} 업고 다녀야 된다. 승점 6점짜리 경기 잡고 ${t.rank}위(승점 ${t.points}). ${t.rival} 팬들 표정 궁금하네 ㅋㅋ`,
+      body: (t) => `${t.hero} 업고 다녀야 된다. 승점 6점짜리 경기 잡고 우리 ${t.rank}위(승점 ${t.points}). ${t.rival} 팬들 표정 궁금하네 ㅋㅋ`,
       comments: (t) => [
         { text: `오늘 같은 날 때문에 축구 본다 ㅠㅠ` },
         { text: `${t.rival} 게시판 지금 난리 났더라 ㅋㅋ` },
@@ -1502,9 +1734,9 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
     id: 'trc-p-sixup-3',
     boardTag: '갈드컵',
     title: (t) => ifLeft(t, `${t.rival} 잡은 지금 ${t.club} 우승 확률 몇 %라고 봄?`, `${t.rival} 잡고 끝낸 시즌, 몇 점 줄래?`),
-    body: (t) => ifLeft(t, `남은 ${t.remaining}경기, ${t.rank}위에 승점 ${t.points}점. 난 반은 넘는다고 본다`, `최종 ${t.rank}위에 승점 ${t.points}점. 난 10점 만점에 8점 준다`),
+    body: (t) => ifLeft(t, `남은 ${t.remaining}경기, ${t.rank}위에 승점 ${t.points}점. ${t.rank === 1 ? '난 반은 넘는다고 본다' : '난 셋 중 하나는 된다고 본다'}`, `최종 ${t.rank}위에 승점 ${t.points}점. 난 10점 만점에 8점 준다`),
     comments: (t) => [
-      { text: ifLeft(t, `70%. 오늘처럼만 하면 충분함`, `9점. 마지막을 이기고 끝냈잖아`) },
+      { text: ifLeft(t, t.rank === 1 ? `70%. 오늘처럼만 하면 충분함` : `40%. 위에서 한 번만 미끄러져 주면 된다`, `9점. 마지막을 이기고 끝냈잖아`) },
       { text: `${t.rival} 팬인데 너무 후하다 ㅋ` },
       { text: `ㄴ 정신승리 잘 보고 갑니다 ㅋㅋ`, isReply: true },
       ],
@@ -1535,7 +1767,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       id: 'trc-p-sixup-6',
       boardTag: '실시간',
       title: (t) => `${t.round}R ${t.rival}전 = 올 시즌 최고 경기 인정?`,
-      body: (t) => `${withRo(t.score)} 이긴 것도 이긴 건데, 우승 다투는 팀 상대로 이렇게 당당하게 하는 거 처음 본다`,
+      body: (t) => `${withRo(t.score)} 이긴 것도 이긴 건데, 우승 다투는 팀 상대로 이렇게 당당하게 할 줄은 몰랐다`,
       comments: () => [
         { text: `인정. 풀경기로 한 번 더 본다` },
         { text: `최고는 우승 확정하는 경기지` },
@@ -1549,7 +1781,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       boardTag: '실시간',
       hotWeight: 2,
       title: (t) => ifLeft(t, `${t.rival}한테 ${t.score}… 우승 경쟁 이제 어떻게 되냐`, `${t.rival}한테 ${t.score}… 시즌이 이렇게 끝나네`),
-      body: (t) => `승점 6점짜리 경기 내줬다. ${t.rank}위(승점 ${t.points}). 순위표 켰다 껐다 하는 중`,
+      body: (t) => `승점 6점짜리 경기 내줬다. 우리 ${t.rank}위(승점 ${t.points}). 순위표 켰다 껐다 하는 중`,
       comments: (t) => [
         { text: `오늘은 순위표 보지 마라` },
         { text: `오늘은 진짜 아프다… 잠 안 올 듯` },
@@ -1633,11 +1865,11 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       body: (t) =>
         ifLeft(
           t,
-          `승점 ${t.points}점, 2위 ${t.chaser} ${t.rivalPoints}점. 다른 팀 결과 볼 필요 없이 우리만 이기면 되는 자리다. ${t.ourStar} 다치지만 마라`,
+          `승점 ${t.points}점, 2위 ${t.chaser} ${t.rivalPoints}점. ${t.lead > 0 ? '다른 팀 결과 볼 필요 없이 우리만 이기면 되는 자리다' : '승점이 같아서 한 골이 아쉬운 자리다'}. ${t.ourStar} 다치지만 마라`,
           `승점 ${t.points}점, 2위 ${t.chaser} ${t.rivalPoints}점. 끝까지 자리를 지켰다. ${t.ourStar} 진짜 고생했다`,
         ),
-      comments: () => [
-        { text: `남의 경기 안 봐도 되는 게 제일 좋다` },
+      comments: (t) => [
+        { text: t.lead > 0 ? `남의 경기 안 봐도 되는 게 제일 좋다` : `이제 이길 때 한 골씩 더 넣어라` },
         { text: `부상만 안 터지면 된다 제발` },
         { text: `ㄴ 쉬운 경기에서 주전 좀 빼주자`, isReply: true },
       ],

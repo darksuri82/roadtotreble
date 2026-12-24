@@ -587,6 +587,8 @@ export interface DynastySeasonSnapshot {
   retiredAfterSeasonIds?: string[];
   /** v11.3.0: Rival / final-opponent facts for the cinematic dynasty epilogue */
   epilogueFacts?: DynastySeasonEpilogueFacts;
+  /** v13.1.0: what the chronicle cards are built from */
+  chronicleFacts?: import('./chronicle').SeasonChronicleFacts;
   /** v12.11.0: All-competition (league + cup + UCL) record summary for 3-season Dynasty Hall of Fame header */
   allCompRecord?: {
     played: number;
@@ -728,6 +730,12 @@ export interface DynastyCareerState {
   academyGrowthEvents?: import('./game').AcademyGrowthEvent[];
   /** v12.6.2: Cumulative list of every youth name ever generated across all seasons in this save */
   usedYouthNames?: string[];
+  /** v13.1.0: what happened between us and every club we met on this run (missing in older saves) */
+  rivalries?: import('./rivalry').DynastyRivalryState;
+  /** v13.1.0: players who wore our shirt on this run and left it, by player id */
+  alumni?: Record<string, import('./rivalry').AlumniRecord>;
+  /** v13.1.0: which lines of the news banks were printed on this run, by bank: two base-36 digits each, oldest first */
+  newsDeck?: Record<string, string>;
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';
@@ -760,6 +768,14 @@ export type NewsHeroVisualKind =
   | 'medical_injury_blow'
   | 'tactical_pressure'
   | 'ucl_knockout_night'
+  // v13.1.0 rivals, old pupils and late nights
+  | 'rivalry_tunnel'
+  | 'derby_flares'
+  | 'ex_player_goal'
+  | 'ex_player_wall'
+  | 'rain_late_goal'
+  | 'touchline_feud'
+  | 'press_night'
   // Backward-compatible v11.0/v11.1 scene kinds
   | 'transfer_deal'
   | 'big_match'
@@ -788,6 +804,20 @@ export interface NewsHeroVisualMeta {
   statChip?: string;
   isWin?: boolean;
   isLoss?: boolean;
+  /** v13.1.0 their manager's name as in the club catalogue (his look follows from it); missing: nobody knows him */
+  rivalManager?: string;
+  /** v13.1.0 the old pupil's bearing after his goal */
+  attitude?: 'respect' | 'provoke';
+  /** v13.1.0 a second named man in the picture, in the right-hand club's shirt */
+  foeName?: string;
+  /** v13.1.0 where our match was played: who wore the change kit and whose stand it is. Missing: at home */
+  venue?: 'home' | 'away' | 'neutral';
+  /** v13.1.0 hattrick_blitz: his goals in that match, for the caption */
+  goalCount?: number;
+  /** v13.1.0 how our manager answered on the phone (rivalry_tunnel, touchline_feud, press_night) */
+  stance?: 'calm' | 'bold' | 'silent' | 'warm' | 'edgy';
+  /** v13.1.0 press_night: the paper that asked ('프리미어 데일리'), so the same reporter sits there as on the phone. Missing: nobody asked, he wrote to an old pupil */
+  pressName?: string;
 }
 
 export interface NewsCommunityComment {
@@ -859,6 +889,12 @@ export interface SeasonNewsFeedState {
   toldStoryKeys?: string[];
   /** v12.91.0: fixed article lines by last use, oldest first (`slot.index`, capped) */
   recentLineKeys?: string[];
+  /** v13.1.0: the most sell-outs the papers have counted this season: a sold-out match stays sold out */
+  soldOut?: number;
+  /** v13.1.0: our home matches at the time of that count: it cannot grow by more than were played since */
+  soldOutHome?: number;
+  /** v13.1.0: the final gate figures of the season have been told */
+  gateClosedTold?: true;
 }
 
 export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';

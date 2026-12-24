@@ -109,10 +109,11 @@ describe('2-solo-3: the story of the players who left', () => {
 
   it('names only the players of the line the story is about', () => {
     const lines = manyLines({
-      matchdayBreakdown: breakdown('DF'), departedCorePlayers: [KIMMICH, gone('s', '살리바', 'DF'), YILDIZ], seasonTurnoverCount: 0,
+      // a name no player has: the squad of this test is drawn at random and may hold the real one
+      matchdayBreakdown: breakdown('DF'), departedCorePlayers: [KIMMICH, gone('s', '살리바', 'DF'), { ...YILDIZ, name: '떠난공격수' }], seasonTurnoverCount: 0,
     });
     expect(lines.some((l) => /수비수가 또|그 수비진은/.test(l))).toBe(true);
-    expect(lines.filter((l) => l.includes('일디즈'))).toEqual([]);
+    expect(lines.filter((l) => l.includes('떠난공격수'))).toEqual([]);
   });
 
   it('tells the same departures once a season, and leaves out a player who came back', () => {

@@ -135,6 +135,7 @@ import type { MatchdayWalkinMode } from '../../types/matchdayRoom';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
+import { OpponentHistoryLine } from '../league/OpponentHistoryLine';
 import {
   SquadGrowthHistoryTab,
   useSquadGrowthOverview,
@@ -2646,6 +2647,7 @@ export function UclDashboard() {
                   <MatchDayTacticsRoom
                     opponent={uclOpponent}
                     opponentRoster={uclNextOppRoster}
+                    opponentHistory={<OpponentHistoryLine opponent={uclOpponent} roster={uclNextOppRoster} />}
                     opponentSubtitle={
                       uclOppEntry
                         ? `Pot ${uclOppEntry.pot} · ${uclOppEntry.originLabel}`

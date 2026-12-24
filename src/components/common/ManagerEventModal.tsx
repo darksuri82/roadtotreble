@@ -9,6 +9,7 @@ import type {
   ManagerEventSceneId,
 } from '../../types/condition';
 import { getSceneMatchOutcome } from '../../data/managerEvents';
+import { resolveAiManagerAppearance } from '../../engine/clubhouseCharacterSprites';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import { ManagerChoiceCards, ManagerOutcomeChips } from './ManagerChoiceCards';
 import { PixelEventSceneBanner } from './PixelEventSceneBanner';
@@ -82,6 +83,7 @@ export function ManagerEventModal({
   if (!shown) return null;
 
   const sceneId = shown.sceneId ?? FALLBACK_SCENE[shown.category];
+  const bench = about?.rivalBench;
   const title = activeEvent ? activeEvent.title : (lastResolution?.eventTitle ?? '');
 
   return (
@@ -120,6 +122,9 @@ export function ManagerEventModal({
                 : null
             }
             compact={!activeEvent}
+            rival={bench && resolveAiManagerAppearance({ name: bench.manager, clubPrimary: bench.primary, clubSecondary: bench.secondary }).avatarConfig}
+            rivalColors={bench}
+            occasion={`${about?.nextMatchLabel ?? ''}|${bench?.manager ?? about?.targetPlayerId ?? ''}`}
             matchOutcome={activeEvent ? getSceneMatchOutcome(activeEvent) : lastResolution?.matchOutcome}
           />
         </div>

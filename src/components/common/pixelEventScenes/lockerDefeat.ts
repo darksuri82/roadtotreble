@@ -30,7 +30,7 @@ function jersey(c: PixelCanvas, x: number, y: number, digit: string) {
     '...pPPpPPPPPpPpppp....',
     '....ppPpppPPppppp.....',
   ]);
-  shirtNumber(c, x + 10, y + 8, digit, 'S');
+  shirtNumber(c, x + 10, y + 8, digit, 'N');
 }
 
 function stall(c: PixelCanvas, x: number, digit: string, salt: number) {
@@ -92,7 +92,7 @@ function paint(): SceneLayer[] {
   const towel = ['5', '6', '7'] as const;
   for (const [x, y, rx] of [[24, 111, 15], [77, 115, 21], [265, 115, 21], [323, 115, 21]]) c.fill(oval(x, y, rx, 3), '0');
   c.blit(leaningOnWall(kit), 5, 47);
-  shirtNumber(c, 23, 67, '6', 'S');
+  shirtNumber(c, 23, 67, '6', 'N');
   // the one under the lamp is the player the talk is about
   c.blit(seatedElbowsOnKnees(kit, 'bowed', towel, SUBJECT_HANDS), 57, 57, { inks: SUBJECT_INKS });
   c.blit(seatedElbowsOnKnees(dim, 'towel', towel), 245, 57);

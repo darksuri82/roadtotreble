@@ -394,10 +394,12 @@ export function resolveAiManagerAppearance(params: {
   clubPrimary: string;
   clubSecondary: string;
 }): LayeredCharAppearance {
-  const h = hashString(`coach:${params.name}`);
+  // texts and saves often carry '… 감독', which would give the same man another face
+  const name = params.name.replace(/ 감독$/, '');
+  const h = hashString(`coach:${name}`);
   // the hash is unsigned: a signed shift would turn half of the names into a negative index
   const pick = <T,>(from: readonly T[], shift: number): T => from[(h >>> shift) % from.length];
-  const known = COACH_LOOKS[params.name];
+  const known = COACH_LOOKS[name];
   const tones: readonly ManagerSkinToneId[] = ['light', 'peach', 'warm'];
   const hairs = known?.hairColor
     ? OPPONENT_COACH_HAIRS.filter((style) => style !== 'bald')

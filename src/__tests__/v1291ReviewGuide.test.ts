@@ -194,8 +194,10 @@ describe('v12.91 review: the guides say what the game does', () => {
   it('the phone is described by who really writes', () => {
     const line = '홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다.';
     const notes = PATCH_NOTES.find((n) => n.version === 'v12.91.0')!.sections.flatMap((s) => s.items);
-    expect(words(createElement(GuideClubTierSection))).toContain(line);
-    expect(soloTutorialSrc).toContain(line);
+    // v13.1.0 the guide and the tutorial also name the three who write since then
+    const now = '홍보팀, 주장, 선수, 코치진, 사업팀, 기자, 상대 감독이 묻고 이사회, 스폰서, 에이전트, 옛 제자가 소식을 전합니다.';
+    expect(words(createElement(GuideClubTierSection))).toContain(now);
+    expect(soloTutorialSrc).toContain(now);
     expect(notes.some((i) => i.includes(line))).toBe(true);
     expect(notes.find((i) => i.startsWith('**구단 현황**'))).toContain('[구단 업무]의 수지');
     // the season cap on face-to-face scenes is the one the notes promise

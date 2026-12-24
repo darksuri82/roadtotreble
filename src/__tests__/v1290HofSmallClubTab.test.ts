@@ -24,7 +24,8 @@ describe('v12.90.0 small-club hall of fame tab', () => {
   it('no screen promises that the old global records are still listed', () => {
     for (const src of [guideSrc, legacyHubSrc, whatsNewSrc]) {
       expect(src).not.toContain('이전 규정');
-      expect(src).toContain('내 명예의 전당 기록은 그대로입니다');
+      // its own tab in What's New rolls off after five releases
+      if (src !== whatsNewSrc || isInReleaseWindow('v12.90.0')) expect(src).toContain('내 명예의 전당 기록은 그대로입니다');
     }
     const notes = PATCH_NOTES.flatMap((n) => n.sections.flatMap((t) => t.items)).join('\n');
     expect(notes).not.toContain('「이전 규정」으로 표시합니다');

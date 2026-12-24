@@ -106,9 +106,9 @@ function makeSnap(n: 1 | 2 | 3, overrides: Partial<DynastySeasonSnapshot> = {}):
 }
 
 describe('v11.8.4 (1-B-2) pixel scene expansion, 14-component standards & single-line title', () => {
-  it('1) News pixel scenes expanded from 15 -> 24 (+9 unique) with zero internal SVG <text>', () => {
-    expect(NEWS_HERO_SCENE_IDS.length).toBe(24);
-    expect(new Set(NEWS_HERO_SCENE_IDS).size).toBe(24);
+  it('1) 31 kinds of news stories (15 -> 24 -> 31) with zero internal SVG <text>', () => {
+    expect(NEWS_HERO_SCENE_IDS.length).toBe(31);
+    expect(new Set(NEWS_HERO_SCENE_IDS).size).toBe(31);
 
     const expectedNew = [
       'derby_clash',
@@ -120,6 +120,13 @@ describe('v11.8.4 (1-B-2) pixel scene expansion, 14-component standards & single
       'medical_injury_blow',
       'tactical_pressure',
       'ucl_knockout_night',
+      'rivalry_tunnel',
+      'derby_flares',
+      'ex_player_goal',
+      'ex_player_wall',
+      'rain_late_goal',
+      'touchline_feud',
+      'press_night',
     ] as const;
     for (const id of expectedNew) {
       expect(NEWS_HERO_SCENE_IDS).toContain(id);

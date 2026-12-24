@@ -49,6 +49,8 @@ export interface ManagerEventContextVars {
   streak: number;
   playerName?: string;
   positionGroup?: string;
+  /** v13.1.0 whatever else a text names ({score}, {apps}), as it was when the text was sent */
+  facts?: Readonly<Record<string, string | number>>;
 }
 
 const EVENT_PARTICLE_PAIRS: Record<string, JosaPair> = {
@@ -91,6 +93,7 @@ export function interpolateEventText(
     playerCallName: vars.playerName ? playerFamilyName(vars.playerName) : '너',
     positionGroup: vars.positionGroup ?? '선수단',
   };
+  for (const [key, value] of Object.entries(vars.facts ?? {})) values[key] = String(value);
   // v12.88 "{managerName} 감독" with the default name "신임 감독" is not doubled
   const titled = text.replace(/\{managerName\} 감독/g, formatManagerTitle(vars.managerName));
   // v12.66: the particle after a filled-in name is picked for that name
@@ -887,6 +890,7 @@ export function assembleManagerEvent(input: {
   lastMatch?: MatchResult | null;
   lastMatchOpponentName?: string;
   lastMatchWasUserHome?: boolean;
+  facts?: ManagerEventContextVars['facts'];
 }): ActiveManagerEvent {
   const chosenTemplate = applyManagerEventVariant(input.template, input.variantId);
   const {
@@ -916,6 +920,7 @@ export function assembleManagerEvent(input: {
     positionGroup: chosenTemplate.positionGroup
       ? POSITION_GROUP_LABELS[chosenTemplate.positionGroup]
       : undefined,
+    ...(input.facts ? { facts: input.facts } : {}),
   };
 
   const isCommercial = chosenTemplate.category === 'commercial';
@@ -1182,7 +1187,7 @@ export function resolveManagerEventChoice(params: {
   // Safe choices keep players in steady equilibrium (up to +2);
   // Medium choices push into +3/+4 (OVR +1); High-risk success unlocks +5 🔥 (OVR +2)!
   const tierMaxPositiveCap =
-    riskTier === 'high' ? 5 : riskTier === 'medium' ? 4 : 2;
+    riskTier === 'high' ? 5 : wasRisky ? 4 : 2;
 
   const applyDeltaToPlayer = (
     playerId: string,
@@ -1369,6 +1374,8 @@ export function resolveManagerEventChoice(params: {
       target: {
         templateId: event.templateId,
         targetScope: event.targetScope,
+        ...(event.nextMatchLabel ? { nextMatchLabel: event.nextMatchLabel } : {}),
+        ...(event.rivalBench ? { rivalBench: event.rivalBench } : {}),
         ...(event.positionGroup ? { positionGroup: event.positionGroup } : {}),
         ...(event.targetScope === 'player' && event.targetPlayerName
           ? {

@@ -9,7 +9,6 @@ import { MANAGER_OFFICE } from './managerOffice';
 import { MEDICAL_ICE_BATH, MEDICAL_ROOM } from './medicalRoom';
 import { PRESS_FLASH } from './pressFlash';
 import type { SceneArt, SceneLayer, SceneMood, ScenePlane } from './sceneTypes';
-import { STADIUM_TUNNEL, STADIUM_TUNNEL_HEADPHONES, STADIUM_TUNNEL_HEELS_UP } from './stadiumTunnel';
 import { TRAINING_RAIN, TRAINING_RAIN_DRILL } from './trainingRain';
 
 export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
@@ -19,7 +18,6 @@ export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
   press_night_flash: PRESS_FLASH,
   commercial_boardroom: CONTRACT_TABLE,
   club_boardroom: BOARDROOM,
-  stadium_tunnel: STADIUM_TUNNEL,
   medical_rehab_room: MEDICAL_ROOM,
 };
 
@@ -27,8 +25,6 @@ export const SCENE_ARTS: Partial<Record<ManagerEventSceneId, SceneArt>> = {
 const EVENT_ARTS: Readonly<Record<string, SceneArt>> = {
   lr_team_14_medical_recovery_talk: MEDICAL_ICE_BATH,
   lr_pos_11_df_high_line_courage: TRAINING_RAIN_DRILL,
-  lr_plr_06_ace_big_match_talk: STADIUM_TUNNEL_HEADPHONES,
-  lr_pos_08_mf_cup_battle: STADIUM_TUNNEL_HEELS_UP,
 };
 
 export function resolveSceneArt(sceneId: ManagerEventSceneId, eventId?: string): SceneArt | undefined {
@@ -68,17 +64,28 @@ function mix(hex: string, towards: string, amount: number): string {
 
 const CLUB_SHADOW = '#0b1020';
 
+function luma(hex: string): number {
+  const [r, g, b] = channels(hex);
+  return r * 0.3 + g * 0.59 + b * 0.11;
+}
+
 /** black kits are drawn as charcoal, otherwise the shirt disappears into a night scene */
 function readable(primary: string): string {
-  const [r, g, b] = channels(primary);
-  return r * 0.3 + g * 0.59 + b * 0.11 < 40 ? mix(primary, '#64748b', 0.38) : primary;
+  return luma(primary) < 40 ? mix(primary, '#64748b', 0.38) : primary;
+}
+
+/** the number on a shirt, in the club's own colour as long as it can be read: not yellow on white, not green on red */
+export function printOn(shirt: string, colour: string): string {
+  const cloth = luma(readable(shirt));
+  if (Math.abs(cloth - luma(colour)) >= 80) return colour;
+  return cloth > 150 ? '#1e293b' : '#f8fafc';
 }
 
 const CLUB_LIGHT = '#ffffff';
 const lit = (hex: string) => mix(hex, CLUB_SHADOW, 0.16);
 
 /** the tone of the room closest to a colour: a kit part dyed this way never adds a colour to the picture */
-function nearest(tones: readonly string[], hex: string): string {
+function nearest(tones: readonly string[], hex: string, reach = Number.POSITIVE_INFINITY): string {
   const want = channels(hex);
   let best = tones[0];
   let least = Number.POSITIVE_INFINITY;
@@ -90,8 +97,13 @@ function nearest(tones: readonly string[], hex: string): string {
       best = tone;
     }
   }
-  return best;
+  return least > reach ** 2 ? hex : best;
 }
+
+/** red or blue change shorts have no match in most rooms: beyond this distance they keep their own colour */
+const SHORTS_REACH = 72;
+/** faces, arms and legs of a room, the named player's included: no pair of shorts is ever dyed in them */
+const SKIN_INKS = ['n', 'o', 'O', 'u', 'v', 'W'];
 
 /** the named player's match skin and hair in the light of the room; a shaved head shows skin where hair would be */
 function subjectInks({ appearance }: MatchSpritePlayer): Record<string, string> {
@@ -119,8 +131,9 @@ function keeperInks(primary: string, secondary: string, id: string): Record<stri
 }
 
 /**
- * Scene inks plus the club's: P primary (p shaded, + lit), S secondary (s shaded), k l m the shorts of the match
- * kit in the nearest tones of the room. `subject` is the player the picture is about.
+ * Scene inks plus the club's: P primary (p shaded, + lit), S secondary (s shaded), N the number on the shirt,
+ * k l m the shorts of the match kit in the nearest tones of the room (`kitShorts` where two teams meet).
+ * `subject` is the player the picture is about.
  */
 export function sceneInks(
   art: SceneArt,
@@ -128,24 +141,37 @@ export function sceneInks(
   secondary: string,
   mood?: SceneMood,
   subject?: MatchSpritePlayer,
+  kitShorts?: string,
 ): Record<string, string> {
   const base = readable(primary);
   const room: Record<string, string> = { ...art.palette, ...(mood ? art.moods?.[mood] : undefined) };
   const shirt = { p: mix(base, CLUB_SHADOW, 0.42), P: base, '+': mix(base, CLUB_LIGHT, 0.3) };
-  const { bottomShade, bottomMain, bottomRim } = resolvePitchKitPalette(primary, secondary, false, 'scene');
-  const tones = Object.values(room);
-  const shorts = { k: nearest(tones, bottomShade), l: nearest(tones, bottomMain), m: nearest(tones, mix(bottomRim, CLUB_LIGHT, 0.14)) };
+  const { bottomShade, bottomMain, bottomRim } = resolvePitchKitPalette(primary, secondary, false, 'scene', kitShorts);
+  const skin = new Set(SKIN_INKS.map((ink) => room[ink]));
+  const tones = Object.values(room).filter((hex) => !skin.has(hex));
+  const dye = (hex: string) => nearest(tones, hex, kitShorts ? SHORTS_REACH : undefined);
+  const shorts = { k: dye(bottomShade), l: dye(bottomMain), m: dye(mix(bottomRim, CLUB_LIGHT, 0.14)) };
   const inks: Record<string, string> = {
     ...shirt,
     ...shorts,
     S: secondary,
     s: mix(secondary, CLUB_SHADOW, 0.34),
+    N: printOn(primary, secondary),
     ...room,
     ...(subject ? subjectInks(subject) : undefined),
   };
   // whoever the picture is about wears the club kit with bare hands, unless he is a goalkeeper
   const own = subject?.isGk
     ? keeperInks(primary, secondary, subject.id)
-    : { A: shirt.p, B: shirt.P, C: shirt['+'], D: shorts.k, E: shorts.l, F: shorts.m, I: inks.u, J: inks.v, K: inks.W, L: secondary };
+    : { A: shirt.p, B: shirt.P, C: shirt['+'], D: shorts.k, E: shorts.l, F: shorts.m, I: inks.u, J: inks.v, K: inks.W, L: inks.N };
   return { ...own, ...inks };
+}
+
+/**
+ * The other club of a picture, worked out the same way on inks of its own: q Q R shirt, t T trim, # number,
+ * i j Y shorts (I J K are the hands of the player the picture is about).
+ */
+export function otherClubInks(art: SceneArt, primary: string, secondary: string, kitShorts: string): Record<string, string> {
+  const foe = sceneInks(art, primary, secondary, undefined, undefined, kitShorts);
+  return { q: foe.p, Q: foe.P, R: foe['+'], t: foe.s, T: foe.S, '#': foe.N, i: foe.k, j: foe.l, Y: foe.m };
 }

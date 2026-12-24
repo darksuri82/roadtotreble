@@ -7,6 +7,7 @@ import type {
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
 import type { ManagerAvatarConfig } from '../../types/game';
+import { keepScoreTogether } from '../../utils/numberFormat';
 import { PixelDynastyEpilogueSvg } from './PixelDynastyEpilogueSvg';
 
 const SEEN_MEMORY = new Set<string>();
@@ -156,7 +157,8 @@ export function DynastyEpilogueModal({
           data-swipe-body
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y break-keep"
         >
-          <div className="mx-4 mt-4 overflow-hidden rounded-md border border-line-strong bg-canvas">
+          {/* 560px wide on PC: one unit of the picture is one pixel */}
+          <div className="mx-4 mt-4 overflow-hidden rounded-md border border-line-strong bg-canvas sm:mx-1.5 sm:mt-1.5">
             <PixelDynastyEpilogueSvg
               key={chapter.id}
               sceneId={chapter.sceneId}
@@ -168,6 +170,11 @@ export function DynastyEpilogueModal({
               rivalColor={chapter.scene.rivalColor}
               seasonTrophyCounts={chapter.scene.seasonTrophyCounts}
               cast={chapter.scene.cast}
+              rivalSecondary={chapter.scene.rivalSecondary}
+              away={chapter.scene.away}
+              mood={chapter.scene.mood}
+              dry={chapter.scene.dry}
+              overtime={chapter.scene.overtime}
             />
           </div>
           <div key={chapter.id} className="stagger-in p-4 space-y-3">
@@ -176,10 +183,10 @@ export function DynastyEpilogueModal({
                 {chapter.kicker}
               </div>
               <h2 className="text-base sm:text-lg font-black text-white leading-snug break-keep">
-                {chapter.title}
+                {keepScoreTogether(chapter.title)}
               </h2>
               <p className="min-h-[3.7rem] sm:min-h-[2.6rem] text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                {chapter.caption}
+                {keepScoreTogether(chapter.caption)}
               </p>
             </div>
             <div
@@ -190,15 +197,15 @@ export function DynastyEpilogueModal({
               {chapter.chips.map((chip) => (
                 <div
                   key={`${chip.label}-${chip.value}`}
-                  className="min-w-0 px-2 py-2"
+                  className="flex min-w-0 flex-col justify-between px-2 py-2"
                 >
-                  <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap truncate">
+                  <div className="text-[10px] font-bold leading-tight text-slate-500 break-keep">
                     {chip.label}
                   </div>
                   <div
                     className={`mt-0.5 text-xs sm:text-sm font-black break-keep ${CHIP_TONE[chip.tone].value}`}
                   >
-                    {chip.value}
+                    {keepScoreTogether(chip.value)}
                   </div>
                 </div>
               ))}

@@ -19,7 +19,7 @@ export const SUBJECT_SHORTS: Material = ['D', 'E', 'F'];
 export const SUBJECT_HANDS: Material = ['I', 'J', 'K'];
 export const SUBJECT_INKS = {
   n: 'u', o: 'v', O: 'W', H: 'x', h: 'z',
-  p: 'A', P: 'B', '+': 'C', S: 'L',
+  p: 'A', P: 'B', '+': 'C', N: 'L',
   k: 'D', l: 'E', m: 'F',
 } as const;
 const CUT: FormOptions = { cut: '0' };
@@ -282,51 +282,6 @@ export function seatedDirector(suit: SuitInks, pose: 'hands' | 'pen' | 'chin', h
     f.form(oval(25, 42.5, 3, 2.2), SKIN, CUT);
     if (pose === 'pen') f.line(17, 43, 13, 37, suit.shirt[2]);
   }
-  return f;
-}
-
-/** player seen from behind, walking out. `u` is the height of the head in pixels */
-export function playerBack(
-  u: number,
-  kit: KitInks,
-  light: -1 | 1,
-  number: string,
-  ink: string,
-  { palms = SKIN, heelsUp = 0 }: { palms?: Material; heelsUp?: number } = {},
-): PixelCanvas {
-  const w = Math.ceil(u * 3.2);
-  const h = Math.ceil(u * 5.4) + heelsUp;
-  const f = new PixelCanvas(w, h);
-  const c = w / 2;
-  const at = (v: number) => v * u;
-  const lit = { light, rim: Math.max(1, Math.round(u / 9)), core: Math.max(1, Math.round(u / 4.5)) } as const;
-  for (const s of [-1, 1]) {
-    const x = (v: number) => c + s * v * u;
-    f.form(capsule(x(0.36), at(3.0), u * 0.3, x(0.42), at(3.8), u * 0.24), SKIN, lit);
-    f.form(join(capsule(x(0.42), at(3.9), u * 0.23, x(0.42), at(4.3), u * 0.25), capsule(x(0.42), at(4.3), u * 0.25, x(0.4), at(4.95), u * 0.16)), kit.socks, lit);
-    // heel, then the wider sole, on whole pixels at every player size
-    const half = Math.max(2, Math.round(u * 0.26));
-    const mid = Math.round(x(0.42));
-    const top = Math.round(at(4.95));
-    const tall = Math.max(2, Math.round(u * 0.2));
-    f.rect(mid - half + 1, top, half * 2 - 2, tall, kit.boot).rect(mid - half, top + 1, half * 2, tall - 1, kit.boot).rect(mid - half, top + tall, half * 2, 1, kit.sole);
-    // up on the toes: the whole sole faces us, down to the tip of the boot
-    if (heelsUp) f.rect(mid - half + 1, top + tall + 1, half * 2 - 2, heelsUp, kit.sole).rect(mid - half + 1, top + tall + heelsUp, half * 2 - 2, 1, kit.boot);
-  }
-  f.form(poly([[c - at(0.6), at(2.6)], [c + at(0.6), at(2.6)], [c + at(0.74), at(3.5)], [c + at(0.06), at(3.5)], [c, at(3.3)], [c - at(0.06), at(3.5)], [c - at(0.74), at(3.5)]]), kit.shorts, { ...lit, cut: '0' });
-  f.form(poly([[c - at(0.86), at(1.3)], [c - at(0.4), at(1.08)], [c + at(0.4), at(1.08)], [c + at(0.86), at(1.3)], [c + at(0.7), at(2.0)], [c + at(0.62), at(2.75)], [c - at(0.62), at(2.75)], [c - at(0.7), at(2.0)]]), kit.shirt, lit);
-  for (const s of [-1, 1]) {
-    const x = (v: number) => c + s * v * u;
-    f.form(join(capsule(x(0.78), at(1.45), u * 0.22, x(0.93), at(2.15), u * 0.18), capsule(x(0.93), at(2.15), u * 0.18, x(0.86), at(2.85), u * 0.15)), SKIN, { ...lit, core: 1, cut: '0' });
-    f.form(oval(x(0.86), at(2.9), u * 0.17, u * 0.2), palms, { ...lit, core: 1 });
-    f.form(capsule(x(0.72), at(1.4), u * 0.27, x(0.88), at(1.92), u * 0.24), kit.shirt, { light, rim: s === light ? lit.rim : 0, core: s === light ? 0 : lit.core });
-    // crease from the armpit down
-    f.rect(Math.round(x(0.62)) - (s > 0 ? 0 : 1), Math.round(at(1.72)), 1, Math.round(at(0.85)), kit.shirt[0]);
-  }
-  shirtNumber(f, c, Math.round(at(1.55)), number, ink, u >= 15);
-  f.form(box(Math.round(c - at(0.2)), Math.round(at(0.85)), Math.round(at(0.4)), Math.round(at(0.3))), SKIN, { ...lit, core: 1 });
-  for (const s of [-1, 1]) f.form(oval(c + s * at(0.45), at(0.58), u * 0.1, u * 0.15), SKIN, { light, core: 0 });
-  f.form(oval(c, at(0.52), u * 0.46, u * 0.52), ['H', 'H', 'h'], { light, rim: Math.max(1, Math.round(u / 7)), core: 0 });
   return f;
 }
 

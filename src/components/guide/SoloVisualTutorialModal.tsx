@@ -41,6 +41,7 @@ import type { ClubTier } from '../../types/clubBusiness';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { josa } from '../../utils/josa';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { ChronicleVignette } from '../dynasty/chronicle/ChronicleVignette';
 import { openSystemGuide } from './guideNavigation';
 import { formatSignedEuroM } from '../../utils/numberFormat';
 
@@ -536,6 +537,10 @@ function Step5Visual() {
               <span className="min-w-0 truncate text-slate-200">2-1 역전승으로 3연승 · 선두와 승점 동률</span>
             </div>
             <div className="flex items-center gap-1.5 rounded bg-raised px-2 py-1.5">
+              <span className="shrink-0 rounded border border-rose-400/35 bg-rose-500/10 px-1 text-rose-200">숙적전</span>
+              <span className="min-w-0 truncate text-slate-200">89분 결승골 · 상대 전적 3승 1무 3패</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded bg-raised px-2 py-1.5">
               <span className="shrink-0 rounded border border-amber-400/35 bg-amber-500/10 px-1 text-amber-200">이적</span>
               <span className="min-w-0 truncate text-slate-200">겨울 시장 앞두고 빅클럽 주전 방출설</span>
             </div>
@@ -549,6 +554,12 @@ function Step5Visual() {
     </div>
   );
 }
+
+const CHRONICLE_SAMPLES = [
+  ['rival', 'stuck_lift', '숙적'],
+  ['classic', 'manager_toss', '최고의 경기'],
+  ['ex_player', 'boomerang_ride', '옛 제자'],
+] as const;
 
 function Step6Visual() {
   return (
@@ -580,6 +591,22 @@ function Step6Visual() {
             <div className="font-black text-sky-300">4. 여름 이적시장</div>
             <div className="text-[10px] text-slate-400">사고팔고 개막</div>
           </div>
+        </div>
+      </div>
+
+      {/* v13.1.0: 왕조 기행록 카드 예시 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">왕조 기행록</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/15 text-amber-200 whitespace-nowrap">시즌 3을 마치면</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
+          {CHRONICLE_SAMPLES.map(([id, picture, label]) => (
+            <div key={id} className="overflow-hidden rounded bg-canvas">
+              <ChronicleVignette id={id} picture={picture} clubPrimary="#10b981" clubSecondary="#0f172a" rivalPrimary="#e11d48" rivalSecondary="#ffffff" />
+              <div className="px-1 py-1 text-center text-[10px] font-bold text-slate-200">{label}</div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -655,7 +682,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '스몰, 중위권, 빅클럽 중 하나로 시작',
     bullets: [
       '체급마다 드래프트 예산, 스폰서, 이사회 목표가 다릅니다. 상대 구단의 전력은 같습니다.',
-      '[핸드폰]으로 홍보팀, 주장, 선수, 코치진, 사업팀이 묻고 이사회, 스폰서, 에이전트, 선수가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
+      '[핸드폰]으로 홍보팀, 주장, 선수, 코치진, 사업팀, 기자, 상대 감독이 묻고 이사회, 스폰서, 에이전트, 옛 제자가 소식을 전합니다. 답하지 않아도 불이익은 없습니다.',
       '핸드폰의 [구단 업무]에서 이적 자금을 더 법니다. 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다.',
     ],
     visual: <ClubTierVisual />,
@@ -700,6 +727,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '[훈련장]에 보낸 선수는 시너지 4선, OVR 84 이하, 감독 궁합이 맞을수록 빨리 각성합니다. 각성으로 오른 OVR은 그대로 남습니다.',
       '유스는 언제든 €0로 1군에 올립니다. 숨은 잠재력은 뛰면서 드러납니다.',
       '[뉴스]에 나온 방출설은 이적시장에서 실제 매물이 됩니다. 급하면 [FA 영입]으로 채웁니다.',
+      '큰 경기를 치를수록 라이벌이 생깁니다. 떠나보낸 선수가 상대 팀으로 돌아오기도 합니다.',
     ],
     visual: <Step5Visual />,
   },
@@ -708,7 +736,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '7. 왕조·도움',
     headline: '3시즌 왕조와 ? 도움말',
     bullets: [
-      '시즌이 끝나면 나이, 재정, 유스, 여름 이적시장 순서로 정리하고 다음 시즌을 엽니다. 시즌 3을 마치면 세 시즌 기록을 돌아보는 화면이 열립니다.',
+      '시즌이 끝나면 나이, 재정, 유스, 여름 이적시장 순서로 정리하고 다음 시즌을 엽니다. 시즌 3을 마치면 세 시즌 기록과 커리어의 장면을 모은 [기행록]이 열립니다.',
       '커리어는 저절로 저장됩니다. 타이틀 화면의 [이어하기]로 돌아옵니다.',
       '헷갈리면 화면 곳곳의 물음표를 누르세요. 맨 위 물음표는 가이드북, 책은 전술 도감입니다.',
     ],

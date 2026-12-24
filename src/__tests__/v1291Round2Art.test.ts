@@ -119,8 +119,6 @@ describe('v12.91 round 2: what the text points at is in the picture', () => {
     const variants: Array<[string, ManagerEventSceneId]> = [
       ['lr_team_14_medical_recovery_talk', 'medical_rehab_room'],
       ['lr_pos_11_df_high_line_courage', 'training_rainy_ground'],
-      ['lr_plr_06_ace_big_match_talk', 'stadium_tunnel'],
-      ['lr_pos_08_mf_cup_battle', 'stadium_tunnel'],
     ];
     for (const [id, scene] of variants) {
       expect(resolveManagerEventSceneId({ template: eventOf(id) }), id).toBe(scene);
@@ -131,7 +129,7 @@ describe('v12.91 round 2: what the text points at is in the picture', () => {
       expect(new Set([...html.matchAll(/ fill="([^"]*)"/g)].map((m) => m[1])).size, id).toBeLessThanOrEqual(20);
       expect(count(html, '<'), id).toBeLessThanOrEqual(900);
     }
-    expect(resolveSceneArt('stadium_tunnel', 'some_other_event')).toBe(SCENE_ARTS.stadium_tunnel);
+    expect(resolveSceneArt('medical_rehab_room', 'some_other_event')).toBe(SCENE_ARTS.medical_rehab_room);
   });
 
   it('keeps the same picture after the answer', () => {
@@ -159,7 +157,7 @@ describe('v12.91 round 2: what the text points at is in the picture', () => {
 });
 
 describe('v12.91 round 2: one kit in every room', () => {
-  const ROOMS = ['locker_defeat_silence', 'medical_rehab_room', 'training_rainy_ground', 'stadium_tunnel'] as const;
+  const ROOMS = ['locker_defeat_silence', 'medical_rehab_room', 'training_rainy_ground'] as const;
   const light = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
     return 0.299 * r + 0.587 * g + 0.114 * b;

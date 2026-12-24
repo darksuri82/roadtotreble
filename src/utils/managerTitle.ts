@@ -7,3 +7,11 @@ export function formatManagerTitle(name: string): string {
   if (!trimmed) return '감독';
   return trimmed.endsWith('감독') ? trimmed : `${trimmed} 감독`;
 }
+
+const UNNAMED = '신임 감독';
+
+/** v13.1.0 the papers: a manager who never gave his name is nobody's new man any more in his second season */
+export function pressManagerTitle(name: string, clubName: string, seasonNumber: number): string {
+  const title = formatManagerTitle(name);
+  return title === UNNAMED && seasonNumber >= 2 ? `${clubName} 감독` : title;
+}

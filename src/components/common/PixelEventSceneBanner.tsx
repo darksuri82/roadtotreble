@@ -12,9 +12,11 @@ import type { ManagerExpressionId, ManagerPoseId } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { toMatchSpritePlayer } from '../../engine/matchSpriteArt';
+import type { ClubKitColors } from '../../engine/playerArtIdentity';
 import { PixelEventScene } from './pixelEventScenes/PixelEventScene';
 import { SCENE_ARTS } from './pixelEventScenes/sceneArts';
 import { SceneStaging, StudioDoorPlates } from './pixelEventScenes/SceneStaging';
+import { TunnelScene } from './tunnelPictures/TunnelScene';
 import type { SceneMood } from './pixelEventScenes/sceneTypes';
 
 export const SCENE_META: Record<ManagerEventSceneId, { label: string }> = {
@@ -145,6 +147,12 @@ interface PixelEventSceneBannerProps {
   mood?: SceneMood;
   /** result of the match the scene follows: it decides the manager's face */
   matchOutcome?: 'W' | 'D' | 'L';
+  /** v13.1.0 the manager of the other bench, face to face with ours */
+  rival?: ManagerAvatarConfig;
+  /** `away`: the match is on their ground; `neutral`: on nobody's */
+  rivalColors?: ClubKitColors & { readonly away?: true; readonly neutral?: true };
+  /** tells two events of one kind apart, so that each has its own picture */
+  occasion?: string;
   /** the picture alone, without the place and player strips (attached to a phone message) */
   bare?: boolean;
 }
@@ -1652,6 +1660,9 @@ export function PixelEventSceneBanner({
   compact = false,
   mood,
   matchOutcome,
+  rival,
+  rivalColors,
+  occasion,
   bare = false,
 }: PixelEventSceneBannerProps) {
   const meta = SCENE_META[sceneId] ?? SCENE_META.press_official;
@@ -1677,6 +1688,7 @@ export function PixelEventSceneBanner({
   // one manager size for every scene, so he does not grow between two events
   const spriteFit = compact ? 'h-auto w-[52px] sm:w-[68px]' : 'h-auto w-16 sm:w-[90px]';
   const look = getManagerSceneLook(sceneId, matchOutcome);
+  const x = MANAGER_X[sceneId] ?? 180;
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
   // the player named under the picture is the one drawn in it, as he looks in a match
   const subject =
@@ -1738,52 +1750,66 @@ export function PixelEventSceneBanner({
       {/* Unobstructed 360×144 Native Pixel Art Stage + Custom User Manager Foreground */}
       <div
         className={`relative w-full overflow-hidden bg-canvas ${
-          compact ? 'h-24 sm:h-28' : 'h-32 sm:h-40'
+          // the people of the tunnel are in the picture itself, so less of it may be cut off
+          compact ? (sceneId === 'stadium_tunnel' ? 'h-28 sm:h-36' : 'h-24 sm:h-28') : 'h-32 sm:h-40'
         }`}
       >
-        <div className="absolute inset-0">
-          {repainted ? (
-            <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} eventId={eventId} />
-          ) : (
-            <SceneBackgroundSvg {...sceneProps} />
-          )}
-          <SceneStaging {...sceneProps} eventId={eventId} plane="back" subject={subject} />
-        </div>
+        {sceneId === 'stadium_tunnel' ? (
+          <TunnelScene
+            eventId={eventId}
+            seed={occasion}
+            club={{ primary: rawPrimary, secondary: rawSecondary }}
+            managerAvatar={avatar}
+            player={subject}
+            rival={rival && rivalColors && { ...rivalColors, avatar: rival }}
+          />
+        ) : (
+          <>
+            <div className="absolute inset-0">
+              {repainted ? (
+                <PixelEventScene {...sceneProps} plane="back" mood={mood} subject={subject} eventId={eventId} />
+              ) : (
+                <SceneBackgroundSvg {...sceneProps} />
+              )}
+              <SceneStaging {...sceneProps} eventId={eventId} plane="back" subject={subject} />
+            </div>
 
-        {/* Custom User Manager Pixel Avatar: in the middle, or beside what the scene has to show there */}
-        <div
-          className={`absolute -translate-x-1/2 z-10 flex flex-col items-center ${
-            isDeskScene ? (compact ? 'bottom-1 sm:bottom-1.5' : 'bottom-3.5 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
-          }`}
-          style={{ left: `${((MANAGER_X[sceneId] ?? 180) / 360) * 100}%` }}
-        >
-          {!isDeskScene && (
-            <svg viewBox="0 0 28 4" shapeRendering="crispEdges" className="absolute -bottom-0.5 left-1/2 w-3/5 -translate-x-1/2" aria-hidden="true">
-              <path d="M4 0h20v1h3v2h-3v1h-20v-1h-3v-2h3z" fill="#05080f" opacity="0.55" />
-            </svg>
-          )}
-          <div className="relative">
-            <PixelManagerAvatar
-              avatar={avatar}
-              clubPrimaryColor={rawPrimary}
-              clubSecondaryColor={rawSecondary}
-              size={compact ? 56 : 80}
-              className={spriteFit}
-              expression={look.expression}
-              pose={look.pose}
-            />
-          </div>
-        </div>
+            {/* Custom User Manager Pixel Avatar: in the middle, or beside what the scene has to show there */}
+            <div
+              className={`absolute -translate-x-1/2 z-10 flex flex-col items-center ${
+                isDeskScene ? (compact ? 'bottom-1 sm:bottom-1.5' : 'bottom-3.5 sm:bottom-1.5') : 'bottom-1.5 sm:bottom-2'
+              }`}
+              style={{ left: `${(x / 360) * 100}%` }}
+            >
+              {!isDeskScene && (
+                <svg viewBox="0 0 28 4" shapeRendering="crispEdges" className="absolute -bottom-0.5 left-1/2 w-3/5 -translate-x-1/2" aria-hidden="true">
+                  <path d="M4 0h20v1h3v2h-3v1h-20v-1h-3v-2h3z" fill="#05080f" opacity="0.55" />
+                </svg>
+              )}
+              <div className="relative">
+                <PixelManagerAvatar
+                  avatar={avatar}
+                  clubPrimaryColor={rawPrimary}
+                  clubSecondaryColor={rawSecondary}
+                  size={compact ? 56 : 80}
+                  className={spriteFit}
+                  expression={look.expression}
+                  pose={look.pose}
+                />
+              </div>
+            </div>
 
-        {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
-        <div className="pointer-events-none absolute inset-0 z-[15]">
-          {repainted ? (
-            <PixelEventScene {...sceneProps} plane="front" mood={mood} subject={subject} eventId={eventId} />
-          ) : (
-            <ForegroundDeskOverlay {...sceneProps} eventId={eventId} />
-          )}
-          <SceneStaging {...sceneProps} eventId={eventId} plane="front" subject={subject} />
-        </div>
+            {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
+            <div className="pointer-events-none absolute inset-0 z-[15]">
+              {repainted ? (
+                <PixelEventScene {...sceneProps} plane="front" mood={mood} subject={subject} eventId={eventId} />
+              ) : (
+                <ForegroundDeskOverlay {...sceneProps} eventId={eventId} />
+              )}
+              <SceneStaging {...sceneProps} eventId={eventId} plane="front" subject={subject} />
+            </div>
+          </>
+        )}
       </div>
 
       {/* Non-Overlapping Footer Caption & Target Player Strip */}

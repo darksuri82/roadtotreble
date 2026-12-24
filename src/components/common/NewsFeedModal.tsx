@@ -9,7 +9,7 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { newsTimeOrder } from '../../engine/newsEngine';
 import { collectPlayerArtSources } from '../../engine/playerArtIdentity';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -26,6 +26,7 @@ import type { ManagerAvatarConfig } from '../../types/game';
 import { keepScoreTogether } from '../../utils/numberFormat';
 import { InfoHelpButton } from './InfoHelpButton';
 import { NewsHeroVisualSvg } from './NewsHeroVisualSvg';
+import { photosOfLeads, type NewsPhotoId } from './newsPhotos/photoDesk';
 
 interface NewsFeedModalProps {
   open: boolean;
@@ -97,6 +98,20 @@ function cleanFanText<T extends string | undefined>(text: T): T {
   let out: string = text;
   for (const [re, to] of LEGACY_FAN_SITE_NAMES) out = out.replace(re, to);
   return keepScoreTogether(out) as T;
+}
+
+/** '사실 · 사실': a line that is too short breaks between two facts first */
+function FactLine({ text }: { text: string }) {
+  return (
+    <span className="min-w-0">
+      {keepScoreTogether(text).split(' · ').map((fact, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="inline-block">{i > 0 ? `· ${fact}` : fact}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 function cleanComments<T extends { author: string; text: string }>(
@@ -333,12 +348,14 @@ function buildFallbackHeroVisual(
 /** The headline picture, cast from the save's own squads: the player named under it is the one drawn. */
 function HeadlinePicture({
   meta,
+  photo,
   clubName,
   managerAvatar,
   clubPrimaryColor,
   clubSecondaryColor,
 }: {
   meta: NewsHeroVisualMeta;
+  photo?: NewsPhotoId;
   clubName: string;
   managerAvatar?: Partial<ManagerAvatarConfig> | null;
   clubPrimaryColor?: string;
@@ -361,6 +378,7 @@ function HeadlinePicture({
   return (
     <NewsHeroVisualSvg
       meta={meta}
+      photo={photo}
       managerAvatar={managerAvatar}
       clubPrimaryColor={primary}
       clubSecondaryColor={secondary}
@@ -422,7 +440,7 @@ export function NewsFeedPanel({
     onEscape: !embedded ? onEscape : undefined,
   });
 
-  const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
+  const { headlineItem, headlinePhoto, otherNewsItems, communityPosts } = useMemo(() => {
     const rawItems = (feed?.items ?? []).map(cleanNewsItem);
     const newsOnly = rawItems.filter((it) => it.category !== 'community');
 
@@ -435,6 +453,11 @@ export function NewsFeedPanel({
 
     const top = sortedNews[0] ?? null;
     const rest = sortedNews.slice(1);
+    // the lead story of every round still in the feed: this one must not come with a picture we just had
+    const leads = sortedNews.filter((it, i) => i === 0 || newsTimeOrder(it) !== newsTimeOrder(sortedNews[i - 1])).reverse();
+    const photos = photosOfLeads(
+      leads.map((it) => ({ meta: buildFallbackHeroVisual(it, clubName), round: it.round, competition: it.competition })),
+    );
 
     const posts: CommunityBoardPost[] =
       feed?.communityPosts && feed.communityPosts.length > 0
@@ -463,10 +486,11 @@ export function NewsFeedPanel({
 
     return {
       headlineItem: top,
+      headlinePhoto: photos.at(-1),
       otherNewsItems: rest,
       communityPosts: posts,
     };
-  }, [feed]);
+  }, [feed, clubName]);
 
   const toggleExpand = (id: string) => {
     setExpandedNewsIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -561,6 +585,7 @@ export function NewsFeedPanel({
                 <div className="relative border-b border-line">
                   <HeadlinePicture
                     meta={heroMeta}
+                    photo={headlinePhoto}
                     clubName={clubName}
                     managerAvatar={managerAvatar}
                     clubPrimaryColor={clubPrimaryColor}
@@ -586,8 +611,8 @@ export function NewsFeedPanel({
                       >
                         {CATEGORY_BADGE[headlineItem.category].label}
                       </span>
-                      <span className="min-w-0 truncate font-bold text-slate-400">
-                        {headlineItem.sourceLabel}
+                      <span className="min-w-0 break-keep font-bold text-slate-400">
+                        <FactLine text={headlineItem.sourceLabel} />
                       </span>
                     </div>
 
@@ -600,7 +625,7 @@ export function NewsFeedPanel({
 
                     {headlineItem.spoilerTag && (
                       <div>
-                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-300">{headlineItem.spoilerTag}</span>
+                        <span className="hud-chip max-w-full whitespace-normal break-keep border-emerald-500/40 bg-emerald-500/12 text-emerald-300"><FactLine text={headlineItem.spoilerTag} /></span>
                       </div>
                     )}
 
@@ -670,8 +695,8 @@ export function NewsFeedPanel({
                               >
                                 {meta.label}
                               </span>
-                              <span className="min-w-0 truncate font-bold text-slate-400">
-                                {item.sourceLabel}
+                              <span className="min-w-0 break-keep font-bold text-slate-400">
+                                <FactLine text={item.sourceLabel} />
                               </span>
                             </div>
                             <span className="tabular-nums text-slate-500 whitespace-nowrap">
@@ -688,7 +713,7 @@ export function NewsFeedPanel({
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                             {item.spoilerTag ? (
-                              <span className="hud-chip border-emerald-500/35 bg-emerald-500/10 text-emerald-300">{item.spoilerTag}</span>
+                              <span className="hud-chip max-w-full whitespace-normal break-keep border-emerald-500/35 bg-emerald-500/10 text-emerald-300"><FactLine text={item.spoilerTag} /></span>
                             ) : (
                               <span />
                             )}

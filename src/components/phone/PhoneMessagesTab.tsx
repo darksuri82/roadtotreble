@@ -10,11 +10,14 @@ import {
   type PhoneMessage,
   type PhoneThread,
 } from '../../engine/managerPhoneEngine';
+import { findSenderClub, isPhoneStory } from '../../engine/narrativePhoneEngine';
 import { useGame } from '../../store/GameContext';
 import type { ClubBusinessEvent, ClubBusinessState } from '../../types/clubBusiness';
+import type { SeasonState } from '../../types/game';
 import { ManagerChoiceCards, ManagerOutcomeChips } from '../common/ManagerChoiceCards';
 import { PixelEventSceneBanner } from '../common/PixelEventSceneBanner';
 import type { ClubDeskTab } from '../club/ClubOfficePanels';
+import { PhoneReplyCards, PhoneReplyResult } from './PhoneReplyCards';
 import { ThreadPortrait } from './ThreadPortrait';
 import { formatSignedEuroM, keepScoreTogether } from '../../utils/numberFormat';
 
@@ -33,6 +36,13 @@ function previewText(m: PhoneMessage, names: { teamName: string; managerName: st
   if (!m.item) return m.title ?? m.body ?? '';
   if (m.item.text) return m.item.text;
   return m.item.status === 'answered' ? `답장: ${m.item.chosenLabel ?? ''}` : getInboxPromptText(m.item, names);
+}
+
+/** Whose manager or player writes; nothing when the name says it already ('셀틱 감독') */
+function theirClubName(thread: PhoneThread, season: SeasonState | null | undefined): string | undefined {
+  if (thread.channel !== 'rival_manager' && thread.channel !== 'former_player') return undefined;
+  const name = findSenderClub(season, thread.clubId)?.name;
+  return name && !thread.senderName.includes(name) ? name : undefined;
 }
 
 interface DeskLink {
@@ -67,6 +77,7 @@ export function PhoneThreadList({
       {threads.map((t) => {
         const last = t.messages[0];
         const waiting = t.messages.some((m) => m.item?.status === 'open');
+        const clubName = theirClubName(t, state.season);
         return (
           <li key={t.key}>
             <button
@@ -79,10 +90,16 @@ export function PhoneThreadList({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className={`truncate text-[13px] ${t.unread > 0 ? 'font-black text-white' : 'font-bold text-slate-200'}`}>
-                    {t.senderName}
+                  {/* the name is who writes, so the club gives way: without room for a readable piece of it, it wraps out of sight */}
+                  <span className="flex h-5 min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 overflow-hidden">
+                    <span className={`max-w-full shrink-0 truncate text-[13px] leading-5 ${t.unread > 0 ? 'font-black text-white' : 'font-bold text-slate-200'}`}>
+                      {t.senderName}
+                    </span>
+                    {clubName && <span className="min-w-0 flex-1 basis-10 truncate text-[11px] leading-5 text-slate-400">{clubName}</span>}
                   </span>
-                  <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">{formatWhen(last, seasonNumber)}</span>
+                  <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">
+                    {last.seasonNumber === seasonNumber ? formatWhen(last, seasonNumber) : `시즌 ${last.seasonNumber}`}
+                  </span>
                 </span>
                 <span className="mt-0.5 flex items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate text-xs ${t.unread > 0 ? 'text-slate-200' : 'text-slate-400'}`}>
@@ -122,11 +139,24 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
       }),
     [item, state.starters, state.bench, season?.playerConditions, state.userClub.name, state.manager.name],
   );
-  const isPress = message.channel === 'media_office';
+  const pressLabel = message.channel === 'media_office' ? '기자단 질문' : message.channel === 'press' ? '기자 질문' : null;
+  const isStory = isPhoneStory(item);
+  const { pledge } = season?.managerInbox ?? {};
+  // the newest answer to that club is the word the next match against it settles
+  const isWordOut =
+    pledge?.stance === 'bold' &&
+    !pledge.settled &&
+    pledge.season === item.seasonNumber &&
+    pledge.clubId === item.clubId &&
+    item.channel === 'rival_manager' &&
+    item.status === 'answered';
   const matchIndex = season?.managerInbox?.matchIndex ?? item.matchIndex;
   const left = matchesLeftToAnswer(item, matchIndex);
   const attached = item.status === 'open' ? getInboxAttachmentScene(item) : undefined;
   const audience = getInboxAnswerAudience(item);
+  // no match is left to answer before once the season is over
+  const deadline = state.phase === 'season_end' ? '' : left > 1 ? `앞으로 ${left}경기 안에 답장` : '다음 경기 전까지 답장';
+  const answerNote = [deadline, audience ? `${audience} 전할 말` : ''].filter(Boolean).join(' · ');
 
   return (
     <>
@@ -155,20 +185,28 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
         </div>
       )}
       <div className={BUBBLE}>
-        {isPress && <span className="mb-0.5 block text-[11px] font-bold text-slate-400">기자단 질문</span>}
+        {pressLabel && <span className="mb-0.5 block text-[11px] font-bold text-slate-400">{pressLabel}</span>}
         {event?.prompt ?? getInboxPromptText(item, { teamName: state.userClub.name, managerName: state.manager.name })}
       </div>
       {item.status === 'open' &&
         (event ? (
           <div className="space-y-1.5 pt-1">
-            <p className="text-[11px] text-slate-500 tabular-nums">
-              {left > 1 ? `앞으로 ${left}경기 안에 답장` : '다음 경기 전까지 답장'}
-              {audience && ` · ${audience} 전할 말`}
-            </p>
-            <ManagerChoiceCards event={event} onSelect={(choiceId) => answerInboxMessage(item.id, choiceId)} />
+            {answerNote && <p className="text-[11px] text-slate-500 tabular-nums">{answerNote}</p>}
+            {isStory ? (
+              <PhoneReplyCards
+                event={event}
+                item={item}
+                movesReputation={Boolean(season?.clubBusiness)}
+                onSelect={(choiceId) => answerInboxMessage(item.id, choiceId)}
+              />
+            ) : (
+              <ManagerChoiceCards event={event} onSelect={(choiceId) => answerInboxMessage(item.id, choiceId)} />
+            )}
           </div>
         ) : (
-          <p className="text-[11px] text-slate-500">팀을 떠난 선수라 답할 수 없습니다.</p>
+          <p className="text-[11px] text-slate-500">
+            {item.channel === 'player' || item.channel === 'captain' ? '팀을 떠난 선수라 답할 수 없습니다.' : '지금은 답장할 수 없습니다.'}
+          </p>
         ))}
       {item.status === 'expired' && <p className="text-[11px] text-slate-500">답하지 않고 넘어간 문자</p>}
       {item.status === 'answered' && (
@@ -183,6 +221,7 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
             settlementM={(item.cashDeltaM ?? 0) - (item.ticketDeltaM ?? 0)}
             ticketM={item.ticketDeltaM ?? 0}
           />
+          {isStory && <PhoneReplyResult item={item} isWaiting={isWordOut} />}
         </>
       )}
     </>
@@ -226,6 +265,8 @@ export function PhoneThreadView({
   onBack: () => void;
   onOpenDesk?: (tab: ClubDeskTab) => void;
 }) {
+  const { state } = useGame();
+  const clubName = theirClubName(thread, state.season);
   const newestRef = useRef<HTMLLIElement>(null);
   const newestId = thread.messages[0]?.id;
   // open on the start of the newest text (a question is longer than the screen)
@@ -247,7 +288,10 @@ export function PhoneThreadView({
           <ArrowLeft className="h-4 w-4" />
         </button>
         <ThreadPortrait thread={thread} size={64} />
-        <h4 className="min-w-0 truncate text-sm font-black text-white">{thread.senderName}</h4>
+        <div className="min-w-0">
+          <h4 className="truncate text-sm font-black text-white">{thread.senderName}</h4>
+          {clubName && <p className="truncate text-[11px] text-slate-400">{clubName}</p>}
+        </div>
       </div>
       <ol className="space-y-4">
         {ordered.map((m, i) => {

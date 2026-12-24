@@ -42,6 +42,7 @@ import {
   getDynastyGrowthLabel,
   getDynastyStatusBadge,
 } from './DynastyBestXiPitch';
+import { DynastyChronicleSection } from './chronicle/DynastyChronicleSection';
 import {
   DynastyHallOfFameBannerSvg,
   PixelDynastyAwardIcon,
@@ -49,7 +50,7 @@ import {
 } from './PixelDynastyHallOfFameSvg';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
-export type DynastyHallOfFameTabId = 'honors' | 'best_xi' | 'records';
+export type DynastyHallOfFameTabId = 'honors' | 'best_xi' | 'records' | 'chronicle';
 type RecordSortKey = 'apps' | 'goals' | 'assists' | 'avgRating' | 'cleanSheets' | 'ovrGrowth';
 type RecordPosFilter = 'ALL' | Position;
 
@@ -57,6 +58,7 @@ const HOF_TABS: ReadonlyArray<{ id: DynastyHallOfFameTabId; label: string }> = [
   { id: 'honors', label: '선수 시상' },
   { id: 'best_xi', label: '베스트 11' },
   { id: 'records', label: '전체 기록' },
+  { id: 'chronicle', label: '기행록' },
 ];
 
 export interface DynastyHallOfFameViewProps {
@@ -665,7 +667,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           </div>
         </div>
 
-        {/* 3-Tab Navigation */}
+        {/* Tab Navigation */}
         <div
           role="tablist"
           aria-label="왕조 명예의 전당 탭"
@@ -1081,6 +1083,21 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           )}
         </section>
       )}
+
+      {/* ═══ TAB 4: STORIES OF THE RUN ═══ */}
+      {activeTab === 'chronicle' && (
+        <DynastyChronicleSection
+          id={props.id}
+          clubTier={props.clubTier}
+          clubProfile={props.clubProfile}
+          managerName={props.managerName}
+          managerAvatar={safeAvatar}
+          seasonSnapshots={props.seasonSnapshots}
+          ledger={props.dynastyPlayerLedger}
+          finalStarters={props.finalStarters}
+          finalBench={props.finalBench}
+        />
+      )}
       </div>
     </div>
   );
@@ -1127,7 +1144,7 @@ export function DynastyHallOfFameModal({
           </button>
         </div>
 
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 py-3.5 sm:p-5">
           <DynastyHallOfFameView
             {...viewProps}
             isModal

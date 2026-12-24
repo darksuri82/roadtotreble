@@ -1629,7 +1629,7 @@ export function rollRealisticHijackBid(params: {
   const needPhrase = chosen.posNeed
     ? `${POSITION_PLAYER_KO[targetPlayer.position]} 보강을 노리는`
     : '선수층을 늘리려는';
-  const hijackReason = `${needPhrase} ${hijacker.leagueLabel} ${hijacker.clubRank}위 ${josa(hijacker.club.name, '이/가')} ${markupPct}% 높은 금액을 부르며 끼어들었습니다.`;
+  const hijackReason = `${needPhrase} ${josa(`${hijacker.club.name}(${hijacker.leagueLabel}, ${hijacker.clubRank}위)`, '이/가')} ${markupPct}% 높은 금액을 부르며 끼어들었습니다.`;
 
   return {
     id: `${isWinter ? 'winter' : 'summer'}-hijack-${season.currentRound}-${targetPlayer.id}`,

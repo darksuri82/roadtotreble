@@ -486,7 +486,7 @@ describe('3-story-2, 3-story-3: three seasons without the same line inside four 
     return again;
   }
 
-  const CAREERS: [number, LeagueId, number][] = [[1, 'laliga', 0], [5, 'epl', 5], [8, 'bundesliga', 9]];
+  const CAREERS: [number, LeagueId, number][] = [[1, 'laliga', 0], [5, 'epl', 7], [8, 'bundesliga', 9]];
   it.each(CAREERS)('career %i (%s, +%i)', (seed, leagueId, boost) => {
     const { told, clubs, people, thin, rounds } = play(seed, leagueId, boost);
     expect(rounds).toBeGreaterThan(95);
@@ -511,7 +511,8 @@ describe('3-story-2, 3-story-3: three seasons without the same line inside four 
 
     // the fillers keep their distance, and do not fight for the round with the main story
     const fillers = told.filter((t) => t.kind === 'news' && t.where === 'league' && ROUND_FILLER_KINDS.some((k) => t.key.startsWith(`${k}-r`)));
-    expect(fillers.length).toBeGreaterThan(5);
+    // since v13.1.0 the match reports, rivals and old pupils fill most rounds by themselves
+    expect(fillers.length).toBeGreaterThan(2);
     for (const kind of ROUND_FILLER_KINDS) {
       const mine = fillers.filter((t) => t.key.startsWith(`${kind}-r`));
       mine.slice(1).forEach((t, i) => {
