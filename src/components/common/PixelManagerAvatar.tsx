@@ -113,6 +113,10 @@ export const MALE_OUTFIT_OPTIONS: OutfitOption[] = [
   { id: 'sweater_vest', label: '니트 베스트 · 셔츠', previewColor: '#5b2333', gender: 'male' },
   { id: 'leather_jacket', label: '블랙 레더 재킷', previewColor: '#1b1f28', gender: 'male' },
   { id: 'team_polo', label: '팀 컬러 폴로셔츠', previewColor: '#10b981', gender: 'male', usesTeamColor: true },
+  { id: 'champ_trench', label: '챔피언 트렌치', previewColor: '#d9c7a0', gender: 'male' },
+  { id: 'gold_lapel_suit', label: '골드 라펠 수트', previewColor: '#d8ae4c', gender: 'male' },
+  { id: 'vintage_cardigan', label: '빈티지 가디건', previewColor: '#3f5d45', gender: 'male' },
+  { id: 'heritage_scarf_coat', label: '머플러 코트', previewColor: '#8f7048', gender: 'male' },
 ];
 
 export const FEMALE_OUTFIT_OPTIONS: OutfitOption[] = [
@@ -124,6 +128,10 @@ export const FEMALE_OUTFIT_OPTIONS: OutfitOption[] = [
   { id: 'female_puffer', label: '터치라인 패딩', previewColor: '#475569', gender: 'female' },
   { id: 'female_cardigan', label: '가디건 · 슬랙스', previewColor: '#9f5f7a', gender: 'female' },
   { id: 'female_team_polo', label: '팀 컬러 폴로 · 스커트', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
+  { id: 'female_champ_trench', label: '챔피언 트렌치', previewColor: '#d9c7a0', gender: 'female' },
+  { id: 'female_gold_lapel_suit', label: '골드 라펠 수트', previewColor: '#d8ae4c', gender: 'female' },
+  { id: 'female_vintage_cardigan', label: '빈티지 가디건', previewColor: '#3f5d45', gender: 'female' },
+  { id: 'female_heritage_scarf_coat', label: '머플러 코트', previewColor: '#8f7048', gender: 'female' },
 ];
 
 export const OUTFIT_OPTIONS: OutfitOption[] = [
@@ -178,10 +186,20 @@ function mapHairToGender(
   return 'fluffy';
 }
 
+/** v14.0 trophy wear comes in pairs: the same outfit under a male and a female id. */
+const PAIRED_OUTFITS: readonly (readonly [ManagerOutfitId, ManagerOutfitId])[] = [
+  ['champ_trench', 'female_champ_trench'],
+  ['gold_lapel_suit', 'female_gold_lapel_suit'],
+  ['vintage_cardigan', 'female_vintage_cardigan'],
+  ['heritage_scarf_coat', 'female_heritage_scarf_coat'],
+];
+
 function mapOutfitToGender(
   outfit: ManagerOutfitId | undefined,
   gender: ManagerGenderId,
 ): ManagerOutfitId {
+  const pair = PAIRED_OUTFITS.find((p) => p.some((id) => id === outfit));
+  if (pair) return pair[gender === 'female' ? 1 : 0];
   if (gender === 'female') {
     if (outfit && FEMALE_OUTFIT_IDS.has(outfit)) return outfit;
     if (outfit === 'navy_coat') return 'female_trench';
@@ -408,6 +426,29 @@ export function resolveManagerPalette(
     topShade = '#0f1218';
     topHighlight = '#475569';
     bottomMain = '#1e2430';
+  } else if (cfg.outfit === 'champ_trench' || cfg.outfit === 'female_champ_trench') {
+    topMain = '#d9c7a0';
+    topShade = '#a98f5f';
+    topHighlight = '#f0e3c4';
+    bottomMain = '#2a2f3d';
+    shoeMain = '#3b241c';
+  } else if (cfg.outfit === 'gold_lapel_suit' || cfg.outfit === 'female_gold_lapel_suit') {
+    topMain = '#1c1a26';
+    topShade = '#100e18';
+    topHighlight = '#3d3850';
+    bottomMain = '#1c1a26';
+  } else if (cfg.outfit === 'vintage_cardigan' || cfg.outfit === 'female_vintage_cardigan') {
+    topMain = '#3f5d45';
+    topShade = '#28402f';
+    topHighlight = '#638a69';
+    bottomMain = '#5a4632';
+    shoeMain = '#3b241c';
+  } else if (cfg.outfit === 'heritage_scarf_coat' || cfg.outfit === 'female_heritage_scarf_coat') {
+    topMain = '#8f7048';
+    topShade = '#644b2c';
+    topHighlight = '#b8955f';
+    bottomMain = '#262b38';
+    shoeMain = '#261b18';
   }
 
   return {
@@ -1225,6 +1266,10 @@ export function getManagerAvatarRects({
       isSkirtOrDress = true;
       shoeMain = '#f1f5f9';
       shoeHi = gk.primary;
+    } else if (cfg.outfit !== 'female_blazer') {
+      // v14.0 trophy wear: only the scarf coat hides the legs down to the boots
+      ({ topMain, topShade, topHighlight, bottomMain, shoeMain } = resolveManagerPalette(cfg, clubPrimaryColor, clubSecondaryColor));
+      isSkirtOrDress = cfg.outfit === 'female_heritage_scarf_coat';
     }
 
     // Upper chest / shoulders (y=19..21, width 10px: x=9..18)
@@ -1531,6 +1576,8 @@ export function getManagerAvatarRects({
       pantsShade = '#0f172a';
       shoeMain = '#f1f5f9';
       shoeHi = clubPrimaryColor;
+    } else if (cfg.outfit !== 'classic_suit') {
+      ({ topMain, topShade, topHighlight, bottomMain: pantsMain, shoeMain } = resolveManagerPalette(cfg, clubPrimaryColor, clubSecondaryColor));
     }
 
     // Neck

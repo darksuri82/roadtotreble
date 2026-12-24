@@ -144,6 +144,13 @@ const SKIRT_OUTFITS = new Set<ManagerOutfitId>([
   'female_knit_skirt',
   'female_coat_scarf',
   'female_team_polo',
+  'female_heritage_scarf_coat',
+]);
+
+const SCARF_OUTFITS = new Set<ManagerOutfitId>([
+  'female_coat_scarf',
+  'heritage_scarf_coat',
+  'female_heritage_scarf_coat',
 ]);
 
 export function getCharacterHeadTopOffset(
@@ -261,7 +268,7 @@ export function resolveManagerAppearance(params: {
     heightTier: 'M',
     isFemale: effectiveCfg.gender === 'female',
     isSkirtOrDress: SKIRT_OUTFITS.has(outfit),
-    hasScarf: outfit === 'female_coat_scarf',
+    hasScarf: SCARF_OUTFITS.has(outfit),
     bottomShade: shadeHex(rig.bottomMain, 0.72),
     bottomHighlight: shadeHex(rig.bottomMain, 1.24),
     shoeHighlight: shadeHex(rig.shoeMain, 1.35),

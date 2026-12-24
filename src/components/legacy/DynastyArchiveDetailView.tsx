@@ -34,6 +34,7 @@ import {
   type UserClubProfile,
 } from '../../types/game';
 import type { LeagueId, TacticId } from '../../types/league';
+import type { CabinetThemeId, RelicId } from '../../types/mastery';
 import type { Player } from '../../types/player';
 import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
 import { JerseySvg } from '../common/JerseySvg';
@@ -103,6 +104,9 @@ interface DynastyArchiveDetailViewProps {
   defaultViewMode?: 'hall_of_fame' | 'archive';
   /** v11.3.0: Auto-play the dynasty epilogue once (Season 3 final summary) */
   autoOpenEpilogue?: boolean;
+  /** v14.0: the owner's cabinet look and relics; left out for a global ranking row (another player) */
+  cabinetTheme?: CabinetThemeId;
+  relics?: readonly RelicId[];
 }
 
 function resolveSafeAvatar(
@@ -271,6 +275,8 @@ export function DynastyArchiveDetailView({
   defaultTab = 'story',
   defaultViewMode = 'hall_of_fame',
   autoOpenEpilogue = false,
+  cabinetTheme,
+  relics,
 }: DynastyArchiveDetailViewProps) {
   const [viewMode, setViewMode] = useState<'hall_of_fame' | 'archive'>(defaultViewMode);
   const [hofModalOpen, setHofModalOpen] = useState(false);
@@ -743,6 +749,8 @@ export function DynastyArchiveDetailView({
           cupName={cupName}
           items={trophyItems}
           currentSeasonNumber={3}
+          theme={cabinetTheme}
+          relics={relics}
         />
       )}
 

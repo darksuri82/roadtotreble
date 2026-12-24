@@ -36,6 +36,7 @@ import {
   isFullFiveLeagueDraftPool,
   shownScoreDetail,
 } from '../../engine/legacyEngine';
+import { resolveEquippedCabinet, resolveShownRelics } from '../../engine/masteryEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { generateSeasonEndNewsFeed } from '../../engine/newsEngine';
 import {
@@ -318,6 +319,7 @@ function BestXiPitchCard({
 export function SeasonSummary() {
   const {
     state,
+    legacyState,
     chemistry,
     ratings,
     enterUclMode,
@@ -1461,6 +1463,8 @@ export function SeasonSummary() {
                 }}
                 fallbackAvatar={state.manager.avatar}
                 autoOpenEpilogue={activeBlockingModal === null}
+                cabinetTheme={resolveEquippedCabinet(legacyState.mastery)}
+                relics={resolveShownRelics(legacyState.mastery)}
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1.5">
                     {submitRes?.ok &&
@@ -3439,6 +3443,8 @@ export function SeasonSummary() {
         cupName={season.cup?.meta.koreanName ?? '자국 컵'}
         items={liveTrophyItems}
         currentSeasonNumber={currentSeasonNumber as 1 | 2 | 3}
+        theme={resolveEquippedCabinet(legacyState.mastery)}
+        relics={resolveShownRelics(legacyState.mastery)}
       />
 
       {/* v11.1.0: Season Bridge Pixel Story & Harvest Showcase Modal (S1->S2 / S2->S3) */}

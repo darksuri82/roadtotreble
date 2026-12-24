@@ -7,6 +7,7 @@ import {
   Globe,
   Landmark,
   Lock,
+  Medal,
   RefreshCw,
   Swords,
   Trash2,
@@ -83,6 +84,7 @@ import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
 import { findCareerWithSquad } from '../dream/careerSquad';
 import { DynastyRankingPanel } from './DynastyRankingPanel';
 import { ManagerCareerBanner } from './ManagerCareerBanner';
+import { MasteryCodexView } from './MasteryCodexView';
 import { tidyScorerSummary } from '../../utils/goalAssistText';
 import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
@@ -148,6 +150,7 @@ function LegacyHubModalContent({
     submitHallOfFameEntryToGlobal,
     globalRankingsVersion,
   } = useGame();
+  const cupBeatenIds = legacyState.mastery?.facts.cup.legendsBeaten ?? [];
   useBodyScrollLock(true);
 
   const [tab, setTab] = useState<LegacyModalTab>(initialTab);
@@ -552,7 +555,7 @@ function LegacyHubModalContent({
     active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selectedDateKey, tab]);
   const legacyTabs = useMemo<readonly LegacyModalTab[]>(
-    () => ['hof', 'global_top15', 'dynasty_ranking', 'achievements'],
+    () => ['hof', 'global_top15', 'dynasty_ranking', 'achievements', 'mastery'],
     [],
   );
 
@@ -615,8 +618,8 @@ function LegacyHubModalContent({
         className="modal-panel flex w-full max-w-5xl h-[min(90dvh,820px)] flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-col gap-1 border-b border-line px-4 pt-3 md:flex-row md:items-end md:justify-between md:gap-4">
-          <div className="flex items-center justify-between gap-2 min-w-0 md:pb-2.5">
+        <div className="flex shrink-0 flex-col gap-1 border-b border-line px-4 pt-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
+          <div className="flex items-center justify-between gap-2 min-w-0 lg:pb-2.5">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2">
@@ -650,7 +653,7 @@ function LegacyHubModalContent({
             <button
               type="button"
               onClick={() => setLegacyModalOpen(false)}
-              className="modal-close md:hidden shrink-0"
+              className="modal-close lg:hidden shrink-0"
               aria-label="닫기"
             >
               <X className="h-4 w-4" />
@@ -660,7 +663,7 @@ function LegacyHubModalContent({
           <div className="flex items-end gap-2 min-w-0">
             <div
               ref={hubTabStripRef}
-              className="-mb-px flex flex-1 md:flex-initial items-center gap-3.5 sm:gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:pr-6"
+              className="-mb-px flex flex-1 lg:flex-initial items-center gap-3.5 sm:gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:pr-12 max-sm:scroll-pr-12"
             >
               <button
                 type="button"
@@ -716,12 +719,25 @@ function LegacyHubModalContent({
                 <Award className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 업적 ({progress.unlocked}/{progress.total})
               </button>
+              <button
+                type="button"
+                data-hub-tab="mastery"
+                onClick={() => handleLegacyTabChange('mastery')}
+                className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  tab === 'mastery'
+                    ? 'border-amber-400 text-amber-200'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Medal className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                마스터리 도감
+              </button>
             </div>
 
             <button
               type="button"
               onClick={() => setLegacyModalOpen(false)}
-              className="modal-close hidden md:inline-flex shrink-0 mb-1.5"
+              className="modal-close hidden lg:inline-flex shrink-0 mb-1.5"
               aria-label="닫기"
             >
               <X className="h-4 w-4" />
@@ -736,6 +752,8 @@ function LegacyHubModalContent({
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5"
         >
           {tab === 'dynasty_ranking' && <DynastyRankingPanel />}
+
+          {tab === 'mastery' && <MasteryCodexView />}
 
           {tab === 'hof' && !isViewingDetail && (
             <div className="space-y-4">
@@ -854,6 +872,11 @@ function LegacyHubModalContent({
                                 {dreamRec && dreamRec.wins > 0 && (
                                   <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
                                     내 전적 {dreamRec.wins}승 {dreamRec.losses}패
+                                  </span>
+                                )}
+                                {!dreamRec?.wins && cupBeatenIds.includes(eraTeam.id) && (
+                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                    토너먼트 승리
                                   </span>
                                 )}
                               </div>
@@ -990,6 +1013,11 @@ function LegacyHubModalContent({
                               {dreamRec && dreamRec.wins > 0 && (
                                 <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
                                   내 전적 {dreamRec.wins}승 {dreamRec.losses}패
+                                </span>
+                              )}
+                              {!dreamRec?.wins && cupBeatenIds.includes(h.id) && (
+                                <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                  토너먼트 승리
                                 </span>
                               )}
                             </div>

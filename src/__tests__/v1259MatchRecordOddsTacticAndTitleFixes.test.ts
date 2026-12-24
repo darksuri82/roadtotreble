@@ -387,6 +387,6 @@ describe('v12.59.0 match record: every goal on the record is credited', () => {
     expect(gameContextSrc).toContain('firstHalfStarters: instantFirstHalfStarters, halftimeSubIds: instantHalftimeSubIds');
     expect(liveBroadcastSrc).toContain('onClick={handleSkipToHalftime}');
     const skip = liveBroadcastSrc.slice(liveBroadcastSrc.indexOf('const handleSkipToHalftime'));
-    expect(skip.indexOf('applyLiveHalfOutcome(buildLiveHalfOutcome(minute')).toBeLessThan(skip.indexOf('enterHalftimeLocker()'));
+    expect(skip.indexOf('applyLiveHalfOutcome(buildLiveHalfOutcome(watchedMinute')).toBeLessThan(skip.indexOf('enterHalftimeLocker()'));
   });
 });

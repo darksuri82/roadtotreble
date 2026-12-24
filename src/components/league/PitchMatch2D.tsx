@@ -138,6 +138,7 @@ import {
   LED_GOAL_BOARD_SEC,
   drawStadiumWorldShadows,
   PitchStadiumRenderer,
+  type StadiumMowPattern,
   type StadiumShadowPlayerInput,
 } from '../../engine/pitchStadiumRenderer';
 import {
@@ -429,6 +430,11 @@ export interface PitchMatch2DProps {
    * pulse under the men it reached and a label chip. Render-only, real time (plays while paused too).
    */
   encourageCue?: PitchEncourageCue | null;
+  /**
+   * v14.0 the grass cut the manager chose from the mastery codex, laid over the ground's own one (null =
+   * the ground's own). Render-only: only the base bake reads it, the simulation never does.
+   */
+  mowOverride?: StadiumMowPattern | null;
   /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
   renderAssets?: PitchRenderAssetCache | null;
 }
@@ -756,6 +762,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   renderAssets = null,
   onFullscreenHudSlot,
   encourageCue = null,
+  mowOverride = null,
 }: PitchMatch2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // v12.76 fullscreen: the element itself on the Fullscreen API, a fixed full-viewport layer where the
@@ -928,6 +935,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     finalTheme,
     viewMode,
     userSide,
+    mowOverride,
   });
   useEffect(() => {
     livePropsRef.current = {
@@ -940,9 +948,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       finalTheme,
       viewMode,
       userSide,
+      mowOverride,
     };
     wakeRenderRef.current?.();
-  }, [homeClub, awayClub, phase, isFullTime, paused, speed, finalTheme, viewMode, userSide]);
+  }, [homeClub, awayClub, phase, isFullTime, paused, speed, finalTheme, viewMode, userSide, mowOverride]);
 
   const targetsRef = useRef({
     homePossession,
@@ -3579,6 +3588,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         finalTheme: curFinalTheme,
         viewMode: curViewMode,
         userSide: curUserSide,
+        mowOverride: curMowOverride,
       } = livePropsRef.current;
 
       if (curViewMode !== prevTrackedViewMode) {
@@ -3969,7 +3979,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           homeColor: homeFill,
           awayColor: awayFill,
           isBigMatch: sim.isBigMatch,
-          mowPattern: resolveStadiumMowPattern(hClub.id, curFinalTheme),
+          mowPattern: curMowOverride ?? resolveStadiumMowPattern(hClub.id, curFinalTheme),
         });
         if (worldPitchBuf) {
           ctx.drawImage(

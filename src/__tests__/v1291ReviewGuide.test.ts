@@ -43,6 +43,7 @@ import {
 } from '../engine/tacticalAdaptationEngine';
 import { TACTIC_LIST } from '../engine/tacticEngine';
 import { PLAYER_ROLE_DEFINITIONS } from '../types/tactics';
+import { isInReleaseWindow } from './releaseWindow';
 
 const html = (el: ReactElement) => renderToStaticMarkup(el);
 /** what a reader sees: tags become spaces, runs of spaces collapse */
@@ -203,12 +204,12 @@ describe('v12.91 review: the guides say what the game does', () => {
     // the season cap on face-to-face scenes is the one the notes promise
     expect(MOMENT_POPUP_SEASON_CAP).toBe(10);
     expect(notes.some((i) => i.includes('한 시즌에 많아야 열 번'))).toBe(true);
-    expect(whatsNewSrc).toContain('한 시즌에 많아야 열 번');
+    if (isInReleaseWindow('v12.91.0')) expect(whatsNewSrc).toContain('한 시즌에 많아야 열 번');
     expect(words(createElement(InjuryMoraleGuideContent))).toContain('한 시즌에 많아야 10번');
   });
 
   it('a first visit finds the tutorial from the update window', () => {
-    expect(whatsNewSrc).toContain('시즌 화면의 [핸드폰] 버튼으로 엽니다');
+    if (isInReleaseWindow('v12.91.0')) expect(whatsNewSrc).toContain('시즌 화면의 [핸드폰] 버튼으로 엽니다');
     expect(whatsNewSrc).toMatch(/onOpenTutorial && \([\s\S]{0,700}입문 튜토리얼/);
     expect(titleSrc).toMatch(/onOpenTutorial=\{\s*careerSave \|\| seasonCount > 0\s*\? undefined/);
   });

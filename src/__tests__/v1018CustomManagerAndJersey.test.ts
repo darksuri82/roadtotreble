@@ -27,16 +27,16 @@ import {
 } from '../utils/clubPresets';
 
 describe('v10.1.8 감독 커스텀 다양성 & 구단 유니폼 패턴·컬러 확장', () => {
-  it('남녀 헤어스타일(남 9종 · 여 8종), 머리색(9종), 남녀 의상(남 9종 · 여 8종)이 모두 정의되어 있다', () => {
+  it('남녀 헤어스타일(남 9종 · 여 8종), 머리색(9종), 남녀 의상(남 13종 · 여 12종)이 모두 정의되어 있다', () => {
     expect(MALE_HAIR_STYLE_OPTIONS).toHaveLength(10);
     expect(FEMALE_HAIR_STYLE_OPTIONS).toHaveLength(8);
     expect(HAIR_COLOR_OPTIONS).toHaveLength(9);
-    expect(MALE_OUTFIT_OPTIONS).toHaveLength(9);
-    expect(FEMALE_OUTFIT_OPTIONS).toHaveLength(8);
+    expect(MALE_OUTFIT_OPTIONS).toHaveLength(13);
+    expect(FEMALE_OUTFIT_OPTIONS).toHaveLength(12);
     expect(getHairStyleOptionsForGender('male')).toHaveLength(10);
     expect(getHairStyleOptionsForGender('female')).toHaveLength(8);
-    expect(getOutfitOptionsForGender('male')).toHaveLength(9);
-    expect(getOutfitOptionsForGender('female')).toHaveLength(8);
+    expect(getOutfitOptionsForGender('male')).toHaveLength(13);
+    expect(getOutfitOptionsForGender('female')).toHaveLength(12);
   });
 
   it('모든 남성·여성 헤어스타일과 의상 조합이 28x34 픽셀 그리드에서 서로 구분되는 아바타를 렌더링한다', () => {

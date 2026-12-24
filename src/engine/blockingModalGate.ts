@@ -46,6 +46,7 @@ export type ActiveBlockingModalKey =
 
 export interface BlockingModalLocalFlags {
   dreamMatchOpen?: boolean;
+  mixedTourneyOpen?: boolean;
   multiplayerOpen?: boolean;
   soloTickerPlaying?: boolean;
   /** SeasonDashboard: 1-match instant skip result modal open */
@@ -78,7 +79,7 @@ export function resolveActiveBlockingModal(
   state: GameState,
   flags: BlockingModalLocalFlags = {},
 ): ActiveBlockingModalKey | null {
-  if (flags.dreamMatchOpen || flags.multiplayerOpen || flags.soloTickerPlaying) {
+  if (flags.dreamMatchOpen || flags.mixedTourneyOpen || flags.multiplayerOpen || flags.soloTickerPlaying) {
     return null;
   }
 

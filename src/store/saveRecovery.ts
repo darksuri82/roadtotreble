@@ -1,4 +1,7 @@
+import { LEGACY_STORAGE_KEY } from '../engine/legacyEngine';
+import { MASTERY_BACKUP_KEY } from '../engine/masteryState';
 import { STORY_ACTIVE_SAVE_KEY } from '../engine/storyModeEngine';
+import type { GameState } from '../types/game';
 
 /** Career (single-player) save slot. */
 export const GAME_STORAGE_KEY = 'football_draft_game_state_v5';
@@ -146,12 +149,34 @@ export function consumeBootToTitleFlag(): boolean {
   return hit;
 }
 
+/** A career saved in the middle of a match, as stored: loading it would play that match out and write it. */
+export function readCareerInMatch(): GameState | null {
+  try {
+    const saved = JSON.parse(safeLocalStorage()?.getItem(GAME_STORAGE_KEY) ?? 'null') as GameState | null;
+    return saved?.season?.liveHalftime ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `MIXED_TOURNEY_SAVE_KEY`, written out: its file would bring the tournament into the first download. */
+const TOURNEY_SAVE_KEY = 'rtt_mixed_tourney_save_v1';
+
+const EXPORT_KEYS = [
+  GAME_STORAGE_KEY,
+  STORY_ACTIVE_SAVE_KEY,
+  GAME_SAVE_BACKUP_KEY,
+  LEGACY_STORAGE_KEY,
+  MASTERY_BACKUP_KEY,
+  TOURNEY_SAVE_KEY,
+];
+
 /** Every save slot as raw strings, for a file export. Missing slots are left out. */
 export function collectSaveExport(): Record<string, string> {
   const storage = safeLocalStorage();
   const out: Record<string, string> = {};
   if (!storage) return out;
-  for (const key of [GAME_STORAGE_KEY, STORY_ACTIVE_SAVE_KEY, GAME_SAVE_BACKUP_KEY]) {
+  for (const key of EXPORT_KEYS) {
     try {
       const raw = storage.getItem(key);
       if (raw) out[key] = raw;

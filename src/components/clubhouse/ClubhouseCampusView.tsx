@@ -80,6 +80,7 @@ import { pickDynamicClubhouseConversation } from '../../engine/clubhouseDialogue
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
 import { getMoraleLabel, getMoraleTier } from '../../engine/conditionEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { resolveEquippedCabinet, resolveShownRelics } from '../../engine/masteryEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
@@ -110,6 +111,8 @@ import { NAME_TAG_HEIGHT, SMALL_FIGURE_PX, nameTagOffsets, nameTagWidth, placeNa
 import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { getRelicLabel } from '../common/cabinetThemes';
+import { PixelRelicSvg } from '../common/PixelRelicSvg';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { ClubhouseDrillModal } from './ClubhouseDrillModal';
 
@@ -296,6 +299,7 @@ export function ClubhouseCampusView({
 }: ClubhouseCampusViewProps) {
   const {
     state,
+    legacyState,
     activeTactic,
     chemistry,
     ratings,
@@ -411,6 +415,8 @@ export function ClubhouseCampusView({
   );
   const liveTrophies = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophyCount = liveTrophies.length;
+  const cabinetTheme = resolveEquippedCabinet(legacyState.mastery);
+  const shownRelics = resolveShownRelics(legacyState.mastery);
   const atmosphere = useMemo(() => determineCampusAtmosphere(state), [state]);
   const sceneBundle = useMemo(() => buildClubhouseSceneBundle(), []);
 
@@ -437,6 +443,7 @@ export function ClubhouseCampusView({
   const npcTalkCountRef = useRef<Map<string, number>>(new Map());
   const recentScriptIdsRef = useRef<string[]>([]);
   const trophyCountRef = useRef<number>(trophyCount);
+  const cabinetThemeRef = useRef(cabinetTheme);
   const magnetCoordsRef = useRef(formationMagnetCoords);
   const clubColorsRef = useRef({
     primary: state.userClub.primaryColor,
@@ -450,6 +457,7 @@ export function ClubhouseCampusView({
     atmosphereRef.current = atmosphere;
     nextOpponentNameRef.current = nextMatchSummary?.opponentName ?? null;
     trophyCountRef.current = trophyCount;
+    cabinetThemeRef.current = cabinetTheme;
     magnetCoordsRef.current = formationMagnetCoords;
     clubColorsRef.current = {
       primary: state.userClub.primaryColor,
@@ -484,6 +492,7 @@ export function ClubhouseCampusView({
     state,
     syncedNpcs,
     trophyCount,
+    cabinetTheme,
     formationMagnetCoords,
     atmosphere,
     nextMatchSummary?.opponentName,
@@ -1233,6 +1242,7 @@ export function ClubhouseCampusView({
         clubPrimary: cc.primary,
         clubSecondary: cc.secondary,
         trophyCount: trophyCountRef.current,
+        cabinetTheme: cabinetThemeRef.current,
         formationMagnetCoords: magnetCoordsRef.current,
         isNight,
         timeSec: world.timeSec,
@@ -2492,6 +2502,19 @@ export function ClubhouseCampusView({
                       ) : (
                         <div className="empty-state">
                           진열장이 비어 있습니다. 첫 우승컵을 가져오세요.
+                        </div>
+                      )}
+                      {shownRelics.length > 0 && (
+                        <div className="flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2">
+                          <span className="shrink-0 text-[11px] font-bold text-slate-400">장식품</span>
+                          <ul className="flex min-w-0 flex-1 items-end justify-end gap-1.5">
+                            {shownRelics.map((id) => (
+                              <li key={id} title={getRelicLabel(id)}>
+                                <PixelRelicSvg id={id} size={24} />
+                                <span className="sr-only">{getRelicLabel(id)}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
                     </div>

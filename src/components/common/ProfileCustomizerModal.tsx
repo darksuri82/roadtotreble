@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Check,
+  Lock,
   Save,
   Shuffle,
   Trash2,
@@ -8,13 +9,16 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { masteryForOutfit } from '../../data/masteryCodex';
 import type {
   ManagerAvatarConfig,
   ManagerGenderId,
+  ManagerOutfitId,
   UserClubProfile,
 } from '../../types/game';
 import { DEFAULT_MANAGER_NAME } from '../../types/game';
 import type { JerseyPattern } from '../../types/league';
+import type { MasteryDefinition, MasteryStorageState } from '../../types/mastery';
 import {
   type ClubPreset,
   DEFAULT_USER_CLUB_PROFILE,
@@ -25,6 +29,8 @@ import {
   saveClubPreset,
 } from '../../utils/clubPresets';
 import { loadLegacyState } from '../../engine/legacyEngine';
+import { lockedOutfitMastery } from '../../engine/masteryEngine';
+import { rememberOutfitBeforeReward } from '../../engine/masteryState';
 import { ManagerCareerBanner } from '../legacy/ManagerCareerBanner';
 import { JerseySvg } from './JerseySvg';
 import {
@@ -33,6 +39,7 @@ import {
   getOutfitOptionsForGender,
   HAIR_COLOR_OPTIONS,
   normalizeAvatarForGender,
+  type OutfitOption,
   PixelManagerAvatar,
   SKIN_TONE_OPTIONS,
 } from './PixelManagerAvatar';
@@ -125,6 +132,24 @@ export const JERSEY_PATTERN_OPTIONS: { id: JerseyPattern; label: string }[] = [
   { id: 'gradient', label: '그라데이션' },
 ];
 
+/** v14.0 the outfits free to wear or already earned (the random look picks from these only) */
+export function getOpenOutfitOptions(
+  gender: ManagerGenderId,
+  mastery: MasteryStorageState | null | undefined,
+): OutfitOption[] {
+  return getOutfitOptionsForGender(gender).filter((opt) => !lockedOutfitMastery(mastery, opt.id));
+}
+
+/** v14.0 the mastery that keeps an outfit shut; what is already worn stays open, on either gender */
+export function getOutfitLock(
+  mastery: MasteryStorageState | null | undefined,
+  outfitId: ManagerOutfitId,
+  worn: readonly ManagerOutfitId[],
+): MasteryDefinition | null {
+  const lock = lockedOutfitMastery(mastery, outfitId);
+  return lock && worn.some((id) => masteryForOutfit(id) === lock) ? null : lock;
+}
+
 export interface ProfileCustomizerModalProps {
   initialNickname: string;
   initialAvatar: ManagerAvatarConfig;
@@ -158,6 +183,9 @@ export function ProfileCustomizerModal({
     normalizeClubProfile(initialClubProfile),
   );
   const [presets, setPresets] = useState<ClubPreset[]>(() => loadClubPresets());
+  // v14.0 one read while the window is open: the career line and the earned outfits
+  const [legacy] = useState(() => loadLegacyState());
+  const [openedOutfit] = useState<ManagerOutfitId>(avatar.outfit);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -192,7 +220,11 @@ export function ProfileCustomizerModal({
     avatar.gender === 'female' ? 'female' : 'male';
   const isBald = avatar.hairStyle === 'bald' || avatar.hairStyle === 'shaved';
   const genderHairOptions = getHairStyleOptionsForGender(activeGender);
-  const genderOutfitOptions = getOutfitOptionsForGender(activeGender);
+  const genderOutfitOptions = getOutfitOptionsForGender(activeGender).map((opt) => ({
+    ...opt,
+    lock: getOutfitLock(legacy.mastery, opt.id, [openedOutfit, avatar.outfit]),
+  }));
+  const openOutfitCount = genderOutfitOptions.filter((opt) => !opt.lock).length;
 
   const handleGenderChange = (nextGender: ManagerGenderId) => {
     if (nextGender === activeGender) return;
@@ -203,7 +235,7 @@ export function ProfileCustomizerModal({
     const pick = <T,>(arr: readonly T[]): T =>
       arr[Math.floor(Math.random() * arr.length)];
     const hairList = getHairStyleOptionsForGender(activeGender);
-    const outfitList = getOutfitOptionsForGender(activeGender);
+    const outfitList = getOpenOutfitOptions(activeGender, legacy.mastery);
     setAvatar({
       gender: activeGender,
       skinTone: pick(SKIN_TONE_OPTIONS).id,
@@ -291,6 +323,7 @@ export function ProfileCustomizerModal({
       name: cleanName,
       shortName: cleanShort,
     };
+    rememberOutfitBeforeReward(openedOutfit, avatar.outfit);
     onApply({
       nickname: cleanManager,
       avatar,
@@ -590,36 +623,54 @@ export function ProfileCustomizerModal({
 
               {/* Outfit */}
               <div className="space-y-1">
-                <div className="text-[10px] font-bold text-slate-400">
-                  감독 의상 ({genderOutfitOptions.length}종)
+                <div className="text-[10px] font-bold tabular-nums text-slate-400">
+                  감독 의상 ({openOutfitCount < genderOutfitOptions.length ? `${openOutfitCount}/` : ''}
+                  {genderOutfitOptions.length}종)
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {genderOutfitOptions.map((opt) => {
                     const swatch = opt.usesTeamColor
                       ? clubProfile.primaryColor
                       : opt.previewColor;
+                    const lockedText = opt.lock
+                      ? `${opt.label} · 잠김 · ${opt.lock.condition}`
+                      : undefined;
                     return (
                       <button
                         key={opt.id}
                         type="button"
+                        disabled={Boolean(opt.lock)}
+                        title={lockedText}
+                        aria-label={lockedText}
                         onClick={() =>
                           setAvatar((prev) => ({ ...prev, outfit: opt.id }))
                         }
-                        className={`inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
-                          avatar.outfit === opt.id
-                            ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
-                            : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
+                        className={`inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors duration-150 ${
+                          opt.lock
+                            ? 'cursor-not-allowed border-line bg-raised text-slate-500'
+                            : avatar.outfit === opt.id
+                              ? 'cursor-pointer border-emerald-500/60 bg-emerald-500/10 text-white'
+                              : 'cursor-pointer border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                         }`}
                       >
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-sm border border-slate-400/32"
-                          style={{ backgroundColor: swatch }}
-                        />
+                        {opt.lock ? (
+                          <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-sm border border-slate-400/32"
+                            style={{ backgroundColor: swatch }}
+                          />
+                        )}
                         <span className="min-w-0 line-clamp-2 break-keep leading-tight">{opt.label}</span>
                       </button>
                     );
                   })}
                 </div>
+                {openOutfitCount < genderOutfitOptions.length && (
+                  <p className="pt-0.5 text-[11px] leading-snug text-slate-400">
+                    잠긴 의상은 명예의 전당 마스터리 도감에서 엽니다.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -832,7 +883,7 @@ export function ProfileCustomizerModal({
           </div>
 
           <ManagerCareerBanner
-            profile={loadLegacyState().careerProfile}
+            profile={legacy.careerProfile}
             compact
           />
         </div>

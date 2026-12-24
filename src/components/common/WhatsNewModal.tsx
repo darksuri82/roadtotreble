@@ -7,6 +7,8 @@ import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 import { NewsPhotoStill } from './newsPhotos/NewsPhotoStill';
 import type { NewsPhotoId } from './newsPhotos/photoDesk';
+import { PixelManagerAvatar } from './PixelManagerAvatar';
+import { PixelRelicSvg } from './PixelRelicSvg';
 import { TunnelStill } from './tunnelPictures/TunnelScene';
 import { ChronicleVignette } from '../dynasty/chronicle/ChronicleVignette';
 import type { ChronicleCardId } from '../../types/chronicle';
@@ -18,7 +20,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.91.0 ~ v13.3.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.0.0 ~ v14.0.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -53,21 +55,35 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1330' | 'v1320' | 'v1310' | 'v1300' | 'v12910';
+type WhatsNewTabId = 'v1400' | 'v1330' | 'v1320' | 'v1310' | 'v1300';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
   { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
   { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
   { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
   { id: 'v1300', label: '2D 경기 새 움직임·새 동작', badge: '13.0.0' },
-  { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+const CUP_ROAD = [
+  { stage: '16강', teams: 16 },
+  { stage: '8강', teams: 8 },
+  { stage: '4강', teams: 4 },
+  { stage: '결승', teams: 2 },
+] as const;
+
+const CODEX_SAMPLES: ReadonlyArray<{ label: string; art: ReactNode }> = [
+  { label: '토너먼트 우승컵', art: <PixelRelicSvg id="mixed_cup_trophy" size={48} /> },
+  { label: '황금 휘슬', art: <PixelRelicSvg id="golden_whistle" size={48} /> },
+  { label: '챔피언 트렌치', art: <PixelManagerAvatar avatar={{ outfit: 'champ_trench' }} clubPrimaryColor="#b91c1c" size={48} /> },
+  { label: '머플러 코트', art: <PixelManagerAvatar avatar={{ gender: 'female', hairStyle: 'bob', outfit: 'female_heritage_scarf_coat' }} clubPrimaryColor="#b91c1c" size={48} /> },
+];
 
 const SAMPLE_CARDS: ReadonlyArray<readonly [ChronicleCardId, string, string]> = [
   ['bargain', 'ice_fishing', '알짜 영입'],
@@ -176,7 +192,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1330');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1400');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -292,10 +308,75 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1400' && (
+            <UpdateSheet
+              version="v14.0.0"
+              isLatest
+              headline="지금의 팀과 역대 강팀이 한 대진표에서 만납니다"
+              dek="네 번 이기면 우승하는 16강 토너먼트와, 지금까지의 기록으로 채우는 마스터리 도감이 생겼습니다."
+              sections={[
+                {
+                  title: '16강 토너먼트',
+                  body: (
+                    <>
+                      <ol className="grid grid-cols-4 gap-1.5 text-center" aria-label="16강, 8강, 4강, 결승 순서">
+                        {CUP_ROAD.map(({ stage, teams }) => (
+                          <li key={stage} className={`rounded-md border px-1 py-2 ${teams === 2 ? 'border-amber-400/50 bg-amber-500/[0.07]' : 'border-line bg-raised'}`}>
+                            <div className={`text-[12px] font-extrabold whitespace-nowrap ${teams === 2 ? 'text-amber-200' : 'text-white'}`}>{stage}</div>
+                            <div className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400">{teams}팀</div>
+                          </li>
+                        ))}
+                      </ol>
+                      <p>
+                        • 중립 구장 단판입니다. 비기면 연장과 승부차기로 갑니다. 타이틀의 <strong className="text-emerald-300">[16강 토너먼트]</strong>에서 엽니다.
+                      </p>
+                      <p>• 명예의 전당 팀, 지금 커리어의 선수단, 새로 뽑는 16명 중에서 골라 출전합니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이번 주 대진과 공유',
+                  body: (
+                    <>
+                      <p>
+                        • 월요일 0시마다 테마가 바뀝니다. <strong className="text-emerald-300">10가지</strong>가 돌아갑니다.
+                      </p>
+                      <p>• 링크나 시드 코드를 받은 사람은 같은 15팀, 같은 자리에서 시작합니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '마스터리 도감',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                        {CODEX_SAMPLES.map(({ label, art }) => (
+                          <figure key={label} className="flex flex-col items-center justify-start rounded-md border border-line bg-canvas pt-2">
+                            <div className="flex h-[58px] items-end">{art}</div>
+                            <figcaption className="w-full px-1 py-1 text-center text-[10px] font-bold text-slate-400 break-keep">{label}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                      <p>
+                        • 목표 24가지에 꾸미기 보상 16가지가 있습니다. <strong className="text-emerald-300">예전 기록도 셉니다.</strong>
+                      </p>
+                      <p>• 감독 의상, 잔디 무늬, 트로피함, 장식품입니다. 경기력에는 영향이 없습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 문제',
+                  body: (
+                    <p>• 연장 전반을 보다가 건너뛰면 그때까지 나온 골이 사라지던 문제를 고쳤습니다. 전반 건너뛰기와 즉시 종료를 골 직후에 눌러도 그 골이 남습니다.</p>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1330' && (
             <UpdateSheet
               version="v13.3.0"
-              isLatest
               headline="기행록과 입장 터널도 새로 그렸습니다"
               dek="기행록 그림은 12장에서 120장으로, 경기 전 입장 터널 그림은 1장에서 20장으로 늘었습니다."
               sections={[
@@ -565,123 +646,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 프리킥에서 상대가 <strong className="text-emerald-300">9.15m</strong> 물러납니다. 경기당 골과 슈팅 수는 예전과 같은 수준입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12910' && (
-            <UpdateSheet
-              version="v12.91.0"
-              headline="감독 핸드폰이 생겼습니다"
-              dek="큰 경기에는 감독 장면이, 평소에는 문자가 옵니다. 게임 안의 문장도 전부 다시 썼습니다."
-              sections={[
-                {
-                  title: '감독 핸드폰',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {[
-                          ['메시지', '홍보팀·주장·스폰서'],
-                          ['구단 업무', '협상·친선·유스'],
-                          ['구단 현황', '목표·자금·계약'],
-                        ].map(([label, sub]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[12px] font-extrabold text-white whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[10px] text-slate-400 break-keep">{sub}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 시즌 화면의 [핸드폰] 버튼으로 엽니다. 문자는 답하지 않아도 불이익이 없습니다.
-                      </p>
-                      <p>
-                        • 체급이 생기기 전에 시작한 커리어에는 메시지와 구단 현황만 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '큰 경기의 감독 장면',
-                  body: (
-                    <>
-                      <p>
-                        • 경기마다 뜨던 팝업이 연패, 대패, 토너먼트 전날, 막판 우승·강등 싸움 같은 때만 나옵니다. <strong className="text-emerald-300">한 시즌에 많아야 열 번</strong>입니다.
-                      </p>
-                      <p>
-                        • 배경 8장을 새로 그렸습니다. 사기가 상한을 넘어 오르던 문제도 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '문장',
-                  body: (
-                    <p>
-                      • 기자회견, 뉴스, 중계, 코치 조언, 스토리, 선수 한 줄 평을 다시 썼습니다. 가이드북과 튜토리얼은 규칙과 수치만 남겼습니다.
-                    </p>
-                  ),
-                },
-                {
-                  title: '화면과 소리',
-                  body: (
-                    <>
-                      <p>
-                        • 버튼과 문자에 짧은 소리가 납니다. 위쪽 <strong className="text-emerald-300">스피커 버튼</strong>으로 끕니다.
-                      </p>
-                      <p>
-                        • 불러오지 못한 화면은 그 자리에서 다시 시도합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '시즌과 이적',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 막판 뉴스가 예고한 선수를 여름 이적시장 <strong className="text-emerald-300">[할인 매물]</strong>에서 그 할인율로 삽니다.
-                      </p>
-                      <p>
-                        • 경기 전에 본 상대 11명이 실제로 뜁니다. 드림 매치는 저장된 커리어의 선수단으로 바로 시작합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '그림과 배치',
-                  body: (
-                    <>
-                      <p>
-                        • 뉴스, 라커룸, 훈련장의 선수가 2D 경기와 <strong className="text-emerald-300">같은 얼굴</strong>로 나옵니다.
-                      </p>
-                      <p>
-                        • 포메이션 카드가 겹치지 않고, 휴대폰에서 잘리던 글과 작은 버튼을 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '바로잡은 문제',
-                  body: (
-                    <>
-                      <p>
-                        • 결장 중인 선수가 경기에 뛰던 문제를 고쳤습니다. 선발에 두면 그 경기만 벤치 선수가 대신 나섭니다.
-                      </p>
-                      <p>
-                        • 컵과 챔피언스리그 결승을 <strong className="text-emerald-300">중립 구장</strong>으로 계산합니다.
-                      </p>
-                      <p>
-                        • 연속 스킵 중 팝업이 뜨면 화면이 멈추던 문제를 고쳤습니다.
-                      </p>
-                      <p>
-                        • 다시 켜면 경기 스코어, 임대 표시, 영입 경로가 사라지던 문제를 고쳤습니다.
-                      </p>
-                      <p>
-                        • 1대1에서 경기 끝에 연결이 끊겨도 결과가 남습니다.
                       </p>
                     </>
                   ),

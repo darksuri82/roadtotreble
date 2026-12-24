@@ -9,8 +9,12 @@ interface SaveStatusToastProps {
 
 /** v12.61: one small notice when a save write fails (storage full or blocked), with a file export. */
 export function SaveStatusToast({ open, onDismiss }: SaveStatusToastProps) {
+  // a new failure is a new notice, however the last one went away
+  return open ? <SaveNotice onDismiss={onDismiss} /> : null;
+}
+
+function SaveNotice({ onDismiss }: Pick<SaveStatusToastProps, 'onDismiss'>) {
   const [exported, setExported] = useState(false);
-  if (!open) return null;
   return (
     // phones: above the fixed 경기 진행 · 스킵 bar (it stays until dismissed)
     <div className="pointer-events-none fixed bottom-4 left-1/2 z-[76] w-full max-w-md -translate-x-1/2 px-3 max-sm:bottom-20">

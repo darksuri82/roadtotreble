@@ -294,8 +294,22 @@ function drawPixelRectOutline(
 // ============================================================================
 
 /** v12.57 how the home ground's groundstaff cut the grass (one per home club, the same every match there). */
-export type StadiumMowPattern = 'classic' | 'cross' | 'diamond' | 'wide';
+export type StadiumMowPattern =
+  | 'classic'
+  | 'cross'
+  | 'diamond'
+  | 'wide'
+  | 'checker_fine'
+  | 'chevron_royal'
+  | 'rings_arena';
+/** The cuts a ground can have of its own. The length is the hash modulus below, so nothing is ever added here. */
 export const STADIUM_MOW_PATTERNS: readonly StadiumMowPattern[] = ['classic', 'cross', 'diamond', 'wide'];
+/** v14.0 the cuts earned in the mastery codex: laid only when the manager chose one, never by a club's hash. */
+export const STADIUM_MASTERY_MOW_PATTERNS: readonly StadiumMowPattern[] = [
+  'checker_fine',
+  'chevron_royal',
+  'rings_arena',
+];
 
 /** The home ground's mow pattern from its club id (a stable string hash; finals always get the cross-cut). */
 export function resolveStadiumMowPattern(homeKey: string, theme: PitchFinalTheme = 'none'): StadiumMowPattern {
@@ -324,6 +338,24 @@ export function resolveStadiumMowTone(pattern: StadiumMowPattern, u: number, v: 
     const a = Math.floor(u / stripeW) % 2;
     const b = Math.floor(v / (PITCH_WORLD_TURF_H / 8)) % 2;
     return a === 0 ? (b === 0 ? 0 : 0.42) : b === 0 ? 0.58 : 1;
+  }
+  if (pattern === 'checker_fine') {
+    // v14.0 small squares; a row is one sheen period (56px) high, so every row takes the same light
+    const a = Math.floor(u / 50) % 2;
+    const b = Math.floor(v / 56) % 2;
+    return a === b ? 0.1 : 0.7;
+  }
+  if (pattern === 'chevron_royal') {
+    // v14.0 bands folded along the halfway line and the pitch's axis: arrowheads toward each goal
+    const du = Math.abs(u - PITCH_WORLD_TURF_W / 2);
+    const dv = Math.abs(v - PITCH_WORLD_TURF_H / 2);
+    return Math.floor((du + dv * 0.72) / stripeW) % 2 === 0 ? 0.08 : 0.86;
+  }
+  if (pattern === 'rings_arena') {
+    // v14.0 rings half a centre circle wide: the painted circle runs along the edge of one
+    const du = (u - PITCH_WORLD_TURF_W / 2) / Math.round(PITCH_WORLD_TURF_W * 0.087);
+    const dv = (v - PITCH_WORLD_TURF_H / 2) / Math.round(PITCH_WORLD_TURF_H * 0.135);
+    return Math.floor(Math.sqrt(du * du + dv * dv) * 2) % 2 === 0 ? 0.08 : 0.86;
   }
   // diamond: two diagonal cuts at 45 degrees
   const period = 88;

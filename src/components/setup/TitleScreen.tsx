@@ -14,6 +14,8 @@ import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { LazyPatchNotesModal, LazySystemGuideModal } from '../common/lazyDocModals';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
+import { getMasteryTotals } from '../../engine/masteryEngine';
+import { createEmptyMasteryState } from '../../engine/masteryState';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
 import {
   buildHofOpponentPool,
@@ -104,6 +106,7 @@ export function TitleScreen() {
     openStoryHub,
     openLegacyModal,
     openDreamMatch,
+    openMixedTourney,
     openMultiplayer,
     recordTitleMinigameGoal,
   } = useGame();
@@ -160,6 +163,7 @@ export function TitleScreen() {
   const bannerSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const achProgress = getAchievementProgress(legacyState);
+  const masteryTotals = getMasteryTotals(legacyState.mastery ?? createEmptyMasteryState());
   const seasonCount = legacyState.hallOfFame.length;
   const storyStars = getTotalStoryStars(storyCodex);
   const maxStoryStars = STORY_SCENARIOS.length * 3;
@@ -844,7 +848,7 @@ export function TitleScreen() {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4 md:gap-2">
                 <button
                   id="title-story-mode-btn"
                   type="button"
@@ -880,15 +884,24 @@ export function TitleScreen() {
                     역대 팀
                   </span>
                 </button>
+
+                <button
+                  id="title-mixed-tourney-btn"
+                  type="button"
+                  onClick={openMixedTourney}
+                  className="btn-ghost border-amber-400/40 text-amber-100 hover:bg-amber-500/12 min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
+                >
+                  <span className="whitespace-nowrap truncate">16강 토너먼트</span>
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Auxiliary menu: one hairline-divided strip (2x2 on mobile, 4 columns on desktop) */}
+        {/* Auxiliary menu: one hairline-divided strip (5 columns on desktop; on mobile 2x2 with the codex as a slim row between) */}
         <nav
           aria-label="보조 메뉴"
-          className="mt-2.5 sm:mt-3 grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-line bg-line"
+          className="mt-2.5 sm:mt-3 grid grid-cols-2 md:grid-cols-[1fr_1.3fr_1fr_1fr_1.1fr] gap-px overflow-hidden rounded-lg border border-line bg-line"
         >
           <button
             id="title-legacy-card"
@@ -923,6 +936,29 @@ export function TitleScreen() {
               </div>
             </div>
             <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
+          </button>
+
+          <button
+            id="title-mastery-card"
+            type="button"
+            onClick={() => openLegacyModal('mastery')}
+            className={`${AUX_CELL_CLS} col-span-2 max-md:min-h-10 md:col-span-1`}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:block">
+              <div className="text-[11px] font-bold text-white sm:text-[13px] truncate">
+                마스터리 도감
+              </div>
+              <div
+                aria-hidden="true"
+                className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-line md:hidden"
+              >
+                <div className="h-full bg-emerald-500" style={{ width: `${masteryTotals.percent}%` }} />
+              </div>
+              <div className="shrink-0 text-[10px] font-mono text-slate-500 tabular-nums sm:text-[11px] md:mt-0.5">
+                {masteryTotals.unlocked}/{masteryTotals.total}
+              </div>
+            </div>
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-emerald-300 sm:block" />
           </button>
 
           <button

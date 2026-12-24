@@ -1,9 +1,18 @@
-import { Award, Crown, X } from 'lucide-react';
+import { Award, Crown, Landmark, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { DynastySeasonNumber, TrophyCabinetItem } from '../../types/dynasty';
 import type { LeagueId } from '../../types/league';
+import type { CabinetThemeId, RelicId } from '../../types/mastery';
+import {
+  CABINET_THEMES,
+  type CabinetSheet,
+  type CabinetTheme,
+  getCabinetArt,
+  getRelicLabel,
+} from './cabinetThemes';
+import { PixelRelicSvg } from './PixelRelicSvg';
 import {
   getDomesticCupTrophyVariant,
   getLeagueTrophyVariant,
@@ -18,6 +27,10 @@ interface TrophyCabinetViewProps {
   items: TrophyCabinetItem[];
   currentSeasonNumber?: DynastySeasonNumber;
   compact?: boolean;
+  /** v14.0: the owner's look; left out (other players' cabinets) it is the plain mahogany */
+  theme?: CabinetThemeId;
+  /** v14.0: keepsakes on their own ledge. They are no trophies and never count as such */
+  relics?: readonly RelicId[];
 }
 
 interface ShelfSlotDef {
@@ -47,6 +60,121 @@ export function markTrophiesSeen(runId: string, count: number): void {
   }
 }
 
+/** v14.0: the pixels of an unlocked theme, one path per ink */
+function SheetPaths({ sheet }: { sheet: CabinetSheet }) {
+  return sheet.paths.map(([fill, d]) => <path key={fill} d={d} fill={fill} />);
+}
+
+/** a wall of an unlocked theme: two css pixels a dot at any width, cropped at the sides */
+function ThemeWall({ sheet, shift = 0 }: { sheet: CabinetSheet; shift?: number }) {
+  return (
+    <svg
+      width={sheet.width * 2}
+      height={sheet.height * 2}
+      viewBox={`${shift} 0 ${sheet.width} ${sheet.height}`}
+      shapeRendering="crispEdges"
+      className="pixel-crisp pointer-events-none absolute left-1/2 top-0 max-w-none -translate-x-1/2"
+      aria-hidden="true"
+    >
+      <SheetPaths sheet={sheet} />
+    </svg>
+  );
+}
+
+type MahoganyInks = NonNullable<CabinetTheme['mahogany']>;
+
+function MahoganyCornice({ inks }: { inks: MahoganyInks }) {
+  const { cornice, corniceGrain: grain, rivet, lamp, beam } = inks;
+  return (
+    <>
+      {/* Layered mahogany cornice with 1px grain & Bayer dithered shade */}
+      <rect x="0" y="0" width="360" height="28" fill={cornice[0]} />
+      <rect x="0" y="0" width="360" height="2" fill={cornice[1]} />
+      <rect x="0" y="2" width="360" height="1" fill={cornice[2]} opacity="0.88" />
+      <rect x="0" y="3" width="360" height="4" fill={cornice[3]} />
+      <rect x="0" y="7" width="360" height="1" fill={cornice[4]} />
+      <rect x="0" y="8" width="360" height="8" fill={cornice[5]} />
+      <rect x="0" y="16" width="360" height="9" fill={cornice[6]} />
+      <rect x="0" y="25" width="360" height="2" fill={cornice[7]} />
+      <rect x="0" y="27" width="360" height="1" fill={cornice[8]} />
+      {/* 1px Bayer wood-grain dithering & carved vertical ribs */}
+      {Array.from({ length: 45 }, (_, i) => (
+        <g key={`wg-${i}`}>
+          <rect x={i * 8} y="4" width="2" height="1" fill={grain[0]} opacity="0.65" />
+          <rect x={i * 8 + 4} y="6" width="2" height="1" fill={grain[1]} opacity="0.7" />
+          <rect x={i * 8 + 2} y="10" width="3" height="1" fill={grain[2]} opacity="0.6" />
+          <rect x={i * 8 + 5} y="13" width="2" height="1" fill={grain[3]} opacity="0.7" />
+        </g>
+      ))}
+      {/* Brass corner medallions & recessed ceiling rivet trim */}
+      {[8, 178, 348].map((bx) => (
+        <g key={`riv-${bx}`}>
+          <rect x={bx} y="5" width="4" height="4" fill={rivet[0]} />
+          <rect x={bx + 1} y="6" width="2" height="2" fill={rivet[1]} />
+          <rect x={bx + 1} y="6" width="1" height="1" fill={rivet[2]} />
+        </g>
+      ))}
+      {/* 4 Sculpted Brass Recessed Spotlight Housings + Downward Glow Beams */}
+      {[54, 138, 222, 306].map((lx) => (
+        <g key={`spot-${lx}`}>
+          <rect x={lx - 13} y="14" width="26" height="2" fill={lamp[0]} />
+          <rect x={lx - 12} y="15" width="24" height="5" fill={lamp[1]} />
+          <rect x={lx - 11} y="15" width="22" height="1" fill={lamp[2]} />
+          <rect x={lx - 10} y="18" width="20" height="4" fill={lamp[3]} />
+          <rect x={lx - 8} y="20" width="16" height="3" fill={lamp[4]} />
+          <rect x={lx - 5} y="21" width="10" height="2" fill={lamp[5]} />
+          <g shapeRendering="auto">
+            <polygon
+              points={`${lx - 8},23 ${lx + 8},23 ${lx + 18},28 ${lx - 18},28`}
+              fill={beam}
+              opacity="0.22"
+            />
+          </g>
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** the shelf edge under a row of cups; the upper one carries three brass studs */
+function ShelfLedge({ theme, sheet, upper = false }: { theme: CabinetTheme; sheet?: CabinetSheet; upper?: boolean }) {
+  const wood = theme.mahogany;
+  const face = wood && (upper ? wood.upperLedge : wood.lowerLedge);
+  const grain = wood && (upper ? wood.upperGrain : wood.lowerGrain);
+  const shift = upper ? 0 : 1;
+  return (
+    <div className={`${sheet ? 'relative ' : ''}mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md`}>
+      <svg
+        viewBox={sheet ? `0 0 ${sheet.width} ${sheet.height}` : '0 0 360 12'}
+        preserveAspectRatio="xMidYMin slice"
+        shapeRendering="crispEdges"
+        className="pixel-crisp block h-full w-full"
+        aria-hidden="true"
+      >
+        {sheet && <SheetPaths sheet={sheet} />}
+        {face && grain && (
+          <>
+            <rect x="0" y="0" width="360" height="1" fill={face[0]} opacity={upper ? '0.72' : '0.62'} />
+            <rect x="0" y="1" width="360" height="2" fill={face[1]} />
+            <rect x="0" y="3" width="360" height="5" fill={face[2]} />
+            <rect x="0" y="8" width="360" height="3" fill={face[3]} />
+            <rect x="0" y="11" width="360" height="1" fill={face[4]} />
+            {Array.from({ length: 45 }, (_, i) => (
+              <g key={`sh-${i}`}>
+                <rect x={i * 8 + 1 + shift} y="4" width="3" height="1" fill={grain[0]} opacity="0.7" />
+                <rect x={i * 8 + 4 + shift} y="6" width="2" height="1" fill={grain[1]} opacity="0.8" />
+              </g>
+            ))}
+          </>
+        )}
+        {wood && upper && [10, 178, 346].map((rx) => (
+          <rect key={`br1-${rx}`} x={rx} y="4" width="4" height="3" fill={wood.upperStud} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 export function TrophyCabinetView({
   clubName,
   leagueId,
@@ -54,7 +182,12 @@ export function TrophyCabinetView({
   items,
   currentSeasonNumber = 3,
   compact = false,
+  theme: themeId = 'mahogany',
+  relics,
 }: TrophyCabinetViewProps) {
+  const theme = CABINET_THEMES[themeId];
+  const { upper, lower, relic: relicShelf } = theme;
+  const art = getCabinetArt(themeId);
   const [seasonFilter, setSeasonFilter] = useState<'all' | 1 | 2 | 3>('all');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
@@ -223,67 +356,24 @@ export function TrophyCabinetView({
       )}
 
       {/* ═══ HIGH-CONTRAST GOLDEN-FRAMED PIXEL-ART CLUB DISPLAY CABINET ═══ */}
-      <div className="relative overflow-hidden rounded-lg border border-line bg-gradient-to-b from-[#16110e] via-panel to-canvas">
+      <div className={`relative overflow-hidden rounded-lg border ${theme.frame}`}>
+        {art && <ThemeWall sheet={art.wall} />}
         {/* Top Native 1px Mahogany & Brass Cornice + Sculpted Ceiling Pixel Spotlights */}
-        <div className="relative h-8 w-full border-b border-amber-500/45 bg-[#1b120c]">
+        <div className={`relative ${theme.cornice}`}>
           <svg
-            viewBox="0 0 360 28"
+            viewBox={art ? `0 0 ${art.cornice.width} ${art.cornice.height}` : '0 0 360 28'}
             preserveAspectRatio="xMidYMax slice"
             shapeRendering="crispEdges"
             className="pixel-crisp block h-full w-full"
             aria-hidden="true"
           >
-            {/* Layered mahogany cornice with 1px grain & Bayer dithered shade */}
-            <rect x="0" y="0" width="360" height="28" fill="#23160e" />
-            <rect x="0" y="0" width="360" height="2" fill="#92400e" />
-            <rect x="0" y="2" width="360" height="1" fill="#fde047" opacity="0.88" />
-            <rect x="0" y="3" width="360" height="4" fill="#3a2315" />
-            <rect x="0" y="7" width="360" height="1" fill="#54331f" />
-            <rect x="0" y="8" width="360" height="8" fill="#2b1a10" />
-            <rect x="0" y="16" width="360" height="9" fill="#1a100a" />
-            <rect x="0" y="25" width="360" height="2" fill="#78350f" />
-            <rect x="0" y="27" width="360" height="1" fill="#090d13" />
-            {/* 1px Bayer wood-grain dithering & carved vertical ribs */}
-            {Array.from({ length: 45 }, (_, i) => (
-              <g key={`wg-${i}`}>
-                <rect x={i * 8} y="4" width="2" height="1" fill="#4f301d" opacity="0.65" />
-                <rect x={i * 8 + 4} y="6" width="2" height="1" fill="#23150d" opacity="0.7" />
-                <rect x={i * 8 + 2} y="10" width="3" height="1" fill="#3a2315" opacity="0.6" />
-                <rect x={i * 8 + 5} y="13" width="2" height="1" fill="#140c07" opacity="0.7" />
-              </g>
-            ))}
-            {/* Brass corner medallions & recessed ceiling rivet trim */}
-            {[8, 178, 348].map((bx) => (
-              <g key={`riv-${bx}`}>
-                <rect x={bx} y="5" width="4" height="4" fill="#78350f" />
-                <rect x={bx + 1} y="6" width="2" height="2" fill="#fbbf24" />
-                <rect x={bx + 1} y="6" width="1" height="1" fill="#fef9c3" />
-              </g>
-            ))}
-            {/* 4 Sculpted Brass Recessed Spotlight Housings + Downward Glow Beams */}
-            {[54, 138, 222, 306].map((lx) => (
-              <g key={`spot-${lx}`}>
-                <rect x={lx - 13} y="14" width="26" height="2" fill="#0f0906" />
-                <rect x={lx - 12} y="15" width="24" height="5" fill="#451a03" />
-                <rect x={lx - 11} y="15" width="22" height="1" fill="#d97706" />
-                <rect x={lx - 10} y="18" width="20" height="4" fill="#b45309" />
-                <rect x={lx - 8} y="20" width="16" height="3" fill="#fde047" />
-                <rect x={lx - 5} y="21" width="10" height="2" fill="#ffffff" />
-                <g shapeRendering="auto">
-                  <polygon
-                    points={`${lx - 8},23 ${lx + 8},23 ${lx + 18},28 ${lx - 18},28`}
-                    fill="#fef08a"
-                    opacity="0.22"
-                  />
-                </g>
-              </g>
-            ))}
+            {art ? <SheetPaths sheet={art.cornice} /> : theme.mahogany && <MahoganyCornice inks={theme.mahogany} />}
           </svg>
         </div>
 
         {/* Crisp Pixel Glass Cabinet Diagonal Specular Reflection */}
         <div
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(122deg,rgba(255,255,255,0.055)_0%,transparent_22%,rgba(253,224,71,0.03)_42%,transparent_58%,rgba(148,163,184,0.035)_84%,transparent_100%)]"
+          className={`pointer-events-none absolute inset-0 ${theme.sheen}`}
           aria-hidden="true"
         />
 
@@ -292,19 +382,20 @@ export function TrophyCabinetView({
           {/* ─── UPPER SHELF: MAJOR CLUB TROPHIES (League · Cup · UCL) ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300">
-                <Crown className="w-3.5 h-3.5 text-amber-400" />
+              <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold ${upper.title}`}>
+                <Crown className={`w-3.5 h-3.5 ${upper.icon}`} />
                 우승 트로피
               </span>
               {clubCount > 0 && (
-                <span className="text-[11px] font-bold text-amber-200/75 tabular-nums">{clubCount}개</span>
+                <span className={`text-[11px] font-bold ${upper.count} tabular-nums`}>{clubCount}개</span>
               )}
             </div>
 
-            <div className="relative rounded-lg bg-gradient-to-b from-[#0d131d] via-[#101621] to-[#17120d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
+            <div className={`relative rounded-lg ${upper.box} pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden`}>
+              {art && <ThemeWall sheet={art.back} />}
               {/* Restrained Volumetric Golden & UCL Spotlight Cones */}
               <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.22),transparent_60%)]"
+                className={`pointer-events-none absolute inset-x-0 top-0 h-28 ${upper.light}`}
                 aria-hidden="true"
               />
 
@@ -327,7 +418,7 @@ export function TrophyCabinetView({
                         <div className="relative flex flex-col items-center w-full">
                           {/* Subtle Golden Floor Sheen under Earned Trophy */}
                           <div
-                            className="pointer-events-none absolute bottom-1 h-3 w-14 rounded-full bg-amber-400/20 blur-sm"
+                            className={`pointer-events-none absolute bottom-1 h-3 w-14 rounded-full ${theme.floor} blur-sm`}
                             aria-hidden="true"
                           />
                           {earned.length > 1 && shown && (
@@ -335,17 +426,17 @@ export function TrophyCabinetView({
                               type="button"
                               onClick={() => pressCup(earned, shown)}
                               className={`relative flex flex-col items-center rounded-lg p-1 transition-colors cursor-pointer sm:hidden ${
-                                isSelected ? 'bg-amber-400/20 ring-2 ring-amber-300/85' : 'hover:bg-amber-400/10'
+                                isSelected ? upper.cupActive : upper.cupIdle
                               }`}
                               title={`시즌 ${shown.seasonNumber} · ${shown.title}`}
                             >
-                              <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.32)]">
+                              <div className={upper.cupShadow}>
                                 <PixelTrophySvg variant={shown.variant} size={compact ? 48 : 58} animate />
                               </div>
-                              <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[10px] font-black text-amber-200 tabular-nums leading-tight">
+                              <span className={`mt-0.5 rounded ${theme.seasonTag} tabular-nums leading-tight`}>
                                 S{shown.seasonNumber}
                               </span>
-                              <span className="absolute -top-0.5 -right-2 rounded-md bg-amber-400 px-1 text-[10px] font-black text-slate-950 tabular-nums">
+                              <span className={`absolute -top-0.5 -right-2 rounded-md ${theme.timesTag} px-1 text-[10px] font-black text-slate-950 tabular-nums`}>
                                 {earned.length}회
                               </span>
                             </button>
@@ -376,20 +467,18 @@ export function TrophyCabinetView({
                                   type="button"
                                   onClick={() => setSelectedItemId(item.id)}
                                   className={`group relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
-                                    active
-                                      ? 'bg-amber-400/20 ring-2 ring-amber-300/85'
-                                      : 'hover:bg-amber-400/10'
+                                    active ? upper.cupActive : upper.cupIdle
                                   }`}
                                   title={`시즌 ${item.seasonNumber} · ${item.title}`}
                                 >
-                                  <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.32)]">
+                                  <div className={upper.cupShadow}>
                                     <PixelTrophySvg
                                       variant={item.variant}
                                       size={trophySize}
                                       animate={idx === earned.length - 1}
                                     />
                                   </div>
-                                  <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[10px] font-black text-amber-200 tabular-nums leading-tight">
+                                  <span className={`mt-0.5 rounded ${theme.seasonTag} tabular-nums leading-tight`}>
                                     S{item.seasonNumber}
                                   </span>
                                 </button>
@@ -397,7 +486,7 @@ export function TrophyCabinetView({
                             })}
                           </div>
                           {earned.length > 1 && (
-                            <span className="mt-0.5 hidden sm:inline rounded-md bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums">
+                            <span className={`mt-0.5 hidden sm:inline rounded-md ${theme.timesTag} px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums`}>
                               {earned.length}회
                             </span>
                           )}
@@ -414,22 +503,18 @@ export function TrophyCabinetView({
                       {/* High-Contrast Gilded Pedestal vs Recessed Dark Empty Slot */}
                       <div
                         className={`mt-1.5 w-full rounded-md border px-1.5 py-1 text-center transition ${
-                          isSelected
-                            ? 'border-amber-300 bg-amber-500/25'
-                            : hasEarned
-                              ? 'border-amber-500/55 bg-gradient-to-b from-[#2f2213] to-[#19120a]'
-                              : 'border-line bg-canvas'
+                          isSelected ? upper.plateActive : hasEarned ? upper.plateWon : upper.plateEmpty
                         }`}
                       >
                         <div
                           className={`text-[10.5px] font-black break-keep ${
-                            hasEarned ? 'text-amber-100' : 'text-slate-600'
+                            hasEarned ? upper.label : upper.labelEmpty
                           }`}
                         >
                           {slot.label}
                         </div>
                         {latest && (
-                          <div className="break-keep text-[11px] font-bold text-amber-300/90">
+                          <div className={`break-keep text-[11px] font-bold ${upper.sub}`}>
                             시즌 {earned.map((e) => e.seasonNumber).join('·')}
                           </div>
                         )}
@@ -440,48 +525,26 @@ export function TrophyCabinetView({
               </div>
 
               {/* Crisp 1px Native Pixel Mahogany + Brass Shelf Ledge */}
-              <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
-                <svg
-                  viewBox="0 0 360 12"
-                  preserveAspectRatio="xMidYMin slice"
-                  shapeRendering="crispEdges"
-                  className="pixel-crisp block h-full w-full"
-                  aria-hidden="true"
-                >
-                  <rect x="0" y="0" width="360" height="1" fill="#fde047" opacity="0.72" />
-                  <rect x="0" y="1" width="360" height="2" fill="#92582c" />
-                  <rect x="0" y="3" width="360" height="5" fill="#5e361a" />
-                  <rect x="0" y="8" width="360" height="3" fill="#321b0c" />
-                  <rect x="0" y="11" width="360" height="1" fill="#120905" />
-                  {Array.from({ length: 45 }, (_, i) => (
-                    <g key={`sh1-${i}`}>
-                      <rect x={i * 8 + 1} y="4" width="3" height="1" fill="#7c4a26" opacity="0.7" />
-                      <rect x={i * 8 + 4} y="6" width="2" height="1" fill="#422410" opacity="0.8" />
-                    </g>
-                  ))}
-                  {[10, 178, 346].map((rx) => (
-                    <rect key={`br1-${rx}`} x={rx} y="4" width="4" height="3" fill="#d97706" />
-                  ))}
-                </svg>
-              </div>
+              <ShelfLedge theme={theme} sheet={art?.ledge} upper />
             </div>
           </div>
 
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-300">
-                <Award className="w-3.5 h-3.5 text-sky-400" />
+              <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold ${lower.title}`}>
+                <Award className={`w-3.5 h-3.5 ${lower.icon}`} />
                 개인상
               </span>
               {indCount > 0 && (
-                <span className="text-[11px] font-bold text-sky-200/75 tabular-nums">{indCount}개</span>
+                <span className={`text-[11px] font-bold ${lower.count} tabular-nums`}>{indCount}개</span>
               )}
             </div>
 
-            <div className="relative rounded-lg bg-gradient-to-b from-[#0b111b] via-[#0e141d] to-[#16110c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
+            <div className={`relative rounded-lg ${lower.box} pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden`}>
+              {art && <ThemeWall sheet={art.back} shift={72} />}
               <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_25%_0%,rgba(253,224,71,0.14),transparent_65%),radial-gradient(ellipse_at_75%_0%,rgba(56,189,248,0.15),transparent_65%)]"
+                className={`pointer-events-none absolute inset-x-0 top-0 h-20 ${lower.light}`}
                 aria-hidden="true"
               />
               <div className="relative grid grid-cols-3 sm:grid-cols-6 gap-2 items-end">
@@ -503,20 +566,18 @@ export function TrophyCabinetView({
                           type="button"
                           onClick={() => pressCup(earned, primary)}
                           className={`relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
-                            isSelected
-                              ? 'bg-amber-400/20 ring-2 ring-amber-300/80'
-                              : 'hover:bg-amber-400/10'
+                            isSelected ? lower.cupActive : lower.cupIdle
                           }`}
                           title={`${primary.title} · ${primary.recipientName}`}
                         >
-                          <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.3)]">
+                          <div className={lower.cupShadow}>
                             <PixelTrophySvg
                               variant={slot.variant}
                               size={compact ? 36 : 42}
                             />
                           </div>
                           {earned.length > 1 && (
-                            <span className="absolute -top-0.5 -right-0.5 rounded-md bg-amber-400 px-1 text-[10px] font-black text-slate-950 tabular-nums">
+                            <span className={`absolute -top-0.5 -right-0.5 rounded-md ${theme.timesTag} px-1 text-[10px] font-black text-slate-950 tabular-nums`}>
                               {earned.length}회
                             </span>
                           )}
@@ -532,22 +593,18 @@ export function TrophyCabinetView({
 
                       <div
                         className={`mt-1 w-full rounded border px-1 py-0.5 text-center ${
-                          isSelected
-                            ? 'border-amber-300 bg-amber-500/25'
-                            : hasEarned
-                              ? 'border-amber-500/45 bg-gradient-to-b from-[#2b2013] to-[#17110a]'
-                              : 'border-line bg-canvas'
+                          isSelected ? lower.plateActive : hasEarned ? lower.plateWon : lower.plateEmpty
                         }`}
                       >
                         <div
                           className={`text-[10px] font-black break-keep ${
-                            hasEarned ? 'text-amber-100' : 'text-slate-600'
+                            hasEarned ? lower.label : lower.labelEmpty
                           }`}
                         >
                           {slot.label}
                         </div>
                         {primary && (
-                          <div className="break-keep text-[11px] font-bold text-sky-200/90">
+                          <div className={`break-keep text-[11px] font-bold ${lower.sub}`}>
                             {primary.recipientName}
                           </div>
                         )}
@@ -558,33 +615,48 @@ export function TrophyCabinetView({
               </div>
 
               {/* Crisp 1px Native Pixel Mahogany Shelf Ledge */}
-              <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
-                <svg
-                  viewBox="0 0 360 12"
-                  preserveAspectRatio="xMidYMin slice"
-                  shapeRendering="crispEdges"
-                  className="pixel-crisp block h-full w-full"
-                  aria-hidden="true"
-                >
-                  <rect x="0" y="0" width="360" height="1" fill="#fbbf24" opacity="0.62" />
-                  <rect x="0" y="1" width="360" height="2" fill="#854f27" />
-                  <rect x="0" y="3" width="360" height="5" fill="#563117" />
-                  <rect x="0" y="8" width="360" height="3" fill="#2e190b" />
-                  <rect x="0" y="11" width="360" height="1" fill="#120905" />
-                  {Array.from({ length: 45 }, (_, i) => (
-                    <g key={`sh2-${i}`}>
-                      <rect x={i * 8 + 2} y="4" width="3" height="1" fill="#734423" opacity="0.7" />
-                      <rect x={i * 8 + 5} y="6" width="2" height="1" fill="#3a200f" opacity="0.8" />
-                    </g>
-                  ))}
-                </svg>
-              </div>
+              <ShelfLedge theme={theme} sheet={art?.ledge} />
             </div>
           </div>
 
+          {/* ─── KEEPSAKE LEDGE: relics of the mastery codex, never counted as trophies ─── */}
+          {relics && relics.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center px-1">
+                <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold ${relicShelf.title}`}>
+                  <Landmark className={`w-3.5 h-3.5 ${relicShelf.icon}`} />
+                  장식품
+                </span>
+              </div>
+              <div className={`relative rounded-lg ${relicShelf.box} pt-3.5 pb-2.5 px-2 sm:px-3 overflow-hidden`}>
+                {art && <ThemeWall sheet={art.back} shift={-72} />}
+                <div
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-20 ${relicShelf.light}`}
+                  aria-hidden="true"
+                />
+                <div className="relative flex flex-wrap items-start justify-center gap-2">
+                  {relics.map((id) => (
+                    <div
+                      key={id}
+                      className="flex w-[calc((100%-1rem)/3)] flex-col items-center sm:w-[calc((100%-2.5rem)/6)]"
+                    >
+                      <PixelRelicSvg id={id} size={48} />
+                      <div
+                        className={`mt-1 w-full rounded border px-0.5 py-0.5 text-center text-[10px] font-black break-keep ${relicShelf.plate} ${relicShelf.label}`}
+                      >
+                        {getRelicLabel(id)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <ShelfLedge theme={theme} sheet={art?.ledge} />
+              </div>
+            </div>
+          )}
+
           {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/55 bg-gradient-to-r from-[#3a2712] via-[#5c3e18] to-[#3a2712] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
+            <div className={`inline-flex items-center gap-1.5 rounded-md border ${theme.plaque} px-3.5 py-1 text-[10px] font-black tracking-widest ${theme.plaqueText} uppercase shadow-md ${theme.plaqueShadow}`}>
               <span>{clubName} · 트로피함</span>
             </div>
           </div>
@@ -636,6 +708,8 @@ interface TrophyCabinetModalProps {
   cupName?: string;
   items: TrophyCabinetItem[];
   currentSeasonNumber?: DynastySeasonNumber;
+  theme?: CabinetThemeId;
+  relics?: readonly RelicId[];
 }
 
 export function TrophyCabinetModal({
@@ -646,6 +720,8 @@ export function TrophyCabinetModal({
   cupName,
   items,
   currentSeasonNumber,
+  theme,
+  relics,
 }: TrophyCabinetModalProps) {
   useBodyScrollLock(open);
   useModalEscape(onClose, open);
@@ -682,6 +758,8 @@ export function TrophyCabinetModal({
             cupName={cupName}
             items={items}
             currentSeasonNumber={currentSeasonNumber}
+            theme={theme}
+            relics={relics}
           />
         </div>
       </div>

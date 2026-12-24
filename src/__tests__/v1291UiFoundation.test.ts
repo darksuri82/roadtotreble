@@ -371,7 +371,7 @@ describe('v12.91 a screen file that does not load', () => {
   });
 
   it('covers every lazy screen of the app and both document windows', () => {
-    expect(appSrc.match(/= lazy\(\(\) =>\n {2}recoverChunk\(/g)).toHaveLength(4);
+    expect(appSrc.match(/= lazy\(\(\) =>\n {2}recoverChunk\(/g)).toHaveLength(5);
     expect(lazyDocSrc.match(/= lazy\(\(\) =>\n {2}recoverChunk</g)).toHaveLength(2);
     expect(lazyDocSrc).not.toContain('fallback={null}');
   });

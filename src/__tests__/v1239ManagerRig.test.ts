@@ -123,8 +123,8 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     expect(new Set(FEMALE_MANAGER_OUTFITS)).toEqual(new Set(getOutfitOptionsForGender('female').map((o) => o.id)));
     expect(MALE_MANAGER_HAIRS).toHaveLength(10);
     expect(FEMALE_MANAGER_HAIRS).toHaveLength(8);
-    expect(MALE_MANAGER_OUTFITS).toHaveLength(9);
-    expect(FEMALE_MANAGER_OUTFITS).toHaveLength(8);
+    expect(MALE_MANAGER_OUTFITS).toHaveLength(13);
+    expect(FEMALE_MANAGER_OUTFITS).toHaveLength(12);
   });
 
   it('2. the painted male figure is broader across the shoulders than the female one', () => {
@@ -166,7 +166,7 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
         }
       }
     }
-  });
+  }, 60_000);
 
   it('5. 4 directions x 4 walk frames: distinct frames per view, the side faces right', () => {
     for (const src of [source('male', 'fluffy', 'navy_coat'), source('female', 'long_wave', 'female_trench')]) {

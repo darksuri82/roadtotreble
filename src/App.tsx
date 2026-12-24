@@ -25,6 +25,7 @@ import { SeasonKickoffModal } from './components/league/SeasonKickoffModal';
 import { SeasonSummary } from './components/league/SeasonSummary';
 import { AchievementToast } from './components/legacy/AchievementToast';
 import { LegacyHubModal } from './components/legacy/LegacyHubModal';
+import { MasteryToast } from './components/legacy/MasteryToast';
 import { FormationSelect } from './components/setup/FormationSelect';
 import { ManagerRouletteScreen } from './components/setup/ManagerRouletteScreen';
 import { TitleScreen } from './components/setup/TitleScreen';
@@ -37,13 +38,29 @@ import { describeMatchStage } from './utils/matchStage';
 
 /** v12.91 a screen file that did not arrive: a card in its place, with the header and the save intact. */
 function ScreenRecovery({ status, onRetry }: ChunkRecoveryProps<object>) {
-  const { multiplayerOpen, dreamMatchOpen, closeMultiplayer, closeDreamMatch, returnToTitle } = useGame();
+  const {
+    multiplayerOpen,
+    dreamMatchOpen,
+    mixedTourneyOpen,
+    closeMultiplayer,
+    closeDreamMatch,
+    closeMixedTourney,
+    returnToTitle,
+  } = useGame();
   if (status === 'opening') return <ScreenLoadingFallback />;
   return (
     <ChunkRecoveryScreen
       busy={status === 'retrying'}
       onRetry={onRetry}
-      onLeave={multiplayerOpen ? closeMultiplayer : dreamMatchOpen ? closeDreamMatch : returnToTitle}
+      onLeave={
+        multiplayerOpen
+          ? closeMultiplayer
+          : dreamMatchOpen
+            ? closeDreamMatch
+            : mixedTourneyOpen
+              ? closeMixedTourney
+              : returnToTitle
+      }
     />
   );
 }
@@ -58,6 +75,12 @@ const MultiplayerArena = lazy(() =>
 const DreamMatchArena = lazy(() =>
   recoverChunk(
     () => import('./components/dream/DreamMatchArena').then((m) => ({ default: m.DreamMatchArena })),
+    ScreenRecovery,
+  ),
+);
+const MixedTournamentArena = lazy(() =>
+  recoverChunk(
+    () => import('./components/tourney/MixedTournamentArena').then((m) => ({ default: m.MixedTournamentArena })),
     ScreenRecovery,
   ),
 );
@@ -85,6 +108,7 @@ function GameRouter() {
     chemistry,
     ratings,
     dreamMatchOpen,
+    mixedTourneyOpen,
     multiplayerOpen,
     soloTickerPlaying,
     activeBlockingModal,
@@ -115,13 +139,14 @@ function GameRouter() {
     resetBodyScrollOnPhaseChange();
   }, [state.phase]);
 
-  // v12.91 multiplayer and dream match open over the same phase: they also start (and hand back) at the top
+  // v12.91 multiplayer, dream match and the tournament open over the same phase: they also start (and hand back) at the top
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [multiplayerOpen, dreamMatchOpen]);
+  }, [multiplayerOpen, dreamMatchOpen, mixedTourneyOpen]);
 
   const isPlayableSeason =
     !dreamMatchOpen &&
+    !mixedTourneyOpen &&
     !multiplayerOpen &&
     !soloTickerPlaying &&
     !state.season?.liveHalftime &&
@@ -190,7 +215,9 @@ function GameRouter() {
     <div className="min-h-dvh w-full max-w-full overflow-x-clip flex flex-col">
       <HeaderNav />
       <ScreenVeil
-        sceneKey={multiplayerOpen ? 'multiplayer' : dreamMatchOpen ? 'dream' : state.phase}
+        sceneKey={
+          multiplayerOpen ? 'multiplayer' : dreamMatchOpen ? 'dream' : mixedTourneyOpen ? 'tourney' : state.phase
+        }
       />
       <main className="flex-1 w-full max-w-full pb-10">
         {multiplayerOpen ? (
@@ -200,6 +227,10 @@ function GameRouter() {
         ) : dreamMatchOpen ? (
           <Suspense fallback={<ScreenLoadingFallback shape="versus" />}>
             <DreamMatchArena />
+          </Suspense>
+        ) : mixedTourneyOpen ? (
+          <Suspense fallback={<ScreenLoadingFallback shape="versus" />}>
+            <MixedTournamentArena />
           </Suspense>
         ) : (
           <>
@@ -227,7 +258,8 @@ function GameRouter() {
       </main>
       <LegacyHubModal />
       <AchievementToast waiting={injuryReturnToasts.length > 0 || rolePlaystyleToasts.length > 0} />
-      <SaveStatusToast open={saveFailed} onDismiss={dismissSaveFailed} />
+      <MasteryToast waiting={injuryReturnToasts.length > 0 || rolePlaystyleToasts.length > 0} />
+      <SaveStatusToast open={saveFailed && !mixedTourneyOpen} onDismiss={dismissSaveFailed} />
       <InjuryReturnToast
         toasts={injuryReturnToasts}
         onDismiss={dismissInjuryReturnToast}

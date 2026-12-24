@@ -31,6 +31,7 @@ import {
 } from '../../engine/awakeningEngine';
 import { CLUB_TIER_ORDER, CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
+import { MASTERY_DEFINITIONS } from '../../data/masteryCodex';
 import { MANAGER_TRAITS, PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
 import { DEFAULT_ROULETTE_LEGEND_RATE } from '../../engine/draftEngine';
 import {
@@ -41,6 +42,7 @@ import type { ClubTier } from '../../types/clubBusiness';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { josa } from '../../utils/josa';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { PixelRelicSvg } from '../common/PixelRelicSvg';
 import { ChronicleVignette } from '../dynasty/chronicle/ChronicleVignette';
 import { openSystemGuide } from './guideNavigation';
 import { formatSignedEuroM } from '../../utils/numberFormat';
@@ -110,6 +112,24 @@ function Step1Visual() {
       <p className="mt-2.5 text-center text-[11px] font-semibold text-slate-400 break-keep">
         시즌 1을 마치면 같은 팀으로 시즌 3까지 이어 갑니다
       </p>
+
+      {/* v14.0.0: 커리어 밖의 16강 토너먼트와 마스터리 도감 */}
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <div className="flex items-center gap-2.5 rounded-md bg-panel px-2.5 py-2">
+          <PixelRelicSvg id="mixed_cup_trophy" size={24} className="shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[12px] font-extrabold text-white break-keep">16강 토너먼트</div>
+            <div className="text-[11px] leading-snug text-slate-400 break-keep">네 번 이기면 우승</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 rounded-md bg-panel px-2.5 py-2">
+          <PixelRelicSvg id="story_book" size={24} className="shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[12px] font-extrabold text-white break-keep">마스터리 도감</div>
+            <div className="text-[11px] leading-snug text-slate-400 break-keep">목표 {MASTERY_DEFINITIONS.length}가지와 꾸미기</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -672,7 +692,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     bullets: [
       '16명을 뽑아 리그, 자국 컵, 챔피언스리그 우승에 도전합니다. 시즌 1을 마치면 3시즌 왕조로 이어 갑니다.',
       '스몰클럽으로 5대 리그를 모두 골라 시작하면 글로벌 랭킹에 오릅니다.',
-      '드림 매치에서는 역대 강팀이나 예전 내 팀과 겨룹니다.',
+      '드림 매치에서는 역대 강팀이나 예전 내 팀과 겨룹니다. 16강 토너먼트에서는 지금의 팀과 역대 강팀이 한 대진에 섞입니다.',
     ],
     visual: <Step1Visual />,
   },

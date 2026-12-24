@@ -112,6 +112,7 @@ import {
   markTrophiesSeen,
   TrophyCabinetModal,
 } from '../common/TrophyCabinetView';
+import { resolveEquippedCabinet, resolveShownRelics } from '../../engine/masteryEngine';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import {
   LiveMatchBroadcast,
@@ -231,6 +232,7 @@ function buildSoloCastMatch(
 export function UclDashboard() {
   const {
     state,
+    legacyState,
     activeTactic,
     chemistry,
     ratings,
@@ -4005,6 +4007,8 @@ export function UclDashboard() {
             | 2
             | 3
         }
+        theme={resolveEquippedCabinet(legacyState.mastery)}
+        relics={resolveShownRelics(legacyState.mastery)}
       />
 
       {matchdayRoomOpen && !state.storyMode && uclNextOpponent && (

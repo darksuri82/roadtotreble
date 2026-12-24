@@ -25,6 +25,8 @@ interface HistPlayerSeed {
   f: [number, number, number, number, number, number, number, number];
   /** [div, han, ref, kic, pos] for GK */
   gk?: [number, number, number, number, number];
+  /** for a man the shared list does not know; a name added there would also link the decade line-ups */
+  former?: string[];
 }
 
 function buildSquad(
@@ -98,7 +100,7 @@ function buildSquad(
       isLegend: false,
       attrs,
     };
-    const formerClubs = getPlayerFormerClubs(basePlayer);
+    const formerClubs = s.former ?? getPlayerFormerClubs(basePlayer);
     return formerClubs.length > 0 ? { ...basePlayer, formerClubs } : basePlayer;
   });
 }
@@ -255,7 +257,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'lahm', name: '필립 람', pos: 'DF', main: ['RB', 'LB'], sec: ['CDM', 'RWB'], ovr: 91,
         nat: '독일', code: 'DE', sta: 93, styles: ['attacking_wingback', 'deep_playmaker'],
-        note: '로벤과 오른쪽에서 호흡을 맞춘, 태클이 깔끔한 주장',
+        note: '로번과 오른쪽에서 호흡을 맞춘, 태클이 깔끔한 주장',
         f: [70, 90, 91, 88, 70, 93, 68, 82],
       },
       {
@@ -283,7 +285,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [88, 88, 85, 84, 85, 70, 74, 72],
       },
       {
-        slug: 'robben', name: '아르옌 로벤', pos: 'FW', main: ['RW', 'RM'], ovr: 91,
+        slug: 'robben', name: '아르연 로번', pos: 'FW', main: ['RW', 'RM'], ovr: 91,
         nat: '네덜란드', code: 'NL', sta: 87, styles: ['inverted_winger', 'line_breaker'],
         note: '웸블리 결승 89분 결승골, 알고도 못 막은 왼발 컷인',
         f: [93, 86, 89, 95, 64, 52, 66, 92],
@@ -794,7 +796,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
   'hist-9899-manutd': {
     starters: buildSquad('hist-9899-manutd', '98-99 맨체스터 유나이티드', 'epl', [
       {
-        slug: 'schmeichel', name: '피터 슈마이켈', pos: 'GK', main: ['GK'], ovr: 91,
+        slug: 'schmeichel', name: '페테르 슈마이켈', pos: 'GK', main: ['GK'], ovr: 91,
         nat: '덴마크', code: 'DK', sta: 86, styles: ['shot_stopper'],
         note: 'FA 컵 4강에서 베르캄프의 PK를 막은 거구 골키퍼',
         f: [44, 78, 68, 60, 82, 84, 92, 64], gk: [93, 91, 94, 86, 93],
@@ -943,7 +945,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [82, 93, 87, 85, 78, 86, 82, 58],
       },
       {
-        slug: 'palacios', name: '에세키엘 팔라시오스', pos: 'MF', main: ['CM', 'CDM'], ovr: 83,
+        slug: 'palacios', name: '엑세키엘 팔라시오스', pos: 'MF', main: ['CM', 'CDM'], ovr: 83,
         nat: '아르헨티나', code: 'AR', sta: 90, styles: ['box_to_box', 'ball_winner'],
         note: '자카 옆에서 먼저 달려들어 공을 빼앗은 미드필더',
         f: [76, 85, 76, 84, 72, 84, 80, 70],
@@ -987,7 +989,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [56, 80, 70, 79, 83, 83, 86, 82],
       },
       {
-        slug: 'stanisic', name: '요시프 스타니시치', pos: 'DF', main: ['CB', 'RB'], sec: ['RWB'], ovr: 81,
+        slug: 'stanisic', name: '요십 스타니시치', pos: 'DF', main: ['CB', 'RB'], sec: ['RWB'], ovr: 81,
         nat: '크로아티아', code: 'HR', sta: 86, styles: ['stopper_cb'],
         note: '바이에른전 선제골, 도르트문트전 97분 동점골',
         f: [64, 79, 77, 76, 81, 83, 78, 76],
@@ -1118,7 +1120,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [81, 88, 86, 91, 60, 72, 63, 74],
       },
       {
-        slug: 'jesus', name: '가브리엘 제수스', pos: 'FW', main: ['ST'], sec: ['RW', 'LW'], ovr: 84,
+        slug: 'jesus', name: '가브리엘 제주스', pos: 'FW', main: ['ST'], sec: ['RW', 'LW'], ovr: 84,
         nat: '브라질', code: 'BR', sta: 90, styles: ['line_breaker', 'complete_forward'],
         note: '최종전 94분, 승점 100점을 채운 칩슛',
         f: [86, 81, 76, 88, 78, 56, 74, 84],
@@ -1522,7 +1524,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'duff', name: '데미안 더프', pos: 'FW', main: ['LW', 'LM'], sec: ['RW'], ovr: 84,
         nat: '아일랜드', code: 'IE', sta: 89, styles: ['classic_winger', 'line_breaker'],
-        note: '바르사전 결승골을 도운, 로벤 반대편의 왼발 윙어',
+        note: '바르사전 결승골을 도운, 로번 반대편의 왼발 윙어',
         f: [82, 84, 87, 89, 68, 58, 68, 86],
       },
       {
@@ -1532,7 +1534,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [92, 80, 76, 85, 95, 54, 93, 84],
       },
       {
-        slug: 'robben', name: '아르옌 로벤', pos: 'FW', main: ['RW', 'LW'], ovr: 88,
+        slug: 'robben', name: '아르연 로번', pos: 'FW', main: ['RW', 'LW'], ovr: 88,
         nat: '네덜란드', code: 'NL', sta: 86, styles: ['inverted_winger', 'line_breaker'],
         note: '부상에서 돌아오자마자 측면을 뚫은 드리블',
         f: [87, 84, 88, 94, 64, 48, 66, 93],
@@ -1566,7 +1568,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'jcole', name: '조 콜', pos: 'FW', main: ['RW', 'CAM'], sec: ['LW'], ovr: 85,
         nat: '잉글랜드', code: 'GB-ENG', sta: 86, styles: ['inverted_winger', 'playmaker_10'],
-        note: '로벤이 다친 동안 드리블과 골로 채운 측면',
+        note: '로번이 다친 동안 드리블과 골로 채운 측면',
         f: [82, 85, 84, 91, 62, 54, 66, 82],
       },
       {
@@ -1704,10 +1706,11 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [36, 76, 60, 58, 72, 74, 76, 58], gk: [84, 83, 85, 84, 85],
       },
       {
-        slug: 'krol', name: '뤼트 크롤', pos: 'DF', main: ['LB', 'CB'], sec: ['LWB'], ovr: 90,
+        slug: 'krol', name: '루드 크롤', pos: 'DF', main: ['LB', 'CB'], sec: ['LWB'], ovr: 90,
         nat: '네덜란드', code: 'NL', sta: 93, styles: ['ball_playing_cb', 'attacking_wingback'],
         note: '왼쪽에서 수비하다 어느새 공격에 서 있던 풀백',
         f: [74, 90, 89, 87, 84, 94, 84, 82],
+        former: ['AFC 아약스', 'SSC 나폴리'],
       },
       {
         slug: 'hulshoff', name: '바리 휠스호프', pos: 'DF', main: ['CB'], sec: ['CDM'], ovr: 86,
@@ -1734,10 +1737,11 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [85, 89, 82, 83, 83, 89, 82, 76],
       },
       {
-        slug: 'neeskens', name: '요한 네스켄스', pos: 'MF', main: ['CM', 'CDM'], sec: ['RB'], ovr: 91,
+        slug: 'neeskens', name: '요한 네스컨스', pos: 'MF', main: ['CM', 'CDM'], sec: ['RB'], ovr: 91,
         nat: '네덜란드', code: 'NL', sta: 96, styles: ['box_to_box', 'ball_winner'],
         note: '달려들어 빼앗고 박스까지 뛰어 골도 넣은 미드필더',
         f: [87, 90, 84, 89, 84, 91, 88, 84],
+        former: ['AFC 아약스', 'FC 바르셀로나'],
       },
       {
         slug: 'g_muhren', name: '헤리 뮈런', pos: 'MF', main: ['CM', 'LM'], sec: ['CAM'], ovr: 86,
@@ -2117,7 +2121,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [62, 79, 80, 79, 82, 88, 79, 77],
       },
       {
-        slug: 'zaire_emery', name: '워렌 자이르에머리', pos: 'MF', main: ['CM', 'CDM'], ovr: 84,
+        slug: 'zaire_emery', name: '워렌 자이르에메리', pos: 'MF', main: ['CM', 'CDM'], ovr: 84,
         nat: '프랑스', code: 'FR', sta: 92, styles: ['box_to_box', 'ball_winner'],
         note: '공을 몰고 전진하는 파리 유스 출신 미드필더',
         f: [77, 85, 78, 86, 76, 84, 82, 78],
@@ -2204,7 +2208,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [82, 89, 91, 93, 66, 68, 72, 84],
       },
       {
-        slug: 'gullit', name: '루드 굴리트', pos: 'FW', main: ['ST', 'CAM'], sec: ['RW', 'CM'], ovr: 93,
+        slug: 'gullit', name: '뤼트 굴리트', pos: 'FW', main: ['ST', 'CAM'], sec: ['RW', 'CM'], ovr: 93,
         nat: '네덜란드', code: 'NL', sta: 94, styles: ['complete_forward', 'box_to_box'],
         note: '슈테아우아와의 결승 멀티골, 힘과 기술을 다 쓴 공격수',
         f: [93, 92, 87, 94, 94, 76, 93, 88],
@@ -2525,7 +2529,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [84, 98, 95, 92, 66, 78, 66, 62],
       },
       {
-        slug: 'seedorf', name: '클라렌스 세도르프', pos: 'MF', main: ['CM', 'CAM'], sec: ['LM'], ovr: 89,
+        slug: 'seedorf', name: '클라렌스 세이도르프', pos: 'MF', main: ['CM', 'CAM'], sec: ['LM'], ovr: 89,
         nat: '네덜란드', code: 'NL', sta: 90, styles: ['box_to_box', 'playmaker_10'],
         note: '바이에른·맨유전 결승골, UCL 네 번째 우승',
         f: [86, 91, 86, 92, 80, 82, 87, 80],
@@ -2739,7 +2743,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [60, 81, 81, 80, 79, 89, 84, 84],
       },
       {
-        slug: 'davids', name: '에드가르 다비즈', pos: 'MF', main: ['LM', 'CM', 'LWB'], sec: ['CDM'], ovr: 88,
+        slug: 'davids', name: '에드가 다비즈', pos: 'MF', main: ['LM', 'CM', 'LWB'], sec: ['CDM'], ovr: 88,
         nat: '네덜란드', code: 'NL', sta: 96, styles: ['ball_winner', 'box_to_box'],
         note: '왼쪽 중원에서 물고 늘어진 ‘핏불’',
         f: [80, 87, 83, 92, 74, 90, 84, 84],
@@ -2751,7 +2755,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [80, 91, 80, 86, 90, 92, 88, 77],
       },
       {
-        slug: 'seedorf', name: '클라렌스 세도르프', pos: 'MF', main: ['RM', 'CM', 'RWB'], sec: ['CAM'], ovr: 86,
+        slug: 'seedorf', name: '클라렌스 세이도르프', pos: 'MF', main: ['RM', 'CM', 'RWB'], sec: ['CAM'], ovr: 86,
         nat: '네덜란드', code: 'NL', sta: 92, styles: ['box_to_box', 'deep_playmaker'],
         note: '열아홉에 첫 빅이어를 든, 몸싸움도 되는 미드필더',
         f: [83, 89, 85, 90, 78, 83, 87, 80],
