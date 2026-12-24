@@ -1838,16 +1838,40 @@ function fillQuad(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, c: Pt, d: Pt, col
 }
 
 /** A crisp pixel line (whole pixels, `w` thick) - the net strands and the frame. */
-function pixelLine(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, color: string, w = 1): void {
+export function pixelLine(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, color: string, w = 1): void {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
   ctx.fillStyle = color;
   const half = Math.floor(w / 2);
-  for (let i = 0; i <= n; i += 1) {
-    const t = i / n;
-    ctx.fillRect(Math.round(a.x + dx * t) - half, Math.round(a.y + dy * t) - half, w, w);
+  if (w > 1) {
+    for (let i = 0; i <= n; i += 1) {
+      const t = i / n;
+      ctx.fillRect(Math.round(a.x + dx * t) - half, Math.round(a.y + dy * t) - half, w, w);
+    }
+    return;
   }
+  // v14.0.1 the same pixels, but neighbours in a row or a column go down as one rectangle (a pixel the
+  // line steps on twice is still painted twice, as before)
+  let x0 = Math.round(a.x);
+  let y0 = Math.round(a.y);
+  let x1 = x0;
+  let y1 = y0;
+  for (let i = 1; i <= n; i += 1) {
+    const t = i / n;
+    const x = Math.round(a.x + dx * t);
+    const y = Math.round(a.y + dy * t);
+    const alongY = x === x1 && x0 === x1 && Math.abs(y - y1) === 1 && (y1 === y0 || y - y1 === Math.sign(y1 - y0));
+    const alongX = y === y1 && y0 === y1 && Math.abs(x - x1) === 1 && (x1 === x0 || x - x1 === Math.sign(x1 - x0));
+    if (!alongX && !alongY) {
+      ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) + 1, Math.abs(y1 - y0) + 1);
+      x0 = x;
+      y0 = y;
+    }
+    x1 = x;
+    y1 = y;
+  }
+  ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) + 1, Math.abs(y1 - y0) + 1);
 }
 
 /** The mesh of a net panel: strands along both of its parameters, about every 5 screen px. */
@@ -1873,11 +1897,21 @@ function drawNetMesh(
   };
   for (let i = 1; i < nU; i += 1) {
     const u = i / nU;
-    for (let k = 0; k < SEG; k += 1) pixelLine(ctx, at(u, k / SEG), at(u, (k + 1) / SEG), color);
+    let from = at(u, 0);
+    for (let k = 0; k < SEG; k += 1) {
+      const to = at(u, (k + 1) / SEG);
+      pixelLine(ctx, from, to, color);
+      from = to;
+    }
   }
   for (let j = 1; j < nV; j += 1) {
     const v = j / nV;
-    for (let k = 0; k < SEG; k += 1) pixelLine(ctx, at(k / SEG, v), at((k + 1) / SEG, v), color);
+    let from = at(0, v);
+    for (let k = 0; k < SEG; k += 1) {
+      const to = at((k + 1) / SEG, v);
+      pixelLine(ctx, from, to, color);
+      from = to;
+    }
   }
 }
 
@@ -1935,6 +1969,17 @@ function shakeGoalFrame(g: GoalScreenFrame, side: 'left' | 'right', shake: Pitch
   return { ...g, ft: off(g.ft, 1), nt: off(g.nt, 1), fbt: off(g.fbt, 0.5), nbt: off(g.nbt, 0.5) };
 }
 
+/** v14.0.1 whether any part of this goal (its shadow, the leaning frame, a net blown out by a goal) can be on screen. */
+function isGoalInView(g: GoalScreenFrame, proj: PitchCameraProjection): boolean {
+  const viewW = proj.halfViewX * 2 * proj.pixelScale * PITCH_WORLD_W;
+  const viewH = proj.halfViewY * 2 * proj.pixelScale * PITCH_WORLD_H;
+  // a net's height of room on every side: more than the shadow, the shake and the deepest bulge reach
+  const room = g.fg.y - g.ft.y + STADIUM_GOAL_DEPTH_PX * g.scale + 12;
+  const minX = Math.min(g.fg.x, g.fbg.x) - room;
+  const maxX = Math.max(g.fg.x, g.fbg.x) + room;
+  return maxX > 0 && minX < viewW && g.ng.y + room > 0 && g.ft.y - room < viewH;
+}
+
 export function drawPixelGoalsBackLayer(
   ctx: CanvasRenderingContext2D,
   proj: PitchCameraProjection,
@@ -1943,6 +1988,7 @@ export function drawPixelGoalsBackLayer(
 ): void {
   for (const side of ['left', 'right'] as const) {
     const g = shakeGoalFrame(resolveGoalScreenFrame(proj, side), side, shake);
+    if (!isGoalInView(g, proj)) continue;
     const rip = resolveGoalRipple(goalRipple, side);
     const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();
@@ -2023,6 +2069,7 @@ export function drawPixelGoalsFrontLayer(
 ): void {
   for (const side of ['left', 'right'] as const) {
     const g = shakeGoalFrame(resolveGoalScreenFrame(proj, side), side, shake);
+    if (!isGoalInView(g, proj)) continue;
     const rip = resolveGoalRipple(goalRipple, side);
     const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();

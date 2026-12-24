@@ -698,7 +698,8 @@ describe('v12.57.0 the home ground', () => {
     expect(PITCH_GOAL_CROSSBAR_LIFT_PX).toBeGreaterThan(20);
     expect(GOAL_FRAME_LEAN).toBeGreaterThan(0);
     expect(GOAL_FRAME_LEAN).toBeLessThan(0.15);
-    const proj = computeCameraProjection(createPitchCameraState(0.5, 0.5, 1, 'wide_tv'), 960, 520);
+    // v14.0.1 a goal is drawn only where the camera can see it: this one looks at the right goal
+    const proj = computeCameraProjection(createPitchCameraState(0.95, 0.5, 1, 'wide_tv'), 960, 520);
     const back = (ripple: Parameters<typeof drawPixelGoalsBackLayer>[2]) => {
       const { ctx, rec } = recordingCtx();
       drawPixelGoalsBackLayer(ctx, proj, ripple);

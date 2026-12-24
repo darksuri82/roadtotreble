@@ -54,7 +54,7 @@ describe('v13.0.0 release', () => {
     ];
     for (const [family, count] of counts) {
       expect(note).toContain(`${family} ${count}종`);
-      expect(whatsNewSrc).toContain(`'${family.replace(/[와과] /, '·')}', ${count}]`);
+      if (isInReleaseWindow('v13.0.0')) expect(whatsNewSrc).toContain(`'${family.replace(/[와과] /, '·')}', ${count}]`);
     }
     expect(counts.reduce((sum, [, c]) => sum + c, 0)).toBe(V13_MOTION_IDS.length);
     expect(note).toContain(`새 동작 ${V13_MOTION_IDS.length}종`);

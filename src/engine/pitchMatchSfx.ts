@@ -11,6 +11,8 @@
  */
 import { CROWD_BED_B_SECONDS, CROWD_BED_RATE, PITCH_SFX_IDS, PITCH_SFX_RECIPES, renderCrowdBed, renderSfxTake, sfxRecipeDuration } from './pitchMatchSfxSynth';
 import type { PitchSfxId } from './pitchMatchSfxSynth';
+import { openPitchSfxRenderPort } from './pitchSfxRenderPort';
+import type { OpenPitchSfxRenderPort, PitchSfxRenderPort, PitchSfxRenderReply, PitchSfxRenderRequest } from './pitchSfxRenderPort';
 import type { PitchFeedEvent } from './pitchMatchEventFeed';
 import type { CrowdReaction } from './pitchCrowdDirector';
 import type { PitchContactCue } from './pitchContactSound';
@@ -18,6 +20,10 @@ import type { PitchContactCue } from './pitchContactSound';
 export const PITCH_SFX_TAKES = 4;
 export const PITCH_SFX_MAX_VOICES = 6;
 export const PITCH_SFX_SAMPLE_RATE = 32000;
+/** v14.0.1 sounds out at the worker at a time (few: one that is needed now never waits behind a long queue). */
+const SFX_WORKER_MAX_OUT = 2;
+/** v14.0.1 a sound that was not ready when its moment came may still be heard this much later (ms). */
+const SFX_LATE_PLAY_MS = 350;
 const MUTE_STORAGE_KEY = 'rtt.matchSfx.muted';
 
 /** Minimum gap between two sounds of one kind (s). */
@@ -365,6 +371,17 @@ export class PitchMatchSfxPlayer {
   private unlockBound = false;
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** v14.0.1 the sound worker while there is something to render (null: rendered here, as before). */
+  private port: PitchSfxRenderPort | null = null;
+  private portQueue: PitchSfxRenderRequest[] = [];
+  private portOut: PitchSfxRenderRequest[] = [];
+  private bedWaiting: { id: PitchSfxRenderRequest['id']; onData: (data: Float32Array) => void } | null = null;
+  private readonly latePlays = new Map<PitchSfxId, { opts: PitchSfxPlayOptions; at: number }>();
+  private readonly openPort: OpenPitchSfxRenderPort;
+
+  constructor(openPort: OpenPitchSfxRenderPort = openPitchSfxRenderPort) {
+    this.openPort = openPort;
+  }
 
   isMuted(): boolean {
     return this.muted;
@@ -516,7 +533,10 @@ export class PitchMatchSfxPlayer {
     }
     const take = this.nextTake(id);
     const buffer = this.getBuffer(ctx, id, take);
-    if (!buffer) return;
+    if (!buffer) {
+      if (this.port) this.latePlays.set(id, { opts, at: performance.now() });
+      return;
+    }
     try {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
@@ -586,6 +606,7 @@ export class PitchMatchSfxPlayer {
     this.warmTimer = null;
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
     this.idleTimer = null;
+    this.closePort();
     const ctx = this.ctx;
     this.ctx = null;
     if (ctx) void ctx.close().catch(() => undefined);
@@ -615,14 +636,17 @@ export class PitchMatchSfxPlayer {
     try {
       const recipe = PITCH_SFX_RECIPES[id];
       const rate = recipe.rate ?? PITCH_SFX_SAMPLE_RATE;
-      const data = renderSfxTake(recipe, id, take, rate);
-      const buf = ctx.createBuffer(1, data.length, rate);
-      buf.getChannelData(0).set(data);
-      this.buffers.set(key, buf);
-      return buf;
+      return this.keepTake(ctx, key, renderSfxTake(recipe, id, take, rate), rate);
     } catch {
       return null;
     }
+  }
+
+  private keepTake(ctx: AudioContext, key: string, data: Float32Array, rate: number): AudioBuffer {
+    const buf = ctx.createBuffer(1, data.length, rate);
+    buf.getChannelData(0).set(data);
+    this.buffers.set(key, buf);
+    return buf;
   }
 
   /** A take not rendered yet: borrow one of the same kind that is ready (the warm-up fills the rest). */
@@ -635,7 +659,104 @@ export class PitchMatchSfxPlayer {
       const other = this.buffers.get(`${id}#${(take + k) % PITCH_SFX_TAKES}`);
       if (other) return other;
     }
+    if (this.port) {
+      // v14.0.1 a long one is never rendered in the middle of play: it jumps the worker's queue instead
+      this.askPort({ id, take, rate: PITCH_SFX_RECIPES[id].rate ?? PITCH_SFX_SAMPLE_RATE }, true);
+      return null;
+    }
     return this.renderBuffer(ctx, id, take);
+  }
+
+  // --- v14.0.1 the sound worker ---
+
+  private openWorker(ctx: AudioContext): void {
+    this.port = this.openPort(
+      (reply) => this.takeReply(ctx, reply),
+      () => this.dropToMainThread(ctx),
+    );
+  }
+
+  private closePort(): void {
+    this.port?.close();
+    this.port = null;
+    this.portQueue = [];
+    this.portOut = [];
+    this.bedWaiting = null;
+    this.latePlays.clear();
+  }
+
+  private askPort(req: PitchSfxRenderRequest, first: boolean): void {
+    const same = (r: PitchSfxRenderRequest) => r.id === req.id && r.take === req.take;
+    if (this.portOut.some(same)) return;
+    this.portQueue = this.portQueue.filter((r) => !same(r));
+    if (first) this.portQueue.unshift(req);
+    else this.portQueue.push(req);
+    this.pumpPort();
+  }
+
+  private pumpPort(): void {
+    while (this.port && this.portOut.length < SFX_WORKER_MAX_OUT && this.portQueue.length > 0) {
+      const req = this.portQueue.shift()!;
+      if (this.buffers.has(`${req.id}#${req.take}`)) continue;
+      this.portOut.push(req);
+      this.port.post(req);
+    }
+  }
+
+  private takeReply(ctx: AudioContext, reply: PitchSfxRenderReply): void {
+    if (this.ctx !== ctx) return;
+    const at = this.portOut.findIndex((r) => r.id === reply.id && r.take === reply.take);
+    const req = at >= 0 ? this.portOut.splice(at, 1)[0] : null;
+    if (reply.id === 'bed_a' || reply.id === 'bed_b') {
+      const bed = this.bedWaiting;
+      if (bed && bed.id === reply.id) {
+        this.bedWaiting = null;
+        bed.onData(reply.data);
+      }
+    } else if (req) {
+      const key = `${reply.id}#${reply.take}`;
+      if (!this.buffers.has(key)) this.keepTake(ctx, key, reply.data, req.rate);
+      const late = this.latePlays.get(reply.id);
+      if (late) {
+        this.latePlays.delete(reply.id);
+        if (performance.now() - late.at < SFX_LATE_PLAY_MS && !this.muted && !this.hidden && ctx.state === 'running') {
+          this.playNow(ctx, reply.id, late.opts);
+        }
+      }
+    }
+    this.pumpPort();
+    // every sound is made (and the second bed is in): the worker is not needed any more
+    if (this.portQueue.length === 0 && this.portOut.length === 0 && this.crowdSrcB) this.closePort();
+  }
+
+  /** The worker broke: whatever it still owed is rendered here, a little at a time, as before. */
+  private dropToMainThread(ctx: AudioContext): void {
+    const left = [...this.portOut, ...this.portQueue];
+    const bed = this.bedWaiting;
+    this.port = null;
+    this.portQueue = [];
+    this.portOut = [];
+    this.bedWaiting = null;
+    this.latePlays.clear();
+    if (this.ctx !== ctx) return;
+    if (bed) bed.onData(this.renderBedHere(bed.id));
+    const takes: [PitchSfxId, number][] = [];
+    for (const r of left) if (r.id !== 'bed_a' && r.id !== 'bed_b') takes.push([r.id, r.take]);
+    this.warmHere(ctx, takes);
+  }
+
+  private renderBedHere(id: PitchSfxRenderRequest['id']): Float32Array {
+    return id === 'bed_b' ? renderCrowdBed(CROWD_BED_RATE, CROWD_BED_B_SECONDS, 'b') : renderCrowdBed(CROWD_BED_RATE);
+  }
+
+  /** The samples of a crowd bed: from the worker when it is up, else rendered here at once. */
+  private withBed(id: 'bed_a' | 'bed_b', onData: (data: Float32Array) => void): void {
+    if (this.port) {
+      this.bedWaiting = { id, onData };
+      this.askPort({ id, take: 0, rate: CROWD_BED_RATE }, true);
+      return;
+    }
+    onData(this.renderBedHere(id));
   }
 
   /** Renders every take a few at a time in idle moments after the context starts (no frame hitch). */
@@ -645,6 +766,16 @@ export class PitchMatchSfxPlayer {
     const first: PitchSfxId[] = ['whistle_short', 'pass', 'touch', 'shot', 'shot_power', 'goal_roar', 'net', 'save', 'woodwork', 'crowd_oh'];
     for (const id of first) queue.push([id, 0]);
     for (let take = 0; take < PITCH_SFX_TAKES; take += 1) for (const id of PITCH_SFX_IDS) if (take > 0 || !first.includes(id)) queue.push([id, take]);
+    if (this.port) {
+      for (const [id, take] of queue) this.portQueue.push({ id, take, rate: PITCH_SFX_RECIPES[id].rate ?? PITCH_SFX_SAMPLE_RATE });
+      this.pumpPort();
+      return;
+    }
+    this.warmHere(ctx, queue);
+  }
+
+  private warmHere(ctx: AudioContext, queue: [PitchSfxId, number][]): void {
+    if (this.warmTimer !== null || typeof setTimeout === 'undefined') return;
     const step = () => {
       this.warmTimer = null;
       if (this.ctx !== ctx) return;
@@ -769,6 +900,7 @@ export class PitchMatchSfxPlayer {
       master.connect(limiter);
       this.ctx = ctx;
       this.master = master;
+      this.openWorker(ctx);
       // v12.71 resume first (inside the tap that may have called this), render the crowd a moment later
       const resumed = ctx.state === 'suspended' && !this.hidden ? ctx.resume().catch(() => undefined) : null;
       if (typeof setTimeout !== 'undefined') {
@@ -788,48 +920,49 @@ export class PitchMatchSfxPlayer {
   }
 
   private startCrowdBed(ctx: AudioContext, master: GainNode): void {
-    try {
-      const data = renderCrowdBed(CROWD_BED_RATE);
-      const buf = ctx.createBuffer(1, data.length, CROWD_BED_RATE);
-      buf.getChannelData(0).set(data);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      src.connect(g);
-      g.connect(master);
-      src.start();
-      this.crowdSrc = src;
-      this.crowdGain = g;
-      this.applyCrowdLevel(1.2);
-      // v12.71 the second loop (another length, more voices) joins a little later, off the first frame
-      if (typeof setTimeout !== 'undefined') {
-        this.bedTimer = setTimeout(() => {
-          this.bedTimer = null;
-          if (this.ctx !== ctx || this.crowdGain !== g) return;
-          try {
-            const dataB = renderCrowdBed(CROWD_BED_RATE, CROWD_BED_B_SECONDS, 'b');
-            const bufB = ctx.createBuffer(1, dataB.length, CROWD_BED_RATE);
-            bufB.getChannelData(0).set(dataB);
-            const srcB = ctx.createBufferSource();
-            srcB.buffer = bufB;
-            srcB.loop = true;
-            const gB = ctx.createGain();
-            gB.gain.value = 0.75;
-            srcB.connect(gB);
-            gB.connect(g);
-            srcB.start();
-            this.crowdSrcB = srcB;
-          } catch {
-            this.crowdSrcB = null;
-          }
-        }, 900);
+    this.withBed('bed_a', (data) => {
+      if (this.ctx !== ctx) return;
+      try {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        g.connect(master);
+        this.crowdSrc = this.loopBed(ctx, data, g);
+        this.crowdGain = g;
+        this.applyCrowdLevel(1.2);
+        // v12.71 the second loop (another length, more voices) joins a little later, off the first frame
+        if (typeof setTimeout !== 'undefined') {
+          this.bedTimer = setTimeout(() => {
+            this.bedTimer = null;
+            if (this.ctx !== ctx || this.crowdGain !== g) return;
+            this.withBed('bed_b', (dataB) => {
+              if (this.ctx !== ctx || this.crowdGain !== g) return;
+              try {
+                const gB = ctx.createGain();
+                gB.gain.value = 0.75;
+                gB.connect(g);
+                this.crowdSrcB = this.loopBed(ctx, dataB, gB);
+              } catch {
+                this.crowdSrcB = null;
+              }
+            });
+          }, 900);
+        }
+      } catch {
+        this.crowdSrc = null;
+        this.crowdGain = null;
       }
-    } catch {
-      this.crowdSrc = null;
-      this.crowdGain = null;
-    }
+    });
+  }
+
+  private loopBed(ctx: AudioContext, data: Float32Array, out: GainNode): AudioBufferSourceNode {
+    const buf = ctx.createBuffer(1, data.length, CROWD_BED_RATE);
+    buf.getChannelData(0).set(data);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(out);
+    src.start();
+    return src;
   }
 
   private applyCrowdLevel(timeConstant: number): void {
