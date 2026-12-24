@@ -8,7 +8,9 @@ import {
   HISTORICAL_BENCHMARK_TEAMS,
 } from '../../data/historicalTeams';
 import { MANAGER_TRAIT_LIST } from '../../data/managerTraits';
+import { MASTERY_DEFINITIONS } from '../../data/masteryCodex';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
+import { TOURNEY_CURRENT_CLUB_COUNT, TOURNEY_THEMES } from '../../data/tournamentThemes';
 import {
   AI_ACE_MARK_MIN_OVR,
   FOCAL_STREAK_READ_MIN_OVR,
@@ -107,6 +109,7 @@ import {
   TEAM_CHEMISTRY_ORG_BONUS_CAP,
 } from '../../engine/chemistryEngine';
 import { ALL_CLUBS_WITH_LEAGUE, LEGEND_PLAYERS } from '../../engine/dataLoader';
+import { ERA_CORRECTION, HISTORICAL_CORRECTION } from '../../engine/mixedTournamentEngine';
 import {
   CANDIDATES_PER_REEL,
   DEFAULT_ROULETTE_LEGEND_RATE,
@@ -299,6 +302,7 @@ export function SystemGuideContent({
   const classicPoolCount = LEGEND_PLAYERS.length;
   const historicalCount = HISTORICAL_BENCHMARK_TEAMS.length;
   const eraBestXiCount = ERA_BEST_XI_DREAM_TEAMS.length;
+  const masteryRewardCount = MASTERY_DEFINITIONS.filter((m) => m.reward).length;
   const leagueRankBonusRows = getModernLeagueRankBonusTable();
   // one source for every club count the guide shows: league clubs, transfer targets (own club excluded), all clubs incl. UCL-only
   const transferClubCount = clubCount - 1;
@@ -1515,7 +1519,9 @@ export function SystemGuideContent({
                 경기 결과, 이적 소문, 관중 분위기를 다룹니다. 다른 구단끼리의 이적도 실제 명단에 남습니다. 기사와 댓글에 나오는 시간,
                 득점자, 순위, 상대 전적은 실제 기록입니다.
               </GuideRule>
-              <GuideRule name="🏆 트로피함">우승컵과 개인상을 시즌별로 모아 봅니다.</GuideRule>
+              <GuideRule name="🏆 트로피함">
+                우승컵과 개인상을 시즌별로 모아 봅니다. 마스터리 도감에서 얻은 장식품과 진열장 색도 여기에 나옵니다.
+              </GuideRule>
             </GuideRules>
           </div>
 
@@ -1537,6 +1543,24 @@ export function SystemGuideContent({
               </GuideRule>
               <GuideRule name="드림 매치">
                 역대 강팀 {historicalCount}팀, 연도별 베스트 11 {eraBestXiCount}팀, 랭킹에 오른 팀, 예전 내 팀과 겨룹니다.
+              </GuideRule>
+              <GuideRule name="16강 토너먼트">
+                현역 {TOURNEY_CURRENT_CLUB_COUNT}팀과 역대 강팀, 연도별 베스트 11 가운데 15팀이 내 팀과 함께 나옵니다. 중립
+                구장 단판 네 경기이고, 비기면 연장과 승부차기로 갑니다. 이번 주 대진은 월요일 0시에 바뀌고 테마{' '}
+                {TOURNEY_THEMES.length}가지가 차례로 돌아옵니다. 다른 테마는 언제든 고를 수 있습니다.
+              </GuideRule>
+              <GuideRule name="토너먼트 전력">
+                시대가 다른 팀끼리 맞도록 이 대회에서만 역대 강팀은 공격, 중원, 수비가 {HISTORICAL_CORRECTION}, 연도별 베스트
+                11은 {ERA_CORRECTION} 낮습니다. 내 팀의 수치는 그대로이고, 시즌의 부상과 출전 정지는
+                적용하지 않습니다.
+              </GuideRule>
+              <GuideRule name="시드 코드">
+                같은 코드에서는 15팀과 자리, 다른 구장의 결과가 같습니다. 내 경기는 실황으로 볼 때와 건너뛸 때 결과가 다를 수
+                있습니다.
+              </GuideRule>
+              <GuideRule name="마스터리 도감">
+                목표 {MASTERY_DEFINITIONS.length}가지를 채우면 감독 의상, 잔디 무늬, 트로피함, 장식품{' '}
+                {masteryRewardCount}가지가 열립니다. 모두 꾸미기이고 경기력에는 영향이 없습니다.
               </GuideRule>
               <GuideRule name="감독 프로필">리그, 챔피언스리그, 트레블, 왕조 기록이 쌓입니다.</GuideRule>
             </GuideRules>

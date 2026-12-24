@@ -348,6 +348,8 @@ export interface LegacyStorageState {
   careerProfile?: import('./dynasty').ManagerCareerProfile;
   unlockedAchievements: Record<string, UnlockedAchievementRecord>;
   dreamMatchRecords?: Record<string, DreamMatchRecord>;
+  /** v14.0 mastery codex: monotone facts, unlock dates and the looks in use (no gameplay effect) */
+  mastery?: import('./mastery').MasteryStorageState;
 }
 
 export interface SeasonAchievementTrackers {

@@ -113,6 +113,8 @@ interface MatchDayTacticsRoomProps {
   neutralVenue?: boolean;
   headerBadge: string;
   headerAccent?: 'league' | 'cup' | 'ucl';
+  /** v14.0 the tournament says it outright; everyone else is read off the badge */
+  bigKnockout?: boolean;
   activeTactic: TacticId;
   defaultTactic: TacticId;
   formation: FormationId;
@@ -233,6 +235,7 @@ function MatchDayTacticsRoomView({
   neutralVenue = false,
   headerBadge,
   headerAccent = 'league',
+  bigKnockout,
   activeTactic,
   formation,
   starters,
@@ -369,8 +372,9 @@ function MatchDayTacticsRoomView({
   const liveManagerEffect = useMemo(() => {
     if (!managerTraitId) return null;
     const isBigKnockout =
-      (headerAccent === 'cup' && /(준결승|결승)/.test(headerBadge)) ||
-      (headerAccent === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(headerBadge));
+      bigKnockout ??
+      ((headerAccent === 'cup' && /(준결승|결승)/.test(headerBadge)) ||
+        (headerAccent === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(headerBadge)));
     const oppAvgOvr = (opponent.att + opponent.mid + opponent.def) / 3;
     const baseUserAvgOvr =
       ((ourRatings.effectiveAtt - (ourRatings.managerAttBonus ?? 0)) +
@@ -388,6 +392,7 @@ function MatchDayTacticsRoomView({
   }, [
     managerTraitId,
     headerAccent,
+    bigKnockout,
     headerBadge,
     opponent.att,
     opponent.mid,
@@ -399,8 +404,9 @@ function MatchDayTacticsRoomView({
 
   const oppManagerEffect = useMemo(() => {
     const isBigKnockout =
-      (headerAccent === 'cup' && /(준결승|결승)/.test(headerBadge)) ||
-      (headerAccent === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(headerBadge));
+      bigKnockout ??
+      ((headerAccent === 'cup' && /(준결승|결승)/.test(headerBadge)) ||
+        (headerAccent === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(headerBadge)));
     const oppAvgOvr = (opponent.att + opponent.mid + opponent.def) / 3;
     const baseUserAvgOvr =
       ((ourRatings.effectiveAtt - (ourRatings.managerAttBonus ?? 0)) +
@@ -424,6 +430,7 @@ function MatchDayTacticsRoomView({
     opponent.def,
     ourRatings,
     headerAccent,
+    bigKnockout,
     headerBadge,
   ]);
 

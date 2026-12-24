@@ -1,3 +1,4 @@
+import { CABINET_THEMES } from '../components/common/cabinetThemes';
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
 import type {
   ClubhouseTilesetAdapter,
@@ -1795,21 +1796,24 @@ function drawStaticPropToCtx(
 
     case 'trophy_cabinet': {
       // 64x32 illuminated glass trophy gallery showing up to 10 earned golden cups!
+      // v14.0: the wood, cloth and brass follow the cabinet look the player put on
+      const look = CABINET_THEMES[opts.cabinetTheme ?? 'mahogany'].canvas;
       px(ctx, 2, 28, w - 4, 3, 'rgba(15, 18, 26, 0.38)');
-      px(ctx, 2, 2, w - 4, 27, '#2b1b11');
-      px(ctx, 3, 3, w - 6, 25, '#543521');
-      px(ctx, 3, 3, w - 6, 2, '#7c5134');
+      px(ctx, 2, 2, w - 4, 27, look.frame[0]);
+      px(ctx, 3, 3, w - 6, 25, look.frame[1]);
+      px(ctx, 3, 3, w - 6, 2, look.frame[2]);
       // Velvet showcase interior
-      px(ctx, 5, 6, w - 10, 19, '#111d32');
-      px(ctx, 5, 6, w - 10, 2, '#1f3356');
+      px(ctx, 5, 6, w - 10, 19, look.back[0]);
+      px(ctx, 5, 6, w - 10, 2, look.back[1]);
+      for (const [mx, my, mw, mh, ink] of look.marks) px(ctx, mx, my, mw, mh, ink);
       // Top showcase spotlight bulbs
       for (let lx = 12; lx < w - 10; lx += 12) {
-        px(ctx, lx, 6, 3, 1, '#fef08a');
+        px(ctx, lx, 6, 3, 1, look.bulb);
       }
       // Brass shelf divider
-      px(ctx, 5, 15, w - 10, 2, '#926c2d');
-      px(ctx, 5, 15, w - 10, 1, '#e6be67');
-      px(ctx, 5, 24, w - 10, 1, '#b48a3e');
+      px(ctx, 5, 15, w - 10, 2, look.shelf[0]);
+      px(ctx, 5, 15, w - 10, 1, look.shelf[1]);
+      px(ctx, 5, 24, w - 10, 1, look.shelf[2]);
 
       const shown = Math.max(0, Math.min(10, Math.round(opts.trophyCount)));
       const slots: ReadonlyArray<readonly [number, number]> = [
@@ -1837,8 +1841,8 @@ function drawStaticPropToCtx(
             px(ctx, sx + 2, sy, 1, 1, '#ffffff');
           }
         } else {
-          px(ctx, sx + 1, sy + 5, 4, 2, '#1e304d');
-          px(ctx, sx + 2, sy + 5, 2, 1, '#2f4973');
+          px(ctx, sx + 1, sy + 5, 4, 2, look.empty[0]);
+          px(ctx, sx + 2, sy + 5, 2, 1, look.empty[1]);
         }
       }
 
@@ -1847,7 +1851,7 @@ function drawStaticPropToCtx(
       px(ctx, 9, 8, 2, 1, 'rgba(226, 242, 255, 0.24)');
       px(ctx, 44, 17, 2, 1, 'rgba(226, 242, 255, 0.28)');
       px(ctx, 45, 18, 2, 1, 'rgba(226, 242, 255, 0.22)');
-      px(ctx, 25, 26, 14, 2, '#eab308');
+      px(ctx, 25, 26, 14, 2, look.plate);
       break;
     }
 
@@ -2733,6 +2737,7 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
         opts.opponentSecondary ?? '',
         opts.trophyStyle ?? '',
         opts.trophyCount,
+        opts.cabinetTheme ?? '',
         opts.isNight ? 1 : 0,
         magnets,
         Math.floor(opts.timeSec * ATLAS_ANIMATED_PROP_FPS),

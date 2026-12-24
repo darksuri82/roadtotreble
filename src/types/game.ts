@@ -264,7 +264,15 @@ export type ManagerOutfitId =
   | 'female_coat_scarf'
   | 'female_puffer'
   | 'female_cardigan'
-  | 'female_team_polo';
+  | 'female_team_polo'
+  | 'champ_trench'
+  | 'gold_lapel_suit'
+  | 'vintage_cardigan'
+  | 'heritage_scarf_coat'
+  | 'female_champ_trench'
+  | 'female_gold_lapel_suit'
+  | 'female_vintage_cardigan'
+  | 'female_heritage_scarf_coat';
 
 export interface ManagerAvatarConfig {
   gender?: ManagerGenderId; // optional for legacy localStorage saves; defaults to 'male'

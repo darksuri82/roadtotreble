@@ -1,3 +1,4 @@
+import type { CabinetThemeId } from './mastery';
 import type { Player } from './player';
 import type { PlayerRoleId } from './tactics';
 
@@ -278,6 +279,8 @@ export interface PropRenderOptions {
   formationMagnetCoords?: ReadonlyArray<readonly [number, number]>;
   isNight: boolean;
   timeSec: number;
+  /** v14.0: the look of the office trophy cabinet (mastery codex); left out it is the plain mahogany */
+  cabinetTheme?: CabinetThemeId;
 }
 
 /** Adapter interface enabling future drop-in replacement via public/assets/rpg/tileset.png */

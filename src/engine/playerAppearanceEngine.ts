@@ -1,4 +1,5 @@
 import { PLAYER_APPEARANCE_MAP, PLAYER_BEARD_STYLE_MAP } from '../data/appearances';
+import { HISTORICAL_PLAYER_LOOK_MAP } from '../data/appearances/historicalPlayers';
 import { STORY_PLAYER_LOOK_MAP } from '../data/appearances/storyPlayers';
 import {
   PLAYER_HAIR_COLOR_PALETTES,
@@ -413,12 +414,16 @@ const CURATED_APPEARANCE_CACHE = new Map<string, PlayerAppearance>();
  * Resolves a player's unique appearance:
  * 1) Curated `PLAYER_APPEARANCE_MAP[player.id]`, with facial hair from `PLAYER_BEARD_STYLE_MAP`
  *    (then the curated entry's own `beardStyle`, then 'none' - never a hash roll)
- * 2) A player named in a story chapter: his `STORY_PLAYER_LOOK_MAP` look on the generated height
+ * 2) A player named in a story chapter or in a historical team: his look on the generated height
+ *    (`STORY_PLAYER_LOOK_MAP`, then `HISTORICAL_PLAYER_LOOK_MAP`)
  * 3) Deterministic nationality + position + age + id-hash fallback generator
  */
 export function resolvePlayerAppearance(
   player: AppearanceInputPlayer,
 ): PlayerAppearance {
+  // v14.0 a man who plays for both sides of a tournament tie: the copy has a marked id and the same face
+  const mark = player.id.indexOf('~');
+  if (mark > 0) return resolvePlayerAppearance({ ...player, id: player.id.slice(0, mark) });
   if (hasCuratedPlayerAppearance(player.id)) {
     const cached = CURATED_APPEARANCE_CACHE.get(player.id);
     if (cached) return cached;
@@ -431,11 +436,14 @@ export function resolvePlayerAppearance(
     return resolved;
   }
   const generated = generateFallbackPlayerAppearance(player);
-  if (!hasOwn(STORY_PLAYER_LOOK_MAP, player.id)) return generated;
-  const storyLook = STORY_PLAYER_LOOK_MAP[player.id];
-  const samePerson =
-    typeof storyLook === 'string' ? resolvePlayerAppearance({ ...player, id: storyLook }) : storyLook;
-  return { ...samePerson, height: generated.height };
+  const known = hasOwn(STORY_PLAYER_LOOK_MAP, player.id)
+    ? STORY_PLAYER_LOOK_MAP[player.id]
+    : hasOwn(HISTORICAL_PLAYER_LOOK_MAP, player.id)
+      ? HISTORICAL_PLAYER_LOOK_MAP[player.id]
+      : null;
+  if (!known) return generated;
+  const samePerson = typeof known === 'string' ? resolvePlayerAppearance({ ...player, id: known }) : known;
+  return { ...generated, ...samePerson, height: generated.height };
 }
 
 /**

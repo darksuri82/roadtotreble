@@ -435,7 +435,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerName: '유프 하인케스',
     managerTraitId: 'wing_bomber',
     managerRating: 96,
-    managerStyleNote: '로벤과 리베리를 양쪽에 세우고, 슈바인슈타이거와 하비 마르티네스가 뒤를 받쳤다.',
+    managerStyleNote: '로번과 리베리를 양쪽에 세우고, 슈바인슈타이거와 하비 마르티네스가 뒤를 받쳤다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'light',
@@ -473,7 +473,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     leagueMvpName: '프랑크 리베리',
     leagueBestXiCount: 6,
     bestXiNotes: {
-      '아르옌 로벤': '결승 결승골',
+      '아르연 로번': '결승 결승골',
       '프랑크 리베리': 'UEFA 올해의 선수',
     },
   },
@@ -1134,8 +1134,8 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     leagueBestXiCount: 8,
     bestXiNotes: {
       '요한 크루이프': '발롱도르 · 리그 25골 · 결승 2골',
-      '요한 네스켄스': '앞으로 나가 압박하는 미드필더',
-      '뤼트 크롤': '공격에 가담하는 레프트백',
+      '요한 네스컨스': '앞으로 나가 압박하는 미드필더',
+      '루드 크롤': '공격에 가담하는 레프트백',
     },
   },
   {
@@ -1347,7 +1347,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     leagueBestXiCount: 5,
     bestXiNotes: {
       '마르코 판 바스턴': '2년 연속 발롱도르 · 결승 2골',
-      '루드 굴리트': '결승 2골',
+      '뤼트 굴리트': '결승 2골',
       '프랑코 바레시': '오프사이드 트랩을 지휘한 주장',
     },
   },
@@ -1466,7 +1466,7 @@ const RAW_HISTORICAL_TEAMS: RawHistoricalTeamSpec[] = [
     managerTraitId: 'midfield_maestro',
     managerRating: 97,
     managerStyleNote:
-      '피를로·가투소·세도르프가 뒤를 맡고, 카카는 자유롭게 풀어 뒀다.',
+      '피를로·가투소·세이도르프가 뒤를 맡고, 카카는 자유롭게 풀어 뒀다.',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',

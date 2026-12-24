@@ -397,6 +397,20 @@ export function clearTacticalProfileCache(): void {
 
 const MAX_TACTICAL_PROFILE_CACHE = 512;
 
+const attributeKeys = new WeakMap<object, string>();
+
+/** One man can stand in two line-ups with different attributes and the same OVR. */
+function getAttributeKey(player: Player): string {
+  const attrs = getPlayerAttributes(player);
+  let key = attributeKeys.get(attrs);
+  if (key === undefined) {
+    const { gk, ...field } = attrs;
+    key = [...Object.values(field), ...Object.values(gk ?? {})].join('.');
+    attributeKeys.set(attrs, key);
+  }
+  return key;
+}
+
 function buildPlayerTacticsCacheSig(
   pt: PlayerTacticsConfig | null | undefined,
   roleFamiliarity?: RoleFamiliarityMap | null,
@@ -439,7 +453,7 @@ export function evaluateTeamTacticalProfile(
   const roleImpactScale = clamp(input.roleImpactScale ?? 1, 0, 1);
 
   const cacheKey = `${formation}|${tactic}|${managerTraitId ?? ''}|${managerOvr}|${starters
-    .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${p.playstyles.join('.')}` : '_'))
+    .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${getAttributeKey(p)}:${p.playstyles.join('.')}` : '_'))
     .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}|ris${roleImpactScale}|ct${input.commandTactical ?? ''}`;
   const cached = tacticalProfileCache.get(cacheKey);
   if (cached) return cached;

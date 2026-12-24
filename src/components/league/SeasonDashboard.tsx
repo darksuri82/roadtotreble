@@ -95,6 +95,7 @@ import {
   markTrophiesSeen,
   TrophyCabinetModal,
 } from '../common/TrophyCabinetView';
+import { resolveEquippedCabinet, resolveShownRelics } from '../../engine/masteryEngine';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -174,6 +175,7 @@ const LIVE_AUTO_RESUME_COPY: Record<
 export function SeasonDashboard() {
   const {
     state,
+    legacyState,
     activeTactic,
     chemistry,
     ratings,
@@ -3114,6 +3116,8 @@ export function SeasonDashboard() {
             | 2
             | 3
         }
+        theme={resolveEquippedCabinet(legacyState.mastery)}
+        relics={resolveShownRelics(legacyState.mastery)}
       />
 
       {matchdayRoomOpen && !state.storyMode && nextOpponent && (

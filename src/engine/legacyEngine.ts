@@ -32,6 +32,7 @@ import type {
   UnlockedAchievementRecord,
 } from '../types/legacy';
 import { buildHallOfFameMember } from '../types/legacy';
+import type { MasteryStorageState } from '../types/mastery';
 import type { Player, Position, SubPosition } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { getPlayerAttributes } from './attributeEngine';
@@ -49,6 +50,7 @@ import {
 import { goalAssistText } from '../utils/goalAssistText';
 import { cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
 import { getAllMatchEvents } from './matchEventList';
+import { mergeMasteryStates, readMasteryBackup, restoreMasteryState, writeMasteryBackup } from './masteryState';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
 import { didUserWinUcl, getUserUclResultLabel } from './uclEngine';
@@ -384,11 +386,21 @@ export function createEmptyLegacyState(): LegacyStorageState {
   };
 }
 
+/** v14.0 an empty or unreadable record still hands back the mastery codex from its own copy. */
+function emptyStateWithMastery(): LegacyStorageState {
+  return { ...createEmptyLegacyState(), mastery: restoreMasteryState(undefined) };
+}
+
 export function loadLegacyState(): LegacyStorageState {
+  return readLegacyState() ?? emptyStateWithMastery();
+}
+
+/** `null` when a record is there but cannot be read. */
+function readLegacyState(): LegacyStorageState | null {
   if (typeof window === 'undefined') return createEmptyLegacyState();
   try {
     const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return createEmptyLegacyState();
+    if (!raw) return emptyStateWithMastery();
     const parsed = JSON.parse(raw) as Partial<LegacyStorageState>;
     const rawEntries: HallOfFameEntry[] = Array.isArray(parsed.hallOfFame)
       ? parsed.hallOfFame.map((entry) => ({
@@ -468,6 +480,7 @@ export function loadLegacyState(): LegacyStorageState {
         typeof parsed.dreamMatchRecords === 'object'
           ? parsed.dreamMatchRecords
           : {},
+      mastery: restoreMasteryState(parsed.mastery),
     };
 
     if (needsV9ResetMigration || prunedUndatedAny || recalibratedAny || !parsed.careerProfile) {
@@ -501,12 +514,27 @@ export function loadLegacyState(): LegacyStorageState {
 
     return nextState;
   } catch {
-    return createEmptyLegacyState();
+    return null;
   }
 }
 
-export function saveLegacyState(state: LegacyStorageState): void {
-  if (typeof window === 'undefined') return;
+/**
+ * v14.0 writes the mastery codex into the legacy record and into its own small copy. What another tab
+ * has unlocked meanwhile is kept: the looks in use are the caller's, the rest is joined. `saved` is false
+ * when the device refused the write that the next load reads the looks from.
+ */
+export function saveMasteryState(own: MasteryStorageState): { legacy: LegacyStorageState; saved: boolean } {
+  const stored = readLegacyState();
+  const mastery = mergeMasteryStates(own, stored?.mastery ?? readMasteryBackup());
+  const backupSaved = writeMasteryBackup(mastery);
+  const legacy: LegacyStorageState = { ...(stored ?? emptyStateWithMastery()), mastery };
+  // a record that could not be read is left on the device as it is, never replaced by an empty one
+  return { legacy, saved: stored ? saveLegacyState(legacy) : backupSaved };
+}
+
+/** `false` when the device refused the write. */
+export function saveLegacyState(state: LegacyStorageState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     const normalized: LegacyStorageState = {
       ...state,
@@ -514,8 +542,9 @@ export function saveLegacyState(state: LegacyStorageState): void {
       hofSummaryCache: computeLegacyHofSummaryCache(state.hallOfFame),
     };
     window.localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(normalized));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 

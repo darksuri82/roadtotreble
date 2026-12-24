@@ -342,8 +342,6 @@ export const VERIFIED_CAREER_CLUBS_BY_NAME: Record<string, string[]> = {
   '이니고 루이스 데 갈라레타': ['아틀레틱 빌바오', 'FC 바르셀로나'],
   '뱅자맹 앙드레': ['스타드 렌', 'LOSC 릴'],
   // v6.0 — Historical HoF Squads (10 New Benchmark Teams)
-  '요한 네스켄스': ['AFC 아약스', 'FC 바르셀로나'],
-  '뤼트 크롤': ['AFC 아약스', 'SSC 나폴리'],
   '아리 한': ['AFC 아약스', 'PSV 에인트호번'],
   '조니 레프': ['AFC 아약스', '발렌시아', '페예노르트'],
   '아르놀트 뮈런': ['AFC 아약스', '입스위치 타운', '맨체스터 유나이티드'],

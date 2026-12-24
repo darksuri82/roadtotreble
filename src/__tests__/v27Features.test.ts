@@ -237,8 +237,8 @@ describe('v2.7 Stage 1 Core Engine: Synergy OVR, Strict League Points, Concrete 
 
     expect(maleHairs.size).toBe(10);
     expect(femaleHairs.size).toBe(8);
-    expect(maleOutfits.size).toBe(9);
-    expect(femaleOutfits.size).toBe(8);
+    expect(maleOutfits.size).toBe(13);
+    expect(femaleOutfits.size).toBe(12);
 
     // Zero overlap between male-only and female-only catalogs
     for (const h of maleHairs) expect(femaleHairs.has(h)).toBe(false);

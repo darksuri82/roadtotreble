@@ -72,6 +72,7 @@ import {
   TACTIC_LIST,
   TACTICS,
 } from '../../engine/tacticEngine';
+import { resolveEquippedMow } from '../../engine/masteryEngine';
 import { computePitchCounterSeverity } from '../../engine/tacticalAdaptationEngine';
 import {
   evaluateTeamTacticalProfile,
@@ -82,6 +83,7 @@ import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { evaluatePositionFit } from '../../engine/positionEngine';
 import { useGame } from '../../store/GameContext';
 import type { PlayerConditionMap } from '../../types/condition';
+import type { MasteryMowId } from '../../types/mastery';
 import type {
   ChemistryResult,
   FormationId,
@@ -159,6 +161,7 @@ import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { isTwoLegTieLevel, resolveTwoLegLeader } from '../../engine/twoLegTieRules';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
+import { isNeutralVenueMatch } from '../../utils/matchVenue';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -510,9 +513,12 @@ export function LiveMatchBroadcast({
   const [pitchHudSlot, setPitchHudSlot] = useState<PitchFullscreenHudSlot | null>(null);
   // v12.56 the added time on the board and the minute of it being played (from the pitch)
   const [addedTime, setAddedTime] = useState<{ announced: number; minute: number }>({ announced: 0, minute: 0 });
-  const [selectedTactic, setSelectedTactic] = useState<TacticId>(
-    halftime?.userTacticAtKickoff ?? state.defaultTactic,
-  );
+  // v14.0 a reload in or before extra time opens with the tactic played last, not the one from the kick-off
+  const [selectedTactic, setSelectedTactic] = useState<TacticId>(() => {
+    const full = halftime?.phase === 'first_half' || halftime?.phase === 'halftime' ? undefined : halftime?.fullMatchResult;
+    const played = halftime?.isUserHome ? full?.homeTactic : full?.awayTactic;
+    return played ?? halftime?.userTacticAtKickoff ?? state.defaultTactic;
+  });
   const [swapPick, setSwapPick] = useState<SlotRef | null>(null);
   const [subbedInIds, setSubbedInIds] = useState<string[]>([]);
   const [confirmedSubRecords, setConfirmedSubRecords] = useState<
@@ -589,6 +595,8 @@ export function LiveMatchBroadcast({
   // v12.78 the 75' stop (setting) and the fixture it was already released for
   const [pause75Enabled, setPause75Enabled] = useState<boolean>(readPause75Pref);
   const [pause75ReleasedFixture, setPause75ReleasedFixture] = useState<string | null>(null);
+  // v14.0 the grass cut in use (mastery codex), read once: the ground is never re-laid during a match
+  const [mowPref] = useState<MasteryMowId | null>(() => resolveEquippedMow(gameCtx.legacyState.mastery));
 
   // Penalty Shootout sequential reveal
   const [revealedPenKicks, setRevealedPenKicks] = useState<number>(0);
@@ -863,6 +871,13 @@ export function LiveMatchBroadcast({
       },
     }),
     [liveResolveHalf, liveJoinMinute],
+  );
+
+  // v14.0 a record is dated by the minute under way, one past the clock's, so the last one shown counts as
+  // watched when the rest of the period is skipped
+  const watchedMinute = useMemo(
+    () => liveHalfEvents.reduce((m, e) => Math.max(m, e.event.minute), minute),
+    [liveHalfEvents, minute],
   );
 
   // Callbacks driven by PitchMatch2D's Fixed-Timestep Accumulator (exact 1x/2x/4x parity)
@@ -2040,7 +2055,7 @@ export function LiveMatchBroadcast({
       liveAppliedSessionRef.current !== simSessionKey
     ) {
       liveAppliedSessionRef.current = simSessionKey;
-      applyLiveHalfOutcome(buildLiveHalfOutcome(minute, liveHalfEvents, activeSimMetrics));
+      applyLiveHalfOutcome(buildLiveHalfOutcome(watchedMinute, liveHalfEvents, activeSimMetrics));
     }
     if (phase === 'second_half') {
       setMinute(90);
@@ -2061,7 +2076,7 @@ export function LiveMatchBroadcast({
       liveAppliedSessionRef.current !== simSessionKey
     ) {
       liveAppliedSessionRef.current = simSessionKey;
-      applyLiveHalfOutcome(buildLiveHalfOutcome(minute, liveHalfEvents, activeSimMetrics));
+      applyLiveHalfOutcome(buildLiveHalfOutcome(watchedMinute, liveHalfEvents, activeSimMetrics));
     }
     setMinute(45);
     enterHalftimeLocker();
@@ -2309,6 +2324,9 @@ export function LiveMatchBroadcast({
     explicitFinal: override?.isFinalMatch,
   });
   const isFinalShowcase = finalTheme !== 'none';
+  // v14.0 my own cut lies on my own ground and on a neutral one; two friends' screens keep the same grass
+  const mowOverride =
+    !syncedPvpClock && (halftime.isUserHome || isNeutralVenueMatch(halftime)) ? mowPref : null;
   const activeSpotlight = !override ? (halftime.spotlightInfo ?? null) : null;
   const isSpotlightMandatoryLive2D = Boolean(activeSpotlight?.mandatoryLive2D);
 
@@ -3492,8 +3510,18 @@ export function LiveMatchBroadcast({
     phase === 'first_half' && (lockedSpeed === undefined || Boolean(override?.catchUpAvailable));
   const showSkipToEtHalftime =
     phase === 'extra_time' && (lockedSpeed === undefined || Boolean(override?.catchUpAvailable));
+  // v14.0 the watched part of the first extra-time half stays as the pitch played it, as at half-time
   const handleSkipToEtHalftime = () => {
     setHighlightActive(false);
+    if (
+      liveResolveActive &&
+      applyLiveHalfOutcome &&
+      activeSimMetrics &&
+      liveAppliedSessionRef.current !== simSessionKey
+    ) {
+      liveAppliedSessionRef.current = simSessionKey;
+      applyLiveHalfOutcome(buildLiveHalfOutcome(watchedMinute, liveHalfEvents, activeSimMetrics));
+    }
     setMinute(105);
     enterEtHalftimeLocker();
   };
@@ -4276,6 +4304,7 @@ export function LiveMatchBroadcast({
                   onAddedTimeChange={handleSimAddedTimeChange}
                   onFullscreenHudSlot={setPitchHudSlot}
                   encourageCue={encourageCue}
+                  mowOverride={mowOverride}
                 />
                 {pitchHudSlot &&
                   createPortal(

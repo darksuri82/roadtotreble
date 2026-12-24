@@ -142,7 +142,18 @@ import {
   recordDreamMatchResult,
   recordSeasonInCareerProfile,
   unlockAchievementsInStorage,
+  saveMasteryState,
 } from '../engine/legacyEngine';
+import {
+  advanceMastery,
+  applyCupRunToFacts,
+  equipMasteryLook,
+  reconcileMasteryFromLegacy,
+  type MasteryCupRun,
+  type MasteryEquipAction,
+} from '../engine/masteryEngine';
+import { masteryForOutfit } from '../data/masteryCodex';
+import { createEmptyMasteryState } from '../engine/masteryState';
 import { recordMinigameGoalAndCheckAchievement } from '../engine/titleMinigameStorage';
 import {
   adjustAiClubRatingsForRosterChange,
@@ -156,6 +167,7 @@ import {
   backupUnreadableSave,
   consumeBootToTitleFlag,
   markLastActiveSlot,
+  readCareerInMatch,
   readLastActiveSlot,
   GAME_STORAGE_KEY,
 } from './saveRecovery';
@@ -450,6 +462,7 @@ import {
   STORY_ACTIVE_SAVE_KEY,
   writeStoryActiveSaveMeta,
   type HydratedStoryScenario,
+  getTotalStoryStars,
 } from '../engine/storyModeEngine';
 import { getStoryScenarioMeta } from '../data/story/storyRegistry';
 import { reportStoryModeEvent } from '../services/storyStatsService';
@@ -490,6 +503,7 @@ import {
   type UserClubProfile,
 } from '../types/game';
 import type { UclTournamentState } from '../types/ucl';
+import { clearCupCodeFromUrl, readCupCodeFromSearch, type CupCode } from '../utils/cupLink';
 import { josa } from '../utils/josa';
 import { isReportForMatch } from '../utils/tacticsReportMatch';
 import { starterAverageOvr } from '../utils/teamOvr';
@@ -530,6 +544,7 @@ import {
   type LegacyStorageState,
   type SeasonAchievementTrackers,
 } from '../types/legacy';
+import type { MasteryId, MasteryStorageState } from '../types/mastery';
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, PlayerAwakeningRecord, Position, RoleGrowableStatKey, SubPosition } from '../types/player';
 import {
@@ -16330,6 +16345,19 @@ export function readCareerSaveSummary(): CareerSaveSummary | null {
   }
 }
 
+/**
+ * v14.0 an earned outfit put on (or taken off) in the codex at the title screen. Every change inside a
+ * career also reaches the saved profile, so the profile holds the last choice; the rest of him is the save's.
+ */
+export function withWornMasteryOutfit(saved: GameState): GameState {
+  if (saved.storyMode || saved.phase === 'title') return saved;
+  const own = normalizeManagerAvatar(saved.manager.avatar);
+  const profile = loadActiveUserProfile().managerAvatar;
+  if (profile.outfit === own.outfit || (profile.gender ?? 'male') !== (own.gender ?? 'male')) return saved;
+  if (!masteryForOutfit(profile.outfit) && !masteryForOutfit(own.outfit)) return saved;
+  return { ...saved, manager: { ...saved.manager, avatar: { ...own, outfit: profile.outfit } } };
+}
+
 function bootGameState(): GameState {
   if (consumeBootToTitleFlag()) {
     return hydrateWithPersistedProfile(createInitialState());
@@ -16339,14 +16367,15 @@ function bootGameState(): GameState {
     const story = loadSavedStoryGameState();
     if (story) return story;
   }
-  return loadSavedGameState();
+  return withWornMasteryOutfit(loadSavedGameState());
 }
 
 export type LegacyModalTab =
   | 'hof'
   | 'global_top15'
   | 'dynasty_ranking'
-  | 'achievements';
+  | 'achievements'
+  | 'mastery';
 
 interface GameContextValue {
   state: GameState;
@@ -16367,6 +16396,17 @@ interface GameContextValue {
   openDreamMatch: (opponentId?: string | null) => void;
   openDreamMatchWithGlobalOpponent: (entry: GlobalHofRankingEntry) => void;
   closeDreamMatch: () => void;
+  mixedTourneyOpen: boolean;
+  /** v14.0 the draw a shared link asked for, until the tournament screen has taken it */
+  mixedTourneyCode: CupCode | null;
+  openMixedTourney: () => void;
+  closeMixedTourney: () => void;
+  consumeMixedTourneyCode: () => void;
+  /** Counts a finished run once; returns the masteries it completed (they also wait as notices). */
+  recordMixedTourneyRun: (run: MasteryCupRun) => MasteryId[];
+  equipMastery: (action: MasteryEquipAction) => void;
+  masteryUnlocks: MasteryId[];
+  dismissMasteryToast: (id: MasteryId) => void;
   globalTop15Celebration: GlobalTop15CelebrationPayload | null;
   dismissGlobalTop15Celebration: () => void;
   lastGlobalSubmitResult: {
@@ -16687,6 +16727,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     useState<string | null>(null);
   const [dreamMatchGlobalOpponent, setDreamMatchGlobalOpponent] =
     useState<GlobalHofRankingEntry | null>(null);
+  const [mixedTourneyCode, setMixedTourneyCode] = useState<CupCode | null>(() =>
+    typeof window === 'undefined' ? null : readCupCodeFromSearch(window.location.search),
+  );
+  const [mixedTourneyOpen, setMixedTourneyOpen] = useState<boolean>(() => mixedTourneyCode !== null);
+  const [masteryUnlocks, setMasteryUnlocks] = useState<MasteryId[]>([]);
   const [globalTop15Celebration, setGlobalTop15Celebration] =
     useState<GlobalTop15CelebrationPayload | null>(null);
   const [lastGlobalSubmitResult, setLastGlobalSubmitResult] = useState<{
@@ -16745,6 +16790,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       resolveActiveBlockingModal(state, {
         ...blockingModalFlags,
         dreamMatchOpen,
+        mixedTourneyOpen,
         multiplayerOpen,
         soloTickerPlaying,
         globalTop15CelebrationOpen: Boolean(globalTop15Celebration),
@@ -16753,6 +16799,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       state,
       blockingModalFlags,
       dreamMatchOpen,
+      mixedTourneyOpen,
       multiplayerOpen,
       soloTickerPlaying,
       globalTop15Celebration,
@@ -16767,6 +16814,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const persistIdleRef = useRef(false);
   const persistedStateRef = useRef<GameState | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  // v14.0 a codex the device refused to store: the next change starts from it, not from the older record
+  const unsavedMasteryRef = useRef<MasteryStorageState | null>(null);
+  const careerUnsavedRef = useRef(false);
 
   /** Writes the latest state now (coalesced: unchanged state is never written twice). */
   const flushPersist = useCallback(() => {
@@ -16782,7 +16832,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (persistedStateRef.current === latest) return;
     persistedStateRef.current = latest;
     const ok = persistGameStateToStorage(latest);
-    setSaveFailed((prev) => (prev === !ok ? prev : !ok));
+    careerUnsavedRef.current = !ok;
+    // a career that is stored does not take back the notice of a codex that is not
+    const codexUnsaved = unsavedMasteryRef.current !== null;
+    setSaveFailed((prev) => !ok || (prev && codexUnsaved));
   }, []);
 
   // v12.61: the save is written right after paint (one timer per burst of dispatches) instead of
@@ -17440,6 +17493,76 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [state.storyMode, state.season, state.phase, storyChecklist]);
 
+  const queueMasteryToasts = useCallback((ids: readonly MasteryId[]) => {
+    if (ids.length > 0) setMasteryUnlocks((prev) => Array.from(new Set([...prev, ...ids])));
+  }, []);
+
+  const readMastery = useCallback(
+    (): MasteryStorageState => unsavedMasteryRef.current ?? loadLegacyState().mastery ?? createEmptyMasteryState(),
+    [],
+  );
+  const commitMastery = useCallback((next: MasteryStorageState) => {
+    const { legacy, saved } = saveMasteryState(next);
+    unsavedMasteryRef.current = saved ? null : (legacy.mastery ?? next);
+    // and the other way round: a codex that is stored closes only its own notice
+    const careerUnsaved = careerUnsavedRef.current;
+    setSaveFailed((prev) => !saved || (prev && careerUnsaved));
+    setLegacyState(legacy);
+  }, []);
+
+  // v14.0 the mastery codex follows the records: it reads them, and writes only its own field
+  const totalStoryStars = getTotalStoryStars(storyCodex);
+  useEffect(() => {
+    const mastery = unsavedMasteryRef.current ?? legacyState.mastery ?? createEmptyMasteryState();
+    // what the older records already prove opens quietly, the first time only
+    const quiet = !mastery.backfilled;
+    const reconcile = (career: GameState) =>
+      reconcileMasteryFromLegacy(legacyState, mastery, totalStoryStars, career, new Date().toISOString());
+    if (!quiet && reconcile(state).next === legacyState.mastery) return;
+    const timer = window.setTimeout(() => {
+      // the first pass also reads a career that waits in its slot behind a story or the title
+      const { next, newlyUnlocked } = reconcile(
+        quiet && (state.storyMode || !state.season) ? (readCareerInMatch() ?? loadSavedGameState()) : state,
+      );
+      commitMastery(next);
+      if (!quiet) queueMasteryToasts(newlyUnlocked);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [state, legacyState, totalStoryStars, commitMastery, queueMasteryToasts]);
+
+  const recordMixedTourneyRun = useCallback((run: MasteryCupRun): MasteryId[] => {
+    const mastery = readMastery();
+    const { next, newlyUnlocked } = advanceMastery(
+      mastery,
+      applyCupRunToFacts(mastery.facts, run),
+      new Date().toISOString(),
+    );
+    if (next !== mastery) commitMastery(next);
+    else {
+      // another tab has counted this run: the screen takes over what that one stored
+      setLegacyState((prev) =>
+        JSON.stringify(prev.mastery) === JSON.stringify(mastery) ? prev : { ...prev, mastery },
+      );
+    }
+    queueMasteryToasts(newlyUnlocked);
+    return newlyUnlocked;
+  }, [readMastery, commitMastery, queueMasteryToasts]);
+
+  const equipMastery = useCallback((action: MasteryEquipAction) => {
+    const mastery = readMastery();
+    const next = equipMasteryLook(mastery, action);
+    if (next !== mastery) commitMastery(next);
+  }, [readMastery, commitMastery]);
+
+  const dismissMasteryToast = useCallback((id: MasteryId) => {
+    setMasteryUnlocks((prev) => prev.filter((x) => x !== id));
+  }, []);
+
+  // v14.0 the shared draw is in memory now, so a refresh or a copied address does not reopen it
+  useEffect(() => {
+    clearCupCodeFromUrl();
+  }, []);
+
   const openStoryHub = useCallback(() => {
     setActiveStorySaveAvailable(hasActiveStorySave());
     setStoryCodex(loadStoryCodex());
@@ -17484,6 +17607,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     resetBlockingModalFlags();
     setGlobalTop15Celebration(null);
     setStoryLastNewBest(false);
+    setDreamMatchOpen(false);
+    setMixedTourneyOpen(false);
     dispatch({ type: 'RETURN_TO_TITLE' });
   }, [resetBlockingModalFlags]);
 
@@ -17491,7 +17616,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const saved = loadSavedGameState();
     if (saved.storyMode || saved.phase === 'title') return false;
     resetBlockingModalFlags();
-    dispatch({ type: 'RESUME_CAREER_SAVE', payload: { savedState: saved } });
+    dispatch({ type: 'RESUME_CAREER_SAVE', payload: { savedState: withWornMasteryOutfit(saved) } });
     return true;
   }, [resetBlockingModalFlags]);
 
@@ -17520,6 +17645,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const openDreamMatch = useCallback((opponentId?: string | null) => {
     setLegacyModalOpen(false);
     setMultiplayerOpen(false);
+    setMixedTourneyOpen(false);
     setDreamMatchGlobalOpponent(null);
     setDreamMatchInitialOpponentId(opponentId ?? null);
     setDreamMatchOpen(true);
@@ -17529,6 +17655,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     (entry: GlobalHofRankingEntry) => {
       setLegacyModalOpen(false);
       setMultiplayerOpen(false);
+      setMixedTourneyOpen(false);
       setDreamMatchInitialOpponentId(null);
       setDreamMatchGlobalOpponent(entry);
       setDreamMatchOpen(true);
@@ -17542,9 +17669,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setDreamMatchGlobalOpponent(null);
   }, []);
 
+  const openMixedTourney = useCallback(() => {
+    setLegacyModalOpen(false);
+    setMultiplayerOpen(false);
+    setDreamMatchOpen(false);
+    setMixedTourneyOpen(true);
+  }, []);
+
+  const closeMixedTourney = useCallback(() => {
+    setMixedTourneyOpen(false);
+    setMixedTourneyCode(null);
+  }, []);
+
+  const consumeMixedTourneyCode = useCallback(() => setMixedTourneyCode(null), []);
+
   const openMultiplayer = useCallback((roomCode?: string | null) => {
     setLegacyModalOpen(false);
     setDreamMatchOpen(false);
+    setMixedTourneyOpen(false);
     setMultiplayerInitialRoomCode(roomCode ?? null);
     setMultiplayerOpen(true);
   }, []);
@@ -17602,6 +17744,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openDreamMatch,
       openDreamMatchWithGlobalOpponent,
       closeDreamMatch,
+      mixedTourneyOpen,
+      mixedTourneyCode,
+      openMixedTourney,
+      closeMixedTourney,
+      consumeMixedTourneyCode,
+      recordMixedTourneyRun,
+      equipMastery,
+      masteryUnlocks,
+      dismissMasteryToast,
       globalTop15Celebration,
       dismissGlobalTop15Celebration,
       lastGlobalSubmitResult,
@@ -17997,6 +18148,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openDreamMatch,
       openDreamMatchWithGlobalOpponent,
       closeDreamMatch,
+      mixedTourneyOpen,
+      mixedTourneyCode,
+      openMixedTourney,
+      closeMixedTourney,
+      consumeMixedTourneyCode,
+      recordMixedTourneyRun,
+      equipMastery,
+      masteryUnlocks,
+      dismissMasteryToast,
       globalTop15Celebration,
       dismissGlobalTop15Celebration,
       lastGlobalSubmitResult,

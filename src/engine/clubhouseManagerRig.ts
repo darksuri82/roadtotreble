@@ -79,6 +79,10 @@ export const MALE_MANAGER_OUTFITS: readonly ManagerOutfitId[] = [
   'sweater_vest',
   'leather_jacket',
   'team_polo',
+  'champ_trench',
+  'gold_lapel_suit',
+  'vintage_cardigan',
+  'heritage_scarf_coat',
 ];
 export const FEMALE_MANAGER_OUTFITS: readonly ManagerOutfitId[] = [
   'female_blazer',
@@ -89,6 +93,10 @@ export const FEMALE_MANAGER_OUTFITS: readonly ManagerOutfitId[] = [
   'female_puffer',
   'female_cardigan',
   'female_team_polo',
+  'female_champ_trench',
+  'female_gold_lapel_suit',
+  'female_vintage_cardigan',
+  'female_heritage_scarf_coat',
 ];
 
 /**
@@ -248,6 +256,19 @@ export function resolveManagerOutfitTrims(
     case 'classic_suit':
     case 'tuxedo':
       return { innerMain: '#f8fafc', topAccent: kitPrimary };
+    case 'champ_trench':
+    case 'female_champ_trench':
+      return { innerMain: '#2a2f3d', topAccent: '#d8ae4c' };
+    case 'gold_lapel_suit':
+    case 'female_gold_lapel_suit':
+      return { innerMain: '#f8fafc', topAccent: '#d8ae4c' };
+    case 'vintage_cardigan':
+    case 'female_vintage_cardigan':
+      return { innerMain: '#f3ead8', topAccent: '#c9964a' };
+    // the scarf is knitted in the club's two colours
+    case 'heritage_scarf_coat':
+    case 'female_heritage_scarf_coat':
+      return { innerMain: kitPrimary, topAccent: kitTrim };
     default:
       return { innerMain: '#f8fafc', topAccent: kitTrim };
   }
@@ -2085,6 +2106,29 @@ const SIDE_SWAY = [0, -2, -1, -2];
 // Outfit classification
 // ----------------------------------------------------------------------------
 
+/** Coats that fall past the hips (their skirts flare, front, back and side). */
+const LONG_COATS: ReadonlySet<ManagerOutfitId> = new Set<ManagerOutfitId>([
+  'navy_coat',
+  'champ_trench',
+  'heritage_scarf_coat',
+  'female_trench',
+  'female_coat_scarf',
+  'female_champ_trench',
+  'female_heritage_scarf_coat',
+]);
+
+/** v14.0 the trophy wear of the mastery codex, one male and one female id per outfit. */
+const TROPHY_WEAR: ReadonlySet<ManagerOutfitId> = new Set<ManagerOutfitId>([
+  'champ_trench',
+  'gold_lapel_suit',
+  'vintage_cardigan',
+  'heritage_scarf_coat',
+  'female_champ_trench',
+  'female_gold_lapel_suit',
+  'female_vintage_cardigan',
+  'female_heritage_scarf_coat',
+]);
+
 type ShoeKind = 'dress' | 'trainer' | 'heel' | 'boot' | 'loafer';
 
 function shoeKind(o: ManagerOutfitId): ShoeKind {
@@ -2100,7 +2144,9 @@ function shoeKind(o: ManagerOutfitId): ShoeKind {
     case 'female_trench':
     case 'female_knit_skirt':
     case 'female_coat_scarf':
+    case 'female_heritage_scarf_coat':
       return 'boot';
+    case 'female_vintage_cardigan':
     case 'female_cardigan':
       return 'loafer';
     default:
@@ -2115,15 +2161,19 @@ function femaleCut(o: ManagerOutfitId): { readonly topHem: number; readonly skir
       return { topHem: 39, skirtHem: 47 };
     case 'female_trench':
       return { topHem: 47, skirtHem: 47 };
+    case 'female_champ_trench':
+      return { topHem: 45, skirtHem: null };
     case 'female_knit_skirt':
       return { topHem: 36, skirtHem: 47 };
     case 'female_coat_scarf':
+    case 'female_heritage_scarf_coat':
       return { topHem: 46, skirtHem: 47 };
     case 'female_team_polo':
       return { topHem: 36, skirtHem: 46 };
     case 'female_puffer':
       return { topHem: 41, skirtHem: null };
     case 'female_cardigan':
+    case 'female_vintage_cardigan':
       return { topHem: 40, skirtHem: null };
     default:
       return { topHem: 39, skirtHem: null };
@@ -2131,10 +2181,10 @@ function femaleCut(o: ManagerOutfitId): { readonly topHem: number; readonly skir
 }
 
 function maleHem(o: ManagerOutfitId): number {
-  if (o === 'navy_coat') return 49;
+  if (LONG_COATS.has(o)) return 49;
   if (o === 'puffer_jacket') return 43;
   if (o === 'casual_shirt' || o === 'sweater_vest') return 40;
-  if (o === 'team_polo') return 41;
+  if (o === 'team_polo' || o === 'vintage_cardigan') return 41;
   return 42;
 }
 
@@ -2156,7 +2206,7 @@ function darker(r: Ramp): Ramp {
 
 function tightsRamp(look: Look): Ramp | null {
   const o = look.outfit;
-  if (o === 'female_trench' || o === 'female_coat_scarf' || o === 'female_knit_skirt') {
+  if (LONG_COATS.has(o) || o === 'female_knit_skirt') {
     return { hi: '#4a3f52', base: '#2f2838', sh: '#221c2a', deep: '#17121d' };
   }
   return null;
@@ -2303,7 +2353,7 @@ function paintWalkArmFront(b: Buf, look: Look, side: -1 | 1, swing: number, bob:
   const cuffY = end + 1;
   const hx0 = (side < 0 ? x0 + (male ? 1 : 0) : x0) + out(cuffY);
   const hw = 3;
-  const tailored = o === 'classic_suit' || o === 'tuxedo' || o === 'sweater_vest' || o === 'female_blazer';
+  const tailored = o === 'classic_suit' || o === 'tuxedo' || o === 'sweater_vest' || o === 'female_blazer' || o === 'gold_lapel_suit' || o === 'female_gold_lapel_suit';
   let handTop = cuffY;
   if (tailored) {
     b.span(cuffY + bob, hx0, hx0 + hw - 1, look.inner.base, K_CLOTH);
@@ -2410,7 +2460,7 @@ function paintLegsFront(b: Buf, look: Look, f: FrontWalk, back: boolean): void {
   const sole = MANAGER_RIG_FOOT_Y;
   const o = look.outfit;
   if (male) {
-    const hipTop = maleHem(o) - (o === 'navy_coat' ? 6 : 1);
+    const hipTop = maleHem(o) - (LONG_COATS.has(o) ? 6 : 1);
     const legs = new Mask();
     for (let y = hipTop; y <= 44; y += 1) legs.span(y + f.bob, 26, 37);
     const legRows = (x0: number, lift: number, inward: number) => {
@@ -2491,9 +2541,15 @@ function femaleTorsoMask(look: Look, bob: number): Mask {
   const cut = femaleCut(o);
   const puff = o === 'female_puffer' ? 1 : 0;
   const m = new Mask();
+  const champ = o === 'female_champ_trench';
   // v12.73 an hourglass: soft sloped shoulders, the bust, a cinched 8px waist and 14px hips
   m.span(28 + bob, 27 - puff, 36 + puff);
   m.span(29 + bob, 25 - puff, 38 + puff);
+  // shoulder straps square the shoulders of the trophy trench
+  if (champ) {
+    m.span(28 + bob, 25, 38);
+    m.span(29 + bob, 24, 39);
+  }
   for (let y = 30; y <= 32; y += 1) m.span(y + bob, 26 - puff, 37 + puff);
   m.span(33 + bob, 27 - puff, 36 + puff);
   for (let y = 34; y <= 35; y += 1) m.span(y + bob, 28 - puff, 35 + puff);
@@ -2504,7 +2560,10 @@ function femaleTorsoMask(look: Look, bob: number): Mask {
     if (o === 'female_blazer' && y >= 38) {
       x0 = 25;
       x1 = 38;
-    } else if ((o === 'female_trench' || o === 'female_coat_scarf') && y >= 41) {
+    } else if (champ && y >= 40) {
+      x0 = y >= 43 ? 23 : 24;
+      x1 = 63 - x0;
+    } else if (LONG_COATS.has(o) && y >= 41) {
       x0 = y >= 44 ? 24 : 25;
       x1 = y >= 44 ? 39 : 38;
     }
@@ -2531,7 +2590,7 @@ function paintSkirtFront(b: Buf, look: Look, bob: number, back: boolean): void {
       const flare = t >= 7 ? 2 : t >= 4 ? 1 : 0;
       x0 = 26 - flare;
       x1 = 37 + flare;
-    } else if (o === 'female_coat_scarf') {
+    } else if (LONG_COATS.has(o)) {
       x0 = 25;
       x1 = 38;
     }
@@ -2592,6 +2651,31 @@ function paintLapelV(
   }
 }
 
+/** The belt of a trench coat with its gold buckle and the loose end. */
+function paintTrenchBelt(b: Buf, look: Look, x0: number, x1: number, y: number): void {
+  for (let x = x0; x <= x1; x += 1) {
+    setC(b, x, y, look.top.deep);
+    setC(b, x, y + 1, look.top.sh);
+  }
+  for (const x of [30, 31]) {
+    setC(b, x, y, look.accent.hi);
+    setC(b, x, y + 1, look.accent.sh);
+  }
+  for (const d of [2, 3]) setC(b, 29, y + d, look.top.deep);
+}
+
+/** A scarf in the club's colours: wound round the neck, one end down the coat. `y0` = row 0. */
+function paintClubScarf(b: Buf, look: Look, y0: number): void {
+  const { inner, accent } = look;
+  for (let r = 26; r <= 29; r += 1) {
+    for (let x = 28; x <= 35; x += 1) setC(b, x, y0 + r, r === 28 ? accent.base : r === 26 ? inner.hi : x === 35 ? inner.sh : inner.base);
+  }
+  for (let r = 30; r <= 40; r += 1) {
+    const band = r % 4 < 2 ? accent : inner;
+    for (let x = 29; x <= 31; x += 1) setC(b, x, y0 + r, r === 40 || x === 31 ? band.sh : band.base);
+  }
+}
+
 function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
   const o = look.outfit;
   const top = look.top;
@@ -2603,10 +2687,13 @@ function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
   ];
   switch (o) {
     case 'classic_suit':
+    case 'gold_lapel_suit':
     case 'tuxedo': {
       const tux = o === 'tuxedo';
+      const gold = o === 'gold_lapel_suit';
+      const tie = gold ? top : acc;
       const satin = mixManagerHex(top.base, '#7a8499', 0.42);
-      paintLapelV(b, look, V, bob, tux ? satin : top.hi, tux ? 2 : 1);
+      paintLapelV(b, look, V, bob, tux ? satin : gold ? acc.base : top.hi, tux || gold ? 2 : 1);
       setC(b, 27, Y(29), top.deep);
       setC(b, 36, Y(29), top.deep);
       if (tux) {
@@ -2621,14 +2708,14 @@ function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
         setC(b, 31, Y(32), '#1c2230');
         setC(b, 32, Y(33), inner.sh);
       } else {
-        setC(b, 31, Y(27), acc.sh);
-        setC(b, 32, Y(27), acc.deep);
+        setC(b, 31, Y(27), tie.sh);
+        setC(b, 32, Y(27), tie.deep);
         for (let r = 28; r <= 33; r += 1) {
-          setC(b, 31, Y(r), acc.hi);
-          setC(b, 32, Y(r), acc.base);
+          setC(b, 31, Y(r), tie.hi);
+          setC(b, 32, Y(r), tie.base);
         }
-        setC(b, 31, Y(34), acc.base);
-        setC(b, 32, Y(34), acc.sh);
+        setC(b, 31, Y(34), tie.base);
+        setC(b, 32, Y(34), tie.sh);
       }
       // single-breasted closure and buttons
       for (let r = 35; r <= 41; r += 1) setC(b, 32, Y(r), top.deep);
@@ -2637,18 +2724,27 @@ function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
       setC(b, 31, Y(42), look.bottom.sh);
       setC(b, 32, Y(42), look.bottom.sh);
       // pocket square and pocket welts
-      setC(b, 35, Y(30), tux ? inner.base : look.trim.base);
-      setC(b, 36, Y(30), tux ? inner.hi : look.trim.hi);
-      setC(b, 36, Y(29), tux ? inner.base : look.trim.base);
+      if (gold) {
+        setC(b, 36, Y(30), inner.base);
+        setC(b, 37, Y(30), inner.sh);
+      } else {
+        setC(b, 35, Y(30), tux ? inner.base : look.trim.base);
+        setC(b, 36, Y(30), tux ? inner.hi : look.trim.hi);
+        setC(b, 36, Y(29), tux ? inner.base : look.trim.base);
+      }
       for (let x = 35; x <= 37; x += 1) setC(b, x, Y(31), top.deep);
       for (const x of [26, 27, 28, 35, 36, 37]) setC(b, x, Y(39), top.deep);
       break;
     }
+    case 'champ_trench':
+    case 'heritage_scarf_coat':
     case 'navy_coat': {
-      for (let r = 26; r <= 28; r += 1) {
+      // under the club scarf the coat is buttoned to the neck
+      const scarf = o === 'heritage_scarf_coat';
+      for (let r = 26; r <= 28 && !scarf; r += 1) {
         for (let x = 29; x <= 34; x += 1) setC(b, x, Y(r), r === 26 ? inner.hi : x === 34 ? inner.sh : inner.base);
       }
-      for (const [r, x0, x1] of [[29, 30, 33], [30, 30, 33], [31, 31, 32], [32, 31, 32]] as const) {
+      for (const [r, x0, x1] of scarf ? [] : ([[29, 30, 33], [30, 30, 33], [31, 31, 32], [32, 31, 32]] as const)) {
         for (let x: number = x0; x <= x1; x += 1) setC(b, x, Y(r), x === x1 ? inner.sh : inner.base);
       }
       // wide notched lapels
@@ -2665,12 +2761,33 @@ function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
       for (let r = 34; r <= 48; r += 1) setC(b, 34, Y(r), top.deep);
       const btn = look.accent;
       for (const r of [35, 39, 43]) {
+        setC(b, 36, Y(r), scarf ? top.deep : btn.base);
+        if (scarf) continue;
         setC(b, 28, Y(r), btn.base);
-        setC(b, 36, Y(r), btn.base);
         setC(b, 28, Y(r + 1), btn.deep);
         setC(b, 36, Y(r + 1), btn.deep);
       }
       for (const x of [25, 26, 27, 37, 38]) setC(b, x, Y(41), top.deep);
+      if (scarf) paintClubScarf(b, look, Y(0));
+      if (o === 'champ_trench') {
+        paintTrenchBelt(b, look, 25, 38, Y(37));
+        // gold studs on the shoulder straps
+        setC(b, 24, Y(28), btn.base);
+        setC(b, 39, Y(28), btn.base);
+      }
+      break;
+    }
+    case 'vintage_cardigan': {
+      paintLapelV(b, look, V, bob, top.hi, 2);
+      for (const [x, r] of [[27, 27], [27, 28], [26, 29], [36, 27], [36, 28], [37, 29]] as const) setC(b, x, Y(r), top.sh);
+      for (let r = 34; r <= 40; r += 1) setC(b, 32, Y(r), top.deep);
+      for (const r of [35, 38]) {
+        setC(b, 31, Y(r), acc.hi);
+        setC(b, 31, Y(r + 1), acc.sh);
+      }
+      // knitted rib and two patch pockets
+      for (let x = 25; x <= 38; x += 1) setC(b, x, Y(41), x % 2 === 0 ? top.deep : top.sh);
+      for (const x of [26, 27, 28, 35, 36, 37]) setC(b, x, Y(37), top.sh);
       break;
     }
     case 'team_tracksuit': {
@@ -2845,23 +2962,56 @@ function paintFemaleFrontDetails(b: Buf, look: Look, bob: number): void {
   const Y = (r: number) => r + bob;
   const cut = femaleCut(o);
   switch (o) {
+    case 'female_gold_lapel_suit':
     case 'female_blazer': {
+      const gold = o === 'female_gold_lapel_suit';
       const V: readonly (readonly [number, number, number])[] = [
         [28, 30, 33], [29, 30, 33], [30, 30, 33], [31, 31, 32], [32, 31, 32], [33, 31, 32],
       ];
-      paintLapelV(b, look, V, bob, top.hi, 1);
+      paintLapelV(b, look, V, bob, gold ? look.accent.base : top.hi, gold ? 2 : 1);
       setC(b, 28, Y(30), top.deep);
       setC(b, 35, Y(30), top.deep);
       for (let r = 34; r <= 39; r += 1) setC(b, 32, Y(r), top.deep);
       setC(b, 31, Y(35), '#f0c75e');
       setC(b, 31, Y(36), '#b8862a');
-      // rose brooch
-      setC(b, 35, Y(31), look.accent.base);
-      setC(b, 35, Y(32), look.accent.deep);
-      setC(b, 36, Y(31), look.accent.hi);
+      if (!gold) {
+        // rose brooch
+        setC(b, 35, Y(31), look.accent.base);
+        setC(b, 35, Y(32), look.accent.deep);
+        setC(b, 36, Y(31), look.accent.hi);
+      }
       // cinched waist darts
       setC(b, 28, Y(35), top.sh);
       setC(b, 35, Y(35), top.sh);
+      break;
+    }
+    case 'female_champ_trench': {
+      for (const [r, x0, x1] of [[28, 30, 33], [29, 30, 33], [30, 31, 32], [31, 31, 32]] as const) {
+        for (let x: number = x0; x <= x1; x += 1) setC(b, x, Y(r), x === x1 ? inner.sh : inner.base);
+      }
+      // a wide collar over the lapels
+      const lap: readonly (readonly [number, number, number])[] = [[28, 27, 29], [29, 26, 29], [30, 26, 30], [31, 28, 30]];
+      for (const [r, x0, x1] of lap) {
+        for (let x = x0; x <= x1; x += 1) {
+          setC(b, x, Y(r), x === x1 ? top.sh : top.hi);
+          setC(b, 63 - x, Y(r), x === x0 ? top.sh : top.base);
+        }
+      }
+      // storm flap over the closure
+      for (let x = 34; x <= 37; x += 1) setC(b, x, Y(32), top.deep);
+      for (const [x, r] of [[32, 32], [33, 33], [33, 34]] as const) setC(b, x, Y(r), top.deep);
+      paintTrenchBelt(b, look, 27, 36, Y(35));
+      for (let r = 37; r <= cut.topHem; r += 1) setC(b, 33, Y(r), top.deep);
+      for (const r of [39, 42]) {
+        for (const x of [27, 35]) {
+          setC(b, x, Y(r), look.accent.base);
+          setC(b, x, Y(r + 1), look.accent.deep);
+        }
+      }
+      // shoulder straps with gold studs
+      for (const x of [25, 38]) setC(b, x, Y(28), top.deep);
+      setC(b, 24, Y(29), look.accent.base);
+      setC(b, 39, Y(29), look.accent.base);
       break;
     }
     case 'female_trench': {
@@ -2927,6 +3077,17 @@ function paintFemaleFrontDetails(b: Buf, look: Look, bob: number): void {
       setC(b, 32, Y(30), red.deep);
       break;
     }
+    case 'female_heritage_scarf_coat': {
+      // the right lapel, the closure and dark buttons beside the club scarf
+      for (const [r, x0, x1] of [[30, 33, 36], [31, 33, 35], [32, 33, 34]] as const) {
+        for (let x: number = x0; x <= x1; x += 1) setC(b, x, Y(r), x === x1 ? top.deep : top.hi);
+      }
+      for (let r = 33; r <= 45; r += 1) setC(b, 33, Y(r), top.deep);
+      for (const r of [34, 38, 43]) setC(b, 35, Y(r), top.deep);
+      for (const x of [26, 27, 36, 37]) setC(b, x, Y(41), top.deep);
+      paintClubScarf(b, look, Y(0));
+      break;
+    }
     case 'female_coat_scarf': {
       const sc = inner;
       for (let r = 26; r <= 29; r += 1) {
@@ -2955,6 +3116,26 @@ function paintFemaleFrontDetails(b: Buf, look: Look, bob: number): void {
       for (let r = 26; r <= 40; r += 1) setC(b, 32, Y(r), top.deep);
       setC(b, 32, Y(29), '#cbd5e1');
       for (let x = 25; x <= 38; x += 1) setC(b, x, Y(41), top.deep);
+      break;
+    }
+    case 'female_vintage_cardigan': {
+      const V: readonly (readonly [number, number, number])[] = [
+        [28, 30, 33], [29, 30, 33], [30, 30, 33], [31, 31, 32], [32, 31, 32], [33, 31, 32],
+      ];
+      paintLapelV(b, look, V, bob, top.hi, 2);
+      for (let x = 30; x <= 33; x += 1) setC(b, x, Y(28), x === 33 ? look.skin.sh : look.skin.base);
+      for (const [x, r] of [[27, 29], [27, 30], [28, 31]] as const) {
+        setC(b, x, Y(r), top.sh);
+        setC(b, 63 - x, Y(r), top.sh);
+      }
+      for (let r = 34; r <= 39; r += 1) setC(b, 32, Y(r), top.deep);
+      for (const r of [35, 38]) {
+        setC(b, 31, Y(r), look.accent.hi);
+        setC(b, 31, Y(r + 1), look.accent.sh);
+      }
+      // knitted rib and two patch pockets
+      for (let x = 25; x <= 38; x += 1) setC(b, x, Y(40), x % 2 === 0 ? top.deep : top.sh);
+      for (const x of [26, 27, 28, 35, 36, 37]) setC(b, x, Y(37), top.sh);
       break;
     }
     case 'female_cardigan': {
@@ -3009,8 +3190,11 @@ function paintBackDetails(b: Buf, look: Look, bob: number): void {
   const x1 = male ? 35 : 34;
   const team = MANAGER_TEAM_WEAR.has(o);
   const collar = team ? look.trim.base : o === 'navy_coat' || o === 'female_puffer' || o === 'puffer_jacket' ? top.hi : top.sh;
-  for (let x = x0; x <= x1; x += 1) setC(b, x, Y(collarY), collar);
-  if (o === 'classic_suit' || o === 'tuxedo' || o === 'female_blazer') {
+  for (let x = x0; x <= x1; x += 1) {
+    setC(b, x, Y(collarY), collar);
+    if (TROPHY_WEAR.has(o)) setC(b, x, Y(collarY + 1), top.base);
+  }
+  if (o === 'classic_suit' || o === 'tuxedo' || o === 'female_blazer' || o === 'gold_lapel_suit' || o === 'female_gold_lapel_suit') {
     for (let x = x0 + 1; x <= x1 - 1; x += 1) setC(b, x, Y(collarY - 1), look.inner.base);
   }
   if (o === 'female_coat_scarf') {
@@ -3025,6 +3209,38 @@ function paintBackDetails(b: Buf, look: Look, bob: number): void {
   if (o === 'female_trench') {
     for (let x = 26; x <= 37; x += 1) setC(b, x, Y(35), top.deep);
   }
+  if (o === 'female_champ_trench') {
+    // storm cape, belt and the vent
+    setC(b, 32, Y(31), top.base);
+    for (let x = 26; x <= 37; x += 1) setC(b, x, Y(32), top.sh);
+    for (let x = 27; x <= 36; x += 1) {
+      setC(b, x, Y(35), top.deep);
+      setC(b, x, Y(36), top.sh);
+    }
+    for (let r = 41; r <= hem; r += 1) setC(b, 32, Y(r), top.deep);
+    setC(b, 24, Y(29), look.accent.base);
+    setC(b, 39, Y(29), look.accent.base);
+  }
+  if (o === 'champ_trench') for (let x = 25; x <= 38; x += 1) setC(b, x, Y(37), top.deep);
+  if (o === 'gold_lapel_suit' || o === 'female_gold_lapel_suit') for (let x = x0; x <= x1; x += 1) setC(b, x, Y(collarY), look.accent.base);
+  if (o === 'heritage_scarf_coat' || o === 'female_heritage_scarf_coat') {
+    for (let r = 26; r <= 29; r += 1) for (let x = 28; x <= 35; x += 1) setC(b, x, Y(r), r === 28 ? look.accent.base : r === 26 ? look.inner.hi : look.inner.base);
+    // the other end of the scarf over the shoulder; hers stops where long hair still covers it
+    const end = male ? 38 : 36;
+    for (let r = 30; r <= end; r += 1) {
+      const band = r % 4 < 2 ? look.accent : look.inner;
+      for (let x = 34; x <= 36; x += 1) setC(b, x, Y(r), r === end || x === 36 ? band.sh : band.base);
+    }
+  }
+  if (o === 'vintage_cardigan' || o === 'female_vintage_cardigan') {
+    // leather patches on the elbows
+    for (const x of male ? [21, 22] : [22, 23]) {
+      for (let r = 34; r <= 36; r += 1) {
+        setC(b, x, Y(r), look.accent.sh);
+        setC(b, 63 - x, Y(r), look.accent.sh);
+      }
+    }
+  }
   if (o === 'puffer_jacket' || o === 'female_puffer') {
     for (const r of male ? [31, 35, 39] : [31, 34, 37]) {
       for (let x = 24; x <= 39; x += 1) if (b.kindAt(x, Y(r)) === K_CLOTH && x !== 32) setC(b, x, Y(r), top.sh);
@@ -3033,7 +3249,7 @@ function paintBackDetails(b: Buf, look: Look, bob: number): void {
   if (o === 'sweater_vest') {
     for (let r = 28; r <= 40; r += 1) for (let x = 25; x <= 38; x += 1) setC(b, x, Y(r), x === 25 ? top.hi : x >= 37 ? top.sh : top.base);
   }
-  if (male && (o === 'classic_suit' || o === 'navy_coat' || o === 'tuxedo')) {
+  if (male && (o === 'classic_suit' || o === 'tuxedo' || o === 'gold_lapel_suit' || LONG_COATS.has(o))) {
     setC(b, 32, Y(hem), top.deep);
     setC(b, 32, Y(hem - 1), top.deep);
   }
@@ -3077,7 +3293,7 @@ function paintFrontOrBack(
     for (let r = 37; r <= hem; r += 1) {
       let x0 = 25 - puff;
       let x1 = 38 + puff;
-      if (o === 'navy_coat' && r >= 44) {
+      if (LONG_COATS.has(o) && r >= 44) {
         x0 = r >= 47 ? 23 : 24;
         x1 = r >= 47 ? 40 : 39;
       }
@@ -3100,6 +3316,8 @@ function paintFrontOrBack(
   if (back) paintBackDetails(b, look, f.bob);
   else if (male) paintMaleFrontDetails(b, look, f.bob);
   else paintFemaleFrontDetails(b, look, f.bob);
+  // v14.0 trophy wear folds the arms over the scarf end and the lapels
+  if (posed && armPose === 'arms_crossed' && TROPHY_WEAR.has(look.outfit)) paintPoseArms(b, look, armPose, f.bob, hy);
 
   paintHead(b, look, view, hx, hy, expr, accent, sway);
   if (posed && (armPose === 'arms_up' || armPose === 'hands_on_head')) paintPoseArms(b, look, armPose, f.bob, hy);
@@ -3200,7 +3418,7 @@ function paintSide(
     t.span(Y(27), 26 - puff, 38 + puff);
     for (let r = 28; r <= 36; r += 1) t.span(Y(r), 25 - puff, 38 + puff);
     const hem = maleHem(o);
-    for (let r = 37; r <= hem; r += 1) t.span(Y(r), o === 'navy_coat' && r >= 44 ? 24 : 26 - puff, o === 'navy_coat' && r >= 44 ? 39 : 38 + puff);
+    for (let r = 37; r <= hem; r += 1) t.span(Y(r), LONG_COATS.has(o) && r >= 44 ? 24 : 26 - puff, LONG_COATS.has(o) && r >= 44 ? 39 : 38 + puff);
     // hips under a short jacket
     for (let r = hem + 1; r <= 44; r += 1) t.span(Y(r), 27, 37);
   } else if (cut) {
@@ -3214,9 +3432,11 @@ function paintSide(
     for (let r = 34; r <= 35; r += 1) t.span(Y(r), 28 - puff, 35 + puff);
     t.span(Y(36), 27 - puff, 35 + puff);
     for (let r = 37; r <= cut.topHem; r += 1) {
-      const coat = (o === 'female_trench' || o === 'female_coat_scarf') && r >= 41;
+      const coat = LONG_COATS.has(o) && r >= 41;
       const pep = o === 'female_blazer' && r >= 38;
-      t.span(Y(r), coat ? 25 : pep ? 26 : 26 - puff, coat ? 38 : pep ? 37 : 36 + puff);
+      const flare = o === 'female_champ_trench' && r >= 40 ? (r >= 43 ? 2 : 1) : 0;
+      if (flare > 0) t.span(Y(r), 26 - flare, 37 + flare);
+      else t.span(Y(r), coat ? 25 : pep ? 26 : 26 - puff, coat ? 38 : pep ? 37 : 36 + puff);
     }
   }
   paintMask(b, t, o === 'sweater_vest' ? look.inner : look.top, K_CLOTH, { hiCols: 1, shCols: 2, shBottom: true });
@@ -3263,6 +3483,10 @@ function paintSide(
     }
     paintMask(b, fore, look.skin, K_BODY_SKIN, { hiCols: 1, shCols: 1 });
     paintMask(b, m, sleeve, K_CLOTH, { hiCols: 1, shCols: 1, hiTop: true });
+    if (o === 'vintage_cardigan' || o === 'female_vintage_cardigan') {
+      const px = Math.round(elbow.x) - 1;
+      for (let r = 34; r <= 36; r += 1) for (const x of [px, px + 1]) if (m.has(x, Y(r))) setC(b, x, Y(r), look.accent.sh);
+    }
     if (MANAGER_TEAM_WEAR.has(o) && shortEnd === null) {
       for (let y = Math.round(sh.y) + 1; y < Math.round(hand.y) - 1; y += 1) {
         for (let x = 0; x < N; x += 1) {
@@ -3276,6 +3500,16 @@ function paintSide(
     const hm = new Mask();
     hm.rect(Math.round(hand.x) - 1, Math.round(hand.y) + 1, male ? 3 : 2, 3);
     paintMask(b, hm, look.skin, K_BODY_SKIN, { hiCols: 1, shCols: 1 });
+  }
+}
+
+function paintClubScarfSide(b: Buf, look: Look, y0: number): void {
+  const { inner, accent } = look;
+  for (let r = 26; r <= 29; r += 1) for (let x = 29; x <= 36; x += 1) setC(b, x, y0 + r, r === 28 ? accent.base : r === 26 ? inner.hi : inner.base);
+  for (let r = 30; r <= 38; r += 1) {
+    const band = r % 4 < 2 ? accent : inner;
+    setC(b, 35, y0 + r, band.base);
+    setC(b, 36, y0 + r, band.sh);
   }
 }
 
@@ -3298,18 +3532,19 @@ function paintSideDetails(b: Buf, look: Look, bob: number): void {
       }
       for (const [x, r] of [[30, 34], [29, 35], [31, 35], [30, 36]] as const) setC(b, x, Y(r), top.hi);
     }
-    if (o === 'classic_suit' || o === 'tuxedo' || o === 'sweater_vest') {
+    if (o === 'classic_suit' || o === 'tuxedo' || o === 'sweater_vest' || o === 'gold_lapel_suit') {
+      const tie = o === 'gold_lapel_suit' ? top : look.accent;
       for (const [r, x0] of [[27, 35], [28, 35], [29, 36], [30, 36], [31, 36], [32, 37], [33, 37]] as const) {
         for (let x: number = x0; x <= 38; x += 1) setC(b, x, Y(r), x === 38 ? inner.sh : inner.base);
-        if (o !== 'sweater_vest') setC(b, x0 - 1, Y(r), o === 'tuxedo' ? mixManagerHex(top.base, '#7a8499', 0.42) : top.hi);
+        if (o !== 'sweater_vest') setC(b, x0 - 1, Y(r), o === 'tuxedo' ? mixManagerHex(top.base, '#7a8499', 0.42) : o === 'gold_lapel_suit' ? look.accent.base : top.hi);
       }
       if (o === 'tuxedo') {
         setC(b, 37, Y(27), '#0b0d13');
         setC(b, 38, Y(27), '#0b0d13');
         setC(b, 38, Y(28), '#0b0d13');
       } else {
-        for (let r = 27; r <= 34; r += 1) setC(b, 38, Y(r), r === 27 ? look.accent.deep : look.accent.base);
-        setC(b, 37, Y(28), look.accent.hi);
+        for (let r = 27; r <= 34; r += 1) setC(b, 38, Y(r), r === 27 ? tie.deep : tie.base);
+        setC(b, 37, Y(28), tie.hi);
       }
       if (o !== 'sweater_vest') {
         setC(b, 37, Y(36), top.deep);
@@ -3318,13 +3553,26 @@ function paintSideDetails(b: Buf, look: Look, bob: number): void {
       } else {
         for (let x = 26; x <= 38; x += 2) setC(b, x, Y(40), top.sh);
       }
-    } else if (o === 'navy_coat') {
+    } else if (o === 'vintage_cardigan') {
+      for (const [r, x0] of [[27, 35], [28, 35], [29, 36], [30, 36], [31, 36], [32, 37], [33, 37]] as const) {
+        for (let x: number = x0; x <= 38; x += 1) setC(b, x, Y(r), x === 38 ? inner.sh : inner.base);
+        setC(b, x0 - 1, Y(r), top.hi);
+        setC(b, x0 - 2, Y(r), top.hi);
+      }
+      for (const r of [35, 38]) setC(b, 37, Y(r), look.accent.base);
+      for (let x = 26; x <= 38; x += 2) setC(b, x, Y(41), top.deep);
+    } else if (LONG_COATS.has(o)) {
       for (let r = 26; r <= 28; r += 1) for (let x = 31; x <= 36; x += 1) setC(b, x, Y(r), r === 26 ? inner.hi : inner.base);
       for (let r = 29; r <= 33; r += 1) setC(b, 35 + (r > 31 ? 1 : 0), Y(r), top.hi);
       for (const r of [35, 39, 43]) {
-        setC(b, 33, Y(r), look.accent.base);
-        setC(b, 37, Y(r), look.accent.base);
+        setC(b, 37, Y(r), o === 'heritage_scarf_coat' ? top.deep : look.accent.base);
+        if (o !== 'heritage_scarf_coat') setC(b, 33, Y(r), look.accent.base);
       }
+      if (o === 'champ_trench') {
+        for (let x = 26; x <= 38; x += 1) setC(b, x, Y(37), top.deep);
+        setC(b, 37, Y(37), look.accent.hi);
+      }
+      if (o === 'heritage_scarf_coat') paintClubScarfSide(b, look, Y(0));
     } else if (o === 'team_tracksuit' || o === 'team_polo') {
       for (let x = 30; x <= 37; x += 1) setC(b, x, Y(26), look.trim.base);
       if (o === 'team_tracksuit') for (let r = 27; r <= 41; r += 1) setC(b, 37, Y(r), look.trim.hi);
@@ -3350,13 +3598,26 @@ function paintSideDetails(b: Buf, look: Look, bob: number): void {
     return;
   }
   const cut = femaleCut(o);
-  if (o === 'female_blazer') {
+  if (o === 'female_blazer' || o === 'female_gold_lapel_suit') {
     for (const [r, x0] of [[28, 33], [29, 34], [30, 35], [31, 35], [32, 36]] as const) {
       for (let x = x0; x <= 36; x += 1) setC(b, x, Y(r), inner.base);
-      setC(b, x0 - 1, Y(r), top.hi);
+      setC(b, x0 - 1, Y(r), o === 'female_blazer' ? top.hi : look.accent.base);
     }
     setC(b, 35, Y(35), '#f0c75e');
     setC(b, 33, Y(31), look.accent.base);
+  } else if (o === 'female_champ_trench') {
+    for (let r = 28; r <= 31; r += 1) setC(b, 34 + (r > 29 ? 1 : 0), Y(r), top.hi);
+    for (let x = 33; x <= 37; x += 1) setC(b, x, Y(32), top.deep);
+    for (let x = 27; x <= 36; x += 1) {
+      setC(b, x, Y(35), top.deep);
+      setC(b, x, Y(36), top.sh);
+    }
+    setC(b, 35, Y(35), look.accent.hi);
+    setC(b, 35, Y(36), look.accent.sh);
+    for (const r of [39, 42]) {
+      setC(b, 36, Y(r), look.accent.base);
+      setC(b, 36, Y(r + 1), look.accent.deep);
+    }
   } else if (o === 'female_trench') {
     for (let x = 27; x <= 36; x += 1) setC(b, x, Y(35), top.deep);
     setC(b, 35, Y(35), '#d8b46a');
@@ -3370,6 +3631,9 @@ function paintSideDetails(b: Buf, look: Look, bob: number): void {
     for (let r = 30; r <= 36; r += 1) for (let x = 29; x <= 35; x += 3) setC(b, x, Y(r), top.sh);
     for (let x = 31; x <= 35; x += 1) setC(b, x, Y(28), inner.base);
     setC(b, 35, Y(29), look.accent.base);
+  } else if (o === 'female_heritage_scarf_coat') {
+    for (const r of [38, 43]) setC(b, 35, Y(r), top.deep);
+    paintClubScarfSide(b, look, Y(0));
   } else if (o === 'female_coat_scarf') {
     for (let r = 26; r <= 29; r += 1) for (let x = 29; x <= 36; x += 1) setC(b, x, Y(r), r === 26 ? inner.hi : inner.base);
     for (let r = 30; r <= 38; r += 1) {
@@ -3379,6 +3643,14 @@ function paintSideDetails(b: Buf, look: Look, bob: number): void {
   } else if (o === 'female_puffer') {
     for (const r of [31, 34, 37]) for (let x = 26; x <= 37; x += 1) if (b.kindAt(x, Y(r)) === K_CLOTH) setC(b, x, Y(r), top.sh);
     for (let r = 26; r <= 28; r += 1) for (let x = 30; x <= 36; x += 1) setC(b, x, Y(r), r === 26 ? top.hi : top.base);
+  } else if (o === 'female_vintage_cardigan') {
+    for (const [r, x0] of [[28, 33], [29, 34], [30, 35], [31, 35], [32, 36]] as const) {
+      for (let x = x0; x <= 36; x += 1) setC(b, x, Y(r), inner.base);
+      setC(b, x0 - 1, Y(r), top.hi);
+      setC(b, x0 - 2, Y(r), top.hi);
+    }
+    for (const r of [35, 38]) setC(b, 34, Y(r), look.accent.base);
+    for (let x = 26; x <= 36; x += 2) setC(b, x, Y(40), top.deep);
   } else if (o === 'female_cardigan') {
     for (let r = 28; r <= 39; r += 1) {
       setC(b, 35, Y(r), inner.base);

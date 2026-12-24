@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { isTierRankingEligible, resolveDisplayTier } from '../../engine/clubTierEngine';
+import { resolveEquippedCabinet, resolveShownRelics } from '../../engine/masteryEngine';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   adaptDynastyRankingToDreamOpponent,
@@ -418,6 +419,8 @@ export function DynastyRankingPanel() {
         <DynastyArchiveDetailView
           data={viewData}
           fallbackAvatar={fallbackUserAvatar}
+          cabinetTheme={resolveEquippedCabinet(legacyState.mastery)}
+          relics={resolveShownRelics(legacyState.mastery)}
         />
       </div>
     );

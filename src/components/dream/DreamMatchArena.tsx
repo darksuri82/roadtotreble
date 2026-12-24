@@ -95,6 +95,7 @@ import { RouletteReelsView } from '../draft/RouletteReelsView';
 import { findCareerWithSquad } from './careerSquad';
 import { countDreamDraftPlayers, loadDreamDraft, storeDreamDraft } from './dreamDraftSave';
 import type { DreamDraftProgress } from './dreamDraftSave';
+import { DreamModeTabs } from '../tourney/DreamModeTabs';
 import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../../engine/liveResolveMerge';
 import { createMatchRng } from '../../engine/matchSeed';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
@@ -1908,6 +1909,7 @@ export function DreamMatchArena() {
       {/* ================================================================= */}
       {stage === 'select_opponent' && (
         <div className="space-y-4">
+          <DreamModeTabs active="versus" />
           {savedDraft && !savedDraft.draft.completed && savedDraftOpponent && (
             <div
               id="dream-draft-resume"
