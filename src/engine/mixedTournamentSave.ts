@@ -12,9 +12,12 @@ import type {
   TourneyStage,
 } from '../types/mixedTournament';
 import type { Player } from '../types/player';
+import type { RoleFamiliarityMap } from '../types/tactics';
+import { ROLE_FAMILIARITY_MAX } from '../types/tactics';
 import { normalizeClubProfile, normalizeManagerAvatar } from '../utils/clubPresets';
 import { findTourneyMatch, getUserTie, isMasteryId, resolveTourneyTeam, TOURNEY_STAGES } from './mixedTournamentEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
 import { TACTICS } from './tacticEngine';
 
 /** v14.0 the one slot of the 16-team tournament. No other save of the game is read or written here. */
@@ -60,6 +63,36 @@ function readSetup(raw: unknown): TourneySetup | null {
   };
 }
 
+/** Only what is said about men of this squad; `null` when nothing is. */
+function readRoleFamiliarity(raw: unknown, squad: readonly Player[]): RoleFamiliarityMap | null {
+  if (!isObject(raw)) return null;
+  const ids = squad.map((p) => p.id);
+  const known = Object.entries(raw).filter(
+    ([key, pct]) =>
+      typeof pct === 'number' &&
+      pct >= 0 &&
+      pct <= ROLE_FAMILIARITY_MAX &&
+      ids.some((id) => key.startsWith(`role:${id}:`) || key.startsWith(`focal:${id}:`)),
+  );
+  return known.length > 0 ? (Object.fromEntries(known) as RoleFamiliarityMap) : null;
+}
+
+/** v14.1 what a manager tells his men beside the line-up, as far as it fits this squad; nothing set, no field. */
+export function readSquadOrders(
+  raw: { playerTactics?: unknown; teamStyle?: unknown; roleFamiliarity?: unknown },
+  starters: readonly Player[],
+  bench: readonly Player[],
+): Pick<TourneySquad, 'playerTactics' | 'teamStyle' | 'roleFamiliarity'> {
+  const playerTactics = sanitizeMpPlayerTactics(raw.playerTactics, starters, bench);
+  const teamStyle = sanitizeMpTeamStyle(raw.teamStyle);
+  const roleFamiliarity = readRoleFamiliarity(raw.roleFamiliarity, [...starters, ...bench]);
+  return {
+    ...(playerTactics ? { playerTactics } : {}),
+    ...(teamStyle ? { teamStyle } : {}),
+    ...(roleFamiliarity ? { roleFamiliarity } : {}),
+  };
+}
+
 function readSquad(raw: unknown): TourneySquad | null {
   if (!isObject(raw) || !isObject(raw.manager) || !isObject(raw.userClub)) return null;
   const lineup = readLineup(raw.starters, raw.bench);
@@ -78,6 +111,7 @@ function readSquad(raw: unknown): TourneySquad | null {
     formation: raw.formation,
     defaultTactic: raw.defaultTactic,
     ...lineup,
+    ...readSquadOrders(raw, lineup.starters, lineup.bench),
   };
 }
 
@@ -110,6 +144,9 @@ function readLive(raw: unknown, stage: TourneyStage, opponentClubId: string): To
   if (halftime.homeTeamId !== USER_CLUB_ID || halftime.awayTeamId !== opponentClubId) return null;
   if (!isText(halftime.phase) || !Array.isArray(halftime.firstHalfEvents)) return null;
   if (halftime.fullMatchResult && !Array.isArray(halftime.fullMatchResult.events)) return null;
+  if (halftime.interventionLog && !Array.isArray(halftime.interventionLog)) return null;
+  // a man with a role may be on the bench by now
+  const playerTactics = sanitizeMpPlayerTactics(raw.playerTactics, lineup.starters, lineup.bench, { includeBench: true });
   return {
     stage,
     halftime,
@@ -118,6 +155,7 @@ function readLive(raw: unknown, stage: TourneyStage, opponentClubId: string): To
     ...lineup,
     kickoff: { formation: raw.kickoff.formation, ...kickoff },
     etSubIds: Array.isArray(raw.etSubIds) ? raw.etSubIds.filter(isText) : [],
+    ...(playerTactics ? { playerTactics } : {}),
   };
 }
 

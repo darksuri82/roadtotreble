@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { applyPlayerTacticsEdit, sanitizeMpPlayerTactics } from '../../engine/mpTacticsSync';
+import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
+import { setTeamStyleAxisLevel } from '../../engine/teamStyleEngine';
 import type { FormationId } from '../../types/game';
 import type { Club, MatchResult, TacticId } from '../../types/league';
 import type { TourneyLiveSave, TourneyRun } from '../../types/mixedTournament';
 import type { Player } from '../../types/player';
+import type { TeamStyleAxisId } from '../../types/tactics';
 import type { SlotRef } from '../common/PitchBoard';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import {
@@ -18,6 +22,7 @@ import {
   enterPenalties,
   finishLiveMatch,
   isDecided,
+  opponentPlanNow,
   opponentRosterNow,
   pickBestLineup,
   pitchOpponentEleven,
@@ -42,15 +47,14 @@ interface KnockoutLiveMatchProps {
 /** One step of the match; the same object back means that nothing happened. */
 type Step = (live: TourneyLiveSave, tie: KnockoutTie) => TourneyLiveSave;
 
-const lineOf = ({ formation, starters, bench }: Lineup): Lineup => ({ formation, starters, bench });
-
 const isRunning = (live: TourneyLiveSave) =>
   !['halftime', 'extra_time_break', 'extra_time_ht', 'penalties'].includes(live.halftime.phase);
 
 /**
  * v14.0 the user's tournament match: the line-up in the tactics room (kept in the run) and the match on the
  * pitch (kept at the start of every period, so a reload comes back there). The kick-off line-up is never
- * touched by a match: the run's squad is only written from the tactics room.
+ * touched by a match: the run's squad is only written from the tactics room. The roles are the exception:
+ * as in the season, what is handed out during a match stays for the next one.
  */
 export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMatchProps) {
   const tie = useMemo(() => buildKnockoutTie(run), [run]);
@@ -61,6 +65,18 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
   // the broadcast's timers call back after the render they were set in
   const liveRef = useRef(live);
   const finishedSeedRef = useRef<string | null>(null);
+  // the run as it was last written: a role and the order that goes with it come in one click
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  }, [run]);
+  const save = useCallback(
+    (patch: Partial<TourneyRun>) => {
+      runRef.current = { ...runRef.current, ...patch };
+      onChange(runRef.current);
+    },
+    [onChange],
+  );
 
   const finish = useCallback(
     (seed: string, result: MatchResult) => {
@@ -89,9 +105,9 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
       if (after === now) return;
       liveRef.current = after;
       setLive(after);
-      if (keep === 'keep' || !isRunning(after)) onChange({ ...run, live: after });
+      if (keep === 'keep' || !isRunning(after)) save({ live: after });
     },
-    [tie, run, onChange],
+    [tie, save],
   );
 
   const start = useCallback(() => {
@@ -100,8 +116,8 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
     if (!first) return;
     liveRef.current = first;
     setLive(first);
-    onChange({ ...run, live: first });
-  }, [tie, run, onChange]);
+    save({ live: first });
+  }, [tie, run, save]);
 
   const skip = useCallback(() => {
     if (liveRef.current || !tie) return;
@@ -110,33 +126,75 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
 
   // ── The tactics room ──────────────────────────────────────────────────────
 
+  const { squad } = run;
   const editSquad = useCallback(
     (line: Lineup | null) => {
-      if (line && !liveRef.current) onChange({ ...run, squad: { ...run.squad, ...line } });
+      if (!line || liveRef.current) return;
+      // a man who leaves the eleven hands back what he was told
+      const playerTactics = sanitizeMpPlayerTactics(squad.playerTactics, line.starters, line.bench);
+      save({ squad: { ...squad, ...line, playerTactics } });
     },
-    [run, onChange],
+    [squad, save],
   );
-  const { squad } = run;
 
   const selectTactic = useCallback(
     (tactic: TacticId) => {
-      if (tactic !== run.squad.defaultTactic) onChange({ ...run, squad: { ...run.squad, defaultTactic: tactic } });
+      if (tactic !== squad.defaultTactic) save({ squad: { ...squad, defaultTactic: tactic } });
     },
-    [run, onChange],
+    [squad, save],
   );
   const changeFormation = useCallback(
     (formation: FormationId) => {
-      if (tie) editSquad(changeShape(tie, lineOf(squad), formation));
+      if (tie) editSquad(changeShape(tie, squad, formation));
     },
     [tie, squad, editSquad],
   );
   const swapSquad = useCallback(
-    (from: SlotRef, to: SlotRef) => editSquad(swapPlaces(lineOf(squad), from, to)),
+    (from: SlotRef, to: SlotRef) => editSquad(swapPlaces(squad, from, to)),
     [squad, editSquad],
   );
   const autoOptimize = useCallback(() => {
-    if (tie) editSquad(pickBestLineup(tie, lineOf(squad), squad.defaultTactic));
+    if (tie) editSquad(pickBestLineup(tie, squad, squad.defaultTactic));
   }, [tie, squad, editSquad]);
+
+  /** Roles, core axis, takers and substitution plan, before the match and during it. */
+  const editPlayerTactics = useCallback(
+    (edit: PlayerTacticsEdit) => {
+      const kept = runRef.current;
+      const now = liveRef.current;
+      if (!now) {
+        const { playerTactics, starters, bench } = kept.squad;
+        const next = applyPlayerTacticsEdit(playerTactics, edit, starters, bench);
+        save({ squad: { ...kept.squad, playerTactics: sanitizeMpPlayerTactics(next, starters, bench) } });
+        return;
+      }
+      const onPitch = [now.starters, now.bench, { includeBench: true }] as const;
+      const playerTactics = sanitizeMpPlayerTactics(
+        applyPlayerTacticsEdit(now.playerTactics, edit, ...onPitch),
+        ...onPitch,
+      );
+      const after = { ...now, playerTactics };
+      liveRef.current = after;
+      setLive(after);
+      save({
+        squad: {
+          ...kept.squad,
+          playerTactics: sanitizeMpPlayerTactics(playerTactics, kept.squad.starters, kept.squad.bench),
+        },
+        // the running period itself is only kept at its start (see `step`)
+        live: isRunning(now) && kept.live ? { ...kept.live, playerTactics } : after,
+      });
+    },
+    [save],
+  );
+  const setStyleAxis = useCallback(
+    (axis: TeamStyleAxisId, level: number, tactic?: TacticId) => {
+      const teamStyle = setTeamStyleAxisLevel(tactic ?? squad.defaultTactic, squad.teamStyle ?? undefined, axis, level);
+      save({ squad: { ...squad, teamStyle } });
+    },
+    [squad, save],
+  );
+  const resetStyle = useCallback(() => save({ squad: { ...squad, teamStyle: null } }), [squad, save]);
 
   // ── What the screens read ─────────────────────────────────────────────────
 
@@ -163,6 +221,7 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
   );
 
   const chemistry = side?.chemistry ?? null;
+  const opponentPlan = useMemo(() => (tie && live ? opponentPlanNow(tie, live) : null), [tie, live]);
   const override = useMemo<LiveMatchBroadcastOverride | null>(() => {
     if (!live || !tie || !chemistry) return null;
     return {
@@ -180,6 +239,14 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
       opponentRoster: opponentRosterNow(tie, live),
       awayStartersOverride: pitchOpponentEleven(tie, live),
       opponentManagerOverride: { name: tie.manager.name, ovr: tie.manager.ovr, traitId: tie.manager.traitId },
+      soloControls: true,
+      myPlayerTactics: live.playerTactics ?? null,
+      myRoleFamiliarity: squad.roleFamiliarity,
+      onEditPlayerTactics: editPlayerTactics,
+      homePlayerTacticsOverride: live.playerTactics ?? null,
+      homeTeamStyleOverride: squad.teamStyle ?? null,
+      awayPlayerTacticsOverride: opponentPlan?.playerTactics ?? null,
+      awayTeamStyleOverride: opponentPlan?.teamStyle ?? null,
       chemistry,
       applyLiveHalfOutcome: (outcome) => {
         const now = liveRef.current;
@@ -189,11 +256,11 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
         liveRef.current = after;
         setLive(after);
         const saved = savePlayedPeriod(tie, after, outcome);
-        if (saved) onChange({ ...run, live: saved });
+        if (saved) save({ live: saved });
       },
-      changeFormation: (next) => step((l, t) => ({ ...l, ...changeShape(t, lineOf(l), next) }), 'at-breaks'),
+      changeFormation: (next) => step((l, t) => ({ ...l, ...changeShape(t, l, next) }), 'at-breaks'),
       optimizeHalftimeStarters: (next) =>
-        step((l, t) => ({ ...l, ...rearrangeStarters(t, lineOf(l), next ?? l.tactic) }), 'at-breaks'),
+        step((l, t) => ({ ...l, ...rearrangeStarters(t, l, next ?? l.tactic) }), 'at-breaks'),
       swapSquadPositions: (from, to) => step((l) => swapPlacesLive(l, from, to), 'at-breaks'),
       enterHalftimeLocker: () => step((l, t) => enterHalftime(t, l)),
       startSecondHalfBroadcast: ({ secondHalfTactic }) => step((l, t) => startSecondHalf(t, l, secondHalfTactic)),
@@ -209,7 +276,7 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
         if (now) finish(tie.seed, finishLiveMatch(tie, now, chosen));
       },
     };
-  }, [live, tie, chemistry, squad, run, onChange, step, finish]);
+  }, [live, tie, chemistry, squad, opponentPlan, editPlayerTactics, save, step, finish]);
 
   return {
     tie,
@@ -229,5 +296,8 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
     changeFormation,
     swapSquad,
     autoOptimize,
+    editPlayerTactics,
+    setStyleAxis,
+    resetStyle,
   };
 }

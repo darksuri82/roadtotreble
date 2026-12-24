@@ -534,7 +534,9 @@ describe('v12.43.0 match preview: opposing player roles', () => {
 
     expect(matchDayRoomSrc).toContain('match-preview-opp-roles-tab-btn');
     expect(matchDayRoomSrc).toContain('상대 선수별 역할');
-    expect(matchDayRoomSrc).toMatch(/blindOpponentStatus\s*\|\|\s*isolateFromGameContext/);
+    // v14.1 an isolated room shows them only when it is handed the plan (the tournament)
+    expect(matchDayRoomSrc).toContain('const hidesPlans = isolateFromGameContext && !opponentRolePlan;');
+    expect(matchDayRoomSrc).toMatch(/blindOpponentStatus\s*\|\|\s*hidesPlans/);
     expect(matchDayRoomSrc).toContain('buildOpponentRoleScoutReport');
     expect(matchDayRoomSrc).toContain('setRolePickerPlayerId');
   });

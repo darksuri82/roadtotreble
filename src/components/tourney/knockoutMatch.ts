@@ -1,7 +1,9 @@
 import { getClubManager } from '../../data/aiManagers';
 import { TOURNEY_THEME_BY_ID } from '../../data/tournamentThemes';
+import { buildAiPlayerTacticsConfig } from '../../engine/aiPlayerTacticsEngine';
+import type { AiPlayerTacticsPlan } from '../../engine/aiPlayerTacticsEngine';
 import { getPlayerAttributes, getPrimarySubPosition } from '../../engine/attributeEngine';
-import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
+import { applySlotSynergiesToStarters, calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
   optimizeCurrentStartersForFormation,
@@ -13,6 +15,7 @@ import {
   livePeriodMetricsOf,
 } from '../../engine/liveResolveMerge';
 import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
+import { adaptLiveRoleFamiliarity, resolveManagerCommandProfile } from '../../engine/managerCommandEngine';
 import {
   resimulateRemainingExtraTime,
   resimulateRemainingFirstHalf,
@@ -44,6 +47,7 @@ import {
   captureLineupStaminaSnapshot,
   MAX_MATCH_SUBS,
 } from '../../engine/staminaEngine';
+import { buildAiTeamStyleTweaks, resolveTeamStyleStaminaMultFor } from '../../engine/teamStyleEngine';
 import type {
   AiManagerProfile,
   ChemistryResult,
@@ -65,6 +69,12 @@ import type {
 import type { TourneyLiveSave, TourneyRun, TourneyStage, TourneyTeam } from '../../types/mixedTournament';
 import type { Player } from '../../types/player';
 import { formatPlayerRecordName } from '../../types/player';
+import type {
+  PlayerRoleId,
+  PlayerTacticsConfig,
+  RoleFamiliarityMap,
+  TeamStyleTweaks,
+} from '../../types/tactics';
 import type { SlotRef } from '../common/PitchBoard';
 
 /**
@@ -84,6 +94,9 @@ export interface Lineup {
   bench: Player[];
 }
 
+/** A line-up with what its men were told: the squad before the match, the saved match while it runs. */
+type OrderedLineup = Lineup & { playerTactics?: PlayerTacticsConfig | null };
+
 export interface KnockoutTie {
   stage: TourneyStage;
   /** '세기의 혼합전 8강'; only the real final says 결승 */
@@ -99,6 +112,9 @@ export interface KnockoutTie {
   bigMatch: boolean;
   userClub: UserClubProfile;
   myManager: ManagerRouletteState;
+  /** v14.1 set in the tactics room, and no longer changed once the match is on */
+  teamStyle: TeamStyleTweaks | null;
+  roleFamiliarity: RoleFamiliarityMap | null;
 }
 
 const preparedOpponents = new WeakMap<TourneyTeam, { shared: string; team: TourneyTeam }>();
@@ -147,6 +163,8 @@ export function buildKnockoutTie(run: TourneyRun): KnockoutTie | null {
     bigMatch: tie.stage === 'sf' || tie.stage === 'final',
     userClub: run.squad.userClub,
     myManager: run.squad.manager,
+    teamStyle: run.squad.teamStyle ?? null,
+    roleFamiliarity: run.squad.roleFamiliarity ?? null,
   };
 }
 
@@ -168,7 +186,7 @@ function userChemistry(tie: KnockoutTie, line: Lineup, tactic: TacticId): Chemis
 
 export function buildUserSide(
   tie: KnockoutTie,
-  line: Lineup,
+  line: OrderedLineup,
   tactic: TacticId,
   extras: ContextExtras = {},
 ): UserSide {
@@ -219,6 +237,9 @@ export function buildUserSide(
       halftimeSubIds: [],
       liveSubs: [],
       allowAutoSubs: false,
+      playerTactics: line.playerTactics ?? null,
+      teamStyle: tie.teamStyle,
+      roleFamiliarity: tie.roleFamiliarity,
       ...extras,
     },
   };
@@ -322,7 +343,7 @@ function withBreakSubs(tie: KnockoutTie, live: TourneyLiveSave, result: MatchRes
 const withCredits = (result: MatchResult): MatchResult => reconcileMatchCreditRatings(result, () => undefined);
 
 /** What every stage after the break is told about the match so far. */
-const playedSoFar = (live: TourneyLiveSave): ContextExtras => ({
+const playedSoFar = (tie: KnockoutTie, live: TourneyLiveSave): ContextExtras => ({
   halftimeAdjusted: true,
   halftimeSubsMade: live.halftime.halftimeSubsMade,
   halftimeSubIds: subsAt(live.halftime, (m) => m === 45),
@@ -333,6 +354,12 @@ const playedSoFar = (live: TourneyLiveSave): ContextExtras => ({
   touchlineTimeline: live.halftime.touchlineTimeline,
   staminaSnapshotByPlayerId: live.halftime.staminaSnapshotByPlayerId,
   staminaSnapshotMinute: live.halftime.staminaSnapshotMinute,
+  // a role handed out during the match beds in at the manager's own pace, as in the season
+  roleFamiliarity: adaptLiveRoleFamiliarity(
+    tie.roleFamiliarity ?? undefined,
+    live.halftime.interventionLog,
+    resolveManagerCommandProfile({ traitId: tie.myManager.traitId }),
+  ),
 });
 
 const withHalftime = (live: TourneyLiveSave, patch: Partial<LiveHalftimeState>): TourneyLiveSave => ({
@@ -370,7 +397,7 @@ export function playUserTieInstantly(run: TourneyRun): MatchResult {
 export function startLiveMatch(run: TourneyRun): TourneyLiveSave | null {
   const tie = buildKnockoutTie(run);
   if (!tie) return null;
-  const { formation, starters, bench, defaultTactic: tactic } = run.squad;
+  const { formation, starters, bench, defaultTactic: tactic, playerTactics } = run.squad;
   const side = buildUserSide(tie, run.squad, tactic, { allowAutoSubs: true });
   const halftime = simulateFirstHalf({
     fixture: fixtureOf(tie),
@@ -386,6 +413,7 @@ export function startLiveMatch(run: TourneyRun): TourneyLiveSave | null {
     bench,
     kickoff: { formation, starters, bench },
     etSubIds: [],
+    ...(playerTactics ? { playerTactics } : {}),
     halftime: {
       ...halftime,
       resultSeed: tie.seed,
@@ -434,6 +462,45 @@ export function pitchOpponentEleven(tie: KnockoutTie, live: TourneyLiveSave): Pl
   return eleven.map((p) => pitchCopy(p, minus));
 }
 
+/**
+ * v14.1 the roles of the opponent as the engine reads them. It looks at a historical side with its cohesion
+ * already on the men, and that can hand another man the ball.
+ */
+export function opponentRolePlan(
+  tie: KnockoutTie,
+  starters: readonly Player[] = tie.opponent.starters,
+  formation: FormationId = tie.opponent.club.formation,
+  tactic: TacticId = tie.opponent.club.defaultTactic,
+): AiPlayerTacticsPlan {
+  const { traitId, ovr } = tie.manager;
+  const eleven = [...starters];
+  return buildAiPlayerTacticsConfig({
+    starters:
+      tie.opponent.kind === 'current'
+        ? eleven
+        : applySlotSynergiesToStarters(eleven, calculateChemistry(formation, eleven, tactic, traitId, ovr).slotSynergies),
+    formation,
+    tactic,
+    managerOvr: ovr,
+    managerTraitId: traitId,
+  });
+}
+
+/** v14.1 what he told the men who are on now, for the pitch (its copies of them are weaker men). */
+export function opponentPlanNow(
+  tie: KnockoutTie,
+  live: TourneyLiveSave,
+): { playerTactics: PlayerTacticsConfig; teamStyle: TeamStyleTweaks } {
+  const { halftime } = live;
+  const starters = elevenAfterBreak(tie, opponentChange(live));
+  const formation = halftime.fullMatchResult?.awayFormation ?? halftime.awayFormation;
+  const tactic = halftime.fullMatchResult?.awayTactic ?? halftime.awayTactic;
+  return {
+    playerTactics: opponentRolePlan(tie, starters, formation, tactic).config,
+    teamStyle: buildAiTeamStyleTweaks({ clubId: tie.opponent.club.id, tactic, manager: tie.manager, roster: starters }),
+  };
+}
+
 /** The legs left at a break, kept from the first time they are read there. */
 function freezeStamina(
   tie: KnockoutTie,
@@ -458,6 +525,7 @@ function freezeStamina(
       tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
       manMarkMarkerId: halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
       touchlineTimeline: halftime.touchlineTimeline,
+      teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(tactic, tie.teamStyle),
     }),
     staminaSnapshotMinute: minute,
   };
@@ -485,7 +553,7 @@ export function startSecondHalf(tie: KnockoutTie, live: TourneyLiveSave, tactic:
     ),
   });
   const side = buildUserSide(tie, live, tactic, {
-    ...playedSoFar(ready),
+    ...playedSoFar(tie, ready),
     halftimeAdjusted: tactic !== halftime.userTacticAtKickoff || halftime.halftimeSubsMade > 0,
   });
   const result = simulateSecondHalf({
@@ -550,7 +618,7 @@ export function applyLiveSub(tie: KnockoutTie, live: TourneyLiveSave, request: L
     { ...live, starters: eleven, bench },
     { liveSubs, halftimeSubsMade: halftime.halftimeSubsMade + records.length },
   );
-  const side = buildUserSide(tie, changed, halftime.fullMatchResult.homeTactic, playedSoFar(changed));
+  const side = buildUserSide(tie, changed, halftime.fullMatchResult.homeTactic, playedSoFar(tie, changed));
   const result = resimulateRemainingSecondHalf({
     halftime,
     currentResult: halftime.fullMatchResult,
@@ -568,10 +636,17 @@ export function applyLiveSub(tie: KnockoutTie, live: TourneyLiveSave, request: L
 export function applyTouchlineOrder(
   tie: KnockoutTie,
   live: TourneyLiveSave,
-  order: { minute: number; directives: LiveTouchlineDirectives; liveMoraleAverage?: number },
+  order: {
+    minute: number;
+    directives: LiveTouchlineDirectives;
+    liveMoraleAverage?: number;
+    /** v14.1 the role that was handed out with it, and its line for the log */
+    roleChange?: { playerId: string; roleId: PlayerRoleId | null };
+    roleChangeNote?: string;
+  },
 ): TourneyLiveSave {
   const { halftime } = live;
-  const { minute, directives } = order;
+  const { minute, directives, roleChange, roleChangeNote } = order;
   const { phase, fullMatchResult: full } = halftime;
   const breakMinute = BREAK_MINUTE[phase];
   const tactic = playedTactic(halftime);
@@ -584,10 +659,18 @@ export function applyTouchlineOrder(
       tactic,
       halftime.userTacticAtKickoff,
     ),
+    ...(roleChange && roleChangeNote
+      ? {
+          interventionLog: [
+            ...(halftime.interventionLog ?? []),
+            { minute: breakMinute ?? minute, kind: 'role' as const, label: roleChangeNote, ...roleChange },
+          ],
+        }
+      : {}),
   });
   if (breakMinute !== undefined) return ordered;
   const side = buildUserSide(tie, live, tactic, {
-    ...playedSoFar(ordered),
+    ...playedSoFar(tie, ordered),
     halftimeAdjusted: phase !== 'first_half',
     liveMoraleAverage: order.liveMoraleAverage,
     liveFromMinute: minute,
@@ -606,6 +689,7 @@ export function applyTouchlineOrder(
         ...next,
         touchlineDirectives: directives,
         touchlineTimeline: ordered.halftime.touchlineTimeline,
+        interventionLog: ordered.halftime.interventionLog,
       },
     };
   }
@@ -665,7 +749,7 @@ function readyForExtraTime(tie: KnockoutTie, live: TourneyLiveSave, minute: 90 |
     tactic,
     etSubIds,
   };
-  return { ready, side: buildUserSide(tie, live, tactic, playedSoFar(ready)) };
+  return { ready, side: buildUserSide(tie, live, tactic, playedSoFar(tie, ready)) };
 }
 
 export function startExtraTime(tie: KnockoutTie, live: TourneyLiveSave, tactic: TacticId): TourneyLiveSave {
@@ -727,6 +811,7 @@ export function applyPitchPeriod(tie: KnockoutTie, live: TourneyLiveSave, outcom
     settleExtraTimeAfterPlay({
       result,
       ...sidesOf(tie, buildUserSide(tie, live, playedTactic(live.halftime))),
+      homePenaltyTakerId: live.playerTactics?.setPieceTakers.penaltyPlayerId ?? null,
       rng: stream(tie, 'pens-live'),
     });
   const halftime = applyLiveHalfToHalftime(live.halftime, outcome, settle);
@@ -804,7 +889,7 @@ function playToTheEnd(tie: KnockoutTie, live: TourneyLiveSave, chosenTactic?: Ta
   const { halftime } = live;
   const tactic = chosenTactic ?? live.tactic;
   // the bench then holds the men I took off, and the engine would send them back on
-  const extras = { ...playedSoFar(live), allowAutoSubs: !halftime.liveSubs?.length };
+  const extras = { ...playedSoFar(tie, live), allowAutoSubs: !halftime.liveSubs?.length };
   const side = buildUserSide(tie, live, tactic, extras);
   const extraTimeSubIds = subsAt(halftime, (m) => m >= 90);
   const { etFirstHalfResult: at105 } = halftime;
@@ -890,16 +975,19 @@ const asEleven = (starters: readonly (Player | null)[]): Player[] | null => {
   return filled.length === 11 ? filled : null;
 };
 
-export function changeShape(tie: KnockoutTie, line: Lineup, formation: FormationId): Lineup | null {
+// the men with a role stay where they can play it
+const rolesOf = (line: OrderedLineup) => ({ individualRoles: line.playerTactics?.individualRoles ?? null });
+
+export function changeShape(tie: KnockoutTie, line: OrderedLineup, formation: FormationId): Lineup | null {
   if (formation === line.formation) return null;
   const starters = asEleven(
-    remapStartersForFormation(line.starters, line.formation, formation, tie.myManager.traitId),
+    remapStartersForFormation(line.starters, line.formation, formation, tie.myManager.traitId, rolesOf(line)),
   );
   return starters && { formation, starters, bench: line.bench };
 }
 
 /** The best eleven of the whole squad (before kick-off only). */
-export function pickBestLineup(tie: KnockoutTie, line: Lineup, tactic: TacticId): Lineup | null {
+export function pickBestLineup(tie: KnockoutTie, line: OrderedLineup, tactic: TacticId): Lineup | null {
   const best = optimizeBestLineup(
     line.starters,
     line.bench,
@@ -907,6 +995,7 @@ export function pickBestLineup(tie: KnockoutTie, line: Lineup, tactic: TacticId)
     tactic,
     tie.myManager.traitId,
     tie.userClub.name,
+    rolesOf(line),
   );
   const starters = asEleven(best.starters);
   return (
@@ -919,7 +1008,7 @@ export function pickBestLineup(tie: KnockoutTie, line: Lineup, tactic: TacticId)
 }
 
 /** The same eleven men in the places that suit them best. */
-export function rearrangeStarters(tie: KnockoutTie, line: Lineup, tactic: TacticId): Lineup | null {
+export function rearrangeStarters(tie: KnockoutTie, line: OrderedLineup, tactic: TacticId): Lineup | null {
   const starters = asEleven(
     optimizeCurrentStartersForFormation(
       line.starters,
@@ -927,6 +1016,7 @@ export function rearrangeStarters(tie: KnockoutTie, line: Lineup, tactic: Tactic
       tactic,
       tie.myManager.traitId,
       tie.userClub.name,
+      rolesOf(line),
     ),
   );
   return starters && { formation: line.formation, starters, bench: line.bench };

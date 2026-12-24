@@ -26,6 +26,7 @@ import {
   evaluateFocalPointStreakRead,
   resolveAiAceMark,
   TURNING_POINT_MIN_DELTA,
+  type AiPlayerTacticsPlan,
 } from '../../engine/aiPlayerTacticsEngine';
 import { findOpponentAceStarter } from '../../engine/bigMatchSpotlightEngine';
 import {
@@ -150,6 +151,11 @@ interface MatchDayTacticsRoomProps {
   conditionByPlayerId?: import('../../types/condition').PlayerConditionMap;
   /** When true (e.g. multiplayer), isolate inner PitchBoard from single-player GameContext */
   isolateFromGameContext?: boolean;
+  /**
+   * v14.1 an isolated room against a side the game runs (the tournament) gets that side's role plan; its
+   * style and my own familiarity are then read as in solo
+   */
+  opponentRolePlan?: AiPlayerTacticsPlan;
   /** Optional v12.13.0 Player-Centric Tactics config & setters (solo league/cup/UCL) */
   playerTactics?: PlayerTacticsConfig | null;
   /** Optional v12.14.0 tactical role familiarity map (0..100%) */
@@ -256,6 +262,7 @@ function MatchDayTacticsRoomView({
   missionHighlightPlayerIds,
   conditionByPlayerId,
   isolateFromGameContext = false,
+  opponentRolePlan,
   playerTactics = null,
   roleFamiliarity = null,
   focusedPlayerIds,
@@ -270,6 +277,7 @@ function MatchDayTacticsRoomView({
   children,
   tacticHeaderAction,
 }: MatchDayTacticsRoomProps) {
+  const hidesPlans = isolateFromGameContext && !opponentRolePlan;
   const [teamStyleOpen, setTeamStyleOpen] = useState(false);
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768
@@ -324,7 +332,7 @@ function MatchDayTacticsRoomView({
   // v12.60.0 the opposing club's style accent (the same cached offsets the match engine reads)
   const opponentTeamStyle = !teamStyleControl
     ? null
-    : isolateFromGameContext
+    : hidesPlans
       ? (opponentTeamStyleProp ?? null)
       : buildAiTeamStyleTweaks({
           clubId: opponent.id,
@@ -333,7 +341,7 @@ function MatchDayTacticsRoomView({
           roster: opponentRoster.slice(0, 11),
         });
   const showOpponentStyleFingerprint =
-    !blindOpponentStatus && (!isolateFromGameContext || opponentTeamStyleProp !== undefined);
+    !blindOpponentStatus && (!hidesPlans || opponentTeamStyleProp !== undefined);
   // v12.91 the ace named on the banner is one of the eleven shown below it
   const oppAce = useMemo(() => findOpponentAceStarter(opponentRoster), [opponentRoster]);
 
@@ -458,11 +466,12 @@ function MatchDayTacticsRoomView({
     return starters.map((p) => (p ? (lifted[idx++] ?? p) : null));
   }, [starters, filledStarters, chemistry.slotSynergies, staffCoachId]);
 
-  const effectiveRoleFamiliarity = isolateFromGameContext ? null : roleFamiliarity;
+  const effectiveRoleFamiliarity = hidesPlans ? null : roleFamiliarity;
 
   // v12.41.0: the opposing manager's own role plan (the same deterministic plan the match fields)
   const oppRolePlan = useMemo(() => {
-    if (blindOpponentStatus || isolateFromGameContext) return null;
+    if (blindOpponentStatus || hidesPlans) return null;
+    if (opponentRolePlan) return opponentRolePlan;
     const xi = opponentRoster.slice(0, 11);
     if (xi.length < 11) return null;
     return buildAiPlayerTacticsConfig({
@@ -474,7 +483,8 @@ function MatchDayTacticsRoomView({
     });
   }, [
     blindOpponentStatus,
-    isolateFromGameContext,
+    hidesPlans,
+    opponentRolePlan,
     opponentRoster,
     opponent.formation,
     opponent.defaultTactic,
@@ -483,7 +493,7 @@ function MatchDayTacticsRoomView({
 
   // v12.43.0: per-player scout of the opposing plan (hidden in blind / isolated views)
   const oppRoleScout = useMemo(() => {
-    if (!oppRolePlan || blindOpponentStatus || isolateFromGameContext) return null;
+    if (!oppRolePlan || blindOpponentStatus || hidesPlans) return null;
     return buildOpponentRoleScoutReport({
       plan: oppRolePlan,
       oppStarters: opponentRoster.slice(0, 11),
@@ -498,7 +508,7 @@ function MatchDayTacticsRoomView({
   }, [
     oppRolePlan,
     blindOpponentStatus,
-    isolateFromGameContext,
+    hidesPlans,
     opponentRoster,
     opponent.formation,
     opponent.defaultTactic,
@@ -1859,6 +1869,7 @@ function MatchDayTacticsRoomView({
               activeTactic={activeTactic}
               managerTraitId={managerTraitId}
               roleFamiliarity={effectiveRoleFamiliarity}
+              hidesGrowth={Boolean(opponentRolePlan)}
               locked={locked}
               nextOpponent={
                 blindOpponentStatus

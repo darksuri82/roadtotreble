@@ -20,7 +20,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.1.0 ~ v14.0.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.2.0 ~ v14.1.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -55,21 +55,31 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1401' | 'v1400' | 'v1330' | 'v1320' | 'v1310';
+type WhatsNewTabId = 'v1410' | 'v1401' | 'v1400' | 'v1330' | 'v1320';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
   { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
   { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
   { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
   { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
-  { id: 'v1310', label: '라이벌·옛 제자·왕조 기행록', badge: '13.1.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+/** v14.1.0 what the tournament's tactics room and its matches took over from the season */
+const CUP_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
+  ['중심축', '1명', 'border-amber-400/45 bg-amber-500/[0.07] text-amber-200'],
+  ['개별 역할', '3명', 'border-sky-400/40 bg-sky-500/[0.07] text-sky-200'],
+  ['키커', '3종', 'border-emerald-400/40 bg-emerald-500/[0.07] text-emerald-200'],
+  ['팀 스타일', '8가지', 'border-line bg-raised text-white'],
+  ['교체 정책', '빈도·보호', 'border-line bg-raised text-white'],
+  ['격려', '팀 3·선수 3', 'border-line bg-raised text-white'],
+];
 
 /** v14.0.1 pictures drawn per second right after the kick-off, before and after, in the test browser */
 const SMOOTHNESS: ReadonlyArray<readonly [string, string, string]> = [
@@ -199,7 +209,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1401');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1410');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -315,10 +325,54 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1410' && (
+            <UpdateSheet
+              version="v14.1.0"
+              isLatest
+              headline="토너먼트에서도 역할과 중심축을 맡깁니다"
+              dek="16강 토너먼트의 전술실과 2D 경기에서 시즌의 전술 메뉴를 모두 씁니다."
+              sections={[
+                {
+                  title: '시즌과 같은 메뉴',
+                  body: (
+                    <>
+                      <ul className="grid grid-cols-3 gap-1.5 text-center">
+                        {CUP_ORDERS.map(([label, count, tone]) => (
+                          <li key={label} className={`rounded-md border px-1 py-2 ${tone}`}>
+                            <div className="text-[12px] font-extrabold whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[10px] tabular-nums text-slate-400 whitespace-nowrap">{count}</div>
+                          </li>
+                        ))}
+                      </ul>
+                      <p>
+                        • 전술실의 <strong className="text-emerald-300">[역할·키커·교체 설정]</strong>에서 정합니다. 건너뛴 경기에도 들어갑니다.
+                      </p>
+                      <p>• [상대 선수별 역할]에서 상대의 역할을 보고 맞설 선수를 고릅니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 도중',
+                  body: (
+                    <p>• 2D 경기의 [역할] 탭과 하프타임 라커룸에서 바꿉니다. 연장과 승부차기까지 이어집니다.</p>
+                  ),
+                },
+                {
+                  title: '설정의 시작과 끝',
+                  body: (
+                    <>
+                      <p>• 지금 커리어의 팀은 시즌의 설정과 호흡을 가져옵니다. 다른 팀은 빈 상태로 시작합니다.</p>
+                      <p>• 대회가 끝날 때까지 남고, 시즌의 설정은 바뀌지 않습니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1401' && (
             <UpdateSheet
               version="v14.0.1"
-              isLatest
               headline="2D 경기의 끊김을 고쳤습니다"
               dek="경기 초반과 소리가 나는 순간에 화면이 잠깐씩 멈칫하던 문제를 고쳤습니다."
               sections={[
@@ -512,90 +566,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v1310' && (
-            <UpdateSheet
-              version="v13.1.0"
-              headline="라이벌이 생기고, 옛 제자가 돌아옵니다"
-              dek="맞붙은 기록으로 라이벌이 정해집니다. 뉴스와 커뮤니티를 새로 썼고, 커리어의 끝에는 왕조 기행록이 열립니다."
-              sections={[
-                {
-                  title: '라이벌과 옛 제자',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {[
-                          ['신경전', '한 번 크게 부딪친 상대', 'text-slate-200'],
-                          ['라이벌', '만날 때마다 일이 생기는 상대', 'text-amber-300'],
-                          ['숙적', '몇 번이고 맞붙은 앙숙', 'text-rose-300'],
-                        ].map(([label, note, tone]) => (
-                          <div key={label} className="rounded-md bg-raised px-1.5 py-2">
-                            <div className={`text-[12px] font-extrabold ${tone}`}>{label}</div>
-                            <div className="mt-0.5 text-[10px] leading-snug text-slate-400">{note}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 정해진 라이벌은 없습니다. 극장골, 역전, 컵 탈락, 순위 싸움이 쌓이면 <strong className="text-emerald-300">커리어마다 다른 라이벌</strong>이 생깁니다.
-                      </p>
-                      <p>
-                        • 떠나보낸 선수가 상대 팀에서 골을 넣으면 기사와 댓글이 그 이야기를 합니다. 전술 화면에서 상대 전적을 미리 봅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '새로 쓴 뉴스와 커뮤니티',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {[
-                          ['기사', '967'],
-                          ['커뮤니티 글', '524'],
-                          ['댓글', '2,448'],
-                        ].map(([label, count]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-1.5">
-                            <div className="font-mono text-[12px] font-extrabold text-white tabular-nums">{count}</div>
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 시간, 득점자, 순위, 승점 차는 그 경기의 기록 그대로입니다.</p>
-                      <p>• 세 시즌 동안 같은 댓글이 다시 나오는 비율이 52% → 4%로 줄었습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '핸드폰에 온 새 사람들',
-                  body: (
-                    <>
-                      <p>• <strong className="text-emerald-300">상대 감독, 옛 제자, 기자</strong>가 연락합니다. 답한 말은 바로 기사가 됩니다.</p>
-                      <p>• 상대 감독에게 큰소리를 쳤다면 이겨야 합니다. 이기면 팀 사기가 오르고 지면 떨어집니다.</p>
-                      <p>• 한 시즌에 여섯 번까지이고, 답하지 않아도 불이익은 없습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '왕조 기행록',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 3이 끝나면 숙적, 최고의 경기, 알짜 영입 같은 <strong className="text-emerald-300">커리어의 장면 6~10장</strong>을 도트 삽화와 기록으로 봅니다.
-                      </p>
-                      <p>• 왕조 명예의 전당의 [기행록]에 있습니다. 예전에 끝낸 왕조에서도 기록이 남은 장면은 볼 수 있습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '바로잡은 문제',
-                  body: (
-                    <p>• 자유계약이나 바이아웃 영입 때 내보낸 선수가 게임에서 없어지던 문제를 고쳤습니다. 다른 구단이나 FA 시장에서 다시 만납니다.</p>
-                  ),
-                },
-              ]}
-            />
-          )}
-
           </div>
         </div>
 
