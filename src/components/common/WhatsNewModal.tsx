@@ -5,8 +5,6 @@ import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
-import { NewsPhotoStill } from './newsPhotos/NewsPhotoStill';
-import type { NewsPhotoId } from './newsPhotos/photoDesk';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelRelicSvg } from './PixelRelicSvg';
 import { TunnelStill } from './tunnelPictures/TunnelScene';
@@ -20,7 +18,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.2.0 ~ v14.1.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.3.0 ~ v14.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -55,30 +53,36 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1410' | 'v1401' | 'v1400' | 'v1330' | 'v1320';
+type WhatsNewTabId = 'v1420' | 'v1410' | 'v1401' | 'v1400' | 'v1330';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
   { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
   { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
   { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
   { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
-  { id: 'v1320', label: '새로 그린 뉴스 그림 100장', badge: '13.2.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
 
-/** v14.1.0 what the tournament's tactics room and its matches took over from the season */
-const CUP_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
+/** What the tournament (v14.1.0) and the Dream Match (v14.2.0) took over from the season */
+const MATCH_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
   ['중심축', '1명', 'border-amber-400/45 bg-amber-500/[0.07] text-amber-200'],
   ['개별 역할', '3명', 'border-sky-400/40 bg-sky-500/[0.07] text-sky-200'],
   ['키커', '3종', 'border-emerald-400/40 bg-emerald-500/[0.07] text-emerald-200'],
   ['팀 스타일', '8가지', 'border-line bg-raised text-white'],
   ['교체 정책', '빈도·보호', 'border-line bg-raised text-white'],
   ['격려', '팀 3·선수 3', 'border-line bg-raised text-white'],
+];
+
+/** v14.2.0 a watched extra time in the ratings, before and after */
+const EXTRA_TIME_RATINGS: ReadonlyArray<readonly [string, string, string]> = [
+  ['골이 없던 연장', '평점이 바뀜', '그대로'],
+  ['연장 전반의 골', '두 번 계산', '한 번'],
 ];
 
 /** v14.0.1 pictures drawn per second right after the kick-off, before and after, in the test browser */
@@ -113,15 +117,6 @@ const SAMPLE_CARDS: ReadonlyArray<readonly [ChronicleCardId, string, string]> = 
 const SAMPLE_TUNNELS: ReadonlyArray<readonly [string, string]> = [
   ['rain_curtain', '비 오는 날'],
   ['goose_leads', '눈 온 날'],
-];
-
-const SAMPLE_PHOTOS: ReadonlyArray<readonly [NewsPhotoId, string]> = [
-  ['bus_night', '원정 버스'],
-  ['front_page', '신문 1면'],
-  ['old_town', '원정 도시'],
-  ['snow_training', '눈 온 날 훈련'],
-  ['locker_quiet', '진 날의 라커룸'],
-  ['bus_parade', '우승 퍼레이드'],
 ];
 
 interface UpdateSheetProps {
@@ -209,7 +204,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1410');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1420');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -325,10 +320,63 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1420' && (
+            <UpdateSheet
+              version="v14.2.0"
+              isLatest
+              headline="드림 매치에서도 역할과 중심축을 맡깁니다"
+              dek="드림 매치에서 시즌의 전술 메뉴를 모두 쓰고, 연장전 뒤에 틀리던 평점을 고쳤습니다."
+              sections={[
+                {
+                  title: '드림 매치의 새 메뉴',
+                  body: (
+                    <>
+                      <ul className="grid grid-cols-3 gap-1.5 text-center">
+                        {MATCH_ORDERS.map(([label, count, tone]) => (
+                          <li key={label} className={`rounded-md border px-1 py-2 ${tone}`}>
+                            <div className="text-[12px] font-extrabold whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[10px] tabular-nums text-slate-400 whitespace-nowrap">{count}</div>
+                          </li>
+                        ))}
+                      </ul>
+                      <p>
+                        • 전술실의 <strong className="text-emerald-300">[역할·키커·교체 설정]</strong>에서 정하고, 2D 경기의 [역할] 탭과 라커룸에서 바꿉니다.
+                      </p>
+                      <p>• 이번 시즌 팀은 시즌의 설정과 호흡을 가져옵니다. 다른 팀은 빈 상태로 시작합니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '연장전 평점',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 gap-1.5 text-center">
+                        {EXTRA_TIME_RATINGS.map(([label, before, after]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
+                              <span className="text-slate-500">{before}</span>
+                              <span className="px-0.5 text-slate-600">→</span>
+                              <span className="font-extrabold text-emerald-300">{after}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 시즌, 드림 매치, 토너먼트의 새 경기부터입니다. 끝난 경기의 평점은 그대로 둡니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '드림 매치 교체',
+                  body: <p>• 하프타임에 네 번째 선수부터 바꿀 수 없던 문제를 고쳤습니다. 한 경기에 5명, 연장에 가면 한 명 더입니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1410' && (
             <UpdateSheet
               version="v14.1.0"
-              isLatest
               headline="토너먼트에서도 역할과 중심축을 맡깁니다"
               dek="16강 토너먼트의 전술실과 2D 경기에서 시즌의 전술 메뉴를 모두 씁니다."
               sections={[
@@ -337,7 +385,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <ul className="grid grid-cols-3 gap-1.5 text-center">
-                        {CUP_ORDERS.map(([label, count, tone]) => (
+                        {MATCH_ORDERS.map(([label, count, tone]) => (
                           <li key={label} className={`rounded-md border px-1 py-2 ${tone}`}>
                             <div className="text-[12px] font-extrabold whitespace-nowrap">{label}</div>
                             <div className="mt-0.5 text-[10px] tabular-nums text-slate-400 whitespace-nowrap">{count}</div>
@@ -513,53 +561,6 @@ export function WhatsNewModal({
                         ))}
                       </div>
                       <p>• 라이벌 감독과 마주치는 그림이 10장, 우리 선수들의 이야기가 10장입니다.</p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1320' && (
-            <UpdateSheet
-              version="v13.2.0"
-              headline="뉴스 그림을 전부 새로 그렸습니다"
-              dek="실제 축구 사진 535장을 보고 구도를 잡은 100장입니다. 기사마다 장소와 카메라 위치가 다릅니다."
-              sections={[
-                {
-                  title: '100장, 100곳',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                        {SAMPLE_PHOTOS.map(([id, label]) => (
-                          <figure key={id} className="overflow-hidden rounded-md border border-line bg-canvas">
-                            <NewsPhotoStill id={id} />
-                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <p>
-                        • 밤 경기장 하나로 돌려 쓰던 배경 대신 <strong className="text-emerald-300">구단 버스, 공항, 신문 1면, 라커룸, 펍, 눈 덮인 훈련장</strong>이 나옵니다.
-                      </p>
-                      <p>• 사람은 경기장에서 뛰는 그 선수 도트 그대로입니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '이어서 봐도 다른 그림',
-                  body: (
-                    <>
-                      <p>• 기사 종류마다 그림이 여러 장이고, 최근 뉴스에 나온 그림은 건너뜁니다.</p>
-                      <p>• 같은 기사를 다시 열면 같은 그림입니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기와 맞는 그림',
-                  body: (
-                    <>
-                      <p>• 전광판에는 그 경기의 실제 스코어가 나오고, 관중석은 홈 팀 색입니다.</p>
-                      <p>• 진 경기에 우리 선수가 환호하는 그림은 나오지 않습니다.</p>
                     </>
                   ),
                 },

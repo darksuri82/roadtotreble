@@ -1,6 +1,7 @@
 import { FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { ALL_CLUBS_WITH_LEAGUE, getPlayerById, LEAGUES } from '../../engine/dataLoader';
+import { readSquadOrders } from '../../engine/mixedTournamentSave';
 import { TACTICS } from '../../engine/tacticEngine';
 import type {
   DraftState,
@@ -10,6 +11,7 @@ import type {
 } from '../../types/game';
 import type { LeagueId, TacticId } from '../../types/league';
 import type { Player } from '../../types/player';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
 
 const DREAM_DRAFT_KEY = 'rtt_dream_draft_v1';
 
@@ -24,6 +26,9 @@ export interface DreamDraftProgress {
   starters: (Player | null)[];
   bench: (Player | null)[];
   draft: DraftState;
+  /** v14.2 what the finished team was told; absent when nothing is set */
+  playerTactics?: PlayerTacticsConfig | null;
+  teamStyle?: TeamStyleTweaks | null;
 }
 
 /** On the device only ids are kept; players and clubs always come back from the current data. */
@@ -44,6 +49,8 @@ interface StoredDreamDraft {
     clubId: string | null;
     playerIds: string[];
   }[];
+  playerTactics?: PlayerTacticsConfig;
+  teamStyle?: TeamStyleTweaks;
 }
 
 export function countDreamDraftPlayers(
@@ -70,6 +77,8 @@ export function serializeDreamDraft(progress: DreamDraftProgress): string {
       clubId: r.club?.id ?? null,
       playerIds: r.candidates.map((c) => c.id),
     })),
+    ...(progress.playerTactics ? { playerTactics: progress.playerTactics } : {}),
+    ...(progress.teamStyle ? { teamStyle: progress.teamStyle } : {}),
   };
   return JSON.stringify(stored);
 }
@@ -105,6 +114,7 @@ export function parseDreamDraft(raw: string | null): DreamDraftProgress | null {
     const openStarter = starters.findIndex((p) => p === null);
     const openBench = bench.findIndex((p) => p === null);
     const completed = openStarter < 0 && openBench < 0;
+    const men = (squad: (Player | null)[]) => squad.filter((p): p is Player => p !== null);
     return {
       opponentId: String(s.opponentId ?? ''),
       clubName: String(s.clubName ?? ''),
@@ -121,6 +131,7 @@ export function parseDreamDraft(raw: string | null): DreamDraftProgress | null {
         reels: hasSpun && !completed ? reels : [],
         completed,
       },
+      ...readSquadOrders({ playerTactics: s.playerTactics, teamStyle: s.teamStyle }, men(starters), men(bench)),
     };
   } catch {
     return null;

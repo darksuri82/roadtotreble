@@ -286,6 +286,8 @@ export function rebaseLiveRatings(params: {
   newScore: { home: number; away: number };
   oldXg: { home: number; away: number };
   newXg: { home: number; away: number };
+  /** v14.2 what the rows already hold is what counts as given, not what `oldEvents` name (extra time) */
+  creditsFromRows?: boolean;
 }): { playerRatings: MatchPlayerRating[]; momPlayerId: string; momPlayerName: string; momRating: number } {
   const before = goalContribution(params.oldEvents);
   const after = goalContribution(params.newEvents);
@@ -296,8 +298,8 @@ export function rebaseLiveRatings(params: {
     const gf1 = isHome ? params.newScore.home : params.newScore.away;
     const ga1 = isHome ? params.newScore.away : params.newScore.home;
     const key = `${r.teamId}:${r.playerId}`;
-    const g0 = before.goals.get(key) ?? 0;
-    const a0 = before.assists.get(key) ?? 0;
+    const g0 = params.creditsFromRows ? r.goals : (before.goals.get(key) ?? 0);
+    const a0 = params.creditsFromRows ? r.assists : (before.assists.get(key) ?? 0);
     const g1 = after.goals.get(key) ?? 0;
     const a1 = after.assists.get(key) ?? 0;
     const og0 = before.ownGoals.get(r.playerId) ?? 0;
@@ -414,6 +416,15 @@ export function applyLiveSecondHalf(
   };
 }
 
+/** The rating rows as they stood in `before`; a man who only came on since keeps his own. */
+function rowsAsBefore(rows: MatchPlayerRating[], before: MatchPlayerRating[]): MatchPlayerRating[] {
+  const known = new Map(before.map((r) => [`${r.teamId}:${r.playerId}`, r]));
+  return rows.map((r) => {
+    const b = known.get(`${r.teamId}:${r.playerId}`);
+    return b ? { ...r, rating: b.rating, goals: b.goals, assists: b.assists } : r;
+  });
+}
+
 /**
  * v12.87 an extra-time half as the pitch played it, written into the result it was played against
  * (period 3 into the extra-time first-half result, period 4 into the full extra-time result). The goals
@@ -421,20 +432,22 @@ export function applyLiveSecondHalf(
  * line reads the new score and the ratings are re-based. `base` is the match's counts at the period's
  * kick-off (the pitch started from them). Period 4 leaves the winner as it was: the caller settles it
  * from the new score (`settleExtraTimeAfterPlay`), because a shoot-out needs the men on the pitch.
+ * v14.2 extra time adds goals, assists and cards to a rating, never the result or a clean sheet, so none
+ * of that is taken off or given here. `before` is the match as it stood at the period's kick-off: the
+ * second half's result has all of extra time on its rows once more, so the ratings start from there.
  */
 export function applyLiveExtraTimeHalf(
   result: MatchResult,
   outcome: LiveHalfOutcome,
   base: LivePeriodMetrics,
+  before: MatchResult = result,
 ): MatchResult {
   if (outcome.half !== 3 && outcome.half !== 4) return result;
-  const oldEvents = result.events;
   const events = restampExtraTimeHalftimeLine(
-    restampScoreLines(mergeLiveHalfEvents(oldEvents, outcome), result.homeTeamId, result.awayTeamId),
+    restampScoreLines(mergeLiveHalfEvents(result.events, outcome), result.homeTeamId, result.awayTeamId),
     result.homeTeamId,
     result.awayTeamId,
   );
-  const oldScore = countRecordGoals(oldEvents, result.homeTeamId, result.awayTeamId);
   const newScore = countRecordGoals(events, result.homeTeamId, result.awayTeamId);
   const goals90 = countRecordGoals(events, result.homeTeamId, result.awayTeamId, 90);
   const m = outcome.metrics;
@@ -450,12 +463,13 @@ export function applyLiveExtraTimeHalf(
   const homeXg = round2(m.homeXg + skipped(result.homeXg, base.homeXg));
   const awayXg = round2(m.awayXg + skipped(result.awayXg, base.awayXg));
   const rebased = rebaseLiveRatings({
-    ratings: result.playerRatings,
-    oldEvents,
+    ratings: rowsAsBefore(result.playerRatings, before.playerRatings),
+    creditsFromRows: true,
+    oldEvents: before.events.filter((ev) => ev.minute <= start),
     newEvents: events,
     homeTeamId: result.homeTeamId,
     awayTeamId: result.awayTeamId,
-    oldScore,
+    oldScore: newScore,
     newScore,
     oldXg: { home: result.homeXg, away: result.awayXg },
     newXg: { home: homeXg, away: awayXg },
@@ -521,6 +535,11 @@ export function applyLiveHalfToHalftime(
   }
   const base = halftime.etBaseMetrics?.at105;
   if (halftime.phase !== 'extra_time_2' || !base) return halftime;
-  const merged = applyLiveExtraTimeHalf(halftime.fullMatchResult, outcome, base);
+  const merged = applyLiveExtraTimeHalf(
+    halftime.fullMatchResult,
+    outcome,
+    base,
+    halftime.etFirstHalfResult ?? undefined,
+  );
   return { ...halftime, fullMatchResult: settle ? settle(merged) : merged };
 }

@@ -22,6 +22,7 @@ import {
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { getPrimarySubPosition } from '../../engine/attributeEngine';
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import { LEAGUES } from '../../engine/dataLoader';
 import {
@@ -37,6 +38,7 @@ import {
   optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
+import { reconcileMatchCreditRatings } from '../../engine/matchEventList';
 import {
   resimulateRemainingExtraTime,
   resimulateRemainingFirstHalf,
@@ -54,8 +56,10 @@ import {
   appendTacticSegment,
   appendTouchlineSegment,
   captureLineupStaminaSnapshot,
+  MAX_MATCH_SUBS,
 } from '../../engine/staminaEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
+import { resolveTeamStyleStaminaMultFor } from '../../engine/teamStyleEngine';
 import {
   adaptDynastyRankingToDreamOpponent,
   buildGlobalClubForMatch,
@@ -85,6 +89,7 @@ import type {
 } from '../../types/league';
 import type { HallOfFameEntry, HistoricalTeamEntry } from '../../types/legacy';
 import type { Player, SubPosition } from '../../types/player';
+import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
 import { JerseySvg } from '../common/JerseySvg';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import { PitchBoard } from '../common/PitchBoard';
@@ -95,9 +100,17 @@ import { RouletteReelsView } from '../draft/RouletteReelsView';
 import { findCareerWithSquad } from './careerSquad';
 import { countDreamDraftPlayers, loadDreamDraft, storeDreamDraft } from './dreamDraftSave';
 import type { DreamDraftProgress } from './dreamDraftSave';
+import {
+  dreamOpponentPlanNow,
+  dreamOpponentRolePlan,
+  dreamOrderContext,
+  readDreamOrders,
+  useDreamOrders,
+} from './dreamOrders';
 import { DreamModeTabs } from '../tourney/DreamModeTabs';
 import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../../engine/liveResolveMerge';
 import { createMatchRng } from '../../engine/matchSeed';
+import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
@@ -116,6 +129,11 @@ type DreamStage =
 
 const DREAM_CLUB_NAME = '드림 챌린저스';
 const DRAFTED_TEAM_LABEL = '새로 뽑은 팀';
+const NOTHING_SET = createDefaultPlayerTacticsConfig();
+
+/** Who came on for extra time, at its break or half-way through. */
+const extraTimeSubIdsOf = (halftime: LiveHalftimeState): string[] =>
+  (halftime.liveSubs ?? []).filter((r) => r.minute >= 90).map((r) => r.inPlayerId);
 
 function createEmptyDraft(): DraftState {
   return {
@@ -204,6 +222,17 @@ export function DreamMatchArena() {
     Array.from({ length: 5 }, () => null),
   );
   const [draft, setDraft] = useState<DraftState>(createEmptyDraft);
+  // v14.2 roles, core axis, takers and style: they belong to the team that plays
+  const {
+    orders,
+    latest: latestOrders,
+    takeTeam,
+    takeDraft,
+    fit: fitOrders,
+    edit: editOrders,
+    setStyleAxis,
+    resetStyle,
+  } = useDreamOrders();
   const [previewCandidate, setPreviewCandidate] = useState<Player | null>(null);
   const [draftSelectedSlot, setDraftSelectedSlot] = useState<SlotRef | null>(null);
 
@@ -547,7 +576,7 @@ export function DreamMatchArena() {
         const inP = bench[benchIdx];
         if (!outP || !inP) return;
 
-        const maxSubs = liveHalftime.phase === 'halftime' ? 3 : 4;
+        const maxSubs = liveHalftime.phase === 'halftime' ? MAX_MATCH_SUBS : MAX_MATCH_SUBS + 1;
         const prevSubs = liveHalftime.liveSubs ?? [];
         const subMinute =
           liveHalftime.phase === 'halftime'
@@ -615,8 +644,9 @@ export function DreamMatchArena() {
       else nextBench[to.index] = pA;
       setStarters(nextStarters);
       setBench(nextBench);
+      if (!liveHalftime) fitOrders(nextStarters, nextBench);
     },
-    [starters, bench, liveHalftime],
+    [starters, bench, liveHalftime, fitOrders],
   );
 
   const handleChangeFormation = useCallback(
@@ -625,10 +655,12 @@ export function DreamMatchArena() {
       const prevForm = formation;
       setFormation(nextForm);
       setStarters((prev) =>
-        remapStartersForFormation(prev, prevForm, nextForm, manager.traitId),
+        remapStartersForFormation(prev, prevForm, nextForm, manager.traitId, {
+          individualRoles: orders.playerTactics?.individualRoles ?? null,
+        }),
       );
     },
-    [formation, manager.traitId],
+    [formation, manager.traitId, orders.playerTactics],
   );
 
   const handleAutoOptimize = useCallback(() => {
@@ -638,10 +670,13 @@ export function DreamMatchArena() {
       formation,
       activeTactic,
       manager.traitId,
+      undefined,
+      { individualRoles: orders.playerTactics?.individualRoles ?? null },
     );
     setStarters(opt.starters);
     setBench(opt.bench);
-  }, [starters, bench, formation, activeTactic, manager.traitId]);
+    fitOrders(opt.starters, opt.bench);
+  }, [starters, bench, formation, activeTactic, manager.traitId, orders.playerTactics, fitOrders]);
 
   const handleOptimizeHalftimeStarters = useCallback(
     (tacticOverride?: TacticId) => {
@@ -651,10 +686,12 @@ export function DreamMatchArena() {
           formation,
           tacticOverride ?? activeTactic,
           manager.traitId,
+          undefined,
+          { individualRoles: orders.playerTactics?.individualRoles ?? null },
         ),
       );
     },
-    [formation, manager.traitId, activeTactic],
+    [formation, manager.traitId, activeTactic, orders.playerTactics],
   );
 
   // =========================================================================
@@ -676,6 +713,7 @@ export function DreamMatchArena() {
     setActiveTactic(entry.defaultTactic);
     setStarters(loadedStarters);
     setBench(loadedBench);
+    takeTeam(`hof-${entry.id}`, null, loadedStarters, loadedBench);
     setLegacyFallbackNotice(usedLegacyFallback);
     setChallengerSourceLabel(
       `내 명예의 전당 팀 · ${entry.userClub.name} (${entry.seasonScore.totalScore.toLocaleString()}점)`,
@@ -700,6 +738,18 @@ export function DreamMatchArena() {
     setActiveTactic(curTactic);
     setStarters([...career.starters]);
     setBench([...career.bench]);
+    // the season's roles, takers, style and familiarity come along as a copy
+    const brought = {
+      playerTactics: career.playerTactics,
+      teamStyle: career.teamStyle,
+      roleFamiliarity: career.season?.roleFamiliarity,
+    };
+    takeTeam(
+      'career',
+      readDreamOrders(brought, career.starters, career.bench),
+      career.starters,
+      career.bench,
+    );
     setLegacyFallbackNotice(false);
     setChallengerSourceLabel(`이번 시즌 팀 · ${career.userClub.name}`);
     setMatchResult(null);
@@ -712,6 +762,7 @@ export function DreamMatchArena() {
   const handleStartInstantDraft = () => {
     setStarters(Array.from({ length: 11 }, () => null));
     setBench(Array.from({ length: 5 }, () => null));
+    takeDraft(null);
     setDraft(createEmptyDraft());
     setPreviewCandidate(null);
     setDraftSelectedSlot(null);
@@ -731,7 +782,7 @@ export function DreamMatchArena() {
   useEffect(() => {
     const drafting = stage === 'draft';
     const draftedTeamReady =
-      stage === 'tactics_room' &&
+      (stage === 'tactics_room' || stage === 'result') &&
       draft.completed &&
       challengerSourceLabel === DRAFTED_TEAM_LABEL &&
       !liveHalftime;
@@ -747,6 +798,8 @@ export function DreamMatchArena() {
       starters,
       bench,
       draft,
+      playerTactics: orders.playerTactics,
+      teamStyle: orders.teamStyle,
     });
   }, [
     stage,
@@ -761,6 +814,7 @@ export function DreamMatchArena() {
     formation,
     defaultTactic,
     draftLeaguePool,
+    orders,
   ]);
 
   const savedDraft = useMemo(
@@ -778,6 +832,7 @@ export function DreamMatchArena() {
     setDraftLeaguePool(saved.leaguePool);
     setStarters(saved.starters);
     setBench(saved.bench);
+    takeDraft(readDreamOrders(saved, saved.starters, saved.bench));
     setDraft(saved.draft);
     setPreviewCandidate(null);
     setDraftSelectedSlot(null);
@@ -901,6 +956,23 @@ export function DreamMatchArena() {
   // =========================================================================
   // Match Engine Helpers (Instant Sim + Full 2D Live Broadcast w/ ET & PK)
   // =========================================================================
+  /** What my men were told, for every stage: as it stands now, a role given in this very click included. */
+  const interventionLog = liveHalftime?.interventionLog;
+  const ordersNow = useCallback(
+    (log: LiveHalftimeState['interventionLog'] = interventionLog) =>
+      dreamOrderContext(latestOrders.current, manager.traitId, log),
+    [latestOrders, manager.traitId, interventionLog],
+  );
+  /** The legs left at a break. */
+  const captureLegs = useCallback(
+    (at: Parameters<typeof captureLineupStaminaSnapshot>[0]) =>
+      captureLineupStaminaSnapshot({
+        ...at,
+        teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(at.tactic, latestOrders.current.teamStyle),
+      }),
+    [latestOrders],
+  );
+
   const buildUserContext = useCallback(
     (overrides?: {
       tactic?: TacticId;
@@ -914,6 +986,9 @@ export function DreamMatchArena() {
       touchlineTimeline?: LiveTouchlineSegment[];
       staminaSnapshotByPlayerId?: Record<string, number>;
       staminaSnapshotMinute?: number;
+      interventionLog?: LiveHalftimeState['interventionLog'];
+      liveMoraleAverage?: number;
+      liveFromMinute?: number;
     }) => {
       const tacticToUse = overrides?.tactic ?? activeTactic;
       const currentStarters = starters.filter((p): p is Player => p !== null);
@@ -952,24 +1027,31 @@ export function DreamMatchArena() {
         touchlineTimeline: overrides?.touchlineTimeline,
         staminaSnapshotByPlayerId: overrides?.staminaSnapshotByPlayerId,
         staminaSnapshotMinute: overrides?.staminaSnapshotMinute,
+        liveMoraleAverage: overrides?.liveMoraleAverage,
+        liveFromMinute: overrides?.liveFromMinute,
         opponentRank: 1,
+        ...ordersNow(overrides?.interventionLog),
       };
     },
-    [activeTactic, starters, bench, formation, manager.traitId],
+    [activeTactic, starters, bench, formation, manager.traitId, ordersNow],
   );
 
-  const [etSubIds, setEtSubIds] = useState<string[]>([]);
-
   const finalizeDreamResult = useCallback(
-    (result: MatchResult) => {
+    (played: MatchResult) => {
+      // v14.2 every goal on the record is on its man's row once, as in the season
+      const result = reconcileMatchCreditRatings(played, (_teamId, playerId) => {
+        const p = allPlayerLookup.get(playerId);
+        return p && { playerName: p.name, position: p.position, subPosition: getPrimarySubPosition(p) };
+      });
       // Restore pre-match starting XI after live substitutions
       if (preMatchLineupRef.current) {
-        setStarters(preMatchLineupRef.current.starters);
-        setBench(preMatchLineupRef.current.bench);
+        const { starters: kickoffStarters, bench: kickoffBench } = preMatchLineupRef.current;
+        setStarters(kickoffStarters);
+        setBench(kickoffBench);
         setFormation(preMatchLineupRef.current.formation);
+        fitOrders(kickoffStarters, kickoffBench);
         preMatchLineupRef.current = null;
       }
-      setEtSubIds([]);
       setLiveHalftime(null);
       setMatchResult(result);
       setStage('result');
@@ -992,7 +1074,7 @@ export function DreamMatchArena() {
         scoreLabel,
       });
     },
-    [recordDreamMatchOutcome, activeOpponent.id],
+    [recordDreamMatchOutcome, activeOpponent.id, allPlayerLookup, fitOrders],
   );
 
   const handleStartLiveDreamMatch = () => {
@@ -1001,7 +1083,6 @@ export function DreamMatchArena() {
       bench: [...bench],
       formation,
     };
-    setEtSubIds([]);
     const fixture: Fixture = {
       id: `dream-${activeOpponent.id}-${Date.now()}`,
       round: 1,
@@ -1069,6 +1150,10 @@ export function DreamMatchArena() {
   };
 
   // LiveMatchBroadcast Override Adapter
+  const opponentPlan = useMemo(
+    () => (liveHalftime ? dreamOpponentPlanNow(oppMatchBundle.club, oppMatchBundle.starters, liveHalftime) : null),
+    [liveHalftime, oppMatchBundle],
+  );
   const liveOverride: LiveMatchBroadcastOverride | undefined = useMemo(() => {
     if (!liveHalftime) return undefined;
     return {
@@ -1091,6 +1176,14 @@ export function DreamMatchArena() {
         ovr: activeOpponent.managerRating,
         traitId: activeOpponent.managerTraitId,
       },
+      soloControls: true,
+      myPlayerTactics: orders.playerTactics,
+      myRoleFamiliarity: orders.roleFamiliarity,
+      onEditPlayerTactics: (change) => editOrders(change, starters, bench, true),
+      homePlayerTacticsOverride: orders.playerTactics,
+      homeTeamStyleOverride: orders.teamStyle,
+      awayPlayerTacticsOverride: opponentPlan?.playerTactics ?? null,
+      awayTeamStyleOverride: opponentPlan?.teamStyle ?? null,
       chemistry,
       // v12.86 the dream match is decided on the pitch, as a solo match is
       applyLiveHalfOutcome: (outcome) => {
@@ -1103,6 +1196,7 @@ export function DreamMatchArena() {
             awayClub: oppMatchBundle.club,
             homeRoster: filledStarters,
             awayRoster: oppMatchBundle.starters,
+            homePenaltyTakerId: latestOrders.current.playerTactics?.setPieceTakers.penaltyPlayerId ?? null,
             rng: createMatchRng(`${liveHalftime.fixtureId}|pens-live`),
           });
         const next = applyLiveHalfToHalftime(liveHalftime, outcome, settle);
@@ -1119,7 +1213,7 @@ export function DreamMatchArena() {
           const frozen45 =
             prev.staminaSnapshotMinute === 45 && prev.staminaSnapshotByPlayerId
               ? prev.staminaSnapshotByPlayerId
-              : captureLineupStaminaSnapshot({
+              : captureLegs({
                   starters,
                   formation,
                   tactic: prev.userTacticAtKickoff,
@@ -1155,7 +1249,7 @@ export function DreamMatchArena() {
           liveHalftime.staminaSnapshotMinute === 45 &&
           liveHalftime.staminaSnapshotByPlayerId
             ? liveHalftime.staminaSnapshotByPlayerId
-            : captureLineupStaminaSnapshot({
+            : captureLegs({
                 starters:
                   firstHalfStarters && firstHalfStarters.length > 0
                     ? firstHalfStarters
@@ -1312,6 +1406,7 @@ export function DreamMatchArena() {
             staminaSnapshotMinute: liveHalftime.staminaSnapshotMinute,
             allowAutoSubs: false,
             opponentRank: 1,
+            ...ordersNow(),
           },
         });
         setLiveHalftime((prev) =>
@@ -1334,6 +1429,9 @@ export function DreamMatchArena() {
         directives,
         firstHalfStarters,
         halftimeSubIds,
+        liveMoraleAverage,
+        roleChange,
+        roleChangeNote,
       }) => {
         const effectiveChangeMinute =
           liveHalftime.phase === 'halftime'
@@ -1354,6 +1452,14 @@ export function DreamMatchArena() {
           curTactic,
           liveHalftime.userTacticAtKickoff,
         );
+        // a role handed out with the order is one of my moments in the match
+        const nextLog =
+          roleChange && roleChangeNote
+            ? [
+                ...(liveHalftime.interventionLog ?? []),
+                { minute: effectiveChangeMinute, kind: 'role' as const, label: roleChangeNote, ...roleChange },
+              ]
+            : liveHalftime.interventionLog;
         if (
           liveHalftime.phase === 'halftime' ||
           liveHalftime.phase === 'extra_time_break' ||
@@ -1366,6 +1472,7 @@ export function DreamMatchArena() {
                   ...prev,
                   touchlineDirectives: directives,
                   touchlineTimeline: nextTimeline,
+                  interventionLog: nextLog,
                 }
               : prev,
           );
@@ -1383,6 +1490,9 @@ export function DreamMatchArena() {
           touchlineTimeline: nextTimeline,
           staminaSnapshotByPlayerId: liveHalftime.staminaSnapshotByPlayerId,
           staminaSnapshotMinute: liveHalftime.staminaSnapshotMinute,
+          interventionLog: nextLog,
+          // the men's spirits count from the first encouragement on
+          ...(directives.encouragements?.length ? { liveMoraleAverage, liveFromMinute: minute } : {}),
         });
         if (liveHalftime.phase === 'first_half') {
           const updatedHt = resimulateRemainingFirstHalf({
@@ -1398,6 +1508,7 @@ export function DreamMatchArena() {
             ...updatedHt,
             touchlineDirectives: directives,
             touchlineTimeline: nextTimeline,
+            interventionLog: nextLog,
           });
           return;
         }
@@ -1424,6 +1535,7 @@ export function DreamMatchArena() {
                   ...prev,
                   touchlineDirectives: directives,
                   touchlineTimeline: nextTimeline,
+                  interventionLog: nextLog,
                   fullMatchResult: {
                     ...updatedRes,
                     competition: 'ucl',
@@ -1462,6 +1574,7 @@ export function DreamMatchArena() {
                   ...prev,
                   touchlineDirectives: directives,
                   touchlineTimeline: nextTimeline,
+                  interventionLog: nextLog,
                   ...(prev.phase === 'extra_time'
                     ? {
                         etFirstHalfResult: {
@@ -1492,7 +1605,7 @@ export function DreamMatchArena() {
           const frozen90 =
             prev.staminaSnapshotMinute === 90 && prev.staminaSnapshotByPlayerId
               ? prev.staminaSnapshotByPlayerId
-              : captureLineupStaminaSnapshot({
+              : captureLegs({
                   starters,
                   formation,
                   tactic: played2nd,
@@ -1518,7 +1631,7 @@ export function DreamMatchArena() {
         if (!liveHalftime.fullMatchResult) return;
         const etTactic = params?.etTactic ?? activeTactic;
         setActiveTactic(etTactic);
-        const nextEtSubIds = [...etSubIds];
+        const nextEtSubIds = extraTimeSubIdsOf(liveHalftime);
         const nextStarters = [...starters];
         const nextBench = [...bench];
         if (params?.extraSub) {
@@ -1531,7 +1644,6 @@ export function DreamMatchArena() {
             nextEtSubIds.push(inP.id);
             setStarters(nextStarters);
             setBench(nextBench);
-            setEtSubIds(nextEtSubIds);
           }
         }
         const activeXI = nextStarters.filter((p): p is Player => p !== null);
@@ -1544,7 +1656,7 @@ export function DreamMatchArena() {
           liveHalftime.staminaSnapshotMinute === 90 &&
           liveHalftime.staminaSnapshotByPlayerId
             ? liveHalftime.staminaSnapshotByPlayerId
-            : captureLineupStaminaSnapshot({
+            : captureLegs({
                 starters,
                 formation,
                 tactic: played2nd,
@@ -1624,7 +1736,7 @@ export function DreamMatchArena() {
           const frozen105 =
             prev.staminaSnapshotMinute === 105 && prev.staminaSnapshotByPlayerId
               ? prev.staminaSnapshotByPlayerId
-              : captureLineupStaminaSnapshot({
+              : captureLegs({
                   starters,
                   formation,
                   tactic: playedEt1,
@@ -1660,7 +1772,7 @@ export function DreamMatchArena() {
           liveHalftime.staminaSnapshotMinute === 105 &&
           liveHalftime.staminaSnapshotByPlayerId
             ? liveHalftime.staminaSnapshotByPlayerId
-            : captureLineupStaminaSnapshot({
+            : captureLegs({
                 starters,
                 formation,
                 tactic: et1Base.homeTactic,
@@ -1699,7 +1811,7 @@ export function DreamMatchArena() {
             staminaSnapshotByPlayerId: frozen105,
             staminaSnapshotMinute: 105,
           }),
-          extraTimeSubIds: etSubIds,
+          extraTimeSubIds: extraTimeSubIdsOf(liveHalftime),
         });
         setLiveHalftime((prev) =>
           prev
@@ -1762,7 +1874,7 @@ export function DreamMatchArena() {
                 liveSubs: ht.liveSubs ?? [],
                 allowAutoSubs: true,
               }),
-              extraTimeSubIds: etSubIds,
+              extraTimeSubIds: extraTimeSubIdsOf(ht),
             });
           } else if (
             finalRes.homeGoals === finalRes.awayGoals &&
@@ -1795,7 +1907,12 @@ export function DreamMatchArena() {
     userClub,
     chemistry,
     activeTactic,
-    etSubIds,
+    orders,
+    latestOrders,
+    editOrders,
+    ordersNow,
+    captureLegs,
+    opponentPlan,
     allPlayerLookup,
     userMatchClub,
     oppMatchBundle,
@@ -1808,6 +1925,12 @@ export function DreamMatchArena() {
     buildUserContext,
     finalizeDreamResult,
   ]);
+
+  const opponentRolePlan = useMemo(
+    () => dreamOpponentRolePlan(oppMatchBundle.club, oppMatchBundle.starters),
+    [oppMatchBundle],
+  );
+  const tellMen = (change: PlayerTacticsEdit) => editOrders(change, starters, bench, false);
 
   const dreamRecords = legacyState.dreamMatchRecords ?? {};
 
@@ -2048,6 +2171,7 @@ export function DreamMatchArena() {
                     '단판입니다. 비기면 연장과 승부차기로 가고, 전술실에서 90분 무승부로 바꿔도 됩니다.',
                     '상대는 역대 강팀, 연도별 베스트 11, 내 명예의 전당 팀에서 고릅니다. 랭킹 화면에서 다른 감독의 팀에 도전해도 여기로 옵니다.',
                     '내 팀은 이번 시즌 팀이나 명예의 전당 팀을 데려오거나 16명을 새로 뽑습니다.',
+                    '이번 시즌 팀은 시즌의 역할, 키커, 팀 스타일, 호흡도 가져옵니다. 여기서 바꾼 것은 시즌에 남지 않습니다.',
                   ]}
                 />
               </div>
@@ -2856,6 +2980,7 @@ export function DreamMatchArena() {
 
           <MatchDayTacticsRoom
             opponent={oppMatchBundle.club}
+            opponentRolePlan={opponentRolePlan}
             opponentRoster={oppMatchBundle.fullRoster}
             opponentSubtitle={`${activeOpponent.managerName} · 감독 OVR ${activeOpponent.managerRating} · ${activeOpponent.nickname}`}
             opponentManagerOverride={{
@@ -2877,6 +3002,18 @@ export function DreamMatchArena() {
             bench={bench}
             chemistry={chemistry}
             managerTraitId={manager.traitId}
+            playerTactics={orders.playerTactics ?? NOTHING_SET}
+            roleFamiliarity={orders.roleFamiliarity}
+            onSetPlayerIndividualRole={(playerId, roleId) => tellMen({ kind: 'role', playerId, roleId })}
+            onSetFocalPoint={(focalPoint) => tellMen({ kind: 'focal', focalPoint })}
+            onSetSetPieceTaker={(setPiece, playerId) => tellMen({ kind: 'set_piece', setPiece, playerId })}
+            onSetSubstitutionPolicy={(patch) => tellMen({ kind: 'sub_policy', patch })}
+            onResetPlayerTactics={() => tellMen({ kind: 'reset' })}
+            teamStyleControl={{
+              tweaks: orders.teamStyle,
+              onSetAxis: (axis, level, tactic) => setStyleAxis(axis, level, tactic ?? activeTactic),
+              onReset: resetStyle,
+            }}
             onSelectTactic={setActiveTactic}
             onChangeFormation={handleChangeFormation}
             onSwapSquad={handleSwapSquad}
