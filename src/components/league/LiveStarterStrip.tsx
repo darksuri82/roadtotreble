@@ -186,6 +186,7 @@ export function LiveQuickPlayerPanel({
   moraleValue,
   managerTraitId,
   benchOptions,
+  sentOff,
   canSub,
   subsLeft,
   encourage,
@@ -198,6 +199,8 @@ export function LiveQuickPlayerPanel({
   moraleValue: number;
   managerTraitId?: ManagerTraitId | null;
   benchOptions: readonly QuickBenchOption[];
+  /** shown a red card: nobody comes on for him, and he is not there to be encouraged */
+  sentOff: boolean;
   canSub: boolean;
   subsLeft: number;
   /** null = individual encouragement not offered here */
@@ -222,7 +225,8 @@ export function LiveQuickPlayerPanel({
           {row.staminaPct}%
         </span>
         <span className="flex-1" />
-        {encourage && (
+        {sentOff && <span className="shrink-0 text-[11px] font-bold text-rose-300">퇴장 · 교체 불가</span>}
+        {encourage && !sentOff && (
           <button
             id="live-quick-encourage-btn"
             type="button"
@@ -247,7 +251,7 @@ export function LiveQuickPlayerPanel({
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      {canSub && (
+      {canSub && !sentOff && (
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] text-slate-500">
             <span>교체 투입</span>

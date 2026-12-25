@@ -1,7 +1,7 @@
 import { FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
-import { ALL_CLUBS_WITH_LEAGUE, getPlayerById, LEAGUES } from '../../engine/dataLoader';
+import { ALL_CLUBS_WITH_LEAGUE, LEAGUES } from '../../engine/dataLoader';
 import { reconstructHallOfFameSquad } from '../../engine/legacyEngine';
 import { createLiveMatchSeed, createMatchRng } from '../../engine/matchSeed';
 import { createTourneySetup } from '../../engine/mixedTournamentEngine';
@@ -27,6 +27,7 @@ import type { PlayerTacticsConfig, RoleFamiliarityMap, TeamStyleTweaks } from '.
 import { normalizeClubProfile, normalizeManagerAvatar } from '../../utils/clubPresets';
 import { formatCupCode, parseCupCode } from '../../utils/cupLink';
 import { findCareerWithSquad } from '../dream/careerSquad';
+import { isUsable, packPlayer, unpackPlayer } from '../dream/dreamDraftSave';
 import type { DreamDraftProgress } from '../dream/dreamDraftSave';
 
 /** v14.0 the user's team for one tournament. Every builder hands back a deep copy or nothing. */
@@ -54,12 +55,6 @@ interface SquadParts {
   teamStyle?: TeamStyleTweaks;
   roleFamiliarity?: RoleFamiliarityMap;
 }
-
-const isUsable = (p: Player | null | undefined): p is Player =>
-  Boolean(p?.id && p.name) &&
-  [p?.ovr, p?.att, p?.mid, p?.def].every((n) => Number.isFinite(n)) &&
-  Array.isArray(p?.mainPositions) &&
-  Array.isArray(p?.secondaryPositions);
 
 /** `null` unless there are eleven different starters; a bench place that repeats somebody is dropped. */
 function buildSquad(parts: SquadParts): TourneySquad | null {
@@ -237,14 +232,6 @@ export interface TourneyDraft {
 
 type Raw = Record<string, unknown>;
 const isText = (v: unknown): v is string => typeof v === 'string';
-
-/** An id is enough for everybody but the players the roulette made up. */
-const packPlayer = (p: Player | null) => (p && getPlayerById(p.id) ? p.id : p);
-function unpackPlayer(v: unknown): Player | null {
-  if (isText(v)) return getPlayerById(v) ?? null;
-  const made = v as Player | null;
-  return made?.isGenerated && isUsable(made) && Array.isArray(made.playstyles) ? made : null;
-}
 
 function unpackTeam(raw: Raw): TourneyDraftTeam | null {
   const { formation, tactic, managerTraitId, clubName } = raw;

@@ -7,9 +7,6 @@ import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelRelicSvg } from './PixelRelicSvg';
-import { TunnelStill } from './tunnelPictures/TunnelScene';
-import { ChronicleVignette } from '../dynasty/chronicle/ChronicleVignette';
-import type { ChronicleCardId } from '../../types/chronicle';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -18,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v13.3.0 ~ v14.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.0.0 ~ v14.2.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -53,18 +50,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1420' | 'v1410' | 'v1401' | 'v1400' | 'v1330';
+type WhatsNewTabId = 'v1421' | 'v1420' | 'v1410' | 'v1401' | 'v1400';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
   { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
   { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
   { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
   { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
-  { id: 'v1330', label: '기행록·입장 터널 새 그림', badge: '13.3.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -77,6 +74,16 @@ const MATCH_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
   ['팀 스타일', '8가지', 'border-line bg-raised text-white'],
   ['교체 정책', '빈도·보호', 'border-line bg-raised text-white'],
   ['격려', '팀 3·선수 3', 'border-line bg-raised text-white'],
+];
+
+/** v14.2.1 what the two bugs did, and what happens now */
+const DRAFTED_TEAM: ReadonlyArray<readonly [string, string, string]> = [
+  ['새로 만든 골키퍼', '팀이 사라짐', '그대로'],
+  ['이미 사라진 팀', '없음', '골키퍼만 다시'],
+];
+const SENT_OFF: ReadonlyArray<readonly [string, string, string]> = [
+  ['연장 시작', '11명', '10명'],
+  ['퇴장 선수 교체', '가능', '불가'],
 ];
 
 /** v14.2.0 a watched extra time in the ratings, before and after */
@@ -104,19 +111,6 @@ const CODEX_SAMPLES: ReadonlyArray<{ label: string; art: ReactNode }> = [
   { label: '황금 휘슬', art: <PixelRelicSvg id="golden_whistle" size={48} /> },
   { label: '챔피언 트렌치', art: <PixelManagerAvatar avatar={{ outfit: 'champ_trench' }} clubPrimaryColor="#b91c1c" size={48} /> },
   { label: '머플러 코트', art: <PixelManagerAvatar avatar={{ gender: 'female', hairStyle: 'bob', outfit: 'female_heritage_scarf_coat' }} clubPrimaryColor="#b91c1c" size={48} /> },
-];
-
-const SAMPLE_CARDS: ReadonlyArray<readonly [ChronicleCardId, string, string]> = [
-  ['bargain', 'ice_fishing', '알짜 영입'],
-  ['flop', 'baggage_belt', '아쉬운 영입'],
-  ['rival', 'foreign_sock', '숙적'],
-  ['one_club', 'island_goal', '끝까지 남은 선수'],
-  ['classic', 'fountain_team', '최고의 경기'],
-  ['nightmare', 'far_side', '가장 아픈 경기'],
-];
-const SAMPLE_TUNNELS: ReadonlyArray<readonly [string, string]> = [
-  ['rain_curtain', '비 오는 날'],
-  ['goose_leads', '눈 온 날'],
 ];
 
 interface UpdateSheetProps {
@@ -204,7 +198,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1420');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1421');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -320,10 +314,62 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1421' && (
+            <UpdateSheet
+              version="v14.2.1"
+              isLatest
+              headline="뽑은 드림 팀이 사라지지 않습니다"
+              dek="드림 매치의 저장 문제와, 퇴장당한 선수가 연장전에 다시 뛰던 문제를 고쳤습니다."
+              sections={[
+                {
+                  title: '드림 매치에서 뽑은 팀',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 gap-1.5 text-center">
+                        {DRAFTED_TEAM.map(([label, before, after]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
+                              <span className="text-slate-500">{before}</span>
+                              <span className="px-0.5 text-slate-600">→</span>
+                              <span className="font-extrabold text-emerald-300">{after}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 사라진 팀은 그 뒤에 새 팀을 뽑지 않았다면 돌아옵니다. 빈 골키퍼 자리는 <strong className="text-emerald-300">[이어 뽑기]</strong>로 채웁니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '퇴장당한 선수',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-2 gap-1.5 text-center">
+                        {SENT_OFF.map(([label, before, after]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
+                              <span className="text-slate-500">{before}</span>
+                              <span className="px-0.5 text-slate-600">→</span>
+                              <span className="font-extrabold text-emerald-300">{after}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 시즌, 드림 매치, 토너먼트, 멀티플레이에 모두 적용됩니다. 선발끼리 자리를 바꾸는 것은 됩니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1420' && (
             <UpdateSheet
               version="v14.2.0"
-              isLatest
               headline="드림 매치에서도 역할과 중심축을 맡깁니다"
               dek="드림 매치에서 시즌의 전술 메뉴를 모두 쓰고, 연장전 뒤에 틀리던 평점을 고쳤습니다."
               sections={[
@@ -517,51 +563,6 @@ export function WhatsNewModal({
                   title: '바로잡은 문제',
                   body: (
                     <p>• 연장 전반을 보다가 건너뛰면 그때까지 나온 골이 사라지던 문제를 고쳤습니다. 전반 건너뛰기와 즉시 종료를 골 직후에 눌러도 그 골이 남습니다.</p>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1330' && (
-            <UpdateSheet
-              version="v13.3.0"
-              headline="기행록과 입장 터널도 새로 그렸습니다"
-              dek="기행록 그림은 12장에서 120장으로, 경기 전 입장 터널 그림은 1장에서 20장으로 늘었습니다."
-              sections={[
-                {
-                  title: '기행록, 카드마다 10장',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" aria-hidden="true">
-                        {SAMPLE_CARDS.map(([id, picture, label]) => (
-                          <figure key={picture} className="overflow-hidden rounded-md border border-line bg-canvas">
-                            <ChronicleVignette id={id} picture={picture} clubPrimary="#b91c1c" clubSecondary="#f8fafc" rivalPrimary="#1d4ed8" rivalSecondary="#ffffff" />
-                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <p>
-                        • 커리어마다 <strong className="text-emerald-300">다른 그림</strong>이 나오고, 같은 기행록을 다시 열면 같은 그림입니다.
-                      </p>
-                      <p>• 우승컵을 차지한 그림은 우승한 커리어에만, 은메달은 결승에서 진 커리어에만 나옵니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '입장 터널',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-                        {SAMPLE_TUNNELS.map(([id, label]) => (
-                          <figure key={id} className="overflow-hidden rounded-md border border-line bg-canvas">
-                            <TunnelStill id={id} />
-                            <figcaption className="px-1.5 py-1 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap">{label}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <p>• 라이벌 감독과 마주치는 그림이 10장, 우리 선수들의 이야기가 10장입니다.</p>
-                    </>
                   ),
                 },
               ]}

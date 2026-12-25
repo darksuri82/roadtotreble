@@ -1303,6 +1303,17 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     },
   };
 
+  // v14.2.1 a man sent off earlier in the match does not come back for this period
+  for (const agents of [homeAgents, awayAgents]) {
+    for (const a of agents) {
+      if (a.slotIndex === 0 || !disciplineOf(state).sentOffIds[a.profile.playerId]) continue;
+      sendOffAgent(state, a);
+      a.absent = true;
+      a.x = a.prevX = 0.5;
+      a.y = a.prevY = AGENT_OUTSIDE_LINES_MIN_Y;
+    }
+  }
+
   // v12.37: every period starts from a real kick-off (22 players staged, mandatory first pass).
   // A session resumed in the middle of a period carries on from open play instead.
   if (isPeriodKickoffMinute(config.startMinute)) stageKickoffFormation(state, startHomePoss);
@@ -1814,6 +1825,8 @@ export function syncPitchSimConfig(
   const nextAwayProfiles = buildTeamAgentProfiles(params.away, curMin, params.home);
   state.homeEncouragements = params.home.touchlineDirectives?.encouragements ?? [];
   state.awayEncouragements = params.away.touchlineDirectives?.encouragements ?? [];
+  keepSentOffMenOff(state, state.homeAgents, nextHomeProfiles);
+  keepSentOffMenOff(state, state.awayAgents, nextAwayProfiles);
   for (let i = 0; i < 11; i += 1) {
     state.homeAgents[i].profile = nextHomeProfiles[i];
     state.homeAgents[i].staminaPct = computeAgentLiveStamina(
@@ -4257,6 +4270,32 @@ function sendOffAgent(state: PitchSimState, agent: PlayerAgentState | undefined)
   }
 }
 
+/**
+ * v14.2.1 a man sent off stays off where the manager moves him in the line-up (called before the new
+ * profiles are put on the slots): the man who fills his place takes over the body of the slot he leaves
+ * and plays on from there. A place whose sent-off man is not in the eleven any more stays empty.
+ */
+function keepSentOffMenOff(state: PitchSimState, agents: PlayerAgentState[], next: PlayerAgentState['profile'][]): void {
+  const { sentOffIds } = disciplineOf(state);
+  const isOff = (i: number) => i > 0 && Boolean(sentOffIds[next[i].playerId]);
+  const filled = agents.filter((a) => a.sentOff && !isOff(a.slotIndex));
+  const emptied = agents.filter(
+    (a) => !a.sentOff && isOff(a.slotIndex) && a.profile.playerId !== next[a.slotIndex].playerId,
+  );
+  for (const off of emptied) {
+    const on = filled.shift();
+    if (on) {
+      const { x, y, prevX, prevY, vx, vy, heading, facingAngle, facingRight } = off;
+      const { absent } = on;
+      Object.assign(off, { x: on.x, y: on.y, prevX: on.prevX, prevY: on.prevY, vx: 0, vy: 0, absent });
+      Object.assign(on, { x, y, prevX, prevY, vx, vy, heading, facingAngle, facingRight, absent: false });
+      on.sentOff = false;
+      on.touchCooldown = 0;
+    }
+    sendOffAgent(state, off);
+  }
+}
+
 // ============================================================================
 // v12.56 discipline: a card is shown for a foul that really happened, with the ball dead
 // ============================================================================
@@ -4339,6 +4378,7 @@ function showPendingBooking(state: PitchSimState, b: PitchPendingBooking): void 
   // the restart waits for the card to be shown
   const r = state.restart;
   if (r && r.phase === 'walk') r.walkDuration = Math.max(r.walkDuration, r.timer + CARD_SHOW_SEC);
+  if (b.color === 'red' && b.playerId) disciplineOf(state).sentOffIds[b.playerId] = true;
   if (b.color === 'red' && found) sendOffAgent(state, found);
   if (b.live) {
     const key = `live:${state.half}:${state.liveEvents.length + 1}`;
@@ -4650,7 +4690,11 @@ function stepCardFoulAftermath(state: PitchSimState, dt: number): void {
     state.stats.cardCuts += 1;
     // v12.56 the timeline shows the booking when the pitch shows it
     state.revealedEventKeys.add(cf.key);
-    if (cf.color === 'red') sendOffAgent(state, (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx]);
+    if (cf.color === 'red') {
+      const off = (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx];
+      disciplineOf(state).sentOffIds[off.profile.playerId] = true;
+      sendOffAgent(state, off);
+    }
     // v12.37: play was stopped once, by the foul whistle. While the card is up nobody is frozen: the
     // fouled side walks into its free-kick shape (no second ribbon, no second whistle) and the kick
     // is taken once the card has been shown.

@@ -1871,6 +1871,10 @@ export function LiveMatchBroadcast({
   const mySentOffIds = new Set(
     visibleEvents.flatMap((ev) => (ev.type === 'red' && ev.teamId === myTeamId && ev.scorerId ? [ev.scorerId] : [])),
   );
+  // v14.2.1 nobody comes on for a man sent off (he can still be moved: the team chooses where it is a man short)
+  const putsSentOffManInGoal = (xi: readonly (Player | null)[], a: number, b: number) =>
+    (a === 0 || b === 0) && mySentOffIds.has(xi[a + b]?.id ?? '');
+  const mySentOffNames = state.starters.flatMap((p) => (p && mySentOffIds.has(p.id) ? [p.name] : [])).join(' · ');
 
   const extraTimeBriefing = isEtBreakPhase
     ? buildExtraTimeCoachBriefing({
@@ -1942,7 +1946,7 @@ export function LiveMatchBroadcast({
       // Starter <-> Starter free positional swap (zero substitution count used)
       const pA = state.starters[from.index];
       const pB = state.starters[to.index];
-      if (!pA || !pB) return;
+      if (!pA || !pB || putsSentOffManInGoal(state.starters, from.index, to.index)) return;
       swapSquadPositions(from, to);
       setHtNotice(
         `자리 바꿈 ${pA.name} ↔ ${pB.name} · 교체로 세지 않음`,
@@ -1955,7 +1959,7 @@ export function LiveMatchBroadcast({
     const benchIdx = from.area === 'bench' ? from.index : to.index;
     const outPlayer = state.starters[starterIdx];
     const inPlayer = state.bench[benchIdx];
-    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id)) return;
+    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id) || mySentOffIds.has(outPlayer.id)) return;
 
     const slotLabel = formationSlots[starterIdx]?.label ?? `#${starterIdx + 1}`;
     setPendingHtSubConfirm({
@@ -2011,7 +2015,7 @@ export function LiveMatchBroadcast({
     if (isLockerLocked || subsUsed >= maxSubsAllowed) return;
     const outPlayer = state.starters[starterIndex];
     const inPlayer = state.bench[benchIndex];
-    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id)) return;
+    if (!outPlayer || !inPlayer || benchBlockedIdSet.has(inPlayer.id) || mySentOffIds.has(outPlayer.id)) return;
     const slotLabel = formationSlots[starterIndex]?.label ?? `#${starterIndex + 1}`;
     setPendingHtSubConfirm({
       from: { area: 'starter', index: starterIndex },
@@ -2129,7 +2133,7 @@ export function LiveMatchBroadcast({
     if (from.area === 'starter' && to.area === 'starter') {
       const pA = draftStarters[from.index];
       const pB = draftStarters[to.index];
-      if (!pA || !pB) return;
+      if (!pA || !pB || putsSentOffManInGoal(draftStarters, from.index, to.index)) return;
       const nextS = [...draftStarters];
       nextS[from.index] = pB;
       nextS[to.index] = pA;
@@ -2145,7 +2149,7 @@ export function LiveMatchBroadcast({
     const benchIdx = from.area === 'bench' ? from.index : to.index;
     const outP = draftStarters[starterIdx];
     const inP = draftBench[benchIdx];
-    if (!outP || !inP) return;
+    if (!outP || !inP || mySentOffIds.has(outP.id)) return;
     if (draftDisabledBenchIds.has(inP.id)) return;
     if (pendingLiveSubs.length >= subsRemaining) return;
     // Prevent chaining a second bench sub onto a player just brought in during this same pause
@@ -2645,7 +2649,7 @@ export function LiveMatchBroadcast({
     if (!canQuickSub) return;
     const outP = state.starters[slotIndex];
     const benchIdx = state.bench.findIndex((p) => p?.id === inPlayer.id);
-    if (!outP || benchIdx < 0 || benchBlockedIdSet.has(inPlayer.id)) return;
+    if (!outP || benchIdx < 0 || benchBlockedIdSet.has(inPlayer.id) || mySentOffIds.has(outP.id)) return;
     const atMinute = getEffectiveDirectiveMinute();
     const nextStarters = [...state.starters];
     const nextBench = [...state.bench];
@@ -2684,7 +2688,7 @@ export function LiveMatchBroadcast({
       ? resolveAssistantIdea({
           minute,
           starters: starterStaminaRows.flatMap((r) =>
-            r.player
+            r.player && !mySentOffIds.has(r.player.id)
               ? [
                   {
                     player: r.player,
@@ -4541,6 +4545,7 @@ export function LiveMatchBroadcast({
                     moraleValue={liveMorale[quickRow.player.id] ?? 0}
                     managerTraitId={state.manager.traitId}
                     benchOptions={rankBenchForSlot(benchOptionsAll, quickRow.subPosition, state.manager.traitId)}
+                    sentOff={mySentOffIds.has(quickRow.player.id)}
                     canSub={canQuickSub}
                     subsLeft={subsRemaining}
                     encourage={
@@ -5067,6 +5072,9 @@ export function LiveMatchBroadcast({
                     </button>
                   )}
                 </div>
+                {mySentOffNames && (
+                  <p className="break-keep text-[11px] font-bold text-rose-300">퇴장 {mySentOffNames} · 교체 불가</p>
+                )}
                 <PitchBoard
                   formation={state.formation}
                   starters={state.starters}
@@ -5259,6 +5267,9 @@ export function LiveMatchBroadcast({
                   <span className="text-[11px] font-semibold tabular-nums text-slate-400">
                     남은 교체 {subsRemaining - pendingLiveSubs.length} / {maxSubsAllowed}
                   </span>
+                  {mySentOffNames && (
+                    <span className="break-keep text-[11px] font-bold text-rose-300">퇴장 {mySentOffNames} · 교체 불가</span>
+                  )}
                 </div>
               </div>
               <button
