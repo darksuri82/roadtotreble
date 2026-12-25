@@ -31,7 +31,22 @@ export interface DreamDraftProgress {
   teamStyle?: TeamStyleTweaks | null;
 }
 
-/** On the device only ids are kept; players and clubs always come back from the current data. */
+/** A player with everything a match needs. */
+export const isUsable = (p: Player | null | undefined): p is Player =>
+  Boolean(p?.id && p.name) &&
+  [p?.ovr, p?.att, p?.mid, p?.def].every((n) => Number.isFinite(n)) &&
+  Array.isArray(p?.mainPositions) &&
+  Array.isArray(p?.secondaryPositions);
+
+/** An id is enough for everybody but the players the roulette made up. */
+export const packPlayer = (p: Player | null) => (p && getPlayerById(p.id) ? p.id : p);
+export function unpackPlayer(v: unknown): Player | null {
+  if (typeof v === 'string') return getPlayerById(v) ?? null;
+  const made = v as Player | null;
+  return made?.isGenerated && isUsable(made) && Array.isArray(made.playstyles) ? made : null;
+}
+
+/** On the device an id stands for a player or a club, so they always come back from the current data. */
 interface StoredDreamDraft {
   opponentId: string;
   clubName: string;
@@ -39,15 +54,15 @@ interface StoredDreamDraft {
   formation: string;
   tactic: string;
   leaguePool: string[];
-  starterIds: (string | null)[];
-  benchIds: (string | null)[];
+  starterIds: (string | Player | null)[];
+  benchIds: (string | Player | null)[];
   hasSpun: boolean;
   reels: {
     legend: boolean;
     era?: string;
     leagueId: string;
     clubId: string | null;
-    playerIds: string[];
+    playerIds: (string | Player | null)[];
   }[];
   playerTactics?: PlayerTacticsConfig;
   teamStyle?: TeamStyleTweaks;
@@ -67,15 +82,15 @@ export function serializeDreamDraft(progress: DreamDraftProgress): string {
     formation: progress.formation,
     tactic: progress.tactic,
     leaguePool: progress.leaguePool,
-    starterIds: progress.starters.map((p) => p?.id ?? null),
-    benchIds: progress.bench.map((p) => p?.id ?? null),
+    starterIds: progress.starters.map(packPlayer),
+    benchIds: progress.bench.map(packPlayer),
     hasSpun: progress.draft.hasSpun,
     reels: progress.draft.reels.map((r) => ({
       legend: r.isLegendSlot,
       ...(r.classicEra ? { era: r.classicEra } : {}),
       leagueId: r.leagueId,
       clubId: r.club?.id ?? null,
-      playerIds: r.candidates.map((c) => c.id),
+      playerIds: r.candidates.map(packPlayer),
     })),
     ...(progress.playerTactics ? { playerTactics: progress.playerTactics } : {}),
     ...(progress.teamStyle ? { teamStyle: progress.teamStyle } : {}),
@@ -83,7 +98,10 @@ export function serializeDreamDraft(progress: DreamDraftProgress): string {
   return JSON.stringify(stored);
 }
 
-/** `null` when the stored text is damaged or names a player the game no longer has. */
+/**
+ * `null` when the stored text is damaged. A place whose player is not known comes back empty, to be drawn
+ * again: until v14.2.0 a made-up keeper was kept by his id alone, and the whole team was lost with him.
+ */
 export function parseDreamDraft(raw: string | null): DreamDraftProgress | null {
   if (!raw) return null;
   try {
@@ -92,29 +110,29 @@ export function parseDreamDraft(raw: string | null): DreamDraftProgress | null {
     if (!s.tactic || !(s.tactic in TACTICS)) return null;
     if (s.managerTraitId && !(s.managerTraitId in MANAGER_TRAITS)) return null;
     if (s.starterIds?.length !== 11 || s.benchIds?.length !== 5) return null;
-    const ids = [...s.starterIds, ...s.benchIds].filter((id): id is string => id !== null);
+    const starters = s.starterIds.map(unpackPlayer);
+    const bench = s.benchIds.map(unpackPlayer);
+    const men = (squad: (Player | null)[]) => squad.filter((p) => p !== null);
+    const ids = [...men(starters), ...men(bench)].map((p) => p.id);
     if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
-    if (!ids.every((id) => getPlayerById(id))) return null;
-    const restore = (id: string | null) => (id ? (getPlayerById(id) ?? null) : null);
-    const starters = s.starterIds.map(restore);
-    const bench = s.benchIds.map(restore);
+    const placesKept = [...s.starterIds, ...s.benchIds].filter((v) => v !== null).length;
     const leaguePool = LEAGUES.map((l) => l.id).filter((id) => s.leaguePool?.includes(id));
     if (leaguePool.length === 0) return null;
 
-    const reels: RouletteReelResult[] = (s.hasSpun ? (s.reels ?? []) : []).map((r, i) => ({
+    // (a wheel kept for a later place is not for the place that opened again)
+    const reels: RouletteReelResult[] = (s.hasSpun && ids.length === placesKept ? (s.reels ?? []) : []).map((r, i) => ({
       reelIndex: i,
       isLegendSlot: r.legend,
       ...(r.era ? { classicEra: r.era as RouletteReelResult['classicEra'] } : {}),
       club: ALL_CLUBS_WITH_LEAGUE.find((c) => c.club.id === r.clubId)?.club ?? null,
       leagueId: r.leagueId as RouletteReelResult['leagueId'],
-      candidates: r.playerIds.map(restore).filter((p): p is Player => p !== null),
+      candidates: men(r.playerIds.map(unpackPlayer)),
     }));
     const hasSpun = reels.some((r) => r.candidates.length > 0);
 
     const openStarter = starters.findIndex((p) => p === null);
     const openBench = bench.findIndex((p) => p === null);
     const completed = openStarter < 0 && openBench < 0;
-    const men = (squad: (Player | null)[]) => squad.filter((p): p is Player => p !== null);
     return {
       opponentId: String(s.opponentId ?? ''),
       clubName: String(s.clubName ?? ''),

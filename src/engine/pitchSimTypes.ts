@@ -1239,6 +1239,8 @@ export interface PlayerAgentState {
   lateralReactSeq?: number;
   /** v12.51 shown a red card: he walks off and takes no further part in this half. */
   sentOff?: boolean;
+  /** v14.2.1 sent off before this period kicked off: he is not at the pitch any more and never drawn. */
+  absent?: boolean;
   isHome: boolean;
   x: number;
   y: number;

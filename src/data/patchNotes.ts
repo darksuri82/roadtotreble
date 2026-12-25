@@ -12,14 +12,39 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v14.2.0';
+export const CURRENT_APP_VERSION = 'v14.2.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v14.2.1',
+    codename: '사라지던 드림 팀과 퇴장 선수',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '드림 매치에서 뽑은 팀이 사라지던 문제와 퇴장당한 선수가 연장전에 다시 뛰던 문제를 고쳤습니다.',
+    sections: [
+      {
+        category: '1. 드림 매치에서 뽑은 팀',
+        items: [
+          '**팀이 남습니다**: 룰렛이 새로 만든 골키퍼를 뽑으면, 게임을 다시 열 때 팀이 통째로 사라졌습니다. 이제 그 골키퍼까지 그대로 남습니다.',
+          '**이미 사라진 팀**: 그 뒤에 새 팀을 뽑지 않았다면 돌아옵니다. 골키퍼 자리만 비어 있으니 [이어 뽑기]로 채웁니다.',
+        ],
+      },
+      {
+        category: '2. 퇴장당한 선수',
+        items: [
+          '**연장전**: 후반에 퇴장당한 선수가 2D 연장전에 다시 나와 11명이 뛰었습니다. 이제 10명으로 시작합니다. 후반 도중에 다시 들어온 경기도 같습니다.',
+          '**교체**: 퇴장당한 선수를 빼고 벤치 선수를 넣어 11명으로 되돌릴 수 있던 것을 막았습니다. 선발끼리 자리를 바꾸는 것은 그대로 됩니다.',
+          '**적용 범위**: 시즌, 드림 매치, 토너먼트, 멀티플레이에 모두 적용됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v14.2.0',
     codename: '드림 매치의 역할과 연장전 평점',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '드림 매치에서도 중심축, 개별 역할, 키커, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 연장전 뒤에 평점이 틀리던 문제를 고쳤습니다.',
     sections: [

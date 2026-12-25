@@ -235,6 +235,8 @@ const PREP_PILL_TAKER_H = 58;
 
 // v12.38 64px SD cells already carry the taller athletic figure: draw them 1:1 on the projection scale
 const PLAYER_SPRITE_SCALE_MULT = 1.0;
+/** v14.2.1 the shadow list has a place for all 22: the one of a man who is not there falls outside the picture */
+const ABSENT_SHADOW_X = -9;
 /** v12.55 afterimages kept per player, how often one is laid down and how long it fades (render s). */
 const AGENT_GHOST_SLOTS = 3;
 const AGENT_GHOST_SAMPLE_SEC = 0.045;
@@ -2128,6 +2130,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       ) => {
         for (let i = 0; i < agents.length; i += 1) {
           const a = agents[i];
+          if (a.absent) continue;
           const ax = lerp(a.prevX, a.x, alpha);
           const ay = lerp(a.prevY, a.y, alpha);
           const dx = px0 + ax * pwR;
@@ -4257,7 +4260,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const tAgent = targets.find(
             (a) => a.profile.playerId === manMark.targetPlayerId,
           );
-          if (!mAgent || !tAgent) return;
+          if (!mAgent || !tAgent || mAgent.absent || tAgent.absent) return;
           const mp = proj.pitchToScreen(
             lerp(mAgent.prevX, mAgent.x, alpha),
             lerp(mAgent.prevY, mAgent.y, alpha),
@@ -4448,7 +4451,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             isCaptain: ha.profile.playerId === captainIdsRef.current.home,
           });
           const hShadow = shadowPlayerBuffer[i];
-          hShadow.nx = lerp(ha.prevX, ha.x, alpha);
+          hShadow.nx = ha.absent ? ABSENT_SHADOW_X : lerp(ha.prevX, ha.x, alpha);
           hShadow.ny = lerp(ha.prevY, ha.y, alpha);
           hShadow.heightTier = hEntry.heightTier;
           hShadow.spriteAction = resolveMotionDrawView(ha, drawMotionViews[i])?.spriteAction ?? ha.spriteAction;
@@ -4466,7 +4469,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             isCaptain: aa.profile.playerId === captainIdsRef.current.away,
           });
           const aShadow = shadowPlayerBuffer[11 + i];
-          aShadow.nx = lerp(aa.prevX, aa.x, alpha);
+          aShadow.nx = aa.absent ? ABSENT_SHADOW_X : lerp(aa.prevX, aa.x, alpha);
           aShadow.ny = lerp(aa.prevY, aa.y, alpha);
           aShadow.heightTier = aEntry.heightTier;
           aShadow.spriteAction = resolveMotionDrawView(aa, drawMotionViews[11 + i])?.spriteAction ?? aa.spriteAction;
@@ -4971,6 +4974,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const item = ySortBuffer[sIdx];
           if (item.kind === 'agent') {
             const agent = (item.isHome ? sim.homeAgents : sim.awayAgents)[item.idx];
+            if (agent.absent) continue;
             const flatIdx = item.isHome ? item.idx : 11 + item.idx;
             const isGk = item.idx === 0;
             const isCarrier =
@@ -6048,7 +6052,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const tAgent = targets.find(
             (a) => a.profile.playerId === manMark.targetPlayerId,
           );
-          if (!mAgent || !tAgent) return;
+          if (!mAgent || !tAgent || mAgent.absent || tAgent.absent) return;
           const mp = toPx({
             x: lerp(mAgent.prevX, mAgent.x, alpha),
             y: lerp(mAgent.prevY, mAgent.y, alpha),
@@ -6084,6 +6088,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           textColor: string,
         ) => {
           const agent = (isHome ? sim.homeAgents : sim.awayAgents)[agentIdx];
+          if (agent.absent) return;
           const ix = lerp(agent.prevX, agent.x, alpha);
           const iy = lerp(agent.prevY, agent.y, alpha);
           const px = toPx({ x: ix, y: iy });
