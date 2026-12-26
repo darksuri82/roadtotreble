@@ -1,6 +1,7 @@
 import {
   getMatchSpriteArt,
   MATCH_SPRITE_CENTER_X,
+  MATCH_SPRITE_DOT,
   MATCH_SPRITE_FOOT_Y,
   type MatchSpriteArtInput,
 } from '../../engine/matchSpriteArt';
@@ -35,8 +36,9 @@ export function MatchPlayerFigure({
   ...sprite
 }: MatchPlayerFigureProps) {
   const { paths } = getMatchSpriteArt(sprite);
-  const left = x - MATCH_SPRITE_CENTER_X * scale;
-  const top = footY - MATCH_SPRITE_FOOT_Y * scale;
+  const dot = scale * MATCH_SPRITE_DOT;
+  const left = x - MATCH_SPRITE_CENTER_X * dot;
+  const top = footY - MATCH_SPRITE_FOOT_Y * dot;
   return (
     <g data-match-player={sprite.player.id}>
       {shadow && (
@@ -45,8 +47,8 @@ export function MatchPlayerFigure({
       <g
         transform={
           flip
-            ? `translate(${left + 2 * MATCH_SPRITE_CENTER_X * scale} ${top}) scale(${-scale} ${scale})`
-            : `translate(${left} ${top}) scale(${scale})`
+            ? `translate(${left + 2 * MATCH_SPRITE_CENTER_X * dot} ${top}) scale(${-dot} ${dot})`
+            : `translate(${left} ${top}) scale(${dot})`
         }
       >
         {paths.map((p) => (

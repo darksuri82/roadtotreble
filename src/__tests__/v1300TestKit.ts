@@ -157,6 +157,8 @@ const V13_LYING_FRAMES: Readonly<Record<string, readonly number[]>> = {
   gk_top_corner_onehand: [6, 7, 9, 10],
   gk_low_corner_full_stretch: [4, 5, 7],
   gk_double_save_scramble: [1, 8, 9, 10],
+  // v15.1 the keeper lies curled over the ball instead of kneeling upright beside it
+  gk_smother_hold_ground: [0, 1, 2, 3, 4, 5, 6, 7],
 };
 
 export function isV13LyingFrame(f: { readonly action: string; readonly localFrame: number }): boolean {

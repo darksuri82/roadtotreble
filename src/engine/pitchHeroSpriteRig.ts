@@ -442,6 +442,12 @@ function drawBeard(f: FaceSheet, pal: HeroPalette, view: 'q' | 'front' | 'side',
   }
 }
 
+/** the cuts that are long on top and cropped behind */
+const SHAVED_NAPE: ReadonlySet<string> = new Set(['two_block', 'fade_top', 'curly_top', 'man_bun']);
+/** how much hair shows on the skin of the nape, two rows a step from the long hair down */
+const NAPE_SHARE = [0.94, 0.88, 0.8, 0.7, 0.58, 0.44, 0.3] as const;
+const NAPE_FROM_ROW = 24;
+
 function headOf(spec: SdCharacterSpec, pal: HeroPalette, view: HeroHeadView, mood: SdFaceMood, eyeMood: SdEyeMood, nod: number): HeroHead {
   const seen = view === 'bq' || view === 'back' ? view : `${view}|${mood}|${eyeMood}|${nod}`;
   const kept = pal.heads.get(seen);
@@ -466,6 +472,9 @@ function headOf(spec: SdCharacterSpec, pal: HeroPalette, view: HeroHeadView, moo
     z: band[1],
   };
   const face = view === 'bq' || view === 'back' ? null : drawFace(spec, pal, view, mood, eyeMood, nod);
+  // from behind, a cropped nape starts as dark as the hair above it and thins out downwards
+  const nape = face === null && SHAVED_NAPE.has(spec.hairStyle) ? NAPE_SHARE.map((s) => mix(S[2], H[1], s)) : null;
+  const hairEnds = new Int8Array(HERO_HEAD_W).fill(-1);
   const col = new Int32Array(n).fill(-1);
   const edge = new Int32Array(n);
   const loose = new Uint8Array(n);
@@ -481,6 +490,14 @@ function headOf(spec: SdCharacterSpec, pal: HeroPalette, view: HeroHeadView, moo
     const isHair = c >= '0' && c <= '5';
     const skin = c >= 'a' && c <= 'e';
     col[i] = isHair ? H[c.charCodeAt(0) - 48] : ((skin || c === 'h') && face?.get(i)) || ink[c];
+    if (nape) {
+      const x = i % HERO_HEAD_W;
+      if (isHair) hairEnds[x] = y;
+      else if (hairEnds[x] >= 0 && (c === 'f' || c === 'g' || c === 'k')) {
+        const down = Math.max(0, y - Math.max(hairEnds[x], NAPE_FROM_ROW)) + ((x + y) & 1);
+        col[i] = nape[Math.min(nape.length - 1, down >> 1)];
+      }
+    }
     edge[i] = mix(isHair ? H[0] : S[0], LINE, 0.62);
     if (hangs && isHair && y >= LOOSE_FROM_ROW) loose[i] = 1;
   }

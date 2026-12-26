@@ -49,9 +49,9 @@ const touchDown = (over: Partial<Beat> = {}): Beat => ({ p: 20, ha: 4, R: [44, 7
 
 const HEADERS: Partial<Record<PitchSpriteAction, Beats>> = {
   header_jump: { 0: crouch(), 1: spring(), 3: arch(32, { R: [-22, 112, 1.04, 8] }), 4: snap(30), 6: touchDown({ p: 14, R: [22, 34], L: [-6, 30] }), 7: touchDown() },
-  shot_header_downward: { 0: crouch(), 1: spring(), 2: arch(30), 3: snap(34, { ha: 46 }), 5: snap(20, { R: [36, 40], L: [10, 40], aR: [-70, 16, 1.08, 40], aL: [-30, 20, 1.04, 44] }), 7: touchDown() },
-  clearance_header_power: { 0: crouch(), 1: spring(), 2: arch(34, { aL: [96, 14, 1.14, 52] }), 3: snap(20, { ha: 4, R: [66, 60, 1.04, 8] }), 5: snap(12, { ha: 6, R: [34, 34], L: [6, 36], aR: [-64, 16, 1.08, 44], aL: [40, 20, 1.04, 46] }), 7: touchDown() },
-  shot_glancing_header: { 0: crouch(), 1: spring({ r: -6 }), 2: arch(20, { r: -14, y: 30 }), 3: snap(16, { y: 48, ha: 20, r: 14 }), 5: snap(10, { y: 44, ha: 10, r: 10, R: [30, 30], L: [4, 36], aR: [-60, 16, 1.08, 44], aL: [36, 20, 1.04, 48] }), 7: touchDown() },
+  shot_header_downward: { 0: crouch({ p: 20, R: [66, 92], L: [30, 96], aL: [44, 30, 1.06, 36] }), 1: spring(), 2: arch(30), 3: snap(29, { ha: 46 }), 5: snap(20, { R: [36, 40], L: [10, 40], aR: [-70, 16, 1.08, 40], aL: [-30, 20, 1.04, 44] }), 7: touchDown() },
+  clearance_header_power: { 0: crouch({ p: 30, R: [66, 108], L: [50, 104], aR: [-92, 10, 1.1, 26], aL: [-76, 12, 1.08, 26] }), 1: spring(), 2: arch(34, { aL: [96, 14, 1.14, 52] }), 3: snap(20, { ha: 4, R: [66, 60, 1.04, 8] }), 5: snap(12, { ha: 6, R: [34, 34], L: [6, 36], aR: [-64, 16, 1.08, 44], aL: [40, 20, 1.04, 46] }), 7: touchDown() },
+  shot_glancing_header: { 0: crouch({ p: 22, r: -8, R: [48, 90], L: [44, 88], aL: [30, 34, 1.04, 40] }), 1: spring({ r: -6 }), 2: arch(20, { r: -14, y: 30 }), 3: snap(16, { y: 48, ha: 20, r: 14 }), 5: snap(10, { y: 44, ha: 10, r: 10, R: [30, 30], L: [4, 36], aR: [-60, 16, 1.08, 44], aL: [36, 20, 1.04, 48] }), 7: touchDown() },
   near_post_flick_header: { 0: crouch(), 1: spring({ p: 8 }), 2: arch(24, { y: 27, ha: -34, face: 'shout' }), 3: arch(30, { y: 27, ha: -44, R: [-34, 84, 1.04, 8] }), 5: touchDown({ p: 12 }) },
   knockdown_header: { 0: crouch(), 1: spring({ p: 6 }), 3: arch(24), 4: snap(18, { ha: 30, aL: [70, 16, 1.1, 50] }), 6: touchDown({ p: 14, R: [22, 34], L: [-6, 30] }), 7: touchDown() },
   trap_header_cushion: { 0: crouch({ p: 14, R: [36, 62], L: [26, 60] }), 2: arch(14, { ha: -20, R: [14, 40], L: [-14, 34] }), 3: arch(22, { ha: -30, R: [22, 58], L: [-10, 50], aR: [-58, 18, 1.1, 54], aL: [92, 18, 1.1, 54] }), 5: touchDown({ p: 4, ha: 18 }) },
@@ -143,7 +143,7 @@ const KEEPERS: Partial<Record<PitchSpriteAction, Beats>> = {
     7: { p: 14, R: [36, 62, 1, 26], L: [26, 56, 1, 26], aR: [60, 36, 1.1, 40], aL: [48, 40, 1.08, 44] },
   },
   gk_fingertip_post: {
-    0: { p: 14, R: low, L: low, aR: [36, 44, 1.06, 40], aL: [36, 44, 1.06, 40] },
+    0: { p: 20, r: 6, R: [46, 80, 1, 22], L: [34, 72, 1, 26], aR: [-24, 34, 1.06, 38], aL: [46, 40, 1.08, 42] },
     2: { p: 4, ha: -4, y: 34, R: [66, 82, 1.04, 14], L: [-22, 16, 1.12, 12], aR: [-30, 24, 1.08, 34], aL: [100, 8, 1.34, 14] },
     3: { p: 8, ha: -6, y: 26, R: [62, 88, 1.04, 12], L: [-32, 6, 1.2, 10], aR: [-44, 22, 1.1, 36], aL: [118, 4, 1.62, 8] },
     4: { p: 12, ha: -6, y: 22, face: 'shout', R: [58, 92, 1.04, 12], L: [-38, 4, 1.26, 10], aR: [-56, 20, 1.12, 36], aL: [126, 0, 1.78, 6] },
@@ -271,7 +271,8 @@ function openBody(strip: Strip, o: { readonly stride: number; readonly lean: num
     const open = (a: SdArmPose, sh: number): SdArmPose => ({ sh, el: clamp(a.el, 14, 46), ab: clamp(Math.max(a.ab ?? 14, 34), 34, 62), reach: Math.max(a.reach ?? 1, 1.1) });
     return {
       ...p,
-      pitch: clamp(midPitch + (p.pitch - midPitch) * o.lean + 2, -34, 42),
+      // leans no further than the head may go from over his feet, unless the strip was drawn that way
+      pitch: clamp(midPitch + (p.pitch - midPitch) * o.lean + 2, Math.min(p.pitch, -26), Math.max(p.pitch - 2, 26)),
       roll: clamp((p.roll ?? 0) * o.lean, -24, 24),
       legR: grow(p.legR, 1),
       legL: grow(p.legL, -1),
