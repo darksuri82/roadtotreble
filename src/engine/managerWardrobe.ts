@@ -1,5 +1,5 @@
 /**
- * v15.3 what the coaches wear: 25 outfits as cuts, all close to the body. A cut is the hull of the garment, how
+ * v15.3 what the coaches wear: 35 outfits as cuts, all close to the body. A cut is the hull of the garment, how
  * wide the sleeves and legs run, and an ink for every piece that says what lies where (a lapel, a button, a
  * stripe). An open coat has a real gap down its front with the clothes under it a hull of their own.
  * Heights are art pixels over the ground, see `managerFigurePainter`: his shoulders are at 52, his waist at 41;
@@ -83,12 +83,12 @@ const HER: Rows = [
   [55.2, 4.4, 2.9, -0.9],
   [53.8, 6.2, 3.4, -0.7],
   [51.4, 7, 3.9, -0.1],
-  [48.4, 6.7, 4.4, 0.6],
-  [45.6, 5.6, 3.7, 0.6],
-  [42.4, 4.5, 3, 0.4],
-  [39.4, 5.4, 3.7, -0.3],
-  [36, 6.8, 4.4, -0.7],
-  [32.5, 7.1, 4.4, -0.6],
+  [48.4, 6.8, 4.4, 0.8],
+  [45.6, 5.3, 3.5, 0.8],
+  [42.4, 4.1, 2.8, 0.6],
+  [39.4, 5.6, 3.7, -0.2],
+  [36, 7.5, 4.4, -0.7],
+  [32.5, 8, 4.5, -0.7],
 ];
 
 /** The body's rows down to `hem`, padded, with any rows below the hip added. */
@@ -105,11 +105,11 @@ function over(body: Rows, hem: number, pad: number, below: Rows = []): Rows {
 
 /** A skirt from her waist: close over the hip, then as wide as it flares. */
 const skirtRows = (hem: number, flare: number, waist = 40.6): Rows => [
-  [waist, 5, 3.4, 0.2],
-  [38.6, 5.9, 3.9, -0.4],
-  [36, 6.8 + flare * 0.25, 4.5 + flare * 0.2, -0.8],
-  [32.5, 7.1 + flare * 0.55, 4.6 + flare * 0.45, -0.8],
-  [hem, 6.4 + flare, 4.1 + flare * 0.8, -0.5],
+  [waist, 4.7, 3.3, 0.2],
+  [38.6, 6.2, 3.9, -0.4],
+  [36, 7.5 + flare * 0.25, 4.6 + flare * 0.2, -0.8],
+  [32.5, 8 + flare * 0.45, 4.7 + flare * 0.45, -0.8],
+  [hem, 7 + flare * 0.95, 4.1 + flare * 0.8, -0.5],
 ];
 
 const near = (x: number, at: number, r: number): boolean => Math.abs(x - at) < r;
@@ -247,10 +247,10 @@ const HER_SLEEVE: Cut['sleeve'] = [2.4, 1.9, 1.6];
 const HIS_LEG: Cut['leg'] = [4.1, 3.1, 2.7, 2.2];
 const JOGGERS: Cut['leg'] = [4.1, 3.1, 2.7, 2];
 /** cigarette trousers */
-const HER_LEG: Cut['leg'] = [3.5, 2.5, 2.4, 2];
-const LEGGINGS: Cut['leg'] = [3.4, 2.3, 2.3, 1.5];
+const HER_LEG: Cut['leg'] = [4.1, 2.5, 2.4, 2];
+const LEGGINGS: Cut['leg'] = [4, 2.3, 2.3, 1.5];
 /** slacks cut close to the knee and kicking out over the heel */
-const FLARED: Cut['leg'] = [3.5, 2.5, 2.5, 3];
+const FLARED: Cut['leg'] = [4.1, 2.5, 2.5, 3];
 /** her own leg */
 const BARE: Cut['leg'] = [3.4, 2.2, 2.3, 1.3];
 
@@ -560,12 +560,15 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
   /** the skin a neckline leaves free: a V down to `to` */
   const vee = (p: Spot, to: number, open: number): boolean => ahead(p) && p.u > to && Math.abs(p.s) < (p.u - to) * open;
 
+  /** the skin of an open neckline, with the collarbones */
+  const collarbones = (p: Spot): Ink => [c.skin, near(p.u, 53.2 + Math.abs(p.s) * 0.12, 0.5) && Math.abs(p.s) > 1 && Math.abs(p.s) < 3.6 ? -1 : 0];
+
   /** a dress that follows the body to above the knee */
   const dress = (ramp: HeroRamp, hem: number, neck: number, ribbed = false): Garment => ({
     rows: over(HER, 32, 0, [
-      [36, 6.8, 4.5, -0.3],
-      [32.5, 7.1, 4.6, -0.3],
-      [hem, 6.6, 4.3, -0.2],
+      [36, 7.5, 4.6, -0.4],
+      [32.5, 8, 4.7, -0.4],
+      [hem, 7, 4.4, -0.2],
     ]),
     ink: (p) => (p.u > neck - (ahead(p) ? Math.max(0, 2.6 - Math.abs(p.s)) * 0.5 : 0) ? [c.skin, 0] : p.u < hem + 1 ? [ramp, -1] : ribbed ? rib(ramp, p.s) : [ramp, 0]),
     fold: waisted,
@@ -613,8 +616,8 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
     const f: Front = { close: 46, open: 0.44, lapel: 2.2, notch: 51.2, lapelRamp: c.top, under: flat(o.under ?? c.skin), edge: 2.2 };
     return {
       torso: over(HER, 30, 0.35, [
-        [42.4, 5, 3.7, 0],
-        [39, 6.3, 4.5, -0.2],
+        [42.4, 4.6, 3.6, 0],
+        [39, 6.4, 4.5, -0.2],
         [35, 7.6 + o.flare * 0.3, 5.2 + o.flare * 0.3, -0.3],
         [o.hem, 7.8 + o.flare, 5.4 + o.flare * 0.8, -0.3],
       ]),
@@ -807,6 +810,256 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
         legInk: (p) => (p.t > 0.84 ? [c.inner, 0] : [c.skin, 0]),
         shoe: 'loafer',
       };
+    case 'female_knit_dress':
+      return {
+        // one ribbed knit to above the knee, square at the neck
+        torso: dress(c.top, 27, 52).rows,
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (ahead(p) ? p.u > 51 && w < 3.9 : p.u > 54.4) return [c.skin, 0];
+          if (ahead(p) && p.u > 50 && w < 4.9) return [c.top, 1];
+          if (p.u < 28.4) return [c.top, -1];
+          return rib(c.top, p.s);
+        },
+        torsoFold: waisted,
+        sleeve: [2.4, 2, 1.8],
+        sleeveEnd: 1,
+        sleeveInk: (p) => (p.t > 0.92 ? [c.top, -1] : p.out > 0.2 && near(p.fwd, 0.4, 0.5) ? [c.top, 1] : [c.top, 0]),
+        sleeveFold: sleeveFolds,
+        ...bare,
+        shoe: 'boot',
+      };
+    case 'female_crop_denim':
+      return {
+        // a cropped tee over high jeans
+        torso: over(HER, 42.8, 0.2),
+        square: 2.2,
+        torsoInk: (p) => {
+          const neck = 53.8 - (ahead(p) ? Math.max(0, 3 - Math.abs(p.s)) * 0.5 : 0);
+          if (p.u > neck) return [c.skin, 0];
+          if (p.u > neck - 1) return [c.top, 0, 2];
+          if (p.u < 43.8) return [c.top, 0, 2];
+          return ahead(p) && near(p.u, 48.6, 0.55) && Math.abs(p.s) < 2.4 ? [c.bottom, 0] : [c.top, 0];
+        },
+        torsoFold: (p) => (p.u < 47 && near(Math.abs(p.s), 2.6 + (47 - p.u) * 0.4, 0.5) ? -0.2 : 0),
+        inner: {
+          rows: over(HER, 38, 0),
+          ink: (p) => (p.u > 41.4 ? [c.skin, 0] : p.u > 40 ? [c.bottom, 1] : near(p.s, 0, 0.6) && ahead(p) ? [c.bottom, 0, 1] : [c.bottom, 0]),
+        },
+        sleeve: [2.7, 2.7, 2.5],
+        sleeveEnd: 0.32,
+        sleeveInk: (p) => (p.t > 0.26 ? [c.top, 0, 2] : [c.top, 0]),
+        leg: HER_LEG,
+        // washed lighter down the thigh, turned up at the hem
+        legInk: (p) => (p.t > 0.93 ? [c.bottom, 1] : seam(p, HER_LEG) ? [c.bottom, 0, 1] : p.fwd > 0 && p.t > 0.1 && p.t < 0.42 && near(p.out, 0, 0.9) ? [c.bottom, 1] : [c.bottom, 0]),
+        legFold: (p) => (near(p.t, 0.5, 0.02) && p.out < 0.8 ? -0.24 : 0),
+        shoe: 'trainer',
+      };
+    case 'female_halter_slacks':
+      return {
+        // the halter leaves the shoulders free, the slacks sit high and fall wide
+        torso: over(HER, 38.4, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (p.u < 40.8) return p.u > 39.4 ? (ahead(p) && near(p.s, 0, 1) ? [c.gold, 1] : [c.shoe, 0]) : [c.bottom, 0];
+          if (!ahead(p)) return p.u > 49.6 ? (p.u > 55 ? [c.top, 0] : [c.skin, 0]) : [c.top, 0];
+          const edge = 2.6 + (55.4 - p.u) * 0.62;
+          if (p.u > 48.6 && w > edge) return [c.skin, 0];
+          return p.u > 48.6 && w > edge - 0.9 ? [c.top, 1] : [c.top, 0];
+        },
+        torsoFold: waisted,
+        sleeve: HER_SLEEVE,
+        sleeveEnd: 0,
+        sleeveInk: flat(c.skin),
+        collar: { rows: stand(57.6, 2.8, 2.6, 2.6, -0.4), ink: (p) => (p.t < 0.3 ? [c.top, 1] : [c.top, 0]) },
+        leg: FLARED,
+        legInk: flat(c.bottom),
+        legFold: pressed,
+        shoe: 'heel',
+      };
+    case 'female_tweed_set': {
+      // a collarless cropped jacket and its skirt, both edged in the dark braid
+      const tweed = (p: Spot): Ink => {
+        const n = (Math.floor(p.s + 40) * 7 + Math.floor(p.u) * 5) % 11;
+        return [c.top, n === 0 || n === 6 ? 1 : n === 3 ? -1 : 0];
+      };
+      return {
+        torso: over(HER, 40.4, 0.35),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          const neck = 53.2 - (ahead(p) ? Math.max(0, 3.4 - w) * 0.7 : 0);
+          if (p.u > neck) return [c.skin, 0];
+          if (p.u > neck - 1 || p.u < 41.5) return [c.accent, 0];
+          if (ahead(p)) {
+            if (near(p.s, 0, 0.6)) return [c.accent, 0];
+            for (const u of [49.4, 46.6, 43.8]) if (dot(p, 1.6, u, 0.6)) return [c.gold, 1];
+            if (near(p.u, 45.4, 0.5) && near(w, 3.9, 1.1)) return [c.accent, 0];
+          }
+          return tweed(p);
+        },
+        sleeve: [2.8, 2.4, 2.2],
+        sleeveEnd: 0.92,
+        sleeveInk: (p) => (p.t > 0.86 ? [c.accent, 0] : tweed({ ...p, s: p.fwd * 2, u: p.t * 24 })),
+        sleeveFold: sleeveFolds,
+        skirt: { rows: skirtRows(27.4, 1), ink: (p) => (p.u < 28.5 ? [c.accent, 0] : tweed(p)), fold: (p) => (near(Math.abs(p.a), 38, 4) && p.u < 36 ? -0.24 : 0) },
+        ...bare,
+        shoe: 'heel',
+      };
+    }
+    case 'female_leather_skirt':
+      return {
+        // a sleeveless roll neck tucked into leather
+        torso: over(HER, 39.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (p.u > 50.6 && w > 4.8 - Math.max(0, p.u - 53) * 0.3) return [c.skin, 0];
+          return p.u > 50.2 && w > 4 ? [c.top, 1] : rib(c.top, p.s);
+        },
+        torsoFold: waisted,
+        sleeve: HER_SLEEVE,
+        sleeveEnd: 0,
+        sleeveInk: flat(c.skin),
+        collar: { rows: stand(58.6, 3, 2.8, 3.4, -0.4), ink: (p) => (near(p.t, 0.42, 0.12) ? [c.top, 0, 2] : [c.top, p.t < 0.4 ? 1 : 0]) },
+        skirt: {
+          rows: skirtRows(27.6, 0.5),
+          ink: (p) => (p.u > 39.2 ? (ahead(p) && near(p.s, 0, 1) ? [c.gold, 1] : [c.bottom, -1]) : ahead(p) && near(p.s, -3.2, 0.7) && p.u < 37 && p.u > 29.4 ? [c.bottom, 2] : near(p.s, 0.2, 0.5) && ahead(p) ? [c.bottom, 0, 0] : [c.bottom, 0]),
+        },
+        ...bare,
+        shoe: 'boot',
+      };
+    case 'female_evening_dress':
+      return {
+        // off the shoulder and to the ankle, open at one side from above the knee
+        torso: over(HER, 39.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const edge = 51 + Math.abs(p.s) * 0.14;
+          if (p.u > edge + 0.8) return [c.skin, 0];
+          return p.u > edge - 1.4 ? [c.top, 1] : near(p.u, edge - 1.9, 0.5) ? [c.top, 0, 1] : [c.top, 0];
+        },
+        torsoFold: waisted,
+        sleeve: [2.5, 2.2, 2],
+        sleeveEnd: 0.18,
+        sleeveInk: (p) => (p.t < 0.07 ? [c.skin, 0] : [c.top, 1]),
+        skirt: {
+          rows: [...skirtRows(24, 0).slice(0, 4), [24, 6.2, 4.2, -0.4], [15, 6.6, 4.6, -0.5], [7.4, 7.8, 5.6, -0.8]],
+          ink: (p) => {
+            if (p.u > 39.4) return [c.gold, 0];
+            const slit = (25 - p.u) * 0.2;
+            if (ahead(p) && slit > 0 && p.s > 1.4 && p.s < 1.4 + slit) return [c.skin, 0];
+            if (ahead(p) && slit > 0 && p.s > 0.4 && p.s <= 1.4) return [c.top, 0, 1];
+            return [c.top, 0];
+          },
+          fold: (p) => (p.u < 33 && Math.abs((((p.a + 360) % 34) + 34) % 34 - 17) < 3 ? -0.3 : 0),
+        },
+        ...bare,
+        shoe: 'heel',
+      };
+    case 'female_sundress': {
+      const flowers = (p: Spot): Ink => {
+        const [i, j] = [Math.floor(p.s + 40), Math.floor(p.u)];
+        const at = (((i + (Math.floor(j / 5) % 2) * 3) % 6) + 6) % 6;
+        const row = ((j % 5) + 5) % 5;
+        return (at === 1 && row < 3) || (row === 1 && at < 3) ? [at === 1 && row === 1 ? c.accent : c.inner, 0] : [c.top, 0];
+      };
+      return {
+        // thin straps, a fitted waist and a skirt that swings
+        torso: over(HER, 39.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          const edge = 51.2 + (ahead(p) ? Math.max(0, w - 1) * 0.16 : -1.6);
+          if (p.u > edge) return near(w, 4, 0.55) ? [c.top, 1] : [c.skin, 0];
+          return p.u > edge - 1 || p.u < 41.6 ? [c.top, 1] : flowers(p);
+        },
+        torsoFold: waisted,
+        sleeve: HER_SLEEVE,
+        sleeveEnd: 0,
+        sleeveInk: flat(c.skin),
+        skirt: { rows: skirtRows(26.6, 3.4), ink: (p) => (p.u < 27.8 ? [c.top, 1] : flowers(p)), fold: pleats(37.6, 30, 0.3) },
+        ...bare,
+        shoe: 'heel',
+      };
+    }
+    case 'female_tank_shorts':
+      return {
+        // a striped vest top tucked into denim shorts
+        torso: over(HER, 37.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (p.u < 40.8) return p.u > 39.4 ? (ahead(p) && near(p.s, 0, 0.6) ? [c.gold, 1] : [c.bottom, 1]) : ahead(p) && near(p.s, 0, 0.6) ? [c.bottom, 0, 1] : [c.bottom, 0];
+          const scoop = ahead(p) ? 51.4 + Math.max(0, w - 1.4) * 0.8 : 53;
+          if (p.u > scoop || (p.u > 50.4 && w > 5)) return [c.skin, 0];
+          if (p.u > 50.6) return [c.top, 0];
+          return p.u > scoop - 0.9 ? [c.top, 1] : ((Math.floor(p.u) % 3) + 3) % 3 === 0 ? [c.accent, 0] : [c.top, 0];
+        },
+        torsoFold: waisted,
+        sleeve: HER_SLEEVE,
+        sleeveEnd: 0,
+        sleeveInk: flat(c.skin),
+        leg: [4.1, 2.3, 2.3, 1.3],
+        legInk: (p) => (p.t > 0.92 ? [c.white, 0] : p.t > 0.25 ? [c.skin, 0] : p.t > 0.21 ? [c.bottom, 1] : [c.bottom, 0]),
+        shoe: 'trainer',
+      };
+    case 'female_vneck_knit':
+      return {
+        // a fine knit with a deep collarbone V over cigarette trousers
+        torso: over(HER, 37.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (p.u < 40.8) return p.u > 39.4 ? (ahead(p) && near(p.s, 0, 1) ? [c.gold, 1] : [c.shoe, 0]) : [c.bottom, 0];
+          if (ahead(p) ? p.u > 48.6 && w < (p.u - 48.6) * 0.78 : p.u > 54.2) return ahead(p) ? collarbones(p) : [c.skin, 0];
+          if (ahead(p) && p.u > 47.4 && w < (p.u - 47.4) * 0.78 + 0.4) return [c.top, 1];
+          return near(w, 3.4, 0.45) && p.u < 47 ? [c.top, 1] : [c.top, 0];
+        },
+        torsoFold: waisted,
+        sleeve: [2.5, 2.1, 1.9],
+        sleeveEnd: 1,
+        sleeveInk: (p) => (p.t > 0.9 ? rib(c.top, p.t * 40) : [c.top, 0]),
+        sleeveFold: sleeveFolds,
+        ...slacks,
+        shoe: 'heel',
+      };
+    case 'female_wrap_dress': {
+      // one side crosses over the other and ties at the waist
+      const lap = (p: Spot): number => 1.4 - (41 - p.u) * 0.2;
+      return {
+        torso: over(HER, 39.6, 0),
+        square: 2.2,
+        torsoInk: (p) => {
+          const w = Math.abs(p.s);
+          if (p.u < 43 && p.u > 41) return [c.top, 1];
+          if (ahead(p) ? p.u > 48.4 && w < (p.u - 48.4) * 0.72 : p.u > 54.4) return ahead(p) ? collarbones(p) : [c.skin, 0];
+          if (ahead(p) && p.u > 47.2 && w < (p.u - 47.2) * 0.72 + 0.4) return [c.top, 1];
+          if (ahead(p) && p.u <= 48 && near(p.s, (48 - p.u) * 0.7, 0.55)) return [c.top, 0, 1];
+          return [c.top, 0];
+        },
+        torsoFold: waisted,
+        sleeve: [2.6, 2.4, 2.3],
+        sleeveEnd: 0.56,
+        sleeveInk: (p) => (p.t > 0.5 ? [c.top, 1] : [c.top, 0]),
+        sleeveFold: sleeveFolds,
+        skirt: {
+          rows: skirtRows(24.4, 1.8),
+          ink: (p) => {
+            if (p.u > 40) return [c.top, 1];
+            // the tie hangs at her side
+            if (ahead(p) && p.u > 33 && near(p.s, 3.6 + (40 - p.u) * 0.1, 0.8)) return [c.top, 1];
+            if (ahead(p) && near(p.s, lap(p), 0.55)) return [c.top, 0, 1];
+            return p.u < 25.6 ? [c.top, -1] : [c.top, 0];
+          },
+          fold: pleats(37, 36, 0.24),
+        },
+        ...bare,
+        shoe: 'heel',
+      };
+    }
     case 'female_gold_lapel_suit':
       return {
         // a sleeveless waistcoat over cigarette trousers

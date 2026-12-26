@@ -521,15 +521,15 @@ const HEDGE_CONTEST: ChroniclePicture = {
     // one level for both
     c.rect(84, 20, 192, 9, '0').rect(85, 21, 190, 7, 'y').rect(85, 26, 190, 2, 'b').rect(166, 20, 28, 9, '0').rect(168, 22, 24, 5, 'H').rect(176, 22, 8, 4, '8').rect(173, 22, 1, 5, '0').rect(186, 22, 1, 5, '0');
     pickets(f);
-    steps(c, 40, 108, 135);
-    steps(c, 320, 108, 135);
+    steps(c, 49, 108, 135);
+    steps(c, 311, 108, 135);
     shears(f, 68, 71, 1);
     shears(f, 292, 71, -1);
     for (const [x, y] of [[84, 88], [78, 100], [70, 118], [86, 130], [94, 133], [270, 92], [284, 108], [276, 130], [290, 133], [262, 134]] as const) f.rect(x, y, 3, 2, 'w');
   }),
   people: [
-    { who: 'manager', x: 40, footY: 108, side: true, arm: 'point', glare: true },
-    { who: 'rival', x: 320, footY: 108, side: true, arm: 'point', glare: true, flip: true },
+    { who: 'manager', x: 52, footY: 108, side: true, arm: 'point', glare: true },
+    { who: 'rival', x: 308, footY: 108, side: true, arm: 'point', glare: true, flip: true },
   ],
 };
 

@@ -37,10 +37,13 @@ import type { MasteryId, MasteryStorageState } from '../types/mastery';
 import { DEFAULT_USER_CLUB_PROFILE } from '../utils/clubPresets';
 
 /** Pinned: what everybody could wear up to v13.3.0. */
-const FREE_OUTFITS: Record<ManagerGenderId, readonly ManagerOutfitId[]> = {
+const OLD_OUTFITS: Record<ManagerGenderId, readonly ManagerOutfitId[]> = {
   male: ['classic_suit', 'navy_coat', 'team_tracksuit', 'casual_shirt', 'puffer_jacket', 'tuxedo', 'sweater_vest', 'leather_jacket', 'team_polo'],
   female: ['female_blazer', 'female_trench', 'female_tracksuit', 'female_knit_skirt', 'female_coat_scarf', 'female_puffer', 'female_cardigan', 'female_team_polo'],
 };
+/** v15.3 ten more for her, free from the start */
+const V153_OUTFITS: readonly ManagerOutfitId[] = ['female_knit_dress', 'female_crop_denim', 'female_halter_slacks', 'female_tweed_set', 'female_leather_skirt', 'female_evening_dress', 'female_sundress', 'female_tank_shorts', 'female_vneck_knit', 'female_wrap_dress'];
+const FREE_OUTFITS: Record<ManagerGenderId, readonly ManagerOutfitId[]> = { male: OLD_OUTFITS.male, female: [...OLD_OUTFITS.female, ...V153_OUTFITS] };
 const PAIRS: readonly (readonly [ManagerOutfitId, ManagerOutfitId, string, MasteryId])[] = [
   ['champ_trench', 'female_champ_trench', '챔피언 트렌치', 'three_nations'],
   ['gold_lapel_suit', 'female_gold_lapel_suit', '골드 라펠 수트', 'threepeat'],
@@ -176,8 +179,11 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
     expect(FREE_OUTFITS.male.map((o) => to(o, 'female'))).toEqual([
       'female_blazer', 'female_trench', 'female_tracksuit', 'female_knit_skirt', 'female_puffer', 'female_blazer', 'female_cardigan', 'female_coat_scarf', 'female_team_polo',
     ]);
-    expect(FREE_OUTFITS.female.map((o) => to(o, 'male'))).toEqual([
+    expect(OLD_OUTFITS.female.map((o) => to(o, 'male'))).toEqual([
       'classic_suit', 'navy_coat', 'team_tracksuit', 'casual_shirt', 'navy_coat', 'puffer_jacket', 'sweater_vest', 'team_polo',
+    ]);
+    expect(V153_OUTFITS.map((o) => to(o, 'male'))).toEqual([
+      'sweater_vest', 'casual_shirt', 'classic_suit', 'classic_suit', 'leather_jacket', 'tuxedo', 'casual_shirt', 'team_polo', 'sweater_vest', 'classic_suit',
     ]);
   });
 
@@ -436,7 +442,7 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
     expect(outfitButton(one, '챔피언 트렌치')).not.toContain('disabled');
     expect(outfitButton(one, '챔피언 트렌치')).toContain('background-color');
     expect(outfitButton(one, '골드 라펠 수트')).toContain(' disabled=""');
-    expect(one).toContain('감독 의상 (9/12종)');
+    expect(one).toContain('감독 의상 (19/22종)');
     // the way to the locked ones is named once, for as long as one is locked
     expect(one.split('명예의 전당 마스터리 도감').length).toBe(2);
 

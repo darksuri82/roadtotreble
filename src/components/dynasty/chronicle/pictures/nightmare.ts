@@ -483,7 +483,7 @@ const PENGUIN_SILENCE: ChroniclePicture = {
     }),
     palette: { ...HOUSE, w: '#2b6470' },
   },
-  people: [{ who: 'manager', x: 74, footY: 136, side: true, arm: 'plead' }],
+  people: [{ who: 'manager', x: 79, footY: 136, side: true, arm: 'plead' }],
 };
 
 /** a little too high */

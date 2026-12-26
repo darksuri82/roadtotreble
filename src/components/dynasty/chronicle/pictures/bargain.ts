@@ -352,7 +352,7 @@ const ICE_FISHING: ChroniclePicture = {
     f.rect(203, 109, 1, 5, '7').rect(204, 113, 3, 1, '7').rect(206, 111, 1, 2, '7');
   }),
   people: [
-    { who: 'manager', x: 136, footY: 127, side: true, arm: 'point' },
+    { who: 'manager', x: 147, footY: 127, side: true, arm: 'point' },
     { who: 'star', shirt: 'own', x: 216, footY: 138, action: 'corner_arm_raise_signal', frame: 5, view: 1, flip: true, faceMood: 'joy', shadow: false, within: [170, 60, 100, 59] },
   ],
 };
@@ -573,7 +573,7 @@ const BEACH_DETECTOR: ChroniclePicture = {
   },
   people: [
     { who: 'star', shirt: 'own', x: 206, footY: 115, action: 'story_applause_overhead', frame: 5, view: 1, faceMood: 'joy', shadow: false },
-    { who: 'manager', x: 96, footY: 128, side: true, arm: 'point' },
+    { who: 'manager', x: 109, footY: 128, side: true, arm: 'point' },
   ],
 };
 
@@ -633,7 +633,7 @@ const LOST_PROPERTY: ChroniclePicture = {
   }),
   people: [
     { who: 'star', shirt: 'own', x: 158, footY: 93, action: 'corner_arm_raise_signal', frame: 4, view: 3, faceMood: 'joy', shadow: false },
-    { who: 'manager', x: 304, footY: 137, side: true, flip: true, arm: 'plead' },
+    { who: 'manager', x: 292, footY: 137, side: true, flip: true, arm: 'plead' },
   ],
 };
 

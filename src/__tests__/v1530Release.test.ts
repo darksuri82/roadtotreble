@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getManagerAvatarHiResRects, MANAGER_AVATAR_FOOT_Y, resolveManagerRigSourceFromAvatar } from '../components/common/PixelManagerAvatar';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
+import { MASTERY_DEFINITIONS } from '../data/masteryCodex';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { HI_RES_SOLE_EDGE_ROW, MANAGER_HEAD_TOP_OFFSET, resolveHiResCharacterDrawRect } from '../engine/clubhouseCharacterSprites';
 import {
@@ -58,7 +59,7 @@ describe('v15.3.0 release', () => {
       expect(wrongParticle(line), line).toBeFalsy();
     }
     expect(MALE_MANAGER_HAIRS.length + FEMALE_MANAGER_HAIRS.length).toBe(18);
-    expect(MALE_MANAGER_OUTFITS.length + FEMALE_MANAGER_OUTFITS.length).toBe(25);
+    expect(MALE_MANAGER_OUTFITS.length + FEMALE_MANAGER_OUTFITS.length).toBe(35);
   });
 });
 
@@ -100,6 +101,35 @@ describe('v15.3.0 the managers in the match art', () => {
         const nose = face.indexOf(Math.max(...face));
         for (let i = nose + 1; i < face.length; i += 1) expect(face[i], `${hair} ${i}`).toBeLessThanOrEqual(face[i - 1]);
       }
+    }
+  });
+
+  it('a held out or raised arm is as long as a hanging one', () => {
+    for (const [gender, hair, outfit, reachMost, sideMost] of [['male', 'buzz', 'classic_suit', 24, 23], ['female', 'pixie', 'female_blazer', 21, 18]] as const) {
+      const src = source(gender, hair, outfit);
+      const shoulders = managerHeadJoint(gender).y + 15;
+      for (const reach of ['point', 'plead', 'shake'] as const) {
+        const g = bakeManagerFrameGrid(src, 'side', 0, 'default', { reach });
+        let far = 0;
+        for (let y = shoulders; y < shoulders + 24; y += 1) for (let x = HERO_CELL / 2; x < HERO_CELL; x += 1) if (g.get(x, y)) far = Math.max(far, x - HERO_CELL / 2);
+        expect(far, `${gender} ${reach}`).toBeLessThanOrEqual(reachMost);
+        expect(far, `${gender} ${reach}`).toBeGreaterThan(9);
+      }
+      for (const armPose of ['arms_up', 'fist_pump', 'arms_crossed', 'hands_on_head', 'hands_up'] as const) {
+        const g = bakeManagerFrameGrid(src, 'front', 0, 'default', { armPose });
+        let far = 0;
+        for (let y = 0; y < g.h; y += 1) for (let x = 0; x < g.w; x += 1) if (g.get(x, y)) far = Math.max(far, Math.abs(x - HERO_CELL / 2));
+        expect(far, `${gender} ${armPose}`).toBeLessThanOrEqual(sideMost);
+      }
+    }
+  });
+
+  it('she can wear 22 outfits, and every new one is open from the start and belongs to her alone', () => {
+    const fresh = FEMALE_MANAGER_OUTFITS.slice(8, 18);
+    expect(fresh).toHaveLength(10);
+    for (const outfit of fresh) {
+      expect(MASTERY_DEFINITIONS.some((m) => m.reward?.kind === 'outfit' && (m.reward.id === outfit || m.reward.femaleId === outfit)), outfit).toBe(false);
+      expect(MALE_MANAGER_OUTFITS).not.toContain(outfit);
     }
   });
 

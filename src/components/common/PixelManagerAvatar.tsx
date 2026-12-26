@@ -128,6 +128,16 @@ export const FEMALE_OUTFIT_OPTIONS: OutfitOption[] = [
   { id: 'female_puffer', label: '터치라인 패딩', previewColor: '#ece7dd', gender: 'female' },
   { id: 'female_cardigan', label: '가디건 · 슬랙스', previewColor: '#c07a96', gender: 'female' },
   { id: 'female_team_polo', label: '팀 컬러 폴로 · 스커트', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
+  { id: 'female_knit_dress', label: '골지 니트 원피스', previewColor: '#a37a68', gender: 'female' },
+  { id: 'female_crop_denim', label: '크롭 티 · 청바지', previewColor: '#f4f5f8', gender: 'female' },
+  { id: 'female_halter_slacks', label: '홀터넥 · 슬랙스', previewColor: '#23222c', gender: 'female' },
+  { id: 'female_tweed_set', label: '트위드 셋업', previewColor: '#e9b9c4', gender: 'female' },
+  { id: 'female_leather_skirt', label: '민소매 니트 · 가죽 스커트', previewColor: '#e9e0d3', gender: 'female' },
+  { id: 'female_evening_dress', label: '이브닝 드레스', previewColor: '#8a1636', gender: 'female' },
+  { id: 'female_sundress', label: '플라워 원피스', previewColor: '#8fbfe3', gender: 'female' },
+  { id: 'female_tank_shorts', label: '민소매 · 데님 쇼츠', previewColor: '#f3efe6', gender: 'female' },
+  { id: 'female_vneck_knit', label: '브이넥 니트 · 슬랙스', previewColor: '#b7a5d4', gender: 'female' },
+  { id: 'female_wrap_dress', label: '랩 원피스', previewColor: '#1f7a63', gender: 'female' },
   { id: 'female_champ_trench', label: '챔피언 트렌치', previewColor: '#d9c7a0', gender: 'female' },
   { id: 'female_gold_lapel_suit', label: '골드 라펠 수트', previewColor: '#d8ae4c', gender: 'female' },
   { id: 'female_vintage_cardigan', label: '빈티지 가디건', previewColor: '#3f5d45', gender: 'female' },
@@ -217,7 +227,11 @@ function mapOutfitToGender(
   if (outfit === 'female_team_polo') return 'team_polo';
   if (outfit === 'female_puffer') return 'puffer_jacket';
   if (outfit === 'female_cardigan') return 'sweater_vest';
-  if (outfit === 'female_knit_skirt') return 'casual_shirt';
+  if (outfit === 'female_knit_skirt' || outfit === 'female_crop_denim' || outfit === 'female_sundress') return 'casual_shirt';
+  if (outfit === 'female_tank_shorts') return 'team_polo';
+  if (outfit === 'female_knit_dress' || outfit === 'female_vneck_knit') return 'sweater_vest';
+  if (outfit === 'female_leather_skirt') return 'leather_jacket';
+  if (outfit === 'female_evening_dress') return 'tuxedo';
   return 'classic_suit';
 }
 
@@ -396,6 +410,66 @@ export function resolveManagerPalette(
     topHighlight = '#e0a6bc';
     bottomMain = '#e4dccf';
     shoeMain = '#4a3128';
+  } else if (cfg.outfit === 'female_knit_dress') {
+    topMain = '#a37a68';
+    topShade = '#75503f';
+    topHighlight = '#c9a493';
+    bottomMain = '#a37a68';
+    shoeMain = '#33211d';
+  } else if (cfg.outfit === 'female_crop_denim') {
+    topMain = '#f4f5f8';
+    topShade = '#c3c9d6';
+    topHighlight = '#ffffff';
+    bottomMain = '#5f82ab';
+    shoeMain = '#f1f5f9';
+  } else if (cfg.outfit === 'female_halter_slacks') {
+    topMain = '#23222c';
+    topShade = '#14131b';
+    topHighlight = '#53506a';
+    bottomMain = '#e9e1d2';
+    shoeMain = '#23222c';
+  } else if (cfg.outfit === 'female_tweed_set') {
+    topMain = '#e9b9c4';
+    topShade = '#b9808f';
+    topHighlight = '#f8dde3';
+    bottomMain = '#e9b9c4';
+    shoeMain = '#2b2531';
+  } else if (cfg.outfit === 'female_leather_skirt') {
+    topMain = '#e9e0d3';
+    topShade = '#b8a994';
+    topHighlight = '#ffffff';
+    bottomMain = '#1f1c24';
+    shoeMain = '#1f1c24';
+  } else if (cfg.outfit === 'female_evening_dress') {
+    topMain = '#8a1636';
+    topShade = '#570a20';
+    topHighlight = '#c23a5e';
+    bottomMain = '#8a1636';
+    shoeMain = '#b98a35';
+  } else if (cfg.outfit === 'female_sundress') {
+    topMain = '#8fbfe3';
+    topShade = '#5c8bb5';
+    topHighlight = '#c9e2f5';
+    bottomMain = '#8fbfe3';
+    shoeMain = '#efe6d8';
+  } else if (cfg.outfit === 'female_tank_shorts') {
+    topMain = '#f3efe6';
+    topShade = '#c4bba9';
+    topHighlight = '#ffffff';
+    bottomMain = '#54779f';
+    shoeMain = '#f1f5f9';
+  } else if (cfg.outfit === 'female_vneck_knit') {
+    topMain = '#b7a5d4';
+    topShade = '#8472a6';
+    topHighlight = '#dccff0';
+    bottomMain = '#23232e';
+    shoeMain = '#23232e';
+  } else if (cfg.outfit === 'female_wrap_dress') {
+    topMain = '#1f7a63';
+    topShade = '#125041';
+    topHighlight = '#4bab90';
+    bottomMain = '#1f7a63';
+    shoeMain = '#3b241c';
   } else if (cfg.outfit === 'navy_coat') {
     topMain = '#1f365c';
     topShade = '#142440';

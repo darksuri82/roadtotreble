@@ -150,7 +150,7 @@ const PHONE_NIGHT: NewsPhoto = {
     },
     [['hero-pixel-twinkle-slow', (m) => m.rect(96, 114, 1, 1, 'a')]],
   ),
-  people: [{ who: 'manager', side: true, x: 234, footY: 130, flip: true, arm: 'plead' }],
+  people: [{ who: 'manager', side: true, x: 224, footY: 130, flip: true, arm: 'plead' }],
   when: (meta) => !meta.pressName,
 };
 

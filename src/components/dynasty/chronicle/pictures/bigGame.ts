@@ -259,7 +259,7 @@ const BREAK_GLASS: ChroniclePicture = {
   }),
   people: [
     { who: 'star', shirt: 'own', x: 148, footY: 108, action: 'idle', frame: 1, view: 3, faceMood: 'confident', shadow: false },
-    { who: 'manager', x: 264, footY: 138, side: true, arm: 'point', flip: true, step: 1 },
+    { who: 'manager', x: 254, footY: 138, side: true, arm: 'point', flip: true, step: 1 },
   ],
 };
 

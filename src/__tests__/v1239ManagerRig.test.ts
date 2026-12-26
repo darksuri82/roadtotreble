@@ -112,7 +112,7 @@ describe('v12.39 manager rig, v15.3 in the match art (male vs female head coache
     expect(MALE_MANAGER_HAIRS).toHaveLength(10);
     expect(FEMALE_MANAGER_HAIRS).toHaveLength(8);
     expect(MALE_MANAGER_OUTFITS).toHaveLength(13);
-    expect(FEMALE_MANAGER_OUTFITS).toHaveLength(12);
+    expect(FEMALE_MANAGER_OUTFITS).toHaveLength(22);
   });
 
   it('2. the painted male figure is broader across the shoulders than the female one', () => {

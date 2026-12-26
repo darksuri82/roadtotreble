@@ -136,6 +136,12 @@ const SKIRT_OUTFITS = new Set<ManagerOutfitId>([
   'female_knit_skirt',
   'female_coat_scarf',
   'female_team_polo',
+  'female_knit_dress',
+  'female_tweed_set',
+  'female_leather_skirt',
+  'female_evening_dress',
+  'female_sundress',
+  'female_wrap_dress',
   'female_heritage_scarf_coat',
 ]);
 

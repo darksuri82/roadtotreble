@@ -92,15 +92,15 @@ const PHONE_FACES = [
   { label: '주장', channel: 'captain', mood: 'stern', look: LOOKS.tidy },
 ] as const;
 
-/** v15.3 four outfits each: a suit, a coat, one for the training ground and one opened by a mastery */
+/** v15.3 four outfits each; hers show two of the new ones */
 const COACHES: readonly { readonly label: string; readonly avatar: ManagerAvatarConfig }[] = [
   { label: '클래식 수트', avatar: { gender: 'male', skinTone: 'light', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
   { label: '네이비 코트', avatar: { gender: 'male', skinTone: 'peach', hairStyle: 'slick', hairColor: 'brown', outfit: 'navy_coat' } },
   { label: '트레이닝복', avatar: { gender: 'male', skinTone: 'warm', hairStyle: 'fluffy', hairColor: 'blonde', outfit: 'team_tracksuit' } },
   { label: '골드 라펠', avatar: { gender: 'male', skinTone: 'tan', hairStyle: 'buzz', hairColor: 'black', outfit: 'gold_lapel_suit' } },
   { label: '블레이저', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'long_wave', hairColor: 'black', outfit: 'female_blazer' } },
-  { label: '트렌치', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'ponytail', hairColor: 'brown', outfit: 'female_trench' } },
-  { label: '니트 스커트', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'updo_bun', hairColor: 'auburn', outfit: 'female_knit_skirt' } },
+  { label: '크롭 티', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'ponytail', hairColor: 'brown', outfit: 'female_crop_denim' } },
+  { label: '드레스', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'updo_bun', hairColor: 'auburn', outfit: 'female_evening_dress' } },
   { label: '머플러 코트', avatar: { gender: 'female', skinTone: 'warm', hairStyle: 'bob', hairColor: 'black', outfit: 'female_heritage_scarf_coat' } },
 ];
 

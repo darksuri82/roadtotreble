@@ -373,7 +373,7 @@ const STUCK_SNACK: ChroniclePicture = {
   }),
   people: [
     { who: 'star', shirt: 'own', x: 165, footY: 62, action: 'foul_trip_fall', frame: 2, view: 1, faceMood: 'pain', shadow: false, within: [110, 10, 110, 56] },
-    { who: 'manager', x: 278, footY: 136, side: true, flip: true, arm: 'point' },
+    { who: 'manager', x: 263, footY: 136, side: true, flip: true, arm: 'point' },
   ],
 };
 

@@ -110,6 +110,16 @@ export const FEMALE_MANAGER_OUTFITS: readonly ManagerOutfitId[] = [
   'female_puffer',
   'female_cardigan',
   'female_team_polo',
+  'female_knit_dress',
+  'female_crop_denim',
+  'female_halter_slacks',
+  'female_tweed_set',
+  'female_leather_skirt',
+  'female_evening_dress',
+  'female_sundress',
+  'female_tank_shorts',
+  'female_vneck_knit',
+  'female_wrap_dress',
   'female_champ_trench',
   'female_gold_lapel_suit',
   'female_vintage_cardigan',
@@ -204,6 +214,18 @@ export function resolveManagerOutfitTrims(
       return { innerMain: '#f8fafc', topAccent: '#fde68a' };
     case 'female_blazer':
       return { innerMain: '#23232d', topAccent: '#d8ae4c' };
+    case 'female_sundress':
+      return { innerMain: '#fdf8ee', topAccent: '#f0b64a' };
+    case 'female_tank_shorts':
+      return { innerMain: '#f8fafc', topAccent: '#2c3f66' };
+    case 'female_tweed_set':
+      return { innerMain: '#fbf4ee', topAccent: '#2b2531' };
+    case 'female_vneck_knit':
+    case 'female_wrap_dress':
+    case 'female_halter_slacks':
+    case 'female_leather_skirt':
+    case 'female_evening_dress':
+      return { innerMain: '#f8fafc', topAccent: '#d8ae4c' };
     case 'navy_coat':
       return { innerMain: '#1e293b', topAccent: '#94a3b8' };
     case 'classic_suit':
@@ -351,14 +373,14 @@ interface Build {
 const BUILD: Readonly<Record<ManagerGenderId, Build>> = {
   male: {
     head: 71,
-    shoulder: [10.8, 52, -0.2], elbow: [13, 42.2, -1.2], hand: [12.8, 32, 1.8],
+    shoulder: [10.8, 52, -0.2], elbow: [12.8, 42.8, -1.2], hand: [12.8, 33.6, 1.6],
     hip: [4.1, 33.5, 0], knee: [4.4, 19.6, 0.7], ankle: [4.6, 5.4, -0.5],
     arm: [3.7, 3.1, 2.1], fist: 2.4, neck: 3.5,
   },
   female: {
     head: 69,
-    shoulder: [7.2, 51.8, -0.2], elbow: [9.8, 43.2, -1.2], hand: [10.2, 34.4, 1.6],
-    hip: [3.5, 34, -0.2], knee: [3.1, 20, 0.5], ankle: [2.9, 5.8, -0.6],
+    shoulder: [7.2, 51.8, -0.2], elbow: [9.7, 43.8, -1.2], hand: [10.6, 35.8, 1.4],
+    hip: [4, 34, -0.7], knee: [3.2, 20, 0.5], ankle: [2.9, 5.8, -0.6],
     arm: [1.9, 1.6, 1.2], fist: 1.45, neck: 2.2,
   },
 };
@@ -376,28 +398,40 @@ const STILL = [0, 0, 0, 0, 0] as const;
 /** Standing, right foot out, the legs passing, left foot out. */
 const WALK: readonly Stride[] = [
   { bob: 0, right: STILL, left: STILL, hands: [0, 0] },
-  { bob: -1, right: [5, 0.8, 7.4, 0.3, 0.1], left: [0.6, -0.6, -7, 4, -0.62], hands: [-6, 7.5] },
+  { bob: -1, right: [5, 0.8, 7.4, 0.3, 0.1], left: [0.6, -0.6, -7, 4, -0.62], hands: [-4.4, 5] },
   { bob: 0, right: STILL, left: [5, 1.6, -1.4, 5.4, -0.4], hands: [0.5, 0.5] },
-  { bob: -1, right: [0.6, -0.6, -7, 4, -0.62], left: [5, 0.8, 7.4, 0.3, 0.1], hands: [7.5, -6] },
+  { bob: -1, right: [0.6, -0.6, -7, 4, -0.62], left: [5, 0.8, 7.4, 0.3, 0.1], hands: [5, -4.4] },
 ];
 
 /** Standing seen from the side: the far foot half a step ahead, so there are two legs to see. */
 const ASIDE: Stride = { bob: 0, right: [0, 0, -1.2, 0, 0], left: [1, 0, 2, 0, 0], hands: [0, 0] };
 
-/** Elbow and hand of a raised or folded arm, for a man's shoulders (hers are drawn in by the difference). */
-const POSED: Readonly<Record<Exclude<ManagerRigArmPose, 'walk'>, readonly [right: readonly [Point, Point], left: readonly [Point, Point]]>> = {
-  arms_up: [[[-18.6, 59.6, 2.5], [-20, 74, 3]], [[18.6, 59.6, 2.5], [20, 74, 3]]],
-  fist_pump: [[[-17.2, 45, 3], [-17, 59.4, 7]], [[15.8, 43.4, -1.6], [11.6, 35, 5.4]]],
-  arms_crossed: [[[-14, 43.4, 3.4], [5, 46.8, 10]], [[14, 43.4, 3.4], [-6.4, 43.6, 10.6]]],
-  hands_on_head: [[[-20.6, 64.6, 3], [-11.4, 78, 8.5]], [[20.6, 64.6, 3], [11.4, 78, 8.5]]],
-  hands_up: [[[-16.8, 44.4, 4], [-17.6, 59, 8]], [[16.8, 44.4, 4], [17.6, 59, 8]]],
+type ArmWay = readonly [upper: Point, fore: Point];
+
+/**
+ * Which way the upper arm and the forearm run in a raised or folded arm (out from the body, up, forward).
+ * Only the way: the bones keep the length they hang with, so no pose can draw a long arm.
+ */
+const POSED: Readonly<Record<Exclude<ManagerRigArmPose, 'walk'>, readonly [right: ArmWay, left: ArmWay]>> = {
+  arms_up: [[[6.6, 7, 1.5], [1.4, 10, 0.5]], [[6.6, 7, 1.5], [1.4, 10, 0.5]]],
+  fist_pump: [[[5, -6, 3.5], [0.4, 9, 3]], [[4.4, -8, -2], [-4, -7, 5]]],
+  arms_crossed: [[[-1.6, -7, 6], [-10, 1.4, 1.2]], [[-1.6, -8.4, 4.6], [-10, 0.6, 1.4]]],
+  hands_on_head: [[[8, 5.4, 2.4], [-4.6, 8.8, 4]], [[8, 5.4, 2.4], [-4.6, 8.8, 4]]],
+  hands_up: [[[4.6, -7, 3], [1.2, 9, 3.5]], [[4.6, -7, 3], [1.2, 9, 3.5]]],
 };
 
-/** Elbow and hand of an arm held out in profile, for a man's shoulder. */
-const REACHING: Readonly<Record<ManagerRigReach, readonly [Point, Point]>> = {
-  point: [[11, 45.6, 12], [9.4, 51.4, 24.4]],
-  plead: [[11.4, 39.4, 9.6], [9.6, 45.4, 21.6]],
-  shake: [[11.4, 40.4, 9.4], [9.6, 42.4, 22]],
+/** The same for an arm held out in profile. */
+const REACHING: Readonly<Record<ManagerRigReach, ArmWay>> = {
+  point: [[0.2, -5, 7], [-0.8, 3.4, 9]],
+  plead: [[0.4, -8, 4.6], [-0.8, 3.6, 9]],
+  shake: [[0.4, -8, 4.6], [-0.8, 0.8, 9]],
+};
+
+const span = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+/** the end of a bone `len` long that runs from `at` the given way on one side of the body */
+const boneEnd = (at: Point, way: Point, len: number, side: 1 | -1): Point => {
+  const k = len / Math.hypot(way[0], way[1], way[2]);
+  return [at[0] + side * way[0] * k, at[1] + way[1] * k, at[2] + way[2] * k];
 };
 
 const [G_LEG_FAR, G_LEG_NEAR, G_SHOE_FAR, G_SHOE_NEAR, G_NECK, G_TOP, G_SKIRT, G_COLLAR, G_SCARF, G_FORE_FAR, G_FORE_NEAR, G_INNER, G_LINING] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -483,12 +517,12 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     parts.push({
       // the plain cloth of the trousers: no seam runs over it
       under: true, group: G_LEG_NEAR, k: 1.6, square: 2.3, paint: (p) => cut.legInk({ ...p, t: 0, out: 0, fwd: 9 }),
-      hull: rise(her ? [[40, 5.2, 3.6, -0.2], [36, 6.5, 4.2, -0.3], [33, 6.4, 3.4, -0.3], [30, 5.8, 1.4, -0.3]] : [[38.6, 7.7, 4.6, 0], [34.5, 8, 4.9, -0.2], [31, 7.6, 4, -0.2], [28, 7, 1.8, -0.2]]),
+      hull: rise(her ? [[40, 5.4, 3.7, -0.3], [36, 7.3, 4.2, -0.6], [33, 7.3, 3.6, -0.6], [30, 6.2, 1.5, -0.5]] : [[38.6, 7.7, 4.6, 0], [34.5, 8, 4.9, -0.2], [31, 7.6, 4, -0.2], [28, 7, 1.8, -0.2]]),
     });
   }
 
   // the neck, the garment, what goes round the neck
-  parts.push({ group: G_NECK, k: 0.5, paint: () => [c.skin, -1], balls: limb([[0, b.head - 17 + step.bob, view === 'side' ? -0.7 : -1], [0, b.head - 9 + step.bob, view === 'side' ? 1.4 : 0]], (t) => b.neck + (view === 'side' ? 0.7 * (1 - t) : 0), 8) });
+  parts.push({ group: G_NECK, k: 0.5, paint: () => [c.skin, -1], balls: limb([[0, b.head - 17 + step.bob, view === 'side' ? -0.6 : -1], [0, b.head - 9 + step.bob, view === 'side' ? (her ? -0.7 : -0.2) : 0]], (t) => b.neck + (view === 'side' ? 0.5 * (1 - t) : 0), 8) });
   if (cut.inner) parts.push({ group: G_INNER, k: 0.6, square: cut.square, hull: rise(sway(cut.inner.rows)), paint: still(cut.inner.ink), fold: crease(cut.inner.fold) });
   const { gap } = cut;
   if (gap && view !== 'back') parts.push({ under: true, group: G_LINING, k: 0.6, square: cut.square, lining: true, hull: rise(sway(cut.torso)), paint: () => [c.top, 0, 1] });
@@ -510,17 +544,19 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
   }
 
   // the arms
-  const narrow = b.shoulder[0] - BUILD.male.shoulder[0];
+  const upperArm = span(b.shoulder, b.elbow);
+  const foreArm = span(b.elbow, b.hand);
   for (const side of [-1, 1] as const) {
     const near = view === 'side' ? side === -1 : true;
-    const shoulder: Point = [side * b.shoulder[0], b.shoulder[1] + step.bob, b.shoulder[2]];
     const swing = step.hands[side === -1 ? 0 : 1];
     const held = view === 'side' && side === 1 ? reach : undefined;
     const posed = held ? REACHING[held] : arms === 'walk' ? null : POSED[arms][side === -1 ? 0 : 1];
-    const drawnIn = (p: Point): Point => [p[0] + side * narrow * (arms === 'arms_crossed' ? 0.8 : 0.62), p[1] - (her ? 1.6 : 0), p[2] - (her ? 1 : 0)];
-    const elbow: Point = posed ? drawnIn(posed[0]) : [side * (b.elbow[0] - (swing > 0 ? 0.6 : 0)), b.elbow[1] + step.bob + Math.abs(swing) * 0.12, b.elbow[2] + swing * 0.42];
-    const hand: Point = posed ? drawnIn(posed[1]) : [side * (b.hand[0] - (swing > 0 ? 1.6 : 0)), b.hand[1] + step.bob + Math.abs(swing) * 0.3 + (swing > 0 ? 1 : 0), b.hand[2] + swing * 1.06];
     const raised = posed !== null && !held && arms !== 'arms_crossed';
+    // the shoulder lifts with an arm over the head
+    const lift = arms === 'arms_up' || arms === 'hands_on_head' ? 1.6 : 0;
+    const shoulder: Point = [side * b.shoulder[0], b.shoulder[1] + step.bob + lift, b.shoulder[2]];
+    const elbow: Point = posed ? boneEnd(shoulder, posed[0], upperArm, side) : [side * (b.elbow[0] - (swing > 0 ? 0.6 : 0)), b.elbow[1] + step.bob + Math.abs(swing) * 0.08, b.elbow[2] + swing * 0.46];
+    const hand: Point = posed ? boneEnd(elbow, posed[1], foreArm, side) : [side * (b.hand[0] - (swing > 0 ? 1.2 : 0)), b.hand[1] + step.bob + Math.abs(swing) * 0.22, b.hand[2] + swing * 1.06];
     const joints = [shoulder, elbow, hand];
     const curve = (r: readonly [number, number, number]) => (t: number): number => (t < 0.5 ? r[0] + (r[1] - r[0]) * t * 2 : r[1] + (r[2] - r[1]) * (t - 0.5) * 2);
     const balls = limb(joints, curve(cut.sleeve), 26);
@@ -542,11 +578,11 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     });
     if (held && held !== 'shake') {
       // the finger that points, or the open palm
-      const tip = past(her ? 7 : 8.4);
-      parts.push({ group: fore, k: 0.3, side, paint: () => [c.skin, 0], balls: limb([past(2), held === 'point' ? tip : [tip[0], tip[1] + 0.6, tip[2] - 1.2]], () => (held === 'point' ? (her ? 0.8 : 1) : her ? 1.05 : 1.4), 8) });
+      const tip = past(her ? 5 : 6);
+      parts.push({ group: fore, k: 0.3, side, paint: () => [c.skin, 0], balls: limb([past(1.6), held === 'point' ? tip : [tip[0], tip[1] + 0.6, tip[2] - 1.2]], () => (held === 'point' ? (her ? 0.8 : 1) : her ? 1.05 : 1.4), 8) });
     }
   }
-  return { parts, head: view === 'side' ? [0, b.head - (her ? 1.5 : 0) + step.bob, her ? 2.6 : 2] : [0, b.head + step.bob, 0.4] };
+  return { parts, head: view === 'side' ? [0, b.head - (her ? 1 : 0) + step.bob, her ? -1.4 : -0.6] : [0, b.head + step.bob, 0.4] };
 }
 
 // ----------------------------------------------------------------------------
