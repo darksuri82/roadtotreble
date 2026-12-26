@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.0.1 ~ v15.0.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.1.0 ~ v15.1.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,18 +50,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1500' | 'v1421' | 'v1420' | 'v1410' | 'v1401';
+type WhatsNewTabId = 'v1510' | 'v1500' | 'v1421' | 'v1420' | 'v1410';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1510', label: '발에 붙는 공·넓은 경기장', badge: '15.1.0' },
   { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
   { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
   { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
   { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
-  { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -90,13 +90,6 @@ const SENT_OFF: ReadonlyArray<readonly [string, string, string]> = [
 const EXTRA_TIME_RATINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['골이 없던 연장', '평점이 바뀜', '그대로'],
   ['연장 전반의 골', '두 번 계산', '한 번'],
-];
-
-/** v14.0.1 pictures drawn per second right after the kick-off, before and after, in the test browser */
-const SMOOTHNESS: ReadonlyArray<readonly [string, string, string]> = [
-  ['PC 1배속', '51', '59'],
-  ['PC 4배속', '49', '58'],
-  ['휴대폰 화면', '37', '59'],
 ];
 
 /** v15.0.0 what is seen at each contact, in the colour its burst has on the pitch */
@@ -194,7 +187,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1500');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1510');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -310,10 +303,63 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1510' && (
+            <UpdateSheet
+              version="v15.1.0"
+              isLatest
+              headline="공이 발에 붙고, 경기장이 넓어졌습니다"
+              dek="2D 경기가 더 부드럽게 움직입니다. 헤딩과 선방과 발재간의 동작도 크게 다시 잡았습니다."
+              sections={[
+                {
+                  title: '더 커진 동작',
+                  body: (
+                    <>
+                      <Suspense fallback={<div className="aspect-[2/1] w-full rounded-md bg-raised" />}>
+                        <MatchMotionStrip set="bodies" />
+                      </Suspense>
+                      <p>
+                        • 헤딩은 몸을 활처럼 젖혔다가 <strong className="text-emerald-300">이마로 내리찍습니다</strong>. 골키퍼는 손과 발을 끝까지 뻗습니다.
+                      </p>
+                      <p>• 트래핑과 발재간에서 팔과 다리가 서로 반대로 크게 움직입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '발에 붙는 공',
+                  body: (
+                    <>
+                      <p>• 드리블할 때 달리는 발 바로 앞에서 공이 구릅니다.</p>
+                      <p>• 트래핑과 발재간은 공을 만지는 발에, 킥은 발끝에 공이 붙습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '넓어진 경기장',
+                  body: (
+                    <>
+                      <svg viewBox="0 0 174 82" className="block h-auto w-full rounded-md bg-raised" shapeRendering="crispEdges" aria-hidden>
+                        <rect x="0.5" y="0.5" width="173" height="81" fill="#24512f" stroke="#a7f3d0" />
+                        <path d="M87 1v80M1 20h22v42h-22M173 20h-22v42h22" fill="none" stroke="#a7f3d0" strokeOpacity="0.55" />
+                        <rect x="12.5" y="6.5" width="149" height="69" fill="none" stroke="#e2e8f0" strokeOpacity="0.7" strokeDasharray="3 3" />
+                      </svg>
+                      <p>
+                        • 가로와 세로가 <strong className="text-emerald-300">16%</strong>씩 넓어졌습니다. 점선이 예전 크기입니다.
+                      </p>
+                      <p>• 화면에서만 넓어졌습니다. 경기 결과를 정하는 방식은 그대로입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '부드러운 움직임',
+                  body: <p>• 휴대폰에서 한 장면을 그리는 시간이 40% 넘게 줄었습니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1500' && (
             <UpdateSheet
               version="v15.0.0"
-              isLatest
               headline="2D 경기의 선수를 새로 그렸습니다"
               dek="337가지 동작을 모두 더 촘촘한 도트로 바꾸고, 공과 몸이 부딪칠 때의 타격감을 키웠습니다."
               sections={[
@@ -506,46 +552,6 @@ export function WhatsNewModal({
                     <>
                       <p>• 지금 커리어의 팀은 시즌의 설정과 호흡을 가져옵니다. 다른 팀은 빈 상태로 시작합니다.</p>
                       <p>• 대회가 끝날 때까지 남고, 시즌의 설정은 바뀌지 않습니다.</p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1401' && (
-            <UpdateSheet
-              version="v14.0.1"
-              headline="2D 경기의 끊김을 고쳤습니다"
-              dek="경기 초반과 소리가 나는 순간에 화면이 잠깐씩 멈칫하던 문제를 고쳤습니다."
-              sections={[
-                {
-                  title: '끊김 수정',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {SMOOTHNESS.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 font-mono text-[11px] tabular-nums whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 킥오프 직후 1초에 그리는 장면 수입니다. 시험용 PC에서 쟀고, 기기에 따라 다릅니다.</p>
-                      <p>• 휴대폰에서 선수 크기를 맞추는 작업이 되풀이되던 문제도 고쳤습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '그대로인 것',
-                  body: (
-                    <>
-                      <p>• 선수 그림, 움직임, 경기 결과는 바뀌지 않았습니다.</p>
-                      <p>• 강한 슈팅이나 선방 순간의 아주 짧은 멈춤은 타격감을 위한 연출입니다.</p>
                     </>
                   ),
                 },

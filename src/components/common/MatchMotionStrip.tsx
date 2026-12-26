@@ -47,11 +47,32 @@ const LOOKS = {
 const SHOTS: readonly Shot[] = [
   { label: '슛', action: 'power_kick', frame: 3, look: LOOKS.tidy },
   { label: '발리', action: 'volley_kick', frame: 3, look: LOOKS.dreads },
-  { label: '헤딩', action: 'header_jump', frame: 3, look: LOOKS.long },
+  { label: '헤딩', action: 'header_jump', frame: 4, look: LOOKS.long },
   { label: '태클', action: 'slide_tackle', frame: 3, look: LOOKS.spiky },
   { label: '선방', action: 'gk_dive', frame: 3, look: LOOKS.buzz, isGk: true },
   { label: '세리머니', action: 'celebrate', frame: 2, look: LOOKS.tidy },
 ];
+
+/** v15.1 eight of the bodies staged again */
+const BODIES: readonly Shot[] = [
+  { label: '젖히기', action: 'header_jump', frame: 3, look: LOOKS.long },
+  { label: '헤딩', action: 'header_jump', frame: 4, look: LOOKS.long },
+  { label: '발재간', action: 'skill_croqueta', frame: 4, look: LOOKS.dreads },
+  { label: '몸싸움', action: 'def_shoulder_charge_win', frame: 3, look: LOOKS.spiky },
+  { label: '펀칭', action: 'gk_double_punch', frame: 3, look: LOOKS.buzz, isGk: true },
+  { label: '대자 선방', action: 'gk_starfish_jump', frame: 3, look: LOOKS.buzz, isGk: true },
+  { label: '다리 선방', action: 'gk_foot_save_kick', frame: 3, look: LOOKS.buzz, isGk: true },
+  { label: '세리머니', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.tidy },
+];
+
+function ShotCard({ shot }: { shot: Shot }) {
+  return (
+    <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
+      <HeroShot shot={shot} />
+      <figcaption className="bg-raised py-1">{shot.label}</figcaption>
+    </figure>
+  );
+}
 
 function HeroShot({ shot }: { shot: Shot }) {
   const paths = useMemo(() => {
@@ -77,7 +98,16 @@ function HeroShot({ shot }: { shot: Shot }) {
 const BEFORE: Shot = { label: '예전', action: 'idle', frame: 0, look: LOOKS.long };
 
 /** v15.0 the same man in the old picture and the new one, and six of the actions. Loaded with the popup only. */
-export default function MatchMotionStrip() {
+export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' }) {
+  if (set === 'bodies') {
+    return (
+      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
+        {BODIES.map((shot) => (
+          <ShotCard key={shot.label} shot={shot} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
       <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
@@ -99,10 +129,7 @@ export default function MatchMotionStrip() {
         <figcaption className="bg-raised py-1 text-emerald-300">지금</figcaption>
       </figure>
       {SHOTS.map((shot) => (
-        <figure key={shot.action} className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-          <HeroShot shot={shot} />
-          <figcaption className="bg-raised py-1">{shot.label}</figcaption>
-        </figure>
+        <ShotCard key={shot.action} shot={shot} />
       ))}
     </div>
   );
