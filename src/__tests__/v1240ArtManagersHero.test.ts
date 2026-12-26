@@ -40,7 +40,7 @@ const isBlush = (c: string | null): boolean => {
 /** The mouth, row by row from the top: [row, minX, maxX][]. */
 function mouthRows(g: PixelGrid): [number, number, number][] {
   const rows: [number, number, number][] = [];
-  for (let y = 30; y < 42; y += 1) {
+  for (let y = 27; y < 42; y += 1) {
     let min = 99;
     let max = -1;
     for (let x = 0; x < g.w; x += 1) {

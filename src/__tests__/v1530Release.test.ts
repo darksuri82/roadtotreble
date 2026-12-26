@@ -83,7 +83,7 @@ describe('v15.3.0 the managers in the match art', () => {
       while (g.get(b + 1, y)) b += 1;
       return b - a + 1;
     };
-    expect(middle(her, 71)).toBeGreaterThanOrEqual(middle(her, 57) + 4);
+    expect(middle(her, 64)).toBeGreaterThanOrEqual(middle(her, 52) + 4);
   });
 
   it('a long coat and a skirt swing out with the step and hide the legs above the hem', () => {

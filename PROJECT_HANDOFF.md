@@ -27,9 +27,9 @@
 - **UI 미니멀리즘 원칙**: 게임 플레이 화면에 장황한 설명 문구·홍보 배너·잡다한 텍스트를 배치하지 않고, 간결한 아이콘·수치로만 표현하며 상세 설명은 기존 가이드/전술 도감 모달 및 클릭형 `?` 팝오버(`InfoHelpButton.tsx`, `UnifiedTacticsStrip.tsx`, `ManagerFitBadge.tsx`) 내부에만 수록.
 - **v15.3.0 새 감독 그림 (`clubhouseManagerRig.ts` · `managerFigurePainter.ts` · `managerWardrobe.ts` · `managerFace.ts` · `managerHeroHeadArt.ts`)**
   - ① **감독도 선수와 같은 칸**: 96×96, 가운데 48열, 발바닥 93행(`MANAGER_RIG_FOOT_Y`), 외곽선 94행. 장면 좌표는 옛 단위 그대로이고 도트 하나가 `MANAGER_RIG_DOT`(2/3). 장면(SVG)은 `ManagerFigure`, 아바타는 `PixelManagerAvatar`, 클럽하우스는 `drawCharacterSpriteFrame`.
-  - ② **옷을 추가할 때**: `managerWardrobe.ts`의 `cutOf`에 재단(`Cut`: 몸통 줄, 소매, 깃, 치마, 신발) 하나를 추가하면 앞 · 옆 · 뒤 · 걷기 · 자세가 모두 나옴. 좌표는 `s`(왼오른), `u`(발에서 위로), `f`(앞뒤).
+  - ② **옷을 추가할 때**: `managerWardrobe.ts`의 `cutOf`에 재단(`Cut`: 몸통 줄, 소매, 깃, 치마, 신발) 하나를 추가하면 앞 · 옆 · 뒤 · 걷기 · 자세가 모두 나옴. 앞을 연 코트는 `gap`(벌어진 폭)과 `inner`(안에 입은 옷)를 함께 줌. 좌표는 `s`(왼오른), `u`(발에서 위로), `f`(앞뒤). 앞으로 뻗은 팔은 `reach`(`point` · `plead` · `shake`).
   - ③ **머리 도안 `managerHeroHeadArt.ts`는 생성된 자료**: 글자마다 색 단계가 정해져 있음(모자 `xyzw`, 챙 `stv`, 배지와 머리끈 `pqr`). 얼굴은 `managerFace.ts`가 그 위에 그림.
-  - ④ **여자 감독의 기준**: 곱고 세련된 맞춤옷. 몸을 성적으로 강조하는 그림은 넣지 않음.
+  - ④ **감독의 기준**: 20대의 세련된 얼굴과 몸에 붙는 옷. 어깨나 다리가 드러나는 옷까지는 괜찮고, 몸을 성적으로 강조하는 그림은 넣지 않음. 실제 유명인을 닮게 그리지 않음.
   - ⑤ **휴대폰 얼굴**은 `bakeManagerPortraitGrid`로 구운 같은 감독 그림에 소품(의자 · 계약서 · 헤드셋 · 기자증)을 얹음. 표정 여섯이 서로 20도트 이상 달라야 함(`v1291SenderPortraits.test.ts`).
   - ⑥ **롤백**: 작업 전 태그 `stable-before-all-screens-art`(`1b2cd61`, v15.0.0 — 로컬 태그).
 - **v15.2.0 모든 화면의 새 선수 그림 (`matchSpriteArt.ts` · `clubhouseCharacterSprites.ts` · `phonePortraitPixels.ts` · `useCanvasRenderScale.ts`)**

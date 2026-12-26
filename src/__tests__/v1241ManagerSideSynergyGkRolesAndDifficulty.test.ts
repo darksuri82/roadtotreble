@@ -143,9 +143,10 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
     // the skinhead shows a full skull of skin where the balding style keeps its side/back fringe
     const countSkin = (src: typeof shaved) => {
       const g = bakeManagerFrameGrid(src, 'side', 0);
+      const light = (hex: string) => [1, 3, 5].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0);
       let n = 0;
       for (let y = 0; y < managerHeadJoint('male').y + 12; y += 1) {
-        for (let x = 0; x < MANAGER_RIG_CELL; x += 1) if (g.get(x, y) === src.skinBase) n += 1;
+        for (let x = 0; x < MANAGER_RIG_CELL; x += 1) if (light(g.get(x, y) ?? '#000000') >= light(src.skinShadow)) n += 1;
       }
       return n;
     };

@@ -49,11 +49,15 @@ export type ManagerRigArmPose =
   | 'arms_crossed'
   | 'hands_on_head'
   | 'hands_up';
+/** The far arm of a manager seen from the side: pointing at someone, held out with the palm up, or given to be shaken. */
+export type ManagerRigReach = 'point' | 'plead' | 'shake';
 /** Small face overlays used by the avatar portraits on top of an expression. */
 export type ManagerRigFaceAccent = 'none' | 'shades' | 'glare' | 'wink' | 'tears' | 'hope' | 'fury';
 
 export interface ManagerRigOptions {
   readonly armPose?: ManagerRigArmPose;
+  /** side view: what the far arm does while the near one hangs */
+  readonly reach?: ManagerRigReach;
   readonly accent?: ManagerRigFaceAccent;
   readonly beard?: PlayerBeardStyleId;
   /** the colour of a pair of glasses */
@@ -297,7 +301,7 @@ function headOf(src: ManagerRigSource, look: Look, view: ManagerRigView, express
   const ink: Readonly<Record<string, number>> = {
     a: S[3], b: mix(S[3], S[2], 0.6), c: S[2], d: S[1], e: S[0], h: S[4],
     f: mix(S[2], H[3], 0.42), g: mix(S[2], H[3], 0.66), k: mix(S[2], H[3], 0.22),
-    x: K[4], y: K[3], z: K[2], w: K[1], p: T[4], q: T[3], r: T[2], s: K[2], t: K[1], v: K[0],
+    x: K[4], y: K[3], z: K[2], w: K[1], p: T[4], q: T[3], r: T[2], s: mix(K[2], K[1], 0.7), t: mix(K[1], K[0], 0.45), v: K[0],
   };
   const cells = readManagerHead(src.avatarConfig.hairStyle, view);
   const face = view === 'back' ? null : drawManagerFace({
@@ -384,6 +388,13 @@ const POSED: Readonly<Record<Exclude<ManagerRigArmPose, 'walk'>, readonly [right
   hands_up: [[[-16.8, 44.4, 4], [-17.6, 59, 8]], [[16.8, 44.4, 4], [17.6, 59, 8]]],
 };
 
+/** Elbow and hand of an arm held out in profile, for a man's shoulder. */
+const REACHING: Readonly<Record<ManagerRigReach, readonly [Point, Point]>> = {
+  point: [[11, 45.6, 12], [9.4, 51.4, 24.4]],
+  plead: [[11.4, 39.4, 9.6], [9.6, 45.4, 21.6]],
+  shake: [[11.4, 40.4, 9.4], [9.6, 42.4, 22]],
+};
+
 const [G_LEG_FAR, G_LEG_NEAR, G_SHOE_FAR, G_SHOE_NEAR, G_NECK, G_TOP, G_SKIRT, G_COLLAR, G_SCARF, G_FORE_FAR, G_FORE_NEAR, G_INNER, G_LINING] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /** A shoe under the ankle, tipped by the stride. */
@@ -423,7 +434,7 @@ function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boo
   return parts;
 }
 
-function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, frame: number, arms: ManagerRigArmPose): { readonly parts: readonly FigurePart[]; readonly head: Point } {
+function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, frame: number, arms: ManagerRigArmPose, reach?: ManagerRigReach): { readonly parts: readonly FigurePart[]; readonly head: Point } {
   const { gender = 'male', outfit } = src.avatarConfig;
   const her = gender === 'female';
   const b = BUILD[gender];
@@ -494,11 +505,12 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     const near = view === 'side' ? side === -1 : true;
     const shoulder: Point = [side * b.shoulder[0], b.shoulder[1] + step.bob, b.shoulder[2]];
     const swing = step.hands[side === -1 ? 0 : 1];
-    const posed = arms === 'walk' ? null : POSED[arms][side === -1 ? 0 : 1];
+    const held = view === 'side' && side === 1 ? reach : undefined;
+    const posed = held ? REACHING[held] : arms === 'walk' ? null : POSED[arms][side === -1 ? 0 : 1];
     const drawnIn = (p: Point): Point => [p[0] + side * narrow * (arms === 'arms_crossed' ? 0.8 : 0.62), p[1] - (her ? 1.6 : 0), p[2] - (her ? 1 : 0)];
     const elbow: Point = posed ? drawnIn(posed[0]) : [side * (b.elbow[0] - (swing > 0 ? 0.6 : 0)), b.elbow[1] + step.bob + Math.abs(swing) * 0.12, b.elbow[2] + swing * 0.42];
     const hand: Point = posed ? drawnIn(posed[1]) : [side * (b.hand[0] - (swing > 0 ? 1.6 : 0)), b.hand[1] + step.bob + Math.abs(swing) * 0.3 + (swing > 0 ? 1 : 0), b.hand[2] + swing * 1.06];
-    const raised = posed !== null && arms !== 'arms_crossed';
+    const raised = posed !== null && !held && arms !== 'arms_crossed';
     const joints = [shoulder, elbow, hand];
     const curve = (r: readonly [number, number, number]) => (t: number): number => (t < 0.5 ? r[0] + (r[1] - r[0]) * t * 2 : r[1] + (r[2] - r[1]) * (t - 0.5) * 2);
     const balls = limb(joints, curve(cut.sleeve), 26);
@@ -510,14 +522,19 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     const lower = balls.filter(([, , t]) => t >= split - 0.02 && t <= cut.sleeveEnd);
     if (posed && lower.length > 0) parts.push({ group: fore, k: 0.6, side, paint: cut.sleeveInk, fold: cut.sleeveFold, balls: lower, overHead: raised });
     if (cut.sleeveEnd < 1) parts.push({ group: fore, k: 0.6, side, paint: () => [c.skin, 0], balls: limb(joints, curve(b.arm), 24).filter(([, , t]) => t >= cut.sleeveEnd - 0.14), overHead: raised });
-    const reach = [hand[0] - elbow[0], hand[1] - elbow[1], hand[2] - elbow[2]];
-    const len = Math.hypot(reach[0], reach[1], reach[2]) || 1;
-    const past = (d: number): Point => [hand[0] + (reach[0] / len) * d, hand[1] + (reach[1] / len) * d, hand[2] + (reach[2] / len) * d];
+    const way = [hand[0] - elbow[0], hand[1] - elbow[1], hand[2] - elbow[2]];
+    const len = Math.hypot(way[0], way[1], way[2]) || 1;
+    const past = (d: number): Point => [hand[0] + (way[0] / len) * d, hand[1] + (way[1] / len) * d, hand[2] + (way[2] / len) * d];
     const open = arms === 'hands_up';
     parts.push({
       group: fore, k: 0.6, side, paint: () => [c.skin, 0], overHead: raised,
       balls: limb([past(0.8), past(open ? 4.8 : her ? 2.8 : 3.4)], (t) => b.fist * (t < 0.5 ? 0.92 + t * 0.2 : 1.02 - (t - 0.5) * (open ? 0.7 : 0.3)), 6),
     });
+    if (held && held !== 'shake') {
+      // the finger that points, or the open palm
+      const tip = past(her ? 7 : 8.4);
+      parts.push({ group: fore, k: 0.3, side, paint: () => [c.skin, 0], balls: limb([past(2), held === 'point' ? tip : [tip[0], tip[1] + 0.6, tip[2] - 1.2]], () => (held === 'point' ? (her ? 0.8 : 1) : her ? 1.05 : 1.4), 8) });
+    }
   }
   return { parts, head: [0, b.head + step.bob, view === 'side' ? 0.6 : 0.4] };
 }
@@ -559,7 +576,7 @@ export function bakeManagerFrameGrid(
   const look = lookOf(app);
   const frame = ((Math.floor(frameIdx) % MANAGER_RIG_WALK_FRAMES) + MANAGER_RIG_WALK_FRAMES) % MANAGER_RIG_WALK_FRAMES;
   const arms = view === 'front' ? (options.armPose ?? DEFAULT_ARMS[expression]) : 'walk';
-  const body = bodyParts(app, look, view, frame, arms);
+  const body = bodyParts(app, look, view, frame, arms, options.reach);
   const pixels = paintFigure(body.parts, view, { ...headOf(app, look, view, expression, options), at: body.head });
   const g = new PixelGrid(MANAGER_RIG_CELL, MANAGER_RIG_CELL);
   for (let i = 0; i < pixels.length; i += 1) {

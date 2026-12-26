@@ -292,7 +292,7 @@ export function WhatsNewModal({
               version="v15.3.0"
               isLatest
               headline="감독과 감독 옷을 새로 그렸습니다"
-              dek="머리 모양 18가지와 옷 25벌이 선수와 같은 촘촘한 도트입니다."
+              dek="얼굴과 몸매, 머리 모양 18가지, 옷 25벌이 모두 바뀌었습니다."
               sections={[
                 {
                   title: '새 감독',
@@ -302,9 +302,9 @@ export function WhatsNewModal({
                         <MatchMotionStrip set="managers" />
                       </Suspense>
                       <p>
-                        • 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>입니다. 여자 감독은 얼굴을 곱게 다시 그렸고 옷의 허리선이 살아 있습니다.
+                        • 얼굴이 작아지고 다리가 길어졌습니다. 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>이고, 여자 감독은 허리가 잘록합니다.
                       </p>
-                      <p>• 걸을 때 코트와 치마의 밑단이 걸음에 맞춰 흔들립니다.</p>
+                      <p>• 옷은 모두 몸에 붙게 다시 재단했습니다. 코트는 앞을 열어 입고, 치마와 재킷은 짧아졌습니다.</p>
                     </>
                   ),
                 },

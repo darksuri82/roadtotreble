@@ -272,18 +272,18 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
         expect(Math.min(redrawn(champ, free), redrawn(free, champ)), `${view} ${frame}`).toBeGreaterThan(100);
       }
     }
-    // a thigh-length coat over the same navy trousers and brown dress shoes as the male one
+    // a belted coat that ends above the knee, in the colours of the male one, over bare legs
     const [male, female] = PAIRS[0].slice(0, 2).map((o, i) => source(GENDERS[i], o as ManagerOutfitId));
     expect([female.bottomMain, female.shoeMain, female.topMain]).toEqual([male.bottomMain, male.shoeMain, male.topMain]);
     const front = bake(female, { view: 'front', frame: 0 });
     const row = (y: number) => Array.from({ length: MANAGER_RIG_CELL }, (_, x) => front.get(x, y));
-    expect(row(72)).toContain(female.topMain);
+    expect(row(66)).toContain(female.topMain);
     for (const y of [81, 86]) {
       const inks = row(y).filter((c): c is string => c !== null);
       expect(inks.length, `row ${y}`).toBeGreaterThan(8);
       expect(inks, `row ${y}`).not.toContain(female.topMain);
-      // navy: every shade of the cloth has more blue in it than red
-      for (const c of inks) expect(Number.parseInt(c.slice(5), 16), `row ${y} ${c}`).toBeGreaterThan(Number.parseInt(c.slice(1, 3), 16));
+      expect(inks, `row ${y}`).toContain(female.skinBase);
+      expect(inks, `row ${y}`).not.toContain(female.bottomMain);
     }
   });
 

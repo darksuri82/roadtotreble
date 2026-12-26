@@ -54,7 +54,7 @@ const HIS_EYES: Readonly<Record<Mood, Rows>> = {
   joy: [[13, 'BBBB..'], [14, '.BBBBB'], [17, '..LLL.'], [18, '.LLsLL'], [19, 'L.....'], [20, '..SS..']],
   shock: [[12, 'BBBBB.'], [13, '.BBBBB'], [16, '.LLLL.'], [17, 'LwKKwL'], [18, '.wKKw.'], [19, '.gIIg.'], [20, '..ss..']],
   sad: [[14, '...BBB'], [15, 'BBBBB.'], [17, '..sSS.'], [18, 'LLLLLL'], [19, '..KIg.'], [20, '..SSs.']],
-  glare: [[14, 'BBB...'], [15, 'BBBBB.'], [16, '..BBBB'], [17, 'LLLLLL'], [18, '.wKKwL'], [19, '..KIg.'], [20, '..SSs.']],
+  glare: [[14, 'BBB...'], [15, 'BBBBB.'], [16, '..BBBB'], [17, 'LLLLLL'], [18, '.wKKwL'], [19, '..KIg.'], [20, '.SDDSs']],
   hope: [[13, 'BBBB..'], [14, '.BBBBB'], [16, '.LLLL.'], [17, 'LwKKwL'], [18, '.wKKw.'], [19, '..IIg.'], [20, '..sss.']],
 };
 const HIS_WINK: Rows = [[14, 'BBBB..'], [15, '.BBBBB'], [18, 'L....L'], [19, '.LLLL.'], [20, '..ss..']];
@@ -208,14 +208,14 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
         row(28, 15, 'PPPPP');
       } else if (glare) {
         row(26, 15, 'MMMMM');
-        row(27, 16, 'PpP');
+        row(27, 14, 'M.PpP.M');
       } else if (hope) {
         row(25, 14, 's.....s');
         row(26, 15, 'MTTTM');
         row(27, 16, 'PpP');
       } else {
         // a small full mouth, the corners just lifting
-        row(25, 14, 's.....s');
+        row(25, 14, 'p.....p');
         row(26, 15, 'PMMMP');
         row(27, 16, 'PpP');
       }
@@ -245,8 +245,11 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
       row(28, 15, 'ppppp');
     } else if (glare) {
       row(27, 14, 'MMMMMMM');
-      row(28, 13, 's.ppppp.s');
+      row(28, 13, 'M.ppppp.M');
       row(30, 15, 'sSSSs');
+      // hard lines from the nose to the mouth
+      row(24, 13, 's.......s');
+      row(25, 12, 'S.........S');
     } else {
       // one corner lifts
       row(26, 20, 'M');
@@ -255,14 +258,15 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
       row(30, 16, 'ss');
     }
     if (shades) {
-      row(16, 7, 'GGGGGGGGGGGGGGGGGGGGG', over);
+      const y = her ? 17 : 16;
+      row(y, 7, 'GGGGGGGGGGGGGGGGGGGGG', over);
       for (const x of [8, 19]) {
-        row(17, x, 'GHHGGGGG', over);
-        row(18, x, 'GHGGGGGG', over);
-        row(19, x, 'GGGGGGHG', over);
-        row(20, x + 1, 'GGGGGG', over);
+        row(y + 1, x, 'GHHGGGGG', over);
+        row(y + 2, x, 'GHGGGGGG', over);
+        row(y + 3, x, 'GGGGGGHG', over);
+        row(y + 4, x + 1, 'GGGGGG', over);
       }
-      row(17, 16, 'GGG', over);
+      row(y + 1, 16, 'GGG', over);
     }
     if (o.accent === 'tears') {
       for (const x of [11, 22]) {
@@ -295,7 +299,7 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
         row(26, 23, 'MM');
         row(27, 22, 'M');
       } else {
-        row(25, 24, 'P');
+        row(25, 22, glare ? '..P' : 'p.P');
         row(26, 23, 'MM');
         row(27, 23, 'pp');
       }

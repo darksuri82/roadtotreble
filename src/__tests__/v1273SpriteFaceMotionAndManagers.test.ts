@@ -236,8 +236,8 @@ describe('v12.73 clubhouse: per-sheet sole rows and the manager beauty pass', ()
     const g = bakeManagerFrameGrid(src, 'front', 0, 'default', { armPose: 'walk' });
     // a deep brown iris with a warm (never olive) gloss under dark hair
     const channels = (x: number, y: number) => [1, 3, 5].map((i) => parseInt((g.get(x, y) ?? '#000000').slice(i, i + 2), 16));
-    expect(Math.max(...channels(44, 29))).toBeLessThan(80);
-    const [r, gg, b] = channels(44, 30);
+    expect(Math.max(...channels(42, 25))).toBeLessThan(80);
+    const [r, gg, b] = channels(42, 27);
     expect(r - gg).toBeGreaterThanOrEqual(25);
     expect(gg - b).toBeGreaterThanOrEqual(10);
     // the centre run of the torso is narrowest at the waist, with the bust and the hips wider
@@ -249,9 +249,9 @@ describe('v12.73 clubhouse: per-sheet sole rows and the manager beauty pass', ()
       while (x1 < MANAGER_RIG_CELL - 1 && solid(x1 + 1)) x1 += 1;
       return x1 - x0 + 1;
     };
-    expect(run(57)).toBeLessThanOrEqual(15);
-    expect(run(50)).toBeGreaterThanOrEqual(run(57) + 4);
-    expect(run(71)).toBeGreaterThanOrEqual(run(57) + 4);
+    expect(run(52)).toBeLessThanOrEqual(15);
+    expect(run(45)).toBeGreaterThanOrEqual(run(52) + 4);
+    expect(run(64)).toBeGreaterThanOrEqual(run(52) + 4);
   });
 });
 
