@@ -24,6 +24,7 @@ import {
   PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_MAX_HZ_NORMAL,
   PITCH_SPRITE_STRIP_H,
+  PITCH_SPRITE_ART_CELL,
   PITCH_SPRITE_STRIP_W,
   PitchFxPool,
   resolvePitchKitPalette,
@@ -112,9 +113,9 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
-    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
-    expect(PITCH_SPRITE_STRIP_H).toBe(128);
+    expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * PITCH_SPRITE_ART_CELL);
+    expect(PITCH_SPRITE_STRIP_W).toBe(300096); // v15.0: 3126 frames x 96 (art px); v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_STRIP_H).toBe(192);
 
     let eightCount = 0;
     let sixCount = 0;
@@ -463,7 +464,7 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     expect(pool.spawn({ kind: 'goal_confetti', x: 0.9, y: 0.5, speedMult: 1 })).toBe(10);
 
     expect(CAMERA_SHAKE_DECAY_RATE).toBe(4.2);
-    expect(CAMERA_SHAKE_MAX_OFFSET_PX).toBe(4.0);
+    expect(CAMERA_SHAKE_MAX_OFFSET_PX).toBe(7); // v15.0: 4 before
 
     const cam4x = createPitchCameraState(0.5, 0.5, 4);
     triggerMicroCameraShake(cam4x, 'goal', 4);

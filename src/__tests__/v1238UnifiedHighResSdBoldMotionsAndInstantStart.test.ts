@@ -24,6 +24,7 @@ import {
   PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_MAX_HZ_NORMAL,
   PITCH_SPRITE_STRIP_H,
+  PITCH_SPRITE_ART_CELL,
   PITCH_SPRITE_STRIP_W,
   PitchRenderAssetCache,
   PitchSpriteSheetCache,
@@ -144,9 +145,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
-    expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
-    expect(PITCH_SPRITE_STRIP_H).toBe(128);
+    expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_ART_CELL * PITCH_SPRITE_FRAME_COUNT);
+    expect(PITCH_SPRITE_STRIP_W).toBe(300096); // v15.0: 3126 frames x 96 (art px); v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_STRIP_H).toBe(192);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
@@ -288,7 +289,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(gk.isFrameBaked?.(PITCH_SPRITE_ACTION_SPECS.gk_ready.startFrame)).toBe(true);
     // 22 idle canvases + 2 keeper set-stance canvases, each only frameCount cells wide
     expect(factory.created).toHaveLength(24);
-    expect(factory.created.every((c) => c.width <= 8 * PITCH_SPRITE_CELL_W && c.height === 2 * PITCH_SPRITE_CELL_H)).toBe(true);
+    expect(factory.created.every((c) => c.width <= 8 * PITCH_SPRITE_ART_CELL && c.height === 2 * PITCH_SPRITE_ART_CELL)).toBe(true);
 
     // on-demand: drawing a frame the baker has not reached bakes it first
     const lateFrame = PITCH_SPRITE_ACTION_SPECS.skill_sombrero.startFrame + 5;
@@ -328,9 +329,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;
     const src = runner.frameSource!(jogStart, 0)!;
-    expect(src.sx).toBe(2 * PITCH_SPRITE_CELL_W);
+    expect(src.sx).toBe(2 * PITCH_SPRITE_ART_CELL);
     const rec = small.byCanvas.get(src.canvas)!;
-    expect(rec.width).toBe(PITCH_SPRITE_ACTION_SPECS.jog.frameCount * PITCH_SPRITE_CELL_W);
+    expect(rec.width).toBe(PITCH_SPRITE_ACTION_SPECS.jog.frameCount * PITCH_SPRITE_ART_CELL);
     const grid = runner.frameGrids[jogStart];
     let checked = 0;
     for (let y = 0; y < grid.h && checked < 40; y += 1) {
@@ -340,7 +341,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
         const word = packPitchStripColor(col);
         const dx = src.sx;
         expect(rec.pixels.get(`${dx + x},${y}`)).toBe(word);
-        expect(rec.pixels.get(`${dx + grid.w - 1 - x},${PITCH_SPRITE_CELL_H + y}`)).toBe(word);
+        expect(rec.pixels.get(`${dx + grid.w - 1 - x},${PITCH_SPRITE_ART_CELL + y}`)).toBe(word);
         checked += 1;
       }
     }
@@ -354,10 +355,11 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const lazy = new PitchSpriteSheetCache({ lazy: true, createCanvas: recordingCanvasFactory().createCanvas });
     const e = eager.getOrBake(req);
     const l = lazy.getOrBake(req);
+    const lazyGrids = l.frameGrids;
     for (const f of [0, 20, 77, 120, 185]) {
-      expect(hashPixelGrid(l.frameGrids[f])).toBe(hashPixelGrid(e.frameGrids[f]));
+      expect(hashPixelGrid(lazyGrids[f])).toBe(hashPixelGrid(e.frameGrids[f]));
     }
-    expect(l.frameGrids).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
+    expect(lazyGrids).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
 
     const le = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
     const rgba = (r: number, g: number, b: number, a: number) =>
@@ -385,7 +387,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const broadcast = liveMatchBroadcastSrc;
     expect(broadcast).toContain('new PitchRenderAssetCache()');
     expect(broadcast).toContain('renderAssets={pitchRenderAssets}');
-    expect(pitch).toContain('const PLAYER_SPRITE_SCALE_MULT = 1.0;');
+    expect(pitch).toContain('resolveFigureSizeMult('); // v15.0: larger on a small pitch (a fixed 1.0 before)
     expect(pitch).toContain('ctx.imageSmoothingEnabled = false;');
     expect(pitch).toContain('prewarmEssentialSync(undefined, 0)');
     expect(pitch).toContain('spriteCache.beginRenderFrame(4)');

@@ -1,3 +1,4 @@
+import { stageStrikes } from './pitchStrikeStaging';
 import type {
   PlayerEyeStyleId,
   PlayerHairStyleId,
@@ -58,6 +59,8 @@ export interface SdLegPose {
   readonly knee: number;
   readonly ab?: number;
   readonly toe?: number;
+  /** v15.0 length multiplier of this one leg (a strike or a slide has to clear the SD body it swings under). */
+  readonly reach?: number;
 }
 
 /** Arm pose: sh = upper-arm angle (0 down, 90 forward, 180 up, negative back), el = elbow flexion. */
@@ -683,9 +686,10 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const leg = (h: V3, l: SdLegPose, side: 1 | -1) => {
     const ab = l.ab ?? 3;
     const hip = l.hip * hipSwing;
-    const knee = add3(h, limbDir(hip, ab, side), m.thigh);
+    const len = l.reach ?? 1;
+    const knee = add3(h, limbDir(hip, ab, side), m.thigh * len);
     const shinAngle = hip - l.knee;
-    const ankle = add3(knee, limbDir(shinAngle, ab, side), m.shin);
+    const ankle = add3(knee, limbDir(shinAngle, ab, side), m.shin * len);
     const footAngle = l.toe ?? clamp(shinAngle + 90, 35, 150);
     const footVec = limbDir(footAngle, ab * 0.4, side);
     const heel = add3(ankle, footVec, -0.55);
@@ -6580,6 +6584,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       return { ...amped, yaw: pose.yaw + turn, headYaw: pose.headYaw + turn };
     });
   }
+  // v15.0 the kicks, the volleys and the slides are staged clear of the body
+  stageStrikes(base);
   // v12.57 secondary motion on every strip: the head trails the body, the spine stretches on the rise
   for (const action of Object.keys(base) as PitchSpriteAction[]) {
     base[action] = applySdOverlappingAction(base[action], SD_LOOP_ACTIONS.has(action));

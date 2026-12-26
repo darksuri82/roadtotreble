@@ -1,8 +1,7 @@
 /**
- * v14.0.1 one painted figure (a `PixelGrid`) → the RGBA words of its strip cell. Its own module, so the
- * bake worker packs a cell exactly the way the main thread does.
+ * v14.0.1 one painted figure → the RGBA words of its strip cell. Its own module, so the bake worker packs a
+ * cell exactly the way the main thread does.
  */
-import type { PixelGrid } from './pixelGrid';
 
 // --- v12.38 instant start: one 32-bit word per pixel, flushed to the strip with putImageData ---
 const STRIP_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
@@ -43,39 +42,20 @@ export function packPitchStripColor(col: string): number {
   return packed;
 }
 
-export interface UnpackedStripPixel {
-  readonly x: number;
-  readonly y: number;
-  readonly col: string;
-}
-
 /**
- * Fills `words` (cellW x cellH * 2, already zero) with the figure: the top half faces right, the bottom
- * half is the mirrored copy. Returns the pixels whose colour could not be packed (null = none).
+ * v15.0 fills `words` (cell x cell * 2, already zero) with a figure of 0xRRGGBB pixels (-1 = nothing): the top
+ * half faces right, the bottom half is the mirrored copy.
  */
-export function packGridCell(
-  grid: PixelGrid,
-  words: Uint32Array,
-  cellW: number,
-  cellH: number,
-): UnpackedStripPixel[] | null {
-  const w = Math.min(grid.w, cellW);
-  const h = Math.min(grid.h, cellH);
-  let unknown: UnpackedStripPixel[] | null = null;
-  for (let y = 0; y < h; y += 1) {
-    const rowRight = y * cellW;
-    const rowLeft = (cellH + y) * cellW;
-    for (let x = 0; x < w; x += 1) {
-      const col = grid.get(x, y);
-      if (!col) continue;
-      const word = packPitchStripColor(col);
-      if (word === 0) {
-        (unknown ??= []).push({ x, y, col });
-        continue;
-      }
-      words[rowRight + x] = word;
-      words[rowLeft + (grid.w - 1 - x)] = word;
+export function packHeroCell(pixels: Int32Array, words: Uint32Array, cell: number): void {
+  for (let y = 0; y < cell; y += 1) {
+    const right = y * cell;
+    const left = (cell + y) * cell + cell - 1;
+    for (let x = 0; x < cell; x += 1) {
+      const c = pixels[right + x];
+      if (c < 0) continue;
+      const word = packRgbaWord(c >> 16, (c >> 8) & 255, c & 255, 255);
+      words[right + x] = word;
+      words[left - x] = word;
     }
   }
-  return unknown;
 }

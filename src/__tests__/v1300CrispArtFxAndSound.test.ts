@@ -47,10 +47,11 @@ const LOOK = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal', 
 const idle = PITCH_SPRITE_ACTION_SPECS.idle.startFrame;
 
 describe('v13.0 sharper figures', () => {
-  it('1. one art pixel is a whole number of screen pixels (a half step only on dense phones) and does not flicker with the zoom', () => {
+  it('1. one art pixel is a whole number of screen pixels or a clean half (a quarter only on the densest phones) and does not flicker with the zoom', () => {
     for (let ideal = 0.7; ideal < 3; ideal += 0.07) {
-      expect(resolveCrispSpriteScale(ideal, 1) % 1).toBe(0);
+      expect(resolveCrispSpriteScale(ideal, 1) % 0.5).toBe(0); // v15.0: whole steps only before (1 jumped straight to 2)
       expect(resolveCrispSpriteScale(ideal, 2) % 0.5).toBe(0);
+      expect(resolveCrispSpriteScale(ideal, 3) % 0.25).toBe(0);
       expect(resolveCrispSpriteScale(ideal, 1)).toBeGreaterThanOrEqual(1);
     }
     // the camera breathing in and out keeps the size it had

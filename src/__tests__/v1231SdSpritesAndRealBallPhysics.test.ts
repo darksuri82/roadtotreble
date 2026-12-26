@@ -618,7 +618,12 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'shot_overhead_fall_back' ||
           action === 'shot_diving_header_low' ||
           action === 'shot_header_power_neck' ||
-          action === 'shot_bundle_chest_in';
+          action === 'shot_bundle_chest_in' ||
+          // v15.0: the long slides are sat on the grass and pushed up off it like the slide; the diving volley is thrown
+          action === 'trap_sliding_toe_rescue' ||
+          action === 'pass_slide_cross_byline' ||
+          action === 'def_recovery_slide_long' ||
+          action === 'shot_diving_volley';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.
