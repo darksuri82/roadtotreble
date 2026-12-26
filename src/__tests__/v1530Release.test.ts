@@ -8,6 +8,7 @@ import {
   bakeManagerFrameGrid,
   FEMALE_MANAGER_HAIRS,
   FEMALE_MANAGER_OUTFITS,
+  managerHeadJoint,
   MALE_MANAGER_HAIRS,
   MALE_MANAGER_OUTFITS,
   MANAGER_RIG_CELL,
@@ -84,6 +85,22 @@ describe('v15.3.0 the managers in the match art', () => {
       return b - a + 1;
     };
     expect(middle(her, 64)).toBeGreaterThanOrEqual(middle(her, 52) + 4);
+  });
+
+  it('in profile only the nose steps out: from there to the chin the line never comes forward again', () => {
+    for (const [gender, hairs, outfit] of [['male', MALE_MANAGER_HAIRS, 'classic_suit'], ['female', FEMALE_MANAGER_HAIRS, 'female_blazer']] as const) {
+      const { y: joint } = managerHeadJoint(gender);
+      for (const hair of hairs) {
+        const g = bakeManagerFrameGrid(source(gender, hair, outfit), 'side', 0);
+        const face = Array.from({ length: 9 }, (_, i) => {
+          let x = MANAGER_RIG_CELL - 1;
+          while (x > 0 && !g.get(x, joint + 3 + i)) x -= 1;
+          return x;
+        });
+        const nose = face.indexOf(Math.max(...face));
+        for (let i = nose + 1; i < face.length; i += 1) expect(face[i], `${hair} ${i}`).toBeLessThanOrEqual(face[i - 1]);
+      }
+    }
   });
 
   it('the clubhouse marker floats clear of the tallest hair', () => {

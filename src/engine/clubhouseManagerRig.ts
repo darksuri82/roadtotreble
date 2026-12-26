@@ -195,7 +195,7 @@ export function resolveManagerOutfitTrims(
 ): { readonly innerMain: string; readonly topAccent: string } {
   switch (outfit) {
     case 'female_coat_scarf':
-      return { innerMain: '#be123c', topAccent: '#fb7185' };
+      return { innerMain: '#a3183a', topAccent: '#e0637e' };
     case 'female_knit_skirt':
       return { innerMain: '#ffffff', topAccent: '#b91c1c' };
     case 'female_trench':
@@ -203,7 +203,7 @@ export function resolveManagerOutfitTrims(
     case 'female_cardigan':
       return { innerMain: '#f8fafc', topAccent: '#fde68a' };
     case 'female_blazer':
-      return { innerMain: '#f8fafc', topAccent: '#f43f5e' };
+      return { innerMain: '#23232d', topAccent: '#d8ae4c' };
     case 'navy_coat':
       return { innerMain: '#1e293b', topAccent: '#94a3b8' };
     case 'classic_suit':
@@ -279,7 +279,7 @@ function lookOf(src: ManagerRigSource): Look {
   };
   const made: Look = {
     ramps,
-    hair: hairRamp({ hi: src.hairHighlight, base: src.hairBase, sh: src.hairShadow, deep: mixManagerHex(src.hairShadow, '#140c24', 0.45) }),
+    hair: hairRamp({ hi: src.avatarConfig.gender === 'female' ? mixManagerHex(src.hairHighlight, '#ffe2c4', 0.16) : src.hairHighlight, base: src.hairBase, sh: src.hairShadow, deep: mixManagerHex(src.hairShadow, '#140c24', 0.45) }),
     heads: new Map(),
   };
   if (LOOKS.size >= LOOKS_MAX) LOOKS.clear();
@@ -308,6 +308,7 @@ function headOf(src: ManagerRigSource, look: Look, view: ManagerRigView, express
     female: src.avatarConfig.gender === 'female', view, expression, accent, skin: S, hair: H, blush: rgb(src.skinBlush), hairStyle: src.avatarConfig.hairStyle,
     beard, glasses: glasses ? rgb(glasses) : undefined,
   });
+  const soft = view === 'side' ? (src.avatarConfig.gender === 'female' ? 0.22 : 0.38) : 0.62;
   const n = HERO_HEAD_W * HERO_HEAD_H;
   const col = new Int32Array(n).fill(-1);
   const edge = new Int32Array(n);
@@ -321,7 +322,8 @@ function headOf(src: ManagerRigSource, look: Look, view: ManagerRigView, express
     if (c === '.') continue;
     const isHair = c >= '0' && c <= '5';
     if (over === undefined) col[i] = isHair ? H[c.charCodeAt(0) - 48] : ((c >= 'a' && c <= 'e') || c === 'h' ? face?.on.get(i) : undefined) ?? ink[c];
-    edge[i] = mix(isHair ? H[0] : 'xyzwstv'.includes(c) ? K[0] : 'pqr'.includes(c) ? T[0] : S[0], HERO_LINE, 0.62);
+    // a soft line round a profile keeps the nose small
+    edge[i] = mix(isHair ? H[0] : 'xyzwstv'.includes(c) ? K[0] : 'pqr'.includes(c) ? T[0] : S[0], HERO_LINE, (c >= 'a' && c <= 'e') || c === 'h' ? soft : 0.62);
   }
   const made = { col, edge };
   look.heads.set(key, made);
@@ -379,6 +381,9 @@ const WALK: readonly Stride[] = [
   { bob: -1, right: [0.6, -0.6, -7, 4, -0.62], left: [5, 0.8, 7.4, 0.3, 0.1], hands: [7.5, -6] },
 ];
 
+/** Standing seen from the side: the far foot half a step ahead, so there are two legs to see. */
+const ASIDE: Stride = { bob: 0, right: [0, 0, -1.2, 0, 0], left: [1, 0, 2, 0, 0], hands: [0, 0] };
+
 /** Elbow and hand of a raised or folded arm, for a man's shoulders (hers are drawn in by the difference). */
 const POSED: Readonly<Record<Exclude<ManagerRigArmPose, 'walk'>, readonly [right: readonly [Point, Point], left: readonly [Point, Point]]>> = {
   arms_up: [[[-18.6, 59.6, 2.5], [-20, 74, 3]], [[18.6, 59.6, 2.5], [20, 74, 3]]],
@@ -399,9 +404,10 @@ const [G_LEG_FAR, G_LEG_NEAR, G_SHOE_FAR, G_SHOE_NEAR, G_NECK, G_TOP, G_SKIRT, G
 
 /** A shoe under the ankle, tipped by the stride. */
 function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boolean, c: WardrobeRamps, group: number): FigurePart[] {
-  const heel = kind === 'heel';
+  // her boots stand on a block heel
+  const heel = kind === 'heel' || (kind === 'boot' && slim);
   const [cos, sin] = [Math.cos(tip), Math.sin(tip)];
-  const lift = heel ? 2.2 : 0;
+  const lift = heel ? 2.7 : 0;
   const at = (fwd: number, down: number, out = 0): Point => [
     ankle[0] + side * (fwd * 0.12 + out),
     ankle[1] + fwd * sin - down * cos,
@@ -413,13 +419,15 @@ function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boo
   const upper = kind === 'trainer' ? c.white : c.shoe;
   const r0 = (kind === 'trainer' ? 2.9 : 2.6) * k;
   const r1 = (kind === 'trainer' ? 2.3 : 1.9) * k;
-  const long = (slim ? 5.4 : 6.6) + (kind === 'trainer' ? 0.2 : 0);
+  const long = slim ? 4.7 : 5.5;
   const flat = drop - 0.1;
   const paint: Paint = (p) => {
     const down = flat - (p.u - ankle[1]) * -cos;
     const under = heel ? false : down < 0.5 || p.fwd < -9;
     if (under) return [sole, 0, kind === 'trainer' ? 2 : 1];
     if (kind === 'trainer' && p.t > 0.3 && p.t < 0.62 && Math.floor(p.t * 14) % 2 === 0) return [c.kit, 0];
+    // the pump leaves the instep free
+    if (kind === 'heel' && p.t > 0.2 && p.t < 0.6) return [c.skin, 0];
     if (kind === 'loafer' && p.t > 0.4 && p.t < 0.52) return [upper, 1];
     return [upper, 0];
   };
@@ -430,7 +438,7 @@ function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boo
       cut: { at: at(0, flat), n: [0, -cos, sin] },
     },
   ];
-  if (heel) parts.push({ group, k: 0.2, side, paint: () => [upper, 0, 1], balls: limb([at(-2.6, flat - 3), at(-2.9, flat)], () => 0.85, 5) });
+  if (heel) parts.push({ group, k: 0.2, side, paint: () => [upper, 0, 1], balls: limb([at(-2, flat - 3.4), at(-2.2, flat)], () => (kind === 'boot' ? 1.15 : 0.8), 5) });
   return parts;
 }
 
@@ -440,7 +448,7 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
   const b = BUILD[gender];
   const c = look.ramps;
   const cut = cutOf(outfit, gender, c);
-  const step = WALK[frame];
+  const step = view === 'side' && frame === 0 ? ASIDE : WALK[frame];
   const parts: FigurePart[] = [];
   const rise = (rows: NonNullable<FigurePart['hull']>): NonNullable<FigurePart['hull']> => (step.bob === 0 ? rows : rows.map((r) => [r[0] + step.bob, r[1], r[2], r[3]] as const));
   /** the inks are written for a body standing still */
@@ -458,14 +466,16 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     const near = view === 'side' ? side === -1 : m[2] >= 0;
     const hip: Point = [side * b.hip[0], b.hip[1] + step.bob, b.hip[2]];
     const knee: Point = [side * b.knee[0], b.knee[1] + m[1] + step.bob * 0.5, b.knee[2] + m[0]];
-    const heelUp = cut.shoe === 'heel' ? 1.6 : 0;
+    const heelUp = her && (cut.shoe === 'heel' || cut.shoe === 'boot') ? 2 : 0;
     const ankle: Point = [side * b.ankle[0], b.ankle[1] + m[3] + heelUp, b.ankle[2] + m[2]];
+    // the calf swells behind the line from the knee to the heel
+    const calf: Point = [knee[0] + (ankle[0] - knee[0]) * 0.36, knee[1] + (ankle[1] - knee[1]) * 0.36, knee[2] + (ankle[2] - knee[2]) * 0.36 - (her ? 0.9 : 0.6)];
     const radius = (t: number): number => legRadius(cut.leg, t);
     const bootTop = her ? 0.72 : 0.86;
     const ink: Paint = cut.shoe === 'boot' && (her || outfit === 'leather_jacket') ? (p) => (p.t > bootTop ? [c.shoe, p.t < bootTop + 0.04 ? 1 : 0] : cut.legInk(p)) : cut.legInk;
     const booted = cut.shoe === 'boot' && her;
     const group = near ? G_LEG_NEAR : G_LEG_FAR;
-    parts.push({ group, k: 1, side, paint: ink, fold: cut.legFold, balls: limb([hip, knee, ankle], (t) => (booted && t > bootTop ? Math.max(radius(t), 2.1) : radius(t)), 26), cut: hem === null ? undefined : { at: [0, hem + 1.4, 0], n: [0, 1, 0] }, under: true });
+    parts.push({ group, k: 1, side, paint: ink, fold: cut.legFold, balls: limb([hip, knee, calf, ankle], (t) => (booted && t > bootTop ? Math.max(radius(t), 2.1) : radius(t)), 26), cut: hem === null ? undefined : { at: [0, hem + 1.4, 0], n: [0, 1, 0] }, under: true });
     parts.push(...shoe(cut.shoe, ankle, m[4], side, her, c, near ? G_SHOE_NEAR : G_SHOE_FAR));
   }
   // the seat
@@ -478,7 +488,7 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
   }
 
   // the neck, the garment, what goes round the neck
-  parts.push({ group: G_NECK, k: 0.5, paint: () => [c.skin, -1], balls: limb([[0, b.head - 19 + step.bob, -0.8], [0, b.head - 9 + step.bob, 0]], () => b.neck, 8) });
+  parts.push({ group: G_NECK, k: 0.5, paint: () => [c.skin, -1], balls: limb([[0, b.head - 17 + step.bob, view === 'side' ? -0.7 : -1], [0, b.head - 9 + step.bob, view === 'side' ? 1.4 : 0]], (t) => b.neck + (view === 'side' ? 0.7 * (1 - t) : 0), 8) });
   if (cut.inner) parts.push({ group: G_INNER, k: 0.6, square: cut.square, hull: rise(sway(cut.inner.rows)), paint: still(cut.inner.ink), fold: crease(cut.inner.fold) });
   const { gap } = cut;
   if (gap && view !== 'back') parts.push({ under: true, group: G_LINING, k: 0.6, square: cut.square, lining: true, hull: rise(sway(cut.torso)), paint: () => [c.top, 0, 1] });
@@ -536,7 +546,7 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
       parts.push({ group: fore, k: 0.3, side, paint: () => [c.skin, 0], balls: limb([past(2), held === 'point' ? tip : [tip[0], tip[1] + 0.6, tip[2] - 1.2]], () => (held === 'point' ? (her ? 0.8 : 1) : her ? 1.05 : 1.4), 8) });
     }
   }
-  return { parts, head: [0, b.head + step.bob, view === 'side' ? 0.6 : 0.4] };
+  return { parts, head: view === 'side' ? [0, b.head - (her ? 1.5 : 0) + step.bob, her ? 2.6 : 2] : [0, b.head + step.bob, 0.4] };
 }
 
 // ----------------------------------------------------------------------------

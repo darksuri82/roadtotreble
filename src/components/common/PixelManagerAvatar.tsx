@@ -120,13 +120,13 @@ export const MALE_OUTFIT_OPTIONS: OutfitOption[] = [
 ];
 
 export const FEMALE_OUTFIT_OPTIONS: OutfitOption[] = [
-  { id: 'female_blazer', label: '테일러드 블레이저', previewColor: '#232938', gender: 'female' },
+  { id: 'female_blazer', label: '테일러드 블레이저', previewColor: '#ece3d4', gender: 'female' },
   { id: 'female_trench', label: '트렌치코트 · 원피스', previewColor: '#c49a6c', gender: 'female' },
   { id: 'female_tracksuit', label: '팀 컬러 트레이닝복', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
   { id: 'female_knit_skirt', label: '니트 · 스커트', previewColor: '#f3e8d8', gender: 'female' },
-  { id: 'female_coat_scarf', label: '울 코트 · 머플러', previewColor: '#334155', gender: 'female' },
-  { id: 'female_puffer', label: '터치라인 패딩', previewColor: '#475569', gender: 'female' },
-  { id: 'female_cardigan', label: '가디건 · 슬랙스', previewColor: '#9f5f7a', gender: 'female' },
+  { id: 'female_coat_scarf', label: '울 코트 · 머플러', previewColor: '#cdbfae', gender: 'female' },
+  { id: 'female_puffer', label: '터치라인 패딩', previewColor: '#ece7dd', gender: 'female' },
+  { id: 'female_cardigan', label: '가디건 · 슬랙스', previewColor: '#c07a96', gender: 'female' },
   { id: 'female_team_polo', label: '팀 컬러 폴로 · 스커트', previewColor: '#10b981', gender: 'female', usesTeamColor: true },
   { id: 'female_champ_trench', label: '챔피언 트렌치', previewColor: '#d9c7a0', gender: 'female' },
   { id: 'female_gold_lapel_suit', label: '골드 라펠 수트', previewColor: '#d8ae4c', gender: 'female' },
@@ -345,10 +345,10 @@ export function resolveManagerPalette(
     HAIR_COLOR_OPTIONS[0];
   const guardedKit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
 
-  let topMain = isFemale ? '#232938' : '#1e2430';
-  let topShade = isFemale ? '#141824' : '#12161f';
-  let topHighlight = isFemale ? '#3b455e' : '#364156';
-  let bottomMain = isFemale ? '#1e2432' : '#1e2530';
+  let topMain = isFemale ? '#ece3d4' : '#1e2430';
+  let topShade = isFemale ? '#c3b39c' : '#12161f';
+  let topHighlight = isFemale ? '#fffaf0' : '#364156';
+  let bottomMain = isFemale ? '#23232d' : '#1e2530';
   let shoeMain = '#1b1d24';
 
   if (cfg.outfit === 'female_trench') {
@@ -379,23 +379,23 @@ export function resolveManagerPalette(
     bottomMain = '#1e3454';
     shoeMain = '#261b18';
   } else if (cfg.outfit === 'female_coat_scarf') {
-    topMain = '#334155';
-    topShade = '#1e293b';
-    topHighlight = '#475569';
-    bottomMain = '#1e2430';
-    shoeMain = '#261b18';
+    topMain = '#cdbfae';
+    topShade = '#9d8a76';
+    topHighlight = '#e8ddcf';
+    bottomMain = '#26232c';
+    shoeMain = '#211c22';
   } else if (cfg.outfit === 'female_puffer') {
-    topMain = '#3b475c';
-    topShade = '#222b3a';
-    topHighlight = '#64748b';
-    bottomMain = '#181e29';
+    topMain = '#ece7dd';
+    topShade = '#bfb6a8';
+    topHighlight = '#ffffff';
+    bottomMain = '#1c1f29';
     shoeMain = '#f1f5f9';
   } else if (cfg.outfit === 'female_cardigan') {
-    topMain = '#9f5f7a';
-    topShade = '#743e56';
-    topHighlight = '#c78aa4';
-    bottomMain = '#252c3b';
-    shoeMain = '#261b18';
+    topMain = '#c07a96';
+    topShade = '#8c4f69';
+    topHighlight = '#e0a6bc';
+    bottomMain = '#e4dccf';
+    shoeMain = '#4a3128';
   } else if (cfg.outfit === 'navy_coat') {
     topMain = '#1f365c';
     topShade = '#142440';
@@ -2155,14 +2155,15 @@ export function PixelManagerAvatar({
   className = '',
   expression = 'default',
   pose = 'default',
-}: PixelManagerAvatarProps) {
+  crop = size < AVATAR_BUST_BELOW ? 'bust' : 'full',
+}: PixelManagerAvatarProps & { crop?: ManagerAvatarCrop }) {
   const { width: W, height: H, paths } = getManagerAvatarArt({
     avatar,
     clubPrimaryColor,
     clubSecondaryColor,
     expression,
     pose,
-    crop: size < AVATAR_BUST_BELOW ? 'bust' : 'full',
+    crop,
   });
 
   return (

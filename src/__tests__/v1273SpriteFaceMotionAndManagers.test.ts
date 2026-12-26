@@ -236,8 +236,8 @@ describe('v12.73 clubhouse: per-sheet sole rows and the manager beauty pass', ()
     const g = bakeManagerFrameGrid(src, 'front', 0, 'default', { armPose: 'walk' });
     // a deep brown iris with a warm (never olive) gloss under dark hair
     const channels = (x: number, y: number) => [1, 3, 5].map((i) => parseInt((g.get(x, y) ?? '#000000').slice(i, i + 2), 16));
-    expect(Math.max(...channels(42, 25))).toBeLessThan(80);
-    const [r, gg, b] = channels(42, 27);
+    expect(Math.max(...channels(43, 26))).toBeLessThan(80);
+    const [r, gg, b] = channels(42, 28);
     expect(r - gg).toBeGreaterThanOrEqual(25);
     expect(gg - b).toBeGreaterThanOrEqual(10);
     // the centre run of the torso is narrowest at the waist, with the bust and the hips wider

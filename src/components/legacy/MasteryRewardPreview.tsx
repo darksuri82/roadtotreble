@@ -152,8 +152,8 @@ export function CabinetSwatch({ id, size = TILE * 2, locked = false }: { id: Cab
 
 // ── Any reward ──────────────────────────────────────────────────────────────
 
-/** head to toe */
-const OUTFIT_WIDTH = 48;
+/** head to toe: as wide as fills the height of the box */
+const OUTFIT_WIDTH = 46;
 
 /** darker than this is the line round the figure: it is left to the dark box, so arms and legs stay apart */
 const LINE_LIGHT = 26;
@@ -197,6 +197,7 @@ export function MasteryRewardPreview({
         clubPrimaryColor={clubPrimaryColor}
         clubSecondaryColor={clubSecondaryColor}
         size={OUTFIT_WIDTH}
+        crop="full"
         className="shrink-0"
       />
     );

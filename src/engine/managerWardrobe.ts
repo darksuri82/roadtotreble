@@ -79,16 +79,16 @@ const HIM: Rows = [
 
 /** Slim, upright, long in the leg, the waist high and drawn in. */
 const HER: Rows = [
-  [56.6, 2.4, 2.3, -0.5],
-  [55.2, 4.4, 3.1, -0.4],
-  [53.8, 6.2, 3.7, -0.1],
-  [51.4, 7, 4.1, 0.2],
-  [48.4, 6.8, 4.5, 0.5],
-  [45.6, 5.8, 4, 0.3],
-  [42.4, 4.7, 3.4, 0],
-  [39.4, 5.4, 3.8, -0.2],
-  [36, 6.7, 4.4, -0.3],
-  [32.5, 7, 4.5, -0.3],
+  [56.6, 2.4, 2.2, -0.9],
+  [55.2, 4.4, 2.9, -0.9],
+  [53.8, 6.2, 3.4, -0.7],
+  [51.4, 7, 3.9, -0.1],
+  [48.4, 6.7, 4.4, 0.6],
+  [45.6, 5.6, 3.7, 0.6],
+  [42.4, 4.5, 3, 0.4],
+  [39.4, 5.4, 3.7, -0.3],
+  [36, 6.8, 4.4, -0.7],
+  [32.5, 7.1, 4.4, -0.6],
 ];
 
 /** The body's rows down to `hem`, padded, with any rows below the hip added. */
@@ -105,11 +105,11 @@ function over(body: Rows, hem: number, pad: number, below: Rows = []): Rows {
 
 /** A skirt from her waist: close over the hip, then as wide as it flares. */
 const skirtRows = (hem: number, flare: number, waist = 40.6): Rows => [
-  [waist, 5.2, 3.7, -0.1],
-  [38.6, 5.9, 4.1, -0.2],
-  [36, 6.8 + flare * 0.25, 4.5 + flare * 0.2, -0.3],
-  [32.5, 7.1 + flare * 0.55, 4.7 + flare * 0.45, -0.3],
-  [hem, 6.6 + flare, 4.5 + flare * 0.8, -0.2],
+  [waist, 5, 3.4, 0.2],
+  [38.6, 5.9, 3.9, -0.4],
+  [36, 6.8 + flare * 0.25, 4.5 + flare * 0.2, -0.8],
+  [32.5, 7.1 + flare * 0.55, 4.6 + flare * 0.45, -0.8],
+  [hem, 6.4 + flare, 4.1 + flare * 0.8, -0.5],
 ];
 
 const near = (x: number, at: number, r: number): boolean => Math.abs(x - at) < r;
@@ -224,7 +224,7 @@ const hanging = (from: number, k: number) => (p: Spot): number => {
   const drop = from - p.u;
   return drop > 2 && Math.abs((((Math.abs(p.a) + k / 2) % k) + k) % k - k / 2) < 3.2 + drop * 0.05 ? -0.3 : 0;
 };
-const pleats = (from: number, k: number, deep: number) => (p: Spot): number => (p.u < from ? ((((p.a + 360) % k) + k) % k < k * 0.32 ? -deep : 0.08) : 0);
+const pleats = (from: number, k: number, deep: number) => (p: Spot): number => (p.u < from ? ((((p.a + 360) % k) + k) % k < k * 0.32 ? -deep : -0.04) : -0.12);
 
 /** quilted: rows of thin down between the seams */
 const QUILT = 3.4;
@@ -249,6 +249,8 @@ const JOGGERS: Cut['leg'] = [4.1, 3.1, 2.7, 2];
 /** cigarette trousers */
 const HER_LEG: Cut['leg'] = [3.5, 2.5, 2.4, 2];
 const LEGGINGS: Cut['leg'] = [3.4, 2.3, 2.3, 1.5];
+/** slacks cut close to the knee and kicking out over the heel */
+const FLARED: Cut['leg'] = [3.5, 2.5, 2.5, 3];
 /** her own leg */
 const BARE: Cut['leg'] = [3.4, 2.2, 2.3, 1.3];
 
@@ -586,11 +588,11 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
         const w = Math.abs(p.s);
         const v = gap(p.u);
         if (ahead(p)) {
-          if (p.u > 44) {
-            const band = v + 1 + (p.u - 44) * 0.16;
-            if (w < band) return [c.top, 1];
-            if (w < band + 0.9) return [c.top, 0, 2];
+          if (p.u > 43) {
+            const got = lapelled(p, c.top, c.top, v, 43, 50.8, 2.7);
+            if (got) return got;
           } else if (w < v + 0.9) return [c.top, 1];
+          if (p.s < 0) for (const u of [40, 35.6, 31.2]) if (dot(p, -(v + 2), u, 0.75)) return [o.buttons, 1];
         } else {
           if (o.storm && near(p.u, 48.4 - Math.max(0, 4 - w) * 0.2, 0.5)) return [c.top, 0, 1];
           if (near(p.s, 0, 0.6) && p.u < 32) return [c.top, 0, 0];
@@ -607,8 +609,8 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
   };
 
   /** a coat drawn in with a belt, flaring to above the knee like a dress */
-  const beltedCoat = (o: { hem: number; flare: number; belt: HeroRamp; buckle: HeroRamp; buttons: HeroRamp; storm?: HeroRamp }) => {
-    const f: Front = { close: 46, open: 0.44, lapel: 2.2, notch: 51.2, lapelRamp: c.top, under: flat(c.skin), edge: 2.2 };
+  const beltedCoat = (o: { hem: number; flare: number; belt: HeroRamp; buckle: HeroRamp; buttons: HeroRamp; storm?: HeroRamp; under?: HeroRamp }) => {
+    const f: Front = { close: 46, open: 0.44, lapel: 2.2, notch: 51.2, lapelRamp: c.top, under: flat(o.under ?? c.skin), edge: 2.2 };
     return {
       torso: over(HER, 30, 0.35, [
         [42.4, 5, 3.7, 0],
@@ -648,7 +650,7 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
       return { ...beltedCoat({ hem: 24.5, flare: 2.6, belt: c.shoe, buckle: c.gold, buttons: c.gold, storm: c.gold }), ...bare, shoe: 'heel' };
     case 'female_coat_scarf':
       return {
-        ...beltedCoat({ hem: 24.5, flare: 1.6, belt: c.ink, buckle: c.silver, buttons: c.silver }),
+        ...beltedCoat({ hem: 26, flare: 2.4, belt: c.top, buckle: c.top, buttons: c.shoe, under: c.ink }),
         ...tights,
         scarf: (p) => (p.t > 0.96 ? [c.accent, Math.floor(p.out + 9) % 2 === 0 ? 0 : -1] : [c.inner, Math.floor(p.t * 26) % 3 === 0 ? -1 : 0]),
         shoe: 'boot',
@@ -773,6 +775,7 @@ function herCut(outfit: ManagerOutfitId, c: WardrobeRamps): Cut {
         sleeveInk: (p) => (p.t > 0.92 ? rib(c.top, p.t * 40) : [c.top, 0]),
         sleeveFold: sleeveFolds,
         ...slacks,
+        leg: FLARED,
         shoe: 'heel',
       };
     }

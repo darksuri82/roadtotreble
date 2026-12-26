@@ -39,14 +39,14 @@ type Mood = 'calm' | 'joy' | 'shock' | 'sad' | 'glare' | 'hope';
 
 /** Large eyes under a lash line that runs out past the corner, the light caught high in the iris. */
 const HER_EYES: Readonly<Record<Mood, Rows>> = {
-  calm: [[14, '.BBBB.'], [15, 'b.....'], [17, '.LLLL.'], [18, 'LLKoKL'], [19, '.wKKKw'], [20, '.gIKIg'], [21, '..iIi.'], [22, 'q.ss..'], [23, 'qqq...']],
-  joy: [[13, '.BBBB.'], [14, 'b.....'], [18, '..LLL.'], [19, '.LLsLL'], [20, 'LL...L'], [22, 'rrr...'], [23, 'rrr...']],
-  shock: [[12, '.BBBB.'], [13, 'b.....'], [16, '..LLL.'], [17, '.LLLLL'], [18, 'LwKoKw'], [19, '.wKKKw'], [20, '.wIKIw'], [21, '..iIi.']],
-  sad: [[13, '....BB'], [14, '.BBB..'], [17, '..sSS.'], [18, '.LLLLL'], [19, 'LgKKKg'], [20, '..IiI.'], [21, '..sss.'], [23, '.qqq..']],
-  glare: [[14, 'BB....'], [15, '.BBBB.'], [16, '....BB'], [17, 'LLLL..'], [18, '.LLLLL'], [19, '.wKKKw'], [20, '..IiI.'], [21, '..sss.']],
-  hope: [[13, '.BBBB.'], [14, 'b.....'], [17, '.LLLL.'], [18, 'LLoKoL'], [19, '.wKKKw'], [20, '.wIoIw'], [21, '..iIi.'], [22, 'rrr...'], [23, 'rrr...']],
+  calm: [[14, 'bBBBB.'], [16, '..LLL.'], [17, '.LLLLL'], [18, 'LLoKKw'], [19, '.wKKKw'], [20, '.wIKIw'], [21, '..iIi.'], [22, '..hhh.'], [23, 'qqq...']],
+  joy: [[13, 'bBBBB.'], [17, '..LLL.'], [18, '.LLLLL'], [19, 'LL...L'], [21, '..hh..'], [22, 'rrr...'], [23, 'rrr...']],
+  shock: [[12, 'bBBBB.'], [15, '..LLL.'], [16, '.LLLLL'], [17, 'LwoKKw'], [18, '.wKKKw'], [19, '.wKKKw'], [20, '.wIKIw'], [21, '..iIi.']],
+  sad: [[13, '....BB'], [14, '.BBB..'], [16, '..sSS.'], [17, '.LLLLL'], [18, 'LLKKKL'], [19, '.gKKKg'], [20, '..IiI.'], [21, '..sss.'], [22, 'qqq...'], [23, 'qqq...']],
+  glare: [[14, 'BBB...'], [15, '..BBBB'], [17, 'LLLL..'], [18, '.LLLLL'], [19, '.wKKKw'], [20, '.wIKIw'], [21, '..iIi.']],
+  hope: [[13, 'bBBBB.'], [16, '..LLL.'], [17, '.LLLLL'], [18, 'LLoKKw'], [19, '.wKKKw'], [20, '.wIoIw'], [21, '..iIi.'], [22, 'rrrh..'], [23, 'rrr...']],
 };
-const HER_WINK: Rows = [[14, '.BBBB.'], [15, 'b.....'], [19, 'L....L'], [20, 'LLLLL.'], [22, 'rrr...'], [23, 'rrr...']];
+const HER_WINK: Rows = [[14, 'bBBBB.'], [18, 'L....L'], [19, '.LLLL.'], [21, '..hh..'], [22, 'rrr...'], [23, 'rrr...']];
 
 /** Long eyes set close under a straight heavy brow. */
 const HIS_EYES: Readonly<Record<Mood, Rows>> = {
@@ -62,18 +62,18 @@ const HIS_WINK: Rows = [[14, 'BBBB..'], [15, '.BBBBB'], [18, 'L....L'], [19, '.L
 type SideMood = Exclude<Mood, 'hope'>;
 type SideRows = readonly (readonly [y: number, x: number, letters: string])[];
 const HER_SIDE: Readonly<Record<SideMood, SideRows>> = {
-  calm: [[14, 21, 'BBB'], [15, 20, 'b'], [17, 20, 'LLLL'], [18, 19, 'LLKoL'], [19, 20, 'wKK'], [20, 20, 'gIK'], [21, 21, 'iI'], [22, 18, 'qqq'], [23, 18, 'qqq']],
-  joy: [[13, 21, 'BBB'], [18, 21, 'LL'], [19, 20, 'LLLL'], [20, 19, 'L'], [22, 18, 'rrr'], [23, 18, 'rrr']],
-  shock: [[12, 21, 'BBB'], [16, 20, 'LLLL'], [17, 19, 'LwKoL'], [18, 20, 'wKK'], [19, 20, 'wIK'], [20, 21, 'iI']],
-  sad: [[13, 22, 'BB'], [14, 20, 'BB'], [17, 21, 'SS'], [18, 19, 'LLLLL'], [19, 20, 'gKK'], [20, 21, 'IK']],
-  glare: [[14, 20, 'BB'], [15, 21, 'BBB'], [17, 19, 'LLL'], [18, 20, 'LLoL'], [19, 20, 'wKK'], [20, 21, 'IK']],
+  calm: [[13, 20, 'bBBb'], [16, 20, 'LLL'], [17, 19, 'LLLLL'], [18, 19, 'LoKKw'], [19, 20, 'KKKw'], [20, 20, 'IKIw'], [21, 20, 'iIi'], [22, 18, 'qqq'], [23, 17, 'qqqq'], [24, 18, 'qq']],
+  joy: [[12, 20, 'bBBb'], [17, 20, 'LLL'], [18, 19, 'LL.LL'], [19, 19, 'L...L'], [22, 18, 'rrr'], [23, 17, 'rrrr'], [24, 18, 'rr']],
+  shock: [[11, 20, 'bBBb'], [15, 20, 'LLL'], [16, 19, 'LLLLL'], [17, 19, 'LoKKw'], [18, 20, 'KKKw'], [19, 20, 'KKKw'], [20, 20, 'IKIw'], [21, 20, 'iIi'], [22, 18, 'qqq'], [23, 18, 'qqq']],
+  sad: [[13, 22, 'BB'], [14, 19, 'bBB'], [16, 20, 'sSS'], [17, 19, 'LLLLL'], [18, 19, 'LKKKw'], [19, 20, 'KKKg'], [20, 20, 'IiIg'], [22, 18, 'qqq'], [23, 17, 'qqqq']],
+  glare: [[14, 19, 'BB'], [15, 21, 'BBB'], [17, 19, 'LLLLL'], [18, 19, 'LKKKw'], [19, 20, 'KKKw'], [20, 20, 'IKIw'], [21, 20, 'iIi']],
 };
 const HIS_SIDE: Readonly<Record<SideMood, SideRows>> = {
-  calm: [[14, 21, 'BBB'], [15, 21, 'BBBBB'], [17, 21, 'LLLL'], [18, 21, 'wKKL'], [19, 22, 'KI'], [20, 21, 'ss']],
-  joy: [[13, 21, 'BBB'], [14, 21, 'BBBBB'], [17, 22, 'LLL'], [18, 21, 'LLsL'], [19, 20, 'L']],
-  shock: [[12, 21, 'BBBBB'], [16, 21, 'LLLL'], [17, 21, 'wKK'], [18, 21, 'wKK'], [19, 22, 'II']],
-  sad: [[14, 23, 'BBB'], [15, 21, 'BBB'], [17, 21, 'SSS'], [18, 21, 'LLLL'], [19, 22, 'KI']],
-  glare: [[14, 21, 'BB'], [15, 21, 'BBBB'], [16, 23, 'BBB'], [17, 21, 'LLLL'], [18, 21, 'wKKL'], [19, 22, 'KI']],
+  calm: [[14, 20, 'BBBB'], [15, 21, 'BBBB'], [17, 20, 'LLLLL'], [18, 20, 'LKKw'], [19, 21, 'KIw'], [20, 21, 'sss']],
+  joy: [[13, 20, 'BBBB'], [14, 21, 'BBBBB'], [17, 21, 'LLL'], [18, 20, 'LLsLL'], [19, 19, 'L'], [20, 21, 'SS']],
+  shock: [[12, 20, 'BBBBB'], [16, 20, 'LLLL'], [17, 20, 'LKKw'], [18, 20, 'wKKw'], [19, 21, 'IIg']],
+  sad: [[14, 23, 'BB'], [15, 20, 'BBBB'], [17, 21, 'SSS'], [18, 20, 'LLLLL'], [19, 21, 'KIg']],
+  glare: [[14, 20, 'BB'], [15, 20, 'BBBBB'], [16, 23, 'BB'], [17, 20, 'LLLLL'], [18, 20, 'LKKw'], [19, 21, 'KIw']],
 };
 
 const reversed = (s: string): string => [...s].reverse().join('');
@@ -85,10 +85,10 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
   const dark = luminance(S[3]) < 0.4;
   const white = dark ? 0xe9e5df : 0xfbfbfc;
   const iris = mix(H[2], her ? 0x6a3d24 : 0x4c3322, 0.62);
-  const lip = her ? mix(0xc7415c, S[2], dark ? 0.12 : 0.22) : mix(S[2], 0xb35a52, 0.4);
+  const lip = her ? mix(0xd84a68, S[2], dark ? 0.12 : 0.2) : mix(S[2], 0xb35a52, 0.4);
   const ink: Readonly<Record<string, number>> = {
-    B: mix(H[2], S[1], her ? 0.36 : 0.08),
-    b: mix(mix(H[2], S[1], 0.3), S[3], 0.5),
+    B: mix(H[2], S[1], her ? 0.42 : 0.08),
+    b: mix(mix(H[2], S[1], 0.42), S[3], 0.45),
     L: her ? mix(0x120b12, S[0], 0.12) : mix(HERO_LINE, S[0], 0.2),
     l: mix(S[1], S[3], 0.35),
     w: white,
@@ -116,7 +116,6 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
     c: 0x8fd4f5,
     C: 0xe4f7ff,
     y: 0xf3c84e,
-    Y: 0xb8862a,
   };
   const on = new Map<number, number>();
   const over = new Map<number, number>();
@@ -169,7 +168,7 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
     if (her) {
       // hardly a nose: the light on its tip and a shade under it
       row(22, 17, 'h');
-      row(23, 17, 'hs');
+      row(23, 17, 's');
     } else {
       row(17, 19, 's');
       row(18, 19, 's');
@@ -190,34 +189,34 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
     }
     if (her) {
       if (joy) {
-        row(25, 14, 'M.....M');
-        row(26, 14, 'MTTTTTM');
-        row(27, 15, 'PTTTP');
-        row(28, 16, 'PPP');
+        row(24, 14, 'MMMMMMM');
+        row(25, 15, 'TTTTT');
+        row(26, 15, 'PRtRP');
+        row(27, 16, 'PpP');
       } else if (shock) {
-        row(25, 16, 'PPP');
-        row(26, 15, 'PRRRP');
-        row(27, 16, 'PtP');
+        row(24, 16, 'PPP');
+        row(25, 15, 'PRRRP');
+        row(26, 16, 'PpP');
       } else if (sad) {
-        row(26, 16, 'MMM');
-        row(27, 15, 'M.p.M');
+        row(25, 16, 'MMM');
+        row(26, 15, 'M.p.M');
       } else if (fury) {
-        row(25, 15, 'MMMMM');
-        row(26, 14, 'MTTTTTM');
-        row(27, 14, 'MRtttRM');
-        row(28, 15, 'PPPPP');
+        row(24, 15, 'MMMMM');
+        row(25, 14, 'MTTTTTM');
+        row(26, 14, 'MRtttRM');
+        row(27, 15, 'PPPPP');
       } else if (glare) {
-        row(26, 15, 'MMMMM');
-        row(27, 14, 'M.PpP.M');
+        row(25, 15, 'MMMMM');
+        row(26, 14, 'M.PpP.M');
       } else if (hope) {
-        row(25, 14, 's.....s');
-        row(26, 15, 'MTTTM');
-        row(27, 16, 'PpP');
+        row(24, 14, 's.....s');
+        row(25, 15, 'MTTTM');
+        row(26, 16, 'PpP');
       } else {
-        // a small full mouth, the corners just lifting
-        row(25, 14, 'p.....p');
-        row(26, 15, 'PMMMP');
-        row(27, 16, 'PpP');
+        // a small full mouth, deep in the middle, the corners just lifting
+        row(24, 14, 's.....s');
+        row(25, 15, 'PMMMP');
+        row(26, 16, 'PpP');
       }
     } else if (joy) {
       row(25, 12, 's.........s');
@@ -279,53 +278,55 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
     }
     if (her && EAR_SHOWS.has(o.hairStyle)) for (const x of [7, 27]) {
       row(24, x, 'y', over);
-      row(25, x, 'Y', over);
     }
   } else {
     // one eye, the brow over it, the mouth at the edge of the profile
     const rows = (her ? HER_SIDE : HIS_SIDE)[joy ? 'joy' : shock ? 'shock' : sad ? 'sad' : glare ? 'glare' : 'calm'];
     for (const [y, x, s] of rows) row(y, x, s);
     if (her) {
-      row(24, 23, 'S');
+      // the light on the tip of the nose, the shade under it and under the lip
+      row(22, 25, 'h');
+      row(23, 25, 's');
       if (joy) {
-        row(25, 21, 'M');
-        row(26, 22, 'MTT');
-        row(27, 23, 'P');
+        row(24, 20, 'MMMM');
+        row(25, 21, 'PTT');
+        row(26, 22, 'P');
       } else if (shock) {
-        row(25, 23, 'PP');
-        row(26, 22, 'PRR');
-        row(27, 23, 'p');
+        row(24, 22, 'PP');
+        row(25, 22, 'RP');
+        row(26, 22, 'p');
       } else if (sad) {
-        row(26, 23, 'MM');
-        row(27, 22, 'M');
+        row(25, 22, 'MM');
+        row(26, 21, 'M');
       } else {
-        row(25, 22, glare ? '..P' : 'p.P');
-        row(26, 23, 'MM');
-        row(27, 23, 'pp');
+        // a small flat mouth, its corner just lifting
+        row(24, 20, glare ? '' : 's');
+        row(25, 21, 'MMP');
+        row(26, 22, 'p');
       }
     } else {
       row(23, 26, 'h');
-      row(24, 25, 'S');
-      row(26, 17, 'S');
-      row(27, 18, 'SS');
-      row(28, 19, 'SS');
+      row(24, 26, 's');
+      row(29, 23, 'ss');
+      // the line of the jaw
+      row(28, 15, 'SS');
+      row(29, 16, 'SS');
+      row(30, 18, 'SS');
       if (joy) {
-        row(26, 21, 'M');
-        row(27, 22, 'MTTT');
-        row(28, 22, 'MTTT');
-        row(29, 23, 'MM');
+        row(26, 20, 'MMMMM');
+        row(27, 21, 'MTTT');
+        row(28, 22, 'MM');
       } else if (shock) {
-        row(26, 23, 'MM');
-        row(27, 22, 'MRRR');
-        row(28, 22, 'MRtt');
-        row(29, 23, 'MM');
+        row(26, 22, 'MM');
+        row(27, 22, 'RM');
+        row(28, 22, 'MM');
       } else if (sad) {
-        row(27, 23, 'MMM');
-        row(28, 22, 'M.pp');
+        row(27, 22, 'MMM');
+        row(28, 21, 'M.pp');
       } else {
-        row(26, 22, glare ? '.' : 'M');
-        row(27, 23, 'MMM');
-        row(28, 24, 'pp');
+        row(26, 20, glare ? '.' : 'M');
+        row(27, 21, 'MMMM');
+        row(28, 22, 'pp');
       }
     }
     if (shades) {
@@ -338,7 +339,6 @@ export function drawManagerFace(o: ManagerFaceInput): ManagerFace {
     if (o.accent === 'tears') for (let y = 20; y <= 24; y += 1) row(y, 22, y % 2 === 0 ? 'cC' : 'cc', over);
     if (her && EAR_SHOWS.has(o.hairStyle)) {
       row(24, 15, 'y', over);
-      row(25, 15, 'Y', over);
     }
   }
   return { on, over };

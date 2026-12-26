@@ -302,7 +302,7 @@ export function WhatsNewModal({
                         <MatchMotionStrip set="managers" />
                       </Suspense>
                       <p>
-                        • 얼굴이 작아지고 다리가 길어졌습니다. 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>이고, 여자 감독은 허리가 잘록합니다.
+                        • 얼굴이 작아지고 다리가 길어졌습니다. 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>이고, 여자 감독은 허리가 잘록합니다. 옆모습도 앞모습과 같은 얼굴입니다.
                       </p>
                       <p>• 옷은 모두 몸에 붙게 다시 재단했습니다. 코트는 앞을 열어 입고, 치마와 재킷은 짧아졌습니다.</p>
                     </>
