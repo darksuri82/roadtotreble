@@ -35,11 +35,11 @@ export const PITCH_BALL_CONTACT_AO = 'rgba(10, 18, 12, 0.48)';
 /**
  * v12.38 green run-off apron: real grass between the white lines and the perimeter (world px).
  * Throw-in takers and corner kickers stand on it; LED boards and dugouts sit beyond it, in the
- * outer perimeter band. v12.42: world 1600x780 (pad 50/40 = apron 46/34 + band 4/6).
+ * outer perimeter band. v15.1: world 1856x904 (pad 58/46 = apron 54/40 + band 4/6).
  */
-export const STADIUM_RUNOFF_APRON_X_PX = 46;
-export const STADIUM_RUNOFF_APRON_Y_PX = 34;
-/** v12.42 goal mouth half-height (world px): the GOAL_POST_Y 0.405..0.595 mouth on the 700px turf. */
+export const STADIUM_RUNOFF_APRON_X_PX = 54;
+export const STADIUM_RUNOFF_APRON_Y_PX = 40;
+/** v12.42 goal mouth half-height (world px): the GOAL_POST_Y 0.405..0.595 mouth on the turf. */
 export const STADIUM_GOAL_HALF_H_PX = Math.round(55 * PITCH_WORLD_LEGACY_SCALE);
 /** v12.42 goal net depth (world px). */
 export const STADIUM_GOAL_DEPTH_PX = Math.round(24 * PITCH_WORLD_LEGACY_SCALE);
@@ -413,7 +413,8 @@ function bakeStadiumMowPattern(
 }
 
 /** Home & away dugouts sit in the top band over the boards (world px x, width) */
-export const STADIUM_DUGOUT_XS: readonly number[] = [426, 796];
+/** v15.1 either side of the halfway line again (they had stayed where the 1280 px world had it). */
+export const STADIUM_DUGOUT_XS: readonly number[] = [PITCH_WORLD_W / 2 - 214, PITCH_WORLD_W / 2 + 156];
 export const STADIUM_DUGOUT_W = 58;
 
 export class PitchStadiumRenderer {
@@ -749,15 +750,16 @@ export class PitchStadiumRenderer {
     drawDugout(dugoutXs[1], params.awayColor, false);
 
     // Midline broadcast TV camera & operator on the apron, against the boards
+    const tvX = PITCH_WORLD_W / 2 - 6;
     wctx.fillStyle = '#0f172a';
-    wctx.fillRect(634, bandY + 1, 5, 5);
+    wctx.fillRect(tvX, bandY + 1, 5, 5);
     wctx.fillStyle = '#94a3b8';
-    wctx.fillRect(635, bandY + 2, 4, 2);
+    wctx.fillRect(tvX + 1, bandY + 2, 4, 2);
     wctx.fillStyle = '#38bdf8';
-    wctx.fillRect(638, bandY + 2, 1, 1);
+    wctx.fillRect(tvX + 4, bandY + 2, 1, 1);
     wctx.fillStyle = '#1e293b';
-    wctx.fillRect(633, bandY + 6, 2, 2);
-    wctx.fillRect(638, bandY + 6, 2, 2);
+    wctx.fillRect(tvX - 1, bandY + 6, 2, 2);
+    wctx.fillRect(tvX + 4, bandY + 6, 2, 2);
 
     // Corner high-vis stewards in the band & spare match balls against the boards
     for (const stX of [24, PITCH_WORLD_W - 28]) {
@@ -826,7 +828,11 @@ export class PitchStadiumRenderer {
     const yStart = PITCH_WORLD_PAD_Y;
     const xEnd = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
     const yEnd = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H;
+    // v15.1 only the rows that can be worn: along the touchlines and across the goalmouths, spots and centre
+    const wornRows = 52 * PITCH_WORLD_LEGACY_SCALE;
+    const wornEdge = 12 * PITCH_WORLD_LEGACY_SCALE;
     for (let wy = yStart; wy < yEnd; wy += 2) {
+      if (Math.abs(wy - (yStart + yEnd) / 2) >= wornRows && Math.min(wy - yStart, yEnd - wy) >= wornEdge) continue;
       for (let wx = xStart; wx < xEnd; wx += 2) {
         const wear = computeTurfWearIntensity(wx, wy);
         if (wear <= 0.08) continue;

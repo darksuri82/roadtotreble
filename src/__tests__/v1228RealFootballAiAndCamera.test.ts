@@ -7,6 +7,7 @@ import { ALL_PLAYERS } from '../engine/dataLoader';
 import {
   computeCameraProjection,
   createPitchCameraState,
+  CAMERA_WORLD_GROWTH,
   PITCH_WORLD_H,
   PITCH_WORLD_PAD_X,
   PITCH_WORLD_PAD_Y,
@@ -352,17 +353,17 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(sim.stats.recycles).toBeGreaterThan(0);
   });
 
-  it('4) scales the v12.42 1600x780 (2.14:1) 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
-    expect(PITCH_WORLD_W).toBe(1600);
-    expect(PITCH_WORLD_H).toBe(780);
-    expect(PITCH_WORLD_PAD_X).toBe(50);
-    expect(PITCH_WORLD_PAD_Y).toBe(40);
-    expect(PITCH_WORLD_TURF_W).toBe(1500);
-    expect(PITCH_WORLD_TURF_H).toBe(700);
+  it('4) scales the v15.1 1856x904 (2.14:1) 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
+    expect(PITCH_WORLD_W).toBe(1856);
+    expect(PITCH_WORLD_H).toBe(904);
+    expect(PITCH_WORLD_PAD_X).toBe(58);
+    expect(PITCH_WORLD_PAD_Y).toBe(46);
+    expect(PITCH_WORLD_TURF_W).toBe(1740);
+    expect(PITCH_WORLD_TURF_H).toBe(812);
 
     const wideDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'wide_tv', false);
-    expect(wideDesktop).toBeGreaterThanOrEqual(1.38);
-    expect(wideDesktop).toBeLessThanOrEqual(1.5);
+    expect(wideDesktop).toBeGreaterThanOrEqual(1.38 * CAMERA_WORLD_GROWTH);
+    expect(wideDesktop).toBeLessThanOrEqual(1.5 * CAMERA_WORLD_GROWTH);
     expect(resolveTargetCamScale(1, 'long_switch', 1280, 520, 'wide_tv', false)).toBeLessThan(
       wideDesktop,
     );
@@ -371,8 +372,8 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     );
 
     const actionDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'action_zoom', false);
-    expect(actionDesktop).toBeGreaterThanOrEqual(1.86);
-    expect(actionDesktop).toBeLessThanOrEqual(2.14);
+    expect(actionDesktop).toBeGreaterThanOrEqual(1.86 * CAMERA_WORLD_GROWTH);
+    expect(actionDesktop).toBeLessThanOrEqual(2.14 * CAMERA_WORLD_GROWTH);
 
     const cam = createPitchCameraState(0.98, 0.96, 1, 'wide_tv');
     stepPitchCamera(cam, {
