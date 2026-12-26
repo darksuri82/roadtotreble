@@ -36,8 +36,9 @@ describe('v15.1.0 headers, saves and tricks are staged so that they read', () =>
     }
   });
 
-  it('3. a man in the wall keeps his hands in front of him', () => {
-    for (let i = 0; i < PITCH_SPRITE_ACTION_SPECS.wall_jump_block.frameCount; i += 1) {
+  it('3. a man in the wall keeps his hands in front of him until he comes down', () => {
+    // from the crouch to the top of the jump; on the way down his arms go out for balance
+    for (let i = 0; i <= key('wall_jump_block'); i += 1) {
       const a = joints('wall_jump_block', i);
       expect(Math.abs(a.handR.x - a.pelvis.x)).toBeLessThan(9);
       expect(Math.abs(a.handL.x - a.pelvis.x)).toBeLessThan(9);
