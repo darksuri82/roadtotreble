@@ -86,7 +86,7 @@ export interface CharacterSpriteSheet {
   heightTier: PlayerHeightTier;
   frames: Record<ClubhouseDirection, HTMLCanvasElement[]>;
   /**
-   * One cell per frame at the size its art is drawn at (players 96, managers 64), fitted to the
+   * One cell per frame at the size its art is drawn at (96 for players and managers), fitted to the
    * clubhouse canvas once per size (see fitFrame).
    */
   hiRes?: boolean;
@@ -150,6 +150,9 @@ export function getCharacterHeadTopOffset(
 ): number {
   return PLAYER_HEIGHT_PIXEL_METRICS[heightTier].footToCrownPx;
 }
+
+/** From a manager's feet to over his hair, in world pixels: his marker floats above the tallest cut. */
+export const MANAGER_HEAD_TOP_OFFSET = 37;
 
 function hashString(str: string): number {
   let h = 2166136261;

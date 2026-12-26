@@ -3,7 +3,7 @@ import { getManagerAvatarHiResRects, MANAGER_AVATAR_FOOT_Y, resolveManagerRigSou
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
-import { HI_RES_SOLE_EDGE_ROW } from '../engine/clubhouseCharacterSprites';
+import { HI_RES_SOLE_EDGE_ROW, MANAGER_HEAD_TOP_OFFSET, resolveHiResCharacterDrawRect } from '../engine/clubhouseCharacterSprites';
 import {
   bakeManagerFrameGrid,
   FEMALE_MANAGER_HAIRS,
@@ -84,6 +84,16 @@ describe('v15.3.0 the managers in the match art', () => {
       return b - a + 1;
     };
     expect(middle(her, 64)).toBeGreaterThanOrEqual(middle(her, 52) + 4);
+  });
+
+  it('the clubhouse marker floats clear of the tallest hair', () => {
+    const cell = resolveHiResCharacterDrawRect(0, 0);
+    for (const hair of [...MALE_MANAGER_HAIRS, ...FEMALE_MANAGER_HAIRS]) {
+      const [gender, outfit] = MALE_MANAGER_HAIRS.includes(hair) ? (['male', 'classic_suit'] as const) : (['female', 'female_blazer'] as const);
+      const g = bakeManagerFrameGrid(source(gender, hair, outfit), 'front', 0);
+      const top = Array.from({ length: g.h }, (_, y) => y).find((y) => width(g, y) > 0) ?? 0;
+      expect(cell.y + (top / MANAGER_RIG_CELL) * cell.size, hair).toBeGreaterThan(-MANAGER_HEAD_TOP_OFFSET);
+    }
   });
 
   it('a long coat and a skirt swing out with the step and hide the legs above the hem', () => {

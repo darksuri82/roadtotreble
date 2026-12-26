@@ -13,6 +13,7 @@ import {
   buildCharacterSpriteSheet,
   drawCharacterSpriteFrame,
   getCharacterHeadTopOffset,
+  MANAGER_HEAD_TOP_OFFSET,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
@@ -1175,7 +1176,7 @@ export function ClubhouseDrillModal({
           );
           // Emerald diamond above manager
           const iy = Math.round(
-            m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
+            m.y - MANAGER_HEAD_TOP_OFFSET - 3 - bounceY,
           );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(m.x - 3), iy - 1, 7, 3);

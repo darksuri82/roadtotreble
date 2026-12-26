@@ -31,6 +31,7 @@ import {
   drawPixelHeartFx,
   drawRestingInjuredNpc,
   getCharacterHeadTopOffset,
+  MANAGER_HEAD_TOP_OFFSET,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
@@ -1083,7 +1084,7 @@ export function ClubhouseCampusView({
         const pxPerPctX = canvas.clientWidth / 100;
         const pxPerPctY = canvas.clientHeight / 100;
         const worldPx = canvas.clientHeight / vp.viewH;
-        const mgrHead = worldToViewportPct(mgr.x, mgr.y - getCharacterHeadTopOffset('M'), vp);
+        const mgrHead = worldToViewportPct(mgr.x, mgr.y - MANAGER_HEAD_TOP_OFFSET, vp);
         const people = [
           ...nextOverlayNpcs.map((tag) => ({
             x: tag.leftPct * pxPerPctX,
@@ -1099,7 +1100,7 @@ export function ClubhouseCampusView({
             halfWidth: 8 * worldPx,
             top: mgrHead.topPct * pxPerPctY - 5 * worldPx,
             chin: mgrHead.topPct * pxPerPctY + 14 * worldPx,
-            boots: mgrHead.topPct * pxPerPctY + getCharacterHeadTopOffset('M') * worldPx,
+            boots: mgrHead.topPct * pxPerPctY + MANAGER_HEAD_TOP_OFFSET * worldPx,
           },
         ];
         const faces = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.chin }));
@@ -1396,7 +1397,7 @@ export function ClubhouseCampusView({
           );
           // Crisp emerald diamond cursor above manager crown
           const iy = Math.round(
-            mgr.y - getCharacterHeadTopOffset('M') - 3 + idleBob,
+            mgr.y - MANAGER_HEAD_TOP_OFFSET - 3 + idleBob,
           );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(mgr.x - 3), iy - 1, 7, 3);
