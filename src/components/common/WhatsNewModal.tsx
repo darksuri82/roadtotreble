@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.1.0 ~ v15.1.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.2.0 ~ v15.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,23 +50,23 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1510' | 'v1500' | 'v1421' | 'v1420' | 'v1410';
+type WhatsNewTabId = 'v1520' | 'v1510' | 'v1500' | 'v1421' | 'v1420';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1520', label: '모든 화면의 새 선수', badge: '15.2.0' },
   { id: 'v1510', label: '발에 붙는 공·넓은 경기장', badge: '15.1.0' },
   { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
   { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
   { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
-  { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
 
-/** What the tournament (v14.1.0) and the Dream Match (v14.2.0) took over from the season */
+/** What the Dream Match (v14.2.0) took over from the season */
 const MATCH_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
   ['중심축', '1명', 'border-amber-400/45 bg-amber-500/[0.07] text-amber-200'],
   ['개별 역할', '3명', 'border-sky-400/40 bg-sky-500/[0.07] text-sky-200'],
@@ -187,7 +187,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1510');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1520');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -303,10 +303,42 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1520' && (
+            <UpdateSheet
+              version="v15.2.0"
+              isLatest
+              headline="모든 화면의 선수를 새로 그렸습니다"
+              dek="클럽하우스, 뉴스, 휴대폰, 훈련장의 선수가 2D 경기와 같은 새 그림입니다."
+              sections={[
+                {
+                  title: '새 그림으로 바뀐 화면',
+                  body: (
+                    <>
+                      <Suspense fallback={<div className="aspect-[4/1] w-full rounded-md bg-raised" />}>
+                        <MatchMotionStrip set="places" />
+                      </Suspense>
+                      <p>
+                        • 클럽하우스, 라커룸, 입장 터널, 기사 사진, 이벤트, 스토리, 승부차기의 선수가 <strong className="text-emerald-300">모두 새 그림</strong>입니다.
+                      </p>
+                      <p>• 휴대폰 메시지와 유스 선수의 얼굴도 더 촘촘합니다. 주장은 팔에 완장을 찹니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '더 또렷한 클럽하우스',
+                  body: <p>• 화면 크기에 맞춰 더 촘촘하게 그립니다. 휴대폰에서도 얼굴과 유니폼이 또렷합니다.</p>,
+                },
+                {
+                  title: '밝은 유니폼',
+                  body: <p>• 노란색과 연두색과 하늘색 유니폼의 그늘이 탁해 보이던 문제를 고쳤습니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1510' && (
             <UpdateSheet
               version="v15.1.0"
-              isLatest
               headline="공이 발에 붙고, 경기장이 넓어졌습니다"
               dek="2D 경기가 더 부드럽게 움직입니다. 헤딩과 선방과 발재간의 동작도 크게 다시 잡았습니다."
               sections={[
@@ -510,50 +542,6 @@ export function WhatsNewModal({
                 {
                   title: '드림 매치 교체',
                   body: <p>• 하프타임에 네 번째 선수부터 바꿀 수 없던 문제를 고쳤습니다. 한 경기에 5명, 연장에 가면 한 명 더입니다.</p>,
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1410' && (
-            <UpdateSheet
-              version="v14.1.0"
-              headline="토너먼트에서도 역할과 중심축을 맡깁니다"
-              dek="16강 토너먼트의 전술실과 2D 경기에서 시즌의 전술 메뉴를 모두 씁니다."
-              sections={[
-                {
-                  title: '시즌과 같은 메뉴',
-                  body: (
-                    <>
-                      <ul className="grid grid-cols-3 gap-1.5 text-center">
-                        {MATCH_ORDERS.map(([label, count, tone]) => (
-                          <li key={label} className={`rounded-md border px-1 py-2 ${tone}`}>
-                            <div className="text-[12px] font-extrabold whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[10px] tabular-nums text-slate-400 whitespace-nowrap">{count}</div>
-                          </li>
-                        ))}
-                      </ul>
-                      <p>
-                        • 전술실의 <strong className="text-emerald-300">[역할·키커·교체 설정]</strong>에서 정합니다. 건너뛴 경기에도 들어갑니다.
-                      </p>
-                      <p>• [상대 선수별 역할]에서 상대의 역할을 보고 맞설 선수를 고릅니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 도중',
-                  body: (
-                    <p>• 2D 경기의 [역할] 탭과 하프타임 라커룸에서 바꿉니다. 연장과 승부차기까지 이어집니다.</p>
-                  ),
-                },
-                {
-                  title: '설정의 시작과 끝',
-                  body: (
-                    <>
-                      <p>• 지금 커리어의 팀은 시즌의 설정과 호흡을 가져옵니다. 다른 팀은 빈 상태로 시작합니다.</p>
-                      <p>• 대회가 끝날 때까지 남고, 시즌의 설정은 바뀌지 않습니다.</p>
-                    </>
-                  ),
                 },
               ]}
             />

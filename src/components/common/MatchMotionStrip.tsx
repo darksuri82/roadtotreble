@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
-import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
+import { bakeClubhousePlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
 import { renderSdCharacterFrame } from '../../engine/pitchSdSpriteRig';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
+import { PixelSenderPortrait } from './PixelSenderPortrait';
 
 /** One path per colour of a `size` x `size` picture. */
 function colourPaths(size: number, at: (x: number, y: number) => string | null): { fill: string; d: string }[] {
@@ -65,6 +66,30 @@ const BODIES: readonly Shot[] = [
   { label: '세리머니', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.tidy },
 ];
 
+/** v15.2 a clubhouse walker in a training bib */
+function ClubhouseShot() {
+  const { size, paths } = useMemo(() => {
+    const grid = bakeClubhousePlayerFrameGrid(
+      { appearance: LOOKS.dreads, kitPrimary: KIT, kitSecondary: KIT_TRIM, isGk: false, playerId: 'whats-new-bib', bib: '#38bdf8' },
+      'front',
+      1,
+    );
+    return { size: grid.w, paths: colourPaths(grid.w, (x, y) => grid.get(x, y)) };
+  }, []);
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
+      {paths.map((p) => (
+        <path key={p.fill} d={p.d} fill={p.fill} />
+      ))}
+    </svg>
+  );
+}
+
+const PHONE_FACES = [
+  { label: '휴대폰', channel: 'player', mood: 'pleased', look: LOOKS.long },
+  { label: '주장', channel: 'captain', mood: 'stern', look: LOOKS.tidy },
+] as const;
+
 function ShotCard({ shot }: { shot: Shot }) {
   return (
     <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
@@ -98,10 +123,37 @@ function FrameShot({ shot, old = false }: { shot: Shot; old?: boolean }) {
   );
 }
 
+const PHOTO: Shot = { label: '뉴스', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.spiky };
 const BEFORE: Shot = { label: '예전', action: 'idle', frame: 0, look: LOOKS.long };
 
 /** v15.0 the same man in the old picture and the new one, and six of the actions. Loaded with the popup only. */
-export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' }) {
+export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' | 'places' }) {
+  if (set === 'places') {
+    return (
+      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
+        <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
+          <ClubhouseShot />
+          <figcaption className="bg-raised py-1">클럽하우스</figcaption>
+        </figure>
+        <ShotCard shot={PHOTO} />
+        {PHONE_FACES.map((face) => (
+          <figure key={face.label} className="flex flex-col overflow-hidden rounded-md border border-line bg-canvas">
+            <div className="flex flex-1 items-center justify-center py-1">
+              <PixelSenderPortrait
+                channel={face.channel}
+                seed={`whats-new-${face.label}`}
+                mood={face.mood}
+                size={64}
+                accentColor={KIT}
+                player={{ id: `whats-new-${face.label}`, isGk: false, appearance: face.look, kitSecondary: KIT_TRIM }}
+              />
+            </div>
+            <figcaption className="bg-raised py-1">{face.label}</figcaption>
+          </figure>
+        ))}
+      </div>
+    );
+  }
   if (set === 'bodies') {
     return (
       <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
