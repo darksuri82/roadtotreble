@@ -32,6 +32,7 @@ import {
   SD_SPRITE_FOOT_Y,
   type SdClubhouseView,
 } from './pitchSdSpriteRig';
+import { HERO_ART_SCALE } from './pitchHeroSpriteRig';
 import { PixelGrid } from './pixelGrid';
 import {
   getPlayerAppearanceVisualTokens,
@@ -85,8 +86,8 @@ export interface CharacterSpriteSheet {
   heightTier: PlayerHeightTier;
   frames: Record<ClubhouseDirection, HTMLCanvasElement[]>;
   /**
-   * v12.38: players carry 64x64 pitch-rig cells drawn at half size, one sprite pixel per device
-   * pixel on the clubhouse canvases (which render at CHAR_RENDER_RES x the world grid).
+   * One cell per frame at the size its art is drawn at (players 96, managers 64), fitted to the
+   * clubhouse canvas once per size (see fitFrame).
    */
   hiRes?: boolean;
   /**
@@ -96,8 +97,8 @@ export interface CharacterSpriteSheet {
   getFrame?: (dir: ClubhouseDirection, frameIdx: number) => HTMLCanvasElement | null;
   frameCount?: number;
   /**
-   * v12.73: cell row of the bottom edge of the sole outline. Pitch-rig players stand on row 62 of
-   * the 64 cell (longer legs), managers on row 58: each sheet keeps its own so both land on footY.
+   * v12.73: rig row of the bottom edge of the sole outline. Players stand on row 62 of the rig's 64
+   * (longer legs), managers on row 58: each sheet keeps its own so both land on footY.
    */
   soleEdgeRow?: number;
 }
@@ -108,19 +109,18 @@ const HI_RES_DRAW = SD_SPRITE_CELL / CHAR_RENDER_RES;
 const HI_RES_WALK_FRAMES = 4;
 /** Cell rows from the top to the bottom edge of the manager rig's sole outline (row 59 of 64). */
 const HI_RES_SOLE_EDGE_ROW = MANAGER_RIG_FOOT_Y + 2;
-/** v12.73: the pitch-rig player's sole outline sits on row 63 (foot line 62). */
-export const PLAYER_HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2;
+/** The player's sole outline is one art pixel under his foot line. In rig rows, like the manager's. */
+export const PLAYER_HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2 / HERO_ART_SCALE;
 
 /**
  * v12.40: hi-res managers and players draw 76/64 (1.1875x) over the 2x tile art - the 16-bit RPG
  * ratio where a character stands a little taller than a desk or a locker instead of matching it.
  * The sole edge stays on the same world row and the centre column on footX, so collisions,
- * click targets and Y-sorting never move. 76 back-buffer pixels per cell keep a fixed
- * nearest-neighbour pattern on every frame (no shimmer while walking).
+ * click targets and Y-sorting never move.
  */
 export const CLUBHOUSE_CHARACTER_PRESENCE_SCALE = 76 / 64;
 
-/** World-space rectangle a hi-res 64x64 cell is drawn into (snapped to back-buffer pixels). */
+/** World-space rectangle a hi-res cell is drawn into (snapped to back-buffer pixels). */
 export function resolveHiResCharacterDrawRect(
   footX: number,
   footY: number,
@@ -445,8 +445,8 @@ function clubhousePlayerBakeInput(app: LayeredCharAppearance, appearance: Player
 }
 
 /**
- * One 64x64 walk cell (pitch rig for players, the v12.39 manager rig for coaches) with a soft
- * ground shadow under the feet.
+ * One walk cell (the match art for players, the manager rig for coaches) with a soft ground shadow
+ * under the feet.
  */
 function bakeHiResFrame(
   bakeGrid: (view: SdClubhouseView, frameIdx: number) => PixelGrid,
@@ -456,36 +456,71 @@ function bakeHiResFrame(
   footRow: number = MANAGER_RIG_FOOT_Y,
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
-  canvas.width = SD_SPRITE_CELL;
-  canvas.height = SD_SPRITE_CELL;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  ctx.imageSmoothingEnabled = false;
   if (mirrorOf) {
     // the left-facing frame is the right-facing one flipped (shadow included): no second rig render
-    ctx.save();
-    ctx.translate(SD_SPRITE_CELL, 0);
+    canvas.width = mirrorOf.width;
+    canvas.height = mirrorOf.height;
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(mirrorOf, 0, 0);
-    ctx.restore();
     return canvas;
   }
+  const grid = bakeGrid(HI_RES_VIEW[dir], frameIdx);
+  canvas.width = grid.w;
+  canvas.height = grid.h;
+  ctx.imageSmoothingEnabled = false;
+  if (dir === 'left') {
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  const k = grid.w / SD_SPRITE_CELL;
+  const at = (v: number) => Math.round(v * k);
   const cx = SD_SPRITE_CENTER_X;
   // the contact shadow hugs the soles and never runs off the bottom of the cell
   const shadowTop = Math.min(footRow + 1, SD_SPRITE_CELL - 3);
-  px(ctx, cx - 13, shadowTop, 26, 3, 'rgba(9, 13, 22, 0.36)');
-  px(ctx, cx - 9, shadowTop - 1, 18, 1, 'rgba(9, 13, 22, 0.2)');
-  const grid = bakeGrid(HI_RES_VIEW[dir], frameIdx);
-  if (dir === 'left') {
-    ctx.save();
-    ctx.translate(SD_SPRITE_CELL, 0);
-    ctx.scale(-1, 1);
-    grid.flush(ctx);
-    ctx.restore();
-  } else {
-    grid.flush(ctx);
-  }
+  px(ctx, at(cx - 13), at(shadowTop), at(26), at(3), 'rgba(9, 13, 22, 0.36)');
+  px(ctx, at(cx - 9), at(shadowTop - 1), at(18), at(1), 'rgba(9, 13, 22, 0.2)');
+  grid.flush(ctx);
   return canvas;
+}
+
+const FITTED = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
+
+/**
+ * The frame at `size` canvas pixels a side, made once: enlarged by a whole number, then taken down to size smoothly.
+ * No dot row is dropped or doubled (a plain nearest-neighbour draw does both), and drawing it is one 1:1 copy.
+ */
+function fitFrame(sprite: HTMLCanvasElement, size: number): HTMLCanvasElement {
+  if (size === sprite.width) return sprite;
+  const kept = FITTED.get(sprite)?.get(size);
+  if (kept) return kept;
+  const made = document.createElement('canvas');
+  made.width = size;
+  made.height = size;
+  const ctx = made.getContext('2d');
+  if (!ctx) return sprite;
+  let source = sprite;
+  if (size % sprite.width !== 0 && size > sprite.width) {
+    const big = document.createElement('canvas');
+    big.width = sprite.width * Math.ceil(size / sprite.width);
+    big.height = big.width;
+    const bigCtx = big.getContext('2d');
+    if (bigCtx) {
+      bigCtx.imageSmoothingEnabled = false;
+      bigCtx.drawImage(sprite, 0, 0, big.width, big.height);
+      source = big;
+    }
+  }
+  ctx.imageSmoothingEnabled = size % sprite.width !== 0;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, size, size);
+  const sizes = FITTED.get(sprite) ?? new Map<number, HTMLCanvasElement>();
+  sizes.set(size, made);
+  FITTED.set(sprite, sizes);
+  return made;
 }
 
 export function buildCharacterSpriteSheet(
@@ -500,8 +535,8 @@ export function buildCharacterSpriteSheet(
     right: [],
   };
 
-  // v12.38: players are painted by the pitch rig (same face, hair, beard and kit as in matches);
-  // v12.39: managers / opponent coaches by the 64x64 manager rig (male / female SD head coaches)
+  // players are painted with the match art (same face, hair, beard and kit as in matches), managers and
+  // opponent coaches by the manager rig (male / female SD head coaches)
   const appearance = app.isPlayerKit ? app.appearance : undefined;
   const bakeGrid = appearance
     ? (view: SdClubhouseView, f: number) =>
@@ -531,13 +566,14 @@ export function buildCharacterSpriteSheet(
     hiRes: true,
     getFrame,
     frameCount: HI_RES_WALK_FRAMES,
-    soleEdgeRow: footRow + 2,
+    soleEdgeRow: appearance ? PLAYER_HI_RES_SOLE_EDGE_ROW : HI_RES_SOLE_EDGE_ROW,
   };
 }
 
 /**
- * Draws one walk frame with its feet on (footX, footY) in world pixels. Hi-res player cells land on
- * half-pixel steps, legacy 28x40 chibi frames on whole pixels (both feet on the same row).
+ * Draws one walk frame with its feet on (footX, footY) in world pixels, on a canvas that holds `renderRes`
+ * pixels per world pixel. Hi-res cells land on half-pixel steps, legacy 28x40 chibi frames on whole pixels
+ * (both feet on the same row).
  */
 export function drawCharacterSpriteFrame(
   ctx: CanvasRenderingContext2D,
@@ -547,6 +583,7 @@ export function drawCharacterSpriteFrame(
   footX: number,
   footY: number,
   presenceScale: number = CLUBHOUSE_CHARACTER_PRESENCE_SCALE,
+  renderRes: number = CHAR_RENDER_RES,
 ): void {
   let sprite: HTMLCanvasElement | null;
   if (sheet.getFrame) {
@@ -559,7 +596,7 @@ export function drawCharacterSpriteFrame(
   if (!sprite) return;
   if (sheet.hiRes) {
     const rect = resolveHiResCharacterDrawRect(footX, footY, presenceScale, sheet.soleEdgeRow);
-    ctx.drawImage(sprite, rect.x, rect.y, rect.size, rect.size);
+    ctx.drawImage(fitFrame(sprite, Math.round(rect.size * renderRes)), rect.x, rect.y, rect.size, rect.size);
     return;
   }
   ctx.drawImage(
@@ -570,7 +607,7 @@ export function drawCharacterSpriteFrame(
 }
 
 /**
- * v12.38.1: a resting injured player is the pitch-rig figure (same face, hair, beard and kit as in
+ * v12.38.1: a resting injured player is his match figure (same face, hair, beard and kit as in
  * matches) laid flat on the treatment bed - an exact 90deg pixel rotation, cached per look - under
  * a sky-blue blanket with an ice pack. Legacy chibi art stays for non-player NPCs.
  */
@@ -596,12 +633,12 @@ function bakeRestingPlayerCanvas(
   if (canvas === undefined) {
     canvas = null;
     const grid = bakeClubhousePlayerFrameGrid(clubhousePlayerBakeInput(app, appearance), 'front', 0);
-    let minX = SD_SPRITE_CELL;
+    let minX = grid.w;
     let maxX = -1;
-    let minY = SD_SPRITE_CELL;
+    let minY = grid.w;
     let maxY = -1;
-    for (let y = 0; y < SD_SPRITE_CELL; y += 1) {
-      for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+    for (let y = 0; y < grid.w; y += 1) {
+      for (let x = 0; x < grid.w; x += 1) {
         if (!grid.get(x, y)) continue;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
@@ -669,14 +706,19 @@ export function drawRestingInjuredNpc(
   const resting = appearance ? bakeRestingPlayerCanvas(app, appearance) : null;
   if (resting) {
     const r = CHAR_RENDER_RES;
-    const w = resting.canvas.width / r;
-    const h = resting.canvas.height / r;
+    const dots = r * HERO_ART_SCALE;
+    const w = resting.canvas.width / dots;
+    const h = resting.canvas.height / dots;
     // centred on the legacy 28x10 bed footprint, lying on its surface
     const ox = x + 1;
     const oy = y + 10 - h;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(resting.canvas, ox, oy, w, h);
-    const bx = ox + resting.blanketFrom / r;
-    const bw = w - resting.blanketFrom / r + 0.5;
+    ctx.restore();
+    const bx = ox + resting.blanketFrom / dots;
+    const bw = w - resting.blanketFrom / dots + 0.5;
     const by = oy + 1.5 + breath / r;
     const bh = h - 2;
     hpx(ctx, bx, by - 0.5, bw, bh + 0.5, OUTLINE);
@@ -709,6 +751,12 @@ export function drawRestingInjuredNpc(
   px(ctx, x + 24, y + 2 + breath, 2, 2, '#38bdf8');
 }
 
+/** Canvas pixels per CSS pixel of the portrait canvases: a whole number of them to every dot of both kinds of art. */
+export const NPC_PORTRAIT_RES = 3;
+/** Rig pixels shown per CSS pixel of the portrait (56 CSS px show 28 of the rig's 64). */
+const NPC_PORTRAIT_RIG_PER_CSS = 0.5;
+
+/** Head and shoulders of a clubhouse figure, on a canvas of NPC_PORTRAIT_RES pixels per CSS pixel. */
 export function drawNpcPortraitCanvas(
   canvas: HTMLCanvasElement,
   app: LayeredCharAppearance,
@@ -718,32 +766,31 @@ export function drawNpcPortraitCanvas(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // v12.38: player portraits crop the pitch-rig head at a whole-pixel 2x;
-  // v12.39: manager portraits crop the 64x64 manager rig's head and shoulders the same way
   const appearance = app.isPlayerKit ? app.appearance : undefined;
   const grid = appearance
     ? bakeClubhousePlayerFrameGrid(clubhousePlayerBakeInput(app, appearance), 'front', 0)
     : bakeManagerFrameGrid(app, 'front', 0);
   let top = -1;
-  for (let y = 0; y < SD_SPRITE_CELL && top < 0; y += 1) {
-    for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+  for (let y = 0; y < grid.h && top < 0; y += 1) {
+    for (let x = 0; x < grid.w; x += 1) {
       if (grid.get(x, y)) {
         top = y;
         break;
       }
     }
   }
-  const scale = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 24));
-  const cw = Math.ceil(canvas.width / scale);
-  const ch = Math.ceil(canvas.height / scale);
-  const x0 = SD_SPRITE_CENTER_X - Math.floor(cw / 2);
-  const y0 = Math.max(0, top - 1);
+  const perRig = grid.w / SD_SPRITE_CELL;
+  const dot = Math.max(1, Math.round(NPC_PORTRAIT_RES / NPC_PORTRAIT_RIG_PER_CSS / perRig));
+  const cw = Math.ceil(canvas.width / dot);
+  const ch = Math.ceil(canvas.height / dot);
+  const x0 = Math.round(SD_SPRITE_CENTER_X * perRig) - Math.floor(cw / 2);
+  const y0 = Math.max(0, top - Math.round(perRig));
   for (let y = 0; y < ch; y += 1) {
     for (let x = 0; x < cw; x += 1) {
       const c = grid.get(x0 + x, y0 + y);
       if (!c) continue;
       ctx.fillStyle = c;
-      ctx.fillRect(x * scale, y * scale, scale, scale);
+      ctx.fillRect(x * dot, y * dot, dot, dot);
     }
   }
 }

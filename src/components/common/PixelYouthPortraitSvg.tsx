@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Position } from '../../types/player';
 import { bakeClubhousePlayerFrameGrid } from '../../engine/pitchPixelSprites';
-import { SD_SPRITE_CELL } from '../../engine/pitchSdSpriteRig';
+import { HERO_CELL } from '../../engine/pitchHeroSpriteRig';
 import { resolvePlayerAppearance, type AppearanceInputPlayer } from '../../engine/playerAppearanceEngine';
 
 export type YouthHairStyleId =
@@ -178,15 +178,18 @@ interface PixelRect {
   fill: string;
 }
 
+/** v15.2 the portrait's grid: the match art's own pixels, one of the 56 dots each; the backdrop is drawn in 2x2 dots */
+const PORTRAIT_CELL = 56;
+const BACKDROP_DOT = 2;
+
 const YOUTH_BUST_CACHE = new Map<string, readonly (string | null)[]>();
 const YOUTH_BUST_CACHE_MAX = 64;
 /** A summary card may know only id, nation and position. Prospects are 15~18: no beard and no grey. */
 const YOUTH_APPEARANCE_AGE = 17;
 
 /**
- * v12.38.1: a 28x28 bust cropped from the pitch rig's front walk frame - the exact head and kit the
- * prospect has in matches and in the clubhouse. The club's colours go in as they are: the sprite works
- * out the keeper's shirt from them once.
+ * A 56x56 bust cropped from the front walk frame - the exact head and kit the prospect has in matches and in
+ * the clubhouse. The club's colours go in as they are: the sprite works out the keeper's shirt from them once.
  */
 function resolveYouthRigBust(
   player: AppearanceInputPlayer,
@@ -198,8 +201,8 @@ function resolveYouthRigBust(
   const key = `${player.id}|${look}|${player.position}|${clubPrimaryColor}|${clubSecondaryColor}`;
   const cached = YOUTH_BUST_CACHE.get(key);
   if (cached) return cached;
-  const W = 28;
-  const H = 28;
+  const W = PORTRAIT_CELL;
+  const H = PORTRAIT_CELL;
   const grid = bakeClubhousePlayerFrameGrid(
     {
       appearance,
@@ -212,13 +215,13 @@ function resolveYouthRigBust(
     0,
   );
   let top = -1;
-  let minX = SD_SPRITE_CELL;
+  let minX = HERO_CELL;
   let maxX = -1;
-  for (let y = 0; y < SD_SPRITE_CELL; y += 1) {
-    for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+  for (let y = 0; y < HERO_CELL; y += 1) {
+    for (let x = 0; x < HERO_CELL; x += 1) {
       if (!grid.get(x, y)) continue;
       if (top < 0) top = y;
-      if (y <= top + 18) {
+      if (y <= top + 27) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
       }
@@ -227,12 +230,12 @@ function resolveYouthRigBust(
   const out: (string | null)[] = Array.from({ length: W * H }, () => null);
   if (top >= 0) {
     const x0 = Math.round((minX + maxX + 1) / 2) - W / 2;
-    const y0 = top - 2;
+    const y0 = top - 5;
     for (let y = 0; y < H; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const sx = x0 + x;
         const sy = y0 + y;
-        if (sx < 0 || sy < 0 || sx >= SD_SPRITE_CELL || sy >= SD_SPRITE_CELL) continue;
+        if (sx < 0 || sy < 0 || sx >= HERO_CELL || sy >= HERO_CELL) continue;
         out[y * W + x] = grid.get(sx, sy);
       }
     }
@@ -245,7 +248,7 @@ function resolveYouthRigBust(
   return out;
 }
 
-/** Builds a crisp 28x28 native-grid pixel portrait packed into horizontal runs. */
+/** Builds a crisp 56x56 pixel portrait packed into horizontal runs. */
 function buildYouthPortraitRects({
   player,
   clubPrimaryColor,
@@ -257,15 +260,20 @@ function buildYouthPortraitRects({
   clubSecondaryColor: string;
   isBreakthrough: boolean;
 }): PixelRect[] {
-  const W = 28;
-  const H = 28;
-  const pixels: (string | null)[][] = Array.from({ length: H }, () =>
-    Array<string | null>(W).fill(null),
+  // the backdrop's own 28x28 dots
+  const W = PORTRAIT_CELL / BACKDROP_DOT;
+  const pixels: (string | null)[][] = Array.from({ length: PORTRAIT_CELL }, () =>
+    Array<string | null>(PORTRAIT_CELL).fill(null),
   );
 
   const px = (x: number, y: number, color: string) => {
-    if (x >= 0 && x < W && y >= 0 && y < H) {
-      pixels[y][x] = color;
+    for (let dy = 0; dy < BACKDROP_DOT; dy += 1) {
+      const row = pixels[y * BACKDROP_DOT + dy];
+      if (!row) continue;
+      for (let dx = 0; dx < BACKDROP_DOT; dx += 1) {
+        const at = x * BACKDROP_DOT + dx;
+        if (at >= 0 && at < PORTRAIT_CELL) row[at] = color;
+      }
     }
   };
 
@@ -310,14 +318,14 @@ function buildYouthPortraitRects({
   }
 
   // =========================================================================
-  // 2) v12.38.1 PITCH-RIG BUST: the prospect's real match / clubhouse head (same hair, skin, eyes
-  //    and academy kit as on the pitch), cropped 1:1 from the front walk frame
+  // 2) THE PROSPECT: his real match / clubhouse head (same hair, skin, eyes and academy kit as on
+  //    the pitch), cropped 1:1 from the front walk frame
   // =========================================================================
   const bust = resolveYouthRigBust(player, clubPrimaryColor, clubSecondaryColor);
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      const c = bust[y * W + x];
-      if (c) px(x, y, c);
+  for (let y = 0; y < PORTRAIT_CELL; y += 1) {
+    for (let x = 0; x < PORTRAIT_CELL; x += 1) {
+      const c = bust[y * PORTRAIT_CELL + x];
+      if (c) pixels[y][x] = c;
     }
   }
 
@@ -377,16 +385,16 @@ function buildYouthPortraitRects({
 
   // Run-length pack into crisp horizontal rects
   const rects: PixelRect[] = [];
-  for (let y = 0; y < H; y += 1) {
+  for (let y = 0; y < PORTRAIT_CELL; y += 1) {
     let x = 0;
-    while (x < W) {
+    while (x < PORTRAIT_CELL) {
       const col = pixels[y][x];
       if (!col) {
         x += 1;
         continue;
       }
       let w = 1;
-      while (x + w < W && pixels[y][x + w] === col) {
+      while (x + w < PORTRAIT_CELL && pixels[y][x + w] === col) {
         w += 1;
       }
       rects.push({ x, y, w, fill: col });
@@ -405,15 +413,15 @@ export interface PixelYouthPortraitSvgProps {
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
   isBreakthrough?: boolean;
-  /** CSS px, a whole multiple of the 28x28 grid so every dot has the same size (56 = 2x) */
+  /** CSS px: 56 shows one dot of the 56x56 picture per CSS pixel */
   size?: 56 | 84;
   className?: string;
 }
 
 /**
- * Deterministic 1px native-grid (28x28, crispEdges) pixel bust portrait for each Youth Academy
- * prospect: since v12.38.1 the head is the prospect's own pitch-rig head (the same face, hair and
- * academy kit as in matches and the clubhouse) on the scouting backdrop with the breakthrough frame.
+ * Deterministic pixel bust portrait (56x56 dots, crispEdges) for each Youth Academy prospect: the
+ * head is the prospect's own match head (the same face, hair and academy kit as in matches and the
+ * clubhouse) on the scouting backdrop with the breakthrough frame.
  */
 export function PixelYouthPortraitSvg({
   playerId,
@@ -452,7 +460,7 @@ export function PixelYouthPortraitSvg({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 28 28"
+      viewBox={`0 0 ${PORTRAIT_CELL} ${PORTRAIT_CELL}`}
       shapeRendering="crispEdges"
       className={`pixel-crisp block shrink-0 select-none ${className}`}
       aria-hidden="true"

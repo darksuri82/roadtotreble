@@ -48,7 +48,7 @@ const spring = (over: Partial<Beat> = {}): Beat => ({ p: 2, ha: -6, R: [78, 92, 
 const touchDown = (over: Partial<Beat> = {}): Beat => ({ p: 20, ha: 4, R: [44, 72], L: [14, 58], aR: [-40, 26, 1.04, 44], aL: [58, 26, 1.04, 44], ...over });
 
 const HEADERS: Partial<Record<PitchSpriteAction, Beats>> = {
-  header_jump: { 0: crouch(), 1: spring(), 3: arch(32, { R: [-22, 112, 1.04, 8] }), 4: snap(30), 6: touchDown({ p: 14, R: [22, 34], L: [-6, 30] }), 7: touchDown() },
+  header_jump: { 0: crouch(), 1: spring({ L: [-20, 26, 1.02, 6] }), 3: arch(32, { R: [-22, 112, 1.04, 8] }), 4: snap(30), 6: touchDown({ p: 14, R: [22, 34], L: [-6, 30] }), 7: touchDown() },
   shot_header_downward: { 0: crouch({ p: 20, R: [66, 92], L: [30, 96], aL: [44, 30, 1.06, 36] }), 1: spring(), 2: arch(30), 3: snap(29, { ha: 46 }), 5: snap(20, { R: [36, 40], L: [10, 40], aR: [-70, 16, 1.08, 40], aL: [-30, 20, 1.04, 44] }), 7: touchDown() },
   clearance_header_power: { 0: crouch({ p: 30, R: [66, 108], L: [50, 104], aR: [-92, 10, 1.1, 26], aL: [-76, 12, 1.08, 26] }), 1: spring(), 2: arch(34, { aL: [96, 14, 1.14, 52] }), 3: snap(20, { ha: 4, R: [66, 60, 1.04, 8] }), 5: snap(12, { ha: 6, R: [34, 34], L: [6, 36], aR: [-64, 16, 1.08, 44], aL: [40, 20, 1.04, 46] }), 7: touchDown() },
   shot_glancing_header: { 0: crouch({ p: 22, r: -8, R: [48, 90], L: [44, 88], aL: [30, 34, 1.04, 40] }), 1: spring({ r: -6 }), 2: arch(20, { r: -14, y: 30 }), 3: snap(16, { y: 48, ha: 20, r: 14 }), 5: snap(10, { y: 44, ha: 10, r: 10, R: [30, 30], L: [4, 36], aR: [-60, 16, 1.08, 44], aL: [36, 20, 1.04, 48] }), 7: touchDown() },
@@ -104,14 +104,14 @@ const KEEPERS: Partial<Record<PitchSpriteAction, Beats>> = {
     0: { p: 24, R: [54, 92, 1, 22], L: [46, 90, 1, 22], aR: [-76, 8, 1.14, 30], aL: [-76, 8, 1.14, 30] },
     1: { p: 6, R: [70, 88, 1.02, 14], L: [-10, 18, 1.06, 12], aR: [96, 20, 1.12, 22], aL: [96, 20, 1.12, 22] },
     3: { p: -2, ha: -10, face: 'shout', R: [96, 104, 1.04, 12], L: [-30, 14, 1.1, 10], aR: [168, 4, 1.4, 14], aL: [168, 4, 1.4, 14] },
-    4: { p: -4, ha: -8, R: [94, 108, 1.04, 12], L: [-28, 18, 1.1, 10], aR: [166, 8, 1.36, 12], aL: [166, 8, 1.36, 12] },
+    4: { p: -4, ha: -8, R: [94, 108, 1.04, 12], L: [-30, 28, 1.06, 10], aR: [166, 8, 1.36, 12], aL: [166, 8, 1.36, 12] },
     5: { p: 0, ha: 0, R: [74, 92, 1.02, 14], L: [-8, 20, 1.06, 12], aR: [132, 34, 1.14, 6], aL: [130, 36, 1.14, 6] },
   },
   gk_claim_two_hand_land: {
     0: { p: 24, R: [54, 92, 1, 22], L: [46, 90, 1, 22], aR: [-76, 8, 1.14, 30], aL: [-76, 8, 1.14, 30] },
     1: { p: 6, R: [70, 88, 1.02, 14], L: [-10, 18, 1.06, 12], aR: [96, 20, 1.12, 22], aL: [96, 20, 1.12, 22] },
-    3: { p: 0, ha: -10, face: 'shout', R: [94, 100, 1.04, 12], L: [-30, 14, 1.1, 10], aR: [168, 4, 1.38, 14], aL: [168, 4, 1.38, 14] },
-    4: { p: -4, ha: -10, R: [98, 108, 1.04, 12], L: [-30, 16, 1.1, 10], aR: [168, 6, 1.4, 12], aL: [168, 6, 1.4, 12] },
+    3: { p: 0, ha: -10, face: 'shout', R: [94, 100, 1.04, 12], L: [-34, 24, 1.06, 10], aR: [168, 4, 1.38, 14], aL: [168, 4, 1.38, 14] },
+    4: { p: -4, ha: -10, R: [98, 108, 1.04, 12], L: [-38, 38, 1.04, 10], aR: [168, 6, 1.4, 12], aL: [168, 6, 1.4, 12] },
     6: { p: 2, ha: 0, R: [70, 90, 1.02, 14], L: [-8, 20, 1.06, 12], aR: [120, 44, 1.1, 4], aL: [118, 46, 1.1, 4] },
   },
   gk_punch_clear: {
@@ -195,10 +195,10 @@ const BLOCKS: Partial<Record<PitchSpriteAction, Beats>> = {
   // the wall: up together, the chin tucked, the hands kept in front of him and off the ball
   wall_jump_block: {
     0: { p: 4, R: [12, 24, 1, 10], L: [12, 24, 1, 10], aR: [26, 34, 1, -10], aL: [26, 34, 1, -10] },
-    1: { p: 20, ha: 16, R: [46, 84, 1, 12], L: [46, 84, 1, 12], aR: [30, 34, 1, -10], aL: [30, 34, 1, -10] },
-    2: { p: 2, ha: 4, R: [4, 8, 1.08, 6], L: [4, 8, 1.08, 6], aR: [24, 30, 1, -12], aL: [24, 30, 1, -12] },
+    1: { p: 26, ha: 10, R: [62, 104, 1, 14], L: [40, 98, 1, 14], aR: [30, 34, 1, -10], aL: [30, 34, 1, -10] },
+    2: { p: 2, ha: 4, R: [6, 14, 1.03, 6], L: [6, 14, 1.03, 6], aR: [24, 30, 1, -12], aL: [24, 30, 1, -12] },
     3: { p: -4, ha: 12, face: 'shout', y: 112, R: [-14, 52, 1.04, 6], L: [-10, 44, 1.04, 6], aR: [26, 34, 1, -12], aL: [26, 34, 1, -12] },
-    5: { p: 16, R: [38, 70, 1, 12], L: [38, 70, 1, 12], aR: [30, 34, 1, -8], aL: [30, 34, 1, -8] },
+    5: { p: 18, R: [54, 80, 1, 20], L: [2, 60, 1.02, 20], aR: [30, 26, 1.08, 58], aL: [-12, 26, 1.08, 58] },
   },
 };
 
@@ -289,10 +289,10 @@ const AS_THEY_ARE: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
 
 // --------------------------------------------------------------------------------- running, and the set man
 
-/** A run: the arms pump further, the forearm opened off the chest so the near hand is seen coming through. */
-function pumpArms(strip: Strip): SdPose[] {
+/** A run: the arms pump further, the forearm opened off the chest so the near hand is seen coming through. The flat-out sprint has the widest swing. */
+function pumpArms(strip: Strip, most: number): SdPose[] {
   const mid = strip.reduce((s, p) => s + p.armR.sh + p.armL.sh, 0) / (strip.length * 2);
-  const pump = (a: SdArmPose): SdArmPose => ({ ...a, sh: clamp(mid + (a.sh - mid) * 1.22, -86, 84), el: a.el * 0.8, ab: Math.max(a.ab ?? 14, 24), reach: Math.max(a.reach ?? 1, 1.06) });
+  const pump = (a: SdArmPose): SdArmPose => ({ ...a, sh: clamp(mid + (a.sh - mid) * 1.22, -most, most - 2), el: a.el * 0.8, ab: Math.max(a.ab ?? 14, 24), reach: Math.max(a.reach ?? 1, 1.06) });
   return strip.map((p) => ({ ...p, armR: pump(p.armR), armL: pump(p.armL) }));
 }
 const RUNS: readonly PitchSpriteAction[] = [
@@ -318,9 +318,9 @@ const ALL: readonly Partial<Record<PitchSpriteAction, Beats>>[] = [HEADERS, CHES
 
 export function stageBodies(base: Record<PitchSpriteAction, readonly SdPose[]>): void {
   for (const action of Object.keys(base) as PitchSpriteAction[]) {
-    if (ON_THE_BALL.test(action) && !AS_THEY_ARE.has(action) && !ALL.some((set) => set[action])) base[action] = openBody(base[action], { stride: 1.28, lean: 1.3 });
+    if (ON_THE_BALL.test(action) && !AS_THEY_ARE.has(action) && !ALL.some((set) => set[action])) base[action] = openBody(base[action], action === 'trap_outside_speed' ? { stride: 1.14, lean: 1.12 } : { stride: 1.28, lean: 1.3 });
   }
-  for (const action of RUNS) base[action] = pumpArms(base[action]);
+  for (const action of RUNS) base[action] = pumpArms(base[action], action === 'sprint' ? 86 : 80);
   base.celebrate_fist_pump = punchSky(base.celebrate_fist_pump);
   for (const action of SET_KEEPER) base[action] = setHands(base[action]);
   for (const set of ALL) {

@@ -220,12 +220,14 @@ describe('v12.73 motion: strike timing and foot-locked gaits (render only)', () 
 
 describe('v12.73 clubhouse: per-sheet sole rows and the manager beauty pass', () => {
   it('7. players and managers keep their own sole row on the same world foot line', () => {
-    expect(PLAYER_HI_RES_SOLE_EDGE_ROW).toBe(64);
+    // v15.2 players are drawn with the match art: one of its pixels (two thirds of a rig row) under the foot line
+    expect(PLAYER_HI_RES_SOLE_EDGE_ROW).toBeCloseTo(62 + 4 / 3, 6);
     expect(MANAGER_RIG_FOOT_Y + 2).toBe(60);
     const player = resolveHiResCharacterDrawRect(100, 200, 1, PLAYER_HI_RES_SOLE_EDGE_ROW);
     const manager = resolveHiResCharacterDrawRect(100, 200, 1);
     const unit = player.size / 64;
-    expect(player.y + PLAYER_HI_RES_SOLE_EDGE_ROW * unit).toBeCloseTo(manager.y + 60 * unit, 6);
+    // cells land on half world pixels
+    expect(Math.abs(player.y + PLAYER_HI_RES_SOLE_EDGE_ROW * unit - (manager.y + 60 * unit))).toBeLessThanOrEqual(0.25);
   });
 
   it('8. the female coach: clear warm eyes and a cinched waist between relaxed arms', () => {

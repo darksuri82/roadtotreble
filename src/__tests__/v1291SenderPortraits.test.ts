@@ -10,13 +10,15 @@ import {
   PHONE_PORTRAIT_CHANNELS,
   PHONE_PORTRAIT_COLOR_LIMIT,
   PHONE_PORTRAIT_MOODS,
+  PHONE_PORTRAIT_PLAYER_CELL,
+  PHONE_PORTRAIT_PLAYER_COLOR_LIMIT,
   getPhonePortraitArt,
   phonePortraitCacheSize,
   resolvePhonePortraitChannel,
   type PhonePortraitArt,
 } from '../engine/phonePortraitPixels';
-import { bakePitchPlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS } from '../engine/pitchPixelSprites';
-import { SD_SPRITE_CELL } from '../engine/pitchSdSpriteRig';
+import { HERO_CELL, heroFrameGrid, renderHeroFrame } from '../engine/pitchHeroSpriteRig';
+import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../engine/pitchPixelSprites';
 import type { PixelGrid } from '../engine/pixelGrid';
 import {
   PLAYER_BEARD_STYLE_IDS,
@@ -32,19 +34,19 @@ const SEEDS = ['리버풀', 'FC 바르셀로나', '김민수', 'p_1024', ''];
 /** Share of the pitch figure's pixels found in the portrait at the crop where they line up best. */
 function bestCropMatch(art: PhonePortraitArt, pitch: PixelGrid): number {
   let best = 0;
-  for (let y0 = 0; y0 <= 16; y0 += 1) {
-    for (let x0 = 0; x0 <= SD_SPRITE_CELL - PHONE_PORTRAIT_CELL; x0 += 1) {
+  for (let y0 = 0; y0 <= 24; y0 += 1) {
+    for (let x0 = 12; x0 <= HERO_CELL - art.size - 12; x0 += 1) {
       let drawn = 0;
       let same = 0;
       for (let i = 0; i < art.cells.length; i += 1) {
         if (art.cells[i] === null) continue; // the rounded corners
-        const c = pitch.get(x0 + (i % PHONE_PORTRAIT_CELL), y0 + Math.floor(i / PHONE_PORTRAIT_CELL));
+        const c = pitch.get(x0 + (i % art.size), y0 + Math.floor(i / art.size));
         if (!c) continue;
         drawn += 1;
         if (c === art.cells[i]) same += 1;
       }
       // head and shoulders, not an empty corner of the cell
-      if (drawn > 400) best = Math.max(best, same / drawn);
+      if (drawn > 900) best = Math.max(best, same / drawn);
     }
   }
   return best;
@@ -80,14 +82,14 @@ describe('v12.91 sender portraits on the phone', () => {
         appearance: makePlayerAppearance(height, skin, hair, 'black', 'normal', beard),
         kitSecondary: '#f6eb61',
       };
-      const pitch = bakePitchPlayerFrameGrid({
-        frameIndex: PITCH_SPRITE_ACTION_SPECS.idle.startFrame,
+      const spec = resolveSdCharacterSpec({
         appearance: look.appearance,
         kitPrimary: '#c8102e',
         kitSecondary: look.kitSecondary,
         isGk: look.isGk,
         playerId: look.id,
       });
+      const pitch = heroFrameGrid(renderHeroFrame(spec, poseForFrameView(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 0)));
       const art = getPhonePortraitArt({ channel: 'player', seed: look.id, accentColor: '#c8102e', player: look });
       expect(bestCropMatch(art, pitch), hair).toBe(1);
 
@@ -109,10 +111,15 @@ describe('v12.91 sender portraits on the phone', () => {
     };
     const player = getPhonePortraitArt({ channel: 'player', seed: 'cap', accentColor: '#c8102e', player: look });
     const captain = getPhonePortraitArt({ channel: 'captain', seed: 'cap', accentColor: '#c8102e', player: look });
-    expect(captain.cells).toContain('#ffd43b');
-    expect(player.cells).not.toContain('#ffd43b');
+    // a golden band on the sleeve, where the player's shirt is red
+    const gold = (art: PhonePortraitArt) =>
+      art.cells.slice(36 * art.size).filter((c) => {
+        const v = Number.parseInt((c ?? '#000000').slice(1), 16);
+        return v >> 16 > 200 && ((v >> 8) & 255) > 150 && (v & 255) < 90;
+      }).length;
+    expect(gold(captain)).toBeGreaterThanOrEqual(gold(player) + 8);
     // head and collar are untouched: only the backdrop and the sleeve differ
-    const head = (art: PhonePortraitArt) => art.cells.slice(0, 24 * PHONE_PORTRAIT_CELL);
+    const head = (art: PhonePortraitArt) => art.cells.slice(0, 36 * PHONE_PORTRAIT_PLAYER_CELL);
     const backdrop = new Set([...captain.cells].filter((c) => !player.cells.includes(c)));
     head(captain).forEach((c, i) => {
       if (!backdrop.has(c)) expect(c).toBe(head(player)[i]);
@@ -154,15 +161,18 @@ describe('v12.91 sender portraits on the phone', () => {
     );
   });
 
-  it('keeps the colour budget and draws one path per colour on the 32x32 grid', () => {
+  it('keeps the colour budget and draws one path per colour, 32x32 for the staff and 48x48 for a player', () => {
     expect(PHONE_PORTRAIT_COLOR_LIMIT).toBeLessThanOrEqual(36);
+    expect(PHONE_PORTRAIT_PLAYER_COLOR_LIMIT).toBeLessThanOrEqual(72);
     for (const channel of PHONE_PORTRAIT_CHANNELS) {
       for (const accentColor of [undefined, '#ffffff', '#050507', '#f7d117', '#c8102e']) {
         for (const mood of PHONE_PORTRAIT_MOODS) {
           const art = getPhonePortraitArt({ channel, seed: '색', mood, accentColor });
           const used = new Set(art.cells.filter((c) => c !== null));
-          expect(art.cells).toHaveLength(PHONE_PORTRAIT_CELL * PHONE_PORTRAIT_CELL);
-          expect(used.size).toBeLessThanOrEqual(PHONE_PORTRAIT_COLOR_LIMIT);
+          const isPlayer = channel === 'player' || channel === 'captain';
+          expect(art.size).toBe(isPlayer ? PHONE_PORTRAIT_PLAYER_CELL : PHONE_PORTRAIT_CELL);
+          expect(art.cells).toHaveLength(art.size * art.size);
+          expect(used.size).toBeLessThanOrEqual(isPlayer ? PHONE_PORTRAIT_PLAYER_COLOR_LIMIT : PHONE_PORTRAIT_COLOR_LIMIT);
           expect(art.paths.map((p) => p.fill).sort()).toEqual([...used].sort());
           expect([...used].every((c) => /^#[0-9a-f]{6}$/.test(c as string))).toBe(true);
         }

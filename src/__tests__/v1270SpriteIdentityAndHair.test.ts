@@ -218,7 +218,7 @@ describe('v12.70.0 sprite identity: hair kept whole, club keepers, boots, crest,
   });
 
   it('9. the awakening shows the player himself as a backlit figure under his own light (no colour chibi)', () => {
-    expect(spriteSvgSrc).toContain('renderSdCharacterFrame');
+    expect(spriteSvgSrc).toContain('renderHeroFrame');
     expect(spriteSvgSrc).toContain('prefers-reduced-motion');
     expect(spriteSvgSrc).toContain('crispEdges');
     expect(spriteSvgSrc).not.toMatch(/ref\.current/);

@@ -35,12 +35,14 @@ import { createMatchdayRoomWorld } from '../engine/matchdayRoomEngine';
 import { getPhonePortraitArt } from '../engine/phonePortraitPixels';
 import {
   bakeClubhousePlayerFrameGrid,
-  bakePitchPlayerFrameGrid,
   PITCH_SPRITE_ACTION_SPECS,
+  poseForFrameView,
   resolveDefaultPitchShorts,
   resolveGkPrimaryColor,
   resolveMatchKitColors,
+  resolveSdCharacterSpec,
 } from '../engine/pitchPixelSprites';
+import { heroFrameGrid, renderHeroFrame } from '../engine/pitchHeroSpriteRig';
 import type { PixelGrid } from '../engine/pixelGrid';
 import {
   generateFallbackPlayerAppearance,
@@ -75,13 +77,14 @@ const html = (node: ReactElement) => renderToStaticMarkup(node);
 const nothing = () => undefined;
 
 function sameGrid(a: PixelGrid, b: PixelGrid): boolean {
-  for (let y = 0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) if ((a.get(x, y) ?? null) !== (b.get(x, y) ?? null)) return false;
+  if (a.w !== b.w || a.h !== b.h) return false;
+  for (let y = 0; y < a.h; y += 1) for (let x = 0; x < a.w; x += 1) if ((a.get(x, y) ?? null) !== (b.get(x, y) ?? null)) return false;
   return true;
 }
 
 const inks = (g: PixelGrid): Set<string> => {
   const out = new Set<string>();
-  for (let y = 0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) if (g.get(x, y)) out.add(g.get(x, y) as string);
+  for (let y = 0; y < g.h; y += 1) for (let x = 0; x < g.w; x += 1) if (g.get(x, y)) out.add(g.get(x, y) as string);
   return out;
 };
 
@@ -134,14 +137,14 @@ describe('v12.91 review: a named player looks the same on every screen (dot-4)',
           const player = toMatchSpritePlayer(p);
           const drawn = bakeMatchSpriteGrid({ player, kitPrimary: kit.primary, kitSecondary: kit.secondary, action, frame, view });
           if (view !== 0) continue;
-          const pitch = bakePitchPlayerFrameGrid({
+          const spec = resolveSdCharacterSpec({
             appearance: resolvePlayerAppearance(p),
             kitPrimary: kit.primary,
             kitSecondary: kit.secondary,
             isGk: p.position === 'GK',
             playerId: p.id,
-            frameIndex: PITCH_SPRITE_ACTION_SPECS[action].startFrame + frame,
           });
+          const pitch = heroFrameGrid(renderHeroFrame(spec, poseForFrameView(PITCH_SPRITE_ACTION_SPECS[action].startFrame + frame, 0)));
           expect(sameGrid(drawn, pitch), `${p.name} ${action}`).toBe(true);
         }
       }
@@ -456,11 +459,11 @@ describe('v12.91 review: youth portraits (dot-25)', () => {
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
   };
 
-  it('28 dots are drawn at 56px, on a backdrop light enough to frame dark hair', () => {
+  it('56 dots are drawn at 56px, on a backdrop light enough to frame dark hair', () => {
     const markup = html(
       createElement(PixelYouthPortraitSvg, { playerId: 'hg-1', player: { id: 'hg-1', nationalityCode: 'KR', position: 'FW', age: 17 }, nationalityCode: 'KR', position: 'FW', clubPrimaryColor: RED.primary, clubSecondaryColor: RED.secondary, size: 56 } as Parameters<typeof PixelYouthPortraitSvg>[0]),
     );
-    expect(markup).toContain('viewBox="0 0 28 28"');
+    expect(markup).toContain('viewBox="0 0 56 56"');
     expect(markup).toContain('width="56"');
     // the three bands behind him, top to bottom
     const area = new Map<string, number>();

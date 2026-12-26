@@ -18,10 +18,10 @@ import {
 } from 'lucide-react';
 import { FORMATIONS } from '../../data/formations';
 import {
-  CHAR_RENDER_RES,
   buildCharacterSpriteSheet,
   drawCharacterSpriteFrame,
   drawNpcPortraitCanvas,
+  NPC_PORTRAIT_RES,
   getCharacterHeadTopOffset,
   resolveAiManagerAppearance,
   resolveManagerAppearance,
@@ -94,6 +94,7 @@ import type { SlotRef } from '../common/PitchBoard';
 import type { OpponentPlayerInspectContext } from '../league/OpponentPitchView';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { OpponentHistoryLine } from '../league/OpponentHistoryLine';
+import { useCanvasRenderScale } from './useCanvasRenderScale';
 
 export interface MatchdayLockerTunnelViewProps {
   opponent: Club;
@@ -297,17 +298,11 @@ export function MatchdayLockerTunnelView({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  // v12.88 backing store at an even multiple of the world (2x or 4x, so the 2x sprite sheets scale by a
-  // whole number) picked from the shown size; a backing larger than the screen is shown smoothed (a
-  // pixelated downscale drops rows), one that is upscaled stays pixelated
-  const [canvasRender, setCanvasRender] = useState<{ res: number; smooth: boolean }>({
-    res: CHAR_RENDER_RES,
-    smooth: false,
-  });
-  const canvasRenderResRef = useRef<number>(CHAR_RENDER_RES);
-  useEffect(() => {
-    canvasRenderResRef.current = canvasRender.res;
-  }, [canvasRender.res]);
+  const canvasWidth =
+    cameraMode === 'follow_zoom' ? followView.viewW : MATCHDAY_LOGICAL_WIDTH;
+  const canvasHeight =
+    cameraMode === 'follow_zoom' ? followView.viewH : MATCHDAY_LOGICAL_HEIGHT;
+  const { scale: canvasRender, resRef: canvasRenderResRef } = useCanvasRenderScale(canvasRef, canvasWidth);
   const cameraPosRef = useRef<{ x: number; y: number; snapped: boolean }>({
     x: 0,
     y: 0,
@@ -1079,6 +1074,8 @@ export function MatchdayLockerTunnelView({
               0,
               npc.x,
               npc.y - breath,
+              undefined,
+              renderRes,
             );
           },
         });
@@ -1100,6 +1097,8 @@ export function MatchdayLockerTunnelView({
             frameIdx,
             m.x,
             m.y - bounceY,
+            undefined,
+            renderRes,
           );
           const iy = Math.round(
             m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
@@ -1235,25 +1234,6 @@ export function MatchdayLockerTunnelView({
     ),
     [triggerKickoffWalkIn, closeTacticsOverlay],
   );
-
-  const canvasWidth =
-    cameraMode === 'follow_zoom' ? followView.viewW : MATCHDAY_LOGICAL_WIDTH;
-  const canvasHeight =
-    cameraMode === 'follow_zoom' ? followView.viewH : MATCHDAY_LOGICAL_HEIGHT;
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => {
-      const shownPx = canvas.clientWidth * (window.devicePixelRatio || 1);
-      if (shownPx <= 0) return;
-      const res = shownPx > canvasWidth * CHAR_RENDER_RES * 1.15 ? CHAR_RENDER_RES * 2 : CHAR_RENDER_RES;
-      const smooth = canvasWidth * res > shownPx + 0.5;
-      setCanvasRender((prev) => (prev.res === res && prev.smooth === smooth ? prev : { res, smooth }));
-    };
-    const ro = new ResizeObserver(measure);
-    ro.observe(canvas);
-    return () => ro.disconnect();
-  }, [canvasWidth]);
 
   const venueBadgeLabel = isFinal
     ? '중립 구장'
@@ -1641,10 +1621,9 @@ export function MatchdayLockerTunnelView({
                 <div className="flex items-start gap-3">
                   <canvas
                     ref={portraitCanvasRef}
-                    width={56}
-                    height={56}
+                    width={56 * NPC_PORTRAIT_RES}
+                    height={56 * NPC_PORTRAIT_RES}
                     className="h-14 w-14 shrink-0 rounded-lg border border-line-strong bg-canvas"
-                    style={{ imageRendering: 'pixelated' }}
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">

@@ -285,10 +285,10 @@ describe('v12.91 review: season bridge and epilogue', () => {
     const named = epilogue('dynasty_baton_pass', [player('a'), player('b')]);
     expect(toMatchSpritePlayer(player('a')).isGk).toBe(false);
     // the bench behind them is made of the same sprites: the two at the band carry the names
-    const figures = [...named.matchAll(/data-match-player="[ab]"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.5)/g)];
+    const figures = [...named.matchAll(/data-match-player="[ab]"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.333)/g)];
     expect(figures).toHaveLength(2);
     const band = armband(named);
-    // the leading hand of this walk frame is 48..50 sprite columns out and 36..44 rows down
+    // the leading hand of this walk frame is 48..50 rig columns out and 36..44 rows down, half a unit each
     const [veteran, prodigy] = figures.map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
     expect(band.x).toBeLessThan(veteran.x + 48 * 0.5);
     expect(band.x + band.w).toBeGreaterThan(prodigy.x - 49 * 0.5);

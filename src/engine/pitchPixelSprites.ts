@@ -46,7 +46,6 @@ import {
   type SdCharacterSpec,
   type SdClubhouseView,
   type SdFaceMood,
-  type SdFrameRenderInfo,
   type SdFaceShape,
   type SdNumberGlyph,
   type SdPaintPalette,
@@ -1335,8 +1334,8 @@ export interface ClubhousePlayerFrameBakeInput extends Omit<PitchSpriteFrameBake
 }
 
 /**
- * v12.38 clubhouse walk frame painted by the pitch rig: the very same 64x64 head, hair, beard, kit
- * and body the player has on the pitch, on a calm 4-frame walk in front / back / side view.
+ * v15.2 clubhouse walk frame: the very same 96x96 figure the match draws - head, hair, beard, kit and
+ * body - on a calm 4-frame walk in front / back / side view.
  */
 export function bakeClubhousePlayerFrameGrid(
   input: ClubhousePlayerFrameBakeInput,
@@ -1345,31 +1344,19 @@ export function bakeClubhousePlayerFrameGrid(
 ): PixelGrid {
   const spec = resolveSdCharacterSpec(input);
   const poses = SD_CLUBHOUSE_WALK_POSES[view];
-  const k = ((Math.floor(frameIdx) % poses.length) + poses.length) % poses.length;
-  const info = renderSdCharacterFrame(spec, poses[k]);
-  if (input.bib) paintTrainingBib(info, spec.palette.shirt, input.bib);
-  return info.grid;
-}
-
-/** Repaints the shirt tones inside the torso box with a bib ramp (sleeves keep the kit colour). */
-function paintTrainingBib(info: SdFrameRenderInfo, shirt: SdRamp, bib: string): void {
-  const tones = new Map<string, string>([
-    [shirt.hi, shadeHex(bib, 1.22)],
-    [shirt.base, bib],
-    [shirt.sh, shadeHex(bib, 0.78)],
-    [shirt.deep, shadeHex(bib, 0.58)],
-  ]);
-  const an = info.anchors;
-  const cx = Math.round(an.torsoCenter.x);
-  const y0 = Math.round(an.neck.y) + 2;
-  const y1 = Math.round(an.pelvis.y) - 1;
-  for (let y = y0; y <= y1; y += 1) {
-    for (let x = cx - 5; x <= cx + 5; x += 1) {
-      const c = info.grid.get(x, y);
-      const t = c ? tones.get(c) : undefined;
-      if (t) info.grid.set(x, y, t);
+  const pose = poses[((Math.floor(frameIdx) % poses.length) + poses.length) % poses.length];
+  const frame = renderHeroFrame(spec, pose);
+  if (input.bib) {
+    // the bib is the same man in a shirt of its colour, seen on the chest and back only (the sleeves stay)
+    const shirt: SdRamp = { hi: shadeHex(input.bib, 1.22), base: input.bib, sh: shadeHex(input.bib, 0.78), deep: shadeHex(input.bib, 0.58) };
+    const inBib = renderHeroFrame({ ...spec, palette: { ...spec.palette, shirt } }, pose).pixels;
+    const { torsoCenter, neck, pelvis } = frame.anchors;
+    const at = (v: number) => Math.round(v * HERO_ART_SCALE);
+    for (let y = at(neck.y) + 3; y < at(pelvis.y) - 1; y += 1) {
+      for (let x = at(torsoCenter.x) - 8; x <= at(torsoCenter.x) + 8; x += 1) frame.pixels[y * HERO_CELL + x] = inBib[y * HERO_CELL + x];
     }
   }
+  return heroFrameGrid(frame);
 }
 
 export interface PixelGridBounds {

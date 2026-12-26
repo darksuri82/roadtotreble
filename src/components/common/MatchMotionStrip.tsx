@@ -1,20 +1,20 @@
 import { useMemo } from 'react';
-import { HERO_CELL, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
+import { heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
 import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
+import { renderSdCharacterFrame } from '../../engine/pitchSdSpriteRig';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
-import { MatchPlayerFigure } from './MatchFigures';
 
-/** The art's own colours, one path each: a frame of the 2D match, dot for dot. */
-function heroPaths(pixels: Int32Array): { fill: string; d: string }[] {
-  const byFill = new Map<number, string[]>();
-  for (let y = 0; y < HERO_CELL; y += 1) {
+/** One path per colour of a `size` x `size` picture. */
+function colourPaths(size: number, at: (x: number, y: number) => string | null): { fill: string; d: string }[] {
+  const byFill = new Map<string, string[]>();
+  for (let y = 0; y < size; y += 1) {
     let x = 0;
-    while (x < HERO_CELL) {
-      const c = pixels[y * HERO_CELL + x];
+    while (x < size) {
+      const c = at(x, y);
       let w = 1;
-      while (x + w < HERO_CELL && pixels[y * HERO_CELL + x + w] === c) w += 1;
-      if (c >= 0) {
+      while (x + w < size && at(x + w, y) === c) w += 1;
+      if (c) {
         const run = `M${x} ${y}h${w}v1h-${w}z`;
         const runs = byFill.get(c);
         if (runs) runs.push(run);
@@ -23,7 +23,7 @@ function heroPaths(pixels: Int32Array): { fill: string; d: string }[] {
       x += w;
     }
   }
-  return [...byFill].map(([c, runs]) => ({ fill: `#${c.toString(16).padStart(6, '0')}`, d: runs.join('') }));
+  return [...byFill].map(([fill, runs]) => ({ fill, d: runs.join('') }));
 }
 
 interface Shot {
@@ -68,14 +68,15 @@ const BODIES: readonly Shot[] = [
 function ShotCard({ shot }: { shot: Shot }) {
   return (
     <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-      <HeroShot shot={shot} />
+      <FrameShot shot={shot} />
       <figcaption className="bg-raised py-1">{shot.label}</figcaption>
     </figure>
   );
 }
 
-function HeroShot({ shot }: { shot: Shot }) {
-  const paths = useMemo(() => {
+/** One frame, dot for dot: the 2D match's own, or (`old`) as the figures were drawn before v15.0. */
+function FrameShot({ shot, old = false }: { shot: Shot; old?: boolean }) {
+  const { size, paths } = useMemo(() => {
     const spec = resolveSdCharacterSpec({
       appearance: shot.look,
       kitPrimary: KIT,
@@ -84,10 +85,12 @@ function HeroShot({ shot }: { shot: Shot }) {
       playerId: `whats-new-${shot.action}`,
     });
     const strip = PITCH_SPRITE_ACTION_SPECS[shot.action];
-    return heroPaths(renderHeroFrame(spec, poseForFrameView(strip.startFrame + Math.min(strip.frameCount - 1, shot.frame), 0)).pixels);
-  }, [shot]);
+    const pose = poseForFrameView(strip.startFrame + Math.min(strip.frameCount - 1, shot.frame), 0);
+    const grid = old ? renderSdCharacterFrame(spec, pose).grid : heroFrameGrid(renderHeroFrame(spec, pose));
+    return { size: grid.w, paths: colourPaths(grid.w, (x, y) => grid.get(x, y)) };
+  }, [shot, old]);
   return (
-    <svg viewBox={`0 0 ${HERO_CELL} ${HERO_CELL}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
+    <svg viewBox={`0 0 ${size} ${size}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
       {paths.map((p) => (
         <path key={p.fill} d={p.d} fill={p.fill} />
       ))}
@@ -111,21 +114,11 @@ export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodie
   return (
     <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
       <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-        <svg viewBox="0 0 64 64" className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
-          <MatchPlayerFigure
-            x={32}
-            footY={60}
-            shadow={false}
-            player={{ id: 'whats-new-idle', isGk: false, appearance: BEFORE.look }}
-            kitPrimary={KIT}
-            kitSecondary={KIT_TRIM}
-            action={BEFORE.action}
-          />
-        </svg>
+        <FrameShot shot={BEFORE} old />
         <figcaption className="bg-raised py-1 text-slate-400">예전</figcaption>
       </figure>
       <figure className="overflow-hidden rounded-md border border-emerald-400/45 bg-[#24512f]">
-        <HeroShot shot={BEFORE} />
+        <FrameShot shot={BEFORE} />
         <figcaption className="bg-raised py-1 text-emerald-300">지금</figcaption>
       </figure>
       {SHOTS.map((shot) => (

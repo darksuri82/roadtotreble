@@ -106,12 +106,13 @@ describe('v14.0 the earned mow patterns never touch a ground\'s own cut', () => 
     }
   });
 
-  it('2) the ground\'s own four cuts (and no cut given) are drawn rectangle for rectangle as in v13.3.0', () => {
+  it('2) the ground\'s own four cuts (and no cut given) are drawn rectangle for rectangle as they were first cut', () => {
+    // frozen from v13.3.0 and again in v15.1, when the ground itself grew by 16%
     const FROZEN: Record<Lighting, Record<'classic' | 'cross' | 'diamond' | 'wide', [string, number]>> = {
-      day: { classic: ['b4adddab', 9387], cross: ['97cf4f6f', 14956], diamond: ['16dff39b', 21636], wide: ['77f1346', 16706] },
-      big: { classic: ['c3c4b3a0', 9387], cross: ['47d3e8af', 14956], diamond: ['85fe3b15', 21636], wide: ['28f6f108', 16706] },
-      cup: { classic: ['77628363', 10127], cross: ['6189d716', 15696], diamond: ['31bddf78', 22376], wide: ['d25ffc61', 17446] },
-      ucl: { classic: ['ebd47a2d', 10127], cross: ['bfbb8432', 15696], diamond: ['4e36c172', 22376], wide: ['a598a331', 17446] },
+      day: { classic: ['b5382343', 12552], cross: ['a6c549c3', 19017], diamond: ['61924b80', 28977], wide: ['629a38f5', 21047] },
+      big: { classic: ['b78bed81', 12552], cross: ['6bbbaad8', 19017], diamond: ['68628dd3', 28977], wide: ['a8a2a63c', 21047] },
+      cup: { classic: ['57a1e87a', 13395], cross: ['c1cfbec5', 19860], diamond: ['262736e8', 29820], wide: ['3d057855', 21890] },
+      ucl: { classic: ['e90034d', 13395], cross: ['61c6f678', 19860], diamond: ['3f049ac7', 29820], wide: ['5b69c57e', 21890] },
     };
     for (const lighting of Object.keys(FROZEN) as Lighting[]) {
       for (const pattern of ['classic', 'cross', 'diamond', 'wide'] as const) {

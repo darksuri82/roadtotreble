@@ -18,7 +18,8 @@ import {
   type ManagerRigSource,
 } from './clubhouseManagerRig';
 import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from './pitchPixelSprites';
-import { renderSdCharacterFrame, SD_SPRITE_CELL, SD_SPRITE_OUTLINE, type SdPose } from './pitchSdSpriteRig';
+import { HERO_ART_SCALE, HERO_CELL, heroFrameGrid, renderHeroFrame } from './pitchHeroSpriteRig';
+import type { SdPose } from './pitchSdSpriteRig';
 
 // ============================================================================
 // v12.91 sender portraits for the manager's phone
@@ -33,11 +34,15 @@ import { renderSdCharacterFrame, SD_SPRITE_CELL, SD_SPRITE_OUTLINE, type SdPose 
 
 export const PHONE_PORTRAIT_CELL = 32;
 export const PHONE_PORTRAIT_COLOR_LIMIT = 36;
+/** the match art carries a few more shades of skin, hair and cloth: none of them is merged */
+export const PHONE_PORTRAIT_PLAYER_COLOR_LIMIT = 72;
 export const PHONE_PORTRAIT_CACHE_MAX = 64;
 
 const CROP_X = 16;
 const CROP_Y = 3;
 const N = PHONE_PORTRAIT_CELL;
+/** v15.2 players: the same head and shoulders, one and a half times as many pixels a side */
+export const PHONE_PORTRAIT_PLAYER_CELL = PHONE_PORTRAIT_CELL * HERO_ART_SCALE;
 const INK = '#141016';
 
 export const PHONE_PORTRAIT_CHANNELS: readonly PhoneChannelId[] = [
@@ -92,7 +97,7 @@ export interface PhonePortraitPath {
 
 export interface PhonePortraitArt {
   readonly size: number;
-  /** row-major 32x32 cells, null = see-through corner */
+  /** row-major `size` x `size` cells, null = see-through corner */
   readonly cells: readonly (string | null)[];
   readonly paths: readonly PhonePortraitPath[];
 }
@@ -640,16 +645,24 @@ const FEMALE_FACES: Readonly<Record<PhoneMood, readonly string[]>> = {
 // ----------------------------------------------------------------------------
 
 class Bust {
-  public readonly col: (string | null)[] = Array.from({ length: N * N }, () => null);
+  public readonly size: number;
+  public readonly col: (string | null)[];
+
+  public constructor(size: number = N) {
+    this.size = size;
+    this.col = Array.from({ length: size * size }, () => null);
+  }
 
   public get(x: number, y: number): string | null {
-    if (x < 0 || y < 0 || x >= N || y >= N) return null;
-    return this.col[y * N + x];
+    const n = this.size;
+    if (x < 0 || y < 0 || x >= n || y >= n) return null;
+    return this.col[y * n + x];
   }
 
   public set(x: number, y: number, c: string): void {
-    if (x < 0 || y < 0 || x >= N || y >= N) return;
-    this.col[y * N + x] = c;
+    const n = this.size;
+    if (x < 0 || y < 0 || x >= n || y >= n) return;
+    this.col[y * n + x] = c;
   }
 
   /** Letter art; '.' leaves the pixel below. */
@@ -950,10 +963,10 @@ function drawSweat(b: Bust, x: number, y: number): void {
 // Bake
 // ----------------------------------------------------------------------------
 
-function isCorner(x: number, y: number): boolean {
-  const cx = Math.min(x, N - 1 - x);
-  const cy = Math.min(y, N - 1 - y);
-  return cx + cy < 2;
+function isCorner(x: number, y: number, n: number): boolean {
+  const cx = Math.min(x, n - 1 - x);
+  const cy = Math.min(y, n - 1 - y);
+  return cx + cy < Math.round(n / 16);
 }
 
 function backdrop(look: Pick<Look, 'channel' | 'accent' | 'style'>): { upper: string; lower: string; rim: string } {
@@ -997,14 +1010,14 @@ function limitColors(cells: (string | null)[], limit: number): void {
   }
 }
 
-function toPaths(cells: readonly (string | null)[]): PhonePortraitPath[] {
+function toPaths(cells: readonly (string | null)[], n: number): PhonePortraitPath[] {
   const byFill = new Map<string, string[]>();
-  for (let y = 0; y < N; y += 1) {
+  for (let y = 0; y < n; y += 1) {
     let x = 0;
-    while (x < N) {
-      const c = cells[y * N + x];
+    while (x < n) {
+      const c = cells[y * n + x];
       let run = 1;
-      while (x + run < N && cells[y * N + x + run] === c) run += 1;
+      while (x + run < n && cells[y * n + x + run] === c) run += 1;
       if (c) {
         const parts = byFill.get(c) ?? [];
         parts.push(`M${x} ${y}h${run}v1h-${run}z`);
@@ -1042,27 +1055,21 @@ function bake(look: Look, mood: PhoneMood): PhonePortraitArt {
 
 function frame(b: Bust, bg: { upper: string; lower: string; rim: string }): PhonePortraitArt {
   const cells = b.col.slice();
-  for (let y = 0; y < N; y += 1) {
-    for (let x = 0; x < N; x += 1) {
-      const i = y * N + x;
-      if (isCorner(x, y)) cells[i] = null;
+  const n = b.size;
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      const i = y * n + x;
+      if (isCorner(x, y, n)) cells[i] = null;
       else if (cells[i] === null) {
-        const edge = x === 0 || y === 0 || x === N - 1 || y === N - 1 || isCorner(x - 1, y) || isCorner(x + 1, y);
-        cells[i] = edge ? bg.rim : y < 18 ? bg.upper : bg.lower;
+        const edge = x === 0 || y === 0 || x === n - 1 || y === n - 1 || isCorner(x - 1, y, n) || isCorner(x + 1, y, n);
+        cells[i] = edge ? bg.rim : y < n * 0.56 ? bg.upper : bg.lower;
       }
     }
   }
-  limitColors(cells, PHONE_PORTRAIT_COLOR_LIMIT);
-  return { size: N, cells, paths: toPaths(cells) };
+  limitColors(cells, n > N ? PHONE_PORTRAIT_PLAYER_COLOR_LIMIT : PHONE_PORTRAIT_COLOR_LIMIT);
+  return { size: n, cells, paths: toPaths(cells, n) };
 }
 
-function isGold(hex: string): boolean {
-  const v = Number.parseInt(hex.slice(1), 16);
-  const r = (v >> 16) & 255;
-  const g = (v >> 8) & 255;
-  const bl = v & 255;
-  return r > 170 && g > 130 && bl < 120;
-}
 
 // ----------------------------------------------------------------------------
 // Players: the match sprite itself
@@ -1080,7 +1087,7 @@ const PLAYER_MOOD_FACE: Readonly<Record<PhoneMood, Pick<SdPose, 'faceMood' | 'mo
 
 /**
  * Head and shoulders of the frame this player stands in on the pitch, pixel for pixel: same hair, skin, beard,
- * face shape and kit (keepers in the keeper's kit). Only the crop, the armband and the mood marks are added.
+ * face and kit (keepers in the keeper's kit, the captain with his armband). Only the crop and the mood marks are added.
  */
 function bakePlayerBust(params: {
   channel: PhoneChannelId;
@@ -1095,56 +1102,47 @@ function bakePlayerBust(params: {
     kitSecondary: player.kitSecondary,
     isGk: player.isGk,
     playerId: player.id,
+    isCaptain: channel === 'captain',
   });
   const pose = poseForFrameView(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 0);
-  const { grid, anchors } = renderSdCharacterFrame(spec, { ...pose, ...PLAYER_MOOD_FACE[mood] });
-  const neck = Math.round(anchors.neck.y);
+  const drawn = renderHeroFrame(spec, { ...pose, ...PLAYER_MOOD_FACE[mood] });
+  const grid = heroFrameGrid(drawn);
+  const n = PHONE_PORTRAIT_PLAYER_CELL;
+  const neck = Math.round(drawn.anchors.neck.y * HERO_ART_SCALE);
   let top = neck;
-  let left = SD_SPRITE_CELL;
+  let left = HERO_CELL;
   let right = 0;
   for (let y = 0; y < neck; y += 1) {
-    for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+    for (let x = 0; x < HERO_CELL; x += 1) {
       if (!grid.get(x, y)) continue;
       top = Math.min(top, y);
       left = Math.min(left, x);
       right = Math.max(right, x);
     }
   }
-  const slump = mood === 'troubled' ? 1 : 0;
+  const slump = mood === 'troubled' ? 2 : 0;
   // tall hair pushes the shoulders down, a shaved head lets more of the shirt in
-  const neckRow = Math.max(23, Math.min(27, neck - top + 2)) + slump;
-  const x0 = Math.round((left + right + 1) / 2) - N / 2;
+  const neckRow = Math.max(35, Math.min(40, neck - top + 3)) + slump;
+  const x0 = Math.round((left + right + 1) / 2) - n / 2;
   const y0 = neck - neckRow;
-  const b = new Bust();
-  for (let y = 0; y < N; y += 1) {
-    for (let x = 0; x < N; x += 1) {
+  const b = new Bust(n);
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
       const c = grid.get(x0 + x, y0 + y);
       if (c) b.set(x, y, c);
     }
   }
-  if (channel === 'captain') {
-    const near = anchors.shoulderL.z >= anchors.shoulderR.z ? 'L' : 'R';
-    const shoulder = near === 'L' ? anchors.shoulderL : anchors.shoulderR;
-    drawArmband(b, Math.round(shoulder.x) - x0, neckRow + 4, accent);
-  }
-  if (mood === 'troubled') drawSweat(b, 26, 6);
-  if (mood === 'angry') drawAngerMark(b, 26, 3);
+  if (mood === 'troubled') drawPlayerSweat(b, 39, 8);
+  if (mood === 'angry') drawPlayerAngerMark(b, 38, 4);
   return frame(b, backdrop({ channel, accent, style: STYLES[channel] }));
 }
 
-/** Three rows of band around the sleeve nearest the viewer. */
-function drawArmband(b: Bust, cx: number, y: number, shirt: string): void {
-  const [hi, sh] = isGold(shirt) ? ['#f8fafc', '#a9b3c4'] : ['#ffd43b', '#c98a12'];
-  for (let r = 0; r < 3; r += 1) {
-    for (let x = cx - 3; x <= cx + 3; x += 1) {
-      const c = b.get(x, y + r);
-      if (c && c !== SD_SPRITE_OUTLINE) b.set(x, y + r, r === 2 ? sh : hi);
-    }
-  }
+function drawPlayerSweat(b: Bust, x: number, y: number): void {
+  b.stamp(x, y, ['...K...', '..KxK..', '..KxK..', '.KxxtK.', '.KxxtK.', 'KxxttTK', 'KxtttTK', '.KtTTK.', '..KKK..'], { K: INK, x: '#d6f1ff', t: '#7cc6f0', T: '#3f97d2' });
 }
 
-function drawAngerMark(b: Bust, x: number, y: number): void {
-  b.stamp(x, y, ['.R.R.', 'RR.RR', '.....', 'RR.RR', '.R.R.'], { R: '#ef4444' });
+function drawPlayerAngerMark(b: Bust, x: number, y: number): void {
+  b.stamp(x, y, ['..R.r..', '..R.r..', 'RRR.rrr', '.......', 'rrr.RRR', '..r.R..', '..r.R..'], { R: '#ef4444', r: '#f87171' });
 }
 
 const CACHE = new Map<string, PhonePortraitArt>();

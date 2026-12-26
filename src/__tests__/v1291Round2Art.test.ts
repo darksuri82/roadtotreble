@@ -15,7 +15,7 @@ import {
 import { createDefaultCondition } from '../engine/conditionEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import type { DynastyEpilogueSceneId } from '../engine/dynastyEpilogueEngine';
-import { toMatchSpritePlayer } from '../engine/matchSpriteArt';
+import { MATCH_SPRITE_DOT, toMatchSpritePlayer } from '../engine/matchSpriteArt';
 import { resolvePitchKitPalette } from '../engine/pitchPixelSprites';
 import type { ManagerEventSceneId, PlayerConditionMap } from '../types/condition';
 import type { Player } from '../types/player';
@@ -224,7 +224,7 @@ describe('v12.91 round 2: epilogue pictures', () => {
         const sizes = scales(html);
         expect(sizes.length, scene).toBeGreaterThan(0);
         expect(sizes, scene).toHaveLength(footballers(html).length);
-        expect(new Set(sizes), scene).toEqual(new Set([0.5]));
+        expect(new Set(sizes), scene).toEqual(new Set([0.5 * MATCH_SPRITE_DOT]));
       }
     }
   });
@@ -244,7 +244,7 @@ describe('v12.91 round 2: epilogue pictures', () => {
       if (cast) expect(footballers(html)).toEqual(expect.arrayContaining(cast.map((p) => toMatchSpritePlayer(p).id)));
       const { gloveMain } = resolvePitchKitPalette('#ef0107', '#ffffff', true, GK.id);
       // the diver faces the other way: his gloves sit in the mirrored figure
-      const diver = html.split('data-match-player=').find((part) => part.includes('scale(-0.5'));
+      const diver = html.split('data-match-player=').find((part) => part.includes(`scale(${-0.5 * MATCH_SPRITE_DOT}`));
       expect(diver).toContain(`fill="${gloveMain}"`);
     }
   });

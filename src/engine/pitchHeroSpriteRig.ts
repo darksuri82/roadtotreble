@@ -59,6 +59,13 @@ const luminance = (c: number): number => (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 2
 
 function clothRamp(base: number): Ramp {
   const l = luminance(base);
+  const channels = [base >> 16, (base >> 8) & 255, base & 255];
+  if (l > 0.6 && Math.max(...channels) - Math.min(...channels) > 110) {
+    // bright yellow, lime, sky: the shade keeps the colour (a grey one turned yellow into khaki)
+    const [deep, shade] =
+      channels[1] > channels[0] + 24 && channels[1] > channels[2] ? [0x1e4414, 0x3f8f1c] : channels[0] > channels[2] ? [0x6a2f14, 0xc4660c] : [0x14305a, 0x2a6fb0];
+    return [mix(base, LINE, 0.72), mix(base, deep, 0.56), mix(base, shade, 0.36), base, mix(base, 0xffffff, 0.42)];
+  }
   if (l > 0.78) {
     return [mix(base, 0x2c3350, 0.78), mix(base, 0x5a6b98, 0.56), mix(base, 0x8fa2c6, 0.4), mix(base, 0xdfe6f2, 0.35), base];
   }
@@ -135,7 +142,8 @@ function paletteOf(spec: SdCharacterSpec): HeroPalette {
     tip ? mix(base, rgb(tip.base), 0.7) : base,
     tip ? rgb(tip.hi) : mix(base, hi, 0.62),
   ];
-  const ramps = [...near, ...near.map((r) => r.map((c) => mix(c, 0x1a1030, 0.16)))];
+  // the captain's armband stays bright on the far sleeve too
+  const ramps = [...near, ...near.map((r, i) => (i === M_ARMBAND ? r : r.map((c) => mix(c, 0x1a1030, 0.16))))];
   const made: HeroPalette = {
     ramps,
     edges: ramps.map((r) => mix(r[0], LINE, 0.62)),
