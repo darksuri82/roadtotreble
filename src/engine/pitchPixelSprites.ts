@@ -1464,14 +1464,16 @@ export function drawPitchSpriteSource(ctx: CanvasRenderingContext2D, src: PitchS
     ctx.drawImage(image, src.sx, src.sy, cell, cell, dx, dy, dw, dh);
     return;
   }
-  const kx = dw / Math.round(cell * (src.scale ?? 1));
-  const ky = dh / Math.round(cell * (src.scale ?? 1));
+  // the box is in the picture's own pixels: the cell as large as the picture was made
+  const size = Math.round(cell * (src.scale ?? 1));
+  const kx = dw / size;
+  const ky = dh / size;
   const top = dy + box.y * ky;
   if (!src.mirrored) {
     ctx.drawImage(image, 0, 0, box.w, box.h, dx + box.x * kx, top, box.w * kx, box.h * ky);
     return;
   }
-  const right = dx + (cell - box.x) * kx;
+  const right = dx + (size - box.x) * kx;
   ctx.translate(right, top);
   ctx.scale(-1, 1);
   ctx.drawImage(image, 0, 0, box.w, box.h, 0, 0, box.w * kx, box.h * ky);

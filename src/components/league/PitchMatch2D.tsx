@@ -164,6 +164,8 @@ import {
 import { isV13Gesture, V13_ALONG_LINE_BODIES, V13_GROUNDED_SLIDE_BODIES } from '../../engine/pitchMotionV2Timing';
 import { findSquadCaptain } from '../../engine/managerMomentEngine';
 import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
+import { clearBallCarry, createBallCarry, stepBallCarry } from '../../engine/pitchBallCarry';
+import type { BallCarryBody } from '../../engine/pitchBallCarry';
 import { resolveCrispSpriteScale, resolveFigureSizeMult, resolvePitchBackingDpr, snapToDevicePx } from '../../engine/pitchCrispScale';
 import { IMPACT_TONES, type ImpactToneId } from '../../engine/pitchImpactArt';
 import {
@@ -1501,6 +1503,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // a ball being headed is drawn up at the head (how far, 0..1, and the head's height in rig px)
     let headPull = 0;
     let headPullLift = 0;
+    const ballCarry = createBallCarry();
+    /** how far the carrier's name is let down to clear a ball played toward the lens (css px, eased) */
+    let carrierPillDrop = 0;
+    const ballCarryView = createMotionDrawView();
+    const ballCarryLock = { x: 0, y: 0 };
     const burstOffBall = (
       angle: number,
       tone: ImpactToneId,
@@ -2311,6 +2318,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       rctx.restore();
     };
 
+    /** a man slower than this (m/s) stands over the ball */
+    const BALL_CARRY_RUN_MS = 0.8;
     /** the ball has left somebody since the last tick: he is drawn at the contact, not winding up to it */
     const noteStrikes = (sim: PitchSimState) => {
       const passSeq = sim.passLaunchSeq ?? 0;
@@ -4706,6 +4715,55 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const agentSpriteScale = (crispScale * PITCH_SPRITE_ART_SCALE) / currentDpr;
         spriteCache.setDrawnScale(crispScale);
         figureToWorld = agentSpriteScale / proj.pixelScale;
+        // v15.1 the ball is drawn on the boots of the man who has it (the match still reads its own place)
+        if (curSpeed === 4) {
+          clearBallCarry(ballCarry);
+        } else {
+          const side = sim.ball.ownerTeamIsHome === false ? 11 : 0;
+          const carrier = sim.ball.ownerIdx === null || sim.ball.ownerTeamIsHome === null ? -1 : side + sim.ball.ownerIdx;
+          const toBody = (flat: number): BallCarryBody | null => {
+            const man = agentAt(sim, flat);
+            if (man.gkBallInHands || man.absent) return null;
+            const view = resolveMotionDrawView(man, ballCarryView, alpha);
+            const frame = resolveAgentSpriteFrame(
+              struckBody(sim, flat, view ?? man),
+              curSpeed,
+              view === null && sim.activeSkillMove && flat === (sim.activeSkillMove.isHome ? 0 : 11) + sim.activeSkillMove.actorIdx
+                ? sim.activeSkillMove
+                : null,
+            );
+            const lock = resolveAgentFootLock(frame, frame.row, view, man.gaitDress, 1 / figureToWorld, curSpeed, ballCarryLock);
+            const toX = PITCH_WORLD_TURF_W / figureToWorld;
+            const toY = PITCH_WORLD_TURF_H / figureToWorld;
+            return {
+              id: flat,
+              frameIndex: frame.frameIndex,
+              row: frame.row,
+              lockX: lock.x,
+              lockY: lock.y,
+              ballX: (bx - lerp(man.prevX, man.x, alpha)) * toX,
+              ballY: (by - lerp(man.prevY, man.y, alpha)) * toY,
+              ballZ: bz,
+              runX: man.vx * toX,
+              runY: man.vy * toY,
+              running: Math.hypot(man.vx * PITCH_LENGTH_M, man.vy * PITCH_WIDTH_M) > BALL_CARRY_RUN_MS,
+            };
+          };
+          const last = ballCarry.key >= 0 ? ballCarry.key >> 3 : -1;
+          stepBallCarry(
+            ballCarry,
+            carrier >= 0 ? toBody(carrier) : null,
+            isLiveRunning ? frameDelta * curSpeed : 0,
+            carrier < 0 && last >= 0 && struckAt[last] >= 0 ? toBody(last) : null,
+          );
+        }
+        const feetOver = ballCarry.key >= 0 ? agentAt(sim, ballCarry.key >> 3) : null;
+        const pillDrop = feetOver
+          ? Math.max(0, Math.min(14, (by - lerp(feetOver.prevY, feetOver.y, alpha)) * PITCH_WORLD_TURF_H * proj.pixelScale + ballCarry.y * agentSpriteScale - 5))
+          : 0;
+        carrierPillDrop += (pillDrop - carrierPillDrop) * (1 - Math.exp(-(isLiveRunning ? frameDelta : 0) / 0.22));
+        const ballNx = bx + (ballCarry.x * figureToWorld) / PITCH_WORLD_TURF_W;
+        const ballNy = by + (ballCarry.y * figureToWorld) / PITCH_WORLD_TURF_H;
         for (let i = 0; i < 11; i += 1) {
           const ha = sim.homeAgents[i];
           const hEntry = spriteCache.getOrBake({
@@ -4761,7 +4819,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
         drawStadiumWorldShadows(ctx, proj, {
           players: ref ? shadowPlayerBuffer : shadowPlayersOnly,
-          ball: { nx: bx, ny: by, bz },
+          ball: { nx: ballNx, ny: ballNy, bz },
           spriteScale: agentSpriteScale,
           speedMult: curSpeed,
           floodlightShadows: stadiumRenderer.isNightProfile(),
@@ -4827,9 +4885,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
         const ballSlot = ySortBuffer[22];
         ballSlot.kind = 'ball';
-        ballSlot.ix = bx;
-        ballSlot.iy = by;
-        ballSlot.sortY = by;
+        ballSlot.ix = ballNx;
+        ballSlot.iy = ballNy;
+        ballSlot.sortY = ballNy;
         // v12.55 a ball in the keeper's gloves is drawn in his hands, just after his body
         heldBallScreen = null;
         heldBallGrip = null;
@@ -5712,9 +5770,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow
             // v12.39: the ball's bottom pixel rests on the boot line (its centre sits half a ball up)
-            // v12.45: the ball is drawn exactly where the rigid body is (render === physics, no foot snap):
-            // the carrier's touches and shin keep it in front of him for real
-            const bp = proj.pitchToScreen(bx, by);
+            // v12.45: a loose ball is drawn exactly where the rigid body is; v15.1 one at a man's feet is drawn on
+            // his boots, because the figures are larger than life and its real metres left it well clear of them
+            const bp = proj.pitchToScreen(ballNx, ballNy);
             const ballRestPx = resolvePixelBallRestLiftPx(agentSpriteScale);
             const worldLiftPx = resolvePitchBallLiftPx(bz) * proj.pixelScale + ballRestPx;
             const liftPx = worldLiftPx + headPull * Math.max(0, headPullLift * agentSpriteScale - worldLiftPx);
@@ -5916,7 +5974,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const req = pendingNamePills[k];
             const tier = req.isCarrier ? 0 : req.isFocal ? 1 : 2;
             if (tier !== pass) continue;
-            const placed = placeRealNameRolePill(req.fullName, req.fx, req.fy, req);
+            const placed = placeRealNameRolePill(req.fullName, req.fx, req.isCarrier ? req.fy + Math.round(carrierPillDrop) : req.fy, req);
             if (placed) placedPills.push(placed);
           }
         }
@@ -6065,7 +6123,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         // Pass 2: Screen-Space HUD Pass (camera-independent)
         if (inShotFlight && curSpeed !== 4) {
-          const bpV = proj.pitchToScreen(bx, by);
+          const bpV = proj.pitchToScreen(ballNx, ballNy);
           const rInner = Math.min(width, height) * 0.25;
           const rOuter = Math.max(width, height) * 0.78;
           const grad = ctx.createRadialGradient(
@@ -6121,7 +6179,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ribbonActive,
         );
         if (encFx) drawEncourageChip(topBannerPad);
-        const ballHudPos = proj.pitchToScreen(bx, by);
+        const ballHudPos = proj.pitchToScreen(ballNx, ballNy);
         const ballHudY = ballHudPos.y - resolvePitchBallLiftPx(bz) * proj.pixelScale;
         drawBroadcastRibbonHud(
           ctx,
