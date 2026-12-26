@@ -221,8 +221,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62, the longer-legged rig stands lower in the cell
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(3126); // v13.0: 16-frame gaits and the new bodies; v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery bodies (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(200064); // v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
-    expect(PITCH_SPRITE_STRIP_H).toBe(128);
+    expect(PITCH_SPRITE_STRIP_W).toBe(300096); // v15.0: 3126 frames x 96 (art px); v13.0: 3126 frames x 64; v12.85+: 1612 frames x 64 (the small gestures); v12.85: 1482 frames x 64; v12.76: 1076 frames x 64; v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_STRIP_H).toBe(192);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
@@ -512,6 +512,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           // v12.74: the bolder volley lays the body back over the ball, the sliding save lays out like the slide
           'volley_kick',
           'pass_sliding_save',
+          // v15.0: the stretching finish is sat on the grass like the slide
+          'shot_stretch_slide_finish',
           // v12.76: the wrong-footed defender goes down and scrambles up, and the burst drives off a low lean
           'slip_sit_fall',
           'slip_sprawl_fall',

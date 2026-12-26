@@ -273,8 +273,8 @@ describe('v12.75 FX (render only)', () => {
       expect(PITCH_ACTION_STRIKE_FRAME[action], action).toBeUndefined();
     }
     // the skill mover's cues read the same move progress his body is drawn on
-    // v12.85 (the drawn body may be a motion-library dressing of the engine pose)
-    expect(pitchMatchSrc).toContain('resolveAgentSpriteFrame(motionView ?? ag, curSpeed, fxSkillMove)');
+    // v12.85 (the drawn body may be a motion-library dressing of the engine pose; v15.0 at its contact as the ball leaves)
+    expect(pitchMatchSrc).toContain('resolveAgentSpriteFrame(struckBody(sim, flatIdx, motionView ?? ag), curSpeed, fxSkillMove)');
     // v13.0 every hold goes through one rule: 2-4 frames by the hit, none at 4x or for reduced motion
     expect(pitchMatchSrc).toMatch(/const hold = resolveImpactHitstopSec\(kind, curSpeed, isCalm\(\), paceMs\)/);
     expect(resolveImpactHitstopSec('strike', 1, false, 30)).toBeGreaterThan(0);
@@ -282,7 +282,7 @@ describe('v12.75 FX (render only)', () => {
   });
 
   it('12. the kick smear is a bold tapered crescent: wider and taller, thicker in the middle', () => {
-    const rects: { x: number; y: number; a: number }[] = [];
+    const rects: { x: number; y: number; a: string }[] = [];
     const ctx = {
       globalAlpha: 1,
       fillStyle: '',
@@ -290,8 +290,9 @@ describe('v12.75 FX (render only)', () => {
       lineWidth: 1,
       save() {},
       restore() {},
-      fillRect(x: number, y: number) {
-        rects.push({ x, y, a: this.globalAlpha });
+      // v15.0 the crescent is laid down in runs: counted dot by dot, each with its colour and strength
+      fillRect(x: number, y: number, w: number, h: number) {
+        for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) rects.push({ x: x + i, y: y + j, a: `${this.fillStyle} ${this.globalAlpha.toFixed(3)}` });
       },
     };
     const draw = (kind: 'kick_arc' | 'spin_arc') => {
@@ -301,15 +302,17 @@ describe('v12.75 FX (render only)', () => {
       pool.draw(ctx as unknown as CanvasRenderingContext2D, () => ({ x: 100, y: 100 }), 1);
       const xs = rects.map((r) => r.x - 100);
       const ys = rects.map((r) => r.y - 100);
-      return { n: new Set(rects.map((r) => `${r.x},${r.y}`)).size, w: Math.max(...xs), h: Math.max(...ys) - Math.min(...ys), alphas: new Set(rects.map((r) => r.a.toFixed(3))).size };
+      return { n: new Set(rects.map((r) => `${r.x},${r.y}`)).size, w: Math.max(...xs), h: Math.max(...ys) - Math.min(...ys), alphas: new Set(rects.map((r) => r.a)).size };
     };
     const kick = draw('kick_arc');
     expect(PITCH_KICK_SMEAR_RADIUS_MULT).toBeGreaterThan(1.5);
     // v12.74: radius 6.3, flattened to 0.55 - about 6 px wide and 7 px tall at 1:1
     expect(kick.w).toBeGreaterThanOrEqual(11);
-    expect(kick.h).toBeGreaterThanOrEqual(12);
+    // v15.0 its upper tip is cut off at the knee, so it is a row shorter than the dotted one was
+    expect(kick.h).toBeGreaterThanOrEqual(11);
     expect(kick.n).toBeGreaterThanOrEqual(36);
-    expect(kick.alphas).toBeGreaterThanOrEqual(3);
+    // v15.0 a white edge over a tinted inside, in place of three strengths of one colour
+    expect(kick.alphas).toBeGreaterThanOrEqual(2);
     // the other crescents keep their v12.74 shape
     const spin = draw('spin_arc');
     expect(spin.alphas).toBe(1);

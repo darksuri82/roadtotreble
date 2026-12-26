@@ -42,7 +42,8 @@ export const CAMERA_LOOKAHEAD_RATE = 5.0;
 export const CAMERA_SCALE_RATE = 4.2;
 export const CAMERA_FRAMING_BLEND = 0.35;
 export const CAMERA_SHAKE_DECAY_RATE = 4.2;
-export const CAMERA_SHAKE_MAX_OFFSET_PX = 4.0;
+/** v15.0 `4 → 7`: the figures are half as large again, the old thump was lost under them. */
+export const CAMERA_SHAKE_MAX_OFFSET_PX = 7.0;
 /**
  * v12.84 the shake is one weighty thump, not a buzz: a single low-frequency push and a soft counter-sway
  * (was a 7~12 Hz sinusoid mix that made every sprite shimmer). Mostly vertical, like a heavy impact.
@@ -302,9 +303,10 @@ export function addCameraTrauma(
   cam.trauma = clamp(cam.trauma + Math.max(0, amount), 0, 1);
 }
 
-export type PitchMicroShakeKind = 'power_shot' | 'gk_save' | 'woodwork' | 'goal';
+export type PitchMicroShakeKind = 'tackle' | 'power_shot' | 'gk_save' | 'woodwork' | 'goal';
 
 const MICRO_SHAKE_TRAUMA: Readonly<Record<PitchMicroShakeKind, number>> = {
+  tackle: 0.52,
   power_shot: 0.72,
   gk_save: 0.76,
   woodwork: 0.86,
@@ -312,7 +314,8 @@ const MICRO_SHAKE_TRAUMA: Readonly<Record<PitchMicroShakeKind, number>> = {
 };
 
 /**
- * v12.36 render-only key-moment damped micro shake (zero shake in regular duels/tackles or at 4x).
+ * v12.36 render-only key-moment damped micro shake (zero shake in regular duels or at 4x).
+ * v15.0 a slide that wins the ball gets a small one of its own (`tackle`).
  * v12.84 one thump per impact: a cue that arrives while a thump of about the same size is still on
  * (the strike's fx cue, then its director stage) never stacks into a longer, buzzing shake.
  */

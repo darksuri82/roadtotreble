@@ -9,8 +9,8 @@ import {
   drawBakedPitchSpriteFrame,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_BACKGROUND_FRAME_COUNT,
-  PITCH_SPRITE_CELL_H,
-  PITCH_SPRITE_CELL_W,
+  PITCH_SPRITE_ART_CELL,
+  PITCH_SPRITE_ART_SCALE,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_VIEW_COUNT,
   PitchSpriteSheetCache,
@@ -86,7 +86,7 @@ function cellPixels(cache: PitchSpriteSheetCache, req: PitchSpriteBakeRequest, f
   const src = cache.getOrBake(req).frameSource!(f, view * 2)!;
   const canvas = src.canvas as PixelCanvas;
   const out: number[] = [];
-  for (let y = 0; y < PITCH_SPRITE_CELL_H * 2; y += 1) for (let x = 0; x < PITCH_SPRITE_CELL_W; x += 1) out.push(canvas.pixels[y * canvas.width + src.sx + x]);
+  for (let y = 0; y < PITCH_SPRITE_ART_CELL * 2; y += 1) for (let x = 0; x < PITCH_SPRITE_ART_CELL; x += 1) out.push(canvas.pixels[y * canvas.width + src.sx + x]);
   return out;
 }
 
@@ -252,7 +252,7 @@ describe('v14.0.1 the half-step pool', () => {
     const entries = Array.from({ length: 25 }, (_, i) => cache.getOrBake({ ...PLAYER, playerId: `p${i}` }));
     const ctx = { imageSmoothingEnabled: false, drawImage: () => undefined } as unknown as CanvasRenderingContext2D;
     const frame = PITCH_SPRITE_ACTION_SPECS.idle.startFrame;
-    for (let n = 0; n < 40; n += 1) entries.forEach((e, i) => drawBakedPitchSpriteFrame(ctx, e, frame + (i % 3), i % 2, 100, 100, 1, 2.5));
+    for (let n = 0; n < 40; n += 1) entries.forEach((e, i) => drawBakedPitchSpriteFrame(ctx, e, frame + (i % 3), i % 2, 100, 100, 1, 2.5 * PITCH_SPRITE_ART_SCALE));
     const resamples = made.reduce((sum, c) => sum + c.draws, 0) / 2;
     expect(resamples).toBe(25);
     expect(resolveHalfStepPoolCapacity(96)).toBe(256);

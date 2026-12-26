@@ -1,12 +1,12 @@
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
-import { PixelManagerAvatar } from './PixelManagerAvatar';
-import { PixelRelicSvg } from './PixelRelicSvg';
+
+const MatchMotionStrip = lazy(() => import('./MatchMotionStrip'));
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.0.0 ~ v14.2.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.0.1 ~ v15.0.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,18 +50,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1421' | 'v1420' | 'v1410' | 'v1401' | 'v1400';
+type WhatsNewTabId = 'v1500' | 'v1421' | 'v1420' | 'v1410' | 'v1401';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
   { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
   { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
   { id: 'v1410', label: '토너먼트 역할·중심축', badge: '14.1.0' },
   { id: 'v1401', label: '2D 경기 끊김 수정', badge: '14.0.1' },
-  { id: 'v1400', label: '16강 토너먼트·마스터리 도감', badge: '14.0.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -99,18 +99,14 @@ const SMOOTHNESS: ReadonlyArray<readonly [string, string, string]> = [
   ['휴대폰 화면', '37', '59'],
 ];
 
-const CUP_ROAD = [
-  { stage: '16강', teams: 16 },
-  { stage: '8강', teams: 8 },
-  { stage: '4강', teams: 4 },
-  { stage: '결승', teams: 2 },
-] as const;
-
-const CODEX_SAMPLES: ReadonlyArray<{ label: string; art: ReactNode }> = [
-  { label: '토너먼트 우승컵', art: <PixelRelicSvg id="mixed_cup_trophy" size={48} /> },
-  { label: '황금 휘슬', art: <PixelRelicSvg id="golden_whistle" size={48} /> },
-  { label: '챔피언 트렌치', art: <PixelManagerAvatar avatar={{ outfit: 'champ_trench' }} clubPrimaryColor="#b91c1c" size={48} /> },
-  { label: '머플러 코트', art: <PixelManagerAvatar avatar={{ gender: 'female', hairStyle: 'bob', outfit: 'female_heritage_scarf_coat' }} clubPrimaryColor="#b91c1c" size={48} /> },
+/** v15.0.0 what is seen at each contact, in the colour its burst has on the pitch */
+const CONTACTS: ReadonlyArray<readonly [string, string, string]> = [
+  ['슛', '발이 닿는 순간 공이 튀어 나감', '#ffdf70'],
+  ['헤딩', '이마에서 번쩍임', '#d8ecff'],
+  ['태클', '몸이 밀리고 잔디가 튐', '#f7d694'],
+  ['선방', '장갑에서 번쩍임', '#a9e4ff'],
+  ['골대', '불꽃과 떨림', '#fff0b8'],
+  ['골', '그물에서 크게 번쩍임', '#fff2c2'],
 ];
 
 interface UpdateSheetProps {
@@ -198,7 +194,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1421');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1500');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -314,10 +310,63 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1500' && (
+            <UpdateSheet
+              version="v15.0.0"
+              isLatest
+              headline="2D 경기의 선수를 새로 그렸습니다"
+              dek="337가지 동작을 모두 더 촘촘한 도트로 바꾸고, 공과 몸이 부딪칠 때의 타격감을 키웠습니다."
+              sections={[
+                {
+                  title: '새 선수 그림',
+                  body: (
+                    <>
+                      <Suspense fallback={<div className="aspect-[2/1] w-full rounded-md bg-raised" />}>
+                        <MatchMotionStrip />
+                      </Suspense>
+                      <p>
+                        • 도트가 <strong className="text-emerald-300">1.5배 촘촘</strong>합니다. 머리 모양 17가지를 앞, 옆, 뒤에서 모두 새로 그렸습니다.
+                      </p>
+                      <p>• 킥, 발리, 태클 자세를 다시 잡았습니다. 휴대폰에서는 선수가 더 크게 보입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '부딪칠 때',
+                  body: (
+                    <ul className="grid grid-cols-2 gap-1.5">
+                      {CONTACTS.map(([label, what, color]) => (
+                        <li key={label} className="rounded-md bg-raised px-2 py-1.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-white">
+                            <svg viewBox="0 0 9 9" className="h-3 w-3 shrink-0" shapeRendering="crispEdges" aria-hidden>
+                              <path d="M4 0h1v2h1v1h1v1h2v1h-2v1h-1v1h-1v2h-1v-2h-1v-1h-1v-1h-2v-1h2v-1h1v-1h1z" fill={color} />
+                              <path d="M4 3h1v1h1v1h-1v1h-1v-1h-1v-1h1z" fill="#ffffff" />
+                            </svg>
+                            {label}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">{what}</div>
+                        </li>
+                      ))}
+                    </ul>
+                  ),
+                },
+                {
+                  title: '배속과 설정',
+                  body: (
+                    <>
+                      <p>• 1배속에서 가장 크고, 2배속에서는 약하고, 4배속에서는 거의 없습니다.</p>
+                      <p>• 기기에서 [동작 줄이기]를 켜면 화면이 멈칫하거나 흔들리지 않습니다.</p>
+                      <p>• 그림만 바뀌었습니다. 경기 결과를 정하는 방식은 그대로입니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1421' && (
             <UpdateSheet
               version="v14.2.1"
-              isLatest
               headline="뽑은 드림 팀이 사라지지 않습니다"
               dek="드림 매치의 저장 문제와, 퇴장당한 선수가 연장전에 다시 뛰던 문제를 고쳤습니다."
               sections={[
@@ -498,71 +547,6 @@ export function WhatsNewModal({
                       <p>• 선수 그림, 움직임, 경기 결과는 바뀌지 않았습니다.</p>
                       <p>• 강한 슈팅이나 선방 순간의 아주 짧은 멈춤은 타격감을 위한 연출입니다.</p>
                     </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1400' && (
-            <UpdateSheet
-              version="v14.0.0"
-              headline="지금의 팀과 역대 강팀이 한 대진표에서 만납니다"
-              dek="네 번 이기면 우승하는 16강 토너먼트와, 지금까지의 기록으로 채우는 마스터리 도감이 생겼습니다."
-              sections={[
-                {
-                  title: '16강 토너먼트',
-                  body: (
-                    <>
-                      <ol className="grid grid-cols-4 gap-1.5 text-center" aria-label="16강, 8강, 4강, 결승 순서">
-                        {CUP_ROAD.map(({ stage, teams }) => (
-                          <li key={stage} className={`rounded-md border px-1 py-2 ${teams === 2 ? 'border-amber-400/50 bg-amber-500/[0.07]' : 'border-line bg-raised'}`}>
-                            <div className={`text-[12px] font-extrabold whitespace-nowrap ${teams === 2 ? 'text-amber-200' : 'text-white'}`}>{stage}</div>
-                            <div className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400">{teams}팀</div>
-                          </li>
-                        ))}
-                      </ol>
-                      <p>
-                        • 중립 구장 단판입니다. 비기면 연장과 승부차기로 갑니다. 타이틀의 <strong className="text-emerald-300">[16강 토너먼트]</strong>에서 엽니다.
-                      </p>
-                      <p>• 명예의 전당 팀, 지금 커리어의 선수단, 새로 뽑는 16명 중에서 골라 출전합니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '이번 주 대진과 공유',
-                  body: (
-                    <>
-                      <p>
-                        • 월요일 0시마다 테마가 바뀝니다. <strong className="text-emerald-300">10가지</strong>가 돌아갑니다.
-                      </p>
-                      <p>• 링크나 시드 코드를 받은 사람은 같은 15팀, 같은 자리에서 시작합니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '마스터리 도감',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
-                        {CODEX_SAMPLES.map(({ label, art }) => (
-                          <figure key={label} className="flex flex-col items-center justify-start rounded-md border border-line bg-canvas pt-2">
-                            <div className="flex h-[58px] items-end">{art}</div>
-                            <figcaption className="w-full px-1 py-1 text-center text-[10px] font-bold text-slate-400 break-keep">{label}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <p>
-                        • 목표 24가지에 꾸미기 보상 16가지가 있습니다. <strong className="text-emerald-300">예전 기록도 셉니다.</strong>
-                      </p>
-                      <p>• 감독 의상, 잔디 무늬, 트로피함, 장식품입니다. 경기력에는 영향이 없습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '바로잡은 문제',
-                  body: (
-                    <p>• 연장 전반을 보다가 건너뛰면 그때까지 나온 골이 사라지던 문제를 고쳤습니다. 전반 건너뛰기와 즉시 종료를 골 직후에 눌러도 그 골이 남습니다.</p>
                   ),
                 },
               ]}

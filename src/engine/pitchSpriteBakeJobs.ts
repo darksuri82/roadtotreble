@@ -3,9 +3,9 @@
  * The worker runs the very same painter and packer as the main thread, so a cell is byte for byte the same
  * wherever it was made. No DOM here (it runs inside the worker and in the tests).
  */
-import { renderSdCharacterFrame } from './pitchSdSpriteRig';
+import { renderHeroFrame } from './pitchHeroSpriteRig';
 import type { SdCharacterSpec, SdPose } from './pitchSdSpriteRig';
-import { packGridCell } from './pitchSpriteCellPack';
+import { packHeroCell } from './pitchSpriteCellPack';
 
 export interface PitchSpriteBakeJob {
   /** the strip it belongs to (its spec was sent once, before its first job) */
@@ -18,12 +18,12 @@ export interface PitchSpriteBakeJob {
 export type PitchSpriteBakeRequestMessage =
   | { readonly t: 'strip'; readonly strip: number; readonly spec: SdCharacterSpec }
   | { readonly t: 'drop'; readonly strip: number }
-  | { readonly t: 'bake'; readonly cellW: number; readonly cellH: number; readonly jobs: readonly PitchSpriteBakeJob[]; /** used-up cells to paint into again */ readonly spare: readonly ArrayBuffer[] };
+  | { readonly t: 'bake'; /** art pixels a side */ readonly cell: number; readonly jobs: readonly PitchSpriteBakeJob[]; /** used-up cells to paint into again */ readonly spare: readonly ArrayBuffer[] };
 
 export interface PitchSpriteBakedCell {
   readonly strip: number;
   readonly slot: number;
-  /** cellW x cellH * 2 RGBA words (right-facing over left-facing); null = the main thread has to paint it */
+  /** cell x cell * 2 RGBA words (right-facing over left-facing); null = the main thread has to paint it */
   readonly words: Uint32Array<ArrayBuffer> | null;
 }
 
@@ -43,14 +43,14 @@ export function createPitchSpriteBakeDesk(): (msg: PitchSpriteBakeRequestMessage
       specs.delete(msg.strip);
       return null;
     }
-    const length = msg.cellW * msg.cellH * 2;
+    const length = msg.cell * msg.cell * 2;
     return msg.jobs.map((job, i) => {
       const spec = specs.get(job.strip);
       if (!spec) return { strip: job.strip, slot: job.slot, words: null };
       const spare = msg.spare[i];
       const words = spare?.byteLength === length * 4 ? new Uint32Array(spare).fill(0) : new Uint32Array(length);
-      const unknown = packGridCell(renderSdCharacterFrame(spec, job.pose).grid, words, msg.cellW, msg.cellH);
-      return { strip: job.strip, slot: job.slot, words: unknown ? null : words };
+      packHeroCell(renderHeroFrame(spec, job.pose).pixels, words, msg.cell);
+      return { strip: job.strip, slot: job.slot, words };
     });
   };
 }

@@ -12,20 +12,23 @@ export type ImpactSpeedMult = 1 | 2 | 4;
 // Hitstop
 // ============================================================================
 
-export type ImpactHitstopKind = 'strike' | 'acrobatic' | 'header' | 'save' | 'woodwork' | 'tackle';
+export type ImpactHitstopKind = 'strike' | 'acrobatic' | 'header' | 'save' | 'woodwork' | 'tackle' | 'goal';
 
 const FRAME_SEC = 1 / 60;
 const HITSTOP_FRAMES: Readonly<Record<ImpactHitstopKind, number>> = {
-  strike: 2,
-  acrobatic: 4,
-  header: 2,
-  save: 3,
-  woodwork: 4,
-  tackle: 2,
+  strike: 3,
+  acrobatic: 5,
+  header: 3,
+  save: 5,
+  woodwork: 5,
+  tackle: 3,
+  goal: 5,
 };
 /** Two contacts this close together share one hold: the picture never stutters. */
 export const IMPACT_HITSTOP_GAP_SEC = 0.4;
-export const IMPACT_HITSTOP_MAX_FRAMES = 4;
+/** ... but how a shot ended is always felt, however soon after the strike it came. */
+export const IMPACT_OUTCOME_GAP_SEC = 0.14;
+export const IMPACT_HITSTOP_MAX_FRAMES = 5;
 /** A strike this hard (m/s) holds one frame longer. */
 const HARD_STRIKE_MS = 27;
 
@@ -40,6 +43,51 @@ export function resolveImpactHitstopSec(
   const frames = Math.min(IMPACT_HITSTOP_MAX_FRAMES, HITSTOP_FRAMES[kind] + (kind === 'strike' && paceMs >= HARD_STRIKE_MS ? 1 : 0));
   return (speedMult === 2 ? Math.ceil(frames / 2) : frames) * FRAME_SEC;
 }
+
+export function resolveImpactHoldGapSec(kind: ImpactHitstopKind): number {
+  return kind === 'save' || kind === 'goal' || kind === 'woodwork' ? IMPACT_OUTCOME_GAP_SEC : IMPACT_HITSTOP_GAP_SEC;
+}
+
+// ============================================================================
+// The body and the ball that were hit
+// ============================================================================
+
+export const BODY_JOLT_SEC = 0.2;
+const BODY_JOLT_FLIP_SEC = 1 / 30;
+/** Whole art pixels a body that took a hit is off its place: a hard shiver, over in a fifth of a second. */
+export function resolveBodyJoltPx(ageSec: number, amp: number): number {
+  if (ageSec < 0 || ageSec >= BODY_JOLT_SEC || amp <= 0) return 0;
+  const px = Math.round(amp * (1 - ageSec / BODY_JOLT_SEC));
+  if (px === 0) return 0;
+  return Math.floor(ageSec / BODY_JOLT_FLIP_SEC) % 2 === 0 ? px : -px;
+}
+
+export const BODY_FLASH_SEC = 0.075;
+/** How brightly the struck body is lit for the first instants (0 .. 0.95). */
+export function resolveBodyFlashAlpha(ageSec: number): number {
+  return ageSec < 0 || ageSec >= BODY_FLASH_SEC ? 0 : 0.95 * (1 - (ageSec / BODY_FLASH_SEC) * 0.6);
+}
+
+export const BALL_PUNCH_SEC = 0.15;
+/** How hard a ball struck at `paceMs` is hit, 0 .. 1. */
+export function resolveStrikePower(paceMs: number): number {
+  return Math.min(1, Math.max(0, (paceMs - 13) / 18));
+}
+/**
+ * The ball's shape after a hit: flat against the boot while the picture holds, then drawn out along its
+ * flight and round again. `along` / `across` are shares of its size the way it goes and square to it.
+ */
+export function resolveBallPunchScale(ageSec: number, holdSec: number, power: number): { along: number; across: number } {
+  if (ageSec < 0 || power <= 0) return { along: 1, across: 1 };
+  if (ageSec < holdSec) return { along: 1 - 0.3 * power, across: 1 + 0.2 * power };
+  const f = (ageSec - holdSec) / BALL_PUNCH_SEC;
+  if (f >= 1) return { along: 1, across: 1 };
+  const s = (1 - f) * (1 - f) * power;
+  return { along: 1 + 0.55 * s, across: 1 - 0.22 * s };
+}
+
+/** Two men this close (m) when the ball changes sides met over it: a tackle, not a pass cut out. */
+export const TACKLE_CONTACT_M = 2.6;
 
 // ============================================================================
 // The ringing frame
@@ -298,6 +346,58 @@ function dotLine(
   }
 }
 
+/**
+ * A solid band from a (`wa` wide) to b (`wb` wide), sliced square to the way it mostly runs: no slice lies on
+ * another, so a see-through band keeps one even tone.
+ */
+export function bandLine(
+  ctx: Pick<CanvasRenderingContext2D, 'fillRect'>,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  wa: number,
+  wb: number,
+  unit: number,
+): void {
+  const flat = Math.abs(bx - ax) >= Math.abs(by - ay);
+  const from = Math.round((flat ? ax : ay) / unit);
+  const to = Math.round((flat ? bx : by) / unit);
+  const n = Math.abs(to - from);
+  const dir = to >= from ? 1 : -1;
+  for (let k = 0; k < n; k += 1) {
+    const f = k / n;
+    const w = Math.max(1, Math.round((wa + (wb - wa) * f) / unit)) * unit;
+    const across = Math.round(((flat ? ay + (by - ay) * f : ax + (bx - ax) * f) - w / 2) / unit) * unit;
+    const at = (from + dir * k) * unit;
+    if (flat) ctx.fillRect(at, across, unit, w);
+    else ctx.fillRect(across, at, w, unit);
+  }
+}
+
+/** One length of a struck ball's comet, f0 .. f1 of the way from its tail to the ball. */
+function comet(
+  ctx: CanvasRenderingContext2D,
+  a: TrailScreenPoint,
+  b: TrailScreenPoint,
+  f0: number,
+  f1: number,
+  width: number,
+  px: number,
+  rim: string,
+  body: string,
+): void {
+  const w0 = width * f0 * f0;
+  const w1 = width * f1 * f1;
+  ctx.fillStyle = `rgba(${rim}, ${(0.1 + f1 * 0.42).toFixed(2)})`;
+  bandLine(ctx, a.x, a.y, b.x, b.y, w0, w1, px);
+  ctx.fillStyle = `rgba(${body}, ${(0.12 + f1 * 0.6).toFixed(2)})`;
+  bandLine(ctx, a.x, a.y, b.x, b.y, w0 * 0.62, w1 * 0.62, px);
+  if (f1 < 0.4) return;
+  ctx.fillStyle = `rgba(255, 255, 255, ${(f1 * 0.85).toFixed(2)})`;
+  bandLine(ctx, a.x, a.y, b.x, b.y, w0 * 0.26, w1 * 0.26, px);
+}
+
 /** Whole-pixel trails: each kind of strike is told by its line alone. */
 export function drawBallTrail(
   ctx: CanvasRenderingContext2D,
@@ -309,6 +409,7 @@ export function drawBallTrail(
   const n = pts.length;
   if (n < 2) return;
   const unit = Math.max(1, Math.round(scale));
+  const px = Math.max(1, Math.round(scale / 1.5));
   for (let i = 1; i < n; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
@@ -317,10 +418,7 @@ export function drawBallTrail(
     switch (style) {
       case 'laser': {
         // skimming the grass: one long thin line of light, the blades parting under it
-        ctx.fillStyle = `rgba(125, 211, 252, ${(f * 0.6).toFixed(2)})`;
-        dotLine(ctx, a.x, a.y + unit, b.x, b.y + unit, unit, 0, i);
-        ctx.fillStyle = `rgba(255, 255, 255, ${(f * 0.92).toFixed(2)})`;
-        dotLine(ctx, a.x, a.y, b.x, b.y, unit, 0, i);
+        comet(ctx, a, b, (i - 1) / n, f, 6.5 * scale, px, '56, 150, 226', '178, 230, 255');
         if (i % 2 === 0) {
           ctx.fillStyle = `rgba(164, 209, 120, ${(f * 0.7).toFixed(2)})`;
           ctx.fillRect(Math.round(b.x), Math.round(b.groundY) + unit, unit, unit);
@@ -328,12 +426,8 @@ export function drawBallTrail(
         break;
       }
       case 'power': {
-        // a comet: a white core, an ember rim that breaks up toward the tail
-        const w = Math.max(unit, Math.round((1 + f * 4) * scale));
-        ctx.fillStyle = `rgba(249, 115, 22, ${(f * 0.72).toFixed(2)})`;
-        dotLine(ctx, a.x, a.y, b.x, b.y, w + unit, f < 0.55 ? 1 : 0, i);
-        ctx.fillStyle = `rgba(255, 247, 214, ${(f * 0.9).toFixed(2)})`;
-        dotLine(ctx, a.x, a.y, b.x, b.y, Math.max(unit, w - unit), 0, i);
+        // a comet: a white core in a yellow band in an ember rim, as wide as the ball at its head
+        comet(ctx, a, b, (i - 1) / n, f, 12 * scale, px, '244, 108, 32', '255, 214, 92');
         break;
       }
       case 'knuckle': {
@@ -347,9 +441,7 @@ export function drawBallTrail(
         break;
       }
       case 'dip': {
-        const w = Math.max(unit, Math.round((1 + f * 2.6) * scale));
-        ctx.fillStyle = `rgba(253, 224, 71, ${(f * 0.72).toFixed(2)})`;
-        dotLine(ctx, a.x, a.y, b.x, b.y, w, f < 0.5 ? 1 : 0, i);
+        comet(ctx, a, b, (i - 1) / n, f, 9.5 * scale, px, '226, 74, 48', '253, 216, 84');
         break;
       }
       case 'lob':
@@ -391,3 +483,16 @@ export function planFinalGoalBursts(goalX: number, theme: 'cup_final' | 'ucl_fin
 /** The strips of paper falling at the end of a final: one this often (s), for this long. */
 export const FINAL_PAPER_EVERY_SEC = 0.16;
 export const FINAL_PAPER_SEC = 7;
+
+/**
+ * v15.0 how much (0..1) a ball at head height is drawn up to the head of the man who goes for it: the figures
+ * stand taller than the turf's own scale, so a ball at the forehead in the sim was drawn at his chest.
+ * Picture only. `distM` from the man to the ball, `z` the ball's sim height (0.05..0.2 is a header).
+ */
+export const HEADED_BALL_MIN_Z = 0.04;
+export const HEADED_BALL_REACH_M = 2.2;
+export function resolveHeadedBallPull(distM: number, z: number): number {
+  const near = Math.max(0, Math.min(1, (HEADED_BALL_REACH_M - distM) / (HEADED_BALL_REACH_M - 1)));
+  const high = Math.max(0, Math.min(1, (z - HEADED_BALL_MIN_Z) / 0.035));
+  return near * high * high * (3 - 2 * high);
+}
