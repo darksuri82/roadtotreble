@@ -42,22 +42,24 @@ const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] 
 // Colour: 0xRRGGBB, five tones a ramp (0 line, 1 deep, 2 shade, 3 base, 4 light)
 // ----------------------------------------------------------------------------
 
-type Ramp = readonly number[];
-const LINE = 0x150f1a;
+export type HeroRamp = readonly number[];
+type Ramp = HeroRamp;
+export const HERO_LINE = 0x150f1a;
+const LINE = HERO_LINE;
 
-function rgb(hex: string): number {
+export function rgb(hex: string): number {
   const h = hex.replace('#', '');
   return Number.parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h.slice(0, 6), 16);
 }
 
-function mix(a: number, b: number, t: number): number {
+export function mix(a: number, b: number, t: number): number {
   const ch = (s: number) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, t)) << s;
   return ch(16) | ch(8) | ch(0);
 }
 
-const luminance = (c: number): number => (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255;
+export const luminance = (c: number): number => (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255;
 
-function clothRamp(base: number): Ramp {
+export function clothRamp(base: number): Ramp {
   const l = luminance(base);
   const channels = [base >> 16, (base >> 8) & 255, base & 255];
   if (l > 0.6 && Math.max(...channels) - Math.min(...channels) > 110) {
@@ -73,9 +75,24 @@ function clothRamp(base: number): Ramp {
   return [mix(base, LINE, 0.74), mix(base, 0x190f2c, 0.5), mix(base, 0x1f1238, 0.21), base, mix(base, dark ? 0x8090b8 : 0xffffff, dark ? 0.24 : 0.2)];
 }
 
-function skinRamp(r: SdRamp): Ramp {
+export function skinRamp(r: SdRamp): Ramp {
   const [hi, base, sh, deep] = [rgb(r.hi), rgb(r.base), rgb(r.sh), rgb(r.deep)];
   return [mix(deep, LINE, 0.5), mix(deep, sh, 0.3), mix(sh, base, 0.22), base, mix(base, hi, 0.6)];
+}
+
+/** six tones of hair, deepest to lightest; `tip` bleaches the ends */
+export function hairRamp(h: SdRamp, tip?: SdRamp | null): Ramp {
+  const [hi, base, sh, deep] = [rgb(h.hi), rgb(h.base), rgb(h.sh), rgb(h.deep)];
+  // fair hair keeps its colour in the shade, dark hair goes down to the line
+  const fair = clamp01((luminance(base) - 0.24) / 0.24);
+  return [
+    mix(mix(deep, LINE, 0.4), mix(deep, sh, 0.35), fair),
+    mix(deep, mix(deep, sh, 0.8), fair),
+    mix(mix(deep, sh, 0.7), mix(sh, base, 0.3), fair),
+    mix(sh, base, lerp(0.6, 0.72, fair)),
+    tip ? mix(base, rgb(tip.base), 0.7) : base,
+    tip ? rgb(tip.hi) : mix(base, hi, 0.62),
+  ];
 }
 
 // materials
@@ -129,19 +146,7 @@ function paletteOf(spec: SdCharacterSpec): HeroPalette {
     clothRamp(rgb(p.gloveTrim)),
     clothRamp(rgb(resolveSdArmbandColors(p.shirt.base).hi)),
   ];
-  const h = p.hair;
-  const tip = p.hairTip;
-  const [hi, base, sh, deep] = [rgb(h.hi), rgb(h.base), rgb(h.sh), rgb(h.deep)];
-  // fair hair keeps its colour in the shade, dark hair goes down to the line
-  const fair = clamp01((luminance(base) - 0.24) / 0.24);
-  const hair = [
-    mix(mix(deep, LINE, 0.4), mix(deep, sh, 0.35), fair),
-    mix(deep, mix(deep, sh, 0.8), fair),
-    mix(mix(deep, sh, 0.7), mix(sh, base, 0.3), fair),
-    mix(sh, base, lerp(0.6, 0.72, fair)),
-    tip ? mix(base, rgb(tip.base), 0.7) : base,
-    tip ? rgb(tip.hi) : mix(base, hi, 0.62),
-  ];
+  const hair = hairRamp(p.hair, p.hairTip);
   // the captain's armband stays bright on the far sleeve too
   const ramps = [...near, ...near.map((r, i) => (i === M_ARMBAND ? r : r.map((c) => mix(c, 0x1a1030, 0.16))))];
   const made: HeroPalette = {

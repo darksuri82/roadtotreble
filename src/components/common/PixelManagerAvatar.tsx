@@ -9,7 +9,7 @@ import type {
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import {
   bakeManagerFrameGrid,
-  MANAGER_RIG_CELL,
+  MANAGER_RIG_CENTER_X,
   MANAGER_TEAM_WEAR,
   resolveManagerOutfitTrims,
   scaleManagerHex,
@@ -2029,19 +2029,22 @@ const RIG_POSE: Readonly<Record<ManagerPoseId, ManagerRigArmPose>> = {
   hands_on_head_despair: 'hands_on_head',
 };
 
-/** `full`: head-to-toe 48x58; `bust`: head and shoulders 28x34 for small chips. */
+/** `full`: head to toe with room for raised arms and a high bun; `bust`: head and shoulders for small chips. */
 export type ManagerAvatarCrop = 'full' | 'bust';
 
 const AVATAR_CROPS: Readonly<Record<ManagerAvatarCrop, { x: number; y: number; w: number; h: number }>> = {
-  full: { x: 8, y: 2, w: 48, h: 58 },
-  bust: { x: 18, y: 1, w: 28, h: 34 },
+  full: { x: 10, y: 2, w: 77, h: 93 },
+  bust: { x: 27, y: 2, w: 43, h: 52 },
 };
+/** In the `full` crop: the middle column of the body, and the row under the soles. */
+export const MANAGER_AVATAR_CENTER_X = MANAGER_RIG_CENTER_X - AVATAR_CROPS.full.x;
+export const MANAGER_AVATAR_FOOT_Y = AVATAR_CROPS.full.h;
 
 /** Avatars narrower than this show the bust so the face stays readable. */
 const AVATAR_BUST_BELOW = 48;
 
 /**
- * Pure run-length rects of the 64x64 SD head coach (front view, expression + arm pose), cropped to
+ * Pure run-length rects of the head coach (front or back view, expression + arm pose), cropped to
  * the avatar frame. Same `{ width, height, rects }` shape as `getManagerAvatarRects`.
  */
 export function getManagerAvatarHiResRects({
@@ -2067,7 +2070,7 @@ export function getManagerAvatarHiResRects({
   for (let y = 0; y < box.h; y += 1) {
     let x = 0;
     while (x < box.w) {
-      const col = box.y + y < MANAGER_RIG_CELL ? grid.get(box.x + x, box.y + y) : null;
+      const col = grid.get(box.x + x, box.y + y);
       if (!col) {
         x += 1;
         continue;
@@ -2140,8 +2143,8 @@ export function getManagerAvatarArt(
 }
 
 /**
- * v12.39 SD head-coach avatar: the clubhouse manager rig (64x64, male / female bodies, faces,
- * hairstyles and outfits) cropped head-to-toe, or to the bust on small chips, with the same
+ * v12.39 head-coach avatar: the clubhouse manager rig (male / female bodies, faces, hairstyles
+ * and outfits) cropped head-to-toe, or to the bust on small chips, with the same
  * expression and arm-pose props as before.
  */
 export function PixelManagerAvatar({

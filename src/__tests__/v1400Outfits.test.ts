@@ -197,7 +197,7 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
             expect(b.y0, tag).toBeGreaterThanOrEqual(least('y0'));
             // the soles stand on a row the old outfits stand on
             expect(old.map((p) => p.y1), tag).toContain(b.y1);
-            // and nothing reaches the edge of the 64x64 cell
+            // and nothing reaches the edge of the cell
             expect(Math.min(b.x0, b.y0), tag).toBeGreaterThan(0);
             expect(Math.max(b.x1, b.y1), tag).toBeLessThan(MANAGER_RIG_CELL - 1);
           }
@@ -236,11 +236,21 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
       ['female', 'female_heritage_scarf_coat', 'female_coat_scarf'],
     ] as const) {
       const [mine, theirs] = [coat, free].map((o) => bake(source(gender, o), { view: 'back', frame: 0 }));
-      const wrap = [mine.get(32, 27), mine.get(32, 28)];
-      const down = (g: PixelGrid) => [30, 32, 34].map((y) => g.get(34, y));
-      expect(new Set(down(mine)), gender).toEqual(new Set(wrap));
-      expect(new Set(wrap).size).toBe(2);
-      for (const ink of down(theirs)) expect(wrap, gender).not.toContain(ink);
+      // the club's red and its white, on the back below the collar
+      const knitted = (g: PixelGrid) => {
+        const n = { red: 0, white: 0 };
+        for (let y = 48; y < 56; y += 1) {
+          for (let x = 40; x < 60; x += 1) {
+            const v = Number.parseInt((g.get(x, y) ?? '#000000').slice(1), 16);
+            if (v >> 16 > 150 && (v >> 16) - ((v >> 8) & 255) > 120) n.red += 1;
+            if (Math.min(v >> 16, (v >> 8) & 255, v & 255) > 200) n.white += 1;
+          }
+        }
+        return n;
+      };
+      expect(knitted(mine).red, gender).toBeGreaterThanOrEqual(6);
+      expect(knitted(mine).white, gender).toBeGreaterThanOrEqual(6);
+      expect(knitted(theirs), gender).toEqual({ red: 0, white: 0 });
     }
   });
 
@@ -267,10 +277,13 @@ describe('v14.0 trophy wear (4 outfits, one id per gender)', () => {
     expect([female.bottomMain, female.shoeMain, female.topMain]).toEqual([male.bottomMain, male.shoeMain, male.topMain]);
     const front = bake(female, { view: 'front', frame: 0 });
     const row = (y: number) => Array.from({ length: MANAGER_RIG_CELL }, (_, x) => front.get(x, y));
-    expect(row(44)).toContain(female.topMain);
-    for (const y of [48, 51]) {
-      expect(row(y), `row ${y}`).toContain(female.bottomMain);
-      expect(row(y), `row ${y}`).not.toContain(female.topMain);
+    expect(row(72)).toContain(female.topMain);
+    for (const y of [81, 86]) {
+      const inks = row(y).filter((c): c is string => c !== null);
+      expect(inks.length, `row ${y}`).toBeGreaterThan(8);
+      expect(inks, `row ${y}`).not.toContain(female.topMain);
+      // navy: every shade of the cloth has more blue in it than red
+      for (const c of inks) expect(Number.parseInt(c.slice(5), 16), `row ${y} ${c}`).toBeGreaterThan(Number.parseInt(c.slice(1, 3), 16));
     }
   });
 

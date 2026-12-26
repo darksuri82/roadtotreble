@@ -95,7 +95,7 @@ describe('v9.9.0 Title Pixel Redesign, First-Screen Profile Customizer & Streaml
 
     // RoadToTrebleHeroSvg preserves all required visual landmarks & upgraded details
     expect(heroSvgSrc).toContain('viewBox="0 0 280 108"');
-    expect(heroSvgSrc).toContain('getManagerAvatarRects');
+    expect(heroSvgSrc).toContain('getManagerAvatarHiResRects');
     expect(heroSvgSrc).toContain('EPL_TROPHY');
     expect(heroSvgSrc).toContain('CUP_TROPHY');
     expect(heroSvgSrc).toContain('UCL_TROPHY');

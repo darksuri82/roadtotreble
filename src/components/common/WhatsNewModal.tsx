@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.2.0 ~ v15.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.2.1 ~ v15.3.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,31 +50,21 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1520' | 'v1510' | 'v1500' | 'v1421' | 'v1420';
+type WhatsNewTabId = 'v1530' | 'v1520' | 'v1510' | 'v1500' | 'v1421';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1530', label: '새 감독·감독 옷', badge: '15.3.0' },
   { id: 'v1520', label: '모든 화면의 새 선수', badge: '15.2.0' },
   { id: 'v1510', label: '발에 붙는 공·넓은 경기장', badge: '15.1.0' },
   { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
   { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
-  { id: 'v1420', label: '드림 매치 역할·연장 평점', badge: '14.2.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
-
-/** What the Dream Match (v14.2.0) took over from the season */
-const MATCH_ORDERS: ReadonlyArray<readonly [string, string, string]> = [
-  ['중심축', '1명', 'border-amber-400/45 bg-amber-500/[0.07] text-amber-200'],
-  ['개별 역할', '3명', 'border-sky-400/40 bg-sky-500/[0.07] text-sky-200'],
-  ['키커', '3종', 'border-emerald-400/40 bg-emerald-500/[0.07] text-emerald-200'],
-  ['팀 스타일', '8가지', 'border-line bg-raised text-white'],
-  ['교체 정책', '빈도·보호', 'border-line bg-raised text-white'],
-  ['격려', '팀 3·선수 3', 'border-line bg-raised text-white'],
-];
 
 /** v14.2.1 what the two bugs did, and what happens now */
 const DRAFTED_TEAM: ReadonlyArray<readonly [string, string, string]> = [
@@ -84,12 +74,6 @@ const DRAFTED_TEAM: ReadonlyArray<readonly [string, string, string]> = [
 const SENT_OFF: ReadonlyArray<readonly [string, string, string]> = [
   ['연장 시작', '11명', '10명'],
   ['퇴장 선수 교체', '가능', '불가'],
-];
-
-/** v14.2.0 a watched extra time in the ratings, before and after */
-const EXTRA_TIME_RATINGS: ReadonlyArray<readonly [string, string, string]> = [
-  ['골이 없던 연장', '평점이 바뀜', '그대로'],
-  ['연장 전반의 골', '두 번 계산', '한 번'],
 ];
 
 /** v15.0.0 what is seen at each contact, in the colour its burst has on the pitch */
@@ -187,7 +171,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1520');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1530');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -303,10 +287,42 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1530' && (
+            <UpdateSheet
+              version="v15.3.0"
+              isLatest
+              headline="감독과 감독 옷을 새로 그렸습니다"
+              dek="머리 모양 18가지와 옷 25벌이 선수와 같은 촘촘한 도트입니다."
+              sections={[
+                {
+                  title: '새 감독',
+                  body: (
+                    <>
+                      <Suspense fallback={<div className="aspect-[4/3] w-full rounded-md bg-raised" />}>
+                        <MatchMotionStrip set="managers" />
+                      </Suspense>
+                      <p>
+                        • 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>입니다. 여자 감독은 얼굴을 곱게 다시 그렸고 옷의 허리선이 살아 있습니다.
+                      </p>
+                      <p>• 걸을 때 코트와 치마의 밑단이 걸음에 맞춰 흔들립니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '모든 화면의 감독',
+                  body: <p>• 클럽하우스, 뉴스, 이벤트, 스토리, 타이틀, 멀티플레이의 감독과 코치가 새 그림입니다.</p>,
+                },
+                {
+                  title: '휴대폰의 얼굴',
+                  body: <p>• 구단주, 에이전트, 코치, 기자의 얼굴이 새 그림입니다. 표정 6가지가 더 잘 구분됩니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1520' && (
             <UpdateSheet
               version="v15.2.0"
-              isLatest
               headline="모든 화면의 선수를 새로 그렸습니다"
               dek="클럽하우스, 뉴스, 휴대폰, 훈련장의 선수가 2D 경기와 같은 새 그림입니다."
               sections={[
@@ -489,59 +505,6 @@ export function WhatsNewModal({
                       <p>• 시즌, 드림 매치, 토너먼트, 멀티플레이에 모두 적용됩니다. 선발끼리 자리를 바꾸는 것은 됩니다.</p>
                     </>
                   ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1420' && (
-            <UpdateSheet
-              version="v14.2.0"
-              headline="드림 매치에서도 역할과 중심축을 맡깁니다"
-              dek="드림 매치에서 시즌의 전술 메뉴를 모두 쓰고, 연장전 뒤에 틀리던 평점을 고쳤습니다."
-              sections={[
-                {
-                  title: '드림 매치의 새 메뉴',
-                  body: (
-                    <>
-                      <ul className="grid grid-cols-3 gap-1.5 text-center">
-                        {MATCH_ORDERS.map(([label, count, tone]) => (
-                          <li key={label} className={`rounded-md border px-1 py-2 ${tone}`}>
-                            <div className="text-[12px] font-extrabold whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[10px] tabular-nums text-slate-400 whitespace-nowrap">{count}</div>
-                          </li>
-                        ))}
-                      </ul>
-                      <p>
-                        • 전술실의 <strong className="text-emerald-300">[역할·키커·교체 설정]</strong>에서 정하고, 2D 경기의 [역할] 탭과 라커룸에서 바꿉니다.
-                      </p>
-                      <p>• 이번 시즌 팀은 시즌의 설정과 호흡을 가져옵니다. 다른 팀은 빈 상태로 시작합니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '연장전 평점',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        {EXTRA_TIME_RATINGS.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 시즌, 드림 매치, 토너먼트의 새 경기부터입니다. 끝난 경기의 평점은 그대로 둡니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드림 매치 교체',
-                  body: <p>• 하프타임에 네 번째 선수부터 바꿀 수 없던 문제를 고쳤습니다. 한 경기에 5명, 연장에 가면 한 명 더입니다.</p>,
                 },
               ]}
             />

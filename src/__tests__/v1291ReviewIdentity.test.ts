@@ -382,8 +382,8 @@ describe('v12.91 review: one manager face (dot-10)', () => {
   });
 
   it('every banner carries the avatar’s own head', () => {
-    // the top of his hair: a scene may change the arms, the brows and the mouth, never this (hands on the head start at row 6)
-    const crown = face().filter((r) => r.y < 6).map((r) => `M${r.x} ${r.y}h${r.w}v1h-${r.w}z`);
+    // the top of his hair: a scene may change the arms, the brows and the mouth, never this (hands on the head start at row 9)
+    const crown = face().filter((r) => r.y < 9).map((r) => `M${r.x} ${r.y}h${r.w}v1h-${r.w}z`);
     expect(crown.length).toBeGreaterThan(10);
     const club = { managerAvatar: AVATAR, clubPrimaryColor: RED.primary, clubSecondaryColor: RED.secondary };
     const banners: Record<string, string> = {

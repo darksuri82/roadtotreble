@@ -13,8 +13,11 @@ import type { ManagerGenderId, ManagerHairStyleId, ManagerOutfitId, ManagerSkinT
 import type { PhoneChannelId, PhoneMood } from '../types/managerPhone';
 import {
   bakeManagerPortraitGrid,
+  managerHeadJoint,
   mixManagerHex,
   scaleManagerHex,
+  type ManagerRigExpression,
+  type ManagerRigFaceAccent,
   type ManagerRigSource,
 } from './clubhouseManagerRig';
 import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from './pitchPixelSprites';
@@ -24,25 +27,19 @@ import type { SdPose } from './pitchSdSpriteRig';
 // ============================================================================
 // v12.91 sender portraits for the manager's phone
 // ----------------------------------------------------------------------------
-// The 64x64 clubhouse manager rig bakes the bust; this file crops a 32x32
-// window, wipes the rig's own face and redraws it from six mood maps, then adds
-// the prop that tells the job (glasses, tie, phone, scarf, whistle, armband,
-// headset). Everything is whole pixels, light from the upper left, one 1px
-// #141016 contour. Players are not redrawn here: their portrait is a crop of the
-// very frame they stand in on the match pitch (see bakePlayerBust).
+// v15.3 The coaches' rig draws the bust, face and mood included, at the size of the players' portraits; this
+// file crops a 48x48 window and adds the prop that tells the job (chair, contract, phone, whistle, headset,
+// press pass). Everything is whole pixels, light from the upper left. Players are not redrawn here: their
+// portrait is a crop of the very frame they stand in on the match pitch (see bakePlayerBust).
 // ============================================================================
 
-export const PHONE_PORTRAIT_CELL = 32;
-export const PHONE_PORTRAIT_COLOR_LIMIT = 36;
-/** the match art carries a few more shades of skin, hair and cloth: none of them is merged */
-export const PHONE_PORTRAIT_PLAYER_COLOR_LIMIT = 72;
+/** the same head and shoulders as v12.91's 32 pixels, one and a half times as many a side */
+export const PHONE_PORTRAIT_CELL = 32 * HERO_ART_SCALE;
+/** the match art carries a good many shades of skin, hair and cloth: hardly any of them is merged */
+export const PHONE_PORTRAIT_COLOR_LIMIT = 72;
 export const PHONE_PORTRAIT_CACHE_MAX = 64;
 
-const CROP_X = 16;
-const CROP_Y = 3;
 const N = PHONE_PORTRAIT_CELL;
-/** v15.2 players: the same head and shoulders, one and a half times as many pixels a side */
-export const PHONE_PORTRAIT_PLAYER_CELL = PHONE_PORTRAIT_CELL * HERO_ART_SCALE;
 const INK = '#141016';
 
 export const PHONE_PORTRAIT_CHANNELS: readonly PhoneChannelId[] = [
@@ -145,8 +142,8 @@ function luminance(hex: string): number {
 // ----------------------------------------------------------------------------
 
 type PropId =
-  | 'glasses'
-  | 'tie'
+  | 'chair'
+  | 'contract'
   | 'phone_call'
   | 'scarf'
   | 'whistle'
@@ -187,14 +184,14 @@ const PLAYER_LOOKS: readonly PlayerAppearance[] = [
 const STYLES: Readonly<Record<PhoneChannelId, ChannelStyle>> = {
   board: {
     casts: [{ gender: 'male', skin: 1, hairStyle: 'long_tied', hairColor: 'platinum', outfit: 'classic_suit' }],
-    prop: 'glasses',
+    prop: 'chair',
     cloth: '#262a36',
     accent: '#8a2f2a',
     bg: '#4b3423',
   },
   sponsor: {
     casts: [{ gender: 'male', skin: 2, hairStyle: 'fluffy', hairColor: 'light_brown', outfit: 'classic_suit' }],
-    prop: 'tie',
+    prop: 'contract',
     cloth: '#3f5174',
     accent: '#d9482b',
     bg: '#25406f',
@@ -208,9 +205,9 @@ const STYLES: Readonly<Record<PhoneChannelId, ChannelStyle>> = {
   },
   club: {
     casts: [
-      { gender: 'female', skin: 2, hairStyle: 'updo_bun', hairColor: 'ginger', outfit: 'female_trench' },
-      { gender: 'male', skin: 2, hairStyle: 'bald', hairColor: 'dark_brown', outfit: 'navy_coat' },
-      { gender: 'female', skin: 4, hairStyle: 'bob', hairColor: 'dark_brown', outfit: 'female_trench' },
+      { gender: 'female', skin: 2, hairStyle: 'updo_bun', hairColor: 'ginger', outfit: 'female_heritage_scarf_coat' },
+      { gender: 'male', skin: 2, hairStyle: 'bald', hairColor: 'dark_brown', outfit: 'heritage_scarf_coat' },
+      { gender: 'female', skin: 4, hairStyle: 'bob', hairColor: 'dark_brown', outfit: 'female_heritage_scarf_coat' },
     ],
     prop: 'scarf',
     cloth: '#5a6072',
@@ -278,7 +275,7 @@ export function getPressCastIndex(paper: string): number {
   return hashSeed(`press:${paper.replace(/ 기자$/, '')} 기자`) % STYLES.press.casts.length;
 }
 
-/** The darkest tone takes one step of light, or closed eyes and mouth lines sink into it at 32px. */
+/** The darkest tone takes one step of light, or closed eyes and mouth lines sink into it on a small chip. */
 function portraitSkin(tone: PlayerSkinTone): SkinPalette {
   const skin = PLAYER_SKIN_PALETTES[tone];
   if (tone !== 6) return skin;
@@ -379,266 +376,12 @@ function rigSource(look: Look): ManagerRigSource {
     topMain: cloth,
     topShade: mixManagerHex(scaleManagerHex(cloth, 0.7), '#141a2c', 0.18),
     topHighlight: mixManagerHex(cloth, '#ffffff', lift),
-    topAccent: teamWear ? trim : accent,
-    innerMain: style.inner ?? '#eef2f7',
+    topAccent: teamWear || style.prop === 'scarf' ? trim : accent,
+    innerMain: style.prop === 'scarf' ? accent : (style.inner ?? '#eef2f7'),
     bottomMain: '#1e2430',
     shoeMain: '#1b1d24',
   };
 }
-
-// ----------------------------------------------------------------------------
-// Face palette and mood maps
-// ----------------------------------------------------------------------------
-
-interface FaceInk {
-  readonly skinBase: string;
-  readonly skinSh: string;
-  readonly skinHi: string;
-  readonly skinDeep: string;
-  readonly letters: Readonly<Record<string, string>>;
-  /** everything the rig may have put on the face, so it can be wiped */
-  readonly rigFace: ReadonlySet<string>;
-  readonly rigSkin: ReadonlySet<string>;
-}
-
-/** The first ten colours repeat the rig's own face formulas: they locate its default face for the wipe. */
-function faceInk({ cast, skin, hair }: Pick<Look, 'cast' | 'skin' | 'hair'>): FaceInk {
-  const female = cast.gender === 'female';
-  const deep = mixManagerHex(skin.shadow, '#4a1a2c', 0.38);
-  const darkHair = luminance(hair.base) < 90;
-  const brow = darkHair
-    ? mixManagerHex(hair.shadow, '#140c24', 0.35)
-    : mixManagerHex(hair.shadow, '#2a1a14', 0.45);
-  const rigBrow = female ? mixManagerHex(brow, skin.shadow, 0.25) : brow;
-  const lash = female ? '#1e1220' : '#221a20';
-  const lashSoft = mixManagerHex(lash, skin.shadow, 0.45);
-  const sclera = female ? '#fbf7fb' : '#e6e1ea';
-  const pupil = '#160f18';
-  const iris = darkHair ? '#3a2422' : mixManagerHex(hair.shadow, '#4e2c22', 0.62);
-  const irisHi = mixManagerHex(iris, female ? '#e8a274' : '#c89a70', female ? 0.46 : 0.32);
-  const glint = female ? '#ffffff' : '#f1f4f8';
-  const blush = mixManagerHex(skin.blush, skin.base, 0.3);
-  const lip = female ? mixManagerHex('#c8485f', skin.shadow, 0.22) : mixManagerHex(skin.shadow, '#7a3a38', 0.45);
-  const line = mixManagerHex(deep, '#2a0e18', cast.skin >= 5 ? 0.72 : 0.55);
-  return {
-    skinBase: skin.base,
-    skinSh: skin.shadow,
-    skinHi: skin.highlight,
-    skinDeep: deep,
-    letters: {
-      B: brow,
-      L: lash,
-      l: cast.skin >= 5 ? skin.highlight : lashSoft,
-      w: '#fbf9fc',
-      P: pupil,
-      C: '#ffffff',
-      I: iris,
-      N: skin.shadow,
-      n: deep,
-      M: line,
-      m: lip,
-      T: '#fbf9fc',
-      O: '#5a1c2c',
-      K: blush,
-      R: mixManagerHex(skin.base, '#d21f2b', cast.skin >= 5 ? 0.42 : 0.5),
-    },
-    rigFace: new Set([rigBrow, lash, lashSoft, sclera, pupil, iris, irisHi, glint, blush, lip]),
-    rigSkin: new Set([skin.base, skin.shadow, skin.highlight, deep]),
-  };
-}
-
-/**
- * Head-local rows 5..17 of the 20px skull. B brow, L lid, l lower lid, w white, P pupil, C glint, I iris,
- * N / n skin shade / deep, M mouth line, m lip, T teeth, O open mouth, K blush, R flush. Hair in front of
- * the face stays in front, except over a brow that would still show on it (see drawFace).
- */
-const FACE_TOP = 5;
-
-const MALE_FACES: Readonly<Record<PhoneMood, readonly string[]>> = {
-  neutral: [
-    '....................',
-    '....................',
-    '....................',
-    '....BBBB....BBBB....',
-    '....................',
-    '...LLLLL....LLLLL...',
-    '....wPIw....wIPw....',
-    '....wPIw....wIPw....',
-    '..........N.........',
-    '.........nn.........',
-    '....................',
-    '.......MMMMMM.......',
-    '.........NN.........',
-  ],
-  hopeful: [
-    '....................',
-    '.....BBBB..BBBB.....',
-    '....B..........B....',
-    '....................',
-    '....LLLL....LLLL....',
-    '...LwCPP....CPPwL...',
-    '....wPPP....PPPw....',
-    '....wPII....PIIw....',
-    '..KK......N.....KK..',
-    '..KK.....nn.....KK..',
-    '.....M........M.....',
-    '......MMMMMMMM......',
-    '.........mm.........',
-  ],
-  pleased: [
-    '....................',
-    '....BBBB....BBBB....',
-    '...B............B...',
-    '....................',
-    '....................',
-    '....LLLL....LLLL....',
-    '...LL..LL..LL..LL...',
-    '...L....L..L....L...',
-    '..KKK.....N....KKK..',
-    '..KKK....nn....KKK..',
-    '.....MMMMMMMMMM.....',
-    '.....MTTTTTTTTM.....',
-    '......MOOOOOOM......',
-  ],
-  troubled: [
-    '....................',
-    '.......BB..BB.......',
-    '.....BBB....BBB.....',
-    '...BB..........BB...',
-    '....................',
-    '...LLLLL....LLLLL...',
-    '....wwPP....PPww....',
-    '....llPP....PPll....',
-    '..........N.........',
-    '.........nn.........',
-    '....................',
-    '........MMMM........',
-    '.......M....M.......',
-  ],
-  stern: [
-    '....................',
-    '....................',
-    '...BB..........BB...',
-    '...BBBBB....BBBBB...',
-    '......BBB..BBB......',
-    '...LLLLLLnnLLLLLL...',
-    '....wwPP....PPww....',
-    '....llll....llll....',
-    '..........N.........',
-    '.........nn.........',
-    '....................',
-    '.....MMMMMMMMMM.....',
-    '.......nnnnnn.......',
-  ],
-  angry: [
-    '....................',
-    '..BBB..........BBB..',
-    '..BBBBB......BBBBB..',
-    '....BBBBB..BBBBB....',
-    '......BBBnnBBB......',
-    '....LwwwL..LwwwL....',
-    '....LwPPL..LPPwL....',
-    '..RR.LLL....LLL.RR..',
-    '..RRR.....N....RRR..',
-    '..RRR....nn....RRR..',
-    '....MMMMMMMMMMMM....',
-    '....MTTMTTTTMTTM....',
-    '.....MMMMMMMMMM.....',
-  ],
-};
-
-const FEMALE_FACES: Readonly<Record<PhoneMood, readonly string[]>> = {
-  neutral: [
-    '....................',
-    '....................',
-    '....BBBB....BBBB....',
-    '....................',
-    '...LLLLL....LLLLL...',
-    '...LwPIw....wIPwL...',
-    '....wPPw....wPPw....',
-    '....wPIw....wIPw....',
-    '....................',
-    '..........N.........',
-    '....................',
-    '........mmmm........',
-    '....................',
-  ],
-  hopeful: [
-    '.....BBBB..BBBB.....',
-    '....B..........B....',
-    '....................',
-    '....LLLL....LLLL....',
-    '..LLwCPP....CPPwLL..',
-    '...LwPPP....PPPwL...',
-    '....wPII....PIIw....',
-    '....................',
-    '..KKK..........KKK..',
-    '..KKK.....N....KKK..',
-    '......m......m......',
-    '.......mmmmmm.......',
-    '....................',
-  ],
-  pleased: [
-    '....BBBB....BBBB....',
-    '...B............B...',
-    '....................',
-    '....................',
-    '....................',
-    '....LLLL....LLLL....',
-    '..LLL..LL..LL..LLL..',
-    '...L....L..L....L...',
-    '..KKK..........KKK..',
-    '..KKK.....N....KKK..',
-    '......mmmmmmmm......',
-    '......mTTTTTTm......',
-    '.......mOOOOm.......',
-  ],
-  troubled: [
-    '.......BB..BB.......',
-    '.....BBB....BBB.....',
-    '...BB..........BB...',
-    '....................',
-    '....................',
-    '..LLLLLL....LLLLLL..',
-    '....wwPP....PPww....',
-    '....llPP....PPll....',
-    '....................',
-    '..........N.........',
-    '....................',
-    '........mmmm........',
-    '.......m....m.......',
-  ],
-  stern: [
-    '....................',
-    '...BB..........BB...',
-    '...BBBBB....BBBBB...',
-    '......BBB..BBB......',
-    '..LLLLLLLnnLLLLLLL..',
-    '....wwPP....PPww....',
-    '....wwPP....PPww....',
-    '....llll....llll....',
-    '....................',
-    '..........N.........',
-    '....................',
-    '......mmmmmmmm......',
-    '........nnnn........',
-  ],
-  angry: [
-    '..BBB..........BBB..',
-    '..BBBBB......BBBBB..',
-    '....BBBBB..BBBBB....',
-    '......BBBnnBBB......',
-    '...LLwwwL..LwwwLL...',
-    '....LwPPL..LPPwL....',
-    '....LwPPL..LPPwL....',
-    '..RR.LLL....LLL.RR..',
-    '..RRR..........RRR..',
-    '..RRR.....N....RRR..',
-    '.....MMMMMMMMMM.....',
-    '.....MTTMTTMTTM.....',
-    '......MMMMMMMM......',
-  ],
-};
 
 // ----------------------------------------------------------------------------
 // Canvas
@@ -648,9 +391,9 @@ class Bust {
   public readonly size: number;
   public readonly col: (string | null)[];
 
-  public constructor(size: number = N) {
-    this.size = size;
-    this.col = Array.from({ length: size * size }, () => null);
+  public constructor() {
+    this.size = N;
+    this.col = Array.from({ length: N * N }, () => null);
   }
 
   public get(x: number, y: number): string | null {
@@ -676,113 +419,10 @@ class Bust {
   }
 }
 
+/** Where the face art's column 0, row 0 lands in the portrait: the head joint is its column 17, row 20. */
 interface HeadAnchor {
   readonly x: number;
   readonly y: number;
-}
-
-/** Skull interior per head-local row (rows 5..18), the widest of the two jaws the rig draws. */
-const JAW: Readonly<Record<number, readonly [number, number]>> = {
-  12: [1, 18],
-  13: [1, 18],
-  14: [2, 17],
-  15: [2, 17],
-  16: [3, 16],
-  17: [4, 15],
-  18: [6, 13],
-};
-
-function drawFace(b: Bust, look: Look, mood: PhoneMood, ink: FaceInk, head: HeadAnchor): void {
-  const { cast, hair } = look;
-  const isFace = new Uint8Array(N * N);
-  const at = (lx: number, ly: number) => (head.y + ly) * N + head.x + lx;
-  for (let ly = FACE_TOP; ly <= 18; ly += 1) {
-    const [x0, x1] = JAW[ly] ?? [0, 19];
-    for (let lx = x0; lx <= x1; lx += 1) {
-      const c = b.get(head.x + lx, head.y + ly);
-      if (!c) continue;
-      const wasFace = ink.rigFace.has(c);
-      if (!wasFace && !ink.rigSkin.has(c)) continue;
-      isFace[at(lx, ly)] = 1;
-      // the rig's nose, mouth corners and eye art go; its jaw and fringe shading stays
-      const inner = lx >= 3 && lx <= 15 && ly >= 8 && ly <= 17;
-      if (wasFace || (inner && ly >= 11)) b.set(head.x + lx, head.y + ly, ink.skinBase);
-    }
-  }
-  // skin right under the fringe keeps the hair's one-row shadow
-  for (let ly = FACE_TOP + 1; ly <= 12; ly += 1) {
-    for (let lx = 1; lx <= 18; lx += 1) {
-      if (isFace[at(lx, ly)] && !isFace[at(lx, ly - 1)]) b.set(head.x + lx, head.y + ly, ink.skinSh);
-    }
-  }
-  if (cast.beard && cast.beard !== 'none') drawBeard(b, cast.beard, ink, hair, head, isFace);
-
-  if (look.style.prop === 'glasses') {
-    // under the lids and brows, so a frame never hides the mood
-    for (let r = 0; r < GLASSES.length; r += 1) {
-      for (let lx = 0; lx < 20; lx += 1) {
-        if (GLASSES[r][lx] === 'G' && isFace[at(lx, 9 + r)]) b.set(head.x + lx, head.y + 9 + r, GLASSES_RIM);
-      }
-    }
-  }
-
-  const rows = (cast.gender === 'female' ? FEMALE_FACES : MALE_FACES)[mood];
-  const browOverHair = luminance(hair.base) > 70;
-  for (let r = 0; r < rows.length; r += 1) {
-    for (let lx = 0; lx < rows[r].length; lx += 1) {
-      const letter = rows[r][lx];
-      const c = ink.letters[letter];
-      if (!c) continue;
-      const ly = FACE_TOP + r;
-      if (!isFace[at(lx, ly)] && !(letter === 'B' && browOverHair && cast.hairStyle !== 'cap')) continue;
-      b.set(head.x + lx, head.y + ly, c);
-    }
-  }
-  if (cast.skin >= 5) {
-    // a dark lid on dark skin needs a lit edge under it to survive at 32px
-    for (let ly = 9; ly <= 12; ly += 1) {
-      for (let lx = 3; lx <= 16; lx += 1) {
-        const x = head.x + lx;
-        const y = head.y + ly;
-        if (b.get(x, y) === ink.letters.L && b.get(x, y + 1) === ink.skinBase) b.set(x, y + 1, ink.skinHi);
-      }
-    }
-  }
-}
-
-/** Head-local rows 9..13. */
-const GLASSES: readonly string[] = [
-  '...GGGGG....GGGGG...',
-  '..G.....G..G.....G..',
-  'GGG.....GGGG.....GGG',
-  '..G.....G..G.....G..',
-  '...GGGGG....GGGGG...',
-];
-const GLASSES_RIM = '#a8792c';
-
-function drawBeard(
-  b: Bust,
-  beard: PlayerBeardStyleId,
-  ink: FaceInk,
-  hair: { readonly base: string; readonly shadow: string },
-  head: HeadAnchor,
-  isFace: Uint8Array,
-): void {
-  const tone =
-    beard === 'stubble' ? mixManagerHex(ink.skinSh, hair.base, 0.34) : mixManagerHex(hair.base, ink.skinSh, 0.18);
-  for (let ly = 11; ly <= 18; ly += 1) {
-    const [x0, x1] = JAW[ly] ?? [0, 19];
-    for (let lx = x0; lx <= x1; lx += 1) {
-      if (!isFace[(head.y + ly) * N + head.x + lx]) continue;
-      const rim = Math.min(lx - x0, x1 - lx);
-      const chin = ly >= 17;
-      const moustache = ly === 14 && lx >= 6 && lx <= 13 && lx !== 9 && lx !== 10;
-      let on = false;
-      if (beard === 'goatee') on = (chin && lx >= 7 && lx <= 12) || (ly >= 15 && ly <= 16 && (lx === 6 || lx === 13)) || moustache;
-      else on = (ly >= 12 && rim <= (ly >= 15 ? 2 : 1)) || chin || (beard === 'full_beard' && moustache);
-      if (on) b.set(head.x + lx, head.y + ly, tone);
-    }
-  }
 }
 
 // ----------------------------------------------------------------------------
@@ -805,158 +445,159 @@ function smallPartColor(hex: string): string {
   return hex;
 }
 
-function drawProp(b: Bust, look: Look, ink: FaceInk, head: HeadAnchor): void {
-  const { style, accent, trim } = look;
+function drawProp(b: Bust, look: Look, head: HeadAnchor): void {
+  const { style, accent, skin } = look;
   const acc = tones(smallPartColor(accent));
-  const trimTone = tones(trim);
   const cloth = tones(style.cloth);
+  const hand = { K: INK, H: skin.highlight, B: skin.base, N: skin.shadow };
   switch (style.prop) {
-    case 'glasses': {
-      // the frame is drawn with the face; here only the folded white handkerchief
-      b.stamp(20, 26, ['.W.W', 'WWWW', 'wwww'], { W: '#f8fafc', w: '#8b97aa' });
-      break;
-    }
-    case 'tie': {
-      b.stamp(
-        11,
-        24,
-        [
-          'cWWAaakWWc',
-          'cWWkaakWWc',
-          'cwWWkkWWwc',
-          '.cWWAaWWc.',
-          '.cWAaakWc.',
-          '.cWGGGgWc.',
-          '.cwAaakwc.',
-          '..cAaakc..',
-        ],
-        { c: cloth.hi, W: '#f4f7fb', w: '#aab6c8', A: acc.hi, a: acc.base, k: acc.sh, G: '#f8e7b0', g: '#b98d2e' },
-      );
+    case 'contract':
       // the offer in his hand
       b.stamp(
         1,
-        22,
-        ['KKKKKKKK.', 'KWWWWWWWK', 'KWAAAAWWK', 'KWWWWWWWK', 'KWllllWWK', 'KWWWWNHHBK', 'KWllNHHBNK', 'KWWWWNHBNK', 'KWllllNNNK', 'KWWWWWWWK'],
-        { K: INK, W: '#f4f7fb', l: '#aab6c8', A: acc.base, H: ink.skinHi, B: ink.skinBase, N: ink.skinSh },
-      );
-      break;
-    }
-    case 'phone_call': {
-      const p = { K: INK, D: '#2f3643', S: '#8fb4d9', H: ink.skinHi, B: ink.skinBase, N: ink.skinSh, J: cloth.hi, j: cloth.base };
-      b.stamp(
-        head.x + 17,
-        head.y + 7,
+        31,
         [
-          '.KKK....',
-          '.KSDK...',
-          '.KSDKKK.',
-          '.KSDHBNK',
-          '.KSDHBNK',
-          '.KSDNNNK',
-          '.KSDHBNK',
-          '.KSDNNNK',
-          '.KKKHBNK',
-          '...KJjjK',
-          '...KJjjK',
-          '..KJjjjK',
-          '..KJjjK.',
-          '..KJjjK.',
+          '.KKKKKKKKKK....',
+          'KWWWWWWWWWWK...',
+          'KWAAAAAWWWWK...',
+          'KWAAAAAWWWWK...',
+          'KWWWWWWWWWWK...',
+          'KWllllllllWK...',
+          'KWWWWWWWWKKKK..',
+          'KWlllllWKHHBBK.',
+          'KWWWWWWWKBBBNK.',
+          'KWllllWWWKKKKK.',
+          'KWWWWWWWKHHBBNK',
+          'KWlllllWKBBBBNK',
+          'KWWWWWWWWKKKKK.',
+          'KWWAAWWWKHBBNK.',
+          'KWWWWWWWKBBBNK.',
+          'KWWWWWWWWKKKK..',
+          'KWWWWWWWWWWK...',
         ],
-        p,
+        { ...hand, W: '#f4f7fb', l: '#aab6c8', A: acc.base },
       );
       break;
-    }
-    case 'scarf': {
-      const s = { A: acc.base, a: acc.sh, W: trimTone.base, w: mixManagerHex(trimTone.base, '#141a2c', 0.24), K: INK };
+    case 'phone_call':
       b.stamp(
-        9,
-        head.y + 19,
+        head.x + 27,
+        head.y + 13,
         [
-          '.KAAWWWAAAWWK.',
-          'KAAAWWWAAAWWWK',
-          'KAAaWWwAAaWWwK',
-          '.KaawwwaaawwK.',
-          '..KKKKKAAAAK..',
-          '......KWWWwK..',
-          '......KAAAaK..',
-          '......KAAAaK..',
-          '......KWWWwK..',
+          '..KKKK....',
+          '.KDDDSK...',
+          '.KDDDSKKK.',
+          '.KDDDSHHBK',
+          '.KDDDSBBNK',
+          '.KDDDSKKKK',
+          '.KDDDSHHBK',
+          '.KDDDSBBNK',
+          '.KDDDSKKKK',
+          '.KDDDSHBBK',
+          '.KDDDSBBNK',
+          '.KDDDKBBNK',
+          '..KKKKNNK.',
+          '...KjJJJjK',
+          '...KjJJjjK',
+          '..KjJJjjjK',
+          '..KjJJjjK.',
+          '.KjJJjjjK.',
+          '.KjJJjjK..',
+          'KjJJjjjK..',
+          'KjJJjjK...',
+          'KjJjjjK...',
         ],
-        s,
+        { ...hand, D: '#2f3643', S: '#8fb4d9', J: cloth.hi, j: cloth.base },
       );
       break;
-    }
-    case 'whistle': {
-      // the peak reaches past the temples, so the cap still reads as a cap in outline
-      if (look.cast.hairStyle === 'cap') {
-        const peak = { K: INK, H: acc.hi, D: acc.sh };
-        b.stamp(head.x - 3, head.y + 4, ['KHH', 'KDD', '.KK'], peak);
-        b.stamp(head.x + 20, head.y + 4, ['HDK', 'DDK', 'KK.'], peak);
-      }
+    case 'whistle':
       b.stamp(
-        11,
-        24,
-        ['C........C', '.C......C.', '..C....C..', '..KKKKKKK.', '.KSSSSSSSK', '.KSKKSsKK.', '.KSSSSsK..', '..KKKKK...'],
-        { C: '#f6c945', K: INK, S: '#e8edf4', s: '#9aa6b8' },
+        16,
+        head.y + 34,
+        [
+          'C...............C',
+          'cC.............Cc',
+          '.cC...........Cc.',
+          '..cC.........Cc..',
+          '...cC.......Cc...',
+          '....cKKKKKKKKKK..',
+          '....KSSSSSSSSSSK.',
+          '....KSSKKSSssssK.',
+          '....KSSKKSsKKKK..',
+          '....KSSSSssK.....',
+          '.....KsssKK......',
+          '......KKK........',
+        ],
+        { C: '#f6c945', c: '#a87a1c', K: INK, S: '#e8edf4', s: '#9aa6b8' },
       );
       break;
-    }
     case 'headset': {
       drawHeadband(b, head, acc);
-      const h = { K: INK, S: '#e3e9f2', s: '#97a3b6', A: acc.base, a: acc.sh, D: '#2a2f3b' };
-      b.stamp(head.x - 3, head.y + 8, ['.KKK', 'KSSK', 'KAaK', 'KAaK', 'KAaK', 'KSsK', '.KKK'], h);
-      b.stamp(head.x + 19, head.y + 8, ['KKK.', 'KSsK', 'KAaK', 'KAaK', 'KAaK', 'KssK', 'KKK.'], h);
-      // the boom runs over the cheek and stops short of the mouth
-      b.stamp(head.x + 1, head.y + 13, ['DD...', '..DKK', '...KK'], h);
-      drawPass(b, acc.base);
+      const h = { K: INK, S: '#e3e9f2', s: '#97a3b6', A: acc.base, a: acc.sh, D: '#2a2f3b', d: '#59627a' };
+      b.stamp(head.x + 1, head.y + 15, ['..KKKK', '.KSSsK', 'KAASsK', 'KAaSsK', 'KAaSsK', 'KAaSsK', 'KAaSsK', 'KaaSsK', '.KSssK', '..KKKK'], h);
+      b.stamp(head.x + 28, head.y + 15, ['KKKK..', 'KSSsK.', 'KSsAAK', 'KSsAaK', 'KSsAaK', 'KSsAaK', 'KSsAaK', 'KSsaaK', 'KsssK.', 'KKKK..'], h);
+      // the boom runs under the cheek and stops short of the mouth
+      b.stamp(head.x + 5, head.y + 25, ['dD......', '.dD.....', '..dDDKK.', '....DKdK', '.....KK.'], h);
+      drawPass(b, acc);
       break;
     }
     case 'press_pass':
-      drawPass(b, acc.base);
+      drawPass(b, acc);
       break;
     default:
       break;
   }
 }
 
-/** Two pixels of band along the top contour of whatever hair is there. */
-function drawHeadband(b: Bust, head: HeadAnchor, tone: { readonly hi: string; readonly base: string }): void {
-  for (let lx = -1; lx <= 20; lx += 1) {
+/** Three pixels of band along the top contour of whatever hair is there. */
+function drawHeadband(b: Bust, head: HeadAnchor, tone: { readonly hi: string; readonly base: string; readonly sh: string }): void {
+  for (let lx = 3; lx <= 31; lx += 1) {
     const x = head.x + lx;
     let top = 0;
-    while (top < 20 && b.get(x, top) === null) top += 1;
-    if (top >= head.y + 8) continue;
-    b.set(x, top, INK);
-    b.set(x, top + 1, tone.hi);
-    b.set(x, top + 2, tone.base);
+    while (top < N && b.get(x, top) === null) top += 1;
+    if (top >= head.y + 16) continue;
+    [INK, tone.hi, tone.base, tone.sh].forEach((c, i) => b.set(x, top + i, c));
   }
 }
 
 /** Lanyard and a white card on the chest. */
-function drawPass(b: Bust, cord: string): void {
+function drawPass(b: Bust, cord: { readonly base: string; readonly sh: string }): void {
   b.stamp(
-    12,
-    24,
-    ['A......A', '.A....A.', '.KKKKKK.', '.KAAAAK.', '.KDDWWK.', '.KDDWWK.', '.KWWWWK.', '.KKKKKK.'],
-    { A: cord, K: INK, W: '#eef2f7', D: '#6b7688' },
+    17,
+    35,
+    [
+      'A.............A',
+      'aA...........Aa',
+      '.aA.........Aa.',
+      '..KKKKKKKKKKK..',
+      '..KAAAAAAAAAK..',
+      '..KaaaaaaaaaK..',
+      '..KDDDWWWWWWK..',
+      '..KDDDWllllWK..',
+      '..KDDDWWWWWWK..',
+      '..KDDDWlllWWK..',
+      '..KWWWWWWWWWK..',
+      '..KKKKKKKKKKK..',
+    ],
+    { A: cord.base, a: cord.sh, K: INK, W: '#eef2f7', l: '#a3aebf', D: '#6b7688' },
   );
 }
 
 /** Props that stand behind the bust: painted only where nothing is drawn yet. */
 function drawBehind(b: Bust, look: Look): void {
-  if (look.style.prop !== 'glasses') return;
-  // the chairman's high-backed chair
-  const c = { K: INK, H: '#a9563c', C: '#84402d', D: '#5f2b20' };
-  const wide = (left: string, right: string) => left + 'C'.repeat(30 - left.length - right.length) + right;
-  const rows = ['K'.repeat(22).padStart(26, '.'), `${'KH'.padStart(5, '.')}${'H'.repeat(20)}CCK`, wide('..KH', 'CDK')];
-  for (let i = 0; i < 26; i += 1) rows.push(i % 6 === 3 ? wide('.KHHD', 'DCDK') : wide('.KHH', 'CDK'));
-  const under = b.col.slice();
-  b.stamp(1, 4, rows, c);
-  for (let i = 0; i < under.length; i += 1) if (under[i] !== null) b.col[i] = under[i];
-}
-
-function drawSweat(b: Bust, x: number, y: number): void {
-  b.stamp(x, y, ['..K..', '.KxK.', '.KxK.', 'KxxtK', 'KxttK', '.KKK.'], { K: INK, x: '#bfe8ff', t: '#4aa8e0' });
+  if (look.style.prop !== 'chair') return;
+  // the chairman's high-backed chair: buttoned leather, lit from the left
+  for (let y = 7; y < N; y += 1) {
+    const round = y < 13 ? [7, 4, 3, 2, 1, 1][y - 7] : 0;
+    const x0 = 2 + round;
+    const x1 = N - 3 - round;
+    for (let x = x0; x <= x1; x += 1) {
+      if (b.get(x, y) !== null) continue;
+      const side = Math.min(x - x0, x1 - x);
+      const tuft = (y + (Math.floor((x - 2) / 7) % 2) * 5) % 10 === 4 && (x - 2) % 7 === 3;
+      const c = side === 0 || y === 7 ? INK : side === 1 && x < N / 2 ? '#c9745a' : side <= 3 ? (x < N / 2 ? '#a9563c' : '#6f3426') : tuft ? '#4a241b' : (x + y) % 14 === 0 || (x - y + 98) % 14 === 0 ? '#6f3426' : '#84402d';
+      b.set(x, y, c);
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -1029,27 +670,44 @@ function toPaths(cells: readonly (string | null)[], n: number): PhonePortraitPat
   return [...byFill].map(([fill, parts]) => ({ fill, d: parts.join('') }));
 }
 
+/** Each mood is one of the coaches' own faces. */
+const MOOD_FACE: Readonly<Record<PhoneMood, { readonly expression: ManagerRigExpression; readonly accent: ManagerRigFaceAccent }>> = {
+  neutral: { expression: 'default', accent: 'none' },
+  hopeful: { expression: 'default', accent: 'hope' },
+  pleased: { expression: 'celebrate', accent: 'none' },
+  troubled: { expression: 'dejected', accent: 'none' },
+  stern: { expression: 'default', accent: 'glare' },
+  angry: { expression: 'default', accent: 'fury' },
+};
+
 function bake(look: Look, mood: PhoneMood): PhonePortraitArt {
-  const slump = mood === 'troubled';
   const grid = bakeManagerPortraitGrid({
     source: rigSource(look),
-    expression: slump ? 'dejected' : 'default',
+    ...MOOD_FACE[mood],
     armPose: 'walk',
-    accent: 'none',
+    beard: look.cast.beard,
+    glasses: look.style.prop === 'chair' ? '#a8792c' : undefined,
   });
+  const joint = managerHeadJoint(look.cast.gender);
+  let top = 0;
+  while (top < joint.y && !Array.from({ length: N }, (_, x) => grid.get(joint.x - N / 2 + x, top)).some(Boolean)) top += 1;
+  // a bun or a crest pushes the shoulders down; bad news lets the head hang
+  const slump = mood === 'troubled' ? 3 : 0;
+  const x0 = joint.x - N / 2;
+  // a 32px chip on a plain monitor leaves out every third row from the second: these heights keep the eyes and the mouth
+  const y0 = Math.max(joint.y - 22, Math.min(joint.y - 21, top - 2)) - slump;
   const b = new Bust();
   for (let y = 0; y < N; y += 1) {
     for (let x = 0; x < N; x += 1) {
-      const c = grid.get(CROP_X + x, CROP_Y + y);
+      const c = grid.get(x0 + x, y0 + y);
       if (c) b.set(x, y, c);
     }
   }
-  const head: HeadAnchor = { x: 6, y: (look.cast.gender === 'female' ? 5 : 4) + (slump ? 1 : 0) };
-  const ink = faceInk(look);
-  drawFace(b, look, mood, ink, head);
+  const head: HeadAnchor = { x: joint.x - x0 - 17, y: joint.y - y0 - 20 };
   drawBehind(b, look);
-  drawProp(b, look, ink, head);
-  if (slump) drawSweat(b, head.x + 16, head.y + 4);
+  drawProp(b, look, head);
+  if (mood === 'troubled') drawSweat(b, head.x + 29, head.y + 4);
+  if (mood === 'angry') drawAngerMark(b, head.x + 29, head.y + 3);
   return frame(b, backdrop(look));
 }
 
@@ -1066,7 +724,7 @@ function frame(b: Bust, bg: { upper: string; lower: string; rim: string }): Phon
       }
     }
   }
-  limitColors(cells, n > N ? PHONE_PORTRAIT_PLAYER_COLOR_LIMIT : PHONE_PORTRAIT_COLOR_LIMIT);
+  limitColors(cells, PHONE_PORTRAIT_COLOR_LIMIT);
   return { size: n, cells, paths: toPaths(cells, n) };
 }
 
@@ -1107,7 +765,7 @@ function bakePlayerBust(params: {
   const pose = poseForFrameView(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 0);
   const drawn = renderHeroFrame(spec, { ...pose, ...PLAYER_MOOD_FACE[mood] });
   const grid = heroFrameGrid(drawn);
-  const n = PHONE_PORTRAIT_PLAYER_CELL;
+  const n = N;
   const neck = Math.round(drawn.anchors.neck.y * HERO_ART_SCALE);
   let top = neck;
   let left = HERO_CELL;
@@ -1125,23 +783,23 @@ function bakePlayerBust(params: {
   const neckRow = Math.max(35, Math.min(40, neck - top + 3)) + slump;
   const x0 = Math.round((left + right + 1) / 2) - n / 2;
   const y0 = neck - neckRow;
-  const b = new Bust(n);
+  const b = new Bust();
   for (let y = 0; y < n; y += 1) {
     for (let x = 0; x < n; x += 1) {
       const c = grid.get(x0 + x, y0 + y);
       if (c) b.set(x, y, c);
     }
   }
-  if (mood === 'troubled') drawPlayerSweat(b, 39, 8);
-  if (mood === 'angry') drawPlayerAngerMark(b, 38, 4);
+  if (mood === 'troubled') drawSweat(b, 39, 8);
+  if (mood === 'angry') drawAngerMark(b, 38, 4);
   return frame(b, backdrop({ channel, accent, style: STYLES[channel] }));
 }
 
-function drawPlayerSweat(b: Bust, x: number, y: number): void {
+function drawSweat(b: Bust, x: number, y: number): void {
   b.stamp(x, y, ['...K...', '..KxK..', '..KxK..', '.KxxtK.', '.KxxtK.', 'KxxttTK', 'KxtttTK', '.KtTTK.', '..KKK..'], { K: INK, x: '#d6f1ff', t: '#7cc6f0', T: '#3f97d2' });
 }
 
-function drawPlayerAngerMark(b: Bust, x: number, y: number): void {
+function drawAngerMark(b: Bust, x: number, y: number): void {
   b.stamp(x, y, ['..R.r..', '..R.r..', 'RRR.rrr', '.......', 'rrr.RRR', '..r.R..', '..r.R..'], { R: '#ef4444', r: '#f87171' });
 }
 

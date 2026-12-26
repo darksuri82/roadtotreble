@@ -24,7 +24,7 @@ import type {
 } from '../types/game';
 import type { Player } from '../types/player';
 import { shadeHex } from './clubhousePixelAtlas';
-import { MANAGER_RIG_FOOT_Y, bakeManagerFrameGrid } from './clubhouseManagerRig';
+import { bakeManagerFrameGrid } from './clubhouseManagerRig';
 import { bakeClubhousePlayerFrameGrid, resolveDefaultPitchShorts } from './pitchPixelSprites';
 import {
   SD_SPRITE_CELL,
@@ -96,21 +96,14 @@ export interface CharacterSpriteSheet {
    */
   getFrame?: (dir: ClubhouseDirection, frameIdx: number) => HTMLCanvasElement | null;
   frameCount?: number;
-  /**
-   * v12.73: rig row of the bottom edge of the sole outline. Players stand on row 62 of the rig's 64
-   * (longer legs), managers on row 58: each sheet keeps its own so both land on footY.
-   */
-  soleEdgeRow?: number;
 }
 
 /** v12.38 clubhouse canvases render at 2x the world grid so pitch-rig players stay pixel-exact. */
 export const CHAR_RENDER_RES = 2;
 const HI_RES_DRAW = SD_SPRITE_CELL / CHAR_RENDER_RES;
 const HI_RES_WALK_FRAMES = 4;
-/** Cell rows from the top to the bottom edge of the manager rig's sole outline (row 59 of 64). */
-const HI_RES_SOLE_EDGE_ROW = MANAGER_RIG_FOOT_Y + 2;
-/** The player's sole outline is one art pixel under his foot line. In rig rows, like the manager's. */
-export const PLAYER_HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2 / HERO_ART_SCALE;
+/** Rig rows (of 64) down to the bottom edge of the sole outline: one art pixel under the foot line of players and managers. */
+export const HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2 / HERO_ART_SCALE;
 
 /**
  * v12.40: hi-res managers and players draw 76/64 (1.1875x) over the 2x tile art - the 16-bit RPG
@@ -125,13 +118,12 @@ export function resolveHiResCharacterDrawRect(
   footX: number,
   footY: number,
   presenceScale: number = CLUBHOUSE_CHARACTER_PRESENCE_SCALE,
-  soleEdgeRow: number = HI_RES_SOLE_EDGE_ROW,
 ): { x: number; y: number; size: number } {
   const size = Math.round(HI_RES_DRAW * presenceScale * CHAR_RENDER_RES) / CHAR_RENDER_RES;
   const unit = size / SD_SPRITE_CELL;
   const x = Math.round((footX - SD_SPRITE_CENTER_X * unit) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
   const y =
-    Math.round((footY + 1 - soleEdgeRow * unit) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
+    Math.round((footY + 1 - HI_RES_SOLE_EDGE_ROW * unit) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
   return { x, y, size };
 }
 
@@ -453,7 +445,6 @@ function bakeHiResFrame(
   dir: ClubhouseDirection,
   frameIdx: number,
   mirrorOf: HTMLCanvasElement | null = null,
-  footRow: number = MANAGER_RIG_FOOT_Y,
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -480,7 +471,7 @@ function bakeHiResFrame(
   const at = (v: number) => Math.round(v * k);
   const cx = SD_SPRITE_CENTER_X;
   // the contact shadow hugs the soles and never runs off the bottom of the cell
-  const shadowTop = Math.min(footRow + 1, SD_SPRITE_CELL - 3);
+  const shadowTop = Math.min(SD_SPRITE_FOOT_Y + 1, SD_SPRITE_CELL - 3);
   px(ctx, at(cx - 13), at(shadowTop), at(26), at(3), 'rgba(9, 13, 22, 0.36)');
   px(ctx, at(cx - 9), at(shadowTop - 1), at(18), at(1), 'rgba(9, 13, 22, 0.2)');
   grid.flush(ctx);
@@ -542,7 +533,6 @@ export function buildCharacterSpriteSheet(
     ? (view: SdClubhouseView, f: number) =>
         bakeClubhousePlayerFrameGrid(clubhousePlayerBakeInput(app, appearance), view, f)
     : (view: SdClubhouseView, f: number) => bakeManagerFrameGrid(app, view, f);
-  const footRow = appearance ? SD_SPRITE_FOOT_Y : MANAGER_RIG_FOOT_Y;
   const baked: Record<ClubhouseDirection, (HTMLCanvasElement | null | undefined)[]> = {
     down: [],
     up: [],
@@ -555,8 +545,8 @@ export function buildCharacterSpriteSheet(
     if (hit !== undefined) return hit;
     const made =
       dir === 'left'
-        ? bakeHiResFrame(bakeGrid, dir, f, getFrame('right', f), footRow)
-        : bakeHiResFrame(bakeGrid, dir, f, null, footRow);
+        ? bakeHiResFrame(bakeGrid, dir, f, getFrame('right', f))
+        : bakeHiResFrame(bakeGrid, dir, f, null);
     baked[dir][f] = made;
     return made;
   };
@@ -566,7 +556,6 @@ export function buildCharacterSpriteSheet(
     hiRes: true,
     getFrame,
     frameCount: HI_RES_WALK_FRAMES,
-    soleEdgeRow: appearance ? PLAYER_HI_RES_SOLE_EDGE_ROW : HI_RES_SOLE_EDGE_ROW,
   };
 }
 
@@ -595,7 +584,7 @@ export function drawCharacterSpriteFrame(
   }
   if (!sprite) return;
   if (sheet.hiRes) {
-    const rect = resolveHiResCharacterDrawRect(footX, footY, presenceScale, sheet.soleEdgeRow);
+    const rect = resolveHiResCharacterDrawRect(footX, footY, presenceScale);
     ctx.drawImage(fitFrame(sprite, Math.round(rect.size * renderRes)), rect.x, rect.y, rect.size, rect.size);
     return;
   }

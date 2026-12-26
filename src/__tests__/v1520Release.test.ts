@@ -3,7 +3,7 @@ import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { bakeMatchSpriteGrid, MATCH_SPRITE_CELL } from '../engine/matchSpriteArt';
-import { getPhonePortraitArt, PHONE_PORTRAIT_PLAYER_CELL } from '../engine/phonePortraitPixels';
+import { getPhonePortraitArt, PHONE_PORTRAIT_CELL } from '../engine/phonePortraitPixels';
 import { HERO_CELL } from '../engine/pitchHeroSpriteRig';
 import { bakeClubhousePlayerFrameGrid } from '../engine/pitchPixelSprites';
 import { makePlayerAppearance } from '../types/appearance';
@@ -47,7 +47,7 @@ describe('v15.2.0 release', () => {
     expect(bakeClubhousePlayerFrameGrid({ appearance, ...kit, isGk: false, playerId: player.id }, 'front', 0).w).toBe(HERO_CELL);
     // the phone's bust is a cut of the same picture: 48 of its 96 columns
     const phone = getPhonePortraitArt({ channel: 'player', seed: 'one-art', accentColor: kit.kitPrimary, player: { ...player, kitSecondary: kit.kitSecondary } });
-    expect([phone.size, PHONE_PORTRAIT_PLAYER_CELL]).toEqual([HERO_CELL / 2, HERO_CELL / 2]);
+    expect([phone.size, PHONE_PORTRAIT_CELL]).toEqual([HERO_CELL / 2, HERO_CELL / 2]);
   });
 
   it('bright shirts keep a shade of their own colour', () => {

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { getManagerAvatarHiResRects, MANAGER_AVATAR_FOOT_Y, resolveManagerRigSourceFromAvatar } from '../components/common/PixelManagerAvatar';
+import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
+import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
+import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
+import { HI_RES_SOLE_EDGE_ROW } from '../engine/clubhouseCharacterSprites';
+import {
+  bakeManagerFrameGrid,
+  FEMALE_MANAGER_HAIRS,
+  FEMALE_MANAGER_OUTFITS,
+  MALE_MANAGER_HAIRS,
+  MALE_MANAGER_OUTFITS,
+  MANAGER_RIG_CELL,
+  MANAGER_RIG_DOT,
+  MANAGER_RIG_FOOT_Y,
+} from '../engine/clubhouseManagerRig';
+import { getPhonePortraitArt } from '../engine/phonePortraitPixels';
+import { HERO_CELL } from '../engine/pitchHeroSpriteRig';
+import type { PixelGrid } from '../engine/pixelGrid';
+import type { ManagerAvatarConfig } from '../types/game';
+import { CLICHE, wrongParticle } from './newsBankLint';
+import { isInReleaseWindow, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED } from './releaseWindow';
+
+const source = (gender: 'male' | 'female', hairStyle: ManagerAvatarConfig['hairStyle'], outfit: ManagerAvatarConfig['outfit']) =>
+  resolveManagerRigSourceFromAvatar({ gender, skinTone: 'peach', hairStyle, hairColor: 'brown', outfit }, '#c8102e', '#ffffff');
+
+/** how many columns the figure takes up in a row */
+function width(g: PixelGrid, y: number): number {
+  const xs = Array.from({ length: g.w }, (_, x) => x).filter((x) => g.get(x, y));
+  return xs.length === 0 ? 0 : xs[xs.length - 1] - xs[0] + 1;
+}
+
+describe('v15.3.0 release', () => {
+  const idx = PATCH_NOTES.findIndex((note) => note.version === 'v15.3.0');
+  const n = PATCH_NOTES[idx];
+
+  it("patch notes and the What's New window", () => {
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(n.tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v15.2.0');
+    expect(PATCH_NOTES.filter((x) => x.tag === 'LATEST')).toHaveLength(1);
+    expect([WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT]).toEqual([5, 5]);
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
+    const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
+    expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
+    expect(whatsNewSrc.includes('version="v15.3.0"')).toBe(isInReleaseWindow('v15.3.0'));
+    expect(whatsNewSrc).not.toContain('version="v14.2.0"'); // rolled off with v15.3.0
+    expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
+  });
+
+  it('the note is written for players, and counts what there is', () => {
+    const lines = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])];
+    expect(lines.join('\n')).not.toMatch(/\bAI\b|봇|컴퓨터|워커|스레드|프레임|\.tsx?\b|`|[—–]/);
+    for (const line of lines) {
+      expect(line).not.toMatch(CLICHE);
+      expect(wrongParticle(line), line).toBeFalsy();
+    }
+    expect(MALE_MANAGER_HAIRS.length + FEMALE_MANAGER_HAIRS.length).toBe(18);
+    expect(MALE_MANAGER_OUTFITS.length + FEMALE_MANAGER_OUTFITS.length).toBe(25);
+  });
+});
+
+describe('v15.3.0 the managers in the match art', () => {
+  it('the clubhouse, the avatar and the phone share the players’ cell, dot and foot line', () => {
+    expect(MANAGER_RIG_CELL).toBe(HERO_CELL);
+    expect((MANAGER_RIG_FOOT_Y + 2) * MANAGER_RIG_DOT).toBeCloseTo(HI_RES_SOLE_EDGE_ROW, 6);
+    const full = getManagerAvatarHiResRects({ avatar: { gender: 'female', skinTone: 'light', hairStyle: 'ponytail', hairColor: 'brown', outfit: 'female_blazer' } });
+    expect(Math.max(...full.rects.map((r) => r.y))).toBe(MANAGER_AVATAR_FOOT_Y - 1);
+    for (const channel of ['board', 'agent', 'staff', 'press'] as const) {
+      expect(getPhonePortraitArt({ channel, seed: 'one-art' }).size, channel).toBe(HERO_CELL / 2);
+    }
+  });
+
+  it('he is built like an athlete, she is slimmer with a drawn-in waist', () => {
+    const him = bakeManagerFrameGrid(source('male', 'buzz', 'classic_suit'), 'front', 0);
+    const her = bakeManagerFrameGrid(source('female', 'pixie', 'female_blazer'), 'front', 0);
+    expect(width(him, 50)).toBeGreaterThanOrEqual(width(her, 50) + 8);
+    // between the arms, the waist is narrower than the hips under it
+    const middle = (g: PixelGrid, y: number) => {
+      let [a, b] = [HERO_CELL / 2, HERO_CELL / 2];
+      while (g.get(a - 1, y)) a -= 1;
+      while (g.get(b + 1, y)) b += 1;
+      return b - a + 1;
+    };
+    expect(middle(her, 71)).toBeGreaterThanOrEqual(middle(her, 57) + 4);
+  });
+
+  it('a long coat and a skirt swing out with the step and hide the legs above the hem', () => {
+    for (const [gender, hair, outfit, hem] of [
+      ['male', 'buzz', 'champ_trench', 74],
+      ['female', 'pixie', 'female_trench', 74],
+      ['female', 'pixie', 'female_blazer', 72],
+    ] as const) {
+      const stands = bakeManagerFrameGrid(source(gender, hair, outfit), 'side', 0);
+      const walks = bakeManagerFrameGrid(source(gender, hair, outfit), 'side', 1);
+      expect(width(walks, hem), outfit).toBeGreaterThanOrEqual(width(stands, hem) + 2);
+    }
+  });
+
+  it('nobody carries a dot of another picture: the same coach is baked the same twice', () => {
+    for (const outfit of ['navy_coat', 'puffer_jacket', 'heritage_scarf_coat'] as const) {
+      const a = bakeManagerFrameGrid(source('male', 'fluffy', outfit), 'back', 2);
+      bakeManagerFrameGrid(source('female', 'braid', 'female_knit_skirt'), 'front', 3);
+      const b = bakeManagerFrameGrid(source('male', 'fluffy', outfit), 'back', 2);
+      for (let y = 0; y < a.h; y += 1) for (let x = 0; x < a.w; x += 1) if (a.get(x, y) !== b.get(x, y)) throw new Error(`${outfit} ${x},${y}`);
+    }
+  });
+});

@@ -4,6 +4,8 @@ import { bakeClubhousePlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS, poseForFrameVi
 import { renderSdCharacterFrame } from '../../engine/pitchSdSpriteRig';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
+import type { ManagerAvatarConfig } from '../../types/game';
+import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelSenderPortrait } from './PixelSenderPortrait';
 
 /** One path per colour of a `size` x `size` picture. */
@@ -90,6 +92,18 @@ const PHONE_FACES = [
   { label: '주장', channel: 'captain', mood: 'stern', look: LOOKS.tidy },
 ] as const;
 
+/** v15.3 four outfits each: a suit, a coat, one for the training ground and one opened by a mastery */
+const COACHES: readonly { readonly label: string; readonly avatar: ManagerAvatarConfig }[] = [
+  { label: '클래식 수트', avatar: { gender: 'male', skinTone: 'light', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
+  { label: '네이비 코트', avatar: { gender: 'male', skinTone: 'peach', hairStyle: 'slick', hairColor: 'brown', outfit: 'navy_coat' } },
+  { label: '트레이닝복', avatar: { gender: 'male', skinTone: 'warm', hairStyle: 'fluffy', hairColor: 'blonde', outfit: 'team_tracksuit' } },
+  { label: '골드 라펠', avatar: { gender: 'male', skinTone: 'tan', hairStyle: 'buzz', hairColor: 'black', outfit: 'gold_lapel_suit' } },
+  { label: '블레이저', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'long_wave', hairColor: 'black', outfit: 'female_blazer' } },
+  { label: '트렌치', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'ponytail', hairColor: 'brown', outfit: 'female_trench' } },
+  { label: '니트 스커트', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'updo_bun', hairColor: 'auburn', outfit: 'female_knit_skirt' } },
+  { label: '머플러 코트', avatar: { gender: 'female', skinTone: 'warm', hairStyle: 'bob', hairColor: 'black', outfit: 'female_heritage_scarf_coat' } },
+];
+
 function ShotCard({ shot }: { shot: Shot }) {
   return (
     <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
@@ -127,7 +141,19 @@ const PHOTO: Shot = { label: '뉴스', action: 'celebrate_fist_pump', frame: 1, 
 const BEFORE: Shot = { label: '예전', action: 'idle', frame: 0, look: LOOKS.long };
 
 /** v15.0 the same man in the old picture and the new one, and six of the actions. Loaded with the popup only. */
-export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' | 'places' }) {
+export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' | 'places' | 'managers' }) {
+  if (set === 'managers') {
+    return (
+      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
+        {COACHES.map(({ label, avatar }) => (
+          <figure key={label} className="overflow-hidden rounded-md border border-line bg-[#24512f]">
+            <PixelManagerAvatar avatar={avatar} clubPrimaryColor={KIT} clubSecondaryColor={KIT_TRIM} size={96} className="mx-auto block h-auto w-full max-w-32 px-1 pt-1.5" />
+            <figcaption className="truncate bg-raised py-1">{label}</figcaption>
+          </figure>
+        ))}
+      </div>
+    );
+  }
   if (set === 'places') {
     return (
       <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">

@@ -139,11 +139,16 @@ const HEADS: Readonly<Record<PlayerHairStyleId, Readonly<Record<HeroHeadView, st
   },
 };
 
-/** A head as one letter per art pixel (row by row, `HERO_HEAD_W` wide). */
-export function readHeroHead(style: PlayerHairStyleId, view: HeroHeadView): string {
+/** Unpacks a run-length coded head: one letter per art pixel, row by row. */
+export function decodeHeroHead(code: string): string {
   let out = '';
-  for (const [, letter, more] of HEADS[style][view].matchAll(/([a-z0-9.])([A-Z]?)/g)) {
+  for (const [, letter, more] of code.matchAll(/([a-z0-9.])([A-Z]?)/g)) {
     out += more ? letter.repeat(more.charCodeAt(0) - 63) : letter;
   }
   return out;
+}
+
+/** A head as one letter per art pixel (row by row, `HERO_HEAD_W` wide). */
+export function readHeroHead(style: PlayerHairStyleId, view: HeroHeadView): string {
+  return decodeHeroHead(HEADS[style][view]);
 }

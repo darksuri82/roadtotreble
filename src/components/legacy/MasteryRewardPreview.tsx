@@ -1,5 +1,4 @@
 import { resolveStadiumMowTone, type StadiumMowPattern } from '../../engine/pitchStadiumRenderer';
-import { MANAGER_RIG_OUTLINE } from '../../engine/clubhouseManagerRig';
 import { PITCH_WORLD_TURF_H, PITCH_WORLD_TURF_W } from '../../engine/pitchCameraEngine';
 import type { ManagerAvatarConfig } from '../../types/game';
 import type { CabinetThemeId, MasteryMowId, MasteryReward } from '../../types/mastery';
@@ -153,12 +152,15 @@ export function CabinetSwatch({ id, size = TILE * 2, locked = false }: { id: Cab
 
 // ── Any reward ──────────────────────────────────────────────────────────────
 
-/** one css pixel a dot, head to toe */
+/** head to toe */
 const OUTFIT_WIDTH = 48;
+
+/** darker than this is the line round the figure: it is left to the dark box, so arms and legs stay apart */
+const LINE_LIGHT = 26;
 
 /** a locked outfit in three tones by the lightness (0 to 255) of the real ink; gold lapels stay below a white shirt */
 const LOCKED_TONES = [
-  ['#1f293b', 0, 64],
+  ['#1f293b', LINE_LIGHT, 64],
   ['#2f3d57', 64, 180],
   [LOCKED_MARK, 180, 256],
 ] as const;
@@ -216,8 +218,7 @@ export function MasteryRewardPreview({
           d={art.paths
             .filter(({ fill }) => {
               const light = getHexColorLuminance(fill);
-              // the outline is left to the dark box, so arms and legs stay apart
-              return fill !== MANAGER_RIG_OUTLINE && light >= from && light < to;
+              return light >= from && light < to;
             })
             .map((p) => p.d)
             .join('')}

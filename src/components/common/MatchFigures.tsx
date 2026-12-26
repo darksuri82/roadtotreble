@@ -1,3 +1,4 @@
+import { MANAGER_RIG_DOT } from '../../engine/clubhouseManagerRig';
 import {
   getMatchSpriteArt,
   MATCH_SPRITE_CENTER_X,
@@ -6,7 +7,7 @@ import {
   type MatchSpriteArtInput,
 } from '../../engine/matchSpriteArt';
 import type { ManagerAvatarConfig } from '../../types/game';
-import { getManagerAvatarArt, type ManagerExpressionId, type ManagerPoseId } from './PixelManagerAvatar';
+import { getManagerAvatarArt, MANAGER_AVATAR_CENTER_X, MANAGER_AVATAR_FOOT_Y, type ManagerExpressionId, type ManagerPoseId } from './PixelManagerAvatar';
 
 const SHADOW = '#04070d';
 
@@ -59,10 +60,6 @@ export function MatchPlayerFigure({
   );
 }
 
-/** The soles sit on this row of the 48x58 head-to-toe crop. */
-const MANAGER_CENTER_X = 24;
-const MANAGER_FOOT_Y = 58;
-
 export interface ManagerFigureProps {
   x: number;
   footY: number;
@@ -101,12 +98,13 @@ export function ManagerFigure({
     facing,
     crop: 'full',
   });
+  const dot = scale * MANAGER_RIG_DOT;
   return (
     <g data-manager-figure={facing}>
       {shadow && (
         <rect x={x - 11 * scale} y={footY - scale} width={22 * scale} height={2 * scale} fill={SHADOW} opacity={0.55} />
       )}
-      <g transform={`translate(${x - MANAGER_CENTER_X * scale} ${footY - MANAGER_FOOT_Y * scale}) scale(${scale})`}>
+      <g transform={`translate(${x - MANAGER_AVATAR_CENTER_X * dot} ${footY - MANAGER_AVATAR_FOOT_Y * dot}) scale(${dot})`}>
         {paths.map((p) => (
           <path key={p.fill} d={p.d} fill={tint ? tint(p.fill) : p.fill} />
         ))}

@@ -4,6 +4,8 @@ import type { ManagerAvatarConfig } from '../../types/game';
 import {
   getHexColorLuminance,
   getManagerAvatarHiResRects,
+  MANAGER_AVATAR_CENTER_X,
+  MANAGER_AVATAR_FOOT_Y,
   type PixelManagerAvatarRects,
 } from '../common/PixelManagerAvatar';
 import {
@@ -81,14 +83,11 @@ const STARS: ReadonlyArray<readonly [number, number, string, number]> = [
 ];
 
 /**
- * Backing pixels per pitch pixel: the managers are the 48x58 head coach of every other screen, drawn at
- * half a pitch pixel per dot, so each of their dots still fills one whole canvas pixel.
+ * Backing pixels per pitch pixel: the managers are the head coach of every other screen, drawn at a third
+ * of a pitch pixel per dot, so each of their dots still fills one whole canvas pixel.
  */
-const CANVAS_SCALE = 2;
+const CANVAS_SCALE = 3;
 const MANAGER_DOT = 1 / CANVAS_SCALE;
-/** the sprite's middle column and the row under its soles */
-const MANAGER_ANCHOR_X = 24;
-const MANAGER_ANCHOR_Y = 57;
 
 function rasterizeAvatarRects(
   data: PixelManagerAvatarRects,
@@ -721,7 +720,7 @@ function drawCharacter(
     ctx.rotate(totalTilt);
   }
   ctx.scale(flipX * MANAGER_DOT, MANAGER_DOT);
-  ctx.drawImage(sprite, -MANAGER_ANCHOR_X, -MANAGER_ANCHOR_Y);
+  ctx.drawImage(sprite, -MANAGER_AVATAR_CENTER_X, 2 - MANAGER_AVATAR_FOOT_Y);
   ctx.restore();
 }
 

@@ -14,8 +14,6 @@ import {
 import {
   bakeManagerFrameGrid,
   MANAGER_RIG_EXPRESSIONS,
-  mixManagerHex,
-  type ManagerRigSource,
 } from '../engine/clubhouseManagerRig';
 import { hashPixelGrid } from '../engine/pitchPixelSprites';
 import type { PixelGrid } from '../engine/pixelGrid';
@@ -25,20 +23,28 @@ import type { JerseyPattern } from '../types/league';
 const MALE: ManagerAvatarConfig = { gender: 'male', skinTone: 'peach', hairStyle: 'slick', hairColor: 'brown', outfit: 'navy_coat' };
 const FEMALE: ManagerAvatarConfig = { gender: 'female', skinTone: 'light', hairStyle: 'long_wave', hairColor: 'silver', outfit: 'female_blazer' };
 
-function lipColor(src: ManagerRigSource): string {
-  return src.avatarConfig.gender === 'female'
-    ? mixManagerHex('#c8485f', src.skinShadow, 0.22)
-    : mixManagerHex(src.skinShadow, '#7a3a38', 0.45);
-}
+const rgb = (c: string | null): readonly [number, number, number] => {
+  const v = Number.parseInt((c ?? '#000000').slice(1), 16);
+  return [v >> 16, (v >> 8) & 255, v & 255];
+};
+/** redder than any shade of skin: the lips and the line between them */
+const isLip = (c: string | null): boolean => {
+  const [r, g, b] = rgb(c);
+  return r > 90 && r - g >= 50 && g - b <= 8;
+};
+const isBlush = (c: string | null): boolean => {
+  const [r, g, b] = rgb(c);
+  return r > 240 && g < 220 && b >= g - 14 && r - g > 30;
+};
 
-/** Lip pixels on the head rows, grouped by row: [row, minX, maxX][]. */
-function mouthRows(g: PixelGrid, lip: string): [number, number, number][] {
+/** The mouth, row by row from the top: [row, minX, maxX][]. */
+function mouthRows(g: PixelGrid): [number, number, number][] {
   const rows: [number, number, number][] = [];
-  for (let y = 4; y < 30; y += 1) {
+  for (let y = 30; y < 42; y += 1) {
     let min = 99;
     let max = -1;
     for (let x = 0; x < g.w; x += 1) {
-      if (g.get(x, y) !== lip) continue;
+      if (!isLip(g.get(x, y))) continue;
       min = Math.min(min, x);
       max = Math.max(max, x);
     }
@@ -47,25 +53,24 @@ function mouthRows(g: PixelGrid, lip: string): [number, number, number][] {
   return rows;
 }
 
-function countColor(g: PixelGrid, c: string, y1 = 30): number {
+function countColor(g: PixelGrid, test: (c: string | null) => boolean, y1 = 42): number {
   let n = 0;
-  for (let y = 0; y < y1; y += 1) for (let x = 0; x < g.w; x += 1) if (g.get(x, y) === c) n += 1;
+  for (let y = 0; y < y1; y += 1) for (let x = 0; x < g.w; x += 1) if (test(g.get(x, y))) n += 1;
   return n;
 }
 
 describe('v12.40 warm default smiles (male / female head coaches)', () => {
-  it('1. the default mouth lifts both corners: an upper row wider than the lower lip row', () => {
+  it('1. the default mouth lifts at the corners: its top row reaches past the lip under it', () => {
     for (const av of [MALE, FEMALE]) {
       const src = resolveManagerRigSourceFromAvatar(av, '#c8102e', '#ffffff');
-      const lip = lipColor(src);
       for (const view of ['front', 'side'] as const) {
-        const rows = mouthRows(bakeManagerFrameGrid(src, view, 0, 'default'), lip);
+        const rows = mouthRows(bakeManagerFrameGrid(src, view, 0, 'default'));
         expect(rows.length, `${av.gender} ${view}`).toBeGreaterThanOrEqual(2);
-        const [upper, lower] = [rows[rows.length - 2], rows[rows.length - 1]];
+        const [upper, lower] = rows;
         expect(lower[0] - upper[0], `${av.gender} ${view}`).toBe(1);
-        // corners sit outside the centre of the lip
-        expect(upper[1], `${av.gender} ${view}`).toBeLessThan(lower[1]);
-        if (view === 'front') expect(upper[2]).toBeGreaterThan(lower[2]);
+        // she smiles with both corners, he with one
+        expect(upper[1] < lower[1] || upper[2] > lower[2], `${av.gender} ${view}`).toBe(true);
+        if (view === 'front' && av.gender === 'female') expect([upper[1] < lower[1], upper[2] > lower[2]]).toEqual([true, true]);
       }
     }
   });
@@ -82,25 +87,27 @@ describe('v12.40 warm default smiles (male / female head coaches)', () => {
     }
   });
 
-  it('3. female default keeps catchlights + peach blush; male default has a warm glint but no blush or white catchlight', () => {
+  it('3. she has a blush and he has none; both have clear eyes, and teeth only in the grin', () => {
     const female = resolveManagerRigSourceFromAvatar(FEMALE);
     const male = resolveManagerRigSourceFromAvatar(MALE);
     const fg = bakeManagerFrameGrid(female, 'front', 0, 'default');
     const mg = bakeManagerFrameGrid(male, 'front', 0, 'default');
-    expect(countColor(fg, '#ffffff')).toBeGreaterThanOrEqual(2);
-    expect(countColor(fg, mixManagerHex(female.skinBlush, female.skinBase, 0.3))).toBeGreaterThanOrEqual(4);
-    expect(countColor(mg, '#ffffff')).toBe(0);
-    expect(countColor(mg, mixManagerHex(male.skinBlush, male.skinBase, 0.3))).toBe(0);
+    const isWhite = (c: string | null) => Math.min(...rgb(c)) > 248;
+    for (const g of [fg, mg]) expect(countColor(g, isWhite)).toBeGreaterThanOrEqual(2);
+    expect(countColor(fg, isBlush)).toBeGreaterThanOrEqual(4);
+    expect(countColor(mg, isBlush)).toBe(0);
     // the celebrate grin (teeth) is never part of the calm default smile
-    for (const g of [fg, mg]) expect(countColor(g, '#fbf6f0')).toBe(0);
-    expect(countColor(bakeManagerFrameGrid(male, 'front', 0, 'celebrate'), '#fbf6f0')).toBeGreaterThan(0);
+    const isTooth = (c: string | null) => c === '#faf4ec';
+    for (const g of [fg, mg]) expect(countColor(g, isTooth)).toBe(0);
+    for (const s of [female, male]) expect(countColor(bakeManagerFrameGrid(s, 'front', 0, 'celebrate'), isTooth)).toBeGreaterThan(0);
   });
 
-  it('4. the fierce-glare accent keeps a level mouth (one lip row)', () => {
+  it('4. the fierce-glare accent never smiles: the mouth is level and its corners point down', () => {
     for (const av of [MALE, FEMALE]) {
       const src = resolveManagerRigSourceFromAvatar(av);
-      const rows = mouthRows(bakeManagerFrameGrid(src, 'front', 0, 'default', { accent: 'glare' }), lipColor(src));
-      expect(rows.length, av.gender).toBe(1);
+      const [upper, lower] = mouthRows(bakeManagerFrameGrid(src, 'front', 0, 'default', { accent: 'glare' }));
+      expect(lower[1], av.gender).toBeLessThan(upper[1]);
+      expect(lower[2], av.gender).toBeGreaterThan(upper[2]);
     }
   });
 });
@@ -134,7 +141,7 @@ describe('v12.40 title hero: 2x high-density diorama', () => {
     expect(encodeHeroArtPaths).toBeTypeOf('function');
   });
 
-  it('7. renders the user flag pattern and 64x64 coach on the 2x grid; every jersey pattern differs', () => {
+  it('7. renders the user flag pattern and the coach on the 2x grid; every jersey pattern differs', () => {
     const patterns: JerseyPattern[] = ['solid', 'stripes', 'hoops', 'sash', 'half', 'pinstripes', 'chevron', 'quarters', 'center_band', 'chest_band', 'checkered', 'gradient'];
     const flags = new Set<string>();
     for (const p of patterns) {

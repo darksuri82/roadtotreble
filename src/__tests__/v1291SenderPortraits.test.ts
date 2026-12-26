@@ -10,8 +10,6 @@ import {
   PHONE_PORTRAIT_CHANNELS,
   PHONE_PORTRAIT_COLOR_LIMIT,
   PHONE_PORTRAIT_MOODS,
-  PHONE_PORTRAIT_PLAYER_CELL,
-  PHONE_PORTRAIT_PLAYER_COLOR_LIMIT,
   getPhonePortraitArt,
   phonePortraitCacheSize,
   resolvePhonePortraitChannel,
@@ -119,7 +117,7 @@ describe('v12.91 sender portraits on the phone', () => {
       }).length;
     expect(gold(captain)).toBeGreaterThanOrEqual(gold(player) + 8);
     // head and collar are untouched: only the backdrop and the sleeve differ
-    const head = (art: PhonePortraitArt) => art.cells.slice(0, 36 * PHONE_PORTRAIT_PLAYER_CELL);
+    const head = (art: PhonePortraitArt) => art.cells.slice(0, 36 * PHONE_PORTRAIT_CELL);
     const backdrop = new Set([...captain.cells].filter((c) => !player.cells.includes(c)));
     head(captain).forEach((c, i) => {
       if (!backdrop.has(c)) expect(c).toBe(head(player)[i]);
@@ -161,18 +159,17 @@ describe('v12.91 sender portraits on the phone', () => {
     );
   });
 
-  it('keeps the colour budget and draws one path per colour, 32x32 for the staff and 48x48 for a player', () => {
-    expect(PHONE_PORTRAIT_COLOR_LIMIT).toBeLessThanOrEqual(36);
-    expect(PHONE_PORTRAIT_PLAYER_COLOR_LIMIT).toBeLessThanOrEqual(72);
+  it('keeps the colour budget and draws one path per colour, 48x48 for everybody', () => {
+    expect(PHONE_PORTRAIT_CELL).toBe(HERO_CELL / 2);
+    expect(PHONE_PORTRAIT_COLOR_LIMIT).toBeLessThanOrEqual(72);
     for (const channel of PHONE_PORTRAIT_CHANNELS) {
       for (const accentColor of [undefined, '#ffffff', '#050507', '#f7d117', '#c8102e']) {
         for (const mood of PHONE_PORTRAIT_MOODS) {
           const art = getPhonePortraitArt({ channel, seed: '색', mood, accentColor });
           const used = new Set(art.cells.filter((c) => c !== null));
-          const isPlayer = channel === 'player' || channel === 'captain';
-          expect(art.size).toBe(isPlayer ? PHONE_PORTRAIT_PLAYER_CELL : PHONE_PORTRAIT_CELL);
+          expect(art.size).toBe(PHONE_PORTRAIT_CELL);
           expect(art.cells).toHaveLength(art.size * art.size);
-          expect(used.size).toBeLessThanOrEqual(isPlayer ? PHONE_PORTRAIT_PLAYER_COLOR_LIMIT : PHONE_PORTRAIT_COLOR_LIMIT);
+          expect(used.size).toBeLessThanOrEqual(PHONE_PORTRAIT_COLOR_LIMIT);
           expect(art.paths.map((p) => p.fill).sort()).toEqual([...used].sort());
           expect([...used].every((c) => /^#[0-9a-f]{6}$/.test(c as string))).toBe(true);
         }
@@ -193,7 +190,7 @@ describe('v12.91 sender portraits on the phone', () => {
     const html = renderToStaticMarkup(
       createElement(PixelSenderPortrait, { channel: 'agent', seed: '에이전트', mood: 'hopeful', size: 64 }),
     );
-    expect(html).toContain('width="64" height="64" viewBox="0 0 32 32"');
+    expect(html).toContain('width="64" height="64" viewBox="0 0 48 48"');
     expect(html).toContain('shape-rendering="crispEdges"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).not.toMatch(/<(text|image|defs)/);

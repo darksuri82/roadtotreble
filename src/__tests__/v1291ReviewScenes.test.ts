@@ -475,13 +475,13 @@ describe('v12.91 review: academy banner', () => {
     const board = /transform="translate\(([\d.]+) ([\d.]+)\)" data-clipboard/.exec(html) ?? /data-clipboard="true" transform="translate\(([\d.]+) ([\d.]+)\)"/.exec(html);
     const [mx, my] = [Number(man?.[1]), Number(man?.[2])];
     const [bx, by] = [Number(board?.[1]), Number(board?.[2])];
-    // cropped to x 34..326 on a phone and y 23..109 on a PC; the sprite is 48x58 with 4 empty columns a side
-    expect(mx + 4).toBeGreaterThanOrEqual(34);
+    // cropped to x 34..326 on a phone and y 23..109 on a PC; the sprite is 51x62 with 12 empty columns a side
+    expect(mx + 12).toBeGreaterThanOrEqual(34);
     expect(my).toBeGreaterThanOrEqual(23);
-    expect(my + 58).toBeLessThanOrEqual(109);
-    // his left hand hangs at columns 33..37, rows 36..41 of the sprite: the board starts under it
-    expect(bx).toBeLessThanOrEqual(mx + 36);
-    expect(by).toBeLessThanOrEqual(my + 41);
+    expect(my + 62).toBeLessThanOrEqual(109);
+    // his left hand hangs at columns 36..39, rows 41..45 of the sprite: the board starts under it
+    expect(bx).toBeLessThanOrEqual(mx + 38);
+    expect(by).toBeLessThanOrEqual(my + 44);
     expect(html.indexOf('data-clipboard')).toBeLessThan(html.indexOf('data-manager-figure'));
   });
 });

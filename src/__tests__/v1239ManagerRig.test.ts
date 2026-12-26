@@ -1,5 +1,4 @@
 import clubhouseSpritesSrc from '../engine/clubhouseCharacterSprites.ts?raw';
-import managerRigSrc from '../engine/clubhouseManagerRig.ts?raw';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,14 +21,14 @@ import {
   FEMALE_MANAGER_OUTFITS,
   MALE_MANAGER_HAIRS,
   MALE_MANAGER_OUTFITS,
-  MANAGER_BODY_METRICS,
   MANAGER_RIG_CELL,
   MANAGER_RIG_EXPRESSIONS,
   MANAGER_RIG_FOOT_Y,
-  MANAGER_RIG_OUTLINE,
+  managerHeadJoint,
   type ManagerRigSource,
   type ManagerRigView,
 } from '../engine/clubhouseManagerRig';
+import { HERO_ART_SCALE, HERO_CELL } from '../engine/pitchHeroSpriteRig';
 import { hashPixelGrid } from '../engine/pitchPixelSprites';
 import type { PixelGrid } from '../engine/pixelGrid';
 import type { ManagerGenderId, ManagerHairStyleId, ManagerOutfitId } from '../types/game';
@@ -75,14 +74,9 @@ function componentCount(g: PixelGrid): number {
   return count;
 }
 
-/** Lowest row holding a painted (non-outline) pixel: the soles. */
-function soleRow(g: PixelGrid): number {
-  for (let y = g.h - 1; y >= 0; y -= 1) {
-    for (let x = 0; x < g.w; x += 1) {
-      const c = g.get(x, y);
-      if (c && c !== MANAGER_RIG_OUTLINE) return y;
-    }
-  }
+/** Lowest painted row: the outline under the soles. */
+function lowestRow(g: PixelGrid): number {
+  for (let y = g.h - 1; y >= 0; y -= 1) for (let x = 0; x < g.w; x += 1) if (g.get(x, y)) return y;
   return -1;
 }
 
@@ -90,31 +84,25 @@ function rowWidth(g: PixelGrid, y: number): number {
   let min = g.w;
   let max = -1;
   for (let x = 0; x < g.w; x += 1) {
-    const c = g.get(x, y);
-    if (!c || c === MANAGER_RIG_OUTLINE) continue;
+    if (!g.get(x, y)) continue;
     min = Math.min(min, x);
     max = Math.max(max, x);
   }
   return max < 0 ? 0 : max - min + 1;
 }
 
-describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
+describe('v12.39 manager rig, v15.3 in the match art (male vs female head coaches)', () => {
   afterEach(() => {
     delete (globalThis as { document?: unknown }).document;
   });
 
   it('1. shares the pitch-rig cell and splits male / female body metrics', () => {
-    expect(MANAGER_RIG_CELL).toBe(64);
-    expect(MANAGER_RIG_FOOT_Y).toBe(58);
-    const m = MANAGER_BODY_METRICS.male;
-    const f = MANAGER_BODY_METRICS.female;
-    expect(m.shoulderW).toBeGreaterThanOrEqual(15);
-    expect(m.shoulderW).toBeGreaterThan(f.shoulderW);
-    expect(f.shoulderW).toBeGreaterThanOrEqual(12);
-    expect(f.shoulderW).toBeLessThanOrEqual(13);
-    expect(f.waistW).toBeGreaterThanOrEqual(9);
-    expect(f.waistW).toBeLessThanOrEqual(10);
-    expect(m.waistW).toBeGreaterThan(f.waistW);
+    // v15.3 the coaches stand in the players' 96x96 cell, on the players' foot line (62 of 64 rig rows)
+    expect(MANAGER_RIG_CELL).toBe(HERO_CELL);
+    expect(MANAGER_RIG_FOOT_Y).toBe(62 * HERO_ART_SCALE);
+    expect(managerHeadJoint('male').x).toBe(HERO_CELL / 2);
+    // she is a little shorter: her head joint lies lower
+    expect(managerHeadJoint('female').y).toBeGreaterThan(managerHeadJoint('male').y);
 
     // the catalogs match the customizer options one to one
     expect(new Set(MALE_MANAGER_HAIRS)).toEqual(new Set(getHairStyleOptionsForGender('male').map((o) => o.id)));
@@ -130,9 +118,11 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
   it('2. the painted male figure is broader across the shoulders than the female one', () => {
     const male = bakeManagerFrameGrid(source('male', 'parted', 'classic_suit'), 'front', 0);
     const female = bakeManagerFrameGrid(source('female', 'pixie', 'female_blazer'), 'front', 0);
-    // shoulder line + upper arms
-    expect(rowWidth(male, 31)).toBeGreaterThanOrEqual(rowWidth(female, 31) + 4);
-    expect(rowWidth(male, 28)).toBeGreaterThan(rowWidth(female, 29));
+    const widest = (g: PixelGrid, y0: number, y1: number) => Math.max(...Array.from({ length: y1 - y0 }, (_, i) => rowWidth(g, y0 + i)));
+    // the shoulder line and the upper arms
+    expect(widest(male, 42, 56)).toBeGreaterThanOrEqual(widest(female, 42, 56) + 6);
+    // an athlete's back: his shoulders are far wider than his hips
+    expect(rowWidth(male, 48)).toBeGreaterThanOrEqual(rowWidth(male, 74) * 1.6);
   });
 
   it('3. every hairstyle and outfit has its own front art', () => {
@@ -147,7 +137,7 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     }
   });
 
-  it('4. every hair x outfit x view x frame is one outlined figure standing on row 58', () => {
+  it('4. every hair x outfit x view x frame is one outlined figure standing on the foot line', () => {
     for (const [gender, hairs, outfits] of [
       ['male', MALE_MANAGER_HAIRS, MALE_MANAGER_OUTFITS],
       ['female', FEMALE_MANAGER_HAIRS, FEMALE_MANAGER_OUTFITS],
@@ -158,9 +148,9 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
           for (const view of VIEWS) {
             for (let f = 0; f < 4; f += 1) {
               const g = bakeManagerFrameGrid(src, view, f);
-              expect(g.w).toBe(64);
+              expect(g.w).toBe(MANAGER_RIG_CELL);
               expect(componentCount(g), `${gender} ${h} ${o} ${view} ${f}`).toBe(1);
-              expect(Math.abs(soleRow(g) - MANAGER_RIG_FOOT_Y), `${gender} ${h} ${o} ${view} ${f}`).toBeLessThanOrEqual(1);
+              expect(lowestRow(g), `${gender} ${h} ${o} ${view} ${f}`).toBe(MANAGER_RIG_FOOT_Y + 1);
             }
           }
         }
@@ -181,10 +171,10 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
       const side = bakeManagerFrameGrid(src, 'side', 0);
       let left = 0;
       let right = 0;
-      for (let y = 10; y < 27; y += 1) {
-        for (let x = 0; x < 64; x += 1) {
+      for (let y = 10; y < managerHeadJoint(src.avatarConfig.gender ?? 'male').y + 10; y += 1) {
+        for (let x = 0; x < MANAGER_RIG_CELL; x += 1) {
           if (side.get(x, y) !== src.skinBase) continue;
-          if (x >= 32) right += 1;
+          if (x >= MANAGER_RIG_CELL / 2) right += 1;
           else left += 1;
         }
       }
@@ -208,19 +198,29 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     }
   });
 
-  it('7. male faces keep straight brows without blush; female faces carry blush and catchlights', () => {
+  it('7. she has painted lips and a blush, he has neither; both have white in their eyes', () => {
     const male = resolveManagerRigSourceFromAvatar({ gender: 'male', skinTone: 'light', hairStyle: 'buzz', hairColor: 'black', outfit: 'classic_suit' });
     const female = resolveManagerRigSourceFromAvatar({ gender: 'female', skinTone: 'light', hairStyle: 'pixie', hairColor: 'black', outfit: 'female_blazer' });
-    const count = (g: PixelGrid, c: string) => {
+    const count = (g: PixelGrid, test: (r: number, gr: number, b: number) => boolean) => {
       let n = 0;
-      for (let y = 0; y < 30; y += 1) for (let x = 0; x < 64; x += 1) if (g.get(x, y) === c) n += 1;
+      for (let y = 0; y < 42; y += 1) {
+        for (let x = 0; x < g.w; x += 1) {
+          const v = Number.parseInt((g.get(x, y) ?? '#000000').slice(1), 16);
+          if (test(v >> 16, (v >> 8) & 255, v & 255)) n += 1;
+        }
+      }
       return n;
     };
+    const lips = (r: number, gr: number, b: number) => r > 140 && r - gr > 90 && b > gr;
+    const blush = (r: number, gr: number, b: number) => r > 240 && gr < 220 && b >= gr - 14 && r - gr > 30;
+    const white = (r: number, gr: number, b: number) => Math.min(r, gr, b) > 248;
     const mg = bakeManagerFrameGrid(male, 'front', 0);
     const fg = bakeManagerFrameGrid(female, 'front', 0);
-    expect(count(fg, '#ffffff')).toBeGreaterThanOrEqual(2);
-    expect(count(mg, '#ffffff')).toBe(0);
-    expect(managerRigSrc).toContain("'....BBBB....BBBB....'");
+    expect(count(fg, lips)).toBeGreaterThanOrEqual(3);
+    expect(count(mg, lips)).toBe(0);
+    expect(count(fg, blush)).toBeGreaterThanOrEqual(4);
+    expect(count(mg, blush)).toBe(0);
+    for (const g of [fg, mg]) expect(count(g, white)).toBeGreaterThanOrEqual(2);
   });
 
   it('8. clubhouse sheets: the user manager and tunnel coaches are lazy hi-res rig cells', () => {
@@ -274,8 +274,8 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     const full = getManagerAvatarHiResRects({ avatar, crop: 'full' });
     const bust = getManagerAvatarHiResRects({ avatar, crop: 'bust' });
     expect(full.width / full.height).toBeCloseTo(28 / 34, 1);
-    expect(bust.width).toBe(28);
-    expect(bust.height).toBe(34);
+    expect(bust.width / bust.height).toBeCloseTo(28 / 34, 2);
+    expect(bust.width).toBeLessThan(full.width);
     expect(full.rects.length).toBeGreaterThan(200);
     const cheer = getManagerAvatarHiResRects({ avatar, expression: 'cheer_grin', pose: 'arms_up_cheer' });
     expect(JSON.stringify(cheer.rects)).not.toBe(JSON.stringify(full.rects));
@@ -289,9 +289,9 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     const nodes = html.split('<path').length - 1;
     expect(nodes).toBeGreaterThan(10);
     expect(nodes).toBeLessThan(120);
-    expect(html).toContain('height="102"');
+    expect(html).toContain('height="101"');
     const chip = renderToStaticMarkup(createElement(PixelManagerAvatar, { avatar, size: 28 }));
-    expect(chip).toContain('viewBox="0 0 28 34"');
+    expect(chip).toContain(`viewBox="0 0 ${bust.width} ${bust.height}"`);
 
     // the full-scene SVG banners keep the legacy 28x34 chibi contract
     const legacy = getManagerAvatarRects({ avatar });

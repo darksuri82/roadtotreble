@@ -8,7 +8,7 @@ export interface PixelSenderPortraitProps {
   /** sender name or id: the same seed keeps the same face */
   seed: string;
   mood?: PhoneMood;
-  /** whole multiples of the 32px art only: list, thread, header */
+  /** list, thread, header */
   size: 32 | 64 | 96;
   /** #rrggbb. Tie, scarf, lanyard or kit colour, by channel */
   accentColor?: string;
