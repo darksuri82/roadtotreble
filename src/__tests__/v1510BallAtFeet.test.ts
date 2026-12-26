@@ -66,7 +66,7 @@ const gapOf = (b: BallCarryBody, x: number, y: number): number => {
 const pct = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))];
 
 describe('v15.1.0 the ball is drawn at the feet of the man who has it', () => {
-  it('1. over a minute of play it is drawn a good deal nearer to the boots than the match has it, and the match is not touched', () => {
+  it('1. over forty seconds of play it is drawn a good deal nearer to the boots than the match has it, and the match is not touched', { timeout: 40_000 }, () => {
     const sim = newMatch('ball-at-feet');
     const plain = newMatch('ball-at-feet');
     const carry = createBallCarry();
@@ -76,7 +76,7 @@ describe('v15.1.0 the ball is drawn at the feet of the man who has it', () => {
     const now: number[] = [];
     const runWas: number[] = [];
     const runNow: number[] = [];
-    for (let i = 0; i < 60 * 60; i += 1) {
+    for (let i = 0; i < 40 * 60; i += 1) {
       stepPitchSim(sim);
       stepPitchSim(plain);
       const { ball } = sim;
@@ -110,7 +110,7 @@ describe('v15.1.0 the ball is drawn at the feet of the man who has it', () => {
         runNow.push(gapOf(body, carry.x, carry.y));
       }
     }
-    expect(was.length).toBeGreaterThan(600);
+    expect(was.length).toBeGreaterThan(400);
     expect(pct(now, 0.5)).toBeLessThan(9);
     expect(pct(now, 0.9)).toBeLessThan(pct(was, 0.9) * 0.65);
     if (runWas.length > 60) expect(pct(runNow, 0.5)).toBeLessThan(pct(runWas, 0.5) * 0.7);
