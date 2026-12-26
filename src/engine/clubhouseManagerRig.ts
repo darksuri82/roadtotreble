@@ -9,7 +9,7 @@ import { FIGURE_CENTER, FIGURE_FOOT, limb, paintFigure } from './managerFigurePa
 import type { FigureHead, FigurePart, Paint, Point } from './managerFigurePainter';
 import { drawManagerFace } from './managerFace';
 import { readManagerHead } from './managerHeroHeadArt';
-import { cutOf } from './managerWardrobe';
+import { cutOf, legRadius } from './managerWardrobe';
 import type { ShoeKind, WardrobeRamps } from './managerWardrobe';
 import { clothRamp, hairRamp, HERO_ART_SCALE, HERO_CELL, HERO_LINE, luminance, mix, rgb, skinRamp } from './pitchHeroSpriteRig';
 import type { HeroRamp } from './pitchHeroSpriteRig';
@@ -310,7 +310,10 @@ function headOf(src: ManagerRigSource, look: Look, view: ManagerRigView, express
   for (let i = 0; i < n; i += 1) {
     const c = cells[i];
     const over = face?.over.get(i);
-    if (over !== undefined) col[i] = over;
+    if (over !== undefined) {
+      col[i] = over;
+      edge[i] = mix(S[0], HERO_LINE, 0.62);
+    }
     if (c === '.') continue;
     const isHair = c >= '0' && c <= '5';
     if (over === undefined) col[i] = isHair ? H[c.charCodeAt(0) - 48] : ((c >= 'a' && c <= 'e') || c === 'h' ? face?.on.get(i) : undefined) ?? ink[c];
@@ -341,16 +344,16 @@ interface Build {
 
 const BUILD: Readonly<Record<ManagerGenderId, Build>> = {
   male: {
-    head: 67.5,
-    shoulder: [12.4, 47.6, -0.2], elbow: [15.2, 38.4, -1.2], hand: [14.8, 28.6, 1.8],
-    hip: [5, 29.5, 0], knee: [5.5, 17.4, 0.7], ankle: [5.7, 5.4, -0.5],
-    arm: [3.9, 3.4, 2.4], fist: 2.7, neck: 4.1,
+    head: 71,
+    shoulder: [10.8, 52, -0.2], elbow: [13, 42.2, -1.2], hand: [12.8, 32, 1.8],
+    hip: [4.1, 33.5, 0], knee: [4.4, 19.6, 0.7], ankle: [4.6, 5.4, -0.5],
+    arm: [3.7, 3.1, 2.1], fist: 2.4, neck: 3.5,
   },
   female: {
-    head: 65,
-    shoulder: [8.9, 46.6, -0.2], elbow: [12.2, 38, -1.2], hand: [12.4, 29, 1.6],
-    hip: [4.1, 29.5, -0.2], knee: [3.8, 17.4, 0.5], ankle: [3.7, 5.6, -0.6],
-    arm: [2.8, 2.4, 1.8], fist: 2, neck: 2.8,
+    head: 69,
+    shoulder: [7.2, 51.8, -0.2], elbow: [9.8, 43.2, -1.2], hand: [10.2, 34.4, 1.6],
+    hip: [3.5, 34, -0.2], knee: [3.1, 20, 0.5], ankle: [2.9, 5.8, -0.6],
+    arm: [1.9, 1.6, 1.2], fist: 1.45, neck: 2.2,
   },
 };
 
@@ -374,14 +377,14 @@ const WALK: readonly Stride[] = [
 
 /** Elbow and hand of a raised or folded arm, for a man's shoulders (hers are drawn in by the difference). */
 const POSED: Readonly<Record<Exclude<ManagerRigArmPose, 'walk'>, readonly [right: readonly [Point, Point], left: readonly [Point, Point]]>> = {
-  arms_up: [[[-20.4, 55, 2.5], [-22, 68.5, 3]], [[20.4, 55, 2.5], [22, 68.5, 3]]],
-  fist_pump: [[[-19, 41, 3], [-18.8, 54.5, 7]], [[17.6, 39.4, -1.6], [13.6, 31.4, 5.4]]],
-  arms_crossed: [[[-15.6, 39.4, 3.4], [5.4, 42.6, 11]], [[15.6, 39.4, 3.4], [-7, 39.6, 11.6]]],
-  hands_on_head: [[[-22.6, 60, 3], [-12.6, 74.5, 8.5]], [[22.6, 60, 3], [12.6, 74.5, 8.5]]],
-  hands_up: [[[-18.6, 40.4, 4], [-19.4, 54.6, 8]], [[18.6, 40.4, 4], [19.4, 54.6, 8]]],
+  arms_up: [[[-18.6, 59.6, 2.5], [-20, 74, 3]], [[18.6, 59.6, 2.5], [20, 74, 3]]],
+  fist_pump: [[[-17.2, 45, 3], [-17, 59.4, 7]], [[15.8, 43.4, -1.6], [11.6, 35, 5.4]]],
+  arms_crossed: [[[-14, 43.4, 3.4], [5, 46.8, 10]], [[14, 43.4, 3.4], [-6.4, 43.6, 10.6]]],
+  hands_on_head: [[[-20.6, 64.6, 3], [-11.4, 78, 8.5]], [[20.6, 64.6, 3], [11.4, 78, 8.5]]],
+  hands_up: [[[-16.8, 44.4, 4], [-17.6, 59, 8]], [[16.8, 44.4, 4], [17.6, 59, 8]]],
 };
 
-const [G_LEG_FAR, G_LEG_NEAR, G_SHOE_FAR, G_SHOE_NEAR, G_NECK, G_TOP, G_SKIRT, G_COLLAR, G_SCARF, G_FORE_FAR, G_FORE_NEAR] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const [G_LEG_FAR, G_LEG_NEAR, G_SHOE_FAR, G_SHOE_NEAR, G_NECK, G_TOP, G_SKIRT, G_COLLAR, G_SCARF, G_FORE_FAR, G_FORE_NEAR, G_INNER, G_LINING] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /** A shoe under the ankle, tipped by the stride. */
 function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boolean, c: WardrobeRamps, group: number): FigurePart[] {
@@ -393,7 +396,7 @@ function shoe(kind: ShoeKind, ankle: Point, tip: number, side: 1 | -1, slim: boo
     ankle[1] + fwd * sin - down * cos,
     ankle[2] + fwd * cos + down * sin,
   ];
-  const k = slim ? 0.8 : 1;
+  const k = heel ? 0.66 : slim ? 0.76 : 0.94;
   const drop = tip === 0 ? Math.min(5.2, ankle[1] - 0.2) : 5.2;
   const sole = kind === 'trainer' ? c.white : c.ink;
   const upper = kind === 'trainer' ? c.white : c.shoe;
@@ -434,10 +437,11 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
   const crease = (fold: FigurePart['fold']): FigurePart['fold'] => (fold && step.bob !== 0 ? (p) => fold({ ...p, u: p.u - step.bob }) : fold);
 
   // the legs: a skirt or a long coat swings with them and hides them down to its hem
-  const covering = cut.skirt?.rows ?? (cut.torso[cut.torso.length - 1][0] < 24 ? cut.torso : null);
+  const dressed = cut.gap && cut.inner ? cut.inner.rows : cut.torso;
+  const covering = cut.skirt?.rows ?? (dressed[dressed.length - 1][0] < 28 ? dressed : null);
   const hem = covering ? covering[covering.length - 1][0] + step.bob : null;
   const open = Math.abs(step.right[2] - step.left[2]) * 0.3;
-  const sway = (rows: NonNullable<FigurePart['hull']>): NonNullable<FigurePart['hull']> => (open === 0 || hem === null ? rows : rows.map(([u, w, d, f]) => [u, w, d + open * Math.max(0, Math.min(1, (32 - u) / 12)), f] as const));
+  const sway = (rows: NonNullable<FigurePart['hull']>): NonNullable<FigurePart['hull']> => (open === 0 || hem === null ? rows : rows.map(([u, w, d, f]) => [u, w, d + open * Math.max(0, Math.min(1, (36 - u) / 12)), f] as const));
   for (const side of [-1, 1] as const) {
     const m = side === -1 ? step.right : step.left;
     const near = view === 'side' ? side === -1 : m[2] >= 0;
@@ -445,40 +449,43 @@ function bodyParts(src: ManagerRigSource, look: Look, view: ManagerRigView, fram
     const knee: Point = [side * b.knee[0], b.knee[1] + m[1] + step.bob * 0.5, b.knee[2] + m[0]];
     const heelUp = cut.shoe === 'heel' ? 1.6 : 0;
     const ankle: Point = [side * b.ankle[0], b.ankle[1] + m[3] + heelUp, b.ankle[2] + m[2]];
-    const [r0, r1, r2, r3] = cut.leg;
-    const radius = (t: number): number => (t < 0.5 ? r0 + (r1 - r0) * t * 2 : t < 0.68 ? r1 + ((r2 - r1) * (t - 0.5)) / 0.18 : r2 + ((r3 - r2) * (t - 0.68)) / 0.32);
+    const radius = (t: number): number => legRadius(cut.leg, t);
     const bootTop = her ? 0.72 : 0.86;
     const ink: Paint = cut.shoe === 'boot' && (her || outfit === 'leather_jacket') ? (p) => (p.t > bootTop ? [c.shoe, p.t < bootTop + 0.04 ? 1 : 0] : cut.legInk(p)) : cut.legInk;
     const booted = cut.shoe === 'boot' && her;
     const group = near ? G_LEG_NEAR : G_LEG_FAR;
-    parts.push({ group, k: 1, side, paint: ink, fold: cut.legFold, balls: limb([hip, knee, ankle], (t) => (booted && t > bootTop ? Math.max(radius(t), 2.6) : radius(t)), 26), cut: hem === null ? undefined : { at: [0, hem + 1.4, 0], n: [0, 1, 0] }, under: true });
+    parts.push({ group, k: 1, side, paint: ink, fold: cut.legFold, balls: limb([hip, knee, ankle], (t) => (booted && t > bootTop ? Math.max(radius(t), 2.1) : radius(t)), 26), cut: hem === null ? undefined : { at: [0, hem + 1.4, 0], n: [0, 1, 0] }, under: true });
     parts.push(...shoe(cut.shoe, ankle, m[4], side, her, c, near ? G_SHOE_NEAR : G_SHOE_FAR));
   }
   // the seat
   if (hem === null) {
     parts.push({
-      under: true, group: G_LEG_NEAR, k: 1.6, square: 2.3, paint: cut.legInk,
-      hull: rise(her ? [[35, 6.6, 4.6, -0.2], [31, 8.4, 5.6, -0.4], [27.4, 8, 5.2, -0.4]] : [[34, 9.4, 5.4, 0], [30, 9.9, 5.8, -0.1], [26, 9.2, 5.4, -0.1]]),
+      // the plain cloth of the trousers: no seam runs over it
+      under: true, group: G_LEG_NEAR, k: 1.6, square: 2.3, paint: (p) => cut.legInk({ ...p, t: 0, out: 0, fwd: 9 }),
+      hull: rise(her ? [[40, 5.2, 3.6, -0.2], [36, 6.5, 4.2, -0.3], [33, 6.4, 3.4, -0.3], [30, 5.8, 1.4, -0.3]] : [[38.6, 7.7, 4.6, 0], [34.5, 8, 4.9, -0.2], [31, 7.6, 4, -0.2], [28, 7, 1.8, -0.2]]),
     });
   }
 
   // the neck, the garment, what goes round the neck
   parts.push({ group: G_NECK, k: 0.5, paint: () => [c.skin, -1], balls: limb([[0, b.head - 19 + step.bob, -0.8], [0, b.head - 9 + step.bob, 0]], () => b.neck, 8) });
-  parts.push({ group: G_TOP, k: 1, square: cut.square, hull: rise(sway(cut.torso)), paint: still(cut.torsoInk), fold: crease(cut.torsoFold) });
+  if (cut.inner) parts.push({ group: G_INNER, k: 0.6, square: cut.square, hull: rise(sway(cut.inner.rows)), paint: still(cut.inner.ink), fold: crease(cut.inner.fold) });
+  const { gap } = cut;
+  if (gap && view !== 'back') parts.push({ under: true, group: G_LINING, k: 0.6, square: cut.square, lining: true, hull: rise(sway(cut.torso)), paint: () => [c.top, 0, 1] });
+  parts.push({ group: G_TOP, k: 1, square: cut.square, hull: rise(sway(cut.torso)), paint: still(cut.torsoInk), fold: crease(cut.torsoFold), gap: gap && ((u) => gap(u - step.bob)) });
   if (cut.skirt) parts.push({ group: G_SKIRT, k: 1, square: 2.2, hull: rise(sway(cut.skirt.rows)), paint: still(cut.skirt.ink), fold: crease(cut.skirt.fold) });
   if (cut.collar) parts.push({ group: G_COLLAR, k: 0.5, square: 2, hull: rise(cut.collar.rows), paint: still(cut.collar.ink) });
   if (cut.scarf) {
-    const u = (her ? 49.4 : 51.6) + step.bob;
-    const [w, d] = her ? [6, 5] : [7.4, 6];
+    const u = (her ? 55 : 56.4) + step.bob;
+    const [w, d] = her ? [4.6, 4] : [6, 5];
     const ring: Point[] = [];
     for (let i = 0; i <= 24; i += 1) {
       const a = (i / 24) * Math.PI * 2;
       ring.push([Math.sin(a) * w, u - Math.max(0, Math.cos(a)) * 1.6, Math.cos(a) * d - 0.2]);
     }
-    const s = her ? 3 : 3.8;
-    parts.push({ group: G_SCARF, k: 0.6, side: 1, paint: cut.scarf, balls: limb(ring, () => (her ? 2.3 : 2.7), 60) });
-    parts.push({ group: G_SCARF, k: 0.4, side: 1, paint: cut.scarf, balls: limb([[s * 0.7, u - 1.6, d + 0.6], [s, u - 7, her ? 6.6 : 8], [s + 0.3, u - 17, her ? 5.8 : 7.4]], (t) => (her ? 2 : 2.4) + t * 0.5, 26) });
-    if (cut.scarfEnd) parts.push({ group: G_SCARF, k: 0.4, side: 1, paint: cut.scarf, balls: limb([[-s * 0.7, u - 0.6, -d - 0.8], [-s, u - 6, her ? -6.2 : -8], [-s - 0.2, u - 13, her ? -5.8 : -7.4]], (t) => (her ? 2 : 2.4) + t * 0.4, 22) });
+    const s = her ? 2.6 : 3.4;
+    parts.push({ group: G_SCARF, k: 0.6, side: 1, paint: cut.scarf, balls: limb(ring, () => (her ? 1.8 : 2.2), 60) });
+    parts.push({ group: G_SCARF, k: 0.4, side: 1, paint: cut.scarf, balls: limb([[s * 0.7, u - 1.6, d + 0.6], [s, u - 7, her ? 5.6 : 7.4], [s + 0.3, u - 18, her ? 5.4 : 7]], (t) => (her ? 1.6 : 2) + t * 0.4, 26) });
+    if (cut.scarfEnd) parts.push({ group: G_SCARF, k: 0.4, side: 1, paint: cut.scarf, balls: limb([[-s * 0.7, u - 0.6, -d - 0.8], [-s, u - 6, her ? -5.4 : -7], [-s - 0.2, u - 14, her ? -5.4 : -6.6]], (t) => (her ? 1.6 : 2) + t * 0.4, 22) });
   }
 
   // the arms

@@ -26,6 +26,8 @@ export interface Spot {
   /** off the limb's axis: away from the body, and forward */
   out: number;
   fwd: number;
+  /** the figure is seen from the side */
+  beside: boolean;
 }
 
 /** A ramp, a tone up or down, and optionally one fixed tone (0 is the line). */
@@ -42,6 +44,10 @@ export interface FigurePart {
   readonly hull?: readonly HullRow[];
   /** 2 is an ellipse, more is boxier */
   readonly square?: number;
+  /** a coat worn open: half the width of the gap down its front at a height */
+  readonly gap?: (u: number) => number;
+  /** the inside of its far half, seen through the gap */
+  readonly lining?: boolean;
   readonly balls?: readonly (readonly [c: Point, r: number, t: number])[];
   /** which side of the body a limb is on (his left is 1) */
   readonly side?: 1 | -1;
@@ -113,7 +119,7 @@ export function paintFigure(parts: readonly FigurePart[], view: FigureView, head
   const X = (p: Point): number => N / 2 + (side ? p[2] : p[0] * mirror);
   const Y = (p: Point): number => FIGURE_FOOT + 1 - p[1];
   const D = (p: Point): number => (side ? -p[0] : p[2] * mirror);
-  const spot: Spot = { s: 0, u: 0, f: 0, a: 0, t: 0, out: 0, fwd: 0 };
+  const spot: Spot = { s: 0, u: 0, f: 0, a: 0, t: 0, out: 0, fwd: 0, beside: side };
   const row: [number, number, number] = [0, 0, 0];
   const place = (x: number, y: number, z: number): void => {
     const h = x + 0.5 - N / 2;
@@ -155,7 +161,12 @@ export function paintFigure(parts: readonly FigurePart[], view: FigureView, head
         for (let x = Math.max(1, Math.ceil(cx - wide - 0.5)); x <= Math.min(N - 2, Math.floor(cx + wide - 0.5)); x += 1) {
           const q = 1 - Math.abs((x + 0.5 - cx) / wide) ** e;
           if (q <= 0) continue;
-          partZ[y * N + x] = cz + deep * q ** (1 / e);
+          const z = cz + (part.lining ? -0.86 : 1) * deep * q ** (1 / e);
+          if (part.gap) {
+            place(x, y, z);
+            if (spot.f > f && Math.abs(spot.s) < part.gap(spot.u)) continue;
+          }
+          partZ[y * N + x] = z;
         }
       }
     }
