@@ -71,7 +71,7 @@ function recordingCanvasFactory() {
     pixels: Map<string, number>;
   };
   const created: CanvasRecord[] = [];
-  const byCanvas = new Map<PitchSpriteStripCanvas, CanvasRecord>();
+  const byCanvas = new Map<object, CanvasRecord>();
   const createCanvas = (w: number, h: number): PitchSpriteStripCanvas => {
     const rec: CanvasRecord = { width: w, height: h, puts: 0, fills: 0, pixels: new Map<string, number>() };
     created.push(rec);

@@ -91,6 +91,7 @@ import {
   PITCH_SPRINT_START_TO_MS,
   PITCH_SPRITE_ACTION_SPECS,
   resolvePitchSpriteHeadLiftPx,
+  drawPitchSpriteSource,
   resolvePitchSpriteFrameSource,
   resolvePitchSpriteScreenLift,
   resolvePitchSpriteSoleLiftPx,
@@ -255,6 +256,8 @@ const ABSENT_SHADOW_X = -9;
 const AGENT_GHOST_SLOTS = 3;
 const AGENT_GHOST_SAMPLE_SEC = 0.045;
 const AGENT_GHOST_MAX_AGE_SEC = 0.16;
+/** v15.1 below this share of its life nothing of an afterimage can be seen any more. */
+const AGENT_GHOST_SPENT_LIFE = 0.02;
 // v12.84 `0.36 → 0.22`, and only where the body has clearly moved on: a ghost a few pixels off the
 // body read as the sprite itself shivering
 const AGENT_GHOST_PEAK_ALPHA = 0.22;
@@ -1350,10 +1353,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const tctx = tintScratchCanvas.getContext('2d');
       if (!tctx) return null;
       const cell = PITCH_SPRITE_ART_CELL;
-      tctx.imageSmoothingEnabled = false;
+      tctx.imageSmoothingEnabled = (src.scale ?? 1) !== 1;
       tctx.globalCompositeOperation = 'source-over';
       tctx.clearRect(0, 0, cell, cell);
-      tctx.drawImage(src.canvas as unknown as CanvasImageSource, src.sx, src.sy, cell, cell, 0, 0, cell, cell);
+      drawPitchSpriteSource(tctx, src, 0, 0, cell, cell);
       tctx.globalCompositeOperation = 'source-in';
       tctx.fillStyle = color;
       tctx.fillRect(0, 0, cell, cell);
@@ -2957,7 +2960,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           const slot = afterimageSlots[afterimageCursor];
           afterimageCursor = (afterimageCursor + 1) % afterimageSlots.length;
-          entry.ensureFrame?.(resolved.frameIndex);
           slot.active = true;
           slot.entry = entry;
           slot.frameIndex = resolved.frameIndex;
@@ -4702,6 +4704,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
         crispScale = resolveCrispSpriteScale(artPxAt(cameraState.camScale), currentDpr, crispScale);
         const agentSpriteScale = (crispScale * PITCH_SPRITE_ART_SCALE) / currentDpr;
+        spriteCache.setDrawnScale(crispScale);
         figureToWorld = agentSpriteScale / proj.pixelScale;
         for (let i = 0; i < 11; i += 1) {
           const ha = sim.homeAgents[i];
@@ -5377,7 +5380,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               const gi = ghostBase + g;
               agentGhostAge[gi] = Math.min(AGENT_GHOST_MAX_AGE_SEC, agentGhostAge[gi] + frameDelta);
               const life = 1 - agentGhostAge[gi] / AGENT_GHOST_MAX_AGE_SEC;
-              if (life <= 0) continue;
+              // v15.1 a spent one is really gone: the age is kept in 32 bits, so its life never came down to a true zero
+              // and 66 invisible bodies were drawn in every picture
+              if (life <= AGENT_GHOST_SPENT_LIFE) continue;
               const gs = proj.pitchToScreen(agentGhostX[gi], agentGhostY[gi]);
               if (
                 Math.abs(gs.x - footX) + Math.abs(gs.y - footY) <

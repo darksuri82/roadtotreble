@@ -43,6 +43,67 @@ export function packPitchStripColor(col: string): number {
 }
 
 /**
+ * v15.1 a cut of a packed cell at a half or quarter step of its size (1.25, 1.5, 1.75 ... screen pixels per art
+ * pixel): blown up a whole number of times, then eased down, so only the seams between art pixels are blended.
+ * `box` is in pixels of the whole resized cell; the answer is its RGBA bytes.
+ */
+export function resizeHeroCell(words: Uint32Array, cell: number, scale: number, box: { x: number; y: number; w: number; h: number }): Uint8ClampedArray<ArrayBuffer> {
+  const quarter = Math.round(scale * 4) % 2 === 1;
+  const up = quarter ? Math.ceil(scale) : Math.round(scale * 2);
+  const taps = (from: number, n: number) => {
+    const at = new Int32Array(n * 2);
+    const share = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const u = ((from + i + 0.5) / scale) * up - 0.5;
+      const k = Math.floor(u);
+      share[i] = u - k;
+      at[i * 2] = Math.max(0, Math.min(cell - 1, Math.floor(k / up)));
+      at[i * 2 + 1] = Math.max(0, Math.min(cell - 1, Math.floor((k + 1) / up)));
+    }
+    return { at, share };
+  };
+  const tx = taps(box.x, box.w);
+  const ty = taps(box.y, box.h);
+  const bytes = new Uint8Array(words.buffer, words.byteOffset, words.byteLength);
+  const out = new Uint8ClampedArray(box.w * box.h * 4);
+  for (let y = 0; y < box.h; y += 1) {
+    const r0 = ty.at[y * 2] * cell;
+    const r1 = ty.at[y * 2 + 1] * cell;
+    const fy = ty.share[y];
+    for (let x = 0; x < box.w; x += 1) {
+      const c0 = tx.at[x * 2];
+      const c1 = tx.at[x * 2 + 1];
+      const o = (y * box.w + x) * 4;
+      const a = r0 + c0;
+      const w = words[a];
+      if (w === words[r0 + c1] && w === words[r1 + c0] && w === words[r1 + c1]) {
+        if (w !== 0) for (let k = 0; k < 4; k += 1) out[o + k] = bytes[a * 4 + k];
+        continue;
+      }
+      const fx = tx.share[x];
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let all = 0;
+      for (let k = 0; k < 4; k += 1) {
+        const i = ((k & 2 ? r1 : r0) + (k & 1 ? c1 : c0)) * 4;
+        const part = (k & 2 ? fy : 1 - fy) * (k & 1 ? fx : 1 - fx) * bytes[i + 3];
+        red += bytes[i] * part;
+        green += bytes[i + 1] * part;
+        blue += bytes[i + 2] * part;
+        all += part;
+      }
+      if (all <= 0) continue;
+      out[o] = red / all;
+      out[o + 1] = green / all;
+      out[o + 2] = blue / all;
+      out[o + 3] = all;
+    }
+  }
+  return out;
+}
+
+/**
  * v15.0 fills `words` (cell x cell * 2, already zero) with a figure of 0xRRGGBB pixels (-1 = nothing): the top
  * half faces right, the bottom half is the mirrored copy.
  */
