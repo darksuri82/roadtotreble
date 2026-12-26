@@ -307,11 +307,11 @@ describe('v12.28.1 Pitch & Engine Hotfix Verification', () => {
     expect(avgBackY).toBeLessThan(0.49);
   });
 
-  it('3) expands pitch world (v12.42: 1600x780, 1500x700 turf, 2.14:1) with cover-fit TV scaling and clamped bounds', () => {
-    expect(PITCH_WORLD_W).toBe(1600);
-    expect(PITCH_WORLD_H).toBe(780);
-    expect(PITCH_WORLD_TURF_W).toBe(1500);
-    expect(PITCH_WORLD_TURF_H).toBe(700);
+  it('3) expands pitch world (v15.1: 1856x904, 1740x812 turf, 2.14:1) with cover-fit TV scaling and clamped bounds', () => {
+    expect(PITCH_WORLD_W).toBe(1856);
+    expect(PITCH_WORLD_H).toBe(904);
+    expect(PITCH_WORLD_TURF_W).toBe(1740);
+    expect(PITCH_WORLD_TURF_H).toBe(812);
     expect(PITCH_WORLD_TURF_W / PITCH_WORLD_TURF_H).toBeCloseTo(1200 / 560, 4);
 
     for (const vp of [

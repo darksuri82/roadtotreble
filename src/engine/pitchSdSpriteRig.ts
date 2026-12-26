@@ -1,3 +1,4 @@
+import { stageBodies } from './pitchBodyStaging';
 import { stageStrikes } from './pitchStrikeStaging';
 import type {
   PlayerEyeStyleId,
@@ -6586,6 +6587,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   }
   // v15.0 the kicks, the volleys and the slides are staged clear of the body
   stageStrikes(base);
+  // v15.1 so are the headers, the saves, the traps and the tricks
+  stageBodies(base);
   // v12.57 secondary motion on every strip: the head trails the body, the spine stretches on the rise
   for (const action of Object.keys(base) as PitchSpriteAction[]) {
     base[action] = applySdOverlappingAction(base[action], SD_LOOP_ACTIONS.has(action));

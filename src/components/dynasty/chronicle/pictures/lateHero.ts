@@ -409,7 +409,7 @@ const CORK_BALL: ChroniclePicture = {
   }),
   people: [
     { who: 'star', shirt: 'own', x: 162, footY: 122, action: 'slip_sit_fall', frame: 4, view: 3, faceMood: 'joy', shadow: false },
-    { who: 'manager', x: 244, footY: 120, side: true, flip: true, arm: 'point', shadow: false },
+    { who: 'manager', x: 229, footY: 120, side: true, flip: true, arm: 'point', shadow: false },
   ],
 };
 

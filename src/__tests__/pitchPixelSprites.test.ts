@@ -504,6 +504,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           'long_throw_in',
           // v12.56: the get-up starts flat on the turf like the trip it follows
           'foul_get_up',
+          // v15.1: the keeper lies curled over the ball he smothers, his forehead on the turf
+          'gk_smother_hold_ground',
           // v12.57: the bicycle kick lays the body out flat in the air like the scissors
           'shot_bicycle_kick',
           // v12.58: the diving catch lays out like the dive, the block lunge throws the body sideways

@@ -29,10 +29,10 @@ import {
 } from '../engine/pitchSdSpriteRig';
 import { KEEPER_CATCH_CONTACT_TIMER } from '../engine/pitchSkillBallPhysics';
 import {
-  PLAYER_HI_RES_SOLE_EDGE_ROW,
+  HI_RES_SOLE_EDGE_ROW,
   resolveHiResCharacterDrawRect,
 } from '../engine/clubhouseCharacterSprites';
-import { MANAGER_RIG_FOOT_Y, MANAGER_RIG_OUTLINE, bakeManagerFrameGrid, mixManagerHex } from '../engine/clubhouseManagerRig';
+import { MANAGER_RIG_CELL, MANAGER_RIG_DOT, MANAGER_RIG_FOOT_Y, bakeManagerFrameGrid } from '../engine/clubhouseManagerRig';
 import { resolveManagerRigSourceFromAvatar } from '../components/common/PixelManagerAvatar';
 import { generateFallbackPlayerAppearance } from '../engine/playerAppearanceEngine';
 import { PLAYER_HAIR_STYLE_IDS, makePlayerAppearance } from '../types/appearance';
@@ -219,44 +219,39 @@ describe('v12.73 motion: strike timing and foot-locked gaits (render only)', () 
 });
 
 describe('v12.73 clubhouse: per-sheet sole rows and the manager beauty pass', () => {
-  it('7. players and managers keep their own sole row on the same world foot line', () => {
-    expect(PLAYER_HI_RES_SOLE_EDGE_ROW).toBe(64);
-    expect(MANAGER_RIG_FOOT_Y + 2).toBe(60);
-    const player = resolveHiResCharacterDrawRect(100, 200, 1, PLAYER_HI_RES_SOLE_EDGE_ROW);
-    const manager = resolveHiResCharacterDrawRect(100, 200, 1);
-    const unit = player.size / 64;
-    expect(player.y + PLAYER_HI_RES_SOLE_EDGE_ROW * unit).toBeCloseTo(manager.y + 60 * unit, 6);
+  it('7. players and managers stand on one sole row, on the same world foot line', () => {
+    // v15.2 players, v15.3 managers: one pixel of the match art (two thirds of a rig row) under the foot line
+    expect(HI_RES_SOLE_EDGE_ROW).toBeCloseTo(62 + 4 / 3, 6);
+    expect((MANAGER_RIG_FOOT_Y + 2) * MANAGER_RIG_DOT).toBeCloseTo(HI_RES_SOLE_EDGE_ROW, 6);
+    // the cell is laid so that this row lands on the character's feet, to a quarter of a world pixel
+    const one = resolveHiResCharacterDrawRect(100, 200, 1);
+    const two = resolveHiResCharacterDrawRect(100, 260, 1);
+    expect(two.y - one.y).toBeCloseTo(60, 6);
+    expect(two.size).toBe(one.size);
   });
 
   it('8. the female coach: clear warm eyes and a cinched waist between relaxed arms', () => {
     const cfg = { gender: 'female', skinTone: 'light', hairStyle: 'pixie', hairColor: 'black', outfit: 'female_blazer' } as ManagerAvatarConfig;
     const src = resolveManagerRigSourceFromAvatar(cfg, '#c8102e', '#ffffff');
     const g = bakeManagerFrameGrid(src, 'front', 0, 'default', { armPose: 'walk' });
-    const colors = new Set<string>();
-    for (let y = 0; y < 30; y += 1) for (let x = 0; x < 64; x += 1) colors.add(g.get(x, y) ?? '');
     // a deep brown iris with a warm (never olive) gloss under dark hair
-    const iris = '#3a2422';
-    const gloss = mixManagerHex(iris, '#e8a274', 0.46);
-    expect(colors.has(iris)).toBe(true);
-    expect(colors.has(gloss)).toBe(true);
-    const [r, gg, b] = [1, 3, 5].map((i) => parseInt(gloss.slice(i, i + 2), 16));
+    const channels = (x: number, y: number) => [1, 3, 5].map((i) => parseInt((g.get(x, y) ?? '#000000').slice(i, i + 2), 16));
+    expect(Math.max(...channels(43, 26))).toBeLessThan(80);
+    const [r, gg, b] = channels(42, 28);
     expect(r - gg).toBeGreaterThanOrEqual(25);
     expect(gg - b).toBeGreaterThanOrEqual(10);
     // the centre run of the torso is narrowest at the waist, with the bust and the hips wider
     const run = (y: number) => {
-      const solid = (x: number) => {
-        const c = g.get(x, y);
-        return c !== null && c !== MANAGER_RIG_OUTLINE;
-      };
-      let x0 = 31;
-      let x1 = 32;
+      const solid = (x: number) => Boolean(g.get(x, y));
+      let x0 = MANAGER_RIG_CELL / 2 - 1;
+      let x1 = MANAGER_RIG_CELL / 2;
       while (x0 > 0 && solid(x0 - 1)) x0 -= 1;
-      while (x1 < 63 && solid(x1 + 1)) x1 += 1;
+      while (x1 < MANAGER_RIG_CELL - 1 && solid(x1 + 1)) x1 += 1;
       return x1 - x0 + 1;
     };
-    expect(run(34)).toBeLessThanOrEqual(10);
-    expect(run(31)).toBeGreaterThanOrEqual(run(34) + 4);
-    expect(run(38)).toBeGreaterThanOrEqual(run(34) + 4);
+    expect(run(52)).toBeLessThanOrEqual(15);
+    expect(run(45)).toBeGreaterThanOrEqual(run(52) + 4);
+    expect(run(64)).toBeGreaterThanOrEqual(run(52) + 4);
   });
 });
 

@@ -47,6 +47,7 @@ import {
   SD_HEAD_W,
   SD_SPRITE_CELL,
 } from '../engine/pitchSdSpriteRig';
+import { HERO_ART_SCALE, HERO_CELL } from '../engine/pitchHeroSpriteRig';
 import { createPitchSimState } from '../engine/pitchSimEngine';
 import {
   advanceLocomotionAnimPhase,
@@ -71,7 +72,7 @@ function recordingCanvasFactory() {
     pixels: Map<string, number>;
   };
   const created: CanvasRecord[] = [];
-  const byCanvas = new Map<PitchSpriteStripCanvas, CanvasRecord>();
+  const byCanvas = new Map<object, CanvasRecord>();
   const createCanvas = (w: number, h: number): PitchSpriteStripCanvas => {
     const rec: CanvasRecord = { width: w, height: h, puts: 0, fills: 0, pixels: new Map<string, number>() };
     created.push(rec);
@@ -441,7 +442,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(Math.sign(first.homeAgents[0].x - 0.5)).not.toBe(Math.sign(first.awayAgents[0].x - 0.5));
   });
 
-  it('10. clubhouse players walk on the pitch rig (grown-up eyes); managers use the v12.39 manager rig', () => {
+  it('10. clubhouse players walk in the match art (grown-up eyes); managers use the v12.39 manager rig', () => {
     // grown-up eyes: no sparkle catchlight, no glossy gleam, no blush on any style
     for (const bitmap of Object.values(SD_EYE_BITMAPS)) {
       for (const row of [...bitmap.rows, ...(bitmap.rowsRight ?? [])]) expect(row).not.toMatch(/[CG]/);
@@ -456,10 +457,10 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
       const hashes = new Set<string | number>();
       for (let f = 0; f < 4; f += 1) {
         const grid = bakeClubhousePlayerFrameGrid(input, view, f);
-        expect(grid.w).toBe(SD_SPRITE_CELL);
+        expect(grid.w).toBe(HERO_CELL);
         const b = computePixelGridBounds(grid);
         // boots on the pitch foot line, the whole figure inside the cell
-        expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
+        expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y * HERO_ART_SCALE + 1);
         expect(b.minY).toBeGreaterThanOrEqual(1);
         hashes.add(hashPixelGrid(grid));
       }
@@ -488,12 +489,12 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(clubhouseSpritesSrc).toContain('bakeManagerFrameGrid(app, view, f)');
     expect(clubhouseSpritesSrc).not.toContain('getManagerAvatarRects(');
     expect(clubhouseSpritesSrc).not.toContain('sdChibiArt');
-    // every clubhouse canvas renders at 2x and draws characters through the foot-anchored helper
+    // every clubhouse canvas renders at 2x or more, by the size it is shown at, and draws characters through the foot-anchored helper
     for (const src of [clubhouseCampusSrc, matchdayLockerSrc, clubhouseDrillSrc]) {
       expect(src).toContain('drawCharacterSpriteFrame(');
-      // v12.88 the locker tunnel reads its render scale from a ref (CHAR_RENDER_RES by default)
-      expect(src).toMatch(/ctx\.setTransform\((CHAR_RENDER_RES|renderRes), 0, 0, \1, 0, 0\);/);
-      expect(src).toContain('CHAR_RENDER_RES');
+      // v12.88, v15.2: the render scale comes from a ref that follows the canvas
+      expect(src).toContain('ctx.setTransform(renderRes, 0, 0, renderRes, 0, 0);');
+      expect(src).toContain('useCanvasRenderScale(canvasRef, ');
       expect(src).not.toMatch(/\.frames\[[^\]]+\]\[[^\]]+\]/);
       expect(src).not.toContain('CHAR_SPRITE_W / 2');
     }

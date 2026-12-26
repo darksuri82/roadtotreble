@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAR_RENDER_RES,
   buildCharacterSpriteSheet,
   drawCharacterSpriteFrame,
   getCharacterHeadTopOffset,
+  MANAGER_HEAD_TOP_OFFSET,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
@@ -63,6 +63,7 @@ import type {
   ClubhouseWeather,
 } from '../../types/clubhouse';
 import type { Player } from '../../types/player';
+import { useCanvasRenderScale } from './useCanvasRenderScale';
 
 export interface ClubhouseDrillModalProps {
   drillKind: ClubhouseDrillKind;
@@ -712,6 +713,9 @@ export function ClubhouseDrillModal({
   );
   const isMobileRef = useRef<boolean>(isMobile);
   isMobileRef.current = isMobile;
+  const canvasW = isMobile ? DRILL_MOBILE_VIEW_W : DRILL_WIDTH;
+  const canvasH = isMobile ? DRILL_MOBILE_VIEW_H : DRILL_HEIGHT;
+  const { scale: canvasRender, resRef: canvasRenderResRef } = useCanvasRenderScale(canvasRef, canvasW);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1057,8 +1061,8 @@ export function ClubhouseDrillModal({
         rafId = window.requestAnimationFrame(frame);
         return;
       }
-      // v12.38: 2x backing store (pitch-rig players stay pixel-exact)
-      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
+      const renderRes = canvasRenderResRef.current;
+      ctx.setTransform(renderRes, 0, 0, renderRes, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -1167,10 +1171,12 @@ export function ClubhouseDrillModal({
             frameIdx,
             m.x + lungeX,
             m.y - bounceY + lungeY,
+            undefined,
+            renderRes,
           );
           // Emerald diamond above manager
           const iy = Math.round(
-            m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
+            m.y - MANAGER_HEAD_TOP_OFFSET - 3 - bounceY,
           );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(m.x - 3), iy - 1, 7, 3);
@@ -1215,6 +1221,8 @@ export function ClubhouseDrillModal({
               frameIdx,
               npc.x,
               npc.y - kickHop,
+              undefined,
+              renderRes,
             );
           },
         });
@@ -1338,8 +1346,6 @@ export function ClubhouseDrillModal({
   );
   const comboMult = getDrillComboMultiplier(drillKind, hud.combo);
   const finalStats = worldRef.current?.stats;
-  const canvasW = isMobile ? DRILL_MOBILE_VIEW_W : DRILL_WIDTH;
-  const canvasH = isMobile ? DRILL_MOBILE_VIEW_H : DRILL_HEIGHT;
 
   return (
     <div
@@ -1496,8 +1502,8 @@ export function ClubhouseDrillModal({
             >
               <canvas
                 ref={canvasRef}
-                width={canvasW * CHAR_RENDER_RES}
-                height={canvasH * CHAR_RENDER_RES}
+                width={canvasW * canvasRender.res}
+                height={canvasH * canvasRender.res}
                 onPointerDown={(e) => {
                   if (hud.finished) return;
                   canvasDragRef.current = {
@@ -1536,7 +1542,7 @@ export function ClubhouseDrillModal({
                   }
                 }}
                 className="block h-full w-full select-none touch-none"
-                style={{ imageRendering: 'pixelated' }}
+                style={{ imageRendering: canvasRender.smooth ? 'auto' : 'pixelated' }}
               />
 
               {/* Crisp Native-DPI HTML Mini Nameplates & Floating Score Popups */}

@@ -5,12 +5,19 @@ import type { BallFlightType, SimVec2 } from './pitchSimTypes';
  * zooms in by the same factor (resolveTargetCamScale), so a 64x64 player keeps its on-screen size
  * while the grass around him grows to 1.56x the area.
  */
-export const PITCH_WORLD_W = 1600;
-export const PITCH_WORLD_H = 780;
-export const PITCH_WORLD_PAD_X = 50;
-export const PITCH_WORLD_PAD_Y = 40;
-export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 1500
-export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 700
+/**
+ * v15.1 the turf 1500x700 -> 1740x812 (+16% each way), drawing only: the match is played on the same 105 x 68 m. The
+ * v15.0 figures are larger than the ones before, so men stood in front of one another more often; now there is grass
+ * between them again. The camera zooms in by the same factor, so a man, the ball and the lines keep their size.
+ */
+export const PITCH_WORLD_W = 1856;
+export const PITCH_WORLD_H = 904;
+export const PITCH_WORLD_PAD_X = 58;
+export const PITCH_WORLD_PAD_Y = 46;
+export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 1740
+export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 812
+/** v15.1 what the camera zooms in by to keep a man's size on the larger world (1856 / 1600 by width, 904 / 780 by height). */
+export const CAMERA_WORLD_GROWTH = 1.16;
 /** v12.42: world px of the new turf per world px of the v12.41 1200px turf (1.25). */
 export const PITCH_WORLD_LEGACY_SCALE = PITCH_WORLD_TURF_W / 1200;
 
@@ -195,6 +202,8 @@ export function resolveTargetCamScale(
     else if (isBoxAction) baseScale = 1.54;
     else baseScale = 1.42;
   }
+
+  baseScale = Number((baseScale * CAMERA_WORLD_GROWTH).toFixed(4));
 
   if (viewW && viewH && viewW > 0 && viewH > 0) {
     const pitchAspect = PITCH_WORLD_W / PITCH_WORLD_H;

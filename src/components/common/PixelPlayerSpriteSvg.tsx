@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
-import { SD_SPRITE_CELL, renderSdCharacterFrame } from '../../engine/pitchSdSpriteRig';
+import { HERO_ART_SCALE, HERO_CELL, heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import type { PixelGrid } from '../../engine/pixelGrid';
 import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
@@ -8,8 +8,8 @@ import type { PlayerAppearance } from '../../types/appearance';
 import type { Position, SubPosition } from '../../types/player';
 
 /**
- * v12.70 the player's own 64x64 pitch sprite (the same appearance as on the pitch, the youth portrait and
- * the locker room) drawn as crisp SVG at a whole-number scale, cropped to the figure.
+ * The player's own match sprite (the same appearance as on the pitch, the youth portrait and the locker
+ * room) drawn as crisp SVG, cropped to the figure.
  *
  * `look="backlit"` draws him as a dark figure lit from above (a bright rim on every top edge, a dim one on
  * the sides) - the awakening stage, where a full-colour chibi read as a toy.
@@ -27,7 +27,7 @@ export interface PixelPlayerSpriteSvgProps {
   /** camera view of the strip (0 side, 4 from behind) */
   view?: number;
   look?: 'color' | 'backlit';
-  /** whole-number pixel scale (2 = each sprite pixel is 2x2 CSS px) */
+  /** how big he stands: 1 = the size of the figure in the news pictures, 64 CSS px for the whole cell */
   scale?: 1 | 2 | 3;
   /** ms per frame while animating */
   frameMs?: number;
@@ -51,7 +51,7 @@ interface FrameRuns {
  * edge, the sides keep a dim rim.
  */
 function backlitCells(grid: PixelGrid): (string | null)[] {
-  const n = SD_SPRITE_CELL;
+  const n = HERO_CELL;
   const outside = new Uint8Array(n * n);
   const stack: number[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -90,21 +90,21 @@ function backlitCells(grid: PixelGrid): (string | null)[] {
   return cells;
 }
 
-/** One frame as horizontal runs of one colour (a few dozen rects instead of ~900 pixels). */
+/** One frame as horizontal runs of one colour (a few hundred rects instead of ~2,000 pixels). */
 function frameToRuns(grid: PixelGrid, look: 'color' | 'backlit'): FrameRuns {
   const runs: { x: number; y: number; w: number; c: string }[] = [];
   const lit = look === 'backlit' ? backlitCells(grid) : null;
-  const colorAt = (x: number, y: number): string | null => (lit ? lit[y * SD_SPRITE_CELL + x] : grid.get(x, y));
-  for (let y = 0; y < SD_SPRITE_CELL; y += 1) {
+  const colorAt = (x: number, y: number): string | null => (lit ? lit[y * HERO_CELL + x] : grid.get(x, y));
+  for (let y = 0; y < HERO_CELL; y += 1) {
     let x = 0;
-    while (x < SD_SPRITE_CELL) {
+    while (x < HERO_CELL) {
       const c = colorAt(x, y);
       if (!c) {
         x += 1;
         continue;
       }
       let w = 1;
-      while (x + w < SD_SPRITE_CELL && colorAt(x + w, y) === c) w += 1;
+      while (x + w < HERO_CELL && colorAt(x + w, y) === c) w += 1;
       runs.push({ x, y, w, c });
       x += w;
     }
@@ -155,12 +155,12 @@ export function PixelPlayerSpriteSvg({
       playerId,
     });
     const out: FrameRuns[] = [];
-    let minX = SD_SPRITE_CELL;
+    let minX = HERO_CELL;
     let maxX = 0;
-    let minY = SD_SPRITE_CELL;
+    let minY = HERO_CELL;
     let maxY = 0;
     for (let f = 0; f < actionSpec.frameCount; f += 1) {
-      const grid = renderSdCharacterFrame(spec, poseForFrameView(actionSpec.startFrame + f, view)).grid;
+      const grid = heroFrameGrid(renderHeroFrame(spec, poseForFrameView(actionSpec.startFrame + f, view)));
       const fr = frameToRuns(grid, look);
       for (const r of fr.runs) {
         if (r.x < minX) minX = r.x;
@@ -172,9 +172,9 @@ export function PixelPlayerSpriteSvg({
     }
     if (minX > maxX) {
       minX = 0;
-      maxX = SD_SPRITE_CELL - 1;
+      maxX = HERO_CELL - 1;
       minY = 0;
-      maxY = SD_SPRITE_CELL - 1;
+      maxY = HERO_CELL - 1;
     }
     return { list: out, box: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } };
   }, [action, view, look, playerId, nationalityCode, position, mainPosition, age, kitPrimary, kitSecondary, appearanceOverride]);
@@ -196,8 +196,8 @@ export function PixelPlayerSpriteSvg({
   return (
     <svg
       viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
-      width={box.w * scale}
-      height={box.h * scale}
+      width={(box.w * scale) / HERO_ART_SCALE}
+      height={(box.h * scale) / HERO_ART_SCALE}
       shapeRendering="crispEdges"
       className={className}
       style={{ opacity: revealed ? 1 : 0, transition: reduced ? undefined : 'opacity 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}

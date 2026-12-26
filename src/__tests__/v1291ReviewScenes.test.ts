@@ -285,10 +285,10 @@ describe('v12.91 review: season bridge and epilogue', () => {
     const named = epilogue('dynasty_baton_pass', [player('a'), player('b')]);
     expect(toMatchSpritePlayer(player('a')).isGk).toBe(false);
     // the bench behind them is made of the same sprites: the two at the band carry the names
-    const figures = [...named.matchAll(/data-match-player="[ab]"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.5)/g)];
+    const figures = [...named.matchAll(/data-match-player="[ab]"><g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\((-?0\.333)/g)];
     expect(figures).toHaveLength(2);
     const band = armband(named);
-    // the leading hand of this walk frame is 48..50 sprite columns out and 36..44 rows down
+    // the leading hand of this walk frame is 48..50 rig columns out and 36..44 rows down, half a unit each
     const [veteran, prodigy] = figures.map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
     expect(band.x).toBeLessThan(veteran.x + 48 * 0.5);
     expect(band.x + band.w).toBeGreaterThan(prodigy.x - 49 * 0.5);
@@ -475,13 +475,13 @@ describe('v12.91 review: academy banner', () => {
     const board = /transform="translate\(([\d.]+) ([\d.]+)\)" data-clipboard/.exec(html) ?? /data-clipboard="true" transform="translate\(([\d.]+) ([\d.]+)\)"/.exec(html);
     const [mx, my] = [Number(man?.[1]), Number(man?.[2])];
     const [bx, by] = [Number(board?.[1]), Number(board?.[2])];
-    // cropped to x 34..326 on a phone and y 23..109 on a PC; the sprite is 48x58 with 4 empty columns a side
-    expect(mx + 4).toBeGreaterThanOrEqual(34);
+    // cropped to x 34..326 on a phone and y 23..109 on a PC; the sprite is 51x62 with 12 empty columns a side
+    expect(mx + 12).toBeGreaterThanOrEqual(34);
     expect(my).toBeGreaterThanOrEqual(23);
-    expect(my + 58).toBeLessThanOrEqual(109);
-    // his left hand hangs at columns 33..37, rows 36..41 of the sprite: the board starts under it
-    expect(bx).toBeLessThanOrEqual(mx + 36);
-    expect(by).toBeLessThanOrEqual(my + 41);
+    expect(my + 62).toBeLessThanOrEqual(109);
+    // his left hand hangs at columns 36..39, rows 41..45 of the sprite: the board starts under it
+    expect(bx).toBeLessThanOrEqual(mx + 38);
+    expect(by).toBeLessThanOrEqual(my + 44);
     expect(html.indexOf('data-clipboard')).toBeLessThan(html.indexOf('data-manager-figure'));
   });
 });

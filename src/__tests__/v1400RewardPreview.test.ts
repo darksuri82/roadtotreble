@@ -28,6 +28,26 @@ function markup(reward: (typeof REWARDS)[number], locked: boolean, [gender, hair
   );
 }
 
+/** The coach of v15.3 is taller than the box: he is scaled to its height, so he is read a dot an entry. */
+function paintCoach(html: string): { readonly cols: number; readonly dots: string[] } {
+  const num = (name: string) => Number(new RegExp(`${name}="(\\d+)"`).exec(html)?.[1]);
+  const [cols, rows] = (/viewBox="0 0 (\d+) (\d+)"/.exec(html) ?? []).slice(1).map(Number);
+  expect(num('width')).toBeLessThanOrEqual(BOX);
+  expect(num('height')).toBeLessThanOrEqual(BOX);
+  expect(num('width') / num('height')).toBeCloseTo(cols / rows, 1);
+  const dots = Array.from({ length: cols * rows }, () => '');
+  for (const [tag] of html.matchAll(/<path[^>]*>/g)) {
+    const ink = /fill="(#[0-9a-f]{6})"/.exec(tag)?.[1] ?? '';
+    for (const [, x, y, w] of tag.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
+      for (let i = 0; i < Number(w); i++) {
+        expect(Number(x) + i < cols && Number(y) < rows, `${x},${y} is cut off`).toBe(true);
+        dots[Number(y) * cols + Number(x) + i] = ink;
+      }
+    }
+  }
+  return { cols, dots };
+}
+
 /** The picture as it lands in the box, one entry a css pixel; a dot outside the box is an error. */
 function paint(html: string): string[] {
   const num = (name: string) => Number(new RegExp(`${name}="(\\d+)"`).exec(html)?.[1]);
@@ -56,9 +76,11 @@ const inksOf = (picture: readonly string[]) => new Set(picture.filter((ink) => i
 
 describe('v14.0 reward previews of the codex', () => {
   it.each(LOOKS)('no two locked rewards look alike and none is cut off (%s, %s)', (...look) => {
-    const pictures = REWARDS.map((reward) => paint(markup(reward, true, look)));
+    const pictures = REWARDS.map((reward) => (reward.kind === 'outfit' ? paintCoach(markup(reward, true, look)).dots : paint(markup(reward, true, look))));
     pictures.forEach((a, i) => {
       for (let j = i + 1; j < pictures.length; j++) {
+        // an outfit and a swatch are not drawn on the same grid
+        if (a.length !== pictures[j].length) continue;
         const other = a.filter((ink, k) => ink !== pictures[j][k]).length;
         expect(other, `${REWARDS[i].label} / ${REWARDS[j].label}`).toBeGreaterThan(150);
       }
@@ -70,7 +92,8 @@ describe('v14.0 reward previews of the codex', () => {
       for (const reward of REWARDS) {
         if (reward.kind !== 'outfit') continue;
         // below the head: shirt, scarf and hands, cloth and lapels, dark cloth
-        const clothes = paint(markup(reward, true, look)).slice(27 * BOX);
+        const { cols, dots } = paintCoach(markup(reward, true, look));
+        const clothes = dots.slice(45 * cols);
         expect(inksOf(clothes).size, reward.label).toBe(3);
         for (const ink of inksOf(clothes)) {
           expect(clothes.filter((c) => c === ink).length, `${reward.label} ${ink}`).toBeGreaterThan(10);

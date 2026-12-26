@@ -4,6 +4,7 @@ import liveMatchBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?r
 import { FORMATIONS } from '../data/formations';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import { MANAGER_RIG_CELL, MANAGER_RIG_FOOT_Y } from '../engine/clubhouseManagerRig';
+import { HERO_ART_SCALE, HERO_CELL } from '../engine/pitchHeroSpriteRig';
 import { ALL_PLAYERS } from '../engine/dataLoader';
 import {
   epvToSoftmaxScore,
@@ -356,10 +357,10 @@ describe('v12.39.0 ② receive_trap and the 2-beat dribble', () => {
 // ④ managers (the rig itself is covered by v1239ManagerRig.test.ts)
 // ----------------------------------------------------------------------------
 
-describe('v12.39.0 ④ 64x64 manager rig', () => {
-  it('6. managers share the 64x64 cell and the pitch foot line', () => {
-    expect(MANAGER_RIG_CELL).toBe(64);
-    expect(MANAGER_RIG_FOOT_Y).toBe(58);
+describe('v12.39.0 ④ manager rig', () => {
+  it('6. managers share the players’ cell and the pitch foot line', () => {
+    expect(MANAGER_RIG_CELL).toBe(HERO_CELL);
+    expect(MANAGER_RIG_FOOT_Y).toBe(62 * HERO_ART_SCALE);
   });
 });
 

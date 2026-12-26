@@ -24,13 +24,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS, formatFormationShort } from '../../data/formations';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
-  CHAR_RENDER_RES,
+  NPC_PORTRAIT_RES,
   buildCharacterSpriteSheet,
   drawCharacterSpriteFrame,
   drawNpcPortraitCanvas,
   drawPixelHeartFx,
   drawRestingInjuredNpc,
   getCharacterHeadTopOffset,
+  MANAGER_HEAD_TOP_OFFSET,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
@@ -115,6 +116,7 @@ import { getRelicLabel } from '../common/cabinetThemes';
 import { PixelRelicSvg } from '../common/PixelRelicSvg';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { ClubhouseDrillModal } from './ClubhouseDrillModal';
+import { useCanvasRenderScale } from './useCanvasRenderScale';
 
 export interface ClubhouseCampusViewProps {
   /** Pause keyboard capture while an external modal sits above the dashboard */
@@ -267,10 +269,10 @@ function NpcChibiPortrait({
   return (
     <canvas
       ref={ref}
-      width={w}
-      height={h}
+      width={w * NPC_PORTRAIT_RES}
+      height={h * NPC_PORTRAIT_RES}
       className="shrink-0 rounded-md border border-line-strong bg-canvas"
-      style={{ imageRendering: 'pixelated', width: w, height: h }}
+      style={{ width: w, height: h }}
     />
   );
 }
@@ -378,6 +380,9 @@ export function ClubhouseCampusView({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  const canvasW = cameraMode === 'follow_zoom' ? followView.viewW : CAMPUS_LOGICAL_WIDTH;
+  const canvasH = cameraMode === 'follow_zoom' ? followView.viewH : CAMPUS_LOGICAL_HEIGHT;
+  const { scale: canvasRender, resRef: canvasRenderResRef } = useCanvasRenderScale(canvasRef, canvasW);
   const smoothCamTargetRef = useRef<{
     x: number;
     y: number;
@@ -1079,7 +1084,7 @@ export function ClubhouseCampusView({
         const pxPerPctX = canvas.clientWidth / 100;
         const pxPerPctY = canvas.clientHeight / 100;
         const worldPx = canvas.clientHeight / vp.viewH;
-        const mgrHead = worldToViewportPct(mgr.x, mgr.y - getCharacterHeadTopOffset('M'), vp);
+        const mgrHead = worldToViewportPct(mgr.x, mgr.y - MANAGER_HEAD_TOP_OFFSET, vp);
         const people = [
           ...nextOverlayNpcs.map((tag) => ({
             x: tag.leftPct * pxPerPctX,
@@ -1095,7 +1100,7 @@ export function ClubhouseCampusView({
             halfWidth: 8 * worldPx,
             top: mgrHead.topPct * pxPerPctY - 5 * worldPx,
             chin: mgrHead.topPct * pxPerPctY + 14 * worldPx,
-            boots: mgrHead.topPct * pxPerPctY + getCharacterHeadTopOffset('M') * worldPx,
+            boots: mgrHead.topPct * pxPerPctY + MANAGER_HEAD_TOP_OFFSET * worldPx,
           },
         ];
         const faces = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.chin }));
@@ -1220,9 +1225,10 @@ export function ClubhouseCampusView({
       }
 
       // Render Pixel Canvas at crisp integer viewport resolution (640x320 or 320x240)
-      // v12.38: 2x backing store so pitch-rig players draw one sprite pixel per canvas pixel
-      const backW = vp.viewW * CHAR_RENDER_RES;
-      const backH = vp.viewH * CHAR_RENDER_RES;
+      // the backing store holds 2 to 4 pixels per world pixel, by the size it is shown at
+      const renderRes = canvasRenderResRef.current;
+      const backW = vp.viewW * renderRes;
+      const backH = vp.viewH * renderRes;
       if (canvas.width !== backW) canvas.width = backW;
       if (canvas.height !== backH) canvas.height = backH;
       const ctx = canvas.getContext('2d');
@@ -1230,7 +1236,7 @@ export function ClubhouseCampusView({
         rafId = window.requestAnimationFrame(renderFrame);
         return;
       }
-      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
+      ctx.setTransform(renderRes, 0, 0, renderRes, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, vp.viewW, vp.viewH);
       ctx.save();
@@ -1386,10 +1392,12 @@ export function ClubhouseCampusView({
             frameIdx,
             mgr.x,
             mgr.y + idleBob,
+            undefined,
+            renderRes,
           );
           // Crisp emerald diamond cursor above manager crown
           const iy = Math.round(
-            mgr.y - getCharacterHeadTopOffset('M') - 3 + idleBob,
+            mgr.y - MANAGER_HEAD_TOP_OFFSET - 3 + idleBob,
           );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(mgr.x - 3), iy - 1, 7, 3);
@@ -1438,6 +1446,8 @@ export function ClubhouseCampusView({
               frameIdx,
               npc.x,
               npc.y,
+              undefined,
+              renderRes,
             );
           },
         });
@@ -1806,21 +1816,13 @@ export function ClubhouseCampusView({
         >
           <canvas
             ref={canvasRef}
-            width={
-              (cameraMode === 'follow_zoom'
-                ? followView.viewW
-                : CAMPUS_LOGICAL_WIDTH) * CHAR_RENDER_RES
-            }
-            height={
-              (cameraMode === 'follow_zoom'
-                ? followView.viewH
-                : CAMPUS_LOGICAL_HEIGHT) * CHAR_RENDER_RES
-            }
+            width={canvasW * canvasRender.res}
+            height={canvasH * canvasRender.res}
             onClick={handleCanvasClick}
             onMouseMove={handleCanvasMouseMove}
             onMouseLeave={handleCanvasMouseLeave}
             className="block h-full w-full cursor-pointer select-none touch-manipulation"
-            style={{ imageRendering: 'pixelated' }}
+            style={{ imageRendering: canvasRender.smooth ? 'auto' : 'pixelated' }}
           />
 
           {/* Razor-Sharp Native-DPI HTML Overlay Layer (ZERO blurred Korean canvas text!) */}

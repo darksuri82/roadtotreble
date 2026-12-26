@@ -612,6 +612,12 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'wall_jump_block' ||
           // v12.85: the power clearance header springs off both feet like the header jump
           action === 'clearance_header_power' ||
+          // v15.1: the knock-down header bows back in the air and snaps through like the header jump
+          action === 'knockdown_header' ||
+          // v15.1: the keeper springs at the ball out of a deep crouch
+          action === 'gk_tip_over_bar' ||
+          action === 'gk_double_punch' ||
+          action === 'gk_claim_two_hand_land' ||
           // v13.0: the new dives, the overhead, the two headers and the body thrown at a cross
           action === 'gk_low_corner_full_stretch' ||
           action === 'gk_top_corner_onehand' ||
@@ -623,7 +629,14 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'trap_sliding_toe_rescue' ||
           action === 'pass_slide_cross_byline' ||
           action === 'def_recovery_slide_long' ||
-          action === 'shot_diving_volley';
+          action === 'shot_diving_volley' ||
+          // v15.1: three more headers bow back in the air and snap through like the header jump, and a
+          // shoulder charge throws one man through and the other off his feet
+          action === 'shot_header_downward' ||
+          action === 'shot_glancing_header' ||
+          action === 'def_high_jump_cross_cut' ||
+          action === 'def_shoulder_charge_win' ||
+          action === 'def_shoulder_charge_lose';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.

@@ -1,6 +1,7 @@
 import type { PlayerAppearance } from '../types/appearance';
+import { HERO_ART_SCALE, HERO_CELL, heroFrameGrid, renderHeroFrame } from './pitchHeroSpriteRig';
 import { PITCH_SPRITE_ACTION_SPECS, PITCH_SPRITE_FOOT_Y, poseForFrameView, resolveSdCharacterSpec } from './pitchPixelSprites';
-import { renderSdCharacterFrame, SD_SPRITE_CELL, type SdPose } from './pitchSdSpriteRig';
+import type { SdPose } from './pitchSdSpriteRig';
 import type { PitchSpriteAction } from './pitchSimTypes';
 import type { PixelGrid } from './pixelGrid';
 import { resolvePlayerAppearance, type AppearanceInputPlayer } from './playerAppearanceEngine';
@@ -29,13 +30,15 @@ export interface MatchSpriteArtInput {
 }
 
 export interface MatchSpriteArt {
-  /** one path per colour in the 64x64 cell; the feet stand on row MATCH_SPRITE_FOOT_Y, centred on column 32 */
+  /** one path per colour in the 96x96 cell; the feet stand on row MATCH_SPRITE_FOOT_Y, centred on column 48 */
   readonly paths: readonly { readonly fill: string; readonly d: string }[];
 }
 
-export const MATCH_SPRITE_CELL = SD_SPRITE_CELL;
-export const MATCH_SPRITE_CENTER_X = SD_SPRITE_CELL / 2;
-export const MATCH_SPRITE_FOOT_Y = PITCH_SPRITE_FOOT_Y;
+export const MATCH_SPRITE_CELL = HERO_CELL;
+export const MATCH_SPRITE_CENTER_X = HERO_CELL / 2;
+export const MATCH_SPRITE_FOOT_Y = PITCH_SPRITE_FOOT_Y * HERO_ART_SCALE;
+/** v15.2 how much of a scene's unit one dot takes: the man keeps his size, his dots are 1.5 times finer */
+export const MATCH_SPRITE_DOT = 1 / HERO_ART_SCALE;
 export const MATCH_SPRITE_ART_CACHE_MAX = 96;
 
 /** Pass the whole player: age and main position also decide a generated player's hair, beard and height. */
@@ -65,7 +68,7 @@ export function bakeMatchSpriteGrid(input: MatchSpriteArtInput): PixelGrid {
   const strip = PITCH_SPRITE_ACTION_SPECS[input.action];
   const frame = Math.max(0, Math.min(strip.frameCount - 1, input.frame ?? 0));
   const pose = poseForFrameView(strip.startFrame + frame, input.view ?? 0);
-  return renderSdCharacterFrame(spec, input.faceMood ? { ...pose, faceMood: input.faceMood } : pose).grid;
+  return heroFrameGrid(renderHeroFrame(spec, input.faceMood ? { ...pose, faceMood: input.faceMood } : pose));
 }
 
 const CACHE = new Map<string, MatchSpriteArt>();

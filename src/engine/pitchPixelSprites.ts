@@ -46,7 +46,6 @@ import {
   type SdCharacterSpec,
   type SdClubhouseView,
   type SdFaceMood,
-  type SdFrameRenderInfo,
   type SdFaceShape,
   type SdNumberGlyph,
   type SdPaintPalette,
@@ -58,7 +57,7 @@ import { HERO_ART_SCALE, HERO_CELL, heroFrameGrid, renderHeroFrame } from './pit
 import type { HeroFrame } from './pitchHeroSpriteRig';
 import { openPitchSpriteBakePort, warmPitchSpriteBakeWorkers } from './pitchSpriteBakePort';
 import type { OpenPitchSpriteBakePort, PitchSpriteBakePort } from './pitchSpriteBakePort';
-import type { PitchSpriteBakedCell, PitchSpriteBakeJob } from './pitchSpriteBakeJobs';
+import type { PitchSpriteBakedCell, PitchSpriteBakeJob, PitchSpriteCellBox } from './pitchSpriteBakeJobs';
 import {
   computeAgentAnimTimerRate,
   PITCH_STRIDE_MAX_CYCLES_PER_SEC,
@@ -1335,8 +1334,8 @@ export interface ClubhousePlayerFrameBakeInput extends Omit<PitchSpriteFrameBake
 }
 
 /**
- * v12.38 clubhouse walk frame painted by the pitch rig: the very same 64x64 head, hair, beard, kit
- * and body the player has on the pitch, on a calm 4-frame walk in front / back / side view.
+ * v15.2 clubhouse walk frame: the very same 96x96 figure the match draws - head, hair, beard, kit and
+ * body - on a calm 4-frame walk in front / back / side view.
  */
 export function bakeClubhousePlayerFrameGrid(
   input: ClubhousePlayerFrameBakeInput,
@@ -1345,31 +1344,19 @@ export function bakeClubhousePlayerFrameGrid(
 ): PixelGrid {
   const spec = resolveSdCharacterSpec(input);
   const poses = SD_CLUBHOUSE_WALK_POSES[view];
-  const k = ((Math.floor(frameIdx) % poses.length) + poses.length) % poses.length;
-  const info = renderSdCharacterFrame(spec, poses[k]);
-  if (input.bib) paintTrainingBib(info, spec.palette.shirt, input.bib);
-  return info.grid;
-}
-
-/** Repaints the shirt tones inside the torso box with a bib ramp (sleeves keep the kit colour). */
-function paintTrainingBib(info: SdFrameRenderInfo, shirt: SdRamp, bib: string): void {
-  const tones = new Map<string, string>([
-    [shirt.hi, shadeHex(bib, 1.22)],
-    [shirt.base, bib],
-    [shirt.sh, shadeHex(bib, 0.78)],
-    [shirt.deep, shadeHex(bib, 0.58)],
-  ]);
-  const an = info.anchors;
-  const cx = Math.round(an.torsoCenter.x);
-  const y0 = Math.round(an.neck.y) + 2;
-  const y1 = Math.round(an.pelvis.y) - 1;
-  for (let y = y0; y <= y1; y += 1) {
-    for (let x = cx - 5; x <= cx + 5; x += 1) {
-      const c = info.grid.get(x, y);
-      const t = c ? tones.get(c) : undefined;
-      if (t) info.grid.set(x, y, t);
+  const pose = poses[((Math.floor(frameIdx) % poses.length) + poses.length) % poses.length];
+  const frame = renderHeroFrame(spec, pose);
+  if (input.bib) {
+    // the bib is the same man in a shirt of its colour, seen on the chest and back only (the sleeves stay)
+    const shirt: SdRamp = { hi: shadeHex(input.bib, 1.22), base: input.bib, sh: shadeHex(input.bib, 0.78), deep: shadeHex(input.bib, 0.58) };
+    const inBib = renderHeroFrame({ ...spec, palette: { ...spec.palette, shirt } }, pose).pixels;
+    const { torsoCenter, neck, pelvis } = frame.anchors;
+    const at = (v: number) => Math.round(v * HERO_ART_SCALE);
+    for (let y = at(neck.y) + 3; y < at(pelvis.y) - 1; y += 1) {
+      for (let x = at(torsoCenter.x) - 8; x <= at(torsoCenter.x) + 8; x += 1) frame.pixels[y * HERO_CELL + x] = inBib[y * HERO_CELL + x];
     }
   }
+  return heroFrameGrid(frame);
 }
 
 export interface PixelGridBounds {
@@ -1444,9 +1431,41 @@ export interface PitchSpriteBakeRequest {
 }
 
 export interface PitchSpriteFrameSource {
-  readonly canvas: PitchSpriteStripCanvas;
+  readonly canvas: PitchSpriteStripCanvas | ImageBitmap;
   readonly sx: number;
   readonly sy: number;
+  /** v15.1 the picture is only this part of the right-facing cell (absent = a whole cell at sx, sy) ... */
+  readonly box?: PitchSpriteCellBox;
+  /** ... resized to this many screen pixels per art pixel (absent = 1) ... */
+  readonly scale?: number;
+  /** ... and is drawn mirrored for the man who faces left */
+  readonly mirrored?: boolean;
+}
+
+/** v15.1 draws a baked cell so that the whole cell would fill (dx, dy, dw, dh), wherever it is kept. */
+export function drawPitchSpriteSource(ctx: CanvasRenderingContext2D, src: PitchSpriteFrameSource, dx: number, dy: number, dw: number, dh: number): void {
+  const cell = PITCH_SPRITE_ART_CELL;
+  const image = src.canvas as unknown as CanvasImageSource;
+  const { box } = src;
+  if (!box) {
+    ctx.drawImage(image, src.sx, src.sy, cell, cell, dx, dy, dw, dh);
+    return;
+  }
+  // the box is in the picture's own pixels: the cell as large as the picture was made
+  const size = Math.round(cell * (src.scale ?? 1));
+  const kx = dw / size;
+  const ky = dh / size;
+  const top = dy + box.y * ky;
+  if (!src.mirrored) {
+    ctx.drawImage(image, 0, 0, box.w, box.h, dx + box.x * kx, top, box.w * kx, box.h * ky);
+    return;
+  }
+  const right = dx + (size - box.x) * kx;
+  ctx.translate(right, top);
+  ctx.scale(-1, 1);
+  ctx.drawImage(image, 0, 0, box.w, box.h, 0, 0, box.w * kx, box.h * ky);
+  ctx.scale(-1, 1);
+  ctx.translate(-right, -top);
 }
 
 export interface BakedPitchSpriteEntry {
@@ -1624,6 +1643,23 @@ interface SpriteStripSurface {
   readonly ctx: CanvasRenderingContext2D | null;
 }
 
+/** v15.1 one baked cell on its own: the painter's cut-out picture, or a whole cell the main thread had to paint. */
+interface SpriteCellPicture {
+  readonly st: SpriteStripBakeState;
+  readonly slot: number;
+  readonly canvas: PitchSpriteStripCanvas | ImageBitmap;
+  readonly box: PitchSpriteCellBox | undefined;
+  /** screen pixels per art pixel of the picture, and the size it was asked for (another one now: it is out of date) */
+  readonly scale: number;
+  readonly madeFor: number;
+  readonly bytes: number;
+}
+
+function releaseCellPicture(p: SpriteCellPicture): void {
+  if ('close' in p.canvas) p.canvas.close();
+  else releaseStripSurface({ canvas: p.canvas, ctx: null });
+}
+
 interface SpriteStripBakeState {
   readonly spec: SdCharacterSpec;
   /** Eager entries keep their grids; v12.45 lazy entries never retain them (canvas only). */
@@ -1641,6 +1677,8 @@ interface SpriteStripBakeState {
   /** v12.50 lazy entries: the 8-direction views (views 1..4) of the locomotion actions, on demand. */
   readonly viewSegments: (SpriteStripSurface | null | undefined)[] | null;
   readonly viewBaked: Uint8Array | null;
+  /** v15.1 lazy entries with a painter at work: one small picture per cell (frame * views + view). */
+  readonly pictures: Map<number, SpriteCellPicture>;
   bakedCount: number;
   cursor: number;
   /** v14.0.1 the strip's number at the bake worker, and whether its spec has been sent there. */
@@ -1671,10 +1709,18 @@ const BAKE_WORKER_MAX_BATCHES = 24;
 const BACKGROUND_CELLS_PER_PICTURE = 12;
 /** v14.0.1 about how long one frame of an action stays on screen (ms): when the next ones will be needed. */
 const SEGMENT_FRAME_MS = 70;
-/** v14.0.1 with the workers up the main thread paints about one missing frame per drawn picture, not 4ms of them. */
-const OFF_THREAD_ON_DEMAND_MS = 0.6;
+/** v14.0.1 with the workers up the main thread leaves a missing frame to them (v15.1 altogether, unless it is late). */
+const OFF_THREAD_ON_DEMAND_MS = 0;
 /** v14.0.1 a player keeps his last drawn frame this long (ms) before the main thread steps in within the full budget. */
-const HOLD_LAST_FRAME_MS = 50;
+const HOLD_LAST_FRAME_MS = 80;
+/**
+ * v15.1 what the baked figures of a match may take up (bytes): some ten seconds of play. The ones drawn longest
+ * ago are let go and painted again when they are next needed. Before, every pose ever shown was kept, with its
+ * margins and its mirrored copy: over a gigabyte by the end of a half.
+ */
+const PICTURE_BYTES_MAX = 112 * 1024 * 1024;
+/** v15.1 an action nobody has shown for this long (ms) is no longer painted to its end. */
+const SEGMENT_FORGOTTEN_MS = 400;
 
 /** v14.0.1 an action that has begun, in one view: its frames from the drawn one on, wanted one after the other. */
 interface UrgentSegment {
@@ -1686,6 +1732,18 @@ interface UrgentSegment {
   from: number;
   next: number;
   wantedAt: number;
+}
+
+/**
+ * v15.1 how far ahead of the frame on screen an action is painted, and in which order: the even frames before the ones
+ * between them, so a short run of missing ones only halves his steps. It used to be the whole action in every view he
+ * turned through, and more than half of it was never shown.
+ */
+const SEGMENT_LOOK_AHEAD: readonly number[] = [0, 2, 1, 4, 3, 5];
+
+/** What is on screen now before what was, its next frames before the later ones. */
+function urgentRank(seg: UrgentSegment): number {
+  return seg.wantedAt - seg.next * (SEGMENT_FRAME_MS / 2);
 }
 
 /** Action index (into PITCH_SPRITE_ACTIONS) and local frame of every global frame index. */
@@ -1776,12 +1834,21 @@ export class PitchSpriteSheetCache {
   private spareBuffers: ArrayBuffer[];
   private nextStripId: number;
   private readonly stripsById: Map<number, SpriteStripBakeState>;
+  /** v15.1 every cell picture by how recently it was drawn (oldest first), and what they take up. */
+  private readonly pictures: Set<SpriteCellPicture>;
+  private pictureBytes: number;
+  private readonly pictureBytesMax: number;
+  /** v15.1 the workers send finished pictures: only the stand, jog and sprint cycles are painted ahead of time. */
+  private takesPictures: boolean;
+  /** v15.1 screen pixels per art pixel the workers make their pictures for (1 = the art itself). */
+  private pictureScale: number;
   private readonly openBakePort: OpenPitchSpriteBakePort;
 
   constructor(options?: {
     createCanvas?: (w: number, h: number) => PitchSpriteStripCanvas | null;
     lazy?: boolean;
     openBakePort?: OpenPitchSpriteBakePort;
+    pictureBytesMax?: number;
   }) {
     this.cache = new Map();
     this.states = new Map();
@@ -1804,7 +1871,30 @@ export class PitchSpriteSheetCache {
     this.spareBuffers = [];
     this.nextStripId = 1;
     this.stripsById = new Map();
+    this.pictures = new Set();
+    this.pictureBytes = 0;
+    this.pictureBytesMax = options?.pictureBytesMax ?? PICTURE_BYTES_MAX;
+    this.takesPictures = false;
+    this.pictureScale = 1;
     this.openBakePort = options?.openBakePort ?? openPitchSpriteBakePort;
+  }
+
+  /**
+   * v15.1 the size the figures are drawn at (screen pixels per art pixel). A half or quarter step is worked into the
+   * pictures by the workers; the ones made for another size stay in use until their new ones are in.
+   */
+  public setDrawnScale(scale: number): void {
+    const quarters = Math.round(scale * 4);
+    const wanted = Math.abs(quarters / 4 - scale) < 1e-6 && quarters % 4 !== 0 ? quarters / 4 : 1;
+    if (wanted === this.pictureScale) return;
+    this.pictureScale = wanted;
+    this.urgent = [];
+    for (const st of this.states.values()) {
+      st.sent.fill(0);
+      st.asked.fill(0);
+      st.open.clear();
+      st.feedCursor = 0;
+    }
   }
 
   /** v14.0.1 whether a worker is doing the painting. */
@@ -1856,26 +1946,34 @@ export class PitchSpriteSheetCache {
   /** The missing cell that will be on screen soonest: what is being drawn now first, its next frame before the later ones. */
   private nextUrgentCell(): { st: SpriteStripBakeState; slot: number } | null {
     const queue = this.urgent;
-    while (queue.length > 0) {
-      let at = 0;
-      for (let i = 1; i < queue.length; i += 1) {
-        if (queue[i].wantedAt - queue[i].next * SEGMENT_FRAME_MS > queue[at].wantedAt - queue[at].next * SEGMENT_FRAME_MS) at = i;
+    // without pictures (no `createImageBitmap` in the worker) an action is still painted whole, into its own canvas
+    const whole = !this.takesPictures;
+    for (;;) {
+      let at = -1;
+      for (let i = queue.length - 1; i >= 0; i -= 1) {
+        const seg = queue[i];
+        const forgotten = !whole && this.frameStartedAt - seg.wantedAt > SEGMENT_FORGOTTEN_MS;
+        if (seg.st.dropped || forgotten || (whole && seg.next >= seg.frameCount)) {
+          if (forgotten) seg.st.asked[seg.key] = 0;
+          seg.st.open.delete(seg.key);
+          queue[i] = queue[queue.length - 1];
+          queue.pop();
+          if (at === queue.length) at = i;
+          continue;
+        }
+        if (!whole && seg.next >= SEGMENT_LOOK_AHEAD.length) continue;
+        if (at < 0 || urgentRank(seg) > urgentRank(queue[at])) at = i;
       }
+      if (at < 0) return null;
       const seg = queue[at];
       const { st, key } = seg;
-      if (st.dropped || seg.next >= seg.frameCount) {
-        queue[at] = queue[queue.length - 1];
-        queue.pop();
-        st.open.delete(key);
-        continue;
-      }
-      const slot = (seg.startFrame + ((seg.from + seg.next) % seg.frameCount)) * PITCH_SPRITE_VIEW_COUNT + (key % PITCH_SPRITE_VIEW_COUNT);
+      const ahead = whole ? seg.next : SEGMENT_LOOK_AHEAD[seg.next];
       seg.next += 1;
+      const slot = (seg.startFrame + ((seg.from + ahead) % seg.frameCount)) * PITCH_SPRITE_VIEW_COUNT + (key % PITCH_SPRITE_VIEW_COUNT);
       if (st.sent[slot] === 1 || this.isCellBaked(st, slot)) continue;
       st.sent[slot] = 1;
       return { st, slot };
     }
-    return null;
   }
 
   /** The next cell of the background order, round the squad, that is neither painted nor on its way. */
@@ -1885,11 +1983,12 @@ export class PitchSpriteSheetCache {
     for (let k = 0; k < states.length; k += 1) {
       const st = states[this.roundRobin % states.length];
       this.roundRobin = (this.roundRobin + 1) % states.length;
-      while (st.feedCursor < st.order.length) {
+      const upTo = this.takesPictures ? st.essentialCount : st.order.length;
+      while (st.feedCursor < upTo) {
         const f = st.order[st.feedCursor];
         st.feedCursor += 1;
         const slot = f * PITCH_SPRITE_VIEW_COUNT;
-        if (st.baked[f] === 1 || st.sent[slot] === 1) continue;
+        if (st.sent[slot] === 1 || this.isCellBaked(st, slot)) continue;
         st.sent[slot] = 1;
         this.backgroundLeft -= 1;
         return { st, slot };
@@ -1899,6 +1998,8 @@ export class PitchSpriteSheetCache {
   }
 
   private isCellBaked(st: SpriteStripBakeState, slot: number): boolean {
+    const picture = st.pictures.get(slot);
+    if (picture) return picture.madeFor === this.pictureScale;
     const view = slot % PITCH_SPRITE_VIEW_COUNT;
     const f = (slot - view) / PITCH_SPRITE_VIEW_COUNT;
     return view === 0 ? st.baked[f] === 1 : st.viewBaked?.[f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1)] === 1;
@@ -1925,16 +2026,25 @@ export class PitchSpriteSheetCache {
       if (jobs.length === 0) return;
       this.batchesOut += 1;
       const spare = this.spareBuffers.splice(0, jobs.length);
-      port.post({ t: 'bake', cell: PITCH_SPRITE_ART_CELL, jobs, spare }, spare);
+      port.post({ t: 'bake', cell: PITCH_SPRITE_ART_CELL, scale: this.pictureScale, jobs, spare }, spare);
     }
   }
 
   /** One cell came back from the worker: into its segment, unless the main thread was quicker. */
   private storeBakedCell(cell: PitchSpriteBakedCell): void {
     const st = this.stripsById.get(cell.strip);
-    if (!st || this.isCellBaked(st, cell.slot)) return;
+    if (!st || this.isCellBaked(st, cell.slot)) {
+      cell.bitmap?.close();
+      return;
+    }
     const view = cell.slot % PITCH_SPRITE_VIEW_COUNT;
     const f = (cell.slot - view) / PITCH_SPRITE_VIEW_COUNT;
+    if (cell.bitmap && cell.box) {
+      this.takesPictures = true;
+      const { scale = 1, box } = cell;
+      this.keepPicture({ st, slot: cell.slot, canvas: cell.bitmap, box, scale, madeFor: scale, bytes: box.w * box.h * 4 });
+      return;
+    }
     const seg = view === 0 ? this.segmentFor(st, FRAME_ACTION_INDEX[f]) : this.viewSegmentFor(st, FRAME_ACTION_INDEX[f], view);
     const scratch = seg?.ctx ? this.flushScratch(seg.ctx) : null;
     if (!cell.words || !seg?.ctx || !scratch) {
@@ -1946,6 +2056,79 @@ export class PitchSpriteSheetCache {
     seg.ctx.putImageData(scratch.image, FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_ART_CELL, 0);
     if (view === 0) this.markBaked(st, f);
     else if (st.viewBaked) st.viewBaked[f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1)] = 1;
+  }
+
+  /** v15.1 a baked cell on its own; past what the figures may take up, the ones drawn longest ago go. */
+  private keepPicture(p: SpriteCellPicture): void {
+    const { st, slot } = p;
+    const view = slot % PITCH_SPRITE_VIEW_COUNT;
+    const f = (slot - view) / PITCH_SPRITE_VIEW_COUNT;
+    const outdated = st.pictures.get(slot);
+    if (outdated) this.dropPicture(outdated);
+    st.pictures.set(slot, p);
+    this.pictures.add(p);
+    this.pictureBytes += p.bytes;
+    if (view === 0) this.markBaked(st, f);
+    else if (st.viewBaked) st.viewBaked[f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1)] = 1;
+    for (const old of this.pictures) {
+      if (this.pictureBytes <= this.pictureBytesMax || old === p) break;
+      this.dropPicture(old);
+    }
+  }
+
+  /** Lets a cell go: it is missing again, and its action is ordered anew when it is next drawn. */
+  private dropPicture(p: SpriteCellPicture): void {
+    const { st, slot } = p;
+    const view = slot % PITCH_SPRITE_VIEW_COUNT;
+    const f = (slot - view) / PITCH_SPRITE_VIEW_COUNT;
+    this.pictures.delete(p);
+    this.pictureBytes -= p.bytes;
+    st.pictures.delete(slot);
+    if (view === 0) {
+      st.baked[f] = 0;
+      st.bakedCount -= 1;
+    } else if (st.viewBaked) st.viewBaked[f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1)] = 0;
+    st.sent[slot] = 0;
+    st.asked[FRAME_ACTION_INDEX[f] * PITCH_SPRITE_VIEW_COUNT + view] = 0;
+    if (st.lastSource?.canvas === p.canvas) st.lastSource = null;
+    releaseCellPicture(p);
+  }
+
+  /** The cell as it is drawn, where it is a picture of its own (null = it is not). */
+  private pictureSource(st: SpriteStripBakeState, f: number, view: number, row: 0 | 1): PitchSpriteFrameSource | null {
+    const p = st.pictures.get(f * PITCH_SPRITE_VIEW_COUNT + view);
+    if (!p) return null;
+    // drawn now: the last to be let go
+    this.pictures.delete(p);
+    this.pictures.add(p);
+    return p.box
+      ? { canvas: p.canvas, sx: 0, sy: 0, box: p.box, scale: p.scale, mirrored: row === 1 }
+      : { canvas: p.canvas, sx: 0, sy: row * PITCH_SPRITE_ART_CELL };
+  }
+
+  /** v15.1 one cell painted here while the workers are up: a small canvas of its own, not a whole action's. */
+  private paintPicture(st: SpriteStripBakeState, f: number, view: number): void {
+    const canvas = this.createCanvas(PITCH_SPRITE_ART_CELL, PITCH_SPRITE_STRIP_H);
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    flushHeroCellToStrip(ctx, renderHeroFrame(st.spec, poseForFrameView(f, view)), 0, this.flushScratch(ctx));
+    this.keepPicture({ st, slot: f * PITCH_SPRITE_VIEW_COUNT + view, canvas, box: undefined, scale: 1, madeFor: this.pictureScale, bytes: PITCH_SPRITE_ART_CELL * PITCH_SPRITE_STRIP_H * 4 });
+  }
+
+  /** v15.1 instead of a missing frame: itself in the size of before, or the one next to it in the same view, so his legs keep turning. */
+  private nearestSource(st: SpriteStripBakeState, f: number, viewIn: number, row: 0 | 1): PitchSpriteFrameSource | null {
+    const loops = VIEW_ACTION_FLAG[FRAME_ACTION_INDEX[f]] === 1;
+    const view = loops && viewIn < PITCH_SPRITE_VIEW_COUNT ? viewIn : 0;
+    const { startFrame, frameCount } = PITCH_SPRITE_ACTION_SPECS[PITCH_SPRITE_ACTIONS[FRAME_ACTION_INDEX[f]]];
+    const local = FRAME_LOCAL_INDEX[f];
+    for (const d of loops ? [0, -1, 1, -2, 2] : [0, -1]) {
+      const at = local + d;
+      if (!loops && at < 0) continue;
+      const src = this.pictureSource(st, startFrame + ((at + frameCount) % frameCount), view, row);
+      if (src) return src;
+    }
+    return null;
   }
 
   /** Whether he stays on his last drawn frame for this picture: the one wanted is missing and on its way. */
@@ -2059,6 +2242,10 @@ export class PitchSpriteSheetCache {
   private bakeFrame(st: SpriteStripBakeState, frameIndex: number): void {
     const f = clampFrameIndex(frameIndex);
     if (st.baked[f] === 1) return;
+    if (this.portReady && !st.strip) {
+      this.paintPicture(st, f, 0);
+      return;
+    }
     const frame = renderHeroFrame(st.spec, poseForFrame(f));
     if (st.strip) {
       if (st.strip.ctx) {
@@ -2094,6 +2281,8 @@ export class PitchSpriteSheetCache {
     if (!segs || !baked) return null;
     const ai = FRAME_ACTION_INDEX[f];
     if (VIEW_ACTION_FLAG[ai] !== 1) return null;
+    const picture = this.pictureSource(st, f, view, mirror);
+    if (picture) return picture;
     const bi = f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1);
     let seg: SpriteStripSurface | null | undefined = segs[ai * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1)];
     if (baked[bi] !== 1) {
@@ -2102,6 +2291,12 @@ export class PitchSpriteSheetCache {
         return null;
       }
       const t = spriteBakeNowMs();
+      if (this.portReady) {
+        this.paintPicture(st, f, view);
+        this.askForSegment(st, f, view);
+        this.onDemandSpentMs += spriteBakeNowMs() - t;
+        return this.pictureSource(st, f, view, mirror);
+      }
       seg = this.viewSegmentFor(st, ai, view);
       if (!seg?.ctx) return null;
       const frame = renderHeroFrame(st.spec, poseForFrameView(f, view));
@@ -2225,6 +2420,7 @@ export class PitchSpriteSheetCache {
         ? Array.from<SpriteStripSurface | null | undefined>({ length: PITCH_SPRITE_ACTIONS.length * (PITCH_SPRITE_VIEW_COUNT - 1) })
         : null,
       viewBaked: this.lazy ? new Uint8Array(PITCH_SPRITE_FRAME_COUNT * (PITCH_SPRITE_VIEW_COUNT - 1)) : null,
+      pictures: new Map(),
       bakedCount: 0,
       cursor: 0,
       id: this.nextStripId,
@@ -2264,7 +2460,13 @@ export class PitchSpriteSheetCache {
         const row = (rowIn & 1) as 0 | 1;
         const view = rowIn >> 1;
         const wanted = clampFrameIndex(frameIndex);
-        if (this.portReady && st.lastSource && this.isHeld(st, wanted, view)) return st.lastSource;
+        if (this.portReady && st.lastSource && this.isHeld(st, wanted, view)) {
+          const near = this.nearestSource(st, wanted, view, row);
+          if (!near) return st.lastSource;
+          st.heldSince = 0;
+          st.lastSource = near;
+          return near;
+        }
         st.heldSince = 0;
         const viewSrc = view > 0 && view < PITCH_SPRITE_VIEW_COUNT ? this.viewFrameSource(st, wanted, view, row) : null;
         if (viewSrc) {
@@ -2273,6 +2475,11 @@ export class PitchSpriteSheetCache {
         }
         const f = this.bakeOrStandIn(st, wanted);
         if (st.strip) return { canvas: st.strip.canvas, sx: f * PITCH_SPRITE_ART_CELL, sy: row * PITCH_SPRITE_ART_CELL };
+        const picture = this.pictureSource(st, f, 0, row);
+        if (picture) {
+          st.lastSource = picture;
+          return picture;
+        }
         const seg = this.segmentFor(st, FRAME_ACTION_INDEX[f]);
         st.lastSource = seg ? { canvas: seg.canvas, sx: FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_ART_CELL, sy: row * PITCH_SPRITE_ART_CELL } : null;
         return st.lastSource;
@@ -2343,7 +2550,11 @@ export class PitchSpriteSheetCache {
     if (this.portReady) {
       this.backgroundLeft = BACKGROUND_CELLS_PER_PICTURE;
       this.feedWorker();
-      return this.pendingFrameCount;
+      if (!this.takesPictures) return this.pendingFrameCount;
+      // standing, jogging and sprinting are ordered: the rest is painted as it is played
+      let left = 0;
+      for (const st of states) left += Math.max(0, st.essentialCount - st.feedCursor);
+      return left;
     }
     const t0 = spriteBakeNowMs();
     let idle = 0;
@@ -2388,6 +2599,12 @@ export class PitchSpriteSheetCache {
     if (st.segments) for (const seg of st.segments) releaseStripSurface(seg);
     // v12.61: the 8-direction view canvases are released too (they were left for the GC before)
     if (st.viewSegments) for (const seg of st.viewSegments) releaseStripSurface(seg);
+    for (const p of st.pictures.values()) {
+      this.pictures.delete(p);
+      this.pictureBytes -= p.bytes;
+      releaseCellPicture(p);
+    }
+    st.pictures.clear();
   }
 
   public dispose(): void {
@@ -2462,7 +2679,7 @@ function resolveHalfStepFrame(src: PitchSpriteFrameSource, deviceScale: number):
     id = halfStepSourceSeq;
     halfStepSourceIds.set(src.canvas, id);
   }
-  const cell = (src.sx / PITCH_SPRITE_ART_CELL) * 2 + src.sy / PITCH_SPRITE_ART_CELL;
+  const cell = (src.sx / PITCH_SPRITE_ART_CELL) * 2 + (src.mirrored ? 1 : src.sy / PITCH_SPRITE_ART_CELL);
   const key = (id * 8192 + cell) * 64 + Math.round(deviceScale * 4);
   const kept = halfStepFigures.get(key);
   if (kept) {
@@ -2497,17 +2714,7 @@ function resolveHalfStepFrame(src: PitchSpriteFrameSource, deviceScale: number):
   if (!octx) return null;
   wctx.imageSmoothingEnabled = false;
   wctx.clearRect(0, 0, work, work);
-  wctx.drawImage(
-    src.canvas as unknown as CanvasImageSource,
-    src.sx,
-    src.sy,
-    PITCH_SPRITE_ART_CELL,
-    PITCH_SPRITE_ART_CELL,
-    0,
-    0,
-    work,
-    work,
-  );
+  drawPitchSpriteSource(wctx, src, 0, 0, work, work);
   octx.imageSmoothingEnabled = true;
   octx.clearRect(0, 0, out, out);
   octx.drawImage(halfStepWork, 0, 0, work, work, 0, 0, out, out);
@@ -2537,6 +2744,13 @@ export function drawBakedPitchSpriteFrame(
   ctx.imageSmoothingEnabled = false;
   // device pixels per art pixel: whole, or a half or quarter step
   const quarters = (device / PITCH_SPRITE_ART_SCALE) * 4;
+  if (src.scale !== undefined && src.scale !== 1) {
+    // resized by the painter already: laid down pixel for pixel, eased only while the size of the figures changes
+    ctx.imageSmoothingEnabled = Math.abs(src.scale * 4 - quarters) > 1e-6;
+    drawPitchSpriteSource(ctx, src, dx, dy, dw, dh);
+    ctx.imageSmoothingEnabled = false;
+    return true;
+  }
   if (Math.abs(quarters - Math.round(quarters)) < 1e-6 && Math.round(quarters) % 4 !== 0) {
     const ready = resolveHalfStepFrame(src, Math.round(quarters) / 4);
     if (ready) {
@@ -2544,17 +2758,7 @@ export function drawBakedPitchSpriteFrame(
       return true;
     }
   }
-  ctx.drawImage(
-    src.canvas as unknown as CanvasImageSource,
-    src.sx,
-    src.sy,
-    PITCH_SPRITE_ART_CELL,
-    PITCH_SPRITE_ART_CELL,
-    dx,
-    dy,
-    dw,
-    dh,
-  );
+  drawPitchSpriteSource(ctx, src, dx, dy, dw, dh);
   return true;
 }
 

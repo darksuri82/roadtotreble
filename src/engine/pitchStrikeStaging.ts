@@ -10,9 +10,9 @@
 import type { PitchSpriteAction } from './pitchSimTypes';
 import type { SdArmPose, SdLegPose, SdPose } from './pitchSdSpriteRig';
 
-type Strip = readonly SdPose[];
-type Leg = readonly [hip: number, knee: number, reach?: number, ab?: number, toe?: number];
-type Arm = readonly [sh: number, el: number, reach?: number, ab?: number];
+export type Strip = readonly SdPose[];
+export type Leg = readonly [hip: number, knee: number, reach?: number, ab?: number, toe?: number];
+export type Arm = readonly [sh: number, el: number, reach?: number, ab?: number];
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -23,7 +23,7 @@ const arm = ([sh, el, reach = 1, ab = 24]: Arm): SdArmPose => ({ sh, el, ab, rea
 /** the boot carries on the line of the shin, a little short of straight */
 const pointed = (hip: number, knee: number): number => hip - knee + 34;
 
-interface Beat {
+export interface Beat {
   readonly p: number;
   readonly R: Leg;
   readonly L: Leg;
@@ -39,7 +39,7 @@ interface Beat {
 }
 
 /** A beat written out in full; the look in his eyes and the smear stay with the frame it replaces. */
-function beat(was: SdPose, b: Beat): SdPose {
+export function beat(was: SdPose, b: Beat): SdPose {
   return {
     yaw: b.y ?? was.yaw,
     headYaw: b.y !== undefined ? b.y + 30 : was.headYaw,
@@ -74,7 +74,7 @@ const tweenArm = (a: SdArmPose, b: SdArmPose, t: number): SdArmPose => ({
   ab: mix(a.ab ?? 14, b.ab ?? 14, t),
   reach: mix(a.reach ?? 1, b.reach ?? 1, t),
 });
-function blend(a: SdPose, b: SdPose, t: number): SdPose {
+export function blend(a: SdPose, b: SdPose, t: number): SdPose {
   return {
     ...(t > 0.5 ? b : a),
     yaw: mix(a.yaw, b.yaw, t),

@@ -18,13 +18,47 @@ export interface PitchSpriteBakeJob {
 export type PitchSpriteBakeRequestMessage =
   | { readonly t: 'strip'; readonly strip: number; readonly spec: SdCharacterSpec }
   | { readonly t: 'drop'; readonly strip: number }
-  | { readonly t: 'bake'; /** art pixels a side */ readonly cell: number; readonly jobs: readonly PitchSpriteBakeJob[]; /** used-up cells to paint into again */ readonly spare: readonly ArrayBuffer[] };
+  | { readonly t: 'bake'; /** art pixels a side */ readonly cell: number; /** v15.1 screen pixels per art pixel the pictures are made for (1 = the art itself) */ readonly scale?: number; readonly jobs: readonly PitchSpriteBakeJob[]; /** used-up cells to paint into again */ readonly spare: readonly ArrayBuffer[] };
 
 export interface PitchSpriteBakedCell {
   readonly strip: number;
   readonly slot: number;
   /** cell x cell * 2 RGBA words (right-facing over left-facing); null = the main thread has to paint it */
   readonly words: Uint32Array<ArrayBuffer> | null;
+  /** v15.1 instead of the words, where the worker can make one: a finished picture of the right-facing figure alone */
+  readonly bitmap?: ImageBitmap;
+  /** v15.1 what part of the cell (resized to `scale`) that picture is */
+  readonly box?: PitchSpriteCellBox;
+  readonly scale?: number;
+}
+
+/** v15.1 the painted part of a cell (pixels of the right-facing figure). */
+export interface PitchSpriteCellBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** v15.1 the smallest box round the right-facing figure of a packed cell (null = nothing is painted). */
+export function measureHeroCellBox(words: Uint32Array, cell: number): PitchSpriteCellBox | null {
+  let x0 = cell;
+  let x1 = -1;
+  let y0 = -1;
+  let y1 = -1;
+  for (let y = 0; y < cell; y += 1) {
+    const row = y * cell;
+    let x = 0;
+    while (x < cell && words[row + x] === 0) x += 1;
+    if (x === cell) continue;
+    if (y0 < 0) y0 = y;
+    y1 = y;
+    if (x < x0) x0 = x;
+    let r = cell - 1;
+    while (r > x1 && words[row + r] === 0) r -= 1;
+    if (r > x1) x1 = r;
+  }
+  return y0 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
 export type PitchSpriteBakeReplyMessage =

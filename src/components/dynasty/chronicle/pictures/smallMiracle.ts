@@ -315,7 +315,7 @@ export const SMALL_MIRACLE_PICTURES = {
     people: [
       { who: 5, shirt: 'ours', x: 284, footY: 84, action: 'react_hands_on_head', frame: 1, view: 1, flip: true, shadow: false },
       { who: 'star', shirt: 'own', x: 262, footY: 85, action: 'idle', frame: 1, view: 1, flip: true, faceMood: 'joy', shadow: false },
-      { who: 'manager', x: 238, footY: 84, side: true, arm: 'plead', flip: true },
+      { who: 'manager', x: 234, footY: 84, side: true, arm: 'plead', flip: true },
     ],
   },
 
@@ -610,7 +610,7 @@ export const SMALL_MIRACLE_PICTURES = {
     people: [
       { who: 6, shirt: 'ours', x: 224, footY: 94, action: 'jog', frame: 4, view: 0, flip: true, faceMood: 'determined', shadow: false, within: [90, 20, 200, 56] },
       { who: 'star', shirt: 'own', x: 184, footY: 94, action: 'jog', frame: 1, view: 0, flip: true, faceMood: 'joy', shadow: false, within: [90, 20, 200, 60] },
-      { who: 'manager', x: 144, footY: 91, side: true, arm: 'point', flip: true },
+      { who: 'manager', x: 135, footY: 91, side: true, arm: 'point', flip: true },
     ],
   },
 

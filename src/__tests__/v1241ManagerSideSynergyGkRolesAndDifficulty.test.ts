@@ -39,7 +39,8 @@ import {
   bakeManagerFrameGrid,
   FEMALE_MANAGER_HAIRS,
   MALE_MANAGER_HAIRS,
-  MANAGER_SIDE_SKULL_SPANS,
+  MANAGER_RIG_CELL,
+  managerHeadJoint,
 } from '../engine/clubhouseManagerRig';
 import { ALL_PLAYERS } from '../engine/dataLoader';
 import { hashPixelGrid } from '../engine/pitchPixelSprites';
@@ -98,21 +99,7 @@ function makeSquad(offset: number): Player[] {
 }
 
 describe('v12.41.0 manager side profile · fake club synergy · GK roles · difficulty · role guide', () => {
-  it('1. side skull is a compact 16-bit profile (x 0..17, one 1px nose tip at x 18) and the skinhead is a real style', () => {
-    for (const gender of ['male', 'female'] as const) {
-      const spans = MANAGER_SIDE_SKULL_SPANS[gender];
-      expect(spans).toHaveLength(19);
-      let noseRows = 0;
-      for (const [a, c] of spans) {
-        expect(a).toBeGreaterThanOrEqual(0);
-        expect(c).toBeLessThanOrEqual(18);
-        if (c === 18) noseRows += 1;
-      }
-      expect(noseRows).toBe(1);
-      const widest = Math.max(...spans.map(([a, c]) => c - a + 1));
-      expect(widest).toBeLessThanOrEqual(19);
-    }
-
+  it('1. the side head is a compact profile with a nose, and the skinhead is a real style', () => {
     // a full skinhead joins the balding style for male managers only
     expect(MALE_MANAGER_HAIRS).toContain('shaved');
     expect(MALE_MANAGER_HAIRS).toContain('bald');
@@ -130,12 +117,36 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
         hashPixelGrid(bakeManagerFrameGrid(bald, view, 0)),
       );
     }
+    // the face looks right: the outline steps out at the nose and back in under it
+    for (const gender of ['male', 'female'] as const) {
+      const g = bakeManagerFrameGrid(resolveManagerRigSourceFromAvatar(avatar(gender === 'male' ? 'shaved' : 'updo_bun', gender)), 'side', 0);
+      const edge = (y: number) => {
+        let x = MANAGER_RIG_CELL - 1;
+        while (x > 0 && !g.get(x, y)) x -= 1;
+        return x;
+      };
+      const { y: joint } = managerHeadJoint(gender);
+      const face = Array.from({ length: 16 }, (_, i) => edge(joint + 1 + i)); // from under the fringe to the chin;
+      const nose = face.indexOf(Math.max(...face));
+      expect(nose, gender).toBeGreaterThan(2);
+      expect(nose, gender).toBeLessThan(13);
+      expect(face[nose] - face[0], gender).toBeGreaterThanOrEqual(1);
+      expect(face[nose] - face[15], gender).toBeGreaterThanOrEqual(2);
+      // no wider than the head seen from the front, ears and all
+      const front = bakeManagerFrameGrid(resolveManagerRigSourceFromAvatar(avatar(gender === 'male' ? 'shaved' : 'updo_bun', gender)), 'front', 0);
+      const span = (grid: typeof g, y: number) => {
+        const xs = Array.from({ length: MANAGER_RIG_CELL }, (_, x) => x).filter((x) => grid.get(x, y));
+        return xs[xs.length - 1] - xs[0] + 1;
+      };
+      expect(span(g, joint + 2), gender).toBeLessThanOrEqual(span(front, joint + 2) + 2);
+    }
     // the skinhead shows a full skull of skin where the balding style keeps its side/back fringe
     const countSkin = (src: typeof shaved) => {
       const g = bakeManagerFrameGrid(src, 'side', 0);
+      const light = (hex: string) => [1, 3, 5].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0);
       let n = 0;
-      for (let y = 0; y < 30; y += 1) {
-        for (let x = 0; x < 64; x += 1) if (g.get(x, y) === src.skinBase) n += 1;
+      for (let y = 0; y < managerHeadJoint('male').y + 12; y += 1) {
+        for (let x = 0; x < MANAGER_RIG_CELL; x += 1) if (light(g.get(x, y) ?? '#000000') >= light(src.skinShadow)) n += 1;
       }
       return n;
     };

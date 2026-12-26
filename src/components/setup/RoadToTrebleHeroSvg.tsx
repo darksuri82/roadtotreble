@@ -1,9 +1,12 @@
 import { useId, useMemo } from 'react';
+import { MANAGER_RIG_DOT } from '../../engine/clubhouseManagerRig';
 import type { ManagerAvatarConfig } from '../../types/game';
 import type { JerseyPattern } from '../../types/league';
 import {
   getManagerAvatarHiResRects,
   guardClubKitContrast,
+  MANAGER_AVATAR_CENTER_X,
+  MANAGER_AVATAR_FOOT_Y,
 } from '../common/PixelManagerAvatar';
 import { getPixelTrophyRects } from '../common/PixelTrophySvg';
 
@@ -17,7 +20,7 @@ interface RoadToTrebleHeroSvgProps {
 
 /**
  * v12.40: the diorama is painted on a 2x art grid (2 art pixels per viewBox unit) so the stadium,
- * stairs, trophies and goat share the 64x64 head-coach rig's pixel density. The viewBox stays
+ * stairs, trophies and goat share one pixel density; the head coach is half as fine again. The viewBox stays
  * `0 0 280 108`; art layers sit in a `scale(0.5)` group.
  */
 export const HERO_ART_SCALE = 2;
@@ -1038,9 +1041,8 @@ function buildFlagPaths(primary: string, secondary: string, pattern: JerseyPatte
 
 /**
  * High-density 16-bit diorama of the "Road To Treble" (viewBox 280x108, art at 2x): night stadium
- * (tiered crowd, LED boards, lattice floodlights, starry sky), the user's club flag and 64x64 head
- * coach (`getManagerAvatarHiResRects`, the rig that replaced the legacy 28x34 `getManagerAvatarRects`
- * chibi here), a 4-step marble-gold road with stairs, railings and turf edges, the league / domestic
+ * (tiered crowd, LED boards, lattice floodlights, starry sky), the user's club flag and head
+ * coach (`getManagerAvatarHiResRects`), a 4-step marble-gold road with stairs, railings and turf edges, the league / domestic
  * cup / UCL Big Ears trophies on their plinths, and the summit GOAT (고트).
  */
 export function RoadToTrebleHeroSvg({
@@ -1132,7 +1134,7 @@ export function RoadToTrebleHeroSvg({
       {/* 3. Towers, turf, 4-step marble-gold road, trophies (EPL_TROPHY / CUP_TROPHY / UCL_TROPHY), GOAT, ball */}
       <HeroBackdropLayerView layer={backdrop.front} id="f" />
 
-      {/* 4. Club flag in the user's colours + pattern, then the 64x64 head coach */}
+      {/* 4. Club flag in the user's colours + pattern, then the head coach */}
       <g transform={`scale(0.5) translate(4 ${startTop - 86})`}>
         {flagPaths.map((p) => (
           <path key={`flag-${p.fill}`} d={p.d} fill={p.fill} />
@@ -1142,7 +1144,7 @@ export function RoadToTrebleHeroSvg({
         <rect x="46" y={startTop + 7} width="32" height="2" fill="#5e4b31" opacity="0.45" />
         <rect x="50" y={startTop + 8} width="24" height="2" fill="#3d301e" opacity="0.4" />
       </g>
-      <g transform={`scale(0.5) translate(38 ${startTop + 9 - 56})`}>
+      <g transform={`scale(0.5) translate(${62 - MANAGER_AVATAR_CENTER_X * MANAGER_RIG_DOT} ${startTop + 11 - MANAGER_AVATAR_FOOT_Y * MANAGER_RIG_DOT}) scale(${MANAGER_RIG_DOT})`}>
         {managerPaths.map((p) => (
           <path key={`mgr-${p.fill}`} d={p.d} fill={p.fill} />
         ))}

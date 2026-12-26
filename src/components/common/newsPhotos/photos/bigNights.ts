@@ -250,11 +250,8 @@ const HANDSHAKE: NewsPhoto = {
     f.rect(255, 93, 2, 5, 'y').line(247, 95, 250, 98, 'y', 2).line(264, 95, 261, 98, 'y', 2);
   }, [['hero-pixel-twinkle-slow', (k) => { k.rect(157, 92, 17, 3, 'a').rect(164, 85, 3, 16, 'a').rect(161, 89, 9, 9, 'a').rect(163, 91, 5, 5, '8'); }]]),
   people: (meta) => [
-    // only the outstretched arm of each, then the man himself over his own shoulder
-    { who: 'manager', side: true, x: 232, footY: 136, arm: 'point', within: [242, 96, 14, 24] },
-    { who: 'rival', side: true, x: 280, footY: 136, flip: true, arm: 'point', within: [256, 96, 14, 24] },
-    { who: 'manager', side: true, x: 236, footY: 128, glare: !isCool(meta) },
-    { who: 'rival', side: true, x: 276, footY: 128, flip: true, glare: !isCool(meta) },
+    { who: 'manager', side: true, x: 244, footY: 128, arm: 'shake', glare: !isCool(meta) },
+    { who: 'rival', side: true, x: 268, footY: 128, flip: true, arm: 'shake', glare: !isCool(meta) },
   ],
 };
 

@@ -393,7 +393,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   it('8. S / M / L tiers keep head-top L < M < S on standing, running and jumping frames', { timeout: 30_000 }, () => {
     // v12.45: the keeper's collapse save and the diving header end lying flat (height reads as length)
     // v12.58: the diving catch lies out like the dive
-    const lying = new Set<PitchSpriteAction>(['gk_dive', 'slide_tackle', 'gk_low_collapse_save', 'shot_diving_header', 'gk_dive_catch']);
+    // v15.1: the keeper smothering the ball is curled over it on the grass
+    const lying = new Set<PitchSpriteAction>(['gk_dive', 'slide_tackle', 'gk_low_collapse_save', 'shot_diving_header', 'gk_dive_catch', 'gk_smother_hold_ground']);
     for (const hairStyle of ['short_neat', 'afro', 'long_flow'] as const) {
       for (const f of PITCH_SPRITE_FRAMES) {
         if (lying.has(f.action)) continue;

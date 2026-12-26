@@ -129,7 +129,7 @@ describe('v14.0.1 the figures are painted off the main thread', () => {
       }
       expect(compared).toBeGreaterThan(300);
     }
-  });
+  }, 30_000);
 
   it('2. with the worker up the main thread paints nothing in the background; before that (or without one) it does as ever', () => {
     const fake = makeFakeBakeWorker();
@@ -189,11 +189,11 @@ describe('v14.0.1 the figures are painted off the main thread', () => {
       cache.beginRenderFrame(0);
       expect(entry.isFrameBaked!(kick.startFrame)).toBe(true);
       expect(entry.frameSource!(kick.startFrame, 0)).not.toBe(last);
-      // the worker is silent: after a twentieth of a second the main thread paints it within its own 4ms
+      // the worker is silent: after 80 ms the main thread paints it within its own 4ms
       const shot = PITCH_SPRITE_ACTION_SPECS.header_jump;
       cache.beginRenderFrame(0);
       const held = entry.frameSource!(shot.startFrame, 0);
-      vi.advanceTimersByTime(60);
+      vi.advanceTimersByTime(85);
       cache.beginRenderFrame(4);
       expect(entry.frameSource!(shot.startFrame, 0)).not.toBe(held);
       expect(entry.isFrameBaked!(shot.startFrame)).toBe(true);

@@ -12,6 +12,7 @@ import { PITCH_SPRITE_ACTION_SPECS, PITCH_SPRITE_VIEW_ACTIONS, poseForFrameView 
 import type { MotionDrawView, ResolvedAgentSpriteFrame } from './pitchPixelSprites';
 import type { GaitDressState } from './pitchGaitDress';
 import { resolveGaitPlayDirection } from './pitchGaitDress';
+import { PITCH_WORLD_TURF_W } from './pitchCameraEngine';
 import { resolveLocomotionStrideLength } from './pitchSimTypes';
 import type { PitchSpriteAction } from './pitchSimTypes';
 
@@ -21,6 +22,7 @@ export const FOOT_LOCK_MAX_PX = 5;
 export const FOOT_LOCK_GAIN = 0.8;
 /** ... and of the step between two poses: half on the body, half on the boot, so neither judders. */
 export const FOOT_LOCK_POSE_GAIN = 0.5;
+/** Sprite px of a stride unit as the strips are drawn (the turf was 1500 px long when the strides were solved). */
 const TURF_PX_PER_STRIDE_UNIT = 1500;
 const TRAVEL_DEG = { forward: 0, back: 180, side: 90 } as const;
 /** Boots within this much (px) of the lowest one are on the ground. */
@@ -170,7 +172,7 @@ export function resolveGaitFootLock(c: GaitFootLockInput, out: GaitFootLockShift
   const way = (VIEW_HEADING[c.row >> 1] + TRAVEL_DEG[resolveGaitTravel(c.action)]) * (Math.PI / 180);
   const cx = stride * Math.cos(way) * mirror;
   const cy = stride * Math.sin(way) * GROUND_DEPTH_RATIO;
-  const real = stride * c.spritePxPerTurfPx * c.dir;
+  const real = resolveLocomotionStrideLength(c.action) * PITCH_WORLD_TURF_W * c.spritePxPerTurfPx * c.dir;
   const ex = cx - (real * c.moveX) / len;
   const ey = cy - ((real * c.moveY) / len) * GROUND_DEPTH_RATIO;
   let w = 0;

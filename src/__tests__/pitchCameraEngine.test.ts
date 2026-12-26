@@ -300,24 +300,24 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
     expect(resolveCameraFollowRate(2)).toBe(10.5);
     expect(resolveCameraFollowRate(4)).toBe(14.0);
 
-    // v12.42: 1.25x larger world, zooms scaled up so on-screen size stays within +-8%
-    expect(PITCH_WORLD_W).toBe(1600);
-    expect(PITCH_WORLD_H).toBe(780);
+    // v12.42: 1.25x larger world, v15.1 1.16x again: zooms scaled up so on-screen size stays the same
+    expect(PITCH_WORLD_W).toBe(1856);
+    expect(PITCH_WORLD_H).toBe(904);
 
     // wide_tv (default broadcast camera)
-    expect(resolveTargetCamScale(1)).toBe(1.42);
-    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.26);
-    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'wide_tv', true)).toBe(1.54);
-    expect(resolveTargetCamScale(2)).toBe(1.36);
-    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.26);
-    expect(resolveTargetCamScale(4)).toBe(1.28);
+    expect(resolveTargetCamScale(1)).toBe(1.6472);
+    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.4616);
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'wide_tv', true)).toBe(1.7864);
+    expect(resolveTargetCamScale(2)).toBe(1.5776);
+    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.4616);
+    expect(resolveTargetCamScale(4)).toBe(1.4848);
 
     // action_zoom (close-up action camera)
-    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom')).toBe(1.96);
-    expect(resolveTargetCamScale(1, 'long_switch', undefined, undefined, 'action_zoom')).toBe(1.78);
-    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom', true)).toBe(2.05);
-    expect(resolveTargetCamScale(2, 'carry', undefined, undefined, 'action_zoom')).toBe(1.88);
-    expect(resolveTargetCamScale(4, 'carry', undefined, undefined, 'action_zoom')).toBe(1.68);
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom')).toBe(2.2736);
+    expect(resolveTargetCamScale(1, 'long_switch', undefined, undefined, 'action_zoom')).toBe(2.0648);
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom', true)).toBe(2.378);
+    expect(resolveTargetCamScale(2, 'carry', undefined, undefined, 'action_zoom')).toBe(2.1808);
+    expect(resolveTargetCamScale(4, 'carry', undefined, undefined, 'action_zoom')).toBe(1.9488);
 
     // Frame-rate independence: 30fps vs 144fps over 2 seconds tracking moving ball
     const runTrackingAtHz = (hz: number) => {

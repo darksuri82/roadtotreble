@@ -15,9 +15,11 @@ import {
   type ManagerExpressionId,
   type ManagerPoseId,
   getManagerAvatarHiResRects,
+  MANAGER_AVATAR_CENTER_X,
   PixelManagerAvatar,
   resolveManagerPalette,
 } from '../common/PixelManagerAvatar';
+import { MANAGER_RIG_DOT } from '../../engine/clubhouseManagerRig';
 import { clubNameBesideManager } from '../../utils/distinctClubNames';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
@@ -208,8 +210,9 @@ const LOSER_W = 80;
 const LOSER_H = 66;
 /** the turf he ends up on */
 const LOSER_TURF_Y = 57;
-/** rows of the avatar above his folded legs */
-const KNEELING_ROWS = 45;
+/** rows of the avatar's art above his folded legs, and as many rows of the scene */
+const KNEELING_ART_ROWS = 66;
+const KNEELING_ROWS = KNEELING_ART_ROWS * MANAGER_RIG_DOT;
 
 /** each fall is the loser's own avatar in a pose of its own: upright on his knees, or laid flat on the grass */
 const LOSER_LOOK: Record<
@@ -288,9 +291,9 @@ export function PixelDefeatedManagerMotionSvg({
         </>
       )}
       {/* standing art down to the hips, over the folded legs; or the whole man on the grass, head to the left */}
-      <g transform={flat ? 'translate(11 70) rotate(-90)' : `translate(16 ${LOSER_TURF_Y - KNEELING_ROWS})`}>
+      <g transform={`${flat ? `translate(9 ${46 + MANAGER_AVATAR_CENTER_X * MANAGER_RIG_DOT}) rotate(-90)` : `translate(${40 - MANAGER_AVATAR_CENTER_X * MANAGER_RIG_DOT} ${LOSER_TURF_Y - KNEELING_ROWS})`} scale(${MANAGER_RIG_DOT})`}>
         {rects
-          .filter((r) => flat || r.y < KNEELING_ROWS)
+          .filter((r) => flat || r.y < KNEELING_ART_ROWS)
           .map((r, idx) => (
             <rect key={idx} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
           ))}

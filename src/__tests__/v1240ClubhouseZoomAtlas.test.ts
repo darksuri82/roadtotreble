@@ -17,6 +17,7 @@ import {
 import {
   CHAR_RENDER_RES,
   CLUBHOUSE_CHARACTER_PRESENCE_SCALE,
+  HI_RES_SOLE_EDGE_ROW,
   resolveHiResCharacterDrawRect,
 } from '../engine/clubhouseCharacterSprites';
 import {
@@ -174,7 +175,7 @@ describe('v12.40 character presence', () => {
     ] as const) {
       const rect = resolveHiResCharacterDrawRect(fx, fy);
       const unit = rect.size / 64;
-      expect(Math.abs(rect.y + 60 * unit - (fy + 1))).toBeLessThanOrEqual(0.5 + 1e-9);
+      expect(Math.abs(rect.y + HI_RES_SOLE_EDGE_ROW * unit - (fy + 1))).toBeLessThanOrEqual(0.5 + 1e-9);
       expect(Math.abs(rect.x + 32 * unit - fx)).toBeLessThanOrEqual(0.5 + 1e-9);
       // half-pixel snap on the 2x back buffer
       expect(Number.isInteger(rect.x * CHAR_RENDER_RES)).toBe(true);
@@ -182,8 +183,8 @@ describe('v12.40 character presence', () => {
     }
   });
 
-  it('reproduces the legacy 32-unit rect at presence 1', () => {
-    expect(resolveHiResCharacterDrawRect(100, 120, 1)).toEqual({ x: 84, y: 91, size: 32 });
+  it('keeps the 32-unit cell at presence 1, the soles of the v15.2 art on the foot row', () => {
+    expect(resolveHiResCharacterDrawRect(100, 120, 1)).toEqual({ x: 84, y: 89.5, size: 32 });
   });
 });
 

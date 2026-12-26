@@ -721,9 +721,9 @@ describe('v12.42.0 active goalkeeper', () => {
 // ============================================================================
 
 describe('v12.42.0 larger pitch and spacing', () => {
-  it('13. world 1600 x 780; a world pixel stays within 8% of its v12.41 screen size; strides x0.8', () => {
-    expect(PITCH_WORLD_W).toBe(1600);
-    expect(PITCH_WORLD_H).toBe(780);
+  it('13. world 1856 x 904 (v15.1); a world pixel stays within 8% of its v12.41 screen size; strides x0.8', () => {
+    expect(PITCH_WORLD_W).toBe(1856);
+    expect(PITCH_WORLD_H).toBe(904);
     const v1241 = { w: 1280, h: 624, scales: [1.16, 1.1, 1.06, 1.28, 1.02, 1.64, 1.56, 1.42, 1.72, 1.48] };
     const v1242 = [
       resolveTargetCamScale(1),
@@ -737,7 +737,7 @@ describe('v12.42.0 larger pitch and spacing', () => {
       resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom', true),
       resolveTargetCamScale(1, 'long_switch', undefined, undefined, 'action_zoom'),
     ];
-    expect(v1242).toEqual([1.42, 1.36, 1.28, 1.54, 1.26, 1.96, 1.88, 1.68, 2.05, 1.78]);
+    expect(v1242).toEqual([1.6472, 1.5776, 1.4848, 1.7864, 1.4616, 2.2736, 2.1808, 1.9488, 2.378, 2.0648]);
     for (const [viewW, viewH] of [
       [390, 720],
       [1280, 720],
