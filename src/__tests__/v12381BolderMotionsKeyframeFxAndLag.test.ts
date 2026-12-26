@@ -149,7 +149,9 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // v12.37 power kick: hip -58..86, knee 120
     expect(Math.min(...hips('power_kick'))).toBeLessThanOrEqual(-72);
     expect(Math.max(...hips('power_kick'))).toBeGreaterThanOrEqual(92);
-    expect(Math.max(...knees('power_kick'))).toBeGreaterThanOrEqual(120);
+    // v15.0: the shin trails out behind him on the backswing (folded to 120 it was hidden under the seat)
+    const wound = SD_ACTION_POSES.power_kick.reduce((a, b) => (b.legR.hip < a.legR.hip ? b : a)).legR;
+    expect(wound.hip - wound.knee).toBeLessThanOrEqual(-115);
     // v12.37 header: hip max 48, knee 88 / volley hip max 96 / celebration knee 90
     expect(Math.max(...hips('header_jump'))).toBeGreaterThanOrEqual(48);
     expect(Math.max(...knees('header_jump'))).toBeGreaterThanOrEqual(110);

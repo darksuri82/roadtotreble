@@ -118,12 +118,12 @@ function stageKick(strip: Strip): SdPose[] {
     if (swing < 0 && top >= 0 && i >= top) {
       // wound up: the shin trails out behind him instead of folding in under the seat
       const last = i === c - 1 && i !== top;
-      const hip = last ? clamp(k.hip, -44, -26) : clamp(k.hip, -66, -34);
-      const knee = last ? clamp(k.knee, 60, 84) : clamp(k.knee, 46, 74);
+      const hip = last ? clamp(k.hip, -44, -26) : clamp(k.hip, -66 - 9 * power, -34);
+      const knee = last ? clamp(k.knee, 60, 84) : clamp(k.knee, 40, 74 - 24 * power);
       kick = { hip, knee, ab: clamp(k.ab ?? 3, -6, 12), toe: hip - knee + 40, reach: 1.06 + 0.1 * power };
       stand = { ...plant, hip: clamp(plant.hip, 6, 16), knee: clamp(plant.knee, 14, 30) };
       pitch = clamp(p.pitch, 4, 14);
-      near = { sh: -50 - 22 * power, el: 14, ab: 34, reach: 1.06 };
+      near = { sh: -54 - 38 * power, el: 12, ab: 34, reach: 1.06 };
       far = { sh: 78 + 26 * power, el: 12, ab: 44, reach: 1.06 };
     } else if (swing === 0) {
       const hip = clamp(k.hip, 46, 62);
@@ -138,8 +138,8 @@ function stageKick(strip: Strip): SdPose[] {
       kick = { hip, knee: clamp(k.knee, 0, 6), ab: clamp(k.ab ?? 3, -8, 14), toe: pointed(hip, 0), reach: 1.16 + 0.14 * power };
       stand = { ...plant, hip: -14 - 8 * power, knee: 10 };
       pitch = clamp(p.pitch, -16, 10) - 8 * power;
-      near = { sh: -70, el: 10, ab: 40, reach: 1.08 };
-      far = { sh: 60 + 30 * power, el: 14, ab: 62, reach: 1.06 };
+      near = { sh: -76, el: 8, ab: 32, reach: 1.12 };
+      far = { sh: 64 + 26 * power, el: 12, ab: 50, reach: 1.1 };
     } else if (swing === 2) {
       const hip = clamp(k.hip, 34, 88);
       kick = { hip, knee: clamp(k.knee, 4, 22), ab: clamp(k.ab ?? 3, -8, 12), toe: undefined, reach: 1.06 + 0.1 * power };
@@ -222,7 +222,7 @@ function stageSlide(strip: Strip, o: SlideLook): SdPose[] {
     // he goes on sinking back and the arm comes down as the slide runs out: no two frames stand still
     const down = beat(p, {
       y: o.yaw ?? 16, p: -o.lay - 0.8 * (i - 3), ha: -4, dx: -2.5,
-      R: [o.high, 0, 1.3, 4, o.high + 26], L: [86, 154, 0.94, 10],
+      R: [o.high, 0, 1.3, 4, o.high + 26], L: [86, 149, 0.94, 10],
       aR: [-22, 4, 1.2, 14], aL: [(o.arm ?? 118) - 6 * (i - 3), 12, 1.1, 34],
     });
     return blend(p, down, d);
@@ -293,7 +293,7 @@ const VOLLEYS: Partial<Record<PitchSpriteAction, Parameters<typeof stageVolley>[
 
 const SLIDES: Partial<Record<PitchSpriteAction, SlideLook>> = {
   slide_tackle: { depth: [0, 0.55, 0.92, 1, 1, 0.94, 0.5, 0], lay: 40, high: 84 },
-  def_recovery_slide_long: { depth: [0, 0.16, 0.5, 0.85, 1, 1, 1, 1, 0.92, 0.7, 0.35, 0], lay: 46, high: 86 },
+  def_recovery_slide_long: { depth: [0, 0.2, 0.48, 0.8, 1, 1, 1, 1, 0.92, 0.7, 0.35, 0], lay: 46, high: 86 },
   def_slide_hook_sweep: { depth: [0, 0.25, 0.7, 1, 1, 1, 0.9, 0.6, 0.25, 0], lay: 34, high: 92, yaw: 26 },
   foul_late_challenge: { depth: [0, 0.3, 0.72, 1, 1, 0.8, 0.35, 0], lay: 26, high: 94, arm: 96 },
   block_lunge: { depth: [0, 0.25, 0.7, 1, 1, 0.88, 0.5, 0], lay: 24, high: 80, arm: 104 },
