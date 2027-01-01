@@ -314,7 +314,7 @@ describe('2-critic-14 — the header keeps no empty line on a phone', () => {
     expect(chips[0]).toContain('{isLivePlayPhase && !isSecondHalfDone && (');
     expect(chips[0]).toContain('max-sm:hidden');
     // on a phone it is laid over the scoreboard's edge, so nothing under it moves
-    expect(chips[1]).toContain('highlightActive && (');
+    expect(chips[1]).toContain('bigChance && (');
     expect(chips[1]).toContain('pointer-events-none absolute');
     expect(chips[1]).toContain('sm:hidden');
   });

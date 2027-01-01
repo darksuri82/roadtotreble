@@ -601,7 +601,8 @@ describe('v12.78 keeper save choreography', () => {
     let dives = 0;
     let frozenDives = 0;
     let sided = 0;
-    for (let m = 0; m < 4; m += 1) {
+    // v15.5 a man through on goal scores more often, so a half has fewer saves: six halves
+    for (let m = 0; m < 6; m += 1) {
       const sim = makeLiveSim('gk', m);
       let t = 0;
       while (t < 45 * 60 && sim.simTime < 900) {
