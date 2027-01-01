@@ -120,7 +120,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '빅게임 승부사',
     tagline: '강팀을 만날수록 강해지는 감독',
     effectSummary:
-      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 A·M·D +2.5 · xG +0.14 | 궁합 선수 OVR +1',
+      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 전 라인 +2.5 · xG +0.14 | 궁합 선수 OVR +1',
     draftGuideTip:
       '완성형 FW·슈퍼세이브·파이터 CB·찬스메이커로 큰 경기에 나설 뼈대를 세우세요.',
     badgeColor: '#ef4444',
@@ -156,7 +156,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '언더독 킬러',
     tagline: '전력이 밀리는 경기에서 더 강한 팀',
     effectSummary:
-      '상대 OVR이 우리와 비슷하거나(1.5 이내) 더 높으면 A·M·D +1.2~+3.5 · 격차가 클수록 크게 | 궁합 선수 OVR +1',
+      '상대 OVR이 우리와 비슷하거나(1.5 이내) 더 높으면 전 라인 +1.2~+3.5 · 격차가 클수록 크게 | 궁합 선수 OVR +1',
     draftGuideTip:
       '침투형·볼위너·슈퍼세이브·B2B로 막고 버티다 강팀의 뒷공간을 노리세요.',
     badgeColor: '#eab308',
@@ -174,7 +174,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '토탈 풋볼',
     tagline: '누가 어디에 서도 돌아가는 축구',
     effectSummary:
-      '전술 노출 -38% · 파훼 피해 -40% | 부포지션 감점 없음 · 같은 라인 -1 · 다른 라인 -4 | 3포지션+ 선수 1~6명 A·M·D +0.35/명 (최대 +2.1) · 개인 OVR +1',
+      '전술 노출 -38% · 파훼 피해 -40% | 부포지션 감점 없음 · 같은 라인 -1 · 다른 라인 -4 | 3포지션+ 선수 1~6명 전 라인 +0.35/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
       '포지션을 3개 이상 보는 선수를 6명까지 모으세요. 같은 전술을 반복해도 상대에게 덜 읽힙니다.',
     badgeColor: '#06b6d4',
@@ -187,7 +187,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '갈락티코 매니저',
     tagline: '스타를 모아 한 팀으로 만드는 감독',
     effectSummary:
-      'OVR 88+나 클래식 선발 1~5명 A·M·D +0.42/명 (최대 +2.1) · 개인 OVR +1',
+      'OVR 88+나 클래식 선발 1~5명 전 라인 +0.42/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
       'OVR 88 이상 스타와 시대별 클래식을 5명까지 모을수록 공격·중원·수비가 함께 오릅니다.',
     badgeColor: '#fbbf24',
@@ -474,12 +474,12 @@ function formatStatDeltaParts(att: number, mid: number, def: number): string {
   const m = Math.round(mid * 10) / 10;
   const d = Math.round(def * 10) / 10;
   if (a > 0 && a === m && m === d) {
-    return `A·M·D +${a.toFixed(1)}`;
+    return `전 라인 +${a.toFixed(1)}`;
   }
   const parts: string[] = [];
-  if (a > 0) parts.push(`A +${a.toFixed(1)}`);
-  if (m > 0) parts.push(`M +${m.toFixed(1)}`);
-  if (d > 0) parts.push(`D +${d.toFixed(1)}`);
+  if (a > 0) parts.push(`공격 +${a.toFixed(1)}`);
+  if (m > 0) parts.push(`중원 +${m.toFixed(1)}`);
+  if (d > 0) parts.push(`수비 +${d.toFixed(1)}`);
   return parts.join(' · ');
 }
 
@@ -659,7 +659,7 @@ export function evaluateManagerTeamEffect(
         situationalMidDelta += 2.5;
         situationalDefDelta += 2.5;
         xgBonus += 0.14;
-        situationalBadge = '빅게임 A·M·D +2.5';
+        situationalBadge = '빅게임 전 라인 +2.5';
       }
       break;
     }
@@ -679,25 +679,25 @@ export function evaluateManagerTeamEffect(
           situationalDefDelta += 3.5;
           xgBonus += 0.16;
           oppXgPenalty += 0.12;
-          situationalBadge = '자이언트 킬러 A·M·D +3.5';
+          situationalBadge = '자이언트 킬러 전 라인 +3.5';
         } else if (gap >= 2) {
           situationalAttDelta += 2.8;
           situationalMidDelta += 2.8;
           situationalDefDelta += 2.8;
           xgBonus += 0.06;
           oppXgPenalty += 0.1;
-          situationalBadge = '언더독 A·M·D +2.8';
+          situationalBadge = '언더독 전 라인 +2.8';
         } else if (gap >= 0) {
           situationalAttDelta += 2.0;
           situationalMidDelta += 2.0;
           situationalDefDelta += 2.0;
           oppXgPenalty += 0.05;
-          situationalBadge = '언더독 A·M·D +2.0';
+          situationalBadge = '언더독 전 라인 +2.0';
         } else {
           situationalAttDelta += 1.2;
           situationalMidDelta += 1.2;
           situationalDefDelta += 1.2;
-          situationalBadge = '접전 A·M·D +1.2';
+          situationalBadge = '접전 전 라인 +1.2';
         }
       }
       break;
@@ -763,9 +763,9 @@ export function evaluateManagerTeamEffect(
     if (traitId === 'set_piece_master') {
       compactSummary = `세트피스 xG +${xgBonus.toFixed(2)}`;
     } else if (traitId === 'big_game_hunter') {
-      compactSummary = situationalBadge ?? '강팀·토너먼트 A·M·D +2.5';
+      compactSummary = situationalBadge ?? '강팀·토너먼트 전 라인 +2.5';
     } else if (traitId === 'underdog_killer') {
-      compactSummary = situationalBadge ?? '동급↑ 상대 A·M·D +1.2~3.5';
+      compactSummary = situationalBadge ?? '동급↑ 상대 전 라인 +1.2~3.5';
     } else if (traitId === 'halftime_wizard') {
       compactSummary = '하프타임 변경 1.8배';
     } else if (traitId === 'super_sub') {
@@ -904,8 +904,8 @@ const PER_PLAYER_STEP_LABELS: Partial<Record<ManagerTraitId, string>> = {
   direct_football: '+1명당 ATT +0.50 · xG +0.027 (최대 6명)',
   defensive_architect: '+1명당 DEF +0.50 · 상대 xG -0.025 (최대 6명)',
   midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
-  galactico_manager: '+1명당 A·M·D +0.42 (최대 5명)',
-  total_football: '+1명당 A·M·D +0.35 (최대 6명)',
+  galactico_manager: '+1명당 전 라인 +0.42 (최대 5명)',
+  total_football: '+1명당 전 라인 +0.35 (최대 6명)',
   set_piece_master: '+1명당 A·D +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
 };
 
@@ -915,13 +915,13 @@ const SITUATIONAL_RULES: Partial<
   big_game_hunter: {
     shortTrigger: '강팀·빅매치 +2.5',
     triggerLabel: '상위 6팀 · OVR 84+ · 컵 4강/결승 · UCL 토너먼트',
-    effectLabel: 'A·M·D +2.5 · xG +0.14',
+    effectLabel: '전 라인 +2.5 · xG +0.14',
     note: '궁합 인원과 상관없이 조건만 맞으면 적용됩니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   underdog_killer: {
     shortTrigger: '동급↑ 상대 +1.2~3.5',
     triggerLabel: '상대 평균 OVR이 우리와 비슷하거나(1.5 이내) 더 높을 때',
-    effectLabel: '격차별 A·M·D +1.2 / +2.0 / +2.8 / +3.5 · 격차가 크면 xG도 유리',
+    effectLabel: '격차별 전 라인 +1.2 / +2.0 / +2.8 / +3.5 · 격차가 크면 xG도 유리',
     note: '궁합 인원과 상관없이 상대 전력만 봅니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   halftime_wizard: {

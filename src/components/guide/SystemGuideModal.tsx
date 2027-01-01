@@ -531,6 +531,30 @@ export function SystemGuideContent({
               </GuideRule>
             </GuideRules>
           </div>
+
+          {/* 1-7. The short words the screens use */}
+          <div id="guide-budget-words" className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5">
+            <div className="hud-title hud-title--sky text-[13px]">자주 나오는 줄임말</div>
+            <GuideRules>
+              <GuideRule name="OVR">선수의 종합 능력입니다. 시너지, 사기, 부상에 따라 오르내립니다.</GuideRule>
+              <GuideRule name="공격 · 중원 · 수비">
+                지금 선발로 계산한 라인별 전력입니다. 선수 카드에서는 ATT, MID, DEF로 적습니다. 전 라인은 셋 모두를 뜻합니다.
+              </GuideRule>
+              <GuideRule name="SHO, PAS, PAC 등">
+                선수의 세부 능력치입니다. 뜻은 [경기·컨디션]의 세부 능력치에 모아 두었습니다.
+              </GuideRule>
+              <GuideRule name="스태미나와 체력">
+                스태미나(STA)는 선수가 타고난 지구력이고, 체력은 지금 남은 힘입니다.
+              </GuideRule>
+              <GuideRule name="케미">선수끼리의 호흡입니다. 구단이나 국적이 같거나 스타일이 맞는 선수를 붙여 세우면 오릅니다.</GuideRule>
+              <GuideRule name="FFP">구단 재정 규정입니다. 드래프트 예산을 넘기면 걸립니다.</GuideRule>
+              <GuideRule name="FA">소속 팀이 없는 선수입니다. 이적료 대신 계약금을 냅니다.</GuideRule>
+              <GuideRule name="UCL">챔피언스리그입니다.</GuideRule>
+              <GuideRule name="R">라운드입니다. 7/38R은 38라운드 가운데 7라운드까지 마쳤다는 뜻입니다.</GuideRule>
+              <GuideRule name="xG">기대 득점입니다. 만든 기회라면 보통 몇 골이 나는지를 숫자로 적습니다.</GuideRule>
+              <GuideRule name="MOM">그 경기 최고의 선수입니다. 평점이 가장 높은 선수가 됩니다.</GuideRule>
+            </GuideRules>
+          </div>
         </div>
       )}
 
@@ -907,7 +931,7 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--gold text-[13px] tabular-nums">감독 특성 {MANAGER_TRAIT_LIST.length}종</div>
             <p className="text-[11px] text-slate-300">
               전술형 감독은 자기 축구에 맞는 선수가 모일수록 강해집니다. 스페셜리스트 감독은 하프타임이나 강팀전처럼 정해진 상황에서
-              강해집니다. ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.
+              강해집니다. 전 라인은 공격, 중원, 수비 모두를, xG는 기대 득점을 뜻합니다.
             </p>
             {(
               [
@@ -1204,6 +1228,9 @@ export function SystemGuideContent({
                 한 경기를 5초, 7초, 9초로 보여 주고 3초 쉬었다 넘어갑니다. 쉬는 동안 전술을 고치면 다음 경기부터 쓰고, 도중에 2D
                 중계로 들어가도 됩니다.
               </GuideRule>
+              <GuideRule name="경기 종료">
+                이겼는지 졌는지와 골 넣은 선수, MOM, 내 팀에서 평점이 높은 세 명이 나옵니다. [결과 확정]을 눌러야 기록됩니다.
+              </GuideRule>
               <GuideRule name="저절로 멈출 때">컵 경기, 빅매치, 이적시장 앞에서 멈춥니다. 선수가 다쳐도 멈춥니다.</GuideRule>
             </GuideRules>
 
@@ -1497,6 +1524,10 @@ export function SystemGuideContent({
 
             <div className="hud-title pt-1 text-[13px]">시즌 중에 있는 일</div>
             <GuideRules>
+              <GuideRule name="지금 할 일">
+                시즌 메뉴 아래에 급한 일부터 나옵니다. 빈 선발 자리, 못 뛰는 선발, 열린 이적시장, 훈련, 핸드폰 답장이 있을 때만 보이고,
+                누르면 그 화면으로 갑니다.
+              </GuideRule>
               <GuideRule name="빅매치">
                 컵 4강과 결승, 선두 싸움, 옛 에이스와의 재회 같은 경기는 건너뛸 수 없습니다. 리그에서 {SPOTLIGHT_LEAGUE_SEASON_CAP}번,
                 시즌 전체로 {SPOTLIGHT_TOTAL_SEASON_CAP}번까지이고 결승은 따로 셉니다.

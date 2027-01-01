@@ -1459,8 +1459,8 @@ export function OffseasonWizard() {
                         }
                         headerRight={
                           <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums">
-                            A <strong className="text-white">{formatDecimal1(activeRatings.effectiveAtt)}</strong> · M{' '}
-                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveMid)}</strong> · D{' '}
+                            공격 <strong className="text-white">{formatDecimal1(activeRatings.effectiveAtt)}</strong> 중원{' '}
+                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveMid)}</strong> 수비{' '}
                             <strong className="text-white">{formatDecimal1(activeRatings.effectiveDef)}</strong>
                           </span>
                         }

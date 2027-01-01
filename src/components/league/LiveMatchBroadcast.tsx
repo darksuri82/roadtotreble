@@ -13,7 +13,6 @@ import {
   Radio,
   Scale,
   SlidersHorizontal,
-  Star,
   Target,
   UserCheck,
   UserCog,
@@ -112,7 +111,7 @@ import type { PlayerRoleId, PlayerTacticsConfig, RoleFamiliarityMap, TeamStyleTw
 import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import { LiveRoleQuickPanel } from '../tactics/LiveRoleQuickPanel';
 import { ClubTag } from '../common/ClubTag';
-import { MomNameRating } from '../common/MomNameRating';
+import { FullTimeCard } from './FullTimeCard';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
@@ -376,6 +375,8 @@ function internChemistry(slot: string, args: Parameters<typeof calculateChemistr
 /** v12.78 the 75' stop is the manager's own setting (this device). */
 const PAUSE75_STORAGE_KEY = 'rtt_broadcast_pause75_v1';
 const PAUSE75_MINUTE = 75;
+/** v15.6 the other manager's half-time change is news for a quarter of an hour, then the line goes */
+const HALFTIME_COUNTER_NOTE_UNTIL = 60;
 function readPause75Pref(): boolean {
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(PAUSE75_STORAGE_KEY) === '1';
@@ -3093,7 +3094,7 @@ export function LiveMatchBroadcast({
               >
                 {markableOppCandidates.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr} · ATT {p.att})
+                    {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr} · 공격 {p.att})
                   </option>
                 ))}
               </select>
@@ -3939,6 +3940,7 @@ export function LiveMatchBroadcast({
 
             {/* 1-Line Opposing-Manager Halftime Counter Notification */}
             {phase === 'second_half' &&
+              minute <= HALFTIME_COUNTER_NOTE_UNTIL &&
               (fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment) && (
                 <div className="flex items-center justify-center rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
                   <span className="break-keep text-center">
@@ -4184,25 +4186,17 @@ export function LiveMatchBroadcast({
             />
           )}
 
-          {/* FULL-TIME MOM BANNER */}
+          {/* v15.6 FULL TIME: how it ended, the scorers, the MOM and my best three */}
           {isSecondHalfDone && fullResult && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2 text-xs">
-                <Star className="w-4 h-4 shrink-0 text-amber-300 fill-current" />
-                <span className="break-keep font-bold tabular-nums text-amber-200">
-                  MOM{' '}
-                  <MomNameRating name={fullResult.momPlayerName} rating={fullResult.momRating} />
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => commitLiveMatch()}
-                data-sfx="confirm"
-                className="btn-ghost ml-auto min-h-9 border-emerald-500/50 px-4 text-xs text-emerald-300 hover:bg-emerald-500/10"
-              >
-                {override?.commitButtonLabel ?? '결과 확정 →'}
-              </button>
-            </div>
+            <FullTimeCard
+              homeId={home.id}
+              awayId={away.id}
+              homeGoals={liveHomeGoals}
+              awayGoals={liveAwayGoals}
+              myTeamId={myTeamId}
+              events={visibleEvents}
+              result={fullResult}
+            />
           )}
 
           {/* LIVE LAYOUT: Mobile stacks Pitch -> Commentary (one-screen!) -> Compact Stamina; Desktop uses 9+3 columns */}
@@ -4811,7 +4805,7 @@ export function LiveMatchBroadcast({
                                   {idx + 1}.
                                 </span>
                                 {k.name}{' '}
-                                <span className="text-slate-400">ATT {k.att}</span>
+                                <span className="text-slate-400">공격 {k.att}</span>
                                 {k.onBench && (
                                   <span className="ml-1 rounded border border-line-strong px-1 text-slate-300">벤치</span>
                                 )}

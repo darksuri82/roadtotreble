@@ -165,7 +165,7 @@ export function ManagerRouletteScreen() {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="hud-eyebrow">STEP 2</p>
+          <p className="hud-eyebrow">2단계</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
             감독 특성
           </h1>
@@ -501,7 +501,7 @@ export function ManagerRouletteScreen() {
                   )}
                   {activeTrait.id === 'super_sub' && (
                     <span className="rounded border border-pink-400/35 bg-pink-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-pink-200 whitespace-nowrap">
-                      STA 86+
+                      스태미나 86+
                     </span>
                   )}
                 </div>

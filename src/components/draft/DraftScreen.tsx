@@ -345,7 +345,7 @@ export function DraftScreen() {
                 )}
                 {activeTrait.id === 'super_sub' && (
                   <span className="hud-chip border-pink-400/40 bg-pink-500/15 text-pink-200">
-                    STA 86+
+                    스태미나 86+
                   </span>
                 )}
               </div>

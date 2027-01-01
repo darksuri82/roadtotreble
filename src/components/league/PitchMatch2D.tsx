@@ -645,6 +645,11 @@ function resolveDisplayPhaseLabel(sim: PitchSimState): {
       isRoleHighlight: true,
     };
   }
+  if (sim.completed) return { label: '종료 휘슬', isRoleHighlight: false };
+  // v15.6 while a goal is celebrated the label says so, not the move that led to it
+  if (sim.director?.stage === 'reveal' && sim.director.outcome === 'goal' && sim.director.revealed) {
+    return { label: LIVE_MOMENT_OUTCOME_LABELS.goal, isRoleHighlight: true };
+  }
   const isHome = sim.tacticalLabelTeamIsHome;
   const teamAgents = isHome ? sim.homeAgents : sim.awayAgents;
   const activeAgent =
@@ -6847,7 +6852,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('wide_tv')}
             aria-pressed={viewMode === 'wide_tv'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'wide_tv'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6860,7 +6865,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('action_zoom')}
             aria-pressed={viewMode === 'action_zoom'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'action_zoom'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6873,7 +6878,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('tactical')}
             aria-pressed={viewMode === 'tactical'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'tactical'
                 ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6889,7 +6894,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           onClick={isFullscreen ? exitFullscreen : enterFullscreen}
           aria-pressed={isFullscreen}
           aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
-          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
             isFullscreen
               ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
               : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'

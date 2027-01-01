@@ -1145,7 +1145,7 @@ export const PitchBoard = memo(function PitchBoard({
                       title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
                       className={`${PITCH_TAG_CLASS} bg-amber-500 text-slate-950`}
                     >
-                      POTM
+                      이달의 선수
                     </span>
                   )}
                   {player.isLoanedIn && (
@@ -1862,7 +1862,7 @@ export const PitchBoard = memo(function PitchBoard({
                           title={`이달의 선수 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
                           className={`${PITCH_TAG_CLASS} bg-amber-500 text-slate-950`}
                         >
-                          POTM
+                          이달의 선수
                         </span>
                       )}
                     </PitchCardTags>

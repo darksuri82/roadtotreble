@@ -286,8 +286,8 @@ export function MpLeagueSquadEditor({
               id="mp-squad-line-ovr"
               className="inline-flex items-center gap-1 rounded-md border border-line bg-canvas px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs font-bold text-slate-400 tabular-nums whitespace-nowrap"
             >
-              A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
-              <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
+              공격 <strong className="text-white">{ratings.effectiveAtt}</strong> 중원{' '}
+              <strong className="text-white">{ratings.effectiveMid}</strong> 수비{' '}
               <strong className="text-white">{ratings.effectiveDef}</strong>
             </span>
             <button

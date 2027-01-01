@@ -430,7 +430,7 @@ export function TeamAnalyticsTab({
                     </div>
                     <div className="text-[10px] text-slate-500">
                       <span className="whitespace-nowrap">OVR {row.ovr}</span>{' '}
-                      <span className="whitespace-nowrap">· STA {row.stamina}</span>{' '}
+                      <span className="whitespace-nowrap">· 스태미나 {row.stamina}</span>{' '}
                       <span className="whitespace-nowrap">
                         ·{' '}
                         {formatMainPositions({ mainPositions: row.mainPositions })}

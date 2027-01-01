@@ -189,20 +189,17 @@ interface MatchDayTacticsRoomProps {
 type PitchTabMode = 'split' | 'opponent' | 'our_squad';
 
 function StatComparePill({
-  code,
   label,
   ourVal,
   oppVal,
 }: {
-  /** ATT / MID / DEF, shown only where there is room for it */
-  code: string;
   label: string;
   ourVal: number;
   oppVal: number;
 }) {
   const diff = ourVal - oppVal;
   return (
-    <div className="flex items-center justify-between gap-1 rounded-md border border-line px-2 sm:gap-1.5 sm:px-2.5 py-1.5 text-xs tabular-nums">
+    <div className="flex items-center justify-between gap-1 rounded-md bg-panel px-2 sm:gap-1.5 sm:px-2.5 py-1.5 text-xs tabular-nums">
       <span
         className={`font-display font-bold ${
           diff > 0
@@ -215,7 +212,6 @@ function StatComparePill({
         {ourVal}
       </span>
       <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
-        <span className="hidden sm:inline">{code} </span>
         {label}
       </span>
       <span
@@ -747,10 +743,10 @@ function MatchDayTacticsRoomView({
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <span
             id="tactics-room-line-ovr"
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-canvas px-2 py-1 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap"
+            className="max-sm:hidden inline-flex min-h-9 items-center gap-1 px-1 py-1 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap"
           >
-            A <strong className="text-white">{displayAtt}</strong> / M{' '}
-            <strong className="text-white">{displayMid}</strong> / D{' '}
+            공격 <strong className="text-white">{displayAtt}</strong> 중원{' '}
+            <strong className="text-white">{displayMid}</strong> 수비{' '}
             <strong className="text-white">{displayDef}</strong>
           </span>
           <button
@@ -1021,12 +1017,8 @@ function MatchDayTacticsRoomView({
                   {oppManager.name}
                   {!oppIsHuman && (
                   <span
-                    className={`rounded border px-1 py-px text-[11px] font-black tabular-nums ${
-                      oppManager.ovr >= 90
-                        ? 'border-amber-400/30 bg-amber-400/15 text-amber-300'
-                        : oppManager.ovr >= 84
-                          ? 'border-sky-400/30 bg-sky-400/15 text-sky-300'
-                          : 'border-line bg-slate-400/7 text-slate-400'
+                    className={`text-[11px] font-black tabular-nums ${
+                      oppManager.ovr >= 90 ? 'text-amber-300' : oppManager.ovr >= 84 ? 'text-sky-300' : 'text-slate-400'
                     }`}
                   >
                     감독 OVR {oppManager.ovr}
@@ -1051,19 +1043,16 @@ function MatchDayTacticsRoomView({
         {/* Dual Stat Comparison Bar (OUR vs OPP) */}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <StatComparePill
-            code="ATT"
             label="공격"
             ourVal={Math.round(displayAtt)}
             oppVal={opponent.att}
           />
           <StatComparePill
-            code="MID"
             label="중원"
             ourVal={Math.round(displayMid)}
             oppVal={opponent.mid}
           />
           <StatComparePill
-            code="DEF"
             label="수비"
             ourVal={Math.round(displayDef)}
             oppVal={opponent.def}
@@ -1074,7 +1063,7 @@ function MatchDayTacticsRoomView({
         {(liveManagerEffect || oppManagerEffect) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
             <div
-              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border border-line px-2.5 py-1.5 min-w-0"
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md bg-panel px-2.5 py-1.5 min-w-0"
               title={
                 managerTraitId
                   ? `${MANAGER_TRAITS[managerTraitId]?.name}: ${MANAGER_TRAITS[managerTraitId]?.effectSummary}`
@@ -1102,7 +1091,7 @@ function MatchDayTacticsRoomView({
             </div>
 
             <div
-              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border border-line px-2.5 py-1.5 min-w-0"
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md bg-panel px-2.5 py-1.5 min-w-0"
               title={`${oppManager.name} (${oppIsHuman ? '' : `OVR ${oppManager.ovr} · `}${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''}): ${MANAGER_TRAITS[oppManager.traitId]?.effectSummary ?? ''}`}
             >
               <div className="flex items-center gap-1.5 min-w-0 shrink-0">
@@ -1129,7 +1118,7 @@ function MatchDayTacticsRoomView({
 
         {/* Minimal 1-Line Unified Tactical Zone Summary Strip + Interactive ? Help */}
         {blindOpponentStatus ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-line px-2.5 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md bg-panel px-2.5 py-1.5 text-[11px]">
             <span className="inline-flex items-center gap-1.5 font-bold text-sky-200 tabular-nums whitespace-nowrap">
               내 전술 완성도{' '}
               <strong className="text-emerald-300">{tacticFits[activeTactic]}%</strong>
@@ -1145,7 +1134,7 @@ function MatchDayTacticsRoomView({
         {/* Compact Opposing-Manager Pre-Match Tactical Exposure & Hired Staff Coach Strip */}
         {(tacticalExposure || staffCoachId) && !blindOpponentStatus && (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-line px-2.5 py-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md bg-panel px-2.5 py-1.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {tacticalExposure && (() => {
                   const score = tacticalExposure.exposureScore;

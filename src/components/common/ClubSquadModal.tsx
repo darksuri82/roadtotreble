@@ -406,8 +406,8 @@ export function ClubSquadModal({
                 </span>
                 <span className="whitespace-nowrap text-slate-300 tabular-nums">
                   <span className="text-slate-400 max-sm:hidden">· </span>
-                  A {formatDecimal1(ratings.effectiveAtt)} / M{' '}
-                  {formatDecimal1(ratings.effectiveMid)} / D{' '}
+                  공격 {formatDecimal1(ratings.effectiveAtt)} 중원{' '}
+                  {formatDecimal1(ratings.effectiveMid)} 수비{' '}
                   {formatDecimal1(ratings.effectiveDef)}
                 </span>
                 {chemistry.total > 0 && (

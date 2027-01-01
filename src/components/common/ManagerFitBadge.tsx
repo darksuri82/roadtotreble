@@ -97,17 +97,17 @@ function renderPopoverBody(
             <div className="flex flex-wrap items-center gap-1 tabular-nums">
               {eff.baseAttDelta > 0 && (
                 <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-emerald-300 whitespace-nowrap">
-                  ATT +{eff.baseAttDelta.toFixed(1)}
+                  공격 +{eff.baseAttDelta.toFixed(1)}
                 </span>
               )}
               {eff.baseMidDelta > 0 && (
                 <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-sky-300 whitespace-nowrap">
-                  MID +{eff.baseMidDelta.toFixed(1)}
+                  중원 +{eff.baseMidDelta.toFixed(1)}
                 </span>
               )}
               {eff.baseDefDelta > 0 && (
                 <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-amber-300 whitespace-nowrap">
-                  DEF +{eff.baseDefDelta.toFixed(1)}
+                  수비 +{eff.baseDefDelta.toFixed(1)}
                 </span>
               )}
               {detail.traitId === 'set_piece_master' && (

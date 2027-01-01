@@ -33,7 +33,6 @@ interface Shot {
   readonly action: PitchSpriteAction;
   readonly frame: number;
   readonly look: PlayerAppearance;
-  readonly isGk?: boolean;
 }
 
 const KIT = '#b4232c';
@@ -43,20 +42,7 @@ const LOOKS = {
   long: makePlayerAppearance('L', 1, 'long_flow', 'blonde', 'sharp'),
   dreads: makePlayerAppearance('M', 5, 'dreads', 'black', 'normal', 'goatee'),
   spiky: makePlayerAppearance('M', 3, 'spiky', 'black', 'gentle'),
-  buzz: makePlayerAppearance('L', 4, 'buzz', 'black', 'normal', 'stubble'),
 } as const;
-
-/** v15.1 eight of the bodies staged again */
-const BODIES: readonly Shot[] = [
-  { label: '젖히기', action: 'header_jump', frame: 3, look: LOOKS.long },
-  { label: '헤딩', action: 'header_jump', frame: 4, look: LOOKS.long },
-  { label: '발재간', action: 'skill_croqueta', frame: 4, look: LOOKS.dreads },
-  { label: '몸싸움', action: 'def_shoulder_charge_win', frame: 3, look: LOOKS.spiky },
-  { label: '펀칭', action: 'gk_double_punch', frame: 3, look: LOOKS.buzz, isGk: true },
-  { label: '대자 선방', action: 'gk_starfish_jump', frame: 3, look: LOOKS.buzz, isGk: true },
-  { label: '다리 선방', action: 'gk_foot_save_kick', frame: 3, look: LOOKS.buzz, isGk: true },
-  { label: '세리머니', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.tidy },
-];
 
 /** v15.5 the finishes of a man through on goal, and the lay-off a combination is made of */
 const FINISHES: readonly Shot[] = [
@@ -118,7 +104,7 @@ function FrameShot({ shot }: { shot: Shot }) {
       appearance: shot.look,
       kitPrimary: KIT,
       kitSecondary: KIT_TRIM,
-      isGk: shot.isGk === true,
+      isGk: false,
       playerId: `whats-new-${shot.action}`,
     });
     const strip = PITCH_SPRITE_ACTION_SPECS[shot.action];
@@ -138,7 +124,7 @@ function FrameShot({ shot }: { shot: Shot }) {
 const PHOTO: Shot = { label: '뉴스', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.spiky };
 
 /** The pictures of the update popup, drawn by the match's own figures. Loaded with the popup only. */
-export default function MatchMotionStrip({ set }: { set: 'finishes' | 'bodies' | 'places' | 'managers' }) {
+export default function MatchMotionStrip({ set }: { set: 'finishes' | 'places' | 'managers' }) {
   if (set === 'managers') {
     return (
       <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
@@ -179,7 +165,7 @@ export default function MatchMotionStrip({ set }: { set: 'finishes' | 'bodies' |
   }
   return (
     <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-      {(set === 'finishes' ? FINISHES : BODIES).map((shot) => (
+      {FINISHES.map((shot) => (
         <ShotCard key={shot.label} shot={shot} />
       ))}
     </div>

@@ -1096,7 +1096,7 @@ export function MpFriendSquadTab({
                           {(r.awakeningGain ?? 0) > 0 ? (
                             <span className="text-rose-300 font-bold"> (각성)</span>
                           ) : null}
-                          {r.stamina !== null ? ` · STA ${r.stamina}` : ''} ·{' '}
+                          {r.stamina !== null ? ` · 스태미나 ${r.stamina}` : ''} ·{' '}
                           <span className="whitespace-nowrap">
                             {formatMainPositions({ mainPositions: r.mainPositions })}
                           </span>

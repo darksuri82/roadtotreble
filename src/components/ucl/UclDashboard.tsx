@@ -3311,15 +3311,15 @@ export function UclDashboard() {
                         id="ucl-squad-line-ovr"
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[11px] font-bold text-slate-400 tabular-nums"
                       >
-                        A{' '}
+                        공격{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveAtt)}
                         </strong>{' '}
-                        / M{' '}
+                        중원{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveMid)}
                         </strong>{' '}
-                        / D{' '}
+                        수비{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveDef)}
                         </strong>
@@ -3432,15 +3432,15 @@ export function UclDashboard() {
                     }
                     headerRight={
                       <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold text-slate-400 tabular-nums">
-                        A{' '}
+                        공격{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveAtt)}
                         </strong>{' '}
-                        / M{' '}
+                        중원{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveMid)}
                         </strong>{' '}
-                        / D{' '}
+                        수비{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveDef)}
                         </strong>

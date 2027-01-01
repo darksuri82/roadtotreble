@@ -330,7 +330,7 @@ export function InjuryAlertModal({
                   )}
                 </span>
                 <span className="text-[10px] sm:text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
-                  A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
+                  공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비{' '}
                   {formatDecimal1(ratings.effectiveDef)}
                 </span>
               </div>

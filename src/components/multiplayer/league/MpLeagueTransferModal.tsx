@@ -1363,7 +1363,7 @@ export function MpLeagueTransferModal({
                                     </div>
                                     <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300 tabular-nums">
                                       <span className="whitespace-nowrap">
-                                        {formatMainPositions(p)} · STA{' '}
+                                        {formatMainPositions(p)} · 스태미나{' '}
                                         {p.stamina}
                                       </span>
                                       <span className="whitespace-nowrap font-black text-emerald-300">
@@ -1425,7 +1425,7 @@ export function MpLeagueTransferModal({
                                     </div>
                                     <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300 tabular-nums">
                                       <span className="whitespace-nowrap">
-                                        {formatMainPositions(p)} · STA{' '}
+                                        {formatMainPositions(p)} · 스태미나{' '}
                                         {p.stamina}
                                       </span>
                                       <span className="whitespace-nowrap font-black text-rose-300">
@@ -2413,15 +2413,15 @@ export function MpLeagueTransferModal({
                           headerLabel={usePreview ? '내 팀 · 바꾼 뒤' : undefined}
                           headerRight={
                             <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums">
-                              A{' '}
+                              공격{' '}
                               <strong className="text-white">
                                 {activeRatings.effectiveAtt}
                               </strong>{' '}
-                              · M{' '}
+                              중원{' '}
                               <strong className="text-white">
                                 {activeRatings.effectiveMid}
                               </strong>{' '}
-                              · D{' '}
+                              수비{' '}
                               <strong className="text-white">
                                 {activeRatings.effectiveDef}
                               </strong>

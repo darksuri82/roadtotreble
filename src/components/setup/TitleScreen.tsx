@@ -42,6 +42,8 @@ import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { ProfileCustomizerModal } from '../common/ProfileCustomizerModal';
 import {
+  dismissWhatsNewForVersion,
+  hasWhatsNewEverBeenDismissed,
   isWhatsNewDismissed,
   WhatsNewModal,
 } from '../common/WhatsNewModal';
@@ -57,6 +59,18 @@ import {
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 let whatsNewClosedThisSession = false;
+
+/** v15.6 nothing of this player's is kept here yet: no career, no finished season, no story star, no popup ever closed */
+function isFirstVisit(seasonCount: number, storyStars: number): boolean {
+  return (
+    seasonCount === 0 &&
+    storyStars === 0 &&
+    !whatsNewClosedThisSession &&
+    !hasWhatsNewEverBeenDismissed() &&
+    !isSoloTutorialDismissed() &&
+    readCareerSaveSummary() === null
+  );
+}
 
 const ROAD_STAGES = [
   { label: '드래프트', accent: 'text-emerald-300' },
@@ -120,12 +134,13 @@ export function TitleScreen() {
   const [recoveryExported, setRecoveryExported] = useState(false);
   const [showPatchNotes, setShowPatchNotes] = useState(false);
   const [showProfileCustomizer, setShowProfileCustomizer] = useState(false);
-  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(
-    () => !whatsNewClosedThisSession && !isWhatsNewDismissed(CURRENT_APP_VERSION),
+  // v15.6 a newcomer meets the tutorial first; what changed since the last version means nothing to him
+  const [tutorialMode, setTutorialMode] = useState<'welcome' | 'onboarding' | 'replay' | null>(() =>
+    isFirstVisit(legacyState.hallOfFame.length, getTotalStoryStars(storyCodex)) ? 'welcome' : null,
   );
-  const [tutorialMode, setTutorialMode] = useState<
-    'onboarding' | 'replay' | null
-  >(null);
+  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(
+    () => tutorialMode === null && !whatsNewClosedThisSession && !isWhatsNewDismissed(CURRENT_APP_VERSION),
+  );
   const [bannerPage, setBannerPage] = useState<1 | 2>(1);
   const [minigameSessionScore, setMinigameSessionScore] = useState<{
     player: number;
@@ -1029,7 +1044,13 @@ export function TitleScreen() {
           key={tutorialMode}
           open={Boolean(tutorialMode)}
           mode={tutorialMode}
-          onClose={() => setTutorialMode(null)}
+          onClose={() => {
+            if (tutorialMode === 'welcome') {
+              whatsNewClosedThisSession = true;
+              dismissWhatsNewForVersion(CURRENT_APP_VERSION);
+            }
+            setTutorialMode(null);
+          }}
           onProceed={startNewCareer}
         />
       )}

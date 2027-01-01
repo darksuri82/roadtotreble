@@ -1499,8 +1499,8 @@ export function MpLeagueDashboard({
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums">
               {ratings && (
                 <span className="whitespace-nowrap">
-                  A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
-                  <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
+                  공격 <strong className="text-slate-200">{ratings.effectiveAtt}</strong> 중원{' '}
+                  <strong className="text-slate-200">{ratings.effectiveMid}</strong> 수비{' '}
                   <strong className="text-slate-200">{ratings.effectiveDef}</strong>
                 </span>
               )}
