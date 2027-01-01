@@ -355,7 +355,7 @@ describe('v12.83 screens and motion', () => {
     expect(seasonDashboardSrc).toContain('seg-underline');
     expect(seasonDashboardSrc).toContain('TAB_SLIDE_CLASS');
     // story mode: 3 cells; solo: 5 with the v12.91 phone
-    expect(seasonDashboardSrc).toContain("showNewsTab ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'");
+    expect(seasonDashboardSrc).toContain("showNewsTab ? 'grid-cols-5' : 'grid-cols-3'");
   });
 
   it('18) the motion block moves transform / opacity only, within 280ms, and turns off with reduced motion', () => {
