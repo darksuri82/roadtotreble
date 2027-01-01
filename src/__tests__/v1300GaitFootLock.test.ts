@@ -69,12 +69,16 @@ class SlideMeter {
   readonly by = new Map<string, Slide>();
   private readonly plants: [Plant | null, Plant | null] = [null, null];
   private readonly lock = { x: 0, y: 0 };
+  private at: { x: number; y: number } | null = null;
 
   step(body: Pick<PlayerAgentState, 'x' | 'y' | 'prevX' | 'prevY' | 'gaitDress'>, view: MotionDrawView | null, frame: ResolvedAgentSpriteFrame): void {
     const boots = bootsOf(frame.frameIndex, frame.row >> 1);
     const mirror = (frame.row & 1) === 1 ? -1 : 1;
     resolveAgentFootLock(frame, frame.row, view, body.gaitDress, 1, 1, this.lock);
     const step = Math.hypot((body.x - body.prevX) * TURF_W, (body.y - body.prevY) * TURF_H);
+    // put on his kick-off spot after a goal (a cut, not a slide): the boots start afresh
+    if (this.at && Math.hypot((body.x - this.at.x) * TURF_W, (body.y - this.at.y) * TURF_H) > 5) this.plants[0] = this.plants[1] = null;
+    this.at = { x: body.x, y: body.y };
     [boots.right, boots.left].forEach((b, k) => {
       const x = body.x * TURF_W + this.lock.x + mirror * b.x;
       const y = body.y * TURF_H + this.lock.y + b.y;
