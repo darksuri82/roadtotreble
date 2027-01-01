@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../../data/formations';
 import {
   evaluateManagerPlayerSynergy,
@@ -120,6 +121,8 @@ export interface MpLeagueTransferModalProps {
   busy: boolean;
   done: boolean;
   waitingNames: string[];
+  /** v15.4 time left in this window */
+  waitSlot?: ReactNode;
   onAccept: (offerId: string) => void;
   onReject: (offerId: string) => void;
   onCounter: (payload: MpCounterTradePayload) => void;
@@ -265,6 +268,7 @@ export function MpLeagueTransferModal({
   busy,
   done,
   waitingNames,
+  waitSlot,
   onAccept,
   onReject,
   onCounter,
@@ -880,6 +884,7 @@ export function MpLeagueTransferModal({
                 받은 제안으로
               </button>
             )}
+            {waitSlot}
             {done ? (
               <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-slate-400">
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-300" />

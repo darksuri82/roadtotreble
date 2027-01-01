@@ -190,7 +190,7 @@ export function AwakeningPremonitionModal({
 
           {/* What makes it happen */}
           <div className="border-t border-line pt-3 space-y-1">
-            <div className="hud-title hud-title--mono text-xs">이렇게 하면 각성합니다</div>
+            <div className="hud-title hud-title--mono text-xs">각성할 기회</div>
             <p className="text-xs text-slate-300 leading-relaxed break-keep">{alert.hintText}</p>
           </div>
         </div>

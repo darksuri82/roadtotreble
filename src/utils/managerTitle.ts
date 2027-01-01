@@ -15,3 +15,9 @@ export function pressManagerTitle(name: string, clubName: string, seasonNumber: 
   const title = formatManagerTitle(name);
   return title === UNNAMED && seasonNumber >= 2 ? `${clubName} 감독` : title;
 }
+
+/** v15.4 looking back on three seasons: a manager who never gave his name is no 신임 감독 by then */
+export function veteranManagerTitle(name: string): string {
+  const title = formatManagerTitle(name);
+  return title === UNNAMED ? '감독' : title;
+}

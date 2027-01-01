@@ -876,7 +876,7 @@ export function MarketSellNegotiationDesk({
                   <span className="text-[11px] font-semibold text-rose-200 break-keep">
                     {state.storyMode
                       ? '방출하면 바로 FA가 됩니다.'
-                      : '방출하면 이번 시즌과 다음 시즌에는 다시 데려올 수 없습니다.'}
+                      : '방출하면 다른 구단으로 갑니다. 다시 데려오려면 제값을 내야 합니다.'}
                   </span>
                   <div className="flex items-center gap-1.5 ml-auto">
                     <button

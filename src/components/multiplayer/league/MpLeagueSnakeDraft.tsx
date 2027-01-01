@@ -31,7 +31,7 @@ interface MpLeagueSnakeDraftProps {
 }
 
 export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
-  const { room, players, playerId, live, onSavePayload, onLeaveRoom } = props;
+  const { room, players, playerId, live, onlinePlayerIds, onSavePayload, onLeaveRoom } = props;
   const meRow = players.find((p) => p.player_id === playerId) ?? null;
   const myPayload = meRow?.league_payload ?? null;
 
@@ -118,6 +118,9 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
               size={26}
             />
             <span className="text-xs font-bold text-slate-200">{p.nickname}</span>
+            {onlinePlayerIds.includes(playerId) && !onlinePlayerIds.includes(p.player_id) && (
+              <span className="text-[11px] font-bold text-amber-300">연결 끊김</span>
+            )}
             {p.league_payload?.setupReady ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
             ) : (

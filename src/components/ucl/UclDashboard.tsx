@@ -95,6 +95,7 @@ import { MatchDetailModal } from '../common/MatchDetailModal';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
 import { PitchBoard, type SlotRef } from '../common/PitchBoard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
+import { SuspensionChip } from '../common/SuspensionChip';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { PlayerNameButton } from '../common/PlayerNameButton';
@@ -2421,7 +2422,7 @@ export function UclDashboard() {
                       </div>
                     </div>
                     <div className="min-w-0 bg-canvas px-2 py-2">
-                      <div className="text-[10px] text-slate-500">기대득점 xG</div>
+                      <div className="text-[10px] text-slate-500">기대 득점 xG</div>
                       <div className="text-xs font-extrabold text-sky-300 mt-0.5">
                         {lastMatch.homeXg.toFixed(1)} : {lastMatch.awayXg.toFixed(1)}
                       </div>
@@ -3807,6 +3808,7 @@ export function UclDashboard() {
                                     const mt = getMoraleTier(cond.morale);
                                     return (
                                       <>
+                                        <SuspensionChip condition={cond} compact />
                                         {inj && cond.injury && (
                                           <PixelStatusIcon
                                             variant="injury"

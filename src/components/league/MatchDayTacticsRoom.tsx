@@ -156,6 +156,8 @@ interface MatchDayTacticsRoomProps {
    * style and my own familiarity are then read as in solo
    */
   opponentRolePlan?: AiPlayerTacticsPlan;
+  /** v15.4 every match here is watched, so the sub policy is left out */
+  hidesSubPolicy?: boolean;
   /** Optional v12.13.0 Player-Centric Tactics config & setters (solo league/cup/UCL) */
   playerTactics?: PlayerTacticsConfig | null;
   /** Optional v12.14.0 tactical role familiarity map (0..100%) */
@@ -263,6 +265,7 @@ function MatchDayTacticsRoomView({
   conditionByPlayerId,
   isolateFromGameContext = false,
   opponentRolePlan,
+  hidesSubPolicy = false,
   playerTactics = null,
   roleFamiliarity = null,
   focusedPlayerIds,
@@ -1869,7 +1872,8 @@ function MatchDayTacticsRoomView({
               activeTactic={activeTactic}
               managerTraitId={managerTraitId}
               roleFamiliarity={effectiveRoleFamiliarity}
-              hidesGrowth={Boolean(opponentRolePlan)}
+              hidesGrowth={isolateFromGameContext || Boolean(opponentRolePlan)}
+              hidesSubPolicy={hidesSubPolicy}
               locked={locked}
               nextOpponent={
                 blindOpponentStatus

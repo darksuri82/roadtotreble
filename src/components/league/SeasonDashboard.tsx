@@ -31,6 +31,7 @@ import {
   formatMoraleLabel,
   getMoraleTier,
   isPlayerActivelyInjured,
+  isPlayerSuspended,
 } from '../../engine/conditionEngine';
 import {
   CUP_STAGE_LABELS,
@@ -1184,6 +1185,9 @@ export function SeasonDashboard() {
               const injuredCount = [...state.starters, ...state.bench].filter(
                 (p) => p && isPlayerActivelyInjured(condMap?.[p.id]),
               ).length;
+              const suspendedCount = [...state.starters, ...state.bench].filter(
+                (p) => p && isPlayerSuspended(condMap?.[p.id]),
+              ).length;
 
               return (
                 <>
@@ -1212,6 +1216,14 @@ export function SeasonDashboard() {
                     >
                       <PixelStatusIcon variant="injury" size={10} />
                       부상 {injuredCount}
+                    </span>
+                  )}
+                  {suspendedCount > 0 && (
+                    <span
+                      title="퇴장으로 다음 경기에 못 나오는 선수 수"
+                      className="inline-flex items-center rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-px text-[11px] font-bold text-rose-200 whitespace-nowrap"
+                    >
+                      정지 {suspendedCount}
                     </span>
                   )}
                 </>

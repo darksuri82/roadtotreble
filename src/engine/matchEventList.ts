@@ -43,6 +43,18 @@ export function getAllMatchEvents(result: Pick<MatchResult, 'events' | 'extraTim
   return missing.length > 0 ? [...events, ...missing] : events;
 }
 
+/** v15.4 the men of one side who were sent off in a match (extra time included). */
+export function listSentOffPlayerIds(
+  result: Pick<MatchResult, 'events' | 'extraTime'>,
+  teamId: string,
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const ev of getAllMatchEvents(result)) {
+    if (ev.type === 'red' && ev.teamId === teamId && ev.scorerId) ids.add(ev.scorerId);
+  }
+  return ids;
+}
+
 /** Who a player on the match record is, for a credit row the ratings lack. */
 export interface MatchCreditRosterEntry {
   playerName: string;

@@ -128,6 +128,7 @@ import {
 } from '../engine/draftEngine';
 import {
   archiveDynastyRun,
+  wasLastLegacyWriteSaved,
   archiveSeasonToHallOfFame,
   buildCompactMatchHistory,
   computeSeasonScore,
@@ -166,6 +167,7 @@ import type { LineupConstraintOptions } from '../engine/lineupOptimizer';
 import {
   backupUnreadableSave,
   consumeBootToTitleFlag,
+  isSaveWriteHeld,
   markLastActiveSlot,
   readCareerInMatch,
   readLastActiveSlot,
@@ -554,7 +556,7 @@ import {
   submitGlobalHofRanking,
 } from '../services/globalRankingService';
 import { extractRoomCodeFromUrl } from '../services/multiplayerService';
-import { getAllMatchEvents, reconcileMatchCreditRatings } from '../engine/matchEventList';
+import { getAllMatchEvents, listSentOffPlayerIds, reconcileMatchCreditRatings } from '../engine/matchEventList';
 import type { MatchCreditRosterEntry } from '../engine/matchEventList';
 import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../engine/liveResolveMerge';
 import { buildFocalTacticTrace, mergeLivePitchTrace } from '../engine/liveTacticTrace';
@@ -1179,6 +1181,7 @@ function noteInjuryCovers(
     playerName: c.outPlayer.name,
     slotLabel: slots[c.slotIndex]?.subPosition,
     coverName: c.inPlayer?.name ?? null,
+    ...(c.suspended ? { suspended: true } : {}),
   }));
   const newIds = new Set(lines.map((l) => l.id));
   const kept = (season.injuryReturnToasts ?? []).filter((t) => !newIds.has(t.id));
@@ -1713,6 +1716,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     starterSlotIndexByPlayerId,
     extraLossMoraleDrop,
     moraleLossDefense: staffEffect.moraleLossDefense,
+    sentOffIds: listSentOffPlayerIds(userMatchResult, USER_CLUB_ID),
   });
 
   const mergedConditions: PlayerConditionMap = {
@@ -2842,6 +2846,7 @@ function simulateFullSingleRound(
               : 'D',
         goalDiff: result.homeGoals - result.awayGoals,
         cleanSheet: result.awayGoals === 0,
+        result,
       });
     }
     if (awayAiPrep) {
@@ -2861,6 +2866,7 @@ function simulateFullSingleRound(
               : 'D',
         goalDiff: result.awayGoals - result.homeGoals,
         cleanSheet: result.homeGoals === 0,
+        result,
       });
     }
 
@@ -4658,6 +4664,7 @@ function commitLiveMatchResult(
             oppGoals > userGoals ? 'W' : oppGoals < userGoals ? 'L' : 'D',
           goalDiff: oppGoals - userGoals,
           cleanSheet: userGoals === 0,
+          result: userMatchResult,
         });
       }
       return { ...fixture, played: true, result: userMatchResult };
@@ -4699,6 +4706,7 @@ function commitLiveMatchResult(
             : 'D',
       goalDiff: res.homeGoals - res.awayGoals,
       cleanSheet: res.awayGoals === 0,
+      result: res,
     });
     commitAiClubPostMatchConditions({
       club: awayClub,
@@ -4716,6 +4724,7 @@ function commitLiveMatchResult(
             : 'D',
       goalDiff: res.awayGoals - res.homeGoals,
       cleanSheet: res.homeGoals === 0,
+      result: res,
     });
     roundResults.push(res);
     return { ...fixture, played: true, result: res };
@@ -14509,7 +14518,17 @@ function keepSquadOnlyFields(saved: Player, hydrated: Player): Player {
   const unlocked = (saved.roleDev?.unlockedPlaystyles ?? []).filter(
     (ps) => !hydrated.playstyles.includes(ps),
   );
+  // v15.4 a man who moved keeps the club he plays for now (the catalog still has him at his old one)
+  const hasMoved =
+    saved.acquiredVia !== undefined || saved.isLoanedIn === true || (saved.formerClubs?.length ?? 0) > 0;
   const kept: Partial<Player> = {
+    ...(hasMoved && saved.club
+      ? {
+          club: saved.club,
+          leagueId: saved.leagueId,
+          ...(saved.formerClubs ? { formerClubs: saved.formerClubs } : {}),
+        }
+      : {}),
     ...(saved.acquiredVia !== undefined ? { acquiredVia: saved.acquiredVia } : {}),
     ...(saved.acquiredSeasonNumber !== undefined
       ? { acquiredSeasonNumber: saved.acquiredSeasonNumber }
@@ -14669,7 +14688,7 @@ function compactConditionsForLocalStorage(
   const base = compactConditionMapForStorage(map);
   const out: PlayerConditionMap = {};
   for (const [id, c] of Object.entries(base)) {
-    if (userSquadIds.has(id) || c.injury !== null) {
+    if (userSquadIds.has(id) || c.injury !== null || (c.suspendedMatches ?? 0) > 0) {
       out[id] = c;
       continue;
     }
@@ -16820,6 +16839,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   /** Writes the latest state now (coalesced: unchanged state is never written twice). */
   const flushPersist = useCallback(() => {
+    if (isSaveWriteHeld()) return;
     if (persistTimerRef.current !== null) {
       if (persistIdleRef.current && typeof window.cancelIdleCallback === 'function') {
         window.cancelIdleCallback(persistTimerRef.current);
@@ -17268,6 +17288,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, [state, archiveCurrentSeasonNow]);
 
+  // v15.4 careers already sent this visit (a record the device keeps refusing is not sent again and again)
+  const submittedDynastyRunsRef = useRef<Set<string>>(new Set());
   const submitDynastyEntryToGlobal = useCallback(
     async (entry: DynastyHallOfFameEntry): Promise<GlobalDynastySubmitResult> => {
       const key = `dyn:${entry.dynastyRunId}`;
@@ -17361,8 +17383,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => {
       const updated = archiveDynastyRun(entry);
       setLegacyState(updated);
-      dispatch({ type: 'MARK_DYNASTY_ARCHIVED' });
-      if (entry.fullFiveLeaguePool && isTierRankingEligible(entry.clubTier)) {
+      // v15.4 refused by the device: the career stays unarchived, so the next visit writes the record again
+      if (wasLastLegacyWriteSaved()) dispatch({ type: 'MARK_DYNASTY_ARCHIVED' });
+      else setSaveFailed(true);
+      if (
+        entry.fullFiveLeaguePool &&
+        isTierRankingEligible(entry.clubTier) &&
+        !submittedDynastyRunsRef.current.has(entry.dynastyRunId)
+      ) {
+        submittedDynastyRunsRef.current.add(entry.dynastyRunId);
         void submitDynastyEntryToGlobal(entry);
       }
     }, 0);

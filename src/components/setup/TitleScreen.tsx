@@ -36,6 +36,7 @@ import {
   downloadSaveExport,
   readSaveRecoveryNotice,
 } from '../../store/saveRecovery';
+import { SaveFileMenu } from './SaveFileMenu';
 import type { GamePhase } from '../../types/game';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -995,6 +996,8 @@ export function TitleScreen() {
             <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
           </button>
         </nav>
+
+        <SaveFileMenu />
       </div>
 
       {showProfileCustomizer && (

@@ -56,6 +56,10 @@ import { getUserRank } from './standingsEngine';
 import { didUserWinUcl, getUserUclResultLabel } from './uclEngine';
 
 export const LEGACY_STORAGE_KEY = 'pitch_manager_legacy_v1';
+/** v15.4 a record that could not be read is copied here before a new one can take its place. */
+export const LEGACY_BACKUP_KEY = 'pitch_manager_legacy_v1_backup';
+/** `SAVE_RECOVERY_NOTICE_KEY`, written out: the store's save file already imports this one. */
+const RECOVERY_NOTICE_KEY = 'rtt_save_recovery_notice_v1';
 export const HOF_RULE_ERA_V9 = 'v9.0';
 
 /**
@@ -392,7 +396,23 @@ function emptyStateWithMastery(): LegacyStorageState {
 }
 
 export function loadLegacyState(): LegacyStorageState {
-  return readLegacyState() ?? emptyStateWithMastery();
+  const stored = readLegacyState();
+  if (stored) return stored;
+  backupUnreadableLegacy();
+  return emptyStateWithMastery();
+}
+
+/** Copies an unreadable record aside (once per distinct payload) and raises the title notice. Never throws. */
+function backupUnreadableLegacy(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw || window.localStorage.getItem(LEGACY_BACKUP_KEY) === raw) return;
+    window.localStorage.setItem(LEGACY_BACKUP_KEY, raw);
+    window.localStorage.setItem(RECOVERY_NOTICE_KEY, String(Date.now()));
+  } catch {
+    /* a full quota only means the copy is skipped */
+  }
 }
 
 /** `null` when a record is there but cannot be read. */
@@ -532,8 +552,20 @@ export function saveMasteryState(own: MasteryStorageState): { legacy: LegacyStor
   return { legacy, saved: stored ? saveLegacyState(legacy) : backupSaved };
 }
 
+let lastLegacyWriteSaved = true;
+
+/** v15.4 whether the last record write reached the device (for callers that only get the new record back). */
+export function wasLastLegacyWriteSaved(): boolean {
+  return lastLegacyWriteSaved;
+}
+
 /** `false` when the device refused the write. */
 export function saveLegacyState(state: LegacyStorageState): boolean {
+  lastLegacyWriteSaved = writeLegacyState(state);
+  return lastLegacyWriteSaved;
+}
+
+function writeLegacyState(state: LegacyStorageState): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const normalized: LegacyStorageState = {

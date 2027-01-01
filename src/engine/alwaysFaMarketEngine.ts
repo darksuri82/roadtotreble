@@ -1165,6 +1165,8 @@ export function ensureFaDramaShockSchedule(state: GameState): FaDramaShockEvent[
       .map((p) => p.id),
   );
   const faIds = new Set((season.freeAgentPool ?? []).map((p) => p.id));
+  // v15.4 a man his club has only just signed does not fall out with it in the same season
+  const newArrivalIds = new Set((season.worldTransferLogs ?? []).map((log) => log.playerId));
 
   // Prefer big clubs (clubAvg >= 80) from other Big-5 leagues
   const bigClubs = clubs.filter((c) => c.clubAvg >= 80);
@@ -1179,7 +1181,7 @@ export function ensureFaDramaShockSchedule(state: GameState): FaDramaShockEvent[
   const stars: CandidateStar[] = [];
   for (const c of searchClubs) {
     c.roster.forEach((p, idx) => {
-      if (userIds.has(p.id) || faIds.has(p.id)) return;
+      if (userIds.has(p.id) || faIds.has(p.id) || newArrivalIds.has(p.id)) return;
       if (p.isLegend || isUserDepartureQuarantined(season, p.id)) return;
       if (p.ovr < FA_DRAMA_MIN_OVR || p.ovr > FA_DRAMA_MAX_OVR) return;
       if (isPlayerRetiringLocked(p)) return;

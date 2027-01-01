@@ -206,6 +206,8 @@ export interface LiveMatchBroadcastOverride {
   catchUpAvailable?: boolean;
   /** v12.77 an extra control in the broadcast bar (the friend-match skip request) — never a floating overlay */
   topBarAction?: ReactNode;
+  /** v15.4 1v1: no match is played without being watched, so the sub policy is left out */
+  hidesSubPolicy?: boolean;
   disableLiveSub?: boolean;
   /** When true (synced PvP), touchline orders are editable ONLY in locker rooms (halftime/ET) and disabled during live playback */
   touchlineLockerOnly?: boolean;
@@ -4706,7 +4708,8 @@ export function LiveMatchBroadcast({
                     activeTactic={selectedTactic}
                     managerTraitId={state.manager.traitId}
                     locked={isLockerLocked}
-                    hidesGrowth={Boolean(override?.soloControls)}
+                    hidesGrowth={Boolean(override)}
+                    hidesSubPolicy={override?.hidesSubPolicy}
                     nextOpponent={{
                       opponent: {
                         ...oppClub,

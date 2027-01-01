@@ -928,6 +928,7 @@ export function simulateUclLeaguePhaseRound(params: {
               : 'D',
         goalDiff: res.homeGoals - res.awayGoals,
         cleanSheet: res.awayGoals === 0,
+        result: res,
         rng,
       });
     }
@@ -948,6 +949,7 @@ export function simulateUclLeaguePhaseRound(params: {
               : 'D',
         goalDiff: res.awayGoals - res.homeGoals,
         cleanSheet: res.homeGoals === 0,
+        result: res,
         rng,
       });
     }
@@ -1219,6 +1221,7 @@ export function advanceUclKnockoutLeg(params: {
               : 'D',
         goalDiff: res.homeGoals - res.awayGoals,
         cleanSheet: res.awayGoals === 0,
+        result: res,
         rng,
       });
     }
@@ -1240,6 +1243,7 @@ export function advanceUclKnockoutLeg(params: {
               : 'D',
         goalDiff: res.awayGoals - res.homeGoals,
         cleanSheet: res.homeGoals === 0,
+        result: res,
         rng,
       });
     }

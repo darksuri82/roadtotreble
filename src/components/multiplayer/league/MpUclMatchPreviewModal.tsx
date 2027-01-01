@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { getClubManager } from '../../../data/aiManagers';
 import { FORMATION_LIST, FORMATIONS } from '../../../data/formations';
 import {
@@ -95,6 +96,8 @@ export interface MpUclMatchPreviewModalProps {
   hasPlayerAck: (human: MpLeagueHuman, key: string) => boolean;
   iAcked: boolean;
   waitingSurvivors: string[];
+  /** v15.4 time left at this step */
+  waitSlot?: ReactNode;
   onSaveSquad?: (next: MpSquadInput) => Promise<void> | void;
   onAck: (key: string) => void;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
@@ -428,6 +431,7 @@ export function MpUclMatchPreviewModal({
   hasPlayerAck,
   iAcked,
   waitingSurvivors,
+  waitSlot,
   onSaveSquad,
   onAck,
   onInspectPlayer,
@@ -1531,6 +1535,7 @@ export function MpUclMatchPreviewModal({
                 );
               })
             )}
+            {waitSlot}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

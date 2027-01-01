@@ -25,6 +25,7 @@ import {
 } from '../../types/player';
 import type { CardTier, Player, SubPosition } from '../../types/player';
 import { FatigueChip } from './FatigueChip';
+import { SuspensionChip } from './SuspensionChip';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { GeneratedPlayerChip } from './GeneratedPlayerChip';
@@ -204,6 +205,7 @@ export function PlayerCard({
                 {isSuperstar && (
                   <Diamond className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                 )}
+                <SuspensionChip condition={condition} />
                 <FatigueChip condition={condition} />
                 {isInjured && condition?.injury && (
                   <PixelStatusIcon
@@ -617,6 +619,7 @@ export function PlayerCard({
           <h3 className="truncate text-sm font-bold text-slate-100 group-hover:text-white">
             {player.name}
           </h3>
+          <SuspensionChip condition={condition} />
           <FatigueChip condition={condition} />
           {isInjured && condition?.injury && (
             <PixelStatusIcon

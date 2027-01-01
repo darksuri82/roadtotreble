@@ -825,7 +825,7 @@ export function buildDynastyEpilogueChapters(
         score: 50 + Math.max(0, b.ovr - 78) + (b.wonTrophyWithUser ? 8 : 0),
         chapter: make('dynasty_rival_betrayal', {
           seasonNumber: b.seasonNumber,
-          kicker: `시즌 ${b.seasonNumber} · 라이벌 팀으로`,
+          kicker: `시즌 ${b.seasonNumber} · 떠난 선수`,
           title: pick(
             [
               '둘로 갈라진 관중석',

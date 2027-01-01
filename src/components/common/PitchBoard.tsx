@@ -48,6 +48,7 @@ import {
   ROLE_PITCH_CHIP_CLS,
 } from '../tactics/playerTacticsUiMeta';
 import { FatigueChip } from './FatigueChip';
+import { SuspensionChip } from './SuspensionChip';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
@@ -1097,7 +1098,7 @@ export const PitchBoard = memo(function PitchBoard({
                     <Flame className="h-3 w-3 shrink-0 text-orange-400" aria-label="각성" />
                   ) : premonitionIdSet.has(player.id) ? (
                     <span
-                      title="잠재력이 꿈틀댑니다. 큰 활약이 나오면 각성합니다."
+                      title="잠재력이 꿈틀댑니다. 큰 활약이 나오면 각성할 수 있습니다."
                       className={`${PITCH_TAG_CLASS} bg-violet-600 text-white`}
                     >
                       ⚡꿈틀
@@ -1332,6 +1333,7 @@ export const PitchBoard = memo(function PitchBoard({
                           title={`사기 ${getMoraleLabel(starterCond.morale)} (OVR -2)`}
                         />
                       )}
+                      <SuspensionChip condition={starterCond} compact />
                       <FatigueChip condition={starterCond} compact />
                     </PitchCardFoot>
                     {slotExtraMeta && (
@@ -1942,6 +1944,7 @@ export const PitchBoard = memo(function PitchBoard({
                               nationality={player.nationality}
                               size="xs"
                             />
+                            <SuspensionChip condition={cond} compact />
                             <FatigueChip condition={cond} compact />
                             {injured && cond?.injury && (
                               <PixelStatusIcon

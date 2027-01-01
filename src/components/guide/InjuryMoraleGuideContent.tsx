@@ -183,7 +183,11 @@ export function InjuryMoraleGuideContent() {
         </p>
         <p className="text-[11px] text-slate-300">
           <strong className="text-amber-300">결장 대체:</strong> 못 뛰는 선수를 선발에 두면 그 경기만 벤치 선수가 대신 나섭니다.
-          골키퍼 자리는 골키퍼만 메우고, 메울 선수가 없으면 다친 채로 뜁니다.
+          골키퍼 자리는 골키퍼만 메우고, 메울 선수가 없으면 그대로 뜁니다.
+        </p>
+        <p className="text-[11px] text-slate-300">
+          <strong className="text-rose-300">퇴장 정지:</strong> 레드카드를 받은 선수는 리그, 컵, 챔피언스리그 어디서든 다음
+          1경기를 쉽니다. 상대 팀도 같습니다.
         </p>
       </div>
 
@@ -248,7 +252,7 @@ export function InjuryMoraleGuideContent() {
             <strong className="text-amber-300">+3.0</strong>입니다.
           </GuideRule>
           <GuideRule name="경기 스킵">
-            건너뛴 경기에서도 61분부터 81분 사이에 지친 선수를 자리에 맞는 벤치 선수로 바꿉니다.
+            건너뛴 경기에서도 53분부터 83분 사이에 지친 선수를 자리에 맞는 벤치 선수로 바꿉니다. 시점은 [교체 방식]에 따라 다릅니다.
           </GuideRule>
         </GuideRules>
       </div>

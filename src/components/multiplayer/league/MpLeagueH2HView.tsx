@@ -60,6 +60,7 @@ import { LiveMatchBroadcast } from '../../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../../league/MatchDayTacticsRoom';
 import { MpOpeningOrdersRow } from '../MpOpeningOrdersRow';
+import { MpWaitCountdown } from './MpWaitCountdown';
 import { useMpLiveSyncLag } from '../useMpLiveSyncLag';
 import { formatManagerTitle } from '../../../utils/managerTitle';
 import { describeServiceError } from '../../../services/serviceErrorText';
@@ -77,6 +78,8 @@ interface MpLeagueH2HViewProps {
   ackKeys: string[];
   onlinePlayerIds?: string[];
   hostPlayerId?: string;
+  /** v15.4 when the room reached this phase (host clock) */
+  waitSince?: number;
   onLeaveRoom?: () => void;
   onSubmitBarrier: (submission: MpTacticSubmission) => Promise<void>;
   onClearBarrier: () => Promise<void>;
@@ -151,6 +154,7 @@ function MpLeagueH2HInner({
   ackKeys,
   onlinePlayerIds,
   hostPlayerId,
+  waitSince,
   onLeaveRoom,
   onSubmitBarrier,
   onClearBarrier,
@@ -452,6 +456,7 @@ function MpLeagueH2HInner({
             <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               {hostOffline ? '방장 연결을 기다리는 중' : '킥오프 대기'}
+              <MpWaitCountdown kind="h2h_pre" since={waitSince} />
             </div>
           </div>
         </div>
@@ -629,6 +634,16 @@ function MpLeagueH2HInner({
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
+              {/* v15.4 the line-up on screen goes out by itself when the time is up */}
+              <MpWaitCountdown
+                kind="h2h_pre"
+                since={waitSince}
+                onBeforeEnd={
+                  myLocked || myPreSkip
+                    ? undefined
+                    : () => void submitBarrier('pre_match', preKey, latestCurrent().tactic)
+                }
+              />
               <button
                 id="mpl-pre-h2h-skip-btn"
                 type="button"
@@ -895,6 +910,7 @@ function MpLeagueH2HInner({
               <div className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 py-2 text-xs font-bold text-slate-400">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
                 {pendingConfirmNames.length > 0 ? '다른 감독을 기다리는 중' : '곧 넘어갑니다'}
+                {pendingConfirmNames.length > 0 && <MpWaitCountdown kind="h2h_done" since={waitSince} />}
               </div>
             )}
           </div>
@@ -916,6 +932,18 @@ function MpLeagueH2HInner({
       (submittingKey === currentBarrierKey ||
         viewRow?.tactic_submission?.barrierKey === currentBarrierKey),
   );
+  // v15.4 a break left open until its limit goes on with the line-up and orders on this screen
+  const sendBreakAsItStands = () => {
+    if (!isParticipant || !currentBarrierKey) return;
+    if (
+      effectivePhase !== 'halftime' &&
+      effectivePhase !== 'extra_time_break' &&
+      effectivePhase !== 'extra_time_ht'
+    ) {
+      return;
+    }
+    void submitBarrier(effectivePhase, currentBarrierKey, latestCurrent().tactic);
+  };
   const waitingLabel = !isParticipant
     ? currentBarrierKey
       ? '양 팀이 전술을 정하는 중'
@@ -1135,6 +1163,14 @@ function MpLeagueH2HInner({
     catchUpAvailable,
     // v12.77 in the broadcast bar: the floating corner button sat over the mini tactics tab on 360px
     topBarAction: isParticipant ? (
+      <>
+      {currentBarrierKey && effectivePhase !== match.phase && (
+        <MpWaitCountdown
+          kind="h2h_break"
+          since={waitSince}
+          onBeforeEnd={submittedCurrent ? undefined : sendBreakAsItStands}
+        />
+      )}
       <button
         id="mpl-h2h-skip-btn"
         type="button"
@@ -1151,6 +1187,7 @@ function MpLeagueH2HInner({
         <FastForward className="w-3.5 h-3.5" />
         {mySkip ? '상대 동의 대기 중' : oppSkip ? '상대 스킵 요청 · 동의' : '스킵 요청'}
       </button>
+      </>
     ) : (
       <span className="hud-chip min-h-7 border-sky-400/45 px-2.5 text-[11px] text-sky-300">
         <Eye className="w-3.5 h-3.5" />

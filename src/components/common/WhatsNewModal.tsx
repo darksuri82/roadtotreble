@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.2.1 ~ v15.3.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.0.0 ~ v15.4.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -50,30 +50,33 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1530' | 'v1520' | 'v1510' | 'v1500' | 'v1421';
+type WhatsNewTabId = 'v1540' | 'v1530' | 'v1520' | 'v1510' | 'v1500';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1540', label: '멀티 대기·퇴장 정지', badge: '15.4.0' },
   { id: 'v1530', label: '새 감독·감독 옷', badge: '15.3.0' },
   { id: 'v1520', label: '모든 화면의 새 선수', badge: '15.2.0' },
   { id: 'v1510', label: '발에 붙는 공·넓은 경기장', badge: '15.1.0' },
   { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
-  { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
 
-/** v14.2.1 what the two bugs did, and what happens now */
-const DRAFTED_TEAM: ReadonlyArray<readonly [string, string, string]> = [
-  ['새로 만든 골키퍼', '팀이 사라짐', '그대로'],
-  ['이미 사라진 팀', '없음', '골키퍼만 다시'],
+/** v15.4 how long the room waits at each step */
+const WAITS: ReadonlyArray<readonly [string, string]> = [
+  ['이적시장', '5분'],
+  ['시즌 결산', '2분'],
+  ['이벤트', '90초'],
 ];
-const SENT_OFF: ReadonlyArray<readonly [string, string, string]> = [
-  ['연장 시작', '11명', '10명'],
-  ['퇴장 선수 교체', '가능', '불가'],
+/** v15.4 the match after a red card */
+const BAN: ReadonlyArray<readonly [string, string, boolean]> = [
+  ['5라운드', '퇴장', true],
+  ['다음 경기', '출전 정지', true],
+  ['그다음 경기', '복귀', false],
 ];
 
 /** v15.0.0 what is seen at each contact, in the colour its burst has on the pitch */
@@ -171,7 +174,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1530');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1540');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -287,10 +290,71 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1540' && (
+            <UpdateSheet
+              version="v15.4.0"
+              isLatest
+              headline="친구가 자리를 비워도 경기가 이어집니다"
+              dek="멀티플레이의 끝없는 대기를 없앴습니다. 퇴장 정지와 저장 파일 불러오기가 새로 생겼습니다."
+              sections={[
+                {
+                  title: '멀티플레이의 기다리는 시간',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {WAITS.map(([label, limit]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 font-mono text-[14px] font-extrabold text-amber-200 tabular-nums">{limit}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 시간이 다 지나면 지금 설정대로 이어집니다. 남은 시간은 화면에 나옵니다.</p>
+                      <p>
+                        • 멀티 리그 방장은 30초 뒤부터 <strong className="text-emerald-300">[기다리지 않고 진행]</strong>을 누를 수 있습니다.
+                      </p>
+                      <p>• 1대1 대전은 결과를 보내다 끊기면 저절로 다시 보내고, 상대가 떠난 방에서 바로 나갈 수 있습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '퇴장 정지',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {BAN.map(([when, what, isOut]) => (
+                          <div key={when} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{when}</div>
+                            <div className={`mt-0.5 text-[12px] font-extrabold whitespace-nowrap ${isOut ? 'text-rose-300' : 'text-emerald-300'}`}>
+                              {what}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 레드카드를 받으면 어느 대회든 다음 1경기를 쉽니다. 상대 팀도 같습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '저장 파일 불러오기',
+                  body: <p>• 첫 화면 맨 아래에서 저장 파일을 내보내고, 다른 기기에서 불러옵니다.</p>,
+                },
+                {
+                  title: '바로잡은 것',
+                  body: (
+                    <>
+                      <p>• 무료로 승격한 유스를 바로 팔던 문제, 골키퍼 없이 뛰던 구단, 새로고침하면 바뀌던 소속을 고쳤습니다.</p>
+                      <p>• 선수 17명의 포지션을 EA FC 27 기준으로 맞추고, 실제 규칙과 다르던 안내문을 고쳤습니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1530' && (
             <UpdateSheet
               version="v15.3.0"
-              isLatest
               headline="감독과 감독 옷을 새로 그렸습니다"
               dek="얼굴과 몸매, 머리 모양 18가지, 옷 25벌이 모두 바뀌었고 새 옷 10벌이 들어왔습니다."
               sections={[
@@ -453,58 +517,6 @@ export function WhatsNewModal({
                       <p>• 1배속에서 가장 크고, 2배속에서는 약하고, 4배속에서는 거의 없습니다.</p>
                       <p>• 기기에서 [동작 줄이기]를 켜면 화면이 멈칫하거나 흔들리지 않습니다.</p>
                       <p>• 그림만 바뀌었습니다. 경기 결과를 정하는 방식은 그대로입니다.</p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1421' && (
-            <UpdateSheet
-              version="v14.2.1"
-              headline="뽑은 드림 팀이 사라지지 않습니다"
-              dek="드림 매치의 저장 문제와, 퇴장당한 선수가 연장전에 다시 뛰던 문제를 고쳤습니다."
-              sections={[
-                {
-                  title: '드림 매치에서 뽑은 팀',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        {DRAFTED_TEAM.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 사라진 팀은 그 뒤에 새 팀을 뽑지 않았다면 돌아옵니다. 빈 골키퍼 자리는 <strong className="text-emerald-300">[이어 뽑기]</strong>로 채웁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '퇴장당한 선수',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        {SENT_OFF.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 시즌, 드림 매치, 토너먼트, 멀티플레이에 모두 적용됩니다. 선발끼리 자리를 바꾸는 것은 됩니다.</p>
                     </>
                   ),
                 },

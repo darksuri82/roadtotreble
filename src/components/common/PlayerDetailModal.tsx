@@ -1,6 +1,7 @@
 import { ArrowRight, Crown, Diamond, Flame, Star, Trophy, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FatigueChip } from './FatigueChip';
+import { SuspensionChip } from './SuspensionChip';
 import { PlayerComparePanel } from './PlayerComparePanel';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
@@ -760,6 +761,8 @@ export function PlayerDetailModal({
                   </span>
                 </div>
               </div>
+
+              <SuspensionChip condition={condition} />
 
               <FatigueChip condition={condition} />
 

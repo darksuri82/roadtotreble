@@ -43,6 +43,7 @@ import { JerseySvg } from './JerseySvg';
 import { PitchBoard } from './PitchBoard';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
+import { SuspensionChip } from './SuspensionChip';
 import { PlayerNameButton } from './PlayerNameButton';
 
 export interface ClubSquadManagerOverride {
@@ -562,6 +563,7 @@ export function ClubSquadModal({
                             {getCardTier(p) === 'superstar' && (
                               <Diamond className="h-3 w-3 text-cyan-300 shrink-0" />
                             )}
+                            <SuspensionChip condition={cond} />
                             {injured && cond?.injury && (
                               <span
                                 title={getInjuryTooltip(cond.injury)}

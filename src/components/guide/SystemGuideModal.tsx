@@ -120,7 +120,7 @@ import {
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
 import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
-import { MP_LEAGUE_LOCK_MAX_MS } from '../../types/mpLeague';
+import { MP_LEAGUE_FORCE_AFTER_MS, MP_LEAGUE_LOCK_MAX_MS, MP_LEAGUE_WAIT_MAX_MS } from '../../types/mpLeague';
 import { MP_UCL_LEG2_AUTO_READY_SECONDS } from '../../engine/mpLeaguePopupPolicy';
 import {
   MP_LIVE_ORDER_LAST_MINUTE,
@@ -948,7 +948,7 @@ export function SystemGuideContent({
                 숙련도가 100%가 되고 조건까지 맞으면 ⚡꿈틀이 뜹니다. 조건이 모자라면 95%에서 멈춥니다.
               </GuideRule>
               <GuideRule name="3. 각성">
-                꿈틀이 온 선수가 강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)를 남기면 각성합니다.
+                꿈틀이 온 선수가 강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)를 남기면 각성할 기회가 옵니다. 시너지와 감독 궁합이 좋을수록 잘 되고, 한 번에 최대 68%입니다.
               </GuideRule>
               <GuideRule name="빨리 크는 조건">
                 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합입니다. 제자리 선발이어야 제 속도로 쌓입니다.
@@ -1482,6 +1482,7 @@ export function SystemGuideContent({
                   1군에서 뛸수록 OVR이 오릅니다(한 시즌 최대 +{YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN}). 훈련장에서도 30% 빨리 큽니다.
                 </GuideRule>
                 <GuideRule name="팀 적응">적응 기간이 없고, 유스끼리는 성골 선으로 시너지가 이어집니다.</GuideRule>
+                <GuideRule name="매각">시즌 중에 승격한 선수는 그 시즌에 현금으로 팔 수 없습니다.</GuideRule>
                 <GuideRule name="각성">각성으로 오른 OVR은 잠재력에 들어가지 않습니다. 각성한 뒤에도 원래 잠재력까지 더 자랍니다.</GuideRule>
               </GuideRules>
             </GuideFold>
@@ -1683,6 +1684,9 @@ export function SystemGuideContent({
                 <House className="inline h-3.5 w-3.5 align-[-2px] text-slate-200" aria-hidden="true" />으로 타이틀 화면에 나가도
                 지워지지 않고, [이어하기]로 돌아옵니다.
               </GuideRule>
+              <GuideRule name="저장 파일">
+                첫 화면 맨 아래에서 저장 파일을 내보내고 불러옵니다. 기기를 바꾸거나 브라우저 기록을 지우기 전에 내보내 두세요.
+              </GuideRule>
               <GuideRule name="못 읽은 저장">
                 지우지 않고 따로 둡니다. 타이틀 화면에서 파일로 내보냅니다.
               </GuideRule>
@@ -1778,12 +1782,21 @@ export function SystemGuideContent({
                 전술 편집 {Math.round(MP_LEAGUE_LOCK_MAX_MS.tactics / 60000)}분, 인터뷰 {MP_LEAGUE_LOCK_MAX_MS.interview / 1000}초, 부상
                 교체 {MP_LEAGUE_LOCK_MAX_MS.injury / 1000}초입니다. 넘기면 마지막으로 저장한 스쿼드로 뜁니다.
               </GuideRule>
+              <GuideRule name="서로 기다릴 때">
+                이적시장 {MP_LEAGUE_WAIT_MAX_MS.transfer / 60000}분, 이벤트 {MP_LEAGUE_WAIT_MAX_MS.event / 1000}초, 시즌 결산{' '}
+                {MP_LEAGUE_WAIT_MAX_MS.summary / 60000}분, 맞대결 준비 {MP_LEAGUE_WAIT_MAX_MS.h2h_pre / 1000}초, 맞대결 휴식{' '}
+                {MP_LEAGUE_WAIT_MAX_MS.h2h_break / 1000}초, 1대1 대전 휴식 {MP_LEAGUE_WAIT_MAX_MS.duel_break / 60000}분까지 기다립니다. 남은
+                시간이 화면에 나오고, 다 지나면 지금 설정대로 이어집니다. 멀티 리그 방장은{' '}
+                {MP_LEAGUE_FORCE_AFTER_MS / 1000}초가 지나면 [기다리지 않고 진행]을 누를 수 있습니다.
+              </GuideRule>
               <GuideRule name="경기 중 지시">
                 보낸 지 {MP_LIVE_ORDER_LEAD_MINUTES}분 뒤부터 먹히고, 한 경기에 {MP_LIVE_ORDER_MAX_PER_SIDE}번까지 보냅니다. 전반{' '}
                 {MP_LIVE_ORDER_LAST_MINUTE[1] - MP_LIVE_ORDER_LEAD_MINUTES}분, 후반{' '}
                 {MP_LIVE_ORDER_LAST_MINUTE[2] - MP_LIVE_ORDER_LEAD_MINUTES}분을 넘긴 지시는 다음 휴식 때 먹힙니다.
               </GuideRule>
-              <GuideRule name="선수 전술">개별 역할, 키커, 교체 방식을 싱글플레이와 똑같이 정합니다.</GuideRule>
+              <GuideRule name="선수 전술">
+                개별 역할과 키커를 싱글플레이와 똑같이 정합니다. 교체 방식은 직접 보지 않는 경기에만 쓰입니다.
+              </GuideRule>
               <GuideRule name="자동진행">
                 개막, 선발이 2경기 이상 빠지는 부상, 챔피언스리그 토너먼트의 큰 경기에서만 멈춥니다. 2차전은{' '}
                 {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 저절로 준비됩니다.

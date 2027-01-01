@@ -20,6 +20,7 @@ import {
   acknowledgeMpLeagueInjuries,
   applyMpLeagueTacticsUpdate,
   buildMpLeagueLive,
+  mpLeagueWaitStepKey,
   closeMpLeagueSummary,
   closeMpLeagueTransferWindow,
   completeMpLeagueH2H,
@@ -85,7 +86,11 @@ import type {
   MpLeaguePickRow,
   MpSquadInput,
 } from '../../../types/mpLeague';
-import { getMpLeagueLockRemainingMs, normalizeMpLeagueSettings } from '../../../types/mpLeague';
+import {
+  getMpLeagueLockRemainingMs,
+  MP_LEAGUE_WAIT_MAX_MS,
+  normalizeMpLeagueSettings,
+} from '../../../types/mpLeague';
 import type {
   MpMatchState,
   MpRoomPlayerRow,
@@ -97,8 +102,8 @@ import type { Player } from '../../../types/player';
 const TICK_MS = 400;
 const DRAFT_HOST_GRACE_MS = 5000;
 const DRAFT_SQUAD_WAIT_MS = 6000;
-const PRE_MATCH_TIMEOUT_MS = 90_000;
-const BARRIER_TIMEOUT_MS = 150_000;
+const PRE_MATCH_TIMEOUT_MS = MP_LEAGUE_WAIT_MAX_MS.h2h_pre;
+const BARRIER_TIMEOUT_MS = MP_LEAGUE_WAIT_MAX_MS.h2h_break;
 const OFFLINE_TIMEOUT_MS = 12_000;
 const TRANSFER_OFFLINE_MS = 20_000;
 
@@ -126,6 +131,8 @@ export interface MpLeagueHostApi {
   /** v12.77 tries the saved season once more (a blocked or slow storage read on first load) */
   retryHostLoad: () => void;
   forceResume: () => void;
+  /** v15.4 plays on at an interview, transfer, summary or ready step without the friends still on it */
+  forceWaitStep: (flowKey: string) => void;
   setAutoMs: (ms: number) => void;
   /** Wakes up the host tick loop immediately upon receiving a guest Broadcast signal. */
   wakeNow: () => void;
@@ -180,6 +187,8 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
   const publishedRevRef = useRef(0);
   const rewriteAtRef = useRef<Record<string, number>>({});
   const pendingAutoMsRef = useRef<number | null>(null);
+  /** v15.4 the wait step the host chose not to wait at any longer */
+  const forcedWaitKeyRef = useRef<string | null>(null);
 
   const [hostMissing, setHostMissing] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
@@ -213,6 +222,11 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
     wakeTickRef.current?.();
   }, []);
 
+  const forceWaitStep = useCallback((flowKey: string) => {
+    forcedWaitKeyRef.current = flowKey;
+    wakeTickRef.current?.();
+  }, []);
+
   const wakeTickRef = useRef<(() => void) | null>(null);
 
   const setAutoMs = useCallback((ms: number) => {
@@ -239,8 +253,11 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           next.perHuman[cid]?.awakenedPlayers,
         );
       }
+      const stepKey = mpLeagueWaitStepKey(next);
+      const lastStep = hostRef.current?.seasonKey === next.seasonKey ? hostRef.current.waitStep : undefined;
       const stamped: MpLeagueHostState = {
         ...next,
+        waitStep: lastStep?.key === stepKey ? lastStep : { key: stepKey, since: Date.now() },
         squads: hydratedSquads,
         rev: Math.max(next.rev, hostRef.current?.rev ?? 0, publishedRevRef.current) + 1,
       };
@@ -607,13 +624,24 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         return Boolean(p.optimisticAckByPlayerRef?.current[playerId]?.includes(key));
       };
 
+      // v15.4 a friend who dropped out cannot answer a skip request: the other manager's is enough
+      const skipAgreed = (key: string): boolean => {
+        const sides = [spec.homeClubId, spec.awayClubId].map(
+          (clubId) => st.humans.find((h) => h.clubId === clubId)?.playerId,
+        );
+        const acked = sides.map((id) => hasAck(id, key));
+        if (!acked.some(Boolean)) return false;
+        return sides.every(
+          (id, i) =>
+            acked[i] ||
+            (Boolean(id) && !p.onlinePlayerIds.includes(id as string) && waited > OFFLINE_TIMEOUT_MS),
+        );
+      };
+
       if (!match) {
         const key = mpH2HPreMatchKey(spec, st.seasonKey);
         const preSkipKey = mpH2HPreSkipKey(spec, st.seasonKey);
-        const bothPreSkip = [spec.homeClubId, spec.awayClubId].every((clubId) => {
-          const human = st.humans.find((h) => h.clubId === clubId);
-          return hasAck(human?.playerId, preSkipKey);
-        });
+        const bothPreSkip = skipAgreed(preSkipKey);
         if (bothPreSkip) {
           const home =
             sideFromBarrier(st, squads, p, spec.homeClubId, key, null, true) ??
@@ -655,10 +683,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
       // Both managers agreed to skip mid-match: compute full result and publish `finished` so everyone sees the Result Popup
       if (match.phase !== 'finished') {
         const skipKey = mpH2HSkipKey(match.matchId);
-        const bothSkip = [spec.homeClubId, spec.awayClubId].every((clubId) => {
-          const human = st.humans.find((h) => h.clubId === clubId);
-          return hasAck(human?.playerId, skipKey);
-        });
+        const bothSkip = skipAgreed(skipKey);
         if (bothSkip) {
           const home = fallbackSide(st, squads, spec.homeClubId, match);
           const away = fallbackSide(st, squads, spec.awayClubId, match);
@@ -1044,11 +1069,21 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         if (row?.activity?.ackKeys?.includes(key)) return true;
         return Boolean(p.optimisticAckByPlayerRef?.current[pid]?.includes(key));
       };
+      // v15.4 connected but not answering: the step has its own limit, and the host may play on sooner
+      const waitOver =
+        (flow.kind === 'event' ||
+          flow.kind === 'transfer' ||
+          flow.kind === 'summary' ||
+          flow.kind === 'consent') &&
+        (waited > MP_LEAGUE_WAIT_MAX_MS[flow.kind] || forcedWaitKeyRef.current === flow.key);
+      const goneFrom = (row: MpRoomPlayerRow | undefined, offlineMs: number) =>
+        waitOver ||
+        ((!row || !p.onlinePlayerIds.includes(row.player_id)) && waited > offlineMs);
       const ackedOrGone = (clubId: string, key: string, offlineMs: number) => {
         const row = humanRow(clubId);
         if (!row) return true;
         if (ackedByPlayerId(row.player_id, key)) return true;
-        return !p.onlinePlayerIds.includes(row.player_id) && waited > offlineMs;
+        return goneFrom(row, offlineMs);
       };
 
       if (flow.kind === 'h2h') {
@@ -1111,9 +1146,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         for (const h of st.humans) {
           const ev = next.perHuman[h.clubId]?.events.activeEvent;
           if (!ev) continue;
-          const row = humanRow(h.clubId);
-          const offline = !row || !p.onlinePlayerIds.includes(row.player_id);
-          if (offline && waited > TRANSFER_OFFLINE_MS && ev.choices[0]) {
+          if (goneFrom(humanRow(h.clubId), TRANSFER_OFFLINE_MS) && ev.choices[0]) {
             next = resolveMpLeagueEvent(next, { squads }, h.clubId, ev.choices[0].id);
           }
         }
@@ -1129,9 +1162,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         const allDone = nextSt.humans.every((h) => {
           const hs = nextSt.perHuman[h.clubId];
           if (hs?.staffCoach?.pendingSelection) {
-            const row = humanRow(h.clubId);
-            const offline = !row || !p.onlinePlayerIds.includes(row.player_id);
-            if (offline && waited > TRANSFER_OFFLINE_MS) {
+            if (goneFrom(humanRow(h.clubId), TRANSFER_OFFLINE_MS)) {
               nextSt = skipMpLeagueStaffCoach(nextSt, h.clubId);
             } else {
               return false;
@@ -1172,7 +1203,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         let ready = false;
         if (flow.allEliminated) {
           // Softlock guard: when 0 survivors remain, host clicks [남은 토너먼트 진행] to finalize
-          ready = ackedByPlayerId(p.room.host_player_id, flow.key);
+          ready = waitOver || ackedByPlayerId(p.room.host_player_id, flow.key);
         } else {
           const requiredIds =
             flow.requiredClubIds && flow.requiredClubIds.length > 0
@@ -1260,5 +1291,5 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
     };
   }, [inputs.enabled]);
 
-  return { hostMissing, hostError, retryHostLoad, forceResume, setAutoMs, wakeNow };
+  return { hostMissing, hostError, retryHostLoad, forceResume, forceWaitStep, setAutoMs, wakeNow };
 }

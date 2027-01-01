@@ -16,6 +16,7 @@ import type { Player } from '../types/player';
 import type { CupStageId } from '../types/cup';
 import type { UclPhaseStage } from '../types/ucl';
 import { computeAwardScore } from './awardsEngine';
+import { isPlayerSuspended } from './conditionEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
@@ -313,8 +314,9 @@ function isPlayerUnavailableByInjury(
   season: SeasonState,
   playerId: string,
 ): boolean {
-  const injury = season.playerConditions?.[playerId]?.injury;
-  return Boolean(injury && injury.matchesRemaining > 0);
+  const condition = season.playerConditions?.[playerId];
+  const injury = condition?.injury;
+  return isPlayerSuspended(condition) || Boolean(injury && injury.matchesRemaining > 0);
 }
 
 /** Rounds left (this one included) in which a 1st vs 2nd meeting may be called 우승 결정전. */

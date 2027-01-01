@@ -390,6 +390,7 @@ export function MpLeagueSquadEditor({
                 activeTactic={tactic}
                 managerTraitId={managerTraitId}
                 focusedPlayerIds={effectiveFocusedIds}
+                hidesGrowth
                 onSetPlayerIndividualRole={(playerId, roleId) =>
                   editPlayerTactics({ kind: 'role', playerId, roleId })
                 }

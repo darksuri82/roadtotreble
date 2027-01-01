@@ -118,6 +118,8 @@ export interface PlayerTacticsPanelProps {
   focusedPlayerIds?: readonly string[];
   /** v14.1 no one grows here (the tournament): the season's progress lines are left out */
   hidesGrowth?: boolean;
+  /** v15.4 every match here is watched (1v1): the sub policy would never be used */
+  hidesSubPolicy?: boolean;
   onSetPlayerIndividualRole: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
   onSetSetPieceTaker: (kind: SetPieceKind, playerId: string | null) => void;
@@ -180,6 +182,7 @@ export function PlayerTacticsPanel({
   defaultSection = 'roles',
   focusedPlayerIds = [],
   hidesGrowth = false,
+  hidesSubPolicy = false,
   onSetPlayerIndividualRole,
   onSetFocalPoint,
   onSetSetPieceTaker,
@@ -436,7 +439,11 @@ export function PlayerTacticsPanel({
       </div>
 
       {/* 4-Section Clean Sub-Tab Switcher (2x2 on 360px mobile, 4-col on sm+) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-md bg-canvas p-1 text-[11px]">
+      <div
+        className={`grid gap-1 rounded-md bg-canvas p-1 text-[11px] ${
+          hidesSubPolicy ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setSection('roles')}
@@ -466,7 +473,7 @@ export function PlayerTacticsPanel({
           <span className="truncate">중심축·키커</span>
         </button>
 
-        <button
+        {!hidesSubPolicy && <button
           type="button"
           onClick={() => setSection('subs')}
           className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1.5 font-bold transition-colors cursor-pointer whitespace-nowrap ${
@@ -482,7 +489,7 @@ export function PlayerTacticsPanel({
               보호 {config.substitutionPolicy.protectedPlayerIds.length}
             </span>
           )}
-        </button>
+        </button>}
 
         <button
           type="button"
@@ -1422,7 +1429,7 @@ export function PlayerTacticsPanel({
       {/* =================================================================== */}
       {/* SECTION 3: 교체 운용 정책 (Substitution Policy)                     */}
       {/* =================================================================== */}
-      {section === 'subs' && (
+      {section === 'subs' && !hidesSubPolicy && (
         <div className="space-y-2.5">
           {/* Frequency / Timing 3-Segment */}
           <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
@@ -1431,7 +1438,7 @@ export function PlayerTacticsPanel({
                 교체 빈도
               </span>
               <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                자동진행에도 적용
+                직접 보지 않는 경기에 적용
               </span>
             </div>
             <div className="grid grid-cols-3 gap-1.5">

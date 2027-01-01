@@ -579,7 +579,7 @@ function PixelTrainingGroundBanner({
             {trainees.length === 0
               ? '아직 훈련 중인 선수가 없습니다'
               : hasPremonition
-                ? '꿈틀이 온 선수가 큰 활약을 하면 각성합니다'
+                ? '꿈틀이 온 선수가 큰 활약을 하면 각성할 수 있습니다'
                 : '제자리에서 뛰고 시너지가 맞을수록 빨리 큽니다'}
           </span>
         </div>
@@ -1083,7 +1083,7 @@ export function TrainingGroundTab({
                     }`}
                   >
                     {isPrem
-                      ? '큰 활약을 하면 각성합니다'
+                      ? '큰 활약을 하면 각성할 수 있습니다'
                       : waitingSupport
                         ? isStoryFocus
                           ? '95%에서 멈춤 · 제자리, 시너지 2선이나 감독 궁합 필요'
