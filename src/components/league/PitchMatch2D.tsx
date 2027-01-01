@@ -41,6 +41,8 @@ import {
   type SetPieceBroadcastKind,
 } from '../../engine/pitchRestartEngine';
 import { resolveVarReviewTitle, VAR_VERDICT_AT_SEC } from '../../engine/pitchOffsideEngine';
+import { resolveComboPath } from '../../engine/pitchMoveLedger';
+import { drawComboPath } from './pitchComboPathDraw';
 import {
   resolveCelebrationDisplayAction,
   bakePixelBallStrip,
@@ -428,7 +430,8 @@ export interface PitchMatch2DProps {
   preHandledKeys?: string[];
   onMinuteChange?: (minute: number) => void;
   onEventReveal?: (eventKey: string) => void;
-  onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null) => void;
+  /** `bigChance`: a chance worth the name is on right now (not every attack the pitch sets up) */
+  onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null, bigChance?: boolean) => void;
   onLiveMetricsChange?: (metrics: PitchSimLiveMetrics) => void;
   /** v12.55 a live-resolved half hands back what it played (its goals / saves / chances and counts). */
   onHalfComplete?: (live?: PitchLiveHalfReport) => void;
@@ -1810,6 +1813,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let lastNotifiedMin = -1;
     let lastNotifiedHighlight = false;
     let lastNotifiedHighlightMin: number | null = null;
+    let lastNotifiedBigChance = false;
     let lastAddedTimeSig = '';
     let lastCompletedSession: string | null = null;
     let lastBadgeLabel = '후방 빌드업';
@@ -3322,8 +3326,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           bctx.font = '800 12px system-ui, sans-serif';
           bctx.textAlign = 'center';
           bctx.textBaseline = 'middle';
+          // v15.5 a goal decided on the pitch names what it was (it used to read "컷백 마무리" every time)
+          const goalKind = dirCue.goalTag ?? patternLabel;
           bctx.fillText(
-            `골 · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
+            `골 · ${teamShort} ${dirCue.event.minute}'${goalKind ? ` · ${goalKind}` : ''}`,
             viewW / 2,
             bTop + 15,
           );
@@ -3816,6 +3822,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         lastNotifiedMin = -1;
         lastNotifiedHighlight = false;
         lastNotifiedHighlightMin = null;
+        lastNotifiedBigChance = false;
         lastAddedTimeSig = '';
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
@@ -4055,13 +4062,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         sim.director || (sim.matchMinuteFloat >= sim.endMinute && !sim.completed && addedAnnounced <= 0),
       );
       const activeEventMin = sim.director ? sim.director.event.minute : null;
+      const bigChance = Boolean(sim.liveMoment || (sim.director && !sim.director.live && sim.director.stage !== 'reveal'));
       if (
         highlightActive !== lastNotifiedHighlight ||
+        bigChance !== lastNotifiedBigChance ||
         activeEventMin !== lastNotifiedHighlightMin
       ) {
         lastNotifiedHighlight = highlightActive;
         lastNotifiedHighlightMin = activeEventMin;
-        callbacksRef.current.onHighlightActiveChange?.(highlightActive, activeEventMin);
+        lastNotifiedBigChance = bigChance;
+        callbacksRef.current.onHighlightActiveChange?.(highlightActive, activeEventMin, bigChance);
       }
 
       // Emit real-time 2D-synced match stats only when values change (throttled ≤2Hz, immediate on reveal/completion)
@@ -4362,6 +4372,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ? { side: ringingFrame, px: resolveWoodworkShakePx(ringingAge, curSpeed, isCalm()) }
           : null;
         if (curSpeed !== 4) turfScars.draw(ctx, proj.pitchToScreen);
+        // v15.5 a one-touch move leaves its way on the grass for a moment
+        const comboPath = curSpeed !== 4 ? resolveComboPath(sim) : null;
+        if (comboPath) drawComboPath(ctx, proj.pitchToScreen, comboPath, comboPath.isHome ? homeFill : awayFill, proj.pixelScale);
         drawPixelGoalsBackLayer(ctx, proj, sim.goalRipple, frameShake);
 
         if (sim.pitchFlashAlpha > 0.01) {

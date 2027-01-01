@@ -124,6 +124,7 @@ import {
 import { josa } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 import { evaluateMoraleMatchImpact } from './liveMoraleEngine';
+import { keeperSaveLine, substitutionLine, YELLOW_CARD_LINES } from './matchLineBank';
 import {
   resolveCrisisSwitchEfficiency,
   resolveLateChaseDrive,
@@ -2844,13 +2845,7 @@ export function generateHalfDisciplineEvents(params: {
     const lo = Math.max(minStart, DISCIPLINE_RED_MIN_MINUTE, after + 1, (lastInvolvement.get(p.id) ?? 0) + 1);
     return lo <= maxMinute ? [lo, maxMinute] : null;
   };
-  const YELLOW_LINES = [
-    '거친 태클로 경고를 받습니다.',
-    '역습을 끊는 반칙으로 경고를 받습니다.',
-    '뒤에서 걸어 넘어뜨려 경고를 받습니다.',
-    '유니폼을 잡아당겨 경고를 받습니다.',
-    '판정에 항의하다 경고를 받습니다.',
-  ];
+  const YELLOW_LINES = YELLOW_CARD_LINES;
 
   for (let i = 0; i < count; i += 1) {
     const isHome = rng() < homeFoul / Math.max(0.01, homeFoul + awayFoul);
@@ -5716,24 +5711,24 @@ export function simulateMatch(
       });
     }
     const userGk = userContext.starters.find((p) => p.position === 'GK');
+    const saveMinute = Math.floor(rng() * 35) + 20;
+    const lineKey = `${homeClub.id}|${awayClub.id}|${h1Home}${h2Home}${h1Away}${h2Away}`;
     events.push({
-      minute: Math.floor(rng() * 35) + 20,
+      minute: saveMinute,
       half: 1,
       type: 'save',
       teamId: userContext.userClubId,
       teamShortName: uClub.shortName,
       teamColor: uClub.primaryColor,
       isUserTeam: true,
-      description: userGk
-        ? `${userGk.name}, 결정적인 선방!`
-        : '골키퍼의 결정적인 선방!',
+      description: keeperSaveLine(`${lineKey}|save|${saveMinute}`, userGk?.name),
     });
     events.push({
       minute: 45,
       half: 1,
       type: 'halftime',
       teamId: homeClub.id,
-      description: '전반전 종료.',
+      description: `전반전 종료! ${homeClub.shortName} ${h1Home} - ${h1Away} ${awayClub.shortName}.`,
     });
     for (const rec of autoSubs) {
       events.push({
@@ -5746,7 +5741,7 @@ export function simulateMatch(
         isUserTeam: true,
         subOutName: rec.outPlayerName,
         subInName: rec.inPlayerName,
-        description: `자동 교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
+        description: substitutionLine(`${lineKey}|sub|${rec.minute}|${rec.inPlayerName}`, rec.outPlayerName, rec.inPlayerName),
       });
     }
     // v12.51 bookings at a real rate (the mark-ace gambit raises the user side's share)

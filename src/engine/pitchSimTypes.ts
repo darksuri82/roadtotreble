@@ -1,6 +1,7 @@
 import { V13_MOTION_IDS } from './pitchMotionActionIdsV2';
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../types/game';
 import type { PassLedger, PassLedgerPending } from './pitchPassLedger';
+import type { PitchMoveState } from './pitchMoveLedger';
 import type {
   AttackRouteId,
   HighlightOutcomeType,
@@ -872,6 +873,8 @@ export interface ActiveSkillMoveState {
   duelOvertime?: number;
   /** v12.56 a take-on inside a live attack: a real duel (it can fail) although the attack is a cue */
   liveDuel?: boolean;
+  /** v15.5 the man being taken on is the keeper: lost, the ball is in his hands */
+  keeperRound?: boolean;
   /** v12.56 the n-th man of a take-on run (1 = the first) */
   chainIndex?: number;
 }
@@ -1328,6 +1331,8 @@ export interface PlayerAgentState {
   gkSplitStepAt?: number;
   /** v12.54 1v1: he holds his ground, set low and not coming, until this simTime */
   gkHoldGroundUntil?: number | null;
+  /** v15.5 taken round: on the grass until this moment (sim time). */
+  gkBeatenUntil?: number;
   /** v12.54 no new sole bait / fake-and-cut on the ball at his feet before this simTime */
   gkFootComposureCooldownUntil?: number;
   /** v12.42 keeper: simTime of the last tick the Director itself moved him (the AI then leaves him) */
@@ -1606,6 +1611,8 @@ export interface PitchSimLiveMetrics {
 export interface DirectorCueState {
   key: string;
   event: MatchEvent;
+  /** v15.5 live goal: what kind of goal it was, as the banner reads it */
+  goalTag?: string;
   /**
    * v12.55 live attack (live-resolved match): the build-up is choreographed (the runs, the final ball)
    * but nothing is decided - the defenders defend as in open play, the move can break down, and the
@@ -1616,6 +1623,17 @@ export interface DirectorCueState {
   liveFinishAt?: number;
   /** v12.55 how long this live attack has run (s). */
   liveElapsedSec?: number;
+  /** v15.5 one-touch balls still to come before the final one, those played, and who gave the last one. */
+  comboLeft?: number;
+  comboPlayed?: number;
+  comboFrom?: number;
+  comboReturned?: boolean;
+  /** the team-mates offering for the next one, where, and since when the man on the ball has waited */
+  comboSupport?: { idx: number; to: SimVec2 }[];
+  comboSupportAt?: number;
+  /** v15.5 the receiver has made up his mind once about the man in front of him (take him on or not) */
+  receiverWeighed?: boolean;
+  comboWaitSec?: number;
   /** v12.55 live attack: simTime the passer last looked up for the final ball. */
   liveLookAt?: number;
   /** v12.55 live attack: how long the runner has to get his shot away once he has it (s). */
@@ -1984,6 +2002,26 @@ export interface PitchLiveTouch {
 }
 
 /** v12.55 the play-driven slow-motion highlight: a big chance on the pitch (outcome unknown at the start). */
+/** v15.5 a man through on goal: nobody but the keeper left, and the finish he has picked. */
+export interface PitchOneOnOneState {
+  isHome: boolean;
+  actorIdx: number;
+  startedAt: number;
+  plan: 'place' | 'chip' | 'round';
+  /** where (m from goal) he means to hit a placed finish */
+  placeAtM: number;
+}
+
+/** v15.5 how the last live strike was made, for the goal record's line. */
+export interface PitchLiveFinish {
+  isHome: boolean;
+  actorIdx: number;
+  at: number;
+  kind: 'plain' | 'header' | 'one_on_one' | 'chip' | 'round';
+  /** how far out it was struck (m) */
+  distM: number;
+}
+
 export interface PitchLiveMoment {
   kind: 'shot' | 'one_v_one' | 'through_ball' | 'cutback' | 'box_combo' | 'penalty' | 'free_kick' | 'header';
   isHome: boolean;
@@ -2233,6 +2271,8 @@ export interface PitchSimState {
     counted?: boolean;
     /** v12.37 an outfield body touched the shot on its way */
     deflected?: boolean;
+    /** v15.5 the keeper was already beaten when it was struck (taken round): only his body can stop it */
+    keeperBeaten?: boolean;
     /** v12.55 the shooter's slot and the strike's xG (live-resolved match) */
     shooterIdx?: number;
     xg?: number;
@@ -2306,6 +2346,11 @@ export interface PitchSimState {
   passLedgerPending?: PassLedgerPending | null;
   /** v12.56 the last take-on's outcome, consumed by the engine on the same tick. */
   takeOnResult?: PitchTakeOnResult | null;
+  /** v15.5 a man through on goal right now (live-resolved matches only). */
+  oneOnOne?: PitchOneOnOneState | null;
+  lastLiveFinish?: PitchLiveFinish | null;
+  /** v15.5 the passes strung together since the ball was last lost (read by the record and the render). */
+  move?: PitchMoveState | null;
   /**
    * v12.58 the moment a take-on beats its man (he bites on the fake, still on him): the only moment the
    * beaten man can drag the dribbler down. Consumed by the engine on the same tick.
@@ -2495,6 +2540,10 @@ export interface PitchSimState {
     liveShotXgTotal?: number;
     liveAttacks?: number;
     liveFinalBalls?: number;
+    /** v15.5 one-touch balls played by live attacks before the final one */
+    liveComboPasses?: number;
+    /** v15.5 receivers of a final ball who went at the man in front of them */
+    receiverTakeOns?: number;
     /** v12.55 reactive slides / stretched legs at a pass running past. */
     reactSlides?: number;
     reactStretches?: number;
@@ -2523,6 +2572,11 @@ export interface PitchSimState {
     dribbleChainMax?: number;
     liveTakeOnsWon?: number;
     liveTakeOnsLost?: number;
+    /** v15.5 men through on goal, by the finish they picked / keepers taken round and not */
+    oneOnOnes?: number;
+    oneOnOneChips?: number;
+    keeperRoundsWon?: number;
+    keeperRoundsLost?: number;
     /** v12.56 team-mates who went to the fouled man while he was down */
     foulHelpers?: number;
     /** v12.56 quick sideways reads of a ball rolling past (hops / stretches) and balls reached that way */

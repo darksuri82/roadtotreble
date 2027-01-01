@@ -613,6 +613,7 @@ export function LiveMatchBroadcast({
 
   // Spoiler-free highlight reveal tracking driven directly by PitchMatch2D Fixed-Timestep engine
   const [highlightActive, setHighlightActive] = useState<boolean>(false);
+  const [bigChance, setBigChance] = useState<boolean>(false);
   const activeHighlightMinuteRef = useRef<number | null>(null);
   const [revealedHighlightKeys, setRevealedHighlightKeys] = useState<string[]>([]);
   const [halfCompleted, setHalfCompleted] = useState<boolean>(false);
@@ -650,6 +651,7 @@ export function LiveMatchBroadcast({
         .map(({ key }) => key);
 
     setHighlightActive(false);
+    setBigChance(false);
     activeHighlightMinuteRef.current = null;
     setHalfCompleted(false);
 
@@ -913,8 +915,9 @@ export function LiveMatchBroadcast({
   }, []);
 
   const handleSimHighlightActiveChange = useCallback(
-    (active: boolean, activeEventMinute?: number | null) => {
+    (active: boolean, activeEventMinute?: number | null, isBigChance?: boolean) => {
       setHighlightActive(active);
+      setBigChance(isBigChance === true);
       activeHighlightMinuteRef.current =
         active && typeof activeEventMinute === 'number'
           ? activeEventMinute
@@ -2059,6 +2062,7 @@ export function LiveMatchBroadcast({
 
   const handleInstantFinish = () => {
     setHighlightActive(false);
+    setBigChance(false);
     setLiveSubOpen(false);
     setPendingHtSubConfirm(null);
     // v12.55 the part of the half that was watched stays as the pitch played it
@@ -2083,6 +2087,7 @@ export function LiveMatchBroadcast({
   // scorers and assists), exactly as an instant finish does - the rest of the half is the result engine's
   const handleSkipToHalftime = () => {
     setHighlightActive(false);
+    setBigChance(false);
     if (
       liveResolveActive &&
       applyLiveHalfOutcome &&
@@ -2111,6 +2116,7 @@ export function LiveMatchBroadcast({
   const handleOpenLiveSub = () => {
     if (phase !== 'second_half' || isSecondHalfDone) return;
     setHighlightActive(false);
+    setBigChance(false);
     setPendingLiveSubs([]);
     setLiveSubPick(null);
     setDraftStarters([...state.starters]);
@@ -3527,6 +3533,7 @@ export function LiveMatchBroadcast({
   // v14.0 the watched part of the first extra-time half stays as the pitch played it, as at half-time
   const handleSkipToEtHalftime = () => {
     setHighlightActive(false);
+    setBigChance(false);
     if (
       liveResolveActive &&
       applyLiveHalfOutcome &&
@@ -3655,9 +3662,9 @@ export function LiveMatchBroadcast({
                 lights (v12.91 a phone has no room for it here: it sits on the scoreboard's edge below) */}
             {isLivePlayPhase && !isSecondHalfDone && (
               <span
-                aria-hidden={!highlightActive}
+                aria-hidden={!bigChance}
                 className={`hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200 transition-opacity duration-200 max-sm:hidden ${
-                  highlightActive ? 'opacity-100' : 'opacity-0'
+                  bigChance ? 'opacity-100' : 'opacity-0'
                 }`}
               >
                 결정적 찬스
@@ -3795,6 +3802,7 @@ export function LiveMatchBroadcast({
                   type="button"
                   onClick={() => {
                     setHighlightActive(false);
+                    setBigChance(false);
                     handleSimHalfComplete();
                   }}
                   className="btn-ghost min-h-9 sm:min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
@@ -3896,7 +3904,7 @@ export function LiveMatchBroadcast({
         >
           {/* Compact Live Scoreboard & Stats Strip */}
           <div className="relative rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
-            {isLivePlayPhase && !isSecondHalfDone && highlightActive && (
+            {isLivePlayPhase && !isSecondHalfDone && bigChance && (
               <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded border border-amber-400/60 bg-canvas px-1.5 text-[11px] font-black leading-[14px] text-amber-200 sm:hidden">
                 결정적 찬스
               </span>

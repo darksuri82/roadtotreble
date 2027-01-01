@@ -13,6 +13,9 @@
 import type { MatchEvent } from '../types/league';
 import type { BallFlightType, PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
+import { isCombinationGoal, liveGoalLine, LONG_MOVE_GOAL_MIN_PASSES, LONG_RANGE_GOAL_M } from './matchLineBank';
+import type { LiveGoalLineInput } from './matchLineBank';
+import { readMove } from './pitchMoveLedger';
 
 /** Result-engine records that a live-resolved match does not replay (decided on the pitch instead). */
 // v12.56 bookings too: a live half's cards are the referee's answer to the pitch's own fouls
@@ -219,12 +222,11 @@ export function buildLiveGoalEvent(params: {
   }
   const scorer = atk[credit.scorerIdx];
   const assist = credit.assistIdx >= 0 ? atk[credit.assistIdx] : undefined;
-  const finish = params.isPenalty ? '페널티킥' : params.isHeader ? '헤더' : credit.deflected ? '굴절된 슈팅' : '슈팅';
+  const how = readLiveGoalStory(state, credit);
   // v12.56 a goal at the end of a run past two or three men says so
   const chain = state.dribbleChain;
   const beaten =
     chain && chain.isHome === credit.isHome && chain.carrierIdx === credit.scorerIdx && chain.count >= 2 ? chain.count : 0;
-  const lead = beaten > 0 ? `수비 ${beaten}명을 연달아 제친 ` : '';
   return withAddedMinute(state, {
     minute,
     half: state.half,
@@ -236,16 +238,65 @@ export function buildLiveGoalEvent(params: {
     assistName: assist ? agentName(assist) : undefined,
     xgDelta: params.xg,
     isPenalty: params.isPenalty || undefined,
-    finishType: params.isPenalty ? 'penalty' : params.isHeader ? 'header' : beaten > 0 ? 'solo_finish' : 'inside_shot',
+    finishType: params.isPenalty
+      ? 'penalty'
+      : params.isHeader || how.finish === 'header'
+        ? 'header'
+        : beaten > 0
+          ? 'solo_finish'
+          : how.finish === 'chip'
+            ? 'chip_1v1'
+            : how.distM >= LONG_RANGE_GOAL_M
+              ? 'long_cannon'
+              : 'inside_shot',
     ...(beaten > 0 ? { dribbleBeatCount: beaten } : {}),
     highlightOutcome: 'goal',
-    description:
-      beaten > 0
-        ? `${lead}${agentName(scorer)}의 ${finish}, 골!`
-        : assist
-          ? `${agentName(assist)}의 패스를 받은 ${agentName(scorer)}의 ${finish}, 골!`
-          : `${agentName(scorer)}의 ${finish}, 골!`,
+    description: params.isPenalty
+      ? `${agentName(scorer)}의 페널티킥, 골!`
+      : liveGoalLine({
+          key: `${state.homeTeamId}|${state.awayTeamId}|${state.half}|${minute}|${state.homeGoalsLive}${state.awayGoalsLive}|${scorer?.profile.playerId}`,
+          scorer: agentName(scorer),
+          assist: assist ? agentName(assist) : undefined,
+          finish: params.isHeader ? 'header' : how.finish,
+          beaten,
+          passes: how.passes,
+          firstTime: how.firstTime,
+          distM: how.distM,
+          deflected: credit.deflected,
+        }),
   });
+}
+
+/** v15.5 a strike belongs to the goal when it was hit at most this long before the ball went in (s). */
+const LIVE_FINISH_TO_GOAL_SEC = 4;
+
+/** v15.5 how a live goal came about: the strike, how far out, and the passes that led to it. */
+function readLiveGoalStory(
+  state: PitchSimState,
+  credit: LiveGoalCredit,
+): { finish: LiveGoalLineInput['finish']; distM: number; passes: number; firstTime: number } {
+  const f = state.lastLiveFinish;
+  const his = f && f.isHome === credit.isHome && f.actorIdx === credit.scorerIdx && state.simTime - f.at <= LIVE_FINISH_TO_GOAL_SEC ? f : null;
+  const move = readMove(state, credit.isHome);
+  return { finish: his?.kind ?? 'plain', distM: his?.distM ?? 0, passes: move.passes, firstTime: move.firstTime };
+}
+
+/** v15.5 what kind of goal it was, in a word or two for the goal banner. */
+export function liveGoalTag(state: PitchSimState, credit: LiveGoalCredit, isPenalty = false): string {
+  if (credit.ownGoalIdx >= 0) return '자책골';
+  if (isPenalty) return '페널티킥';
+  const how = readLiveGoalStory(state, credit);
+  const chain = state.dribbleChain;
+  const beaten = chain && chain.isHome === credit.isHome && chain.carrierIdx === credit.scorerIdx ? chain.count : 0;
+  if (how.finish === 'round') return '키퍼까지 제친 골';
+  if (beaten >= 2) return `수비 ${beaten}명 돌파`;
+  if (how.finish === 'chip') return '칩슛';
+  if (isCombinationGoal(how.passes, how.firstTime)) return `원터치 ${how.firstTime}번 연계`;
+  if (how.finish === 'header') return '헤더';
+  if (how.finish === 'one_on_one') return '1대1';
+  if (credit.deflected) return '굴절 골';
+  if (how.distM >= LONG_RANGE_GOAL_M) return '중거리 슛';
+  return how.passes >= LONG_MOVE_GOAL_MIN_PASSES ? `패스 ${how.passes}번` : '';
 }
 
 /** The live save / chance record (the result engine's 'save' / 'chance' shape). */
@@ -346,7 +397,8 @@ export function stepLiveMoment(state: PitchSimState): void {
   if (!m) return;
   // the defending side won the ball before anything was struck: the chance was snuffed out
   if (m.outcome === null && state.ball.ownerTeamIsHome !== null && state.ball.ownerTeamIsHome !== m.isHome) {
-    resolveLiveMoment(state, 'cleared');
+    // v15.5 the keeper had it off the man through on goal: that is his save
+    resolveLiveMoment(state, m.kind === 'one_v_one' && state.ball.ownerIdx === 0 ? 'save' : 'cleared');
   }
   const done =
     (m.outcomeAt !== null && state.simTime - m.outcomeAt >= LIVE_MOMENT_TAIL_SEC) ||
@@ -442,7 +494,7 @@ export const LIVE_MOMENT_KIND_LABELS: Record<PitchLiveMoment['kind'], string> = 
   one_v_one: '1대1 찬스',
   through_ball: '침투 패스',
   cutback: '컷백',
-  box_combo: '박스 안 연계',
+  box_combo: '원터치 연계',
   penalty: '페널티킥',
   free_kick: '프리킥',
   header: '크로스',

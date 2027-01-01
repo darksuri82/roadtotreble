@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
 import { bakeClubhousePlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
-import { renderSdCharacterFrame } from '../../engine/pitchSdSpriteRig';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
 import type { ManagerAvatarConfig } from '../../types/game';
@@ -47,15 +46,6 @@ const LOOKS = {
   buzz: makePlayerAppearance('L', 4, 'buzz', 'black', 'normal', 'stubble'),
 } as const;
 
-const SHOTS: readonly Shot[] = [
-  { label: '슛', action: 'power_kick', frame: 3, look: LOOKS.tidy },
-  { label: '발리', action: 'volley_kick', frame: 3, look: LOOKS.dreads },
-  { label: '헤딩', action: 'header_jump', frame: 4, look: LOOKS.long },
-  { label: '태클', action: 'slide_tackle', frame: 3, look: LOOKS.spiky },
-  { label: '선방', action: 'gk_dive', frame: 3, look: LOOKS.buzz, isGk: true },
-  { label: '세리머니', action: 'celebrate', frame: 2, look: LOOKS.tidy },
-];
-
 /** v15.1 eight of the bodies staged again */
 const BODIES: readonly Shot[] = [
   { label: '젖히기', action: 'header_jump', frame: 3, look: LOOKS.long },
@@ -66,6 +56,14 @@ const BODIES: readonly Shot[] = [
   { label: '대자 선방', action: 'gk_starfish_jump', frame: 3, look: LOOKS.buzz, isGk: true },
   { label: '다리 선방', action: 'gk_foot_save_kick', frame: 3, look: LOOKS.buzz, isGk: true },
   { label: '세리머니', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.tidy },
+];
+
+/** v15.5 the finishes of a man through on goal, and the lay-off a combination is made of */
+const FINISHES: readonly Shot[] = [
+  { label: '구석으로', action: 'shot_side_foot_place', frame: 3, look: LOOKS.tidy },
+  { label: '칩슛', action: 'shot_chip_scoop', frame: 3, look: LOOKS.long },
+  { label: '키퍼 제치기', action: 'skill_stepover', frame: 3, look: LOOKS.dreads },
+  { label: '원터치', action: 'pass_first_time_side', frame: 2, look: LOOKS.spiky },
 ];
 
 /** v15.2 a clubhouse walker in a training bib */
@@ -113,8 +111,8 @@ function ShotCard({ shot }: { shot: Shot }) {
   );
 }
 
-/** One frame, dot for dot: the 2D match's own, or (`old`) as the figures were drawn before v15.0. */
-function FrameShot({ shot, old = false }: { shot: Shot; old?: boolean }) {
+/** One frame, dot for dot: the 2D match's own. */
+function FrameShot({ shot }: { shot: Shot }) {
   const { size, paths } = useMemo(() => {
     const spec = resolveSdCharacterSpec({
       appearance: shot.look,
@@ -125,9 +123,9 @@ function FrameShot({ shot, old = false }: { shot: Shot; old?: boolean }) {
     });
     const strip = PITCH_SPRITE_ACTION_SPECS[shot.action];
     const pose = poseForFrameView(strip.startFrame + Math.min(strip.frameCount - 1, shot.frame), 0);
-    const grid = old ? renderSdCharacterFrame(spec, pose).grid : heroFrameGrid(renderHeroFrame(spec, pose));
+    const grid = heroFrameGrid(renderHeroFrame(spec, pose));
     return { size: grid.w, paths: colourPaths(grid.w, (x, y) => grid.get(x, y)) };
-  }, [shot, old]);
+  }, [shot]);
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
       {paths.map((p) => (
@@ -138,10 +136,9 @@ function FrameShot({ shot, old = false }: { shot: Shot; old?: boolean }) {
 }
 
 const PHOTO: Shot = { label: '뉴스', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.spiky };
-const BEFORE: Shot = { label: '예전', action: 'idle', frame: 0, look: LOOKS.long };
 
-/** v15.0 the same man in the old picture and the new one, and six of the actions. Loaded with the popup only. */
-export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodies' | 'places' | 'managers' }) {
+/** The pictures of the update popup, drawn by the match's own figures. Loaded with the popup only. */
+export default function MatchMotionStrip({ set }: { set: 'finishes' | 'bodies' | 'places' | 'managers' }) {
   if (set === 'managers') {
     return (
       <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
@@ -180,27 +177,10 @@ export default function MatchMotionStrip({ set = 'art' }: { set?: 'art' | 'bodie
       </div>
     );
   }
-  if (set === 'bodies') {
-    return (
-      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-        {BODIES.map((shot) => (
-          <ShotCard key={shot.label} shot={shot} />
-        ))}
-      </div>
-    );
-  }
   return (
     <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-      <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-        <FrameShot shot={BEFORE} old />
-        <figcaption className="bg-raised py-1 text-slate-400">예전</figcaption>
-      </figure>
-      <figure className="overflow-hidden rounded-md border border-emerald-400/45 bg-[#24512f]">
-        <FrameShot shot={BEFORE} />
-        <figcaption className="bg-raised py-1 text-emerald-300">지금</figcaption>
-      </figure>
-      {SHOTS.map((shot) => (
-        <ShotCard key={shot.action} shot={shot} />
+      {(set === 'finishes' ? FINISHES : BODIES).map((shot) => (
+        <ShotCard key={shot.label} shot={shot} />
       ))}
     </div>
   );

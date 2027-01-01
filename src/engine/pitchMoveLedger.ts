@@ -1,0 +1,103 @@
+/**
+ * v15.5 the move in progress: the passes a side has strung together since it last lost the ball, and
+ * which of them were played first time. Reads only - the record of a goal, the highlight of a
+ * combination and the line drawn through it all come from here.
+ */
+import type { PitchSimState } from './pitchSimTypes';
+
+export interface PitchMovePass {
+  /** simTime it was struck */
+  t: number;
+  /** who struck it, from where */
+  idx: number;
+  x: number;
+  y: number;
+  firstTime: boolean;
+}
+
+export interface PitchMoveState {
+  isHome: boolean;
+  passes: PitchMovePass[];
+}
+
+/** Longer than this between two passes and the move has gone stale: the next pass starts a new one (s). */
+export const MOVE_GAP_SEC = 7;
+/** Passes kept of one move (the trail and the record never need more). */
+export const MOVE_MAX_PASSES = 24;
+/** A combination: this many first-time passes inside this time, the last ones of the move. */
+export const COMBINATION_MIN_FIRST_TIME = 2;
+export const COMBINATION_WINDOW_SEC = 6.5;
+
+/** The other side had the ball (a real touch, not a shot that came off someone) after `since`. */
+function lostSince(state: Pick<PitchSimState, 'liveTouches'>, isHome: boolean, since: number): boolean {
+  for (let i = state.liveTouches.length - 1; i >= 0; i -= 1) {
+    const touch = state.liveTouches[i];
+    if (touch.t <= since) return false;
+    if (touch.isHome !== isHome) return true;
+  }
+  return false;
+}
+
+export function noteMovePass(state: PitchSimState, isHome: boolean, pass: PitchMovePass): void {
+  const move = state.move;
+  const last = move && move.passes.length > 0 ? move.passes[move.passes.length - 1] : null;
+  if (!move || !last || move.isHome !== isHome || pass.t - last.t > MOVE_GAP_SEC || lostSince(state, isHome, last.t)) {
+    state.move = { isHome, passes: [pass] };
+    return;
+  }
+  move.passes.push(pass);
+  if (move.passes.length > MOVE_MAX_PASSES) move.passes.shift();
+}
+
+/** The move a side is on right now: how many passes, and the run of quick ones it ends in. */
+export function readMove(
+  state: PitchSimState,
+  isHome: boolean,
+): { passes: number; firstTime: number; quick: readonly PitchMovePass[] } {
+  const move = state.move;
+  const none = { passes: 0, firstTime: 0, quick: [] };
+  if (!move || move.isHome !== isHome || move.passes.length === 0) return none;
+  const last = move.passes[move.passes.length - 1];
+  if (state.simTime - last.t > MOVE_GAP_SEC || lostSince(state, isHome, last.t)) return none;
+  // the quick part: the passes at the end of the move inside the window, from the pass the run began with
+  let from = move.passes.length - 1;
+  while (from > 0 && last.t - move.passes[from - 1].t <= COMBINATION_WINDOW_SEC) from -= 1;
+  const quick = move.passes.slice(from);
+  return { passes: move.passes.length, firstTime: quick.filter((p) => p.firstTime).length, quick };
+}
+
+/** Two or more first-time passes one after another: a combination worth showing. */
+export function isCombination(move: { firstTime: number; quick: readonly PitchMovePass[] }): boolean {
+  return move.firstTime >= COMBINATION_MIN_FIRST_TIME && move.quick.length >= COMBINATION_MIN_FIRST_TIME + 1;
+}
+
+/** The line through a combination stays this long after its last pass, then fades over the same again (s). */
+export const COMBO_PATH_HOLD_SEC = 1.3;
+export const COMBO_PATH_FADE_SEC = 1.1;
+
+/**
+ * v15.5 the way the ball went in a one-touch move, as the pitch draws it: where each pass was struck and
+ * where the ball is now. After a goal that came from it, the line stays for the first look at the scorer.
+ */
+export function resolveComboPath(
+  state: Pick<PitchSimState, 'move' | 'simTime' | 'liveTouches' | 'ball' | 'director'>,
+): { pts: { x: number; y: number }[]; alpha: number; isHome: boolean } | null {
+  const move = state.move;
+  if (!move || move.passes.length < COMBINATION_MIN_FIRST_TIME + 1) return null;
+  const last = move.passes[move.passes.length - 1];
+  const scored = state.director?.goalTag !== undefined && state.director.isHomeAttack === move.isHome && state.director.goalTag.includes('연계');
+  const age = scored ? Math.max(0, state.director!.stageTimer - COMBO_PATH_HOLD_SEC) : state.simTime - last.t;
+  if (age > COMBO_PATH_HOLD_SEC + COMBO_PATH_FADE_SEC) return null;
+  let from = move.passes.length - 1;
+  while (from > 0 && last.t - move.passes[from - 1].t <= COMBINATION_WINDOW_SEC) from -= 1;
+  const quick = move.passes.slice(from);
+  if (!isCombination({ quick, firstTime: quick.filter((p) => p.firstTime).length })) return null;
+  if (!scored && lostSince(state, move.isHome, last.t)) return null;
+  const pts = quick.map((p) => ({ x: p.x, y: p.y }));
+  pts.push({ x: state.ball.x, y: state.ball.y });
+  return {
+    pts,
+    alpha: age <= COMBO_PATH_HOLD_SEC ? 1 : 1 - (age - COMBO_PATH_HOLD_SEC) / COMBO_PATH_FADE_SEC,
+    isHome: move.isHome,
+  };
+}

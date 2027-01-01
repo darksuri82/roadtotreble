@@ -156,6 +156,16 @@ export function resolveIndividualLicense(p: LicenseProfile, doctrine: LicenseDoc
   return raw / Math.sqrt(1 + r * r);
 }
 
+/** v15.5 the most a lone marker in the last 45 m pulls a top dribbler into taking him on (choice odds x3.3). */
+export const LONE_MARKER_PULL_MAX = 1.2;
+/** v15.5 that pull: nothing for a man who is no dribbler, with cover behind the marker or in his own half. */
+export function resolveLoneMarkerPull(p: { dri: number; license: number; depth: number; cover: boolean }): number {
+  if (p.cover) return 0;
+  const skill = clamp((p.dri - 77) / 12, 0, 1);
+  const upfield = clamp((p.depth - 0.52) / 0.14, 0, 1);
+  return LONE_MARKER_PULL_MAX * skill * upfield * clamp(p.license, 0, 1);
+}
+
 /**
  * 0..1 the share of his take-ons he dresses up with a trick (the rest are an honest cut past the man):
  * the flair of his own game, a little more at a free side.

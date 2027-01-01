@@ -33,6 +33,7 @@ import {
 import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { resolveAgentComposure, resolveAgentFootballIq } from './pitchTacticalParams';
 import { hashUnit } from './pitchOffsideEngine';
+import { isKeeperBeaten } from './pitchOneOnOne';
 import { dressKeeperPunch } from './pitchMotionDress';
 import type {
   PitchKeeperDistribution,
@@ -441,8 +442,24 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
   }
   const ballOwnDepth = getAttackDepth(isHome, ball.x);
 
+  // v15.5 the man through on goal is taking him round (the move plays him), or has just done it
+  if (state.liveResolve && !state.restart) {
+    const beaten = isKeeperBeaten(state, gk);
+    if (beaten || (state.activeSkillMove?.keeperRound && state.activeSkillMove.isHome !== isHome)) {
+      setKeeperMode(state, gk, null);
+      if (beaten) {
+        gk.vx *= 0.7;
+        gk.vy *= 0.7;
+      }
+      gk.roleAction = 'keeper';
+      return true;
+    }
+  }
+
   // Director highlight: he tracks the angle and stays out of the way (the outcome is the record's)
-  const dir = state.director;
+  // v15.5 a live attack that has a man through on goal is a real 1v1: he comes out to meet him
+  const facesOneOnOne = Boolean(state.director?.live) && Boolean(state.oneOnOne) && state.oneOnOne?.isHome !== isHome;
+  const dir = facesOneOnOne ? null : state.director;
   if (dir) {
     // v12.88 a live attack is open play: the cross he gets to before it drops and before any attacker
     // is his to claim or punch (once off his line he goes through with it); the rest he holds the angle

@@ -80,6 +80,8 @@ import {
 import type { PressEscapePrinciple } from './pitchPressEscapeEngine';
 import type { FirstTimeAccent } from './pitchTacticalGrammar';
 import { resolveAgentFootballIq } from './pitchTacticalParams';
+import { beginLiveMoment, estimateLiveShotXg } from './pitchLiveResolve';
+import { isCombination, readMove } from './pitchMoveLedger';
 
 export const FIRST_TIME_KINDS = [
   'one_touch',
@@ -1614,9 +1616,20 @@ function playFirstTime(
     }
   }
   bumpChain(state, isHome, receiver.slotIndex, receivedFrom);
+  // v15.5 the quick one-touch football has opened them up near the box: that is the highlight
+  if (
+    state.liveResolve &&
+    getAttackDepth(isHome, to.x) >= COMBINATION_MOMENT_MIN_DEPTH &&
+    isCombination(readMove(state, isHome))
+  ) {
+    beginLiveMoment(state, 'box_combo', isHome, mate.slotIndex, estimateLiveShotXg({ isHome, x: to.x, y: to.y }));
+  }
   calloutFor(state, isHome, plan.kind, receiver);
   return true;
 }
+
+/** v15.5 a one-touch move is shown in slow motion once its ball goes in this deep (about 19 m out). */
+export const COMBINATION_MOMENT_MIN_DEPTH = 0.82;
 
 /**
  * At the reception: play the planned first-time touch instead of trapping it. Returns true when it
