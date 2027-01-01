@@ -532,8 +532,9 @@ describe('v14.1 the tactics room of the tournament', () => {
       expect(panel({ defaultSection })).toMatch(/시즌 (<!-- -->)?\d(<!-- -->)?\/3/);
       expect(panel({ defaultSection, hidesGrowth: true })).not.toMatch(/시즌 (<!-- -->)?\d|익히기/);
     }
-    expect(roomSrc).toContain('hidesGrowth={Boolean(opponentRolePlan)}');
-    expect(broadcastSrc).toContain('hidesGrowth={Boolean(override?.soloControls)}');
+    // v15.4 nor in multiplayer: only the season's own room shows it
+    expect(roomSrc).toContain('hidesGrowth={isolateFromGameContext || Boolean(opponentRolePlan)}');
+    expect(broadcastSrc).toContain('hidesGrowth={Boolean(override)}');
   });
 
   it('a room against another person still keeps his plan to itself', () => {

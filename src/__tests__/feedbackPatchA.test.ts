@@ -138,7 +138,7 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
       cashM: 30,
     });
     expect(blockedSell.soldPlayer).toBeNull();
-    expect(blockedSell.error).toContain('현금 재매각');
+    expect(blockedSell.error).toContain('현금으로 팔 수 없습니다');
 
     // €0 FA release MUST still be allowed (for 16-man roster trimming)
     const releaseGuard = canReleaseOrSellFromUserSquad(

@@ -478,7 +478,7 @@ describe('v14.0 the line before a match', () => {
     // an old team, two current ones and an era XI: each knows the opponents in another way
     const squads = ['hist-1314-juventus', 'lal-bar', 'epl-mci', 'era-00s-xi'].map((id) => squad('테스트 FC', '김감독', id));
     for (const theme of TOURNEY_THEMES) {
-      for (let i = 0; i < 28; i += 1) {
+      for (let i = 0; i < 44; i += 1) {
         let run = start(theme.id, `h${i}`, squads[i % 4], i % 7 === 0 ? 2 : 1);
         const rng = createMatchRng(`hooks|${theme.id}|${i}`);
         while (run.status === 'playing') {

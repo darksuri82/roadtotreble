@@ -5294,7 +5294,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "바이에른 뮌헨의 측면과 중원을 쉬지 않고 오가는 풀백",
+    "scoutNote": "풀백 자리에서 중원까지 쉬지 않고 쫓아다니는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -14621,7 +14621,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "브라이튼의 오른쪽 수비와 중원을 함께 맡는 선수",
+    "scoutNote": "오른쪽 수비와 중원을 번갈아 맡는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -20419,7 +20419,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "아틀레티코 마드리드의 우측면을 쉬지 않고 오르내리는 풀백",
+    "scoutNote": "옆줄을 끝까지 오르내려도 지치지 않는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -25233,7 +25233,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "레알 소시에다드의 측면 돌파와 헌신적인 수비 가담이 돋보이는 풀백",
+    "scoutNote": "왼쪽 끝까지 올라가 크로스를 올리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 64,
@@ -29106,7 +29106,7 @@
     "playstyles": [
       "classic_winger"
     ],
-    "scoutNote": "아인트라흐트 프랑크푸르트의 측면 기동력과 크로스 품질이 뛰어난 미드필더",
+    "scoutNote": "빈 옆줄이 보이면 빠른 발로 치고 나가는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -36647,7 +36647,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "헤타페 최전방에서 몸싸움과 활동량으로 버티는 공격수",
+    "scoutNote": "몸싸움으로 수비수를 묶어 두는 최전방 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -39241,7 +39241,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "바이어 레버쿠젠의 안쪽으로 파고드는 드리블과 슈팅이 날카로운 공격 자원",
+    "scoutNote": "왼쪽에서 안으로 파고들어 직접 때리는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -68059,7 +68059,7 @@
     "playstyles": [
       "ball_winner"
     ],
-    "scoutNote": "OGC 니스의 후방에서 공을 지키고 풀어 주는 베테랑 수비형 미드필더",
+    "scoutNote": "수비 앞에서 공을 지키고 쉽게 풀어 주는 베테랑",
     "isLegend": false,
     "attrs": {
       "sho": 55,

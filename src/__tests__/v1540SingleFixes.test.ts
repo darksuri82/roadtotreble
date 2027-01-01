@@ -147,8 +147,9 @@ describe('v15.4 squads', () => {
     const { signedPlayer, state, error } = executeUserSignFromFreeAgentPool(s, { emergencyFree: true });
     expect(error).toBeUndefined();
     expect(signedPlayer?.position).toBe('GK');
+    // a real keeper nobody holds (76 at most, the free-signing rule) or, when every one is taken, the stand-in
     expect(signedPlayer!.ovr).toBeGreaterThanOrEqual(66);
-    expect(signedPlayer!.ovr).toBeLessThanOrEqual(74);
+    expect(signedPlayer!.ovr).toBeLessThanOrEqual(76);
     expect(squadOf(state).some((p) => p.position === 'GK')).toBe(true);
   });
 
