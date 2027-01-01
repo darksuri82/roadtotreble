@@ -86,6 +86,9 @@ function draftSquads(): Record<string, MpSquadInput> {
   );
 }
 
+/** The host loop run outside React (the fake hooks above stand in for it). */
+const mountHost = useMpLeagueHost;
+
 /** A room whose two managers are connected and never answer anything. */
 function openRoom(): { api: MpLeagueHostApi; live: () => MpLeagueLive; seen: { key: string; at: number }[] } {
   const squads = draftSquads();
@@ -114,7 +117,7 @@ function openRoom(): { api: MpLeagueHostApi; live: () => MpLeagueLive; seen: { k
       if (seen[seen.length - 1]?.key !== key) seen.push({ key, at: Date.now() });
     },
   };
-  const api = useMpLeagueHost(inputs);
+  const api = mountHost(inputs);
   return { api, live: () => inputs.live!, seen };
 }
 
