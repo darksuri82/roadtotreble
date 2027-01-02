@@ -61,7 +61,7 @@ describe('v15.5 the record reads differently from match to match', () => {
       [{ finish: 'chip' }, /칩슛|띄워|찍어/],
       [{ finish: 'header' }, /헤더|머리/],
       [{ beaten: 3 }, /3명/],
-      [{ passes: 5, firstTime: 3 }, /원터치|짧은 패스 5번|주고받다/],
+      [{ passes: 5, firstTime: 3 }, /원터치|패스 5번|주고받다/],
       [{ distM: LONG_RANGE_GOAL_M + 4 }, /중거리|먼 거리|박스 밖/],
       [{ finish: 'one_on_one' }, /수비 뒤|키퍼/],
       [{}, /골/],
@@ -82,13 +82,21 @@ describe('v15.5 the record reads differently from match to match', () => {
 
   it('a shot that stays out names what it was', () => {
     for (const result of ['save', 'block', 'woodwork', 'wide'] as const) {
-      const lines = new Set(KEYS.map((k) => liveShotDetail(k, result, 'plain', 14)));
-      expect(lines.size).toBeGreaterThanOrEqual(3);
+      const shot = (key: string, more: Partial<Parameters<typeof liveShotDetail>[0]> = {}) => liveShotDetail({ key, result, finish: 'plain', distM: 14, ...more });
+      const lines = new Set(KEYS.flatMap((k, i) => [shot(k), shot(k, { keeper: NAMES[i % NAMES.length] }), shot(k, { held: true })]));
+      expect(lines.size).toBeGreaterThanOrEqual(4);
+      // one half's record does not repeat itself while there is another way to say it
+      const halves = ([1, 2] as const).map((half) => {
+        const used: string[] = [];
+        for (let i = 0; i < (result === 'save' ? 4 : 2); i += 1) used.push(shot('a|b', { keeper: '라야', used, half }));
+        return used;
+      });
+      expect(new Set(halves.flat()).size).toBe(halves.flat().length);
       for (const line of lines) clean(line);
     }
-    expect(liveShotDetail('k', 'save', 'chip', 12)).toMatch(/^칩슛/);
-    expect(liveShotDetail('k', 'wide', 'one_on_one', 10)).toMatch(/^1대1 슈팅/);
-    expect(liveShotDetail('k', 'wide', 'plain', LONG_RANGE_GOAL_M + 2)).toMatch(/^중거리 슈팅/);
+    expect(liveShotDetail({ key: 'k', result: 'save', finish: 'chip', distM: 12, keeper: '라야' })).toMatch(/^칩슛, 라야가 /);
+    expect(liveShotDetail({ key: 'k', result: 'wide', finish: 'one_on_one', distM: 10 })).toMatch(/^1대1 슈팅/);
+    expect(liveShotDetail({ key: 'k', result: 'wide', finish: 'plain', distM: LONG_RANGE_GOAL_M + 2 })).toMatch(/^중거리 슈팅/);
   });
 
   it('the slow-motion and the goal banner say what happened, and half time shows the score', () => {

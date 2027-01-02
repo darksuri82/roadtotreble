@@ -4305,7 +4305,7 @@ export function simulateSecondHalf(params: {
         isUserTeam: false,
         subOutName: s.outPlayerName,
         subInName: s.inPlayerName,
-        description: `${oppClub.shortName} 교체 ${s.outPlayerName} → ${s.inPlayerName}`,
+        description: substitutionLine(`${homeClub.id}|${awayClub.id}|46|${s.inPlayerName}`, s.outPlayerName, s.inPlayerName, oppClub.shortName),
       });
     }
   } else if (aiHalftimeAdjustment) {
@@ -4330,7 +4330,7 @@ export function simulateSecondHalf(params: {
         isUserTeam: false,
         subOutName: s.outPlayerName,
         subInName: s.inPlayerName,
-        description: `${oppClub.shortName} 교체 ${s.outPlayerName} → ${s.inPlayerName}`,
+        description: substitutionLine(`${homeClub.id}|${awayClub.id}|46|${s.inPlayerName}`, s.outPlayerName, s.inPlayerName, oppClub.shortName),
       });
     }
   }
@@ -4346,7 +4346,7 @@ export function simulateSecondHalf(params: {
       isUserTeam: true,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
+      description: substitutionLine(`${homeClub.id}|${awayClub.id}|${rec.minute}|${rec.inPlayerName}`, rec.outPlayerName, rec.inPlayerName),
     });
   }
 
@@ -4361,7 +4361,7 @@ export function simulateSecondHalf(params: {
       isUserTeam: false,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `${oppClub.shortName} 교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
+      description: substitutionLine(`${homeClub.id}|${awayClub.id}|${rec.minute}|${rec.inPlayerName}`, rec.outPlayerName, rec.inPlayerName, oppClub.shortName),
     });
   }
 
@@ -4676,7 +4676,7 @@ export function resimulateRemainingSecondHalf(params: {
     isUserTeam: true,
     subOutName: rec.outPlayerName,
     subInName: rec.inPlayerName,
-    description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
+    description: substitutionLine(`${homeClub.id}|${awayClub.id}|${safeFrom}|${rec.inPlayerName}`, rec.outPlayerName, rec.inPlayerName),
   }));
 
   const enteredAtMinute: Record<string, number> = {};
@@ -5297,7 +5297,7 @@ export function resimulateRemainingExtraTime(params: {
       isUserTeam: true,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
+      description: substitutionLine(`${homeClub.id}|${awayClub.id}|${rec.minute}|${rec.inPlayerName}`, rec.outPlayerName, rec.inPlayerName),
     });
   }
   const keptHomeGoals = keptEvents.filter(

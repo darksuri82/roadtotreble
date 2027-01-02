@@ -83,19 +83,19 @@ export function LeagueSelect() {
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">ATT</span>{' '}
+            <span className="text-slate-400">공격</span>{' '}
             <strong className="font-display text-base text-white">
               {formatDecimal1(ratings.effectiveAtt)}
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">MID</span>{' '}
+            <span className="text-slate-400">중원</span>{' '}
             <strong className="font-display text-base text-white">
               {formatDecimal1(ratings.effectiveMid)}
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">DEF</span>{' '}
+            <span className="text-slate-400">수비</span>{' '}
             <strong className="font-display text-base text-white">
               {formatDecimal1(ratings.effectiveDef)}
             </strong>

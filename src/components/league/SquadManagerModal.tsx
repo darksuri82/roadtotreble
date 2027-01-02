@@ -40,6 +40,7 @@ import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { SQUAD_RIGHT_PANEL_ID } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
@@ -544,9 +545,10 @@ export function SquadManagerModal({
 
       {/* Right: Switchable Player Tactics, Training Ground, Academy & Squad Stats beside Live Formation */}
       <div
+        id={SQUAD_RIGHT_PANEL_ID}
         ref={rightPanelRef}
         {...rightSwipeHandlers}
-        className="lg:col-span-7 space-y-2.5"
+        className="scroll-mt-14 lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* v12.88 phone: 3x2 grid so 아카데미 · 성장 · 목록 are never hidden off-screen; a wide desktop puts them on one row the width of the column */}

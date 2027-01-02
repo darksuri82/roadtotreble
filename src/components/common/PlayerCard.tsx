@@ -456,15 +456,15 @@ export function PlayerCard({
 
         {/* Row 3: Inline A/M/D + Compact Action/Lock */}
         <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-line pt-1 tabular-nums">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 whitespace-nowrap">
             <span>
-              A<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
+              공격<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
             </span>
             <span>
-              M<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.mid}</strong>
+              중원<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.mid}</strong>
             </span>
             <span>
-              D<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.def}</strong>
+              수비<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.def}</strong>
             </span>
           </div>
 

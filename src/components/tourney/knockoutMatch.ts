@@ -31,6 +31,7 @@ import {
 } from '../../engine/matchEngine';
 import type { UserMatchContext } from '../../engine/matchEngine';
 import { reconcileMatchCreditRatings } from '../../engine/matchEventList';
+import { substitutionLine } from '../../engine/matchLineBank';
 import { sortRecordEvents } from '../../engine/matchScoreLines';
 import { createMatchRng } from '../../engine/matchSeed';
 import {
@@ -322,7 +323,7 @@ function withBreakSubs(tie: KnockoutTie, live: TourneyLiveSave, result: MatchRes
         isUserTeam: true,
         subOutName: r.outPlayerName,
         subInName: r.inPlayerName,
-        description: `교체 ${r.outPlayerName} → ${r.inPlayerName}`,
+        description: substitutionLine(`${tie.userClub.shortName}|${at}|${r.inPlayerName}`, r.outPlayerName, r.inPlayerName),
       }),
     );
   if (subs.length === 0) return result;

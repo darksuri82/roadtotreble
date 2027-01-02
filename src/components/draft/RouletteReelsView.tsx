@@ -691,7 +691,7 @@ export function RouletteReelsView({
                         return (
                           <div
                             key={player.id}
-                            className="w-[176px] shrink-0 snap-start sm:w-auto sm:shrink"
+                            className="w-[188px] shrink-0 snap-start sm:w-auto sm:shrink"
                           >
                             <PlayerCard
                               player={player}

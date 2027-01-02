@@ -3710,7 +3710,7 @@ export function LiveMatchBroadcast({
                 type="button"
                 onClick={togglePause75}
                 aria-pressed={pause75Enabled}
-                title={`후반 ${PAUSE75_MINUTE}분에 중계를 한 번 멈춥니다`}
+                title={`${PAUSE75_MINUTE}분에 중계를 한 번 멈춥니다`}
                 className={`inline-flex min-h-9 sm:min-h-8 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 cursor-pointer${foldCls} ${
                   pause75Enabled
                     ? 'border-amber-400/60 bg-amber-500/12 text-amber-100'

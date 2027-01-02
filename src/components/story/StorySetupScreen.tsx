@@ -208,7 +208,7 @@ export function StorySetupScreen() {
                     빠른 선발
                   </button>
                   <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                    선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong> · A{formatDecimal1(ratings.effectiveAtt)}/M{formatDecimal1(ratings.effectiveMid)}/D{formatDecimal1(ratings.effectiveDef)}
+                    선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong> · 공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비 {formatDecimal1(ratings.effectiveDef)}
                   </span>
                 </div>
               }

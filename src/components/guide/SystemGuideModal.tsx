@@ -538,7 +538,7 @@ export function SystemGuideContent({
             <GuideRules>
               <GuideRule name="OVR">선수의 종합 능력입니다. 시너지, 사기, 부상에 따라 오르내립니다.</GuideRule>
               <GuideRule name="공격 · 중원 · 수비">
-                지금 선발로 계산한 라인별 전력입니다. 선수 카드에서는 ATT, MID, DEF로 적습니다. 전 라인은 셋 모두를 뜻합니다.
+                지금 선발로 계산한 라인별 전력입니다. 선수 상세와 능력치 표에서는 ATT, MID, DEF로 적습니다. 전 라인은 셋 모두를 뜻합니다.
               </GuideRule>
               <GuideRule name="SHO, PAS, PAC 등">
                 선수의 세부 능력치입니다. 뜻은 [경기·컨디션]의 세부 능력치에 모아 두었습니다.
@@ -1525,7 +1525,7 @@ export function SystemGuideContent({
             <div className="hud-title pt-1 text-[13px]">시즌 중에 있는 일</div>
             <GuideRules>
               <GuideRule name="지금 할 일">
-                시즌 메뉴 아래에 급한 일부터 나옵니다. 빈 선발 자리, 못 뛰는 선발, 열린 이적시장, 훈련, 핸드폰 답장이 있을 때만 보이고,
+                시즌 메뉴 아래에 급한 일부터 나옵니다. 첫 경기 준비, 빈 선발 자리, 못 뛰는 선발, 열린 이적시장, 훈련, 핸드폰 답장이 있을 때만 보이고,
                 누르면 그 화면으로 갑니다.
               </GuideRule>
               <GuideRule name="빅매치">

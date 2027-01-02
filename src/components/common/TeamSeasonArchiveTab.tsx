@@ -377,17 +377,17 @@ export function TeamSeasonArchiveTab({
                   )}
                 </div>
                 <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs tabular-nums">
-                  <span className="text-slate-400">ATT</span>
+                  <span className="text-slate-400">공격</span>
                   <strong className="font-display text-sm text-white">
                     {formatDecimal1(ratings.effectiveAtt)}
                   </strong>
                   <span className="text-slate-600">/</span>
-                  <span className="text-slate-400">MID</span>
+                  <span className="text-slate-400">중원</span>
                   <strong className="font-display text-sm text-white">
                     {formatDecimal1(ratings.effectiveMid)}
                   </strong>
                   <span className="text-slate-600">/</span>
-                  <span className="text-slate-400">DEF</span>
+                  <span className="text-slate-400">수비</span>
                   <strong className="font-display text-sm text-white">
                     {formatDecimal1(ratings.effectiveDef)}
                   </strong>

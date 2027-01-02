@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { SQUAD_RIGHT_PANEL_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
@@ -351,6 +352,7 @@ export function UclDashboard() {
   const [inspectedTie, setInspectedTie] = useState<UclKnockoutTie | null>(null);
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
+  const revealSquadPanel = useRevealSquadPanel();
   const squadRightTabs = useMemo<
     readonly ('tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats')[]
   >(() => ['tactics', 'effects', 'training', 'academy', 'growth', 'stats'], []);
@@ -3455,9 +3457,10 @@ export function UclDashboard() {
 
               {/* Right: Switchable [선수 전술 | 감독·효과 | 훈련장 | 아카데미 | 성장 기록 | 목록·기록] Panel beside Live Formation (7 cols) */}
               <div
+                id={SQUAD_RIGHT_PANEL_ID}
                 ref={squadRightRef}
                 {...squadRightSwipeHandlers}
-                className="lg:col-span-7 space-y-2.5"
+                className="scroll-mt-14 lg:col-span-7 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="grid w-full grid-cols-3 border-b border-line xl:flex">
@@ -3944,10 +3947,12 @@ export function UclDashboard() {
           onOpenTrainingTab={() => {
             setTab('squad');
             setSquadRightTab('training');
+            revealSquadPanel();
           }}
           onOpenAcademyTab={() => {
             setTab('squad');
             setSquadRightTab('academy');
+            revealSquadPanel();
           }}
           onOpenMatchTab={() => setTab('match')}
           onOpenTrophyCabinet={handleOpenTrophyCabinet}

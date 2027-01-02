@@ -102,7 +102,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '하프타임 마법사',
     tagline: '하프타임에 판을 다시 짜는 감독',
     effectSummary:
-      '하프타임에 전술이나 포메이션을 바꾸면 변경 효과 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (지고 있으면 ATT +1.0 · xG +0.12 더)',
+      '하프타임에 전술이나 포메이션을 바꾸면 변경 효과 1.8배 · ATT +2.0 · MID +1.7 · DEF +1.4 · xG +0.24 (지고 있으면 ATT +1.0 · xG +0.12 더)',
     draftGuideTip:
       '찬스메이커·후방조율·B2B·완성형 FW는 개인 OVR +1을 받습니다. 전반이 안 풀리면 하프타임에 전술을 바꾸세요.',
     badgeColor: '#f59e0b',
@@ -256,7 +256,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '교체 카드의 귀재',
     tagline: '후반에 들어간 선수가 경기를 바꾼다',
     effectSummary:
-      '후반 교체 선수 OVR +3.0 · 팀 A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11 (최대 +0.33)',
+      '후반 교체 선수 OVR +3.0 · 팀 ATT +2.0 · MID +1.5 · DEF +1.2 · 교체당 xG +0.11 (최대 +0.33)',
     draftGuideTip:
       '벤치에 침투형·포처·크랙과 스태미나 86 이상 선수를 두고 후반에 넣으세요.',
     badgeColor: '#f472b6',
@@ -927,13 +927,13 @@ const SITUATIONAL_RULES: Partial<
   halftime_wizard: {
     shortTrigger: '하프타임 변경 1.8배',
     triggerLabel: '하프타임에 전술이나 포메이션을 바꿨을 때',
-    effectLabel: '변경 효과 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (지고 있으면 더)',
+    effectLabel: '변경 효과 1.8배 · ATT +2.0 · MID +1.7 · DEF +1.4 · xG +0.24 (지고 있으면 더)',
     note: '궁합 인원과 상관없이 하프타임에 바꾸면 적용됩니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   super_sub: {
     shortTrigger: '후반 조커 +3.0',
     triggerLabel: '후반에 벤치 선수를 넣었을 때',
-    effectLabel: '조커 OVR +3.0 · A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11',
+    effectLabel: '조커 OVR +3.0 · ATT +2.0 · MID +1.5 · DEF +1.2 · 교체당 xG +0.11',
     note: '궁합 인원과 상관없이 후반 교체에 적용됩니다. 스킵이나 자동진행 때도 55분부터 4~5명을 먼저 넣습니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
 };

@@ -1633,13 +1633,18 @@ function noteLiveShotOutcome(
   if (shooterIdx < 0) return;
   const finish = state.lastLiveFinish;
   const ofThis = finish && finish.isHome === shot.isHome && finish.actorIdx === shooterIdx ? finish : null;
-  const detail = liveShotDetail(
-    `${state.homeTeamId}|${state.awayTeamId}|${state.half}|${state.liveEvents.length}|${shooterIdx}`,
-    result === 'save' || result === 'block' || result === 'woodwork' ? result : 'wide',
-    ofThis?.kind ?? 'plain',
-    ofThis?.distM ?? 0,
-  );
   if (result !== 'save' && xg < LIVE_MOMENT_MIN_XG && result !== 'woodwork') return;
+  const keeper = (shot.isHome ? state.awayAgents : state.homeAgents)[0];
+  const detail = liveShotDetail({
+    key: `${state.homeTeamId}|${state.awayTeamId}`,
+    result: result === 'save' || result === 'block' || result === 'woodwork' ? result : 'wide',
+    finish: ofThis?.kind ?? 'plain',
+    distM: ofThis?.distM ?? 0,
+    half: state.half,
+    keeper: keeper?.profile.name,
+    held: state.ball.ownerIdx === 0 && state.ball.ownerTeamIsHome === !shot.isHome,
+    used: state.liveEvents.map((e) => e.event.description),
+  });
   const event = buildLiveShotEvent({
     state,
     isHome: shot.isHome,

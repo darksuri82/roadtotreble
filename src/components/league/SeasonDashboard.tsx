@@ -110,6 +110,7 @@ import {
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { SeasonTodoLine } from './SeasonTodoLine';
+import { useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { listSeasonTodos, type SeasonTodoId } from '../../engine/seasonTodoEngine';
 import { OpponentHistoryLine } from './OpponentHistoryLine';
 import { MatchReportPanel } from './MatchReportPanel';
@@ -219,6 +220,9 @@ export function SeasonDashboard() {
   const tabPanelClass = TAB_SLIDE_CLASS[tabView.dir];
   const [squadInitialTab, setSquadInitialTab] =
     useState<SquadRightPanelTab>('tactics');
+  // counts the buttons that ask for one of its panels, so the same one works a second time
+  const [squadOpenSeq, setSquadOpenSeq] = useState(0);
+  const revealSquadPanel = useRevealSquadPanel();
   // v15.6 the first-kickoff steps move on once the line-up has been looked at
   const [sawTactics, setSawTactics] = useState(false);
   const setActiveTab = useCallback(
@@ -237,9 +241,11 @@ export function SeasonDashboard() {
   const openSquadAtRightTab = useCallback(
     (tab: SquadRightPanelTab) => {
       setSquadInitialTab(tab);
+      setSquadOpenSeq((n) => n + 1);
       setActiveTab('squad');
+      if (tab !== 'tactics') revealSquadPanel();
     },
-    [setActiveTab],
+    [setActiveTab, revealSquadPanel],
   );
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
@@ -2087,7 +2093,7 @@ export function SeasonDashboard() {
       {activeTab === 'squad' && (
         <div className={tabPanelClass}>
         <SquadManagerModal
-          key={`squad-${squadInitialTab}`}
+          key={`squad-${squadInitialTab}-${squadOpenSeq}`}
           embedded
           initialRightTab={squadInitialTab}
           nextOpponent={

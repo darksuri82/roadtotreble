@@ -19,6 +19,17 @@ export function pickLine(key: string, lines: readonly string[]): string {
   return lines[hashText(key) % lines.length];
 }
 
+/**
+ * One of `lines` that this half has not used yet (`used`: what its record already says). `matchKey` is the
+ * match, and the second half starts half a pool further on, so the two halves do not repeat each other
+ * either until the pool is nearly spent.
+ */
+export function pickFreshLine(matchKey: string, lines: readonly string[], used: readonly string[], half: 1 | 2 = 1): string {
+  const start = hashText(matchKey) + (half === 2 ? Math.floor(lines.length / 2) : 0);
+  const order = lines.map((_, i) => lines[(start + i) % lines.length]);
+  return order.find((line) => !used.some((u) => u.endsWith(line))) ?? order[used.length % order.length];
+}
+
 /** Bookings: the man's name goes in front of these. */
 export const YELLOW_CARD_LINES: readonly string[] = [
   '거친 태클로 경고를 받습니다.',
@@ -50,9 +61,18 @@ export function keeperSaveLine(key: string, keeperName: string | undefined): str
   ]);
 }
 
-export function substitutionLine(key: string, outName: string, inName: string): string {
+/** `side`: the other team's short name, written in front of its changes. */
+export function substitutionLine(key: string, outName: string, inName: string, side?: string): string {
   const outGa = josa(outName, '이/가');
   const inGa = josa(inName, '이/가');
+  if (side) {
+    return pickLine(key, [
+      `${side} 교체 ${outName} → ${inName}`,
+      `${side} 교체, ${outGa} 나오고 ${inGa} 들어갑니다.`,
+      `${side} 벤치가 움직입니다. ${outName} 대신 ${inName}.`,
+      `${side}, ${outName}의 자리에 ${josa(inName, '을/를')} 넣습니다.`,
+    ]);
+  }
   return pickLine(key, [
     `교체 ${outName} → ${inName}`,
     `${outGa} 나오고 ${inGa} 들어갑니다.`,
@@ -122,11 +142,11 @@ export function liveGoalLine(p: LiveGoalLineInput): string {
   if (isCombinationGoal(passes, firstTime)) {
     return pickLine(key, [
       `원터치 패스 ${firstTime}번에 수비가 무너집니다. ${scorer}, 골!`,
-      `짧은 패스 ${passes}번을 쉬지 않고 이었습니다. 마무리는 ${scorer}, 골!`,
+      `패스 ${passes}번 끝에 수비가 열렸습니다. 마무리는 ${scorer}, 골!`,
       assist
         ? `원터치로 돌던 공을 ${aGa} 내주고 ${sGa} 넣습니다. 골!`
         : `원터치로 돌던 공을 ${sGa} 마무리합니다. 골!`,
-      `서로 주고받다 어느새 골문 앞, ${sGa} 차 넣습니다. 골!`,
+      `서로 주고받다 어느새 골문 앞, ${sGa} ${p.finish === 'header' ? '머리로' : '차'} 넣습니다. 골!`,
     ]);
   }
   if (p.finish === 'header') {
@@ -181,15 +201,45 @@ export function liveGoalLine(p: LiveGoalLineInput): string {
   );
 }
 
-/** A live shot that did not go in, after the shooter's name ("…의 슈팅, …"). */
-export function liveShotDetail(key: string, result: 'save' | 'block' | 'woodwork' | 'wide', finish: LiveGoalLineInput['finish'], distM: number): string {
+export type LiveShotOutcome = 'save' | 'block' | 'woodwork' | 'wide';
+
+const KEEPER_STOP_TAILS: readonly string[] = [
+  '막아냅니다',
+  '몸을 날려 막습니다',
+  '손을 뻗어 막습니다',
+  '끝까지 보고 막아냅니다',
+  '방향을 읽었습니다',
+  '골문을 지켜냅니다',
+  '물러서지 않고 막습니다',
+  '먼저 움직여 막습니다',
+];
+/** ... and when it ended up in his hands. */
+const KEEPER_HOLD_TAILS: readonly string[] = ['품에 안습니다', '그대로 잡아냅니다', '두 손으로 잡습니다', '가볍게 잡습니다'];
+const SHOT_MISS_TAILS: Readonly<Record<Exclude<LiveShotOutcome, 'save'>, readonly string[]>> = {
+  block: ['수비 몸에 막힙니다', '수비가 몸을 던져 막습니다', '수비 발에 걸립니다', '수비에 막혀 튕겨 나옵니다'],
+  woodwork: ['골대를 때립니다', '골대를 맞고 나옵니다', '골대가 막아섭니다', '골대에 막힙니다'],
+  wide: ['골문 옆으로 나갑니다', '살짝 빗나갑니다', '골문을 벗어납니다', '아쉽게 옆으로 흐릅니다'],
+};
+
+/** A live shot that did not go in, after the shooter's name ("…의 슈팅, …"). The keeper is called by his name. */
+export function liveShotDetail(p: {
+  /** the match, the same for both halves */
+  key: string;
+  result: LiveShotOutcome;
+  finish: LiveGoalLineInput['finish'];
+  distM: number;
+  half?: 1 | 2;
+  keeper?: string;
+  /** the keeper has it in his hands */
+  held?: boolean;
+  /** what this half's record already says */
+  used?: readonly string[];
+}): string {
+  const { key, finish } = p;
+  const used = p.used ?? [];
   const shot =
-    finish === 'chip' ? '칩슛' : finish === 'header' ? '헤더' : finish === 'one_on_one' ? '1대1 슈팅' : distM >= LONG_RANGE_GOAL_M ? '중거리 슈팅' : '슈팅';
-  const pool: Record<typeof result, readonly string[]> = {
-    save: ['골키퍼 선방', '골키퍼가 쳐냅니다', '골키퍼 품에 안깁니다', '골키퍼가 몸을 날려 막습니다', '골키퍼 손끝에 걸립니다'],
-    block: ['수비 몸에 막힘', '수비가 몸을 던져 막습니다', '수비 발에 걸립니다'],
-    woodwork: ['골대 강타', '골대를 맞고 나옵니다', '골대가 막아섭니다'],
-    wide: ['골문 옆으로', '살짝 빗나갑니다', '골문을 벗어납니다', '아쉽게 옆으로 흐릅니다'],
-  };
-  return `${shot}, ${pickLine(key, pool[result])}`;
+    finish === 'chip' ? '칩슛' : finish === 'header' ? '헤더' : finish === 'one_on_one' ? '1대1 슈팅' : p.distM >= LONG_RANGE_GOAL_M ? '중거리 슈팅' : '슈팅';
+  if (p.result !== 'save') return `${shot}, ${pickFreshLine(key, SHOT_MISS_TAILS[p.result], used, p.half)}`;
+  const tail = pickFreshLine(key, p.held ? KEEPER_HOLD_TAILS : KEEPER_STOP_TAILS, used, p.half);
+  return `${shot}, ${p.keeper ? josa(p.keeper, '이/가') : '골키퍼가'} ${tail}`;
 }
