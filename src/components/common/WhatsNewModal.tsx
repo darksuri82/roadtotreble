@@ -374,7 +374,7 @@ export function WhatsNewModal({
                           </div>
                         ))}
                         <div className="flex items-center gap-2 px-2.5 py-1.5">
-                          <span className="w-14 shrink-0 font-bold text-slate-500">최근 경기</span>
+                          <span className="w-14 shrink-0 font-bold text-slate-500">최근 리그</span>
                           <span className="grid flex-1 grid-cols-6 gap-1 text-center font-bold">
                             {FORM_SAMPLE.map((r, i) => (
                               <span key={i} className={`rounded py-0.5 ${FORM_TONE[r]}`}>{r}</span>
@@ -401,7 +401,7 @@ export function WhatsNewModal({
                           <span key={x} className="w-9 rounded border border-line py-1.5 text-center">{x}</span>
                         ))}
                       </div>
-                      <p>• 2D 경기를 언제든 멈추고 지시와 교체를 고릅니다.</p>
+                      <p>• 2D 경기를 언제든 멈추고 지시를 고릅니다. 후반에는 교체도 됩니다.</p>
                     </>
                   ),
                 },

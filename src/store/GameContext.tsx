@@ -158,6 +158,7 @@ import { recordMinigameGoalAndCheckAchievement } from '../engine/titleMinigameSt
 import {
   adjustAiClubRatingsForRosterChange,
   optimizeBestLineup,
+  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
   reoptimizeAiClubRoster,
 } from '../engine/lineupOptimizer';
@@ -3697,7 +3698,14 @@ type GameAction =
   | { type: 'CONFIRM_MANAGER_TRAIT' }
   | { type: 'UPDATE_CLUB_PROFILE'; payload: Partial<UserClubProfile> }
   | { type: 'SET_DRAFT_LEAGUE_POOL'; payload: { leagues: LeagueId[] } }
-  | { type: 'CHANGE_FORMATION'; payload: { formation: FormationId } }
+  | {
+      type: 'CHANGE_FORMATION';
+      payload: {
+        formation: FormationId;
+        /** the tactic for the next half at the break of a live match: the same men at once take their best places */
+        breakTactic?: TacticId;
+      };
+    }
   | { type: 'AUTO_OPTIMIZE_LINEUP' }
   | { type: 'SET_DEFAULT_TACTIC'; payload: { tactic: TacticId } }
   | {
@@ -5963,13 +5971,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      const remappedStarters = remapStartersForFormation(
-        state.starters,
-        state.formation,
-        nextFormation,
-        state.manager.traitId,
-        { individualRoles: state.playerTactics?.individualRoles ?? null },
-      );
+      const roles = { individualRoles: state.playerTactics?.individualRoles ?? null };
+      const remappedStarters = action.payload.breakTactic
+        ? optimizeCurrentStartersForFormation(
+            state.starters,
+            nextFormation,
+            action.payload.breakTactic,
+            state.manager.traitId,
+            state.userClub.name,
+            roles,
+          )
+        : remapStartersForFormation(state.starters, state.formation, nextFormation, state.manager.traitId, roles);
 
       // Re-sync draft active slot if switching formation mid-draft (only before spinning)
       let nextDraft = state.draft;
@@ -16445,7 +16457,7 @@ interface GameContextValue {
   confirmManagerTrait: () => void;
   updateClubProfile: (patch: Partial<UserClubProfile>) => void;
   setDraftLeaguePool: (leagues: LeagueId[]) => void;
-  changeFormation: (formation: FormationId) => void;
+  changeFormation: (formation: FormationId, breakTactic?: TacticId) => void;
   autoOptimizeLineup: () => void;
   setDefaultTactic: (tactic: TacticId) => void;
   /** v12.60.0 team style (세부 전술): set one axis to a level (-2..2) */
@@ -17776,8 +17788,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'UPDATE_CLUB_PROFILE', payload: patch }),
       setDraftLeaguePool: (leagues) =>
         dispatch({ type: 'SET_DRAFT_LEAGUE_POOL', payload: { leagues } }),
-      changeFormation: (formation) =>
-        dispatch({ type: 'CHANGE_FORMATION', payload: { formation } }),
+      changeFormation: (formation, breakTactic) =>
+        dispatch({ type: 'CHANGE_FORMATION', payload: { formation, breakTactic } }),
       autoOptimizeLineup: () => dispatch({ type: 'AUTO_OPTIMIZE_LINEUP' }),
       setDefaultTactic: (tactic) =>
         dispatch({ type: 'SET_DEFAULT_TACTIC', payload: { tactic } }),

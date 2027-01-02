@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
+  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import {
@@ -1852,12 +1853,14 @@ export function MultiplayerArena() {
   );
 
   const handleChangeMyFormation = useCallback(
-    (nextForm: FormationId) => {
+    (nextForm: FormationId, breakTactic?: TacticId) => {
       if (nextForm === myFormation) return;
       const prevForm = myFormation;
       setMyFormation(nextForm);
       setMyStarters((prev) =>
-        remapStartersForFormation(prev, prevForm, nextForm, myManagerTraitId),
+        breakTactic
+          ? optimizeCurrentStartersForFormation(prev, nextForm, breakTactic, myManagerTraitId)
+          : remapStartersForFormation(prev, prevForm, nextForm, myManagerTraitId),
       );
     },
     [myFormation, myManagerTraitId],

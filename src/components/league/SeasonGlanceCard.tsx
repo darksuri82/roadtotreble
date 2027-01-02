@@ -37,7 +37,9 @@ function GlanceRow({ label, onOpen, children }: { label: string; onOpen: () => v
 }
 
 interface SeasonGlanceCardProps {
-  matches: readonly MatchResult[];
+  /** the match just played, a cup tie too */
+  last: MatchResult;
+  leagueMatches: readonly MatchResult[];
   clubsById: Record<string, Club>;
   myTeamId: string;
   standings: StandingRow[];
@@ -51,7 +53,8 @@ interface SeasonGlanceCardProps {
 
 /** v15.8 the foot of the match tab: last match, table, records and form, one line each. */
 export function SeasonGlanceCard({
-  matches,
+  last,
+  leagueMatches,
   clubsById,
   myTeamId,
   standings,
@@ -61,9 +64,9 @@ export function SeasonGlanceCard({
   onOpenMatch,
   onOpenStandings,
 }: SeasonGlanceCardProps) {
-  const last = matches[matches.length - 1];
-  if (!last) return null;
   const nameOf = (id: string) => (id === myTeamId ? '내 팀' : (clubsById[id]?.name ?? '상대'));
+  // a long name gives way, never the score
+  const nameClass = (id: string) => (id === myTeamId ? 'shrink-0' : 'min-w-0 truncate');
   const mine = standings.find((r) => r.teamId === myTeamId);
   const rank = rankMove ?? describeLeagueRank(standings, null);
   const lastOutcome = outcomeOf(last, myTeamId);
@@ -78,12 +81,12 @@ export function SeasonGlanceCard({
         <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${OUTCOME_TONE[lastOutcome]}`}>
           {OUTCOME_LABEL[lastOutcome]}
         </span>
-        <span className="min-w-0 truncate font-semibold">
-          {nameOf(last.homeTeamId)}{' '}
-          <strong className="font-display text-white">
+        <span className="flex min-w-0 items-baseline gap-1 font-semibold">
+          <span className={nameClass(last.homeTeamId)}>{nameOf(last.homeTeamId)}</span>
+          <strong className="shrink-0 font-display text-white">
             {last.homeGoals}:{last.awayGoals}
-          </strong>{' '}
-          {nameOf(last.awayTeamId)}
+          </strong>
+          <span className={nameClass(last.awayTeamId)}>{nameOf(last.awayTeamId)}</span>
         </span>
         <span className="ml-auto shrink-0 text-[11px] text-slate-500">{matchStageTitle(last)}</span>
       </GlanceRow>
@@ -104,27 +107,29 @@ export function SeasonGlanceCard({
 
       {topScorer && (
         <GlanceRow label="득점 1위" onOpen={onOpenStandings}>
-          <span className="min-w-0 truncate">
-            <strong className={`font-bold ${topScorer.isUserTeam ? 'text-emerald-300' : 'text-white'}`}>
+          <span className="flex min-w-0 items-baseline gap-1">
+            <strong className={`min-w-0 truncate font-bold ${topScorer.isUserTeam ? 'text-emerald-300' : 'text-white'}`}>
               {topScorer.playerName}
-            </strong>{' '}
-            {topScorer.goals}골
+            </strong>
+            <span className="shrink-0">{topScorer.goals}골</span>
           </span>
           {topAssister && (
-            <span className="ml-auto min-w-0 truncate text-[11px] text-slate-400">
-              도움 1위{' '}
-              <span className={topAssister.isUserTeam ? 'text-emerald-300' : 'text-slate-200'}>{topAssister.playerName}</span>{' '}
-              {topAssister.assists}
+            <span className="ml-auto flex min-w-0 items-baseline gap-1 text-[11px] text-slate-400">
+              <span className="shrink-0">도움 1위</span>
+              <span className={`min-w-0 truncate ${topAssister.isUserTeam ? 'text-emerald-300' : 'text-slate-200'}`}>
+                {topAssister.playerName}
+              </span>
+              <span className="shrink-0">{topAssister.assists}</span>
             </span>
           )}
         </GlanceRow>
       )}
 
-      {matches.length > 1 && (
+      {leagueMatches.length > 1 && (
         <div className="flex min-h-11 min-w-0 items-center gap-3 px-3 py-1">
-          <span className="w-14 shrink-0 text-[11px] font-bold text-slate-500">최근 경기</span>
+          <span className="w-14 shrink-0 text-[11px] font-bold text-slate-500">최근 리그</span>
           <div className="grid min-w-0 flex-1 grid-cols-6 gap-1">
-            {matches.slice(-6).map((m) => {
+            {leagueMatches.slice(-6).map((m) => {
               const outcome = outcomeOf(m, myTeamId);
               const title = `${matchStageTitle(m)} ${nameOf(m.homeTeamId)} ${m.homeGoals}:${m.awayGoals} ${nameOf(m.awayTeamId)}`;
               return (

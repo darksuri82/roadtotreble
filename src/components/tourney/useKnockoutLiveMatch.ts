@@ -257,7 +257,8 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
         const saved = savePlayedPeriod(tie, after, outcome);
         if (saved) save({ live: saved });
       },
-      changeFormation: (next) => step((l, t) => ({ ...l, ...changeShape(t, l, next) }), 'at-breaks'),
+      changeFormation: (next, breakTactic) =>
+        step((l, t) => ({ ...l, ...changeShape(t, l, next, breakTactic) }), 'at-breaks'),
       swapSquadPositions: (from, to) => step((l) => swapPlacesLive(l, from, to), 'at-breaks'),
       enterHalftimeLocker: () => step((l, t) => enterHalftime(t, l)),
       startSecondHalfBroadcast: ({ secondHalfTactic }) => step((l, t) => startSecondHalf(t, l, secondHalfTactic)),

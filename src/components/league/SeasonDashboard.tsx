@@ -811,7 +811,11 @@ export function SeasonDashboard() {
     if (liveOnScreen) setLiveFromRound(roundNow);
     // a cup tie leaves the league round where it was
     setWatchedRound(!liveOnScreen && roundNow > liveFromRound ? roundNow : null);
+  } else if (watchedRound !== null && quickSkipModalOpen) {
+    // the result window of a skipped (or cut short) match says it itself
+    setWatchedRound(null);
   }
+  const forgetWatchedRound = useCallback(() => setWatchedRound(null), []);
 
   if (!season) return null;
 
@@ -1962,7 +1966,8 @@ export function SeasonDashboard() {
 
           {displayLastMatch ? (
             <SeasonGlanceCard
-              matches={season.userMatchHistory}
+              last={displayLastMatch}
+              leagueMatches={season.userMatchHistory}
               clubsById={clubsById}
               myTeamId={USER_CLUB_ID}
               standings={displayStandings}
@@ -2349,8 +2354,8 @@ export function SeasonDashboard() {
         <LiveMatchBroadcast clubsById={clubsById} />
       )}
 
-      {watchedRound === season.currentRound && leagueRankMove && !blockingModalFlags.leagueQuickSkipOpen && (
-        <RankMoveNote key={watchedRound} {...leagueRankMove} />
+      {watchedRound === season.currentRound && leagueRankMove && (
+        <RankMoveNote {...leagueRankMove} onSaid={forgetWatchedRound} />
       )}
 
       {/* v12.88 phone: the kickoff bar at the foot of the screen */}

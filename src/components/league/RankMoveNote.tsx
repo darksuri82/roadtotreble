@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useIsModalOpen } from '../../hooks/useBodyScrollLock';
 
 const SHOWN_MS = 5000;
@@ -8,17 +8,27 @@ const SHOWN_MS = 5000;
  * the round are only played when the result is confirmed, so the whistle itself cannot say it. It waits behind any
  * open window, needs no tap and leaves by itself (the match tab's 순위 line keeps the same words).
  */
-export function RankMoveNote({ place, gap, climbed }: { place: string; gap: string; climbed: number }) {
-  const [gone, setGone] = useState(false);
+export function RankMoveNote({
+  place,
+  gap,
+  climbed,
+  onSaid,
+}: {
+  place: string;
+  gap: string;
+  climbed: number;
+  /** keep it stable: a new function restarts the clock */
+  onSaid: () => void;
+}) {
   const waiting = useIsModalOpen();
 
   useEffect(() => {
     if (waiting) return;
-    const timer = window.setTimeout(() => setGone(true), SHOWN_MS);
+    const timer = window.setTimeout(onSaid, SHOWN_MS);
     return () => window.clearTimeout(timer);
-  }, [waiting]);
+  }, [waiting, onSaid]);
 
-  if (gone || waiting) return null;
+  if (waiting) return null;
   return (
     <div
       id="watched-rank-move"

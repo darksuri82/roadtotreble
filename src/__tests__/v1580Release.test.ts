@@ -12,12 +12,17 @@ import { SeasonGlanceCard } from '../components/league/SeasonGlanceCard';
 import summarySrc from '../components/league/SeasonSummary.tsx?raw';
 import uclDashboardSrc from '../components/ucl/UclDashboard.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
+import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { HOF_MAX_ENTRIES, keepHallOfFameWithin } from '../engine/legacyEngine';
+import { optimizeCurrentStartersForFormation } from '../engine/lineupOptimizer';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { describeLeagueRank } from '../engine/standingsEngine';
+import { gameReducer } from '../store/GameContext';
 import contextSrc from '../store/GameContext.tsx?raw';
-import type { Club, MatchResult, PlayerSeasonStats, StandingRow } from '../types/league';
+import type { FormationId, GameState } from '../types/game';
+import type { Club, MatchResult, PlayerSeasonStats, StandingRow, TacticId } from '../types/league';
 import type { HallOfFameEntry } from '../types/legacy';
+import type { Player } from '../types/player';
 import { CLICHE, wrongParticle } from './newsBankLint';
 import { isInReleaseWindow, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED } from './releaseWindow';
 
@@ -98,10 +103,11 @@ describe('v15.8.0 the foot of the match tab', () => {
     { teamId: 'a', teamName: '가나', points: 9, played: 3, goalDifference: 4, goalsFor: 6 },
     { teamId: USER_CLUB_ID, teamName: '내 구단', points: 6, played: 3, goalDifference: 1, goalsFor: 3 },
   ] as unknown as StandingRow[];
-  const draw = (matches: MatchResult[], rankMove: ReturnType<typeof describeLeagueRank> | null = null) =>
+  const draw = (matches: MatchResult[], rankMove: ReturnType<typeof describeLeagueRank> | null = null, last?: MatchResult) =>
     renderToStaticMarkup(
       createElement(SeasonGlanceCard, {
-        matches,
+        last: last ?? matches[matches.length - 1],
+        leagueMatches: matches,
         clubsById,
         myTeamId: USER_CLUB_ID,
         standings,
@@ -115,7 +121,7 @@ describe('v15.8.0 the foot of the match tab', () => {
 
   it('says the last match, the place, the top scorer and the form, one line each', () => {
     const html = draw([match(1, 0, 1), match(2, 1, 1), match(3, 2, 1)]);
-    for (const text of ['직전 경기', '3라운드', '2위', '승점 6', '1위와 3점 차', '홍길동', '4골', '최근 경기']) expect(html).toContain(text);
+    for (const text of ['직전 경기', '3라운드', '2위', '승점 6', '1위와 3점 차', '홍길동', '4골', '최근 리그']) expect(html).toContain(text);
     const form = [...html.matchAll(/기록 보기"[^>]*>(승|무|패)</g)].map((m) => m[1]);
     expect(form).toEqual(['패', '무', '승']);
   });
@@ -127,9 +133,21 @@ describe('v15.8.0 the foot of the match tab', () => {
     expect(draw([match(1, 1, 0), pens])).toMatch(/직전 경기<\/span><span[^>]*><span[^>]*>패</);
   });
 
-  it('has the move of the last round, and is empty before the first match', () => {
+  it('has the move of the last round', () => {
     expect(draw([match(3, 2, 1)], describeLeagueRank(standings, 4))).toContain('4위 → 2위');
-    expect(draw([])).toBe('');
+  });
+
+  it('a cup tie just played is the last match, and the league form stays the league form', () => {
+    const tie = match(50, 0, 2, { competition: 'cup' } as Partial<MatchResult>);
+    const html = draw([match(1, 1, 0), match(2, 3, 0)], null, tie);
+    expect(html).toMatch(/직전 경기<\/span><span[^>]*><span[^>]*>패</);
+    expect([...html.matchAll(/기록 보기"[^>]*>(승|무|패)</g)].map((m) => m[1])).toEqual(['승', '승']);
+    expect(dashboardSrc).toContain('last={displayLastMatch}');
+  });
+
+  it('what a watched match did to the table is said once, and not after a result window said it', () => {
+    expect(dashboardSrc).toMatch(/watchedRound !== null && quickSkipModalOpen\) \{[\s\S]{0,120}setWatchedRound\(null\)/);
+    expect(dashboardSrc).toContain('onSaid={forgetWatchedRound}');
   });
 });
 
@@ -148,6 +166,38 @@ describe('v15.8.0 one set of buttons', () => {
     expect(broadcastSrc).toContain('live-pause-btn');
     expect(broadcastSrc).toMatch(/canPause =[\s\S]{0,200}disableLiveSub/);
     expect(guideSrc).not.toContain('75분');
+  });
+
+  it('a substitution window that says the match goes on also ends the pause', () => {
+    const confirm = broadcastSrc.slice(broadcastSrc.indexOf('const handleConfirmLiveSubs'));
+    expect(confirm.slice(0, 200)).toContain('setPausedHalfKey(null)');
+    const cancel = broadcastSrc.slice(0, broadcastSrc.indexOf('취소 · 경기 재개')).slice(-400);
+    expect(cancel).toContain('setPausedHalfKey(null)');
+  });
+
+  it('at the break another shape puts the same men in their best places, chemistry included', () => {
+    const pick = (positions: string[]) =>
+      positions.map((pos, i) => ACTIVE_PLAYERS.filter((p) => p.position === pos)[i * 7 + 3]);
+    const starters = pick(['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW']);
+    const state = {
+      phase: 'season',
+      formation: '4-3-3',
+      starters,
+      bench: [],
+      manager: { traitId: null },
+      userClub: { name: '내 구단' },
+      season: null,
+      playerTactics: null,
+    } as unknown as GameState;
+    const to = (formation: FormationId, breakTactic?: TacticId) =>
+      gameReducer(state, { type: 'CHANGE_FORMATION', payload: { formation, breakTactic } }).starters;
+    const ids = (men: (Player | null)[]) => men.map((p) => p?.id);
+    for (const formation of ['3-5-2', '4-4-2', '3-4-3', '4-2-3-1'] as const) {
+      const best = optimizeCurrentStartersForFormation(starters, formation, 'possession', null, '내 구단');
+      expect(ids(to(formation, 'possession'))).toEqual(ids(best));
+      expect(ids(to(formation)).sort()).toEqual(ids(starters).sort());
+    }
+    expect(broadcastSrc).toContain('changeFormation(f.id, selectedTactic)');
   });
 
   it('on a phone the view and full screen buttons keep a row of their own, so the pitch never jumps', () => {

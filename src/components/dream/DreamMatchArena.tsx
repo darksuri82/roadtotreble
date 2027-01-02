@@ -34,6 +34,7 @@ import {
 } from '../../engine/legacyEngine';
 import {
   optimizeBestLineup,
+  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import { reconcileMatchCreditRatings } from '../../engine/matchEventList';
@@ -648,14 +649,15 @@ export function DreamMatchArena() {
   );
 
   const handleChangeFormation = useCallback(
-    (nextForm: FormationId) => {
+    (nextForm: FormationId, breakTactic?: TacticId) => {
       if (nextForm === formation) return;
       const prevForm = formation;
+      const roles = { individualRoles: orders.playerTactics?.individualRoles ?? null };
       setFormation(nextForm);
       setStarters((prev) =>
-        remapStartersForFormation(prev, prevForm, nextForm, manager.traitId, {
-          individualRoles: orders.playerTactics?.individualRoles ?? null,
-        }),
+        breakTactic
+          ? optimizeCurrentStartersForFormation(prev, nextForm, breakTactic, manager.traitId, undefined, roles)
+          : remapStartersForFormation(prev, prevForm, nextForm, manager.traitId, roles),
       );
     },
     [formation, manager.traitId, orders.playerTactics],

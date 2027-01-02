@@ -250,7 +250,8 @@ export interface LiveMatchBroadcastOverride {
   waitingForOpponentLabel?: string | null;
   commitButtonLabel?: string;
   chemistry: ChemistryResult;
-  changeFormation: (formation: FormationId) => void;
+  /** the tactic for the next half at the break of a live match: the same men at once take their best places */
+  changeFormation: (formation: FormationId, breakTactic?: TacticId) => void;
   swapSquadPositions: (from: SlotRef, to: SlotRef) => void;
   enterHalftimeLocker: () => void;
   startSecondHalfBroadcast: (params: {
@@ -2241,6 +2242,8 @@ export function LiveMatchBroadcast({
   };
 
   const handleConfirmLiveSubs = () => {
+    // the button says the match goes on, so his own pause ends here too
+    setPausedHalfKey(null);
     if (pendingLiveSubs.length === 0 && !hasDraftLineupChanges) {
       setLiveSubOpen(false);
       return;
@@ -4911,7 +4914,7 @@ export function LiveMatchBroadcast({
                             disabled={htLocked}
                             title={f.name}
                             onClick={() => {
-                              if (!htLocked) changeFormation(f.id);
+                              if (!htLocked) changeFormation(f.id, selectedTactic);
                             }}
                             className={`min-h-9 rounded-md border py-1.5 px-1 text-[11px] font-bold tabular-nums truncate transition-colors duration-150 ${
                               htLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
@@ -5303,6 +5306,7 @@ export function LiveMatchBroadcast({
                   setPendingLiveSubs([]);
                   setLiveSubPick(null);
                   setLiveSubOpen(false);
+                  setPausedHalfKey(null);
                 }}
                 className="btn-ghost px-4 py-2 text-xs"
               >

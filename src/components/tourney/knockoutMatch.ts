@@ -6,6 +6,7 @@ import { getPlayerAttributes, getPrimarySubPosition } from '../../engine/attribu
 import { applySlotSynergiesToStarters, calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
+  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import {
@@ -979,10 +980,19 @@ const asEleven = (starters: readonly (Player | null)[]): Player[] | null => {
 // the men with a role stay where they can play it
 const rolesOf = (line: OrderedLineup) => ({ individualRoles: line.playerTactics?.individualRoles ?? null });
 
-export function changeShape(tie: KnockoutTie, line: OrderedLineup, formation: FormationId): Lineup | null {
+/** Another shape. `breakTactic`, at the break of a live match, puts the same men at once in their best places. */
+export function changeShape(
+  tie: KnockoutTie,
+  line: OrderedLineup,
+  formation: FormationId,
+  breakTactic?: TacticId,
+): Lineup | null {
   if (formation === line.formation) return null;
+  const trait = tie.myManager.traitId;
   const starters = asEleven(
-    remapStartersForFormation(line.starters, line.formation, formation, tie.myManager.traitId, rolesOf(line)),
+    breakTactic
+      ? optimizeCurrentStartersForFormation(line.starters, formation, breakTactic, trait, tie.userClub.name, rolesOf(line))
+      : remapStartersForFormation(line.starters, line.formation, formation, trait, rolesOf(line)),
   );
   return starters && { formation, starters, bench: line.bench };
 }
