@@ -27,16 +27,17 @@
 - **UI 미니멀리즘 원칙**: 게임 플레이 화면에 장황한 설명 문구·홍보 배너·잡다한 텍스트를 배치하지 않고, 간결한 아이콘·수치로만 표현하며 상세 설명은 기존 가이드/전술 도감 모달 및 클릭형 `?` 팝오버(`InfoHelpButton.tsx`, `UnifiedTacticsStrip.tsx`, `ManagerFitBadge.tsx`) 내부에만 수록.
 - **v15.6.0 첫 방문 · 지금 할 일 · 경기 종료 카드 (`TitleScreen.tsx` · `seasonTodoEngine.ts` · `fullTimeCard.ts`)**
   - ① **첫 방문 판정은 `isFirstVisit` 한 곳**. 새 저장 칸(새 모드의 기록 등)을 만들면 여기에도 넣어야 기존 이용자에게 튜토리얼이 다시 뜨지 않음. 튜토리얼과 업데이트 팝업은 절대 함께 열지 말 것.
-  - ② **지금 할 일**은 실제로 할 수 있는 일만 넣음. 항목을 더하려면 `SeasonTodoId`에 추가하고 `SeasonDashboard.tsx` `handleTodo`에서 갈 화면을 정할 것. 할 일이 없을 때 권유나 팁으로 줄을 채우지 말 것.
+  - ② **지금 할 일**은 실제로 할 수 있는 일만 넣음. 항목을 더하려면 `SeasonTodoId`에 추가하고 `SeasonDashboard.tsx` `handleTodo`에서 갈 화면을 정할 것. 할 일이 없을 때 권유나 팁으로 줄을 채우지 말 것(이적시장은 늘 열려 있어 할 일이 아니므로 뺐음). 휴대폰에서는 `useRevealSquadPanel`이 그 화면을 위로 올림: 아래쪽 패널만 바꾸는 단추를 새로 만들면 같이 부를 것.
   - ③ **경기 종료 카드의 득점자**는 점수판과 같은 `visibleEvents`에서 셈. 결과 확정 단추는 위쪽 막대의 `commit-live-match-btn` 하나뿐.
-  - ④ **줄임말**: 화면 문구에 `A · M · D`, `POTM`, `STEP`을 새로 쓰지 말 것. 능력치 표의 ATT · MID · DEF · STA · SHO는 허용. 새 줄임말을 쓰면 가이드북 `guide-budget-words`에 뜻을 추가.
+  - ④ **줄임말**: 화면 문구에 `A · M · D`, `POTM`, `STEP`을 새로 쓰지 말 것(선수 카드도 공격 · 중원 · 수비). 선수 상세 능력치 표의 ATT · MID · DEF · STA · SHO는 허용. 새 줄임말을 쓰면 가이드북 `guide-budget-words`에 뜻을 추가.
   - ⑤ **롤백**: 작업 전 태그 `stable-before-v15.6.0`(로컬 태그).
 - **v15.5.0 직접 시뮬의 1대1 · 원터치 연계 (`pitchOneOnOne.ts` · `pitchComboAttack.ts` · `pitchMoveLedger.ts` · `matchLineBank.ts`)**
   - ① **1대1인지는 패스가 아니라 지금 서 있는 자리**로 판단함(`readCleanThrough`). 새 연출을 넣을 때 `through_ball`이라고 1대1로 부르지 말 것. 싱글의 직접 시뮬(`liveResolve`)에서만 돌고, 멀티의 정해진 하이라이트에는 닿지 않음.
   - ② **연계의 길이는 전술의 `firstTime`**(`resolveTacticIdentityProfile`)에서만 나옴. `dirCue.comboLeft`가 남은 동안 `dirCue.assisterIdx`가 공을 받은 사람으로 계속 바뀜. 다가오는 동료는 `directorSteerAt`으로 전술 이동에서 빠짐.
-  - ③ **골의 모양은 장부에서 읽음**: 패스는 `markPassRenderTraits` 한 곳에서 `noteMovePass`로 적고, 문장 · 골 표시 · 점선은 `readMove`만 봄. 새 마무리 종류는 `PitchLiveFinish.kind`에 넣고 `liveGoalLine`과 `liveGoalTag`에 같이 추가.
+  - ③ **골의 모양은 장부에서 읽음**: 패스는 `markPassRenderTraits` 안의 한 줄에서만 `noteMovePass`로 적음(**두 번 적으면 횟수가 두 배**). 문장 · 골 표시 · 점선은 `readMove`만 보고, `원터치 n번 연계`는 짧은 패스만 셈. 점선은 `resolveComboPath`의 `legs`(찬 자리 → 받은 자리)이고, 받은 자리는 `stepMoveLedger`가 매 걸음 채움. 새 마무리 종류는 `PitchLiveFinish.kind`에 넣고 `liveGoalLine`과 `liveGoalTag`에 같이 추가.
   - ④ **골 수 맞추기**: 1대1의 성공률을 올리면 `LIVE_ATTACKS_PER_HALF_REF`로 전체를 맞출 것. 목표는 경기당 2.6 ~ 2.9골, 1대1 4 ~ 5번, 개인기 5 ~ 6번.
-  - ⑤ **기록의 짧은 문장**은 `matchLineBank.ts`의 `pickLine(key, lines)`로 고름. 난수를 쓰면 같은 시드의 결과가 바뀌므로 쓰지 말 것.
+  - ⑤ **제쳐진 키퍼의 몸**은 `stepRoundedKeeperBody`가 정함(눕기 `KEEPER_ROUNDED_DOWN_SEC`, 일어나기 `KEEPER_ROUNDED_GETUP_SEC`). 키퍼의 일반 걸음을 건너뛰는 경로를 만들면 이 함수도 불러야 그림이 멈추지 않음. 제치는 동안(`activeSkillMove.keeperRound`)에는 박스 정체 감시가 슈팅을 재촉하지 않음.
+  - ⑥ **기록의 짧은 문장**은 `matchLineBank.ts`의 `pickLine(key, lines)`로 고름. 난수를 쓰면 같은 시드의 결과가 바뀌므로 쓰지 말 것.
 - **v15.4.0 멀티 대기 한도 · 퇴장 정지 · 저장 파일 (`useMpLeagueHost.ts` · `conditionEngine.ts` · `saveRecovery.ts`)**
   - ① **멀티에서 모두를 기다리는 단계를 새로 만들면** `MpLeagueWaitKind`와 `MP_LEAGUE_WAIT_MAX_MS`에 한도를 넣고, `useMpLeagueHost`의 `goneFrom`을 거치게 할 것. 연결만 보고 기다리면 자리를 비운 친구 하나가 방을 영원히 멈춤. `v1540MpIdleFriends.test.ts`가 아무도 응답하지 않는 방을 시즌 끝까지 돌림.
   - ② **남은 시간**은 방장의 시계 기준(`waitSince`). 단계가 바뀌는 기준은 `mpLeagueWaitStepKey`.
