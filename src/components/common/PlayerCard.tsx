@@ -1,4 +1,4 @@
-import { Crown, Diamond, Flame, Link2, Lock, Star } from 'lucide-react';
+import { Crown, Diamond, Flame, Link2, Star } from 'lucide-react';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import type { DraftAwakeningPotentialHint } from '../../engine/awakeningEngine';
@@ -43,12 +43,6 @@ interface PlayerCardProps {
   /** Ultra-compact vertical card used in draft candidate pools so pitch + candidates fit in one viewport */
   dense?: boolean;
   actionLabel?: string;
-  /** When set, locks the card in place with a picked badge (e.g. picker nickname in snake draft) */
-  lockedBadgeLabel?: string | null;
-  /** When true, card can still be previewed on click, while confirm button stays disabled */
-  disableConfirmAction?: boolean;
-  /** Text displayed on the disabled confirm button while waiting for opponent turn */
-  disabledActionLabel?: string | null;
   /** Live expected adjacent 4-color chemistry link count when placed in the active draft starter slot */
   expectedLinkCount?: number;
   /** Optional progressive draft budget cost (€M) displayed in draft selection cards */
@@ -110,9 +104,6 @@ export function PlayerCard({
   compact = false,
   dense = false,
   actionLabel,
-  lockedBadgeLabel = null,
-  disableConfirmAction = false,
-  disabledActionLabel = null,
   expectedLinkCount,
   draftCostM,
   awakeningHint = null,
@@ -313,9 +304,9 @@ export function PlayerCard({
           selected ? 'ring-2 ring-emerald-400' : ''
         } ${
           onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
-        } ${lockedBadgeLabel ? 'opacity-45 grayscale-[35%]' : disabled ? 'opacity-50' : ''}`}
+        } ${disabled ? 'opacity-50' : ''}`}
       >
-        {(isLegend || isSuperstar) && !lockedBadgeLabel && (
+        {(isLegend || isSuperstar) && (
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div
               className={`legend-shimmer-bar absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent ${
@@ -468,32 +459,21 @@ export function PlayerCard({
             </span>
           </div>
 
-          {lockedBadgeLabel ? (
-            <span className="inline-flex max-w-[92px] items-center gap-0.5 rounded border border-line-strong bg-canvas/90 px-1.5 py-0.5 text-[11px] font-extrabold text-slate-400">
-              <Lock className="w-2.5 h-2.5 shrink-0" />
-              <span className="truncate">{lockedBadgeLabel}</span>
-            </span>
-          ) : onConfirmAction && selected ? (
-            disableConfirmAction ? (
-              <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 text-[11px] font-bold text-slate-400">
-                대기
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onConfirmAction();
-                }}
-                className={`-my-1.5 min-h-8 rounded px-2.5 text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
-                  isLegend
-                    ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 hover:bg-amber-300')
-                    : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                }`}
-              >
-                확정
-              </button>
-            )
+          {onConfirmAction && selected ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onConfirmAction();
+              }}
+              className={`-my-1.5 min-h-8 rounded px-2.5 text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
+                isLegend
+                  ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 hover:bg-amber-300')
+                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+              }`}
+            >
+              확정
+            </button>
           ) : (
             <span className="text-[11px] font-semibold text-slate-500 group-hover:text-emerald-300 shrink-0">
               {selected ? '선택됨' : '미리보기'}
@@ -522,10 +502,10 @@ export function PlayerCard({
         selected ? 'ring-2 ring-emerald-400' : ''
       } ${
         onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
-      } ${lockedBadgeLabel ? 'opacity-45 grayscale-[35%]' : disabled ? 'opacity-50' : ''}`}
+      } ${disabled ? 'opacity-50' : ''}`}
     >
       {/* Hologram Shimmer ONLY for Era Classics & Active Superstar */}
-      {(isLegend || isSuperstar) && !lockedBadgeLabel && (
+      {(isLegend || isSuperstar) && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className={`legend-shimmer-bar absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent ${
@@ -719,38 +699,22 @@ export function PlayerCard({
         </div>
       </div>
 
-      {lockedBadgeLabel ? (
-        <div className="relative z-10 mt-2.5 flex w-full items-center justify-center gap-1 rounded-lg border border-line-strong bg-canvas/90 py-2 text-center text-xs font-extrabold text-slate-400">
-          <Lock className="w-3 h-3 shrink-0" />
-          <span className="truncate">선택됨 · {lockedBadgeLabel}</span>
-        </div>
-      ) : onConfirmAction ? (
+      {onConfirmAction ? (
         selected ? (
-          disableConfirmAction ? (
-            <button
-              type="button"
-              disabled
-              onClick={(e) => e.stopPropagation()}
-              className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/90 py-2 text-center text-xs font-bold text-slate-400 cursor-not-allowed"
-            >
-              {disabledActionLabel ?? '상대 지명 중'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onConfirmAction();
-              }}
-              className={`relative z-10 mt-2.5 w-full rounded-lg py-2 text-center text-xs font-extrabold transition-colors cursor-pointer ${
-                isLegend
-                  ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 hover:bg-amber-300')
-                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-              }`}
-            >
-              {actionLabel ?? '영입'} 확정
-            </button>
-          )
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onConfirmAction();
+            }}
+            className={`relative z-10 mt-2.5 w-full rounded-lg py-2 text-center text-xs font-extrabold transition-colors cursor-pointer ${
+              isLegend
+                ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 hover:bg-amber-300')
+                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+            }`}
+          >
+            {actionLabel ?? '영입'} 확정
+          </button>
         ) : (
           <div className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/75 py-2 text-center text-xs font-semibold text-slate-400 group-hover:border-emerald-500/50 group-hover:text-emerald-200">
             누르면 피치에 미리 놓아 봅니다

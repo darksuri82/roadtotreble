@@ -29,7 +29,6 @@ import type { Player } from '../types/player';
 import pitchBoardSrc from '../components/common/PitchBoard.tsx?raw';
 import marketWidgetsSrc from '../components/transfer/MarketSharedWidgets.tsx?raw';
 import draftScreenSrc from '../components/draft/DraftScreen.tsx?raw';
-import mpDraftBoardSrc from '../components/multiplayer/league/MpLeagueDraftBoard.tsx?raw';
 import rouletteSrc from '../components/setup/ManagerRouletteScreen.tsx?raw';
 import tacticsGuideSrc from '../components/common/TacticsGuideModal.tsx?raw';
 import ffpNoticeSrc from '../components/common/FfpOpeningNoticeModal.tsx?raw';
@@ -199,8 +198,6 @@ describe('v12.66 guide numbers come from the game', () => {
     expect(pitchBoardSrc).toContain('{ELITE_PAIR_MIN_OVR}+');
     expect(marketWidgetsSrc).toContain('{ELITE_PAIR_MIN_OVR}+');
     expect(draftScreenSrc).toContain('OVR {GALACTICO_MIN_OVR}+ · 클래식');
-    expect(mpDraftBoardSrc).toContain('OVR {GALACTICO_MIN_OVR}+ · 클래식');
-    expect(mpDraftBoardSrc).toContain('인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+');
     expect(rouletteSrc).toContain("getPhilosophyTargetSummary('builder')");
     expect(tacticsGuideSrc).toContain("{getPhilosophyTargetSummary('builder')}");
     expect(tacticsGuideSrc).toContain('{ZONE_XG_BONUS_MAX}');

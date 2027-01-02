@@ -37,8 +37,6 @@ const PITCH_SOURCES = [
   'league/SeasonSummary.tsx',
   'dynasty/DynastyBestXiPitch.tsx',
   'multiplayer/PreKickoffRevealModal.tsx',
-  'multiplayer/league/MpLeagueSeasonSummary.tsx',
-  'multiplayer/league/MpLeagueTransferModal.tsx',
 ];
 
 describe('v12.91 review: pitch cards never cover each other', () => {

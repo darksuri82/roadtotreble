@@ -85,6 +85,7 @@ end $$;
 
 -- =============================================================================
 -- v8.0 Multi League (2~4 friends: snake draft + shared league / cup / UCL season)
+-- v15.8.0부터 쓰지 않음. 표를 지우지 않아도 됩니다.
 -- Safe to run more than once. Run this whole block once in Supabase SQL Editor.
 -- =============================================================================
 

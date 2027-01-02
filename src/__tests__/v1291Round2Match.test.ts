@@ -9,7 +9,6 @@ import pitchBoardSource from '../components/common/PitchBoard.tsx?raw';
 import liveBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import matchDayRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
-import mpSquadEditorSrc from '../components/multiplayer/league/MpLeagueSquadEditor.tsx?raw';
 import uclDashboardSrc from '../components/ucl/UclDashboard.tsx?raw';
 import squadManagerSrc from '../components/league/SquadManagerModal.tsx?raw';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
@@ -18,16 +17,11 @@ import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { createMatchdayRoomWorld } from '../engine/matchdayRoomEngine';
 import { settleShootoutKickers } from '../engine/matchSubjects';
-import { buildHumanMatchSetup, mpHumanClubId } from '../engine/mpLeagueEngine';
-import { kickoffMpH2H, resolveMpH2HFullInstant, secondHalfMpH2H } from '../engine/mpLeagueH2H';
-import type { MpH2HSideInput } from '../engine/mpLeagueH2H';
 import { evaluateUnifiedTacticalMatchup } from '../engine/unifiedTacticsEngine';
 import { createInitialState, GameProvider, gameReducer } from '../store/GameContext';
 import type { PlayerConditionState, PlayerInjury } from '../types/condition';
-import { DEFAULT_MANAGER_AVATAR } from '../types/game';
 import type { GameState } from '../types/game';
 import type { MatchEvent, MatchResult, PenaltyKickLog, TacticId } from '../types/league';
-import type { MpH2HSpec, MpLeagueHuman } from '../types/mpLeague';
 import type { Player } from '../types/player';
 
 type GameAction = Parameters<typeof gameReducer>[1];
@@ -281,84 +275,6 @@ describe('2-newbie-1: a man who is out neither starts nor comes on', () => {
   });
 });
 
-describe('2-newbie-1: multiplayer', () => {
-  const byPos = (pos: string) => ACTIVE_PLAYERS.filter((p) => p.position === pos);
-  const [GK, DF, MF, FW] = ['GK', 'DF', 'MF', 'FW'].map(byPos);
-  const xiOf = (o: number): Player[] => [GK[o * 2], ...DF.slice(o * 6, o * 6 + 4), ...MF.slice(o * 6, o * 6 + 3), ...FW.slice(o * 6, o * 6 + 3)];
-  const benchOf = (o: number): Player[] => [GK[o * 2 + 1], DF[o * 6 + 4], MF[o * 6 + 3], FW[o * 6 + 3], FW[o * 6 + 4]];
-  const human = (i: number): MpLeagueHuman => ({
-    playerId: `p${i + 1}`, clubId: mpHumanClubId(i), nickname: `감독${i + 1}`, avatar: DEFAULT_MANAGER_AVATAR,
-    profile: { name: `FC 친구${i + 1}`, shortName: `F${i + 1}`, primaryColor: '#10b981', secondaryColor: '#f8fafc', pattern: 'solid' },
-    managerTraitId: 'big_game_hunter',
-  });
-  const side = (i: number): MpH2HSideInput => ({
-    human: human(i), formation: '4-3-3', tactic: 'balanced', starters: xiOf(i), bench: benchOf(i), teamMorale: 0,
-  });
-  const spec: MpH2HSpec = {
-    key: 'r1', ctx: 'league', label: '리그 1R 맞대결', homeClubId: mpHumanClubId(0), awayClubId: mpHumanClubId(1),
-    round: 1, knockout: false, speed: 2,
-  } as MpH2HSpec;
-  const star = xiOf(0)[10];
-  const guestStar = xiOf(1)[9];
-  const benchOut = benchOf(0)[2];
-  const conditions = {
-    [star.id]: hurtCondition(injuryOf(3)),
-    [guestStar.id]: hurtCondition(injuryOf(3)),
-    [benchOut.id]: hurtCondition(injuryOf(3)),
-  };
-  const out = [star, guestStar, benchOut];
-
-  it('against another club the hurt bench man is not on the match bench', () => {
-    const setup = buildHumanMatchSetup({
-      human: human(0),
-      squad: { managerTraitId: 'big_game_hunter', formation: '4-3-3', tactic: 'balanced', starters: xiOf(0), bench: benchOf(0) },
-      conditions, teamMorale: 0, competition: 'league',
-    });
-    const ids = [...setup.ctx.starters, ...(setup.ctx.bench ?? [])].map((p) => p.id);
-    for (const p of [star, benchOut]) expect(ids).not.toContain(p.id);
-    expect(setup.rawBench.map((p) => p.id)).toContain(star.id);
-  });
-
-  it('friend against friend: both sides kick off without the men who are out and both screens read that lineup', () => {
-    const match = kickoffMpH2H({ spec, seasonKey: 's', home: side(0), away: side(1), conditions, rng: rngOf(5) });
-    expect(match.hostStarters).toHaveLength(11);
-    expect(match.hostStarters.map((p) => p.id)).not.toContain(star.id);
-    expect(match.guestStarters.map((p) => p.id)).not.toContain(guestStar.id);
-    expect(match.hostFirstHalfStarters).toEqual(match.hostStarters);
-    // the same step played again (host reload) is the same match
-    const again = kickoffMpH2H({ spec, seasonKey: 's', home: side(0), away: side(1), conditions, rng: rngOf(5) });
-    expect(again.hostStarters).toEqual(match.hostStarters);
-    expect(again.liveHalftime.firstHalfEvents).toEqual(match.liveHalftime.firstHalfEvents);
-
-    // an old screen that still sends the hurt man on at the break: the man he replaced stays
-    const starters = [...match.hostStarters];
-    const bench = [...match.hostBench];
-    const idx = bench.findIndex((p) => p.id === benchOut.id);
-    const leaving = starters[6];
-    starters[6] = bench[idx];
-    bench[idx] = leaving;
-    const second = secondHalfMpH2H({
-      spec, match, conditions, rng: rngOf(6),
-      home: { ...side(0), starters, bench },
-      away: { ...side(1), starters: match.guestStarters, bench: match.guestBench },
-    });
-    expect(second.hostStarters.map((p) => p.id)).toContain(leaving.id);
-    expect(second.hostHalftimeSubIds).toEqual([]);
-  });
-
-  it('an agreed skip of the whole match never uses them, whatever the seed', () => {
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const done = resolveMpH2HFullInstant({ spec, seasonKey: 's', home: side(0), away: side(1), conditions, rng: rngOf(seed) });
-      const men = played(done.finalResult);
-      for (const p of out) {
-        expect(men.has(p.id), `seed ${seed} ${p.name}`).toBe(false);
-        expect(subbedIn(done.finalResult)).not.toContain(p.name);
-      }
-      expect(done.hostHalftimeSubIds).toEqual([]);
-    }
-  });
-});
-
 describe('2-code-3: the shoot-out', () => {
   const byPos = (pos: string) => ACTIVE_PLAYERS.filter((p) => p.position === pos);
   const xi = [byPos('GK')[0], ...byPos('DF').slice(0, 4), ...byPos('MF').slice(0, 3), ...byPos('FW').slice(0, 3)];
@@ -451,7 +367,7 @@ describe('screens', () => {
     );
   }
 
-  it('2-newbie-1: both pre-match rooms and the multiplayer squad editor say who starts for the man who is out', () => {
+  it('2-newbie-1: both pre-match rooms say who starts for the man who is out', () => {
     const star = base.starters[starOf(base)]!;
     const line = (conditionMap: Record<string, PlayerConditionState>) =>
       renderToStaticMarkup(
@@ -461,7 +377,7 @@ describe('screens', () => {
       ).replace(/<[^>]+>/g, '');
     expect(line({})).toBe('');
     expect(line({ [star.id]: hurtCondition(injuryOf(2)) })).toMatch(new RegExp(`^${star.name} 결장 · \\S+ .+ 선발$`));
-    for (const src of [matchDayRoomSrc, mpSquadEditorSrc]) expect(src).toContain('<InjuryCoverLine');
+    expect(matchDayRoomSrc).toContain('<InjuryCoverLine');
     for (const src of [seasonDashboardSrc, uclDashboardSrc]) expect(src).toContain('conditionByPlayerId={season.playerConditions}');
   });
 

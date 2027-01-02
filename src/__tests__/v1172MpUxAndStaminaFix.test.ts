@@ -7,7 +7,6 @@ import {
 import mpArenaSource from '../components/multiplayer/MultiplayerArena.tsx?raw';
 import mpBlindDraftSource from '../components/multiplayer/MultiplayerBlindDraft.tsx?raw';
 import preKickoffRevealSource from '../components/multiplayer/PreKickoffRevealModal.tsx?raw';
-import mpLeagueDraftBoardSource from '../components/multiplayer/league/MpLeagueDraftBoard.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { ALL_PLAYERS } from '../engine/dataLoader';
@@ -16,7 +15,6 @@ import {
   simulateSecondHalf,
 } from '../engine/matchEngine';
 import type { UserMatchContext } from '../engine/matchEngine';
-import { buildQuickLineupOverrides } from '../engine/mpLeagueDraft';
 import {
   appendTacticSegment,
   captureLineupStaminaSnapshot,
@@ -360,57 +358,12 @@ describe('v11.7.2 — MP Lobby Speed, 1v1 2x/Touchline/Quick-Lineup & Monotonic 
     expect(mpArenaSource).toContain('manMark: null');
   });
 
-  it('4. 1v1 Blind & Multi-League draft both expose safe [빠른 선발] preserving all picked players', () => {
+  it('4. the 1v1 Blind draft exposes a safe [빠른 선발]', () => {
     // 1v1 Blind Draft structural checks: button + anti-reroll guard + local cache save
     expect(mpBlindDraftSource).toContain('id="mp-blind-quick-lineup-btn"');
     expect(mpBlindDraftSource).toContain('optimizeBestLineup');
     expect(mpBlindDraftSource).toContain('disabled={draft.hasSpun || myFilledCount < 2}');
     expect(mpBlindDraftSource).toContain('saveLocalMpDraft');
-
-    // Multi-League Draft structural check: always visible on My Team header, disabled when < 2 picks
-    expect(mpLeagueDraftBoardSource).toContain('id="mpl-quick-lineup-btn"');
-    expect(mpLeagueDraftBoardSource).toContain('disabled={submitting || myPickCount < 2}');
-
-    // Functional test: partial (6 picks) & full (16 picks) quick-lineup preserve 100% of player IDs with zero duplicates
-    const { hostStarters, hostBench } = buildDistinctSquads();
-    const partialStarters: (Player | null)[] = Array.from({ length: 11 }, () => null);
-    const partialBench: (Player | null)[] = Array.from({ length: 5 }, () => null);
-    // Intentionally misplace 6 players into bench/wrong starter slots
-    partialBench[0] = hostStarters[0]; // GK on bench
-    partialBench[1] = hostStarters[10]; // FW on bench
-    partialStarters[0] = hostStarters[5]; // MF in GK slot
-    partialStarters[9] = hostStarters[1]; // DF in FW slot
-    partialStarters[2] = hostStarters[6]; // MF in DF slot
-    partialStarters[6] = hostStarters[2]; // DF in MF slot
-
-    const partialOverrides = buildQuickLineupOverrides({
-      formation: '4-3-3',
-      starters: partialStarters,
-      bench: partialBench,
-      tactic: 'balanced',
-      managerTraitId: null,
-    });
-    const partialExpectedIds = [
-      hostStarters[0].id,
-      hostStarters[10].id,
-      hostStarters[5].id,
-      hostStarters[1].id,
-      hostStarters[6].id,
-      hostStarters[2].id,
-    ].sort();
-    expect(Object.keys(partialOverrides).sort()).toEqual(partialExpectedIds);
-    // GK should be moved into starter slot 0
-    expect(partialOverrides[hostStarters[0].id]).toEqual({ area: 'starter', index: 0 });
-
-    const fullOverrides = buildQuickLineupOverrides({
-      formation: '4-3-3',
-      starters: hostStarters,
-      bench: hostBench,
-      tactic: 'gegenpressing',
-      managerTraitId: 'gegenpress_guru',
-    });
-    const fullExpectedIds = [...hostStarters, ...hostBench].map((p) => p.id).sort();
-    expect(Object.keys(fullOverrides).sort()).toEqual(fullExpectedIds);
   });
 
   it('5. Single-player halftime (45\') and ET (90\'/105\') tactic switches NEVER heal already-burned stamina and drain monotonically', () => {

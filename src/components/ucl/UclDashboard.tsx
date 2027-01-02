@@ -61,7 +61,7 @@ import type {
   PlayerSeasonStats,
   TacticId,
 } from '../../types/league';
-import type { MpCastLive, MpCastMatch } from '../../types/mpLeague';
+import type { CastMatch, MatchCast } from '../../types/matchCast';
 import type { Player, SubPosition } from '../../types/player';
 import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import type {
@@ -165,7 +165,7 @@ type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse
 type SoloUclAutoMode = 'lp' | 'ko_user' | 'ko_spectate';
 
 interface SettledCastHold {
-  cast: MpCastLive;
+  cast: MatchCast;
   mode: SoloUclAutoMode;
   playedStage: UclPhaseStage;
   playedLeg: 1 | 2;
@@ -202,7 +202,7 @@ function buildSoloCastMatch(
     isKnockoutDecider?: boolean;
     awayGoalsRule?: boolean;
   },
-): MpCastMatch {
+): CastMatch {
   const base = matchResultToCastMatch(result, label, USER_CLUB_ID);
   let winnerId: string | null = options?.winnerId ?? base.winnerId ?? null;
   if (!winnerId && options?.isKnockoutDecider) {
@@ -394,7 +394,7 @@ export function UclDashboard() {
   const [lpNextRoundRemainingMs, setLpNextRoundRemainingMs] = useState<number | null>(null);
   const [lpTacticEditedRound, setLpTacticEditedRound] = useState<number | null>(null);
   const [spectateCast, setSpectateCast] = useState<{
-    cast: MpCastLive;
+    cast: MatchCast;
     prevSnap: SpectatePrevSnap;
   } | null>(null);
   const [spectateSettled, setSpectateSettled] = useState(false);
@@ -487,8 +487,8 @@ export function UclDashboard() {
     };
   }, [setSoloTickerPlaying]);
 
-  // Build live MpCastLive from uncommitted solo stream preview
-  const streamCast = useMemo<MpCastLive | null>(() => {
+  // Build live MatchCast from uncommitted solo stream preview
+  const streamCast = useMemo<MatchCast | null>(() => {
     if (!streamHalftime?.fullMatchResult) return null;
     const label =
       streamHalftime.competitionLabel ||
@@ -526,7 +526,7 @@ export function UclDashboard() {
       snap.stage === 'final'
         ? `UCL ${stageLabel}`
         : `UCL ${stageLabel} ${snap.knockoutLeg}차전`;
-    const matches: MpCastMatch[] = [];
+    const matches: CastMatch[] = [];
     for (const tie of tiesAfter) {
       const res =
         snap.stage === 'final' || snap.knockoutLeg === 1 ? tie.leg1 : tie.leg2;
@@ -567,7 +567,7 @@ export function UclDashboard() {
     return () => window.clearTimeout(timer);
   }, [ucl, setAutoPopupMode]);
 
-  const activePopupCast: MpCastLive | null = useMemo(() => {
+  const activePopupCast: MatchCast | null = useMemo(() => {
     if (!autoPopupMode) return null;
     if (autoPopupMode === 'ko_spectate') {
       return spectateCast?.cast ?? null;

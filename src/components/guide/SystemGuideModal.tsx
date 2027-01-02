@@ -38,31 +38,16 @@ import {
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../../engine/awakeningEngine';
 import {
-  CASH_LEGEND_CHANCE_MAX_BONUS,
-  CASH_LEGEND_CHANCE_PER_10M,
-  CASH_STAR_GUARD_RELIEF_THRESHOLD_M,
-  CASH_TO_TP_OVER_CAP_RATE,
-  CASH_TO_TP_RATE,
-  CASH_TO_TP_SOFT_CAP_M,
   computePlayerDraftCostM,
-  DRAFT_BUDGET_CAP_M,
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
   FFP_TIER1_SCORE_PENALTY_PCT,
-  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
-  FFP_TIER1_WINDOW2_MAX_ATTEMPTS,
-  FFP_TIER1_WINDOW3_MAX_ATTEMPTS,
   FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
-  FFP_TIER2_WINDOW1_MAX_ATTEMPTS,
-  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
-  FFP_TIER2_WINDOW3_MAX_ATTEMPTS,
   FFP_TIER2_WINTER_MAX_LOANS,
-  FFP_UCL_SPECIAL_MAX_ATTEMPTS,
   LEGEND_FLAT_DRAFT_COST_M,
-  SEASON1_BASE_OPENING_GRANT_M,
   WINTER_MAX_ACQUISITIONS,
   WINTER_MAX_LOANS,
 } from '../../engine/budgetEngine';
@@ -119,9 +104,7 @@ import {
   HOF_MAX_ENTRIES,
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
-import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
-import { MP_LEAGUE_FORCE_AFTER_MS, MP_LEAGUE_LOCK_MAX_MS, MP_LEAGUE_WAIT_MAX_MS } from '../../types/mpLeague';
-import { MP_UCL_LEG2_AUTO_READY_SECONDS } from '../../engine/mpLeaguePopupPolicy';
+import { MP_BREAK_WAIT_MAX_MS } from '../../types/multiplayer';
 import {
   MP_LIVE_ORDER_LAST_MINUTE,
   MP_LIVE_ORDER_LEAD_MINUTES,
@@ -185,11 +168,7 @@ import {
   PLAYSTYLE_AFFINITY_BONUS,
   PLAYSTYLE_CONFLICT_PENALTY,
 } from '../../engine/playerRoleTacticsEngine';
-import {
-  ATTEMPTS_PER_WINDOW,
-  computeBaseMarketValueM,
-  TRANSFER_ROULETTE_LEGEND_RATE,
-} from '../../engine/transferEngine';
+import { computeBaseMarketValueM } from '../../engine/transferEngine';
 import {
   GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
@@ -296,7 +275,6 @@ export function SystemGuideContent({
   );
 
   const baseLegendPct = (DEFAULT_ROULETTE_LEGEND_RATE * 100).toFixed(1);
-  const transferLegendPct = (TRANSFER_ROULETTE_LEGEND_RATE * 100).toFixed(1);
   const clubCount = ALL_CLUBS_WITH_LEAGUE.length;
   const classicPoolCount = LEGEND_PLAYERS.length;
   const historicalCount = HISTORICAL_BENCHMARK_TEAMS.length;
@@ -367,8 +345,7 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--gold text-[13px]">룰렛 드래프트 (16명)</div>
             <GuideRules>
               <GuideRule name="룰렛">
-                한 번 돌리면 {clubCount}구단 중 세 곳이 나오고, 구단마다 후보 {CANDIDATES_PER_REEL}명을 보여 줍니다. 멀티플레이에서
-                3~4명이 뽑을 때는 네 곳입니다.
+                한 번 돌리면 {clubCount}구단 중 세 곳이 나오고, 구단마다 후보 {CANDIDATES_PER_REEL}명을 보여 줍니다.
               </GuideRule>
               <GuideRule name="후보 고르는 법">
                 평균 OVR 81 이상인 강팀은 무작위로, 그 밖의 구단은 OVR이 높은 선수부터 나옵니다.
@@ -490,19 +467,6 @@ export function SystemGuideContent({
             <p className="text-[11px] text-slate-400">
               FFP에 걸리면 드래프트 잔액은 넘어오지 않고 개막 지원금만 받습니다. 자유계약(FA)과 수석코치 선임은 그대로 됩니다.
             </p>
-            <GuideRules>
-              <GuideRule name="멀티 리그 예산">
-                <span className="tabular-nums">체급이 없습니다. 모두 €{DRAFT_BUDGET_CAP_M}M으로 뽑고 15%까지가 1단계입니다.</span>
-              </GuideRule>
-              <GuideRule name="멀티 리그 이적시장">
-                <span className="tabular-nums">
-                  이적시장이 세 번 열리고 한 번에 {ATTEMPTS_PER_WINDOW}회씩 돌립니다. 1단계는 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS} /{' '}
-                  {FFP_TIER1_WINDOW2_MAX_ATTEMPTS} / {FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회, 2단계는 {FFP_TIER2_WINDOW1_MAX_ATTEMPTS} /{' '}
-                  {FFP_TIER2_WINDOW2_MAX_ATTEMPTS} / {FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회로 줄고, 챔피언스리그 특별 이적시장은 둘 다{' '}
-                  {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회입니다.
-                </span>
-              </GuideRule>
-            </GuideRules>
           </div>
 
           {/* 1-4. Carry-over Cash */}
@@ -513,20 +477,11 @@ export function SystemGuideContent({
             <div className="hud-title text-[13px]">이적 자금</div>
             <GuideRules>
               <GuideRule name="시즌 1 시작 자금">
-                체급별 지원금에 드래프트 잔액의 {Math.round(CLUB_TIER_PROFILES.small.draftCarryRate * 100)}%를 더합니다. 멀티 리그는 €
-                {SEASON1_BASE_OPENING_GRANT_M}M에 잔액 전부입니다.
+                체급별 지원금에 드래프트 잔액의 {Math.round(CLUB_TIER_PROFILES.small.draftCarryRate * 100)}%를 더합니다.
               </GuideRule>
               <GuideRule name="겨울과 여름">겨울 이적시장은 15~25% 비싸고, 여름은 제값입니다.</GuideRule>
               <GuideRule name="역제안까지 계산한 자금">
                 이적시장은 상대가 20% 더 불러도 살 수 있는 선수만 먼저 보여 줍니다. [전체 보기]를 누르면 다 나옵니다.
-              </GuideRule>
-              <GuideRule name="멀티 리그 트레이드">
-                남은 돈을 트레이드 점수로 바꿔 보탭니다. €{CASH_TO_TP_SOFT_CAP_M}M까지는 €1M에 {CASH_TO_TP_RATE}점, 그 위로는{' '}
-                {CASH_TO_TP_OVER_CAP_RATE}점입니다.
-              </GuideRule>
-              <GuideRule name="돈을 많이 걸면">
-                €{CASH_STAR_GUARD_RELIEF_THRESHOLD_M}M 이상 보태면 우리가 내주는 선수의 OVR이 1 더 낮아도 됩니다. 클래식이 나올 확률은
-                €10M마다 {CASH_LEGEND_CHANCE_PER_10M}%p, 최대 {CASH_LEGEND_CHANCE_MAX_BONUS}%p 오릅니다.
               </GuideRule>
             </GuideRules>
           </div>
@@ -1104,9 +1059,6 @@ export function SystemGuideContent({
                 여름에는 특집의 [할인 매물]에서 기사에 적힌 할인율로 삽니다.
               </GuideRule>
               <GuideRule name="리그가 끝나면">이적시장 없이 바로 챔피언스리그 본선으로 갑니다.</GuideRule>
-              <GuideRule name="멀티 리그">
-                이적시장이 세 번 열리고, 룰렛으로 나온 구단과 선수를 맞바꿉니다. 클래식은 {transferLegendPct}% 확률로 나옵니다.
-              </GuideRule>
             </GuideRules>
 
             <div className="hud-title pt-1 text-[13px]">언제든 여는 [FA 영입]</div>
@@ -1309,7 +1261,7 @@ export function SystemGuideContent({
                   <GuideRule name="경기 평점">
                     실제로 뛴 선발과 교체 선수만 평점과 출전 시간을 받습니다. 평점은 {LIVE_RATING_MIN}~{LIVE_RATING_MAX}입니다.
                   </GuideRule>
-                  <GuideRule name="멀티 리그">두 화면이 같은 경기를 보도록 방장의 기록을 함께 봅니다.</GuideRule>
+                  <GuideRule name="1대1 대전">두 화면이 같은 경기를 보도록 방장의 기록을 함께 봅니다.</GuideRule>
                 </GuideRules>
               </GuideFold>
 
@@ -1807,39 +1759,22 @@ export function SystemGuideContent({
             />
           </div>
 
-          {/* 6-5. Multiplayer League & 1v1 */}
+          {/* 6-5. 1v1 */}
           <div
             id="guide-legacy-multi"
             className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
           >
             <div className="hud-title text-[13px]">멀티플레이</div>
             <p className="text-[11px] text-slate-300">
-              2~4명이 한 시즌을 함께 보내는 멀티 리그와 1대1 블라인드 대전이 있습니다. 싱글플레이 커리어와는 따로 저장됩니다.
+              친구와 1대1 블라인드 대전을 합니다. 싱글플레이 커리어와는 따로 저장됩니다.
             </p>
             <GuideRules>
-              <GuideRule name="함께 뛰는 시즌">
-                돌아가며 선수를 뽑고, 이적시장에서 선수를 맞바꿉니다. 친구와의 맞대결은 2배속으로 함께 봅니다.
-              </GuideRule>
-              <GuideRule name="두 가지 결산">
-                친구 순위는 시즌 점수에 맞대결 점수(최대 {MP_H2H_MAX_POINTS.toLocaleString()}점)를 더합니다. 역대 강팀 비교는 시즌
-                점수로만 합니다.
-              </GuideRule>
-              <GuideRule name="맞대결 점수">
-                맞대결 수가 적으면 한 판의 무게를 줄입니다. {MP_H2H_PRIOR_MATCHES}경기를 반씩 나눠 가진 셈 치고 계산합니다.
-              </GuideRule>
               <GuideRule name="1대1 블라인드 대전">
                 서로 선수를 모른 채 뽑습니다. 홈 이점이 없는 중립 경기장에서 뜁니다.
               </GuideRule>
-              <GuideRule name="제한 시간">
-                전술 편집 {Math.round(MP_LEAGUE_LOCK_MAX_MS.tactics / 60000)}분, 인터뷰 {MP_LEAGUE_LOCK_MAX_MS.interview / 1000}초, 부상
-                교체 {MP_LEAGUE_LOCK_MAX_MS.injury / 1000}초입니다. 넘기면 마지막으로 저장한 스쿼드로 뜁니다.
-              </GuideRule>
               <GuideRule name="서로 기다릴 때">
-                이적시장 {MP_LEAGUE_WAIT_MAX_MS.transfer / 60000}분, 이벤트 {MP_LEAGUE_WAIT_MAX_MS.event / 1000}초, 시즌 결산{' '}
-                {MP_LEAGUE_WAIT_MAX_MS.summary / 60000}분, 맞대결 준비 {MP_LEAGUE_WAIT_MAX_MS.h2h_pre / 1000}초, 맞대결 휴식{' '}
-                {MP_LEAGUE_WAIT_MAX_MS.h2h_break / 1000}초, 1대1 대전 휴식 {MP_LEAGUE_WAIT_MAX_MS.duel_break / 60000}분까지 기다립니다. 남은
-                시간이 화면에 나오고, 다 지나면 지금 설정대로 이어집니다. 멀티 리그 방장은{' '}
-                {MP_LEAGUE_FORCE_AFTER_MS / 1000}초가 지나면 [기다리지 않고 진행]을 누를 수 있습니다.
+                휴식 때 상대를 {MP_BREAK_WAIT_MAX_MS / 60000}분까지 기다립니다. 남은 시간이 화면에 나오고, 다 지나면 지금 설정대로
+                이어집니다.
               </GuideRule>
               <GuideRule name="경기 중 지시">
                 보낸 지 {MP_LIVE_ORDER_LEAD_MINUTES}분 뒤부터 먹히고, 한 경기에 {MP_LIVE_ORDER_MAX_PER_SIDE}번까지 보냅니다. 전반{' '}
@@ -1847,14 +1782,10 @@ export function SystemGuideContent({
                 {MP_LIVE_ORDER_LAST_MINUTE[2] - MP_LIVE_ORDER_LEAD_MINUTES}분을 넘긴 지시는 다음 휴식 때 먹힙니다.
               </GuideRule>
               <GuideRule name="선수 전술">
-                개별 역할과 키커를 싱글플레이와 똑같이 정합니다. 교체 방식은 직접 보지 않는 경기에만 쓰입니다.
-              </GuideRule>
-              <GuideRule name="자동진행">
-                개막, 선발이 2경기 이상 빠지는 부상, 챔피언스리그 토너먼트의 큰 경기에서만 멈춥니다. 2차전은{' '}
-                {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 저절로 준비됩니다.
+                개별 역할과 키커를 싱글플레이와 똑같이 정합니다.
               </GuideRule>
               <GuideRule name="방장이 끊기면">
-                친구 화면에 [방장 연결 대기]가 뜹니다. 방장이 새로고침해도 결과는 같습니다.
+                친구 화면에 연결이 끊겼다고 나오고, 방장이 돌아오면 이어집니다. 방장이 새로고침해도 결과는 같습니다.
               </GuideRule>
             </GuideRules>
           </div>

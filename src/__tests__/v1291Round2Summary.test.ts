@@ -6,8 +6,6 @@ import swipeTableSrc from '../components/common/SwipeTable.tsx?raw';
 import midSeasonSrc from '../components/league/MidSeasonReviewModal.tsx?raw';
 import seasonSummarySrc from '../components/league/SeasonSummary.tsx?raw';
 import analyticsSrc from '../components/league/TeamAnalyticsTab.tsx?raw';
-import finalBoardSrc from '../components/multiplayer/league/MpLeagueFinalBoard.tsx?raw';
-import mpSummarySrc from '../components/multiplayer/league/MpLeagueSeasonSummary.tsx?raw';
 import formationSelectSrc from '../components/setup/FormationSelect.tsx?raw';
 import marketWidgetsSrc from '../components/transfer/MarketSharedWidgets.tsx?raw';
 import milestoneSrc from '../components/ucl/UclMilestoneModal.tsx?raw';
@@ -34,13 +32,11 @@ const near = (src: string, anchor: string, before: number, after: number) => {
 };
 
 describe('v12.91 round 2 · season-end screens keep names, scores and amounts whole', () => {
-  it('the Ballon d\'Or winner wraps to a second line in solo and multiplayer (2-modes-6)', () => {
-    for (const src of [seasonSummarySrc, finalBoardSrc]) {
-      const block = near(src, '시즌 발롱도르 수상자', 0, 900);
-      expect(block).toContain('PlayerNameButton');
-      expect(block).toContain('leading-tight');
-      expect(block).not.toMatch(/truncate|whitespace-nowrap/);
-    }
+  it('the Ballon d\'Or winner wraps to a second line (2-modes-6)', () => {
+    const block = near(seasonSummarySrc, '시즌 발롱도르 수상자', 0, 900);
+    expect(block).toContain('PlayerNameButton');
+    expect(block).toContain('leading-tight');
+    expect(block).not.toMatch(/truncate|whitespace-nowrap/);
   });
 
   it('the UCL final popup shows the shoot-out on its own line and never cuts a name (2-modes-7)', () => {
@@ -92,10 +88,8 @@ describe('v12.91 round 2 · season-end screens keep names, scores and amounts wh
   });
 
   it('table cells keep a count and its unit on one line', () => {
-    for (const src of [analyticsSrc, mpSummarySrc]) {
-      expect(src).toMatch(/whitespace-nowrap">\s*\{r(ow)?\.minutesPlayed\.toLocaleString\(\)\}분/);
-      expect(src).toMatch(/whitespace-nowrap">\s*<strong className="text-white">\{r(ow)?\.appearances\}/);
-    }
+    expect(analyticsSrc).toMatch(/whitespace-nowrap">\s*\{r(ow)?\.minutesPlayed\.toLocaleString\(\)\}분/);
+    expect(analyticsSrc).toMatch(/whitespace-nowrap">\s*<strong className="text-white">\{r(ow)?\.appearances\}/);
   });
 });
 

@@ -28,25 +28,13 @@ import {
 } from '../engine/matchEngine';
 import type { UserMatchContext } from '../engine/matchEngine';
 import { createMatchRng } from '../engine/matchSeed';
-import {
-  closeMpLeagueTransferWindow,
-  createMpLeagueSeason,
-  endMpLeagueCast,
-  grantMpLeagueConsent,
-  mpHumanClubId,
-  resolveMpLeagueEvent,
-  runMpLeague,
-} from '../engine/mpLeagueEngine';
 import { resolveMpReentryBreak } from '../engine/mpTacticsSync';
 import { computeSeasonMatchdayRevenue } from '../engine/offseasonEngine';
 import { getUserKnockoutFixtureInfo } from '../engine/uclEngine';
 import { createInitialState, GameProvider, gameReducer } from '../store/GameContext';
-import { DEFAULT_MANAGER_AVATAR } from '../types/game';
 import type { ClubBusinessEvent } from '../types/clubBusiness';
 import type { GameState } from '../types/game';
 import type { Fixture, MatchResult } from '../types/league';
-import type { MpLeagueHuman, MpSquadInput } from '../types/mpLeague';
-import { normalizeMpLeagueSettings } from '../types/mpLeague';
 import type { Player } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { clubNameBesideManager, withDistinctClubNames } from '../utils/distinctClubNames';
@@ -248,7 +236,7 @@ describe('v12.91 a one-off final is played on neutral ground', () => {
   });
 });
 
-describe('v12.91 the phone and the multi league name the match, not a step number', () => {
+describe('v12.91 the phone names the match, not a step number', () => {
   it('shows the UCL knockout leg a message came after', () => {
     const template = PRESS_CONFERENCE_EVENTS[0];
     const ask = (round: number, roundLabel?: string) =>
@@ -301,63 +289,6 @@ describe('v12.91 the phone and the multi league name the match, not a step numbe
     const days = buildPhoneMessages(desk, inbox).map((m) => `${m.competition} ${m.round}`);
     expect(days).toEqual(['ucl 2', 'league 38']);
   });
-
-  it('hands the press the cup and its round in a multi league', () => {
-    const humans: MpLeagueHuman[] = [0, 1].map((i) => ({
-      playerId: `p${i + 1}`,
-      clubId: mpHumanClubId(i),
-      nickname: `감독${i + 1}`,
-      avatar: DEFAULT_MANAGER_AVATAR,
-      profile: { name: `FC 친구${i + 1}`, shortName: `F${i + 1}`, primaryColor: '#10b981', secondaryColor: '#f8fafc', pattern: 'solid' },
-      managerTraitId: 'big_game_hunter',
-    }));
-    const other = run(createInitialState(), { type: 'START_DRAFT' }, { type: 'AUTO_COMPLETE_DRAFT' });
-    const used = new Set(user.starters.concat(user.bench).map((p) => p.id));
-    const second = {
-      starters: players(other.starters).map((p) => (used.has(p.id) ? { ...p, id: `${p.id}-b` } : p)),
-      bench: players(other.bench).map((p) => (used.has(p.id) ? { ...p, id: `${p.id}-b` } : p)),
-      formation: other.formation,
-    };
-    const squads: Record<string, MpSquadInput> = {
-      [humans[0].clubId]: { managerTraitId: 'big_game_hunter', formation: state.formation, tactic: 'balanced', starters: user.starters, bench: user.bench },
-      [humans[1].clubId]: { managerTraitId: 'big_game_hunter', tactic: 'balanced', ...second },
-    };
-    let s = createMpLeagueSeason({
-      roomId: 'v1291r2',
-      seasonKey: 'v1291r2',
-      settings: normalizeMpLeagueSettings({ leagueId: 'epl', uclEnabled: false }),
-      draftLeaguePool: ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'],
-      humans,
-      squads,
-      rng: createMatchRng('v1291r2'),
-    });
-    const seen = new Map<string, string>();
-    for (let i = 0; i < 400 && s.round < 9; i += 1) {
-      const kind = s.flow.kind;
-      const before = s;
-      if (kind === 'consent') s = grantMpLeagueConsent(s);
-      else if (kind === 'cast') s = endMpLeagueCast(s);
-      else if (kind === 'transfer') s = closeMpLeagueTransferWindow(s);
-      else if (kind === 'event') {
-        for (const h of s.humans) {
-          const ev = s.perHuman[h.clubId]?.events.activeEvent;
-          if (ev) s = resolveMpLeagueEvent(s, { squads }, h.clubId, ev.choices[0].id);
-        }
-      } else if (kind === 'auto') s = runMpLeague(s, { squads });
-      for (const h of humans) {
-        const last = s.perHuman[h.clubId]?.lastMatch;
-        if (last) seen.set(last.competitionLabel ?? '(없음)', last.competition ?? '(없음)');
-      }
-      if (s === before) break;
-    }
-    expect(seen.has('(없음)')).toBe(false);
-    const cup = [...seen].filter(([, c]) => c === 'cup').map(([label]) => label);
-    expect(cup.length).toBeGreaterThan(0);
-    for (const label of cup) {
-      expect(label).toMatch(/16강/);
-      expect(label).not.toMatch(/^리그/);
-    }
-  }, 60_000);
 
   it('writes the club name once beside the manager', () => {
     const club_profile = { name: 'FC 유나이티드', shortName: 'FCU', primaryColor: '#10b981', secondaryColor: '#f8fafc', pattern: 'solid' as const };

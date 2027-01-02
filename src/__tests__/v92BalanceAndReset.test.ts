@@ -25,7 +25,6 @@ import {
   FFP_TIER2_SCORE_MULTIPLIER,
   FFP_TIER2_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
-  getFfpWindowMaxAttempts,
   LEGEND_FLAT_DRAFT_COST_M,
 } from '../engine/budgetEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
@@ -154,45 +153,6 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
     expect(ev5.window3MaxAttempts).toBe(0);
     expect(ev5.extraLossMoraleDrop).toBe(FFP_TIER2_LOSS_MORALE_EXTRA);
     expect(ev5.scoreMultiplier).toBe(FFP_TIER2_SCORE_MULTIPLIER);
-
-    // Verify 1/2/3/UCL attempt schedule: Tier 1 (1/1/1/3) & Tier 2 (0/1/0/3)
-    const tier1Budget = {
-      capM: 950,
-      initialSpentM: 1000,
-      excessM: 50,
-      excessPct: 5.3,
-      ffpTier: 1 as const,
-      transferCashM: 0,
-      chemPenalty: -8,
-      window1MaxAttempts: 1,
-      window2MaxAttempts: 1,
-      window3MaxAttempts: 1,
-      scoreMultiplier: 0.94,
-      extraLossMoraleDrop: 1,
-    };
-    expect(getFfpWindowMaxAttempts(tier1Budget, 1)).toBe(1);
-    expect(getFfpWindowMaxAttempts(tier1Budget, 2)).toBe(1);
-    expect(getFfpWindowMaxAttempts(tier1Budget, 3)).toBe(1);
-    expect(getFfpWindowMaxAttempts(tier1Budget, 4)).toBe(3);
-
-    const tier2Budget = {
-      capM: 950,
-      initialSpentM: 1200,
-      excessM: 250,
-      excessPct: 26.3,
-      ffpTier: 2 as const,
-      transferCashM: 0,
-      chemPenalty: -14,
-      window1MaxAttempts: 0,
-      window2MaxAttempts: 1,
-      window3MaxAttempts: 0,
-      scoreMultiplier: FFP_TIER2_SCORE_MULTIPLIER,
-      extraLossMoraleDrop: 2,
-    };
-    expect(getFfpWindowMaxAttempts(tier2Budget, 1)).toBe(0);
-    expect(getFfpWindowMaxAttempts(tier2Budget, 2)).toBe(1);
-    expect(getFfpWindowMaxAttempts(tier2Budget, 3)).toBe(0);
-    expect(getFfpWindowMaxAttempts(tier2Budget, 4)).toBe(3);
   });
 
   it('4) creates a decisive 38R league point gap between Fixed vs Varied tactics and shifts 2D pitch doctrine', () => {

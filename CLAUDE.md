@@ -47,4 +47,4 @@
 
 - 배포: `main` 푸시 → `.github/workflows/deploy.yml` → GitHub Pages. Supabase 키는 GitHub Secret으로만 주입된다.
 - 멀티플레이 DB 스키마는 `supabase/schema.sql`에 있다. 스키마를 바꾸면 사용자가 Supabase SQL Editor에서 실행할 SQL을 따로 안내한다.
-- 싱글 플레이 시즌 로직은 `src/store/GameContext.tsx`(유저 구단 1개 전제), 멀티 리그는 `src/engine/mpLeague*.ts`(방장 권위형)로 분리되어 있다.
+- 싱글 플레이 시즌 로직은 `src/store/GameContext.tsx`(유저 구단 1개 전제)에 있다. 멀티플레이는 1대1 대전(`src/components/multiplayer/MultiplayerArena.tsx`)뿐이고, 멀티 리그는 v15.8.0에서 삭제했다.

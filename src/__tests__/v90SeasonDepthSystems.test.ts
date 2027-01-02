@@ -742,15 +742,18 @@ describe('v9.0 Permanent Potential Awakening', () => {
   });
 
   it('verifies SystemGuideModal and DraftBudgetBar stay 100% synced with v9.3 constants including Era Classic flat €130M', async () => {
-    const [{ default: guideSrc }, { default: budgetBarSrc }, { default: tutorialSrc }] =
+    const [{ default: guideSrc }, { default: tierGuideSrc }, { default: budgetBarSrc }, { default: tutorialSrc }] =
       await Promise.all([
         import('../components/guide/SystemGuideModal.tsx?raw'),
+        import('../components/guide/GuideClubTierSection.tsx?raw'),
         import('../components/common/DraftBudgetBar.tsx?raw'),
         import('../components/guide/SoloVisualTutorialModal.tsx?raw'),
       ]);
 
     expect(guideSrc).toContain('LEGEND_FLAT_DRAFT_COST_M');
-    expect(guideSrc).toContain('DRAFT_BUDGET_CAP_M');
+    // the guide gives each club size its own budget, from the same table the draft uses
+    expect(guideSrc).toContain('<GuideClubTierSection');
+    expect(tierGuideSrc).toContain('p.draftCapM');
     expect(guideSrc).toContain('EXPOSURE_WARNING_THRESHOLD');
     expect(guideSrc).toContain('EXPOSURE_DANGER_THRESHOLD');
     expect(guideSrc).toContain('STAFF_COACH_LIST');

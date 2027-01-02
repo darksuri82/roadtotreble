@@ -12,13 +12,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatFormationShort } from '../../data/formations';
 import { TACTICS } from '../../engine/tacticEngine';
 import type { Club, MatchResult } from '../../types/league';
-import type { MpCastMatch, MpFeedItem } from '../../types/mpLeague';
+import type { CastFeedItem, CastMatch } from '../../types/matchCast';
 import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
 import {
   endMinuteOfCastMatch,
   LIVE_PK_KICK_INTERVAL_MS,
   LiveTickerMatchCard,
-} from '../multiplayer/league/MpLiveTicker';
+} from './LiveTickerMatchCard';
 import { JerseySvg } from './JerseySvg';
 
 export const SOLO_LIVE_SPEED_OPTIONS = [5000, 7000, 9000] as const;
@@ -34,13 +34,13 @@ export function matchResultToCastMatch(
   result: MatchResult,
   label: string,
   userClubId: string,
-): MpCastMatch {
+): CastMatch {
   const hasEtInEvents = result.events.some((e) => e.minute > 90);
   const allEvents = hasEtInEvents
     ? result.events
     : [...result.events, ...(result.extraTime?.etEvents ?? [])];
 
-  const feed: MpFeedItem[] = [
+  const feed: CastFeedItem[] = [
     ...allEvents
       .filter(
         (e) =>
@@ -108,7 +108,6 @@ export function matchResultToCastMatch(
         }
       : null,
     winnerId: result.extraTime?.winnerTeamId ?? null,
-    humanClubIds: [userClubId],
     feed,
     stats: {
       homePossession: result.homePossession,
@@ -142,7 +141,7 @@ export interface SoloLiveIntermissionInfo {
 }
 
 interface SoloLiveScoreboardProps {
-  match: MpCastMatch | null;
+  match: CastMatch | null;
   clubsById: Record<string, Club>;
   myClubId: string;
   durationMs: SoloLiveDurationMs;
@@ -510,7 +509,7 @@ function SoloScoreboardMatchRunner({
   onProgress,
   onDone,
 }: {
-  match: MpCastMatch;
+  match: CastMatch;
   clubsById: Record<string, Club>;
   myClubId: string;
   durationMs: SoloLiveDurationMs;
@@ -635,7 +634,6 @@ function SoloScoreboardMatchRunner({
       revealedPenKicks={revealedPenKicks}
       clubsById={clubsById}
       myClubId={myClubId}
-      alwaysShowFeed
       useUclPkVisual={useUclPkVisual}
       initialRatio={0}
       barRef={handleBarRef}

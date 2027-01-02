@@ -414,14 +414,10 @@ describe('solo-10 — a skipped match says when the assistant changed the tactic
 });
 
 describe('textB-3 — an awakened man has no premonition window left', () => {
-  it('the reducer drops his alert in the same match, like multiplayer', async () => {
-    const [single, multi] = await Promise.all([
-      import('../store/GameContext.tsx?raw').then((m) => m.default),
-      import('../engine/mpLeagueEngine.ts?raw').then((m) => m.default),
-    ]);
+  it('the reducer drops his alert in the same match', async () => {
+    const single = (await import('../store/GameContext.tsx?raw')).default as string;
     const block = single.slice(single.indexOf('const awakenedId = awakeningResult.awakenedPlayer.id;')).slice(0, 1400);
     expect(block).toMatch(/nextPendingPremonitionAlerts = nextPendingPremonitionAlerts\.filter\(\(a\) => a\.playerId !== awakenedId\)/);
-    expect(multi).toMatch(/nextPendingPremonitionAlerts\.filter\(\s*\(a\) => a\.playerId !== pid/);
   });
 
   it('over a skipped season no man awakened keeps a sign saying how to awaken', () => {
@@ -453,7 +449,7 @@ describe('solo-8 · modes-6 · textB-8 — the match record lines', () => {
   });
   it('the live feed tags the tactic line 전술, not 찬스', async () => {
     const board = (await import('../components/common/SoloLiveScoreboard.tsx?raw')).default as string;
-    const ticker = (await import('../components/multiplayer/league/MpLiveTicker.tsx?raw')).default as string;
+    const ticker = (await import('../components/common/LiveTickerMatchCard.tsx?raw')).default as string;
     expect(board).toMatch(/kind: 'tactic' as const,\s*text: readMatchLine\(result\.aiPreMatchCounter\.headline\)/);
     expect(ticker).toContain("tactic: '전술'");
   });

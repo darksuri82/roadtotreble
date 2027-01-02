@@ -6,7 +6,7 @@ import fullTimeCardSrc from '../components/league/FullTimeCard.tsx?raw';
 import liveBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
 import { formatFormationShort } from '../data/formations';
-import { leagueShortLabel } from '../data/leagueShortLabels';
+import { LEAGUE_SHORT_LABELS } from '../data/leagueShortLabels';
 import { computeSeasonAwards } from '../engine/awardsEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { filterPoolByForm, renderForm } from '../engine/cupTitleRaceNews';
@@ -285,8 +285,7 @@ describe('v12.88 labels a player reads', () => {
     expect(formatManagerTitle('신임 감독')).toBe('신임 감독');
     expect(formatManagerTitle('홍길동')).toBe('홍길동 감독');
     expect(formatManagerTitle('  ')).toBe('감독');
-    expect(leagueShortLabel('seriea')).toBe('세리에 A');
-    expect(leagueShortLabel('unknown')).toBe('');
+    expect(LEAGUE_SHORT_LABELS.seriea).toBe('세리에 A');
     expect(formatPitchPlayerShortName('트렌트 알렉산더-아널드', 6)).toBe('아널드');
     expect(formatPitchPlayerShortName('손흥민', 6)).toBe('손흥민');
   });

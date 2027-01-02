@@ -1,7 +1,6 @@
 import { AlertTriangle, Coins, ShieldAlert, ShieldCheck } from 'lucide-react';
 import {
   computePlayerDraftCostM,
-  describeMpFfpTransferRule,
   evaluateSquadBudget,
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
@@ -28,19 +27,14 @@ interface DraftBudgetBarProps {
   players: readonly (Player | null | undefined)[];
   /** Optional candidate currently hovered/selected to preview delta */
   previewPlayer?: Player | null;
-  compact?: boolean;
   /** solo careers only: the club tier sets the cap, the FFP slack and the carry-over */
   clubTier?: ClubTier;
-  /** multiplayer league draft: three transfer windows, no winter market or loans */
-  multiplayer?: boolean;
 }
 
 export function DraftBudgetBar({
   players,
   previewPlayer = null,
-  compact = false,
   clubTier,
-  multiplayer = false,
 }: DraftBudgetBarProps) {
   const stage1Ratio = getTierFfpStage1Ratio(clubTier);
   const stage1Pct = Math.round(stage1Ratio * 100);
@@ -72,13 +66,8 @@ export function DraftBudgetBar({
   const isOverCap = activeTier >= 1;
   const isTier2 = activeTier === 2;
 
-  // Solo careers have one winter window; the multiplayer league opens three short ones
-  const stage1Market = multiplayer
-    ? describeMpFfpTransferRule(1)
-    : `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건`;
-  const stage2Market = multiplayer
-    ? describeMpFfpTransferRule(2)
-    : `겨울 현금 영입 불가(임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만)`;
+  const stage1Market = `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건`;
+  const stage2Market = `겨울 현금 영입 불가(임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만)`;
 
   const containerStyle = isTier2
     ? 'border-rose-500/70 bg-rose-500/[0.07]'
@@ -121,9 +110,7 @@ export function DraftBudgetBar({
 
   return (
     <div
-      className={`rounded-lg border transition-colors duration-150 ${containerStyle} ${
-        compact ? 'px-3 py-2.5 sm:px-4 sm:py-3' : 'px-4 py-3'
-      }`}
+      className={`rounded-lg border px-4 py-3 transition-colors duration-150 ${containerStyle}`}
     >
       {/* Top Row: Spent / Cap + Live Preview + Status Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2">

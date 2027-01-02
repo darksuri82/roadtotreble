@@ -56,7 +56,7 @@ describe('v15.8.0 release', () => {
 
   it('nothing on the screen offers the multiplayer league any more', () => {
     for (const src of [guideSrc, tutorialSrc]) expect(src).not.toContain('멀티 리그');
-    expect(whatsNewSrc.match(/멀티 리그/g)?.length).toBe(3); // the note that it closed
+    expect(whatsNewSrc.match(/멀티 리그/g)?.length).toBe(2); // the note that it closed
   });
 });
 

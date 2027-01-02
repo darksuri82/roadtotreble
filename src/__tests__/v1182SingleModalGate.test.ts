@@ -3,7 +3,6 @@ import appSrc from '../App.tsx?raw';
 import fastSimSrc from '../components/league/FastSimModal.tsx?raw';
 import seasonDashSrc from '../components/league/SeasonDashboard.tsx?raw';
 import seasonSummarySrc from '../components/league/SeasonSummary.tsx?raw';
-import mpLeagueDashSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
 import uclDashSrc from '../components/ucl/UclDashboard.tsx?raw';
 import uclFastSimSrc from '../components/ucl/UclLeaguePhaseFastSimModal.tsx?raw';
 import {
@@ -14,11 +13,8 @@ import {
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   resolveActiveBlockingModal,
-  resolveMpActiveOverlayModal,
   type ActiveBlockingModalKey,
   type BlockingModalLocalFlags,
-  type MpActiveOverlayModalKey,
-  type MpOverlayModalInputs,
 } from '../engine/blockingModalGate';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { createUclTournamentState } from '../engine/uclEngine';
@@ -605,93 +601,6 @@ describe('v11.8.2 Single Active Blocking Modal Gate — Zero Overlap, Zero 1-Fra
     ).toBeNull();
   });
 
-  it('5) drains Multiplayer League resolveMpActiveOverlayModal strictly sequentially and holds on 1-frame latch pending flags', () => {
-    const allActive: MpOverlayModalInputs = {
-      hasCast: true,
-      hasPendingUclLpTickerModal: true,
-      popupsAllowed: true,
-      showCupChampion: false,
-      cupPending: true,
-      showLpTable: false,
-      lpPending: true,
-      showMilestone: false,
-      milestonePending: true,
-      hasVisibleFfpNotice: true,
-      hasVisibleAwakening: true,
-      hasVisiblePremonition: true,
-      hasPendingInjury: true,
-      hasPendingEvent: true,
-      hasVisibleAdaptation: true,
-      hasPendingStaffCoach: true,
-      showTransfer: true,
-      showSummary: true,
-      showEditor: true,
-      hasPendingLeagueStartConsent: true,
-      showUclPreview: true,
-    };
-
-    // Live cast and LP ticker dominate
-    expect(resolveMpActiveOverlayModal(allActive)).toBe('cast');
-    let cur: MpOverlayModalInputs = { ...allActive, hasCast: false };
-    expect(resolveMpActiveOverlayModal(cur)).toBe('lp_ticker');
-
-    // When cupPending is waiting 1 tick to latch, lower-priority modals MUST NOT flash (returns null)
-    cur = { ...cur, hasPendingUclLpTickerModal: false };
-    expect(resolveMpActiveOverlayModal(cur)).toBeNull();
-
-    // Latch cup -> lp_table -> milestone -> ffp -> awakening -> premonition -> injury -> event -> adaptation -> staff_coach -> transfer -> summary -> editor -> league_start_consent -> ucl_preview
-    cur = { ...cur, cupPending: false, showCupChampion: true };
-    const sequence: Array<MpActiveOverlayModalKey | null> = [];
-    const expectNext = (
-      expected: MpActiveOverlayModalKey | null,
-      patch?: Partial<MpOverlayModalInputs>,
-    ) => {
-      const got = resolveMpActiveOverlayModal(cur);
-      sequence.push(got);
-      expect(got).toBe(expected);
-      if (patch) cur = { ...cur, ...patch };
-    };
-
-    expectNext('cup_champ', { showCupChampion: false });
-    // lpPending holds before lp_table latches (zero 1-frame flash!)
-    expectNext(null, { lpPending: false, showLpTable: true });
-    expectNext('lp_table', { showLpTable: false });
-    // milestonePending holds before milestone latches
-    expectNext(null, { milestonePending: false, showMilestone: true });
-    expectNext('milestone', { showMilestone: false });
-    expectNext('ffp_notice', { hasVisibleFfpNotice: false });
-    expectNext('awakening', { hasVisibleAwakening: false });
-    expectNext('premonition', { hasVisiblePremonition: false });
-    expectNext('injury', { hasPendingInjury: false });
-    expectNext('event', { hasPendingEvent: false });
-    expectNext('adaptation', { hasVisibleAdaptation: false });
-    expectNext('staff_coach', { hasPendingStaffCoach: false });
-    expectNext('transfer', { showTransfer: false });
-    expectNext('summary', { showSummary: false });
-    expectNext('editor', { showEditor: false });
-    expectNext('league_start_consent', { hasPendingLeagueStartConsent: false });
-    expectNext('ucl_preview', { showUclPreview: false });
-    expectNext(null);
-
-    expect(sequence.filter((k) => k !== null)).toEqual([
-      'cup_champ',
-      'lp_table',
-      'milestone',
-      'ffp_notice',
-      'awakening',
-      'premonition',
-      'injury',
-      'event',
-      'adaptation',
-      'staff_coach',
-      'transfer',
-      'summary',
-      'editor',
-      'league_start_consent',
-      'ucl_preview',
-    ]);
-  });
-
   it('6) enforces source-level single modal gate, conditional mounting, unique keys, and v11.8.2 release sync', () => {
     // App.tsx conditionally mounts InjuryAlertModal & ManagerEventModal with unique keys through activeBlockingModal
     expect(appSrc).toContain('activeBlockingModal');
@@ -710,7 +619,6 @@ describe('v11.8.2 Single Active Blocking Modal Gate — Zero Overlap, Zero 1-Fra
     expect(uclFastSimSrc).toContain('activeBlockingModal');
     expect(seasonSummarySrc).toContain("activeBlockingModal === 'league_finale'");
     expect(seasonSummarySrc).toContain('autoOpenEpilogue={activeBlockingModal === null}');
-    expect(mpLeagueDashSrc).toContain('resolveMpActiveOverlayModal');
 
     // Release metadata & 5-update rolling cap in WhatsNewModal
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);

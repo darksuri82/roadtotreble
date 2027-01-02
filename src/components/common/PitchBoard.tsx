@@ -117,9 +117,7 @@ interface PitchBoardProps {
   highlightedPlayerIds?: Set<string>;
   /** Optional Story Mode mission-key players highlighted with amber ★ 미션 badge (never red injury badge) */
   missionHighlightPlayerIds?: Set<string>;
-  /** v10.3.0: Optional focused development, premonition, and adaptation overrides (defaults to active season) */
-  focusedPlayerIds?: string[];
-  premonitionPlayerIds?: string[];
+  /** v10.3.0: Optional adaptation override (defaults to active season) */
   adaptationMatches?: Record<string, number>;
   /** Optional player-centric tactics config override (isolated from GameContext when isolateFromGameContext is true) */
   playerTactics?: PlayerTacticsConfig | null;
@@ -204,8 +202,6 @@ export const PitchBoard = memo(function PitchBoard({
   conditionByPlayerId: conditionProp,
   highlightedPlayerIds,
   missionHighlightPlayerIds,
-  focusedPlayerIds: focusedProp,
-  premonitionPlayerIds: premonitionProp,
   adaptationMatches: adaptationProp,
   playerTactics: playerTacticsProp,
   onStarterRoleChipClick,
@@ -242,16 +238,14 @@ export const PitchBoard = memo(function PitchBoard({
         gameState.season?.defaultTactic ??
         gameState.defaultTactic));
   const focusedIdSet = new Set(
-    focusedProp ??
-      (isolateFromGameContext
-        ? []
-        : (gameState.season?.focusedDevelopmentPlayerIds ?? [])),
+    isolateFromGameContext
+      ? []
+      : (gameState.season?.focusedDevelopmentPlayerIds ?? []),
   );
   const premonitionIdSet = new Set(
-    premonitionProp ??
-      (isolateFromGameContext
-        ? []
-        : Object.keys(gameState.season?.awakeningPremonitions ?? {})),
+    isolateFromGameContext
+      ? []
+      : Object.keys(gameState.season?.awakeningPremonitions ?? {}),
   );
   const adaptationMap =
     adaptationProp ??

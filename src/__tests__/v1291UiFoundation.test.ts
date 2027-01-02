@@ -16,7 +16,6 @@ import appSrc from '../App.tsx?raw';
 import headerNavSrc from '../components/common/HeaderNav.tsx?raw';
 import lazyDocSrc from '../components/common/lazyDocModals.tsx?raw';
 import mainSrc from '../main.tsx?raw';
-import mpLeagueServiceSrc from '../services/mpLeagueService.ts?raw';
 import mpServiceSrc from '../services/multiplayerService.ts?raw';
 import rankingServiceSrc from '../services/globalRankingService.ts?raw';
 
@@ -451,8 +450,8 @@ describe('v12.91 server errors in Korean', () => {
     warn.mockRestore();
   });
 
-  it('keeps library and database words out of the three online services', () => {
-    for (const src of [mpServiceSrc, mpLeagueServiceSrc, rankingServiceSrc]) {
+  it('keeps library and database words out of the online services', () => {
+    for (const src of [mpServiceSrc, rankingServiceSrc]) {
       // Korean lines that also say Supabase, SQL or a table name
       expect(src).not.toMatch(/'[^'\n]*(?:Supabase|SQL|mp_rooms)[^'\n]*[가-힣][^'\n]*'/);
       expect(src).not.toMatch(/error: (?:\w+\.)*(?:error|err)\.message/);

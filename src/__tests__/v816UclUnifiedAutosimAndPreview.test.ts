@@ -1,32 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import mpBoardSrc from '../components/multiplayer/league/MpUclMulticastBoard.tsx?raw';
-import mpPreviewSrc from '../components/multiplayer/league/MpUclMatchPreviewModal.tsx?raw';
 import soloDashSrc from '../components/ucl/UclDashboard.tsx?raw';
 import { getInitialUclCastClock } from '../components/ucl/UclMulticastPopupBoard';
 import sharedPopupSrc from '../components/ucl/UclMulticastPopupBoard.tsx?raw';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
-import {
-  buildMpLeagueLive,
-  buildUclConsentFlow,
-  createMpLeagueSeason,
-  endMpLeagueCast,
-  grantMpLeagueConsent,
-  mpHumanClubId,
-  runMpLeague,
-} from '../engine/mpLeagueEngine';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { createUclTournamentState } from '../engine/uclEngine';
 import { createInitialState, gameReducer } from '../store/GameContext';
-import { DEFAULT_MANAGER_AVATAR } from '../types/game';
 import type { GameState } from '../types/game';
-import {
-  normalizeMpLeagueSettings,
-  type MpLeagueHostState,
-  type MpLeagueHuman,
-  type MpSquadInput,
-} from '../types/mpLeague';
 import type { Player } from '../types/player';
-import type { UclKnockoutStage, UclKnockoutTie } from '../types/ucl';
+import type { UclKnockoutTie } from '../types/ucl';
 
 function pickBySub(sub: string, count: number, used: Set<string>): Player[] {
   const out = ACTIVE_PLAYERS.filter(
@@ -36,7 +18,7 @@ function pickBySub(sub: string, count: number, used: Set<string>): Player[] {
   return out;
 }
 
-function buildQuickSquad(used: Set<string>): MpSquadInput {
+function buildQuickSquad(used: Set<string>) {
   const starters: Player[] = [
     ...pickBySub('GK', 1, used),
     ...pickBySub('LB', 1, used),
@@ -55,9 +37,9 @@ function buildQuickSquad(used: Set<string>): MpSquadInput {
     ...pickBySub('ST', 1, used),
   ];
   return {
-    managerTraitId: 'tiki_taka',
-    formation: '4-3-3',
-    tactic: 'possession',
+    managerTraitId: 'tiki_taka' as const,
+    formation: '4-3-3' as const,
+    tactic: 'possession' as const,
     starters,
     bench,
   };
@@ -109,7 +91,7 @@ function buildSoloUclState(): GameState {
   };
 }
 
-describe('v8.16 — Unified UCL Auto-Sim Popup, Solo Pause/Takeover, KO Boundaries & MP Knockout Preview', () => {
+describe('v8.16 — Unified UCL Auto-Sim Popup, Solo Pause/Takeover & KO Boundaries', () => {
   it('1. ABORT_STREAM_AND_START_LIVE_2D atomically discards uncommitted preview and enters 2D broadcast with zero duplicate commits', () => {
     const base = buildSoloUclState();
     expect(base.season?.ucl?.leaguePhaseRound).toBe(0);
@@ -233,185 +215,18 @@ describe('v8.16 — Unified UCL Auto-Sim Popup, Solo Pause/Takeover, KO Boundari
     expect(afterLeg2.season?.ucl?.ties.qf.length).toBe(4);
   });
 
-  it('3. Multiplayer UCL emits preview consent at EVERY knockout boundary (leg1->leg2 and stage->stage) and ships opponent rosters only during consent', () => {
-    const used = new Set<string>();
-    const humans: MpLeagueHuman[] = [0, 1].map((idx) => ({
-      playerId: `p${idx + 1}`,
-      clubId: mpHumanClubId(idx),
-      nickname: `감독${idx + 1}`,
-      avatar: DEFAULT_MANAGER_AVATAR,
-      profile: {
-        name: `FC 친구${idx + 1}`,
-        shortName: `F${idx + 1}`,
-        primaryColor: '#10b981',
-        secondaryColor: '#f8fafc',
-        pattern: 'solid',
-      },
-      managerTraitId: 'tiki_taka',
-    }));
-    const squads: Record<string, MpSquadInput> = {
-      [humans[0].clubId]: buildQuickSquad(used),
-      [humans[1].clubId]: buildQuickSquad(used),
-    };
-    const base = createMpLeagueSeason({
-      roomId: 'room-v816',
-      seasonKey: 'v816-preview-test',
-      settings: normalizeMpLeagueSettings({
-        leagueId: 'epl',
-        uclEnabled: true,
-        autoMs: 5000,
-      }),
-      draftLeaguePool: ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'],
-      humans,
-      squads,
-    });
-    const aiClubs = base.clubs.filter((c) => !humans.some((h) => h.clubId === c.id));
-
-    const stagesToCheck: { stage: UclKnockoutStage; legs: (1 | 2)[] }[] = [
-      { stage: 'playoff', legs: [1, 2] },
-      { stage: 'r16', legs: [1, 2] },
-      { stage: 'qf', legs: [1, 2] },
-      { stage: 'sf', legs: [1, 2] },
-      { stage: 'final', legs: [1] },
-    ];
-
-    for (const { stage, legs } of stagesToCheck) {
-      const tie: UclKnockoutTie = {
-        id: `tie-${stage}-0`,
-        stage,
-        tieIndex: 0,
-        teamAId: humans[0].clubId,
-        teamBId: aiClubs[0].id,
-        aggTeamA: 1,
-        aggTeamB: 0,
-        winnerId: null,
-      };
-      for (const leg of legs) {
-        const st: MpLeagueHostState = {
-          ...base,
-          stage: 'ucl',
-          uclConsentedStage: null,
-          uclHumanClubIds: [humans[0].clubId, humans[1].clubId],
-          todo: [{ t: 'ucl_ko_leg' }],
-          flow: { kind: 'auto' },
-          ucl: {
-            stage,
-            teams: [],
-            clubs: base.clubs,
-            aiRosters: base.aiRosters,
-            leaguePhaseFixtures: [],
-            leaguePhaseRound: 8,
-            standings: [],
-            userLeaguePhaseRank: 1,
-            enteredViaPlayoff: false,
-            knockoutLeg: leg,
-            ties: {
-              playoff: stage === 'playoff' ? [tie] : [],
-              r16: stage === 'r16' ? [tie] : [],
-              qf: stage === 'qf' ? [tie] : [],
-              sf: stage === 'sf' ? [tie] : [],
-              final: stage === 'final' ? [tie] : [],
-            },
-            userEliminatedAt: null,
-            championTeamId: null,
-            lastUserMatch: null,
-            completed: false,
-          },
-        };
-
-        const consentFlow = buildUclConsentFlow(st);
-        expect(consentFlow?.kind).toBe('consent');
-        expect(consentFlow?.key).toBe(`ucl-consent-${stage}-leg${leg}`);
-        expect(consentFlow?.requiredClubIds).toEqual([humans[0].clubId]);
-        expect(consentFlow?.allEliminated).toBe(false);
-
-        const consentState: MpLeagueHostState = { ...st, flow: consentFlow! };
-        const liveDuringConsent = buildMpLeagueLive(consentState, squads);
-        expect(
-          liveDuringConsent.ucl?.knockoutPreviewRosters?.[aiClubs[0].id]?.length,
-        ).toBe(11);
-
-        // Once consent is granted, knockoutPreviewRosters is omitted from live payload
-        const afterGrant = grantMpLeagueConsent(consentState);
-        const liveAfterGrant = buildMpLeagueLive(afterGrant, squads);
-        expect(liveAfterGrant.ucl?.knockoutPreviewRosters).toBeUndefined();
-      }
-    }
-
-    // Verify Leg 1 -> Cast -> Leg 2 consent transition still triggers immediately with opponent rosters
-    const r16Tie: UclKnockoutTie = {
-      id: 'tie-r16-live',
-      stage: 'r16',
-      tieIndex: 0,
-      teamAId: humans[0].clubId,
-      teamBId: aiClubs[0].id,
-      aggTeamA: 0,
-      aggTeamB: 0,
-      winnerId: null,
-    };
-    const r16Start: MpLeagueHostState = {
-      ...base,
-      stage: 'ucl',
-      uclConsentedStage: 'league_phase',
-      uclHumanClubIds: [humans[0].clubId],
-      todo: [{ t: 'ucl_ko_leg' }],
-      flow: { kind: 'auto' },
-      ucl: {
-        stage: 'r16',
-        teams: [],
-        clubs: base.clubs,
-        aiRosters: base.aiRosters,
-        leaguePhaseFixtures: [],
-        leaguePhaseRound: 8,
-        standings: [],
-        userLeaguePhaseRank: 1,
-        enteredViaPlayoff: false,
-        knockoutLeg: 1,
-        ties: { playoff: [], r16: [r16Tie], qf: [], sf: [], final: [] },
-        userEliminatedAt: null,
-        championTeamId: null,
-        lastUserMatch: null,
-        completed: false,
-      },
-    };
-    const leg1Consent = runMpLeague(r16Start, { squads });
-    expect(leg1Consent.flow.kind).toBe('consent');
-    const afterLeg1 = runMpLeague(grantMpLeagueConsent(leg1Consent), { squads });
-    expect(afterLeg1.flow.kind).toBe('cast');
-    const leg2Consent = endMpLeagueCast(afterLeg1);
-    expect(leg2Consent.flow).toMatchObject({
-      kind: 'consent',
-      key: 'ucl-consent-r16-leg2',
-      requiredClubIds: [humans[0].clubId],
-      allEliminated: false,
-    });
-    const leg2Live = buildMpLeagueLive(leg2Consent, squads);
-    expect(leg2Live.ucl?.knockoutPreviewRosters?.[aiClubs[0].id]?.length).toBe(11);
-  });
-
-  it('4. Source contract checks: shared popup with PK visual, zero solo controls in multiplayer, zero tactics editor in MP knockout preview, no CSS zoom', () => {
+  it('4. Source contract checks: shared popup with PK visual and no CSS zoom', () => {
     expect(sharedPopupSrc).toContain('PenaltyShootoutVisual');
     expect(sharedPopupSrc).toContain('ModalBodyLock');
     expect(sharedPopupSrc).toContain('solo-ucl-cast-pause-btn');
     expect(sharedPopupSrc).toContain('solo-ucl-cast-direct-2d-btn');
     expect(sharedPopupSrc).not.toMatch(/zoom\s*:/);
 
-    expect(mpBoardSrc).toContain('UclMulticastPopupBoard');
-    expect(mpBoardSrc).not.toContain('soloControls');
-
     expect(soloDashSrc).toContain('UclMulticastPopupBoard');
     expect(soloDashSrc).toContain('solo-ucl-ko-boundary-bar');
     expect(soloDashSrc).toContain('solo-ucl-ko-continue-btn');
     expect(soloDashSrc).toContain('solo-ucl-ko-direct-2d-btn');
     expect(soloDashSrc).not.toContain('<SoloLiveScoreboard');
-
-    expect(mpPreviewSrc).toContain('ModalBodyLock');
-    expect(mpPreviewSrc).toContain('UnifiedTacticsStrip');
-    expect(mpPreviewSrc).toContain('UCL 준비');
-    expect(mpPreviewSrc).toContain('다음 경기 진행');
-    expect(mpPreviewSrc).not.toContain('MpLeagueSquadEditor');
-    expect(mpPreviewSrc).not.toContain('전술 수정');
-    expect(mpPreviewSrc).not.toMatch(/zoom\s*:/);
   });
 
   it('5. v9.2.1 hotfix: mounts already-settled UCL casts directly at final FT/AET/PK state so post-match interviews never replay leg 1', () => {
@@ -428,7 +243,6 @@ describe('v8.16 — Unified UCL Auto-Sim Popup, Solo Pause/Takeover, KO Boundari
           awayGoals: 1,
           extraTime: false,
           goals: [{ minute: 20, teamId: USER_CLUB_ID, scorer: '에이스' }],
-          humanClubIds: [USER_CLUB_ID],
         },
       ],
     };

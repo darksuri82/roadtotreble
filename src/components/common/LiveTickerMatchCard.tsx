@@ -1,38 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import type { SquadsByClubId } from '../../../engine/playerArtIdentity';
-import type { Club, PenaltyKickLog } from '../../../types/league';
-import type { MpCastLive, MpCastMatch, MpLeagueHuman } from '../../../types/mpLeague';
-import { JerseySvg } from '../../common/JerseySvg';
-import { PenaltyShootoutVisual } from '../../common/PenaltyShootoutVisual';
-
-/** Scoreboards that already finished replaying in this tab (never replay after a remount). */
-const playedKeys = new Set<string>();
-
-export function isMpTickerPlayed(key: string | null | undefined): boolean {
-  return !key || playedKeys.has(key);
-}
-
-/** True only when the ticker actually has at least one non-instant match to replay. */
-export function hasPlayableTickerMatches(ticker: MpCastLive | null | undefined): boolean {
-  return Boolean(ticker && ticker.matches.some((m) => !m.instant));
-}
+import { memo, useMemo } from 'react';
+import type { Club, PenaltyKickLog } from '../../types/league';
+import type { CastMatch } from '../../types/matchCast';
+import { JerseySvg } from './JerseySvg';
+import { PenaltyShootoutVisual } from './PenaltyShootoutVisual';
 
 /** Per-kick reveal cadence during extra penalty shootout phase (added ON TOP of match duration). */
 export const LIVE_PK_KICK_INTERVAL_MS = 700;
-
-interface MpLiveTickerProps {
-  ticker: MpCastLive;
-  clubsById: Record<string, Club>;
-  humans: MpLeagueHuman[];
-  myClubId: string | null;
-  /** Real time for 0' → 90' */
-  durationMs: number;
-  onDone: (key: string) => void;
-  /** When true (UCL only), render broadcast SVG penalty shootout visual instead of plain O/X board. */
-  useUclPkVisual?: boolean;
-  /** squads by club id, for the shoot-out picture */
-  squads?: SquadsByClubId;
-}
 
 const FEED_TONE: Record<string, string> = {
   goal: 'text-amber-200',
@@ -56,16 +29,15 @@ const FEED_TAG_STYLE: Record<string, string> = {
   var: 'bg-rose-500/20 text-rose-200 border-rose-400/35',
 };
 
-export function endMinuteOfCastMatch(m: MpCastMatch): number {
+export function endMinuteOfCastMatch(m: CastMatch): number {
   return m.extraTime ? 120 : 90;
 }
 
 export interface LiveTickerMatchCardProps {
-  match: MpCastMatch;
+  match: CastMatch;
   minute: number;
   finished: boolean;
   clubsById: Record<string, Club>;
-  humanByClub?: Record<string, MpLeagueHuman>;
   myClubId: string | null;
   /** Number of penalty kicks revealed so far (added on top of 120' duration). */
   revealedPenKicks?: number;
@@ -73,12 +45,8 @@ export interface LiveTickerMatchCardProps {
   barRef?: (el: HTMLDivElement | null) => void;
   /** Initial progress ratio (0..1) when barRef isn't driving updates or match already ended. */
   initialRatio?: number;
-  /** When true, always render feed & stats (solo mode) even without humanClubIds. */
-  alwaysShowFeed?: boolean;
   /** When true (UCL only), render broadcast SVG penalty shootout visual instead of plain O/X board. */
   useUclPkVisual?: boolean;
-  /** squads by club id, for the shoot-out picture */
-  squads?: SquadsByClubId;
 }
 
 export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
@@ -86,34 +54,28 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
   minute,
   finished,
   clubsById,
-  humanByClub,
   myClubId,
   revealedPenKicks,
   barRef,
   initialRatio,
-  alwaysShowFeed = false,
   useUclPkVisual = false,
-  squads,
 }: LiveTickerMatchCardProps) {
   const maxMin = endMinuteOfCastMatch(match);
   const pkKicks: PenaltyKickLog[] = match.penalties?.kicks ?? [];
   const hasPkKicks = pkKicks.length > 0;
-  const clockEnded = finished || Boolean(match.instant) || minute >= maxMin;
+  const clockEnded = finished || minute >= maxMin;
   const effectiveRevealedKicks =
     !hasPkKicks
       ? 0
-      : finished || match.instant || revealedPenKicks === undefined
+      : finished || revealedPenKicks === undefined
         ? pkKicks.length
         : Math.min(pkKicks.length, Math.max(0, revealedPenKicks));
   const pkInProgress =
     hasPkKicks &&
-    !match.instant &&
     !finished &&
     minute >= maxMin &&
     effectiveRevealedKicks < pkKicks.length;
-  const over = finished || Boolean(match.instant) || (minute >= maxMin && !pkInProgress);
-  const isMine =
-    alwaysShowFeed || Boolean(myClubId && match.humanClubIds.includes(myClubId));
+  const over = finished || (minute >= maxMin && !pkInProgress);
 
   // Pre-sorted goals & feed memoized per match object
   const sortedGoals = useMemo(
@@ -144,7 +106,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
   }
 
   let feedItem: (typeof sortedFeed)[number] | null = null;
-  if (isMine && !clockEnded && sortedFeed.length > 0) {
+  if (!clockEnded && sortedFeed.length > 0) {
     for (let i = sortedFeed.length - 1; i >= 0; i -= 1) {
       if (sortedFeed[i].minute <= minute) {
         feedItem = sortedFeed[i];
@@ -154,33 +116,25 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
   }
 
   const goalFlash =
-    !clockEnded && !match.instant && lastGoal !== null && minute - lastGoal.minute <= 3;
+    !clockEnded && lastGoal !== null && minute - lastGoal.minute <= 3;
   const home = clubsById[match.homeTeamId];
   const away = clubsById[match.awayTeamId];
-  const clock = match.instant
-    ? 'FT'
-    : pkInProgress
-      ? 'PK'
-      : over
-        ? match.penalties
-          ? 'PK'
-          : match.extraTime
-            ? '연장'
-            : 'FT'
-        : `${Math.min(minute, maxMin)}'`;
+  const clock = pkInProgress
+    ? 'PK'
+    : over
+      ? match.penalties
+        ? 'PK'
+        : match.extraTime
+          ? '연장'
+          : 'FT'
+      : `${Math.min(minute, maxMin)}'`;
 
   const renderSide = (
     clubId: string,
     club: Club | undefined,
     align: 'left' | 'right',
   ) => {
-    const friend = humanByClub?.[clubId] ?? null;
     const isMySide = myClubId === clubId;
-    // two managers with the same club carry letters cut from their own name: that name is then said once
-    const shownName = club?.shortName ?? club?.name ?? '-';
-    const lettersAreNickname =
-      friend !== null &&
-      friend.nickname.replace(/\s+/g, '').toUpperCase().startsWith(shownName.replace(/\s+/g, '').toUpperCase());
     return (
       <div
         className={`flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 ${
@@ -197,16 +151,11 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
         <div className="min-w-0 leading-tight">
           <div
             className={`text-[11px] font-extrabold ${club?.shortName ? 'whitespace-nowrap' : 'truncate'} ${
-              friend || isMySide ? 'text-white' : 'text-slate-300'
+              isMySide ? 'text-white' : 'text-slate-300'
             }`}
           >
-            {shownName}
+            {club?.shortName ?? club?.name ?? '-'}
           </div>
-          {friend && (isMySide || !lettersAreNickname) && (
-            <div className={`truncate text-[10px] font-bold ${isMySide ? 'text-emerald-300' : 'text-slate-400'}`}>
-              {isMySide ? '내 팀' : friend.nickname}
-            </div>
-          )}
         </div>
       </div>
     );
@@ -250,9 +199,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
           ? 'border-amber-400/75 bg-canvas'
           : goalFlash
             ? 'scoreboard-goal-flash border-amber-400/75 bg-amber-500/12'
-            : isMine
-              ? 'border-emerald-500/40 bg-raised'
-              : 'border-line bg-panel'
+            : 'border-emerald-500/40 bg-raised'
       }`}
     >
       {/* Top 60fps progress strip */}
@@ -266,9 +213,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
                 ? 'bg-emerald-500/70'
                 : goalFlash
                   ? 'bg-amber-400'
-                  : isMine
-                    ? 'bg-emerald-400'
-                    : 'bg-sky-400/80'
+                  : 'bg-emerald-400'
           }`}
           style={{
             transform: `scaleX(${clockEnded ? 1 : barRatio})`,
@@ -341,7 +286,6 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
             myClubId={myClubId}
             inProgress={pkInProgress}
             variant="compact"
-            squads={squads}
           />
         ) : (
         <div className="mt-2 rounded-md border border-amber-400/30 bg-canvas px-2 py-1.5 space-y-1.5">
@@ -491,7 +435,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
         </div>
       )}
 
-      {over && isMine && match.stats && (
+      {over && match.stats && (
         <div className="mt-1 flex justify-between gap-2 text-[10px] font-bold text-slate-500 tabular-nums">
           <span>
             점유 {Math.round(match.stats.homePossession)}:
@@ -508,237 +452,3 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
     </div>
   );
 });
-
-const TickerInner = memo(function TickerInner({
-  ticker,
-  clubsById,
-  humans,
-  myClubId,
-  durationMs,
-  onDone,
-  useUclPkVisual = false,
-  squads,
-}: MpLiveTickerProps) {
-  const alreadyPlayed = playedKeys.has(ticker.key);
-  const needsReplay = ticker.matches.some((m) => !m.instant);
-  const lastMinute = ticker.matches.some((m) => m.extraTime && !m.instant) ? 120 : 90;
-  const maxPkKicks = useMemo(
-    () =>
-      ticker.matches.reduce(
-        (max, m) => Math.max(max, m.instant ? 0 : (m.penalties?.kicks?.length ?? 0)),
-        0,
-      ),
-    [ticker.matches],
-  );
-  const [minute, setMinute] = useState<number>(alreadyPlayed || !needsReplay ? lastMinute : 0);
-  const [revealedPenKicks, setRevealedPenKicks] = useState<number>(
-    alreadyPlayed || !needsReplay ? maxPkKicks : 0,
-  );
-  const doneRef = useRef(false);
-  const onDoneRef = useRef(onDone);
-  useEffect(() => {
-    onDoneRef.current = onDone;
-  }, [onDone]);
-
-  // Direct DOM progress bar refs per match key (smooth 60fps without React re-renders)
-  const barElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const progressMinRef = useRef<number>(alreadyPlayed || !needsReplay ? lastMinute : 0);
-  const durationRef = useRef<number>(durationMs);
-  useEffect(() => {
-    durationRef.current = durationMs;
-  }, [durationMs]);
-
-  const humanByClub = useMemo(() => {
-    const map: Record<string, MpLeagueHuman> = {};
-    for (const h of humans) map[h.clubId] = h;
-    return map;
-  }, [humans]);
-
-  const ordered = useMemo(
-    () =>
-      [...ticker.matches].sort(
-        (a, b) =>
-          Number(Boolean(myClubId && b.humanClubIds.includes(myClubId))) -
-          Number(Boolean(myClubId && a.humanClubIds.includes(myClubId))),
-      ),
-    [ticker.matches, myClubId],
-  );
-  const orderedRef = useRef(ordered);
-  useEffect(() => {
-    orderedRef.current = ordered;
-  }, [ordered]);
-
-  const startTsRef = useRef<number | null>(null);
-  const pkStartTsRef = useRef<number | null>(null);
-
-  // Phase 1: Smooth wall-clock rAF 0' → 90' (or 120' for ET) + background-tab safety watchdog
-  useEffect(() => {
-    const completeNow = () => {
-      if (doneRef.current) return;
-      doneRef.current = true;
-      playedKeys.add(ticker.key);
-      onDoneRef.current(ticker.key);
-    };
-
-    if (alreadyPlayed || !needsReplay) {
-      const t = window.setTimeout(completeNow, 0);
-      return () => window.clearTimeout(t);
-    }
-
-    if (startTsRef.current === null) {
-      startTsRef.current = performance.now();
-    }
-
-    let rafId = 0;
-    let lastCommittedInt = Math.floor(progressMinRef.current);
-
-    const syncBars = (currentFloat: number) => {
-      for (const m of orderedRef.current) {
-        if (m.instant) continue;
-        const el = barElsRef.current.get(m.key);
-        if (el) {
-          const maxM = endMinuteOfCastMatch(m);
-          const ratio = Math.min(1, currentFloat / maxM);
-          el.style.transform = `scaleX(${ratio})`;
-        }
-      }
-    };
-
-    const advanceClock = (now: number): boolean => {
-      const safeDuration = Math.max(2000, durationRef.current);
-      const elapsed = Math.max(0, now - (startTsRef.current ?? now));
-      const nextFloat = Math.min(lastMinute, (elapsed / safeDuration) * 90);
-      progressMinRef.current = nextFloat;
-      syncBars(nextFloat);
-
-      const nextInt = Math.floor(nextFloat);
-      if (nextInt !== lastCommittedInt) {
-        lastCommittedInt = nextInt;
-        setMinute(nextInt);
-      }
-
-      if (nextFloat >= lastMinute) {
-        if (lastCommittedInt !== lastMinute) {
-          lastCommittedInt = lastMinute;
-          setMinute(lastMinute);
-        }
-        if (maxPkKicks === 0) {
-          // Reveal standings, leaders, and pending interview/transfer popups immediately at FT!
-          completeNow();
-        }
-        return true;
-      }
-      return false;
-    };
-
-    const step = (now: number) => {
-      if (advanceClock(now)) return;
-      rafId = window.requestAnimationFrame(step);
-    };
-
-    rafId = window.requestAnimationFrame(step);
-
-    // Safety watchdog: even if rAF is throttled/paused in a background tab, finish right on schedule
-    const watchdog = window.setInterval(() => {
-      if (doneRef.current || progressMinRef.current >= lastMinute) {
-        window.clearInterval(watchdog);
-        return;
-      }
-      if (advanceClock(performance.now())) {
-        window.clearInterval(watchdog);
-      }
-    }, 350);
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible' && !doneRef.current) {
-        advanceClock(performance.now());
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.clearInterval(watchdog);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [alreadyPlayed, needsReplay, lastMinute, maxPkKicks, ticker.key]);
-
-  // Phase 2 (Extra time on top of configured seconds): sequential PK kicker reveal
-  useEffect(() => {
-    if (alreadyPlayed || !needsReplay || maxPkKicks === 0) return;
-    if (minute < lastMinute || doneRef.current) return;
-
-    if (pkStartTsRef.current === null) {
-      pkStartTsRef.current = performance.now();
-    }
-
-    if (revealedPenKicks >= maxPkKicks) {
-      const t = window.setTimeout(() => {
-        if (doneRef.current) return;
-        doneRef.current = true;
-        playedKeys.add(ticker.key);
-        onDoneRef.current(ticker.key);
-      }, 450);
-      return () => window.clearTimeout(t);
-    }
-
-    const t = window.setTimeout(() => {
-      const elapsedPk = performance.now() - (pkStartTsRef.current ?? performance.now());
-      const expectedByClock = Math.max(
-        revealedPenKicks + 1,
-        Math.floor(elapsedPk / LIVE_PK_KICK_INTERVAL_MS),
-      );
-      setRevealedPenKicks(Math.min(maxPkKicks, expectedByClock));
-    }, LIVE_PK_KICK_INTERVAL_MS);
-    return () => window.clearTimeout(t);
-  }, [
-    alreadyPlayed,
-    needsReplay,
-    maxPkKicks,
-    minute,
-    lastMinute,
-    revealedPenKicks,
-    ticker.key,
-  ]);
-
-  const finished = minute >= lastMinute && revealedPenKicks >= maxPkKicks;
-  const count = ordered.length;
-  if (count === 0) return null;
-
-  return (
-    <div
-      className={`grid gap-2 ${
-        count >= 4
-          ? 'grid-cols-2 lg:grid-cols-4'
-          : count === 3
-            ? 'grid-cols-1 sm:grid-cols-3'
-            : count === 2
-              ? 'grid-cols-1 sm:grid-cols-2'
-              : 'grid-cols-1 sm:max-w-md'
-      }`}
-    >
-      {ordered.map((m) => (
-        <LiveTickerMatchCard
-          key={m.key}
-          match={m}
-          minute={minute}
-          finished={finished}
-          revealedPenKicks={revealedPenKicks}
-          clubsById={clubsById}
-          humanByClub={humanByClub}
-          myClubId={myClubId}
-          useUclPkVisual={useUclPkVisual}
-          squads={squads}
-          barRef={(el) => {
-            if (el) barElsRef.current.set(m.key, el);
-            else barElsRef.current.delete(m.key);
-          }}
-        />
-      ))}
-    </div>
-  );
-});
-
-export function MpLiveTicker(props: MpLiveTickerProps) {
-  return <TickerInner key={props.ticker.key} {...props} />;
-}

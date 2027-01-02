@@ -62,7 +62,7 @@ import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
-import { MpTempoLabel } from './MpOpeningOrdersRow';
+import { MpTempoLabel } from './MpTempoLabel';
 
 function shortFormationLabel(id: FormationId): string {
   if (id === '4-4-2-diamond') return '4-4-2◇';

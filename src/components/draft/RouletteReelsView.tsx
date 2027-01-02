@@ -5,6 +5,7 @@ import { evaluateDraftAwakeningPotential } from '../../engine/awakeningEngine';
 import type { DraftAwakeningPotentialHint } from '../../engine/awakeningEngine';
 import { computePlayerDraftCostM } from '../../engine/budgetEngine';
 import { ALL_CLUBS_WITH_LEAGUE } from '../../engine/dataLoader';
+import { ROULETTE_REEL_COUNT } from '../../engine/draftEngine';
 import {
   evaluatePositionFit,
   formatMainPositions,
@@ -30,8 +31,6 @@ import { GeneratedPlayerChip } from '../common/GeneratedPlayerChip';
 interface RouletteReelsViewProps {
   hasSpun: boolean;
   reels: RouletteReelResult[];
-  /** Number of club reels (3 default; 4 for 3+ player multi-league draft) */
-  reelCount?: number;
   legendRatePercent: number; // 2.5 or 4.0
   targetSubPosition: SubPosition;
   managerTraitId: ManagerTraitId | null;
@@ -43,14 +42,6 @@ interface RouletteReelsViewProps {
   onSpin: () => void;
   onPickPlayer: (player: Player) => void;
   pickActionLabel: string;
-  /** False when waiting for another manager's turn in multiplayer draft (keeps full size, disables confirm) */
-  canPick?: boolean;
-  /** False when another manager is responsible for spinning the shared roulette */
-  canSpin?: boolean;
-  /** Concise status label displayed when waiting for another manager (e.g. "철수 지명 중") */
-  waitingStatusLabel?: string | null;
-  /** Map of playerId -> picker nickname; keeps taken cards locked in place instead of removing them */
-  takenByPlayerId?: Record<string, string>;
   /** Optional map of playerId -> expected adjacent 4-color chemistry links at active draft slot */
   expectedLinksByPlayerId?: Record<string, number>;
   /** Actual subPosition where the selected previewCandidate is currently placed (tracks live preview swaps) */
@@ -62,7 +53,6 @@ interface RouletteReelsViewProps {
 export function RouletteReelsView({
   hasSpun,
   reels,
-  reelCount = 3,
   legendRatePercent,
   targetSubPosition,
   managerTraitId,
@@ -74,16 +64,11 @@ export function RouletteReelsView({
   onSpin,
   onPickPlayer,
   pickActionLabel,
-  canPick = true,
-  canSpin = true,
-  waitingStatusLabel = null,
-  takenByPlayerId,
   expectedLinksByPlayerId,
   previewTargetSubPosition = null,
   previewSlotArea = null,
 }: RouletteReelsViewProps) {
-  const effectiveReelCount = Math.max(reelCount, reels.length || 0);
-  const [lockedCount, setLockedCount] = useState(hasSpun ? effectiveReelCount : 0);
+  const [lockedCount, setLockedCount] = useState(hasSpun ? ROULETTE_REEL_COUNT : 0);
   const [tick, setTick] = useState(0);
   const [animating, setAnimating] = useState(false);
   const [activeClubTab, setActiveClubTab] = useState<number | 'all'>('all');
@@ -91,10 +76,8 @@ export function RouletteReelsView({
     null,
   );
 
-  const rawSelected =
-    previewCandidate !== undefined ? previewCandidate : internalCandidate;
   const selectedCandidate =
-    rawSelected && takenByPlayerId?.[rawSelected.id] ? null : rawSelected;
+    previewCandidate !== undefined ? previewCandidate : internalCandidate;
 
   const updateSelectedCandidate = (player: Player | null) => {
     setInternalCandidate(player);
@@ -117,10 +100,9 @@ export function RouletteReelsView({
     }, 65);
 
     const timers: number[] = [];
-    const total = effectiveReelCount;
-    for (let step = 1; step <= total; step += 1) {
+    for (let step = 1; step <= ROULETTE_REEL_COUNT; step += 1) {
       const delay = 280 + (step - 1) * 230;
-      const isLast = step === total;
+      const isLast = step === ROULETTE_REEL_COUNT;
       timers.push(
         window.setTimeout(() => {
           setLockedCount(step);
@@ -136,10 +118,10 @@ export function RouletteReelsView({
       window.clearInterval(iv);
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [animating, effectiveReelCount]);
+  }, [animating]);
 
   const handleSpinClick = () => {
-    if (hasSpun || animating || !canSpin) return;
+    if (hasSpun || animating) return;
     setLockedCount(0);
     setActiveClubTab('all');
     updateSelectedCandidate(null);
@@ -148,23 +130,20 @@ export function RouletteReelsView({
   };
 
   const handleConfirmPick = (player: Player) => {
-    if (!canPick || takenByPlayerId?.[player.id]) return;
     updateSelectedCandidate(null);
     onPickPlayer(player);
   };
 
   const handleCandidateCardClick = (player: Player) => {
-    if (takenByPlayerId?.[player.id]) return;
     if (selectedCandidate?.id === player.id) {
-      if (canPick) handleConfirmPick(player);
-      else updateSelectedCandidate(null);
+      handleConfirmPick(player);
       return;
     }
     updateSelectedCandidate(player);
   };
 
-  const effectiveLockedCount = hasSpun && !animating ? effectiveReelCount : lockedCount;
-  const allRevealed = hasSpun && !animating && effectiveLockedCount >= effectiveReelCount;
+  const effectiveLockedCount = hasSpun && !animating ? ROULETTE_REEL_COUNT : lockedCount;
+  const allRevealed = hasSpun && !animating && effectiveLockedCount >= ROULETTE_REEL_COUNT;
   const visibleReels =
     activeClubTab === 'all'
       ? reels
@@ -181,12 +160,8 @@ export function RouletteReelsView({
     : null;
   const synBonus = previewSlotSynergy?.totalBonus ?? 0;
   const finalBoostedOvr = selectedFit ? selectedFit.effectiveOvr + synBonus : 0;
-  const remainingCount = reels.reduce(
-    (sum, r) =>
-      sum + r.candidates.filter((c) => !takenByPlayerId?.[c.id]).length,
-    0,
-  );
-  const reelIndices = Array.from({ length: effectiveReelCount }, (_, i) => i);
+  const remainingCount = reels.reduce((sum, r) => sum + r.candidates.length, 0);
+  const reelIndices = Array.from({ length: ROULETTE_REEL_COUNT }, (_, i) => i);
 
   const selectedAwakeningHint: DraftAwakeningPotentialHint | null = useMemo(() => {
     if (!selectedCandidate) return null;
@@ -217,7 +192,7 @@ export function RouletteReelsView({
       <div className="rounded-lg border border-line bg-panel p-2 sm:p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <div className="hud-title text-[11px] tabular-nums">
-            룰렛 · {effectiveReelCount}구단
+            룰렛 · {ROULETTE_REEL_COUNT}구단
           </div>
           <span
             title="한 구단 칸에 시대별 클래식 선수가 나올 확률"
@@ -228,12 +203,8 @@ export function RouletteReelsView({
           </span>
         </div>
 
-        {/* Visual Reels (3 cols or 2x2 / 4 cols for 4-club roulette) */}
-        <div
-          className={`grid gap-1.5 ${
-            effectiveReelCount >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
-          }`}
-        >
+        {/* Visual Reels */}
+        <div className="grid grid-cols-3 gap-1.5">
           {reelIndices.map((reelIdx) => {
             const isLocked =
               hasSpun && effectiveLockedCount > reelIdx && reels[reelIdx];
@@ -338,24 +309,17 @@ export function RouletteReelsView({
           })}
         </div>
 
-        {/* Spin Button or Waiting Bar */}
+        {/* Spin Button */}
         {!hasSpun && (
-          canSpin ? (
-            <button
-              id="spin-club-roulette-btn"
-              type="button"
-              onClick={handleSpinClick}
-              className="btn-primary mt-2 min-h-[36px] w-full py-2 text-xs transition-colors duration-150"
-            >
-              <Dices className="w-3.5 h-3.5" />
-              {targetSubPosition} 룰렛 돌리기
-            </button>
-          ) : (
-            <div className="mt-2 flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2 text-[11px] font-bold text-slate-400">
-              <Dices className="w-3.5 h-3.5 text-slate-500" />
-              {waitingStatusLabel ?? '상대 룰렛 대기 중'}
-            </div>
-          )
+          <button
+            id="spin-club-roulette-btn"
+            type="button"
+            onClick={handleSpinClick}
+            className="btn-primary mt-2 min-h-[36px] w-full py-2 text-xs transition-colors duration-150"
+          >
+            <Dices className="w-3.5 h-3.5" />
+            {targetSubPosition} 룰렛 돌리기
+          </button>
         )}
       </div>
 
@@ -452,26 +416,16 @@ export function RouletteReelsView({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {canPick ? (
-                    <button
-                      id="confirm-draft-pick-btn"
-                      type="button"
-                      data-sfx="coin"
-                      onClick={() => handleConfirmPick(selectedCandidate)}
-                      className="btn-primary min-h-9 px-3 py-1 text-[11px] transition-colors duration-150"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {pickActionLabel || '영입'} 확정
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="btn-ghost min-h-9 px-2.5 py-1 text-[11px]"
-                    >
-                      {waitingStatusLabel ?? '상대 지명 중'}
-                    </button>
-                  )}
+                  <button
+                    id="confirm-draft-pick-btn"
+                    type="button"
+                    data-sfx="coin"
+                    onClick={() => handleConfirmPick(selectedCandidate)}
+                    className="btn-primary min-h-9 px-3 py-1 text-[11px] transition-colors duration-150"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {pickActionLabel || '영입'} 확정
+                  </button>
                   <button
                     type="button"
                     onClick={() => updateSelectedCandidate(null)}
@@ -515,16 +469,9 @@ export function RouletteReelsView({
             </div>
           ) : (
             <div className="min-h-[34px] flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] text-slate-400 break-keep">
-              {canPick ? (
-                <span>
-                  한 번 누르면 미리보기, 한 번 더 누르면 영입
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  {waitingStatusLabel ?? '상대 지명 중'}
-                </span>
-              )}
+              <span>
+                한 번 누르면 미리보기, 한 번 더 누르면 영입
+              </span>
               <span className="text-[10px] font-bold text-slate-500 tabular-nums">
                 남은 후보 {remainingCount}명
               </span>
@@ -648,8 +595,7 @@ export function RouletteReelsView({
                   {reel.isLegendSlot ? (
                     <div className="mx-auto max-w-xs">
                       {reel.candidates.map((player) => {
-                        const pickedBy = takenByPlayerId?.[player.id] ?? null;
-                        const isPreviewing = !pickedBy && selectedCandidate?.id === player.id;
+                        const isPreviewing = selectedCandidate?.id === player.id;
                         return (
                           <PlayerCard
                             key={player.id}
@@ -661,11 +607,7 @@ export function RouletteReelsView({
                             }
                             managerTraitId={managerTraitId}
                             selected={isPreviewing}
-                            disabled={Boolean(pickedBy)}
                             dense
-                            lockedBadgeLabel={pickedBy}
-                            disableConfirmAction={!canPick}
-                            disabledActionLabel={waitingStatusLabel ?? '상대 지명 중'}
                             expectedLinkCount={
                               isPreviewing
                                 ? previewSlotArea === 'bench'
@@ -686,8 +628,7 @@ export function RouletteReelsView({
                   ) : (
                     <div className="flex gap-1.5 overflow-x-auto pb-0.5 snap-x sm:grid sm:grid-cols-3 sm:gap-1.5 sm:overflow-visible sm:pb-0">
                       {reel.candidates.map((player) => {
-                        const pickedBy = takenByPlayerId?.[player.id] ?? null;
-                        const isPreviewing = !pickedBy && selectedCandidate?.id === player.id;
+                        const isPreviewing = selectedCandidate?.id === player.id;
                         return (
                           <div
                             key={player.id}
@@ -702,11 +643,7 @@ export function RouletteReelsView({
                               }
                               managerTraitId={managerTraitId}
                               selected={isPreviewing}
-                              disabled={Boolean(pickedBy)}
                               dense
-                              lockedBadgeLabel={pickedBy}
-                              disableConfirmAction={!canPick}
-                              disabledActionLabel={waitingStatusLabel ?? '상대 지명 중'}
                               expectedLinkCount={
                                 isPreviewing
                                   ? previewSlotArea === 'bench'

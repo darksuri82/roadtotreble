@@ -339,9 +339,9 @@ describe('v12.55.0 release', () => {
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
-    // guides: the live result, the slow-motion and the multiplayer exception
+    // guides: the live result, the slow-motion and the 1v1 exception
     expect(systemGuideSrc).toContain('경기장에서 갈리는 결과');
     expect(systemGuideSrc).toContain('1대1과 큰 찬스에만 짧게 걸립니다');
-    expect(systemGuideSrc).toContain('멀티 리그');
+    expect(systemGuideSrc).toContain('1대1 대전');
   });
 });

@@ -16,7 +16,6 @@ import {
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
   FFP_TIER2_WINTER_MAX_LOANS,
-  describeMpFfpTransferRule,
 } from '../../engine/budgetEngine';
 import { CLUB_TIER_PROFILES } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -275,7 +274,6 @@ export function FfpOpeningNoticeModal({
 
   const isTier2 = budgetState.ffpTier === 2;
   // Solo careers always carry an opening grant; multiplayer budgets never do (and have three short windows)
-  const isSolo = typeof budgetState.openingGrantM === 'number';
   // Stage 1 is wider for richer clubs, and the draft cap tells the club sizes apart
   const stage1Ratio =
     Object.values(CLUB_TIER_PROFILES).find((p) => p.draftCapM === budgetState.capM)
@@ -292,33 +290,15 @@ export function FfpOpeningNoticeModal({
     isTier2
       ? { label: `시즌 내내 팀 케미 -${FFP_TIER2_CHEM_PENALTY}`, severe: true }
       : { label: `시즌 내내 팀 케미 -${FFP_TIER1_CHEM_PENALTY}`, severe: false },
-    ...(isSolo
-      ? isTier2
-        ? [
-            {
-              label: `겨울엔 현금 영입 불가 (6개월 임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만 가능)`,
-              severe: true,
-            },
-          ]
-        : [
-            {
-              label: `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`,
-              severe: false,
-            },
-          ]
-      : isTier2
-        ? [
-            {
-              label: describeMpFfpTransferRule(2),
-              severe: true,
-            },
-          ]
-        : [
-            {
-              label: describeMpFfpTransferRule(1),
-              severe: false,
-            },
-          ]),
+    isTier2
+      ? {
+          label: `겨울엔 현금 영입 불가 (6개월 임대 ${FFP_TIER2_WINTER_MAX_LOANS}건과 FA만 가능)`,
+          severe: true,
+        }
+      : {
+          label: `겨울 영입은 임대까지 합쳐 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`,
+          severe: false,
+        },
     {
       label: `지면 사기가 ${
         isTier2 ? FFP_TIER2_LOSS_MORALE_EXTRA : FFP_TIER1_LOSS_MORALE_EXTRA
@@ -326,13 +306,13 @@ export function FfpOpeningNoticeModal({
       severe: isTier2,
     },
     {
-      label: `${isSolo ? '명예의 전당 · 일일 랭킹' : '시즌'} 점수 -${
+      label: `명예의 전당 · 일일 랭킹 점수 -${
         isTier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT
       }%`,
       severe: isTier2,
     },
     {
-      label: isSolo
+      label: typeof budgetState.openingGrantM === 'number'
         ? `드래프트 이월금 없음 · 개막 지원금 €${budgetState.openingGrantM}M만 받습니다`
         : '드래프트 이월금 없음',
       severe: false,

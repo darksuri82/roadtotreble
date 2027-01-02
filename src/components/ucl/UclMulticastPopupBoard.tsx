@@ -10,17 +10,13 @@ import type { ReactNode } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import type { SquadsByClubId } from '../../engine/playerArtIdentity';
 import type { Club } from '../../types/league';
-import type {
-  MpCastLive,
-  MpCastMatch,
-  MpLeagueHuman,
-} from '../../types/mpLeague';
+import type { CastMatch, MatchCast } from '../../types/matchCast';
 import type { UclKnockoutTie } from '../../types/ucl';
 import { JerseySvg } from '../common/JerseySvg';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
 import { SOLO_LIVE_SPEED_OPTIONS } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
-import { LIVE_PK_KICK_INTERVAL_MS } from '../multiplayer/league/MpLiveTicker';
+import { LIVE_PK_KICK_INTERVAL_MS } from '../common/LiveTickerMatchCard';
 import type { LiveTieOverlay } from './UclBracketTree';
 
 export type UclCastPhase =
@@ -39,10 +35,7 @@ export interface SoloUclCastProgress {
   settled: boolean;
 }
 
-/**
- * Single-player only playback & takeover controls.
- * Multiplayer boards NEVER pass this prop, guaranteeing zero solo controls in multiplayer.
- */
+/** Playback & takeover controls. */
 export interface SoloUclCastControls {
   paused: boolean;
   onTogglePause: () => void;
@@ -64,20 +57,15 @@ export interface SoloUclCastControls {
 }
 
 export interface UclMulticastPopupBoardProps {
-  cast: MpCastLive;
+  cast: MatchCast;
   clubsById: Record<string, Club>;
-  humans?: MpLeagueHuman[];
   myClubId: string | null;
   /** squads by club id: a shoot-out shows its kickers and keepers as they look in the match */
   squads?: SquadsByClubId;
-  /** Render inline inside the dashboard instead of a centered popup modal */
-  inline?: boolean;
-  /** Backdrop z-index utility class (default matches multiplayer z-[75]) */
-  backdropZClass?: string;
-  /** Optional board element id */
-  boardId?: string;
-  /** Regular 0' -> 90' duration in ms (multiplayer default: 6800ms) */
-  regularDurationMs?: number;
+  /** Backdrop z-index utility class */
+  backdropZClass: string;
+  /** Board element id */
+  boardId: string;
   /** Pre-match ties used to map home/away goals to Team A / Team B for live bracket overlays */
   bracketTies?: UclKnockoutTie[];
   /** Emits live bracket tie overlays as the match stream progresses (spoiler-free until final) */
@@ -93,15 +81,12 @@ export interface UclMulticastPopupBoardProps {
    * interview/injury/awakening modal temporarily hides and remounts the popup).
    */
   initiallySettled?: boolean;
-  /** Single-player only controls (omitted in multiplayer) */
-  soloControls?: SoloUclCastControls;
+  soloControls: SoloUclCastControls;
   /** Optional footer slot inside the modal panel (e.g. solo standings strip or knockout boundary CTA) */
   footerSlot?: ReactNode;
 }
 
-const DEFAULT_REGULAR_DURATION_MS = 6800; // 0' -> 90'
 const ET_BREAK_MS = 700;
-const DEFAULT_EXTRA_DURATION_MS = 2300; // 90' -> 120'
 const PENALTY_REVEAL_MS = 750;
 
 function fallbackClub(
@@ -118,7 +103,7 @@ function fallbackClub(
 
 /** Minute up to which this match's goals are revealed. */
 function revealMinute(
-  match: MpCastMatch,
+  match: CastMatch,
   minute: number,
   phase: UclCastPhase,
 ): number {
@@ -130,7 +115,7 @@ function revealMinute(
 }
 
 function computeLiveScore(
-  match: MpCastMatch,
+  match: CastMatch,
   minute: number,
   phase: UclCastPhase,
 ): { home: number; away: number } {
@@ -148,14 +133,12 @@ function computeLiveScore(
 function CastSide({
   club,
   align,
-  friendLabel,
   isMine,
   dimmed,
   winner,
 }: {
   club: ReturnType<typeof fallbackClub>;
   align: 'left' | 'right';
-  friendLabel: string | null;
   isMine: boolean;
   dimmed: boolean;
   winner: boolean;
@@ -190,16 +173,11 @@ function CastSide({
           </div>
         </div>
       </div>
-      {isMine ? (
+      {isMine && (
         <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
           내 팀
         </span>
-      ) : friendLabel !== null ? (
-        <span className="inline-flex max-w-full items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-300">
-          <span className="shrink-0">친구</span>
-          <span className="truncate">{friendLabel}</span>
-        </span>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -210,17 +188,15 @@ const CastMatchCard = memo(function CastMatchCard({
   phase,
   revealedPenKicks,
   clubsById,
-  nicknameByClubId,
   myClubId,
   hideLabel = false,
   squads,
 }: {
-  match: MpCastMatch;
+  match: CastMatch;
   minute: number;
   phase: UclCastPhase;
   revealedPenKicks: number;
   clubsById: Record<string, Club>;
-  nicknameByClubId: Record<string, string>;
   myClubId: string | null;
   /** The board title already names this stage (every solo cast card shares it) */
   hideLabel?: boolean;
@@ -269,11 +245,6 @@ const CastMatchCard = memo(function CastMatchCard({
     statusClass = 'border-amber-500/40 bg-amber-500/10 text-amber-200';
   }
 
-  const friendLabel = (clubId: string): string | null =>
-    match.humanClubIds.includes(clubId) && nicknameByClubId[clubId]
-      ? nicknameByClubId[clubId]
-      : null;
-
   return (
     <div
       title={match.label}
@@ -319,7 +290,6 @@ const CastMatchCard = memo(function CastMatchCard({
         <CastSide
           club={home}
           align="left"
-          friendLabel={friendLabel(match.homeTeamId)}
           isMine={myClubId !== null && myClubId === match.homeTeamId}
           dimmed={winnerId !== null && winnerId !== match.homeTeamId}
           winner={winnerId === match.homeTeamId}
@@ -362,7 +332,6 @@ const CastMatchCard = memo(function CastMatchCard({
         <CastSide
           club={away}
           align="right"
-          friendLabel={friendLabel(match.awayTeamId)}
           isMine={myClubId !== null && myClubId === match.awayTeamId}
           dimmed={winnerId !== null && winnerId !== match.awayTeamId}
           winner={winnerId === match.awayTeamId}
@@ -399,7 +368,7 @@ const CastMatchCard = memo(function CastMatchCard({
  * temporarily hid the already-finished cast), starts directly at the final FT/AET/PK state.
  */
 export function getInitialUclCastClock(
-  cast: MpCastLive,
+  cast: MatchCast,
   initiallySettled = false,
 ): {
   minute: number;
@@ -424,13 +393,10 @@ export function getInitialUclCastClock(
 function UclMulticastPopupBoardInner({
   cast,
   clubsById,
-  humans = [],
   myClubId,
   squads,
-  inline = false,
-  backdropZClass = 'z-[75]',
-  boardId = 'mp-ucl-multicast-board',
-  regularDurationMs = DEFAULT_REGULAR_DURATION_MS,
+  backdropZClass,
+  boardId,
   bracketTies,
   onLiveOverlays,
   onSettled,
@@ -444,10 +410,8 @@ function UclMulticastPopupBoardInner({
     revealedPenKicks: number;
   }>(() => getInitialUclCastClock(cast, initiallySettled));
 
-  const paused = Boolean(soloControls?.paused);
-  const effectiveRegularMs = soloControls
-    ? soloControls.speedMs
-    : regularDurationMs;
+  const paused = soloControls.paused;
+  const effectiveRegularMs = soloControls.speedMs;
 
   const onLiveOverlaysRef = useRef(onLiveOverlays);
   const onSettledRef = useRef(onSettled);
@@ -487,7 +451,7 @@ function UclMulticastPopupBoardInner({
     [cast.matches],
   );
 
-  // Wall-clock + rAF timeline (background-tab resilient, pause-safe, speed-change-safe, synced to multiplayer PK cadence)
+  // Wall-clock + rAF timeline (background-tab resilient, pause-safe, speed-change-safe)
   useEffect(() => {
     // Already-settled cast remounted after a post-match modal: never replay from 0'
     if (initiallySettled) {
@@ -543,10 +507,7 @@ function UclMulticastPopupBoardInner({
 
       const tl = timelineRef.current;
       const curRegMs = Math.max(1000, regularMsRef.current);
-      const curExtraMs =
-        curRegMs === DEFAULT_REGULAR_DURATION_MS
-          ? DEFAULT_EXTRA_DURATION_MS
-          : Math.max(1200, Math.round(curRegMs * 0.34));
+      const curExtraMs = Math.max(1200, Math.round(curRegMs * 0.34));
 
       if (tl.regProgress < 1 && dt > 0) {
         const remainingRegMs = (1 - tl.regProgress) * curRegMs;
@@ -735,12 +696,6 @@ function UclMulticastPopupBoardInner({
     onLiveOverlaysRef.current(overlays, clock.phase === 'final');
   }, [cast.matches, bracketTiesSignature, clock.minute, clock.phase]);
 
-  const nicknameByClubId = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const human of humans) map[human.clubId] = human.nickname;
-    return map;
-  }, [humans]);
-
   const { minute, phase, revealedPenKicks } = clock;
 
   const latestGoal = useMemo(() => {
@@ -800,11 +755,7 @@ function UclMulticastPopupBoardInner({
   const boardContent = (
     <div
       id={boardId}
-      className={`overflow-hidden ${
-        inline
-          ? 'rounded-lg border border-sky-500/35 bg-ucl'
-          : 'modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col border-sky-500/30 bg-ucl'
-      }`}
+      className="overflow-hidden modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col border-sky-500/30 bg-ucl"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b border-line px-3.5 py-2.5 sm:px-4 sm:py-3">
@@ -814,7 +765,7 @@ function UclMulticastPopupBoardInner({
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {soloControls?.statusPill && (
+          {soloControls.statusPill && (
             <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200">
               {soloControls.statusPill}
             </span>
@@ -854,8 +805,8 @@ function UclMulticastPopupBoardInner({
         </div>
       </div>
 
-      {/* Single-player ONLY playback & takeover bar (strictly absent in multiplayer) */}
-      {soloControls && !soloControls.hidePlaybackControls && (
+      {/* Playback & takeover bar */}
+      {!soloControls.hidePlaybackControls && (
         <div
           id="solo-ucl-cast-controls"
           className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3.5 py-2 sm:px-4"
@@ -948,13 +899,7 @@ function UclMulticastPopupBoardInner({
       )}
 
       {/* Score cards */}
-      <div
-        className={
-          inline
-            ? ''
-            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y overflow-x-hidden'
-        }
-      >
+      <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y overflow-x-hidden">
         <div
           className={`grid grid-cols-1 gap-2 p-3 ${
             cast.matches.length > 1 ? 'sm:grid-cols-2' : ''
@@ -968,7 +913,6 @@ function UclMulticastPopupBoardInner({
               phase={phase}
               revealedPenKicks={revealedPenKicks}
               clubsById={clubsById}
-              nicknameByClubId={nicknameByClubId}
               myClubId={myClubId}
               hideLabel={match.label === cast.title}
               squads={squads}
@@ -1009,8 +953,6 @@ function UclMulticastPopupBoardInner({
       {footerSlot && <div className="shrink-0">{footerSlot}</div>}
     </div>
   );
-
-  if (inline) return boardContent;
 
   return (
     <div

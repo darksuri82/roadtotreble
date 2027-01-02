@@ -885,7 +885,7 @@ export function TitleScreen() {
                 >
                   <span className="whitespace-nowrap truncate">멀티플레이</span>
                   <span className="hidden sm:inline text-[10px] font-semibold text-sky-300 whitespace-nowrap">
-                    1v1 · 리그
+                    1v1
                   </span>
                 </button>
 

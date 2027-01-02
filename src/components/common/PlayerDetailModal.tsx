@@ -34,7 +34,6 @@ import { useGame } from '../../store/GameContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { PlayerConditionState } from '../../types/condition';
 import type {
-  AwakeningPremonitionRecord,
   ManagerTraitId,
   PlayerSlotSynergy,
 } from '../../types/game';
@@ -48,7 +47,6 @@ import {
 } from '../../types/player';
 import type {
   Player,
-  PlayerAwakeningRecord,
   SubPosition,
 } from '../../types/player';
 import type { PlayerCompetitionStatsBreakdown } from '../../utils/playerLookup';
@@ -72,12 +70,6 @@ interface PlayerDetailModalProps {
   condition?: PlayerConditionState | null;
   /** When true (e.g. Dream Match / Hall of Fame / Multiplayer), do not fall back to single-player GameContext season state */
   ignoreSeasonCondition?: boolean;
-  /** Optional explicit overrides for Multiplayer League / isolated views */
-  adaptationMatchesRemaining?: number;
-  focusedPlayerIdsOverride?: string[];
-  awakeningPremonitionsOverride?: Record<string, AwakeningPremonitionRecord>;
-  awakenedPlayersOverride?: Record<string, PlayerAwakeningRecord>;
-  onToggleFocusedPlayerOverride?: (playerId: string) => void;
   /** v12.78 teammates for the [1:1 비교] tab (none = no tab) */
   comparePool?: Player[];
   /** v12.78 swap this player's squad place with the compared one */
@@ -95,11 +87,6 @@ export function PlayerDetailModal({
   competitionStats = null,
   condition: conditionProp = null,
   ignoreSeasonCondition = false,
-  adaptationMatchesRemaining,
-  focusedPlayerIdsOverride,
-  awakeningPremonitionsOverride,
-  awakenedPlayersOverride,
-  onToggleFocusedPlayerOverride,
   comparePool,
   onSwapWithPlayer,
   onClose,
@@ -125,42 +112,25 @@ export function PlayerDetailModal({
 
   if (!player) return null;
 
-  const hasExplicitOverride = Boolean(
-    focusedPlayerIdsOverride !== undefined ||
-      awakeningPremonitionsOverride !== undefined ||
-      adaptationMatchesRemaining !== undefined ||
-      onToggleFocusedPlayerOverride !== undefined,
-  );
-  const isInUserCurrentSquad = hasExplicitOverride
-    ? Boolean(onToggleFocusedPlayerOverride)
-    : !ignoreSeasonCondition &&
-      Boolean(state.season) &&
-      [...state.starters, ...state.bench].some((p) => p?.id === player.id);
-  const effectiveAwakenedPlayers = hasExplicitOverride
-    ? awakenedPlayersOverride
-    : state.season?.awakenedPlayers;
-  const focusedIds = hasExplicitOverride
-    ? (focusedPlayerIdsOverride ?? [])
-    : (state.season?.focusedDevelopmentPlayerIds ?? []);
+  const isInUserCurrentSquad =
+    !ignoreSeasonCondition &&
+    Boolean(state.season) &&
+    [...state.starters, ...state.bench].some((p) => p?.id === player.id);
+  const effectiveAwakenedPlayers = state.season?.awakenedPlayers;
+  const focusedIds = state.season?.focusedDevelopmentPlayerIds ?? [];
   const isFocusedDev = isInUserCurrentSquad && focusedIds.includes(player.id);
   const canToggleFocusedDev =
     isInUserCurrentSquad &&
     isEligibleForFocusedDevelopment(player, effectiveAwakenedPlayers) &&
     (isFocusedDev || focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS);
-  const premonitionRec = hasExplicitOverride
-    ? (awakeningPremonitionsOverride?.[player.id] ?? null)
-    : isInUserCurrentSquad
-      ? (state.season?.awakeningPremonitions?.[player.id] ?? null)
-      : null;
-  const adaptationRem =
-    adaptationMatchesRemaining !== undefined
-      ? adaptationMatchesRemaining
-      : isInUserCurrentSquad
-        ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
-        : 0;
-  const handleToggleFocused = onToggleFocusedPlayerOverride ?? toggleFocusedDevelopmentPlayer;
+  const premonitionRec = isInUserCurrentSquad
+    ? (state.season?.awakeningPremonitions?.[player.id] ?? null)
+    : null;
+  const adaptationRem = isInUserCurrentSquad
+    ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
+    : 0;
   const showGrowthSubtab =
-    (isInUserCurrentSquad && !hasExplicitOverride) ||
+    isInUserCurrentSquad ||
     Boolean(player.growthLog && player.growthLog.length > 0);
   const showCompareSubtab = (comparePool ?? []).some((p) => p.id !== player.id);
   const activeSubTab = subTab && subTab.playerId === player.id ? subTab.tab : null;
@@ -576,7 +546,7 @@ export function PlayerDetailModal({
             <PlayerGrowthDetailPanel
               player={player}
               ctx={
-                ignoreSeasonCondition || hasExplicitOverride
+                ignoreSeasonCondition
                   ? {}
                   : buildGrowthLogContext(state.season)
               }
@@ -678,7 +648,7 @@ export function PlayerDetailModal({
                     <button
                       type="button"
                       disabled={!canToggleFocusedDev}
-                      onClick={() => handleToggleFocused(player.id)}
+                      onClick={() => toggleFocusedDevelopmentPlayer(player.id)}
                       className={`min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-bold tabular-nums whitespace-nowrap transition-colors duration-150 ${
                         isFocusedDev
                           ? 'border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/20 cursor-pointer'

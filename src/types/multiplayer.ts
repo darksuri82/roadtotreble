@@ -13,16 +13,19 @@ import type {
   MatchResult,
   TacticId,
 } from './league';
-import type {
-  MpLeagueActivity,
-  MpLeagueSettings,
-  MpLeagueSquadPayload,
-} from './mpLeague';
 import type { Player } from './player';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from './tactics';
 
-/** Extensible multiplayer room modes (Phase 2 multi-league ready) */
-export type MpRoomMode = '1v1' | '1v1_blind' | '1v1_blind_draft' | 'multi_league';
+export type MpRoomMode = '1v1' | '1v1_blind' | '1v1_blind_draft';
+
+/** v15.4: the longest a break of a match waits, counted from the first manager's lock. */
+export const MP_BREAK_WAIT_MAX_MS = 180_000;
+
+/** Time left at a break that began to wait at `sinceMs` (0 once it is over, null when unknown). */
+export function getMpBreakWaitRemainingMs(sinceMs: number | null | undefined, nowMs: number): number | null {
+  if (sinceMs === null || sinceMs === undefined || !Number.isFinite(sinceMs)) return null;
+  return Math.max(0, Math.min(MP_BREAK_WAIT_MAX_MS, MP_BREAK_WAIT_MAX_MS - (nowMs - sinceMs)));
+}
 
 export type MpRoomStatus =
   | 'lobby'
@@ -69,8 +72,6 @@ export interface MpRoomSettings {
   draftGeneration?: number;
   /** Incremented on every match start / same-team rematch */
   matchNumber?: number;
-  /** v8.0 multi league host settings (only present when mode === 'multi_league') */
-  league?: MpLeagueSettings;
 }
 
 /**
@@ -231,10 +232,6 @@ export interface MpRoomPlayerRow {
   draft_completed: boolean;
   lineup_payload: MpLineupPayload | null;
   tactic_submission: MpTacticSubmission | null;
-  /** v8.0 multi league: player-owned squad (absent until the v8.0 SQL is applied) */
-  league_payload?: MpLeagueSquadPayload | null;
-  /** v8.0 multi league: pause lock + acknowledgements */
-  activity?: MpLeagueActivity | null;
   updated_at: string;
 }
 

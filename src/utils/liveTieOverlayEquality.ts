@@ -18,7 +18,6 @@ export function areLiveTieOverlaysEqual(
       x.liveGoalsB !== y.liveGoalsB ||
       x.clockLabel !== y.clockLabel ||
       x.isLive !== y.isLive ||
-      Boolean(x.isH2H) !== Boolean(y.isH2H) ||
       x.penaltyScoreA !== y.penaltyScoreA ||
       x.penaltyScoreB !== y.penaltyScoreB
     ) {

@@ -4624,7 +4624,7 @@ export function resimulateRemainingSecondHalf(params: {
   awayRoster: Player[];
   userContext: UserMatchContext;
   /**
-   * v12.77 synced PvP: the other human manager's live context (1v1 · multi-league friend match). Left out
+   * v12.77 synced PvP: the other human manager's live context (1v1). Left out
    * (single, story, dream) the opponent side reads as the club it always did, so those results never move.
    */
   opponentUserContext?: UserMatchContext;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import seasonSummarySrc from '../components/league/SeasonSummary.tsx?raw';
 import legacyHubSrc from '../components/legacy/LegacyHubModal.tsx?raw';
-import mpFinalBoardSrc from '../components/multiplayer/league/MpLeagueFinalBoard.tsx?raw';
 import { computeSeasonAwards } from '../engine/awardsEngine';
 import {
   FFP_TIER1_SCORE_MULTIPLIER,
@@ -179,7 +178,7 @@ describe('v9.2.3 — Best GK/DF separation, FFP Tier 1/2 penalty labels & transf
     ).toContain('FFP 2단계');
 
     // Guard against regression to hardcoded "FFP 2단계 예산 초과 감점" in UI files
-    for (const src of [legacyHubSrc, seasonSummarySrc, mpFinalBoardSrc]) {
+    for (const src of [legacyHubSrc, seasonSummarySrc]) {
       expect(src).not.toContain('FFP 2단계 예산 초과 감점');
       expect(src).toContain('formatFfpScorePenaltyLabel');
     }

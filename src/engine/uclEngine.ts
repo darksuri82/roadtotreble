@@ -244,7 +244,6 @@ export function createUclTournamentState(params: {
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
-  humanClubIds?: Set<string>;
   userParticipated?: boolean;
   /** Optional evolved rosters for the 16 non-Top-5 UCL clubs (Dynasty Season 2..3) */
   externalRostersOverride?: Record<string, Player[]>;
@@ -263,7 +262,6 @@ export function createUclTournamentState(params: {
     otherLeagues,
     excludeIds,
     ownedIds,
-    humanClubIds,
     userParticipated = true,
     externalRostersOverride,
     rng = Math.random,
@@ -298,10 +296,6 @@ export function createUclTournamentState(params: {
       ...(domesticRecord ? { domesticRecord } : {}),
     });
     if (club.id !== USER_CLUB_ID) {
-      if (humanClubIds?.has(club.id) && userAiRosters[club.id]) {
-        aiRosters[club.id] = userAiRosters[club.id];
-        return;
-      }
       const resolvedLeagueId: LeagueId =
         originLeagueId === 'other' ? 'epl' : originLeagueId;
       if (roster) {
@@ -787,7 +781,6 @@ export function simulateUclLeaguePhaseRound(params: {
   conditionMap?: PlayerConditionMap;
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
-  humanClubIds?: Set<string>;
   rng?: () => number;
 }): {
   ucl: UclTournamentState;
@@ -804,7 +797,6 @@ export function simulateUclLeaguePhaseRound(params: {
     conditionMap,
     excludeIds,
     ownedIds,
-    humanClubIds,
     rng = Math.random,
   } = params;
 
@@ -845,10 +837,8 @@ export function simulateUclLeaguePhaseRound(params: {
       fix.homeTeamId === userClubId || fix.awayTeamId === userClubId;
     const homeClub = clubsById[fix.homeTeamId];
     const awayClub = clubsById[fix.awayTeamId];
-    const homeIsHuman =
-      fix.homeTeamId === userClubId || Boolean(humanClubIds?.has(fix.homeTeamId));
-    const awayIsHuman =
-      fix.awayTeamId === userClubId || Boolean(humanClubIds?.has(fix.awayTeamId));
+    const homeIsHuman = fix.homeTeamId === userClubId;
+    const awayIsHuman = fix.awayTeamId === userClubId;
 
     const homePrep = homeIsHuman
       ? null
@@ -1117,7 +1107,6 @@ export function advanceUclKnockoutLeg(params: {
   conditionMap?: PlayerConditionMap;
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
-  humanClubIds?: Set<string>;
   rng?: () => number;
 }): {
   ucl: UclTournamentState;
@@ -1134,7 +1123,6 @@ export function advanceUclKnockoutLeg(params: {
     conditionMap,
     excludeIds,
     ownedIds,
-    humanClubIds,
     rng = Math.random,
   } = params;
 
@@ -1175,7 +1163,7 @@ export function advanceUclKnockoutLeg(params: {
   let userEliminatedAt = ucl.userEliminatedAt;
 
   const prepSide = (teamId: string) => {
-    if (teamId === userClubId || humanClubIds?.has(teamId)) {
+    if (teamId === userClubId) {
       return {
         roster:
           teamId === userClubId && userContext
@@ -1640,7 +1628,6 @@ export function simulateUclToCompletion(params: {
   conditionMap?: PlayerConditionMap;
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
-  humanClubIds?: Set<string>;
   rng?: () => number;
   shouldStopBeforeMatch?: (ucl: UclTournamentState) => boolean;
   onStepComplete?: (
@@ -1681,7 +1668,6 @@ export function simulateUclToCompletion(params: {
         conditionMap: params.conditionMap,
         excludeIds: params.excludeIds,
         ownedIds: params.ownedIds,
-        humanClubIds: params.humanClubIds,
         rng,
       });
       curUcl = res.ucl;
@@ -1697,7 +1683,6 @@ export function simulateUclToCompletion(params: {
         conditionMap: params.conditionMap,
         excludeIds: params.excludeIds,
         ownedIds: params.ownedIds,
-        humanClubIds: params.humanClubIds,
         rng,
       });
       curUcl = res.ucl;
