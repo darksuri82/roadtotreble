@@ -12,6 +12,7 @@ import {
 } from '../engine/pitchComboAttack';
 import { LONE_MARKER_PULL_MAX, resolveLoneMarkerPull } from '../engine/pitchIndividualLicense';
 import { isCombination, MOVE_GAP_SEC, noteMovePass, noteMoveShot, readMove, resolveComboPath, stepMoveLedger } from '../engine/pitchMoveLedger';
+import { stepMotionDressV2 } from '../engine/pitchMotionDressV2';
 import { beginLiveMoment, noteOneOnOneOpen, ONE_ON_ONE_CLOSED_SEC, stepLiveMoment } from '../engine/pitchLiveResolve';
 import {
   isKeeperBeaten,
@@ -146,6 +147,28 @@ describe('v15.5 a keeper who has been taken round', () => {
     expect(flat.length).toBeGreaterThan(30);
     expect(flat.every(([, pose, frame]) => pose === 'gk_dive' && frame >= 4)).toBe(true);
     expect(poses[poses.length - 1][1]).toBe('gk_low_collapse_save');
+  });
+
+  it('is drawn in his own fall: never in the body of a save, which ends up in the air', () => {
+    const dressed = (beaten: boolean) => {
+      let n = 0;
+      for (let i = 0; i < 40; i += 1) {
+        const s = newSim('v1560-fall');
+        const gk = s.awayAgents[0];
+        s.simTime = 20 + i;
+        put(gk, 98, 0);
+        s.ball.x = 96 / LM;
+        s.ball.y = 0.5;
+        stepMotionDressV2(s);
+        if (beaten) gk.gkBeatenUntil = s.simTime + KEEPER_ROUNDED_DOWN_SEC;
+        setAgentPose(gk, 'gk_dive', KEEPER_ROUNDED_DOWN_SEC, 'none');
+        stepMotionDressV2(s);
+        if (gk.motionVariant) n += 1;
+      }
+      return n;
+    };
+    expect(dressed(false)).toBeGreaterThan(5);
+    expect(dressed(true)).toBe(0);
   });
 });
 

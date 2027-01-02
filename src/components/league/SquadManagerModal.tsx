@@ -497,8 +497,9 @@ export function SquadManagerModal({
                 </button>
               )}
             <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums whitespace-nowrap">
-              공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비{' '}
-              {formatDecimal1(ratings.effectiveDef)}
+              공격 <strong className="text-slate-200">{formatDecimal1(ratings.effectiveAtt)}</strong> 중원{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveMid)}</strong> 수비{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveDef)}</strong>
             </span>
           </div>
         </div>

@@ -453,6 +453,8 @@ function dressKeeper(state: PitchSimState, mem: MotionV2Memory, gk: PlayerAgentS
     return;
   }
   if (!V13_SAVE_BASES.has(base)) return;
+  // v15.6 taken round and down on the grass: that body is no save, and a save's strip ends up in the air
+  if ((gk.gkBeatenUntil ?? -1) > state.simTime) return;
   const shot = ball.flightType === 'shot';
   const pre = mem.ball;
   const meetY = shot && ball.ownerIdx === null ? ball.destY : ball.y;
