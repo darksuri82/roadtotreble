@@ -26,6 +26,7 @@ import { resolveAgentSpriteFrame } from '../engine/pitchPixelSprites';
 import { createPitchSimState, FIXED_DT, stepPitchSim } from '../engine/pitchSimEngine';
 import { KEEPER_ROUNDED_DOWN_SEC, KEEPER_ROUNDED_GETUP_SEC, setAgentPose, stepRoundedKeeperBody } from '../engine/pitchSkillBallPhysics';
 import type { PitchSimState, PlayerAgentState } from '../engine/pitchSimTypes';
+import { OPEN_PLAY_SHOT_CORNER_MAX_Y, OPEN_PLAY_SHOT_CORNER_MIN_Y, pickEmptyNetY } from '../engine/pitchTacticalAiEngine';
 import { resolveTacticIdentityProfile } from '../engine/pitchTacticalGrammar';
 import type { TacticId } from '../types/league';
 
@@ -145,6 +146,24 @@ describe('v15.5 a keeper who has been taken round', () => {
     expect(flat.length).toBeGreaterThan(30);
     expect(flat.every(([, pose, frame]) => pose === 'gk_dive' && frame >= 4)).toBe(true);
     expect(poses[poses.length - 1][1]).toBe('gk_low_collapse_save');
+  });
+});
+
+describe('v15.6 the empty net', () => {
+  const at = (x: number, y: number, sentOff = false) => ({ x, y, sentOff }) as unknown as PlayerAgentState;
+
+  it('he rolls it past whoever is running back, not into him', () => {
+    const keeper = at(0.9, 0.5);
+    const low = pickEmptyNetY(0.93, 0.55, 0.995, [keeper, at(0.97, 0.57)]);
+    const high = pickEmptyNetY(0.93, 0.45, 0.995, [keeper, at(0.97, 0.43)]);
+    expect(low).toBeLessThan(0.5);
+    expect(high).toBeGreaterThan(0.5);
+    for (const y of [low, high]) {
+      expect(y).toBeGreaterThanOrEqual(OPEN_PLAY_SHOT_CORNER_MIN_Y);
+      expect(y).toBeLessThanOrEqual(OPEN_PLAY_SHOT_CORNER_MAX_Y);
+    }
+    // a man sent off or behind the ball is nobody's business
+    expect(pickEmptyNetY(0.93, 0.55, 0.995, [keeper, at(0.97, 0.57, true), at(0.8, 0.55)])).toBe(pickEmptyNetY(0.93, 0.55, 0.995, [keeper]));
   });
 });
 

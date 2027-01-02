@@ -1320,6 +1320,34 @@ export const OPEN_PLAY_SHOT_AIM_DEPTH = 0.995;
 export const OPEN_PLAY_SHOT_CORNER_MIN_Y = 0.415;
 export const OPEN_PLAY_SHOT_CORNER_MAX_Y = 0.585;
 
+/** v15.6 how finely he looks along the goal mouth for the way in, once the keeper is on the grass. */
+const EMPTY_NET_AIM_STEPS = 6;
+/** ... and the stretch of it with the most room past everyone between him and the line, the man lying there included. */
+export function pickEmptyNetY(fromX: number, fromY: number, goalX: number, defenders: readonly PlayerAgentState[]): number {
+  const lx = (goalX - fromX) * PITCH_LENGTH_M;
+  let best = 0.5;
+  let bestM = -1;
+  for (let k = 0; k <= EMPTY_NET_AIM_STEPS; k += 1) {
+    const ty = lerp(OPEN_PLAY_SHOT_CORNER_MIN_Y, OPEN_PLAY_SHOT_CORNER_MAX_Y, k / EMPTY_NET_AIM_STEPS);
+    const ly = (ty - fromY) * PITCH_WIDTH_M;
+    const len2 = Math.max(1e-4, lx * lx + ly * ly);
+    let clearM = 9;
+    for (const d of defenders) {
+      if (d.sentOff) continue;
+      const dx = (d.x - fromX) * PITCH_LENGTH_M;
+      const dy = (d.y - fromY) * PITCH_WIDTH_M;
+      const t = (dx * lx + dy * ly) / len2;
+      if (t <= 0 || t > 1.1) continue;
+      clearM = Math.min(clearM, Math.hypot(lx * t - dx, ly * t - dy));
+    }
+    if (clearM > bestM) {
+      bestM = clearM;
+      best = ty;
+    }
+  }
+  return best;
+}
+
 /**
  * v12.35 honest open-play shot. The shooter picks a corner of the real goal (`atkX 0.995`,
  * y `0.415..0.585`) and nothing else: never a defender's body, never the keeper's reach. His finishing
@@ -1383,11 +1411,16 @@ export function launchOpenPlayShotOnGoal(
     if (nearLaneClearance(other) > chosenClearance) side = other;
   }
   const cornerInset = nextSimRng(state) * 0.04;
-  const cornerY = side < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y + cornerInset : OPEN_PLAY_SHOT_CORNER_MAX_Y - cornerInset;
+  let cornerY = side < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y + cornerInset : OPEN_PLAY_SHOT_CORNER_MAX_Y - cornerInset;
+  // v15.6 the keeper is on the grass: only the men running back matter, so he rolls it past them
+  const keeperBeaten = state.liveResolve && isKeeperBeaten(state, defenders[0]);
+  if (keeperBeaten) {
+    cornerY = pickEmptyNetY(fromX, fromY, goalX, defenders);
+    side = cornerY < 0.5 ? -1 : 1;
+  }
 
   // 2) Execution: finishing keeps it inside the post, a poor strike drifts onto / past the frame
   // v15.5 through on goal he has time to look; with the keeper on the grass the net is empty
-  const keeperBeaten = state.liveResolve && isKeeperBeaten(state, defenders[0]);
   const calm = keeperBeaten
     ? EMPTY_NET_ON_TARGET_BONUS
     : finish

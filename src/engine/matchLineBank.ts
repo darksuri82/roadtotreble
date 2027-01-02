@@ -197,7 +197,7 @@ export function liveGoalLine(p: LiveGoalLineInput): string {
           `${aGa} 만들어 준 기회, ${sGa} 차 넣습니다. 골!`,
           `${scorer}, 골! 도움은 ${assist}.`,
         ]
-      : [`${scorer}의 슈팅, 골!`, `${sGa} 직접 만들고 직접 넣습니다. 골!`, `${sGa} 틈을 놓치지 않고 차 넣습니다. 골!`, `${scorer}의 발끝에서 골이 나옵니다!`],
+      : [`${scorer}의 슈팅, 골!`, `${sGa} 망설이지 않고 때려 넣습니다. 골!`, `${sGa} 틈을 놓치지 않고 차 넣습니다. 골!`, `${scorer}의 발끝에서 골이 나옵니다!`],
   );
 }
 
