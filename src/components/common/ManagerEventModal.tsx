@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
 import { playUiSfx } from '../../engine/uiSfx';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
@@ -23,8 +22,6 @@ interface ManagerEventModalProps {
   userClub?: UserClubProfile;
   /** no head coach hired yet: the coaching staff speaks */
   hasHeadCoach?: boolean;
-  /** v15.4 multiplayer: time left to answer */
-  waitSlot?: ReactNode;
   onSelectChoice: (choiceId: string) => void;
   onDismissResolution: () => void;
 }
@@ -72,7 +69,6 @@ export function ManagerEventModal({
   managerName,
   userClub,
   hasHeadCoach = true,
-  waitSlot,
   onSelectChoice,
   onDismissResolution,
 }: ManagerEventModalProps) {
@@ -136,12 +132,9 @@ export function ManagerEventModal({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-3 p-4">
           <div className="space-y-1">
             {activeEvent && (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-400 break-keep">
-                  {hasHeadCoach ? activeEvent.speakerLabel : activeEvent.speakerLabel.replace('수석코치', '코치진')}
-                </p>
-                {waitSlot}
-              </div>
+              <p className="text-[11px] font-semibold text-slate-400 break-keep">
+                {hasHeadCoach ? activeEvent.speakerLabel : activeEvent.speakerLabel.replace('수석코치', '코치진')}
+              </p>
             )}
             <h3 id="manager-event-title" className="modal-title">
               {title}

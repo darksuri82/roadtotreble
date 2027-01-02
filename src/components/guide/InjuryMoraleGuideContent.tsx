@@ -404,9 +404,6 @@ export function InjuryMoraleGuideContent() {
             덜 급한 질문은 핸드폰으로 옵니다. 지난 경기나 다음 경기를 두고 물으면 다음 경기 전까지, 나머지는{' '}
             {INBOX_ANSWER_WINDOW}경기 안에 답하면 됩니다. 답하지 않아도 불이익은 없습니다.
           </GuideRule>
-          <GuideRule name="멀티 리그">
-            친구들이 같은 라운드에 함께 답합니다. 8라운드 이상 간격을 두고 한 시즌에 최대 4번입니다.
-          </GuideRule>
         </GuideRules>
       </div>
     </div>

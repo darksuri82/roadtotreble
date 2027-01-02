@@ -12,9 +12,9 @@ import { isCompatibleSubPosition } from './positionEngine';
 export const DEFAULT_ROULETTE_LEGEND_RATE = 0.025; // 2.5% per reel
 export const TOP4_TRANSFER_LEGEND_RATE = 0.04; // 4.0% per reel when Top 4
 export const CANDIDATES_PER_REEL = 3; // 2-3 candidates per club/legend slot
+export const ROULETTE_REEL_COUNT = 3; // clubs per spin
 
 export interface SpinRouletteOptions {
-  reelCount?: number;
   candidatesPerReel?: number;
   legendRate?: number;
   allowedLeagueIds?: LeagueId[];
@@ -201,7 +201,6 @@ export function spinClubRoulette(
   options: SpinRouletteOptions = {},
 ): RouletteReelResult[] {
   const {
-    reelCount = 3,
     candidatesPerReel = CANDIDATES_PER_REEL,
     legendRate = DEFAULT_ROULETTE_LEGEND_RATE,
     allowedLeagueIds,
@@ -218,7 +217,7 @@ export function spinClubRoulette(
     ? ALL_CLUBS_WITH_LEAGUE.filter((entry) => allowedSet.has(entry.leagueId))
     : ALL_CLUBS_WITH_LEAGUE;
   const clubPool =
-    leagueFilteredClubs.length >= reelCount
+    leagueFilteredClubs.length >= ROULETTE_REEL_COUNT
       ? leagueFilteredClubs
       : ALL_CLUBS_WITH_LEAGUE;
 
@@ -226,7 +225,7 @@ export function spinClubRoulette(
   const pickedClubIds = new Set<string>();
   const results: RouletteReelResult[] = [];
 
-  for (let reelIndex = 0; reelIndex < reelCount; reelIndex += 1) {
+  for (let reelIndex = 0; reelIndex < ROULETTE_REEL_COUNT; reelIndex += 1) {
     const rolledLegend = rng() < legendRate;
 
     if (rolledLegend) {

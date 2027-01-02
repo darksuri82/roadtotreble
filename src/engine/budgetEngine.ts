@@ -224,73 +224,6 @@ export function evaluateSquadBudget(
 }
 
 /**
- * Resolves the FFP-adjusted transfer attempt limit for Window 1, 2, or 3.
- * Window 4 (UCL Special) always returns `defaultAttempts` (3).
- * Falls back cleanly from `ffpTier` for older saves missing `window1MaxAttempts` / `window3MaxAttempts`.
- */
-export function getFfpWindowMaxAttempts(
-  budget: SeasonBudgetState | undefined | null,
-  windowIndex: number,
-  defaultAttempts = 3,
-): number {
-  if (!budget || budget.ffpTier === 0) return defaultAttempts;
-  if (windowIndex === 1) {
-    if (typeof budget.window1MaxAttempts === 'number') {
-      return budget.window1MaxAttempts;
-    }
-    return budget.ffpTier === 2
-      ? FFP_TIER2_WINDOW1_MAX_ATTEMPTS
-      : FFP_TIER1_WINDOW1_MAX_ATTEMPTS;
-  }
-  if (windowIndex === 2) {
-    if (typeof budget.window2MaxAttempts === 'number') {
-      return budget.window2MaxAttempts;
-    }
-    return budget.ffpTier === 2
-      ? FFP_TIER2_WINDOW2_MAX_ATTEMPTS
-      : FFP_TIER1_WINDOW2_MAX_ATTEMPTS;
-  }
-  if (windowIndex === 3) {
-    if (typeof budget.window3MaxAttempts === 'number') {
-      return budget.window3MaxAttempts;
-    }
-    return budget.ffpTier === 2
-      ? FFP_TIER2_WINDOW3_MAX_ATTEMPTS
-      : FFP_TIER1_WINDOW3_MAX_ATTEMPTS;
-  }
-  return defaultAttempts;
-}
-
-/**
- * Resolves whether a given FFP tier imposes a transfer embargo (0 attempts) on `windowIndex`.
- * Tier 2 freezes Window 1 & Window 3; Window 2 allows 1 attempt and UCL Special allows 3 attempts.
- */
-export function isFfpTierEmbargoWindow(
-  ffpTier: FfpTier,
-  windowIndex: number,
-  isUclSpecial = false,
-): boolean {
-  if (isUclSpecial || ffpTier !== 2) return false;
-  if (windowIndex === 1) return FFP_TIER2_WINDOW1_MAX_ATTEMPTS <= 0;
-  if (windowIndex === 2) return FFP_TIER2_WINDOW2_MAX_ATTEMPTS <= 0;
-  if (windowIndex === 3) return FFP_TIER2_WINDOW3_MAX_ATTEMPTS <= 0;
-  return false;
-}
-
-/**
- * Resolves whether the given season budget imposes a transfer embargo (0 attempts) on `windowIndex`.
- */
-export function isFfpEmbargoWindow(
-  budget: SeasonBudgetState | undefined | null,
-  windowIndex: number,
-  options?: { isUclSpecial?: boolean },
-): boolean {
-  if (options?.isUclSpecial) return false;
-  if (!budget || budget.ffpTier === 0) return false;
-  return getFfpWindowMaxAttempts(budget, windowIndex, 3) <= 0;
-}
-
-/**
  * Locks a drafted 16-player squad's initial budget evaluation into a persistent SeasonBudgetState.
  */
 export function createSeasonBudgetState(
@@ -475,23 +408,8 @@ export function formatFfpBadgeSummary(
     windowIndex?: number;
     isUclSpecial?: boolean;
     isEmbargo?: boolean;
-    /** Multiplayer league: three short windows instead of one winter market, no loans. */
-    multiplayer?: boolean;
   },
 ): string {
-  if (options?.multiplayer && ffpTier >= 1) {
-    const chem = ffpTier === 2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY;
-    const score = ffpTier === 2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT;
-    if (options.windowIndex !== undefined) {
-      const now = options.isEmbargo ? `${options.windowIndex}차 영입 불가 · ` : '';
-      return `FFP ${ffpTier}단계 · ${now}케미 -${chem} · 시즌 점수 -${score}%`;
-    }
-    const rule =
-      ffpTier === 2
-        ? `1·3차 영입 불가 · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
-        : `이적시장마다 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
-    return `FFP ${ffpTier}단계 · ${rule} · 케미 -${chem} · 시즌 점수 -${score}%`;
-  }
   if (ffpTier === 2) {
     if (options?.isEmbargo) {
       return `FFP 2단계 · 현금 영입 금지 (임대 ${FFP_TIER2_WINTER_MAX_LOANS}건만 · 케미 -${FFP_TIER2_CHEM_PENALTY})`;
@@ -504,31 +422,13 @@ export function formatFfpBadgeSummary(
   return '예산 준수';
 }
 
-/** What a multiplayer FFP stage takes away in the 1st, 2nd and 3rd transfer windows. */
-export function describeMpFfpTransferRule(ffpTier: 1 | 2): string {
-  return ffpTier === 2
-    ? `1·3차 이적시장 영입 불가, 2차는 협상 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회`
-    : `이적시장마다 협상 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`;
-}
-
 /**
  * Single-source-of-truth detailed `?` popover items for active FFP sanctions.
  */
 export function buildFfpPenaltyHelpItems(
   budget: SeasonBudgetState,
-  options?: { multiplayer?: boolean },
 ): string[] {
   const spendLine = `€${budget.initialSpentM}M 지출, 한도 €${budget.capM}M (€${budget.excessM}M 초과, +${budget.excessPct}%)`;
-  if (options?.multiplayer && budget.ffpTier >= 1) {
-    const tier2 = budget.ffpTier === 2;
-    return [
-      spendLine,
-      `드래프트 이월금 없음, 시즌 내내 팀 케미 -${tier2 ? FFP_TIER2_CHEM_PENALTY : FFP_TIER1_CHEM_PENALTY}`,
-      describeMpFfpTransferRule(tier2 ? 2 : 1),
-      `지면 사기가 ${tier2 ? FFP_TIER2_LOSS_MORALE_EXTRA : FFP_TIER1_LOSS_MORALE_EXTRA}단계 더 떨어짐`,
-      `시즌 점수 -${tier2 ? FFP_TIER2_SCORE_PENALTY_PCT : FFP_TIER1_SCORE_PENALTY_PCT}%`,
-    ];
-  }
   if (budget.ffpTier === 2) {
     return [
       spendLine,

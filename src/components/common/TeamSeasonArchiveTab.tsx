@@ -20,11 +20,9 @@ import { formatFormationShort } from '../../data/formations';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_SCORE_PENALTY_PCT,
-  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_SCORE_PENALTY_PCT,
-  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
   UNCAPPED_BUDGET_M,
 } from '../../engine/budgetEngine';
 import {
@@ -92,14 +90,10 @@ export interface TeamSeasonArchiveTabProps {
   teamStats: PlayerSeasonStats[];
   /** Optional pre-built rich solo/MP TeamSeasonStory (auto-synthesized if omitted) */
   teamStory?: TeamSeasonStory | null;
-  /** Optional MP H2H record for richer auto-generated MP team story */
-  h2hSummary?: { wins: number; draws: number; losses: number } | null;
   /** Optional current Dynasty season number (1..3) for awakening separation */
   currentSeasonNumber?: number;
   /** Optional list of player IDs awakened specifically in this season */
   thisSeasonAwakenedIds?: string[];
-  /** When true (e.g. multiplayer), isolate PitchBoard from single-player GameContext */
-  isolateFromGameContext?: boolean;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
   onInspectStats?: (stats: PlayerSeasonStats) => void;
 }
@@ -140,10 +134,8 @@ export function TeamSeasonArchiveTab({
   honors = [],
   teamStats,
   teamStory = null,
-  h2hSummary = null,
   currentSeasonNumber = 1,
   thisSeasonAwakenedIds,
-  isolateFromGameContext = false,
   onInspectPlayer,
   onInspectStats,
 }: TeamSeasonArchiveTabProps) {
@@ -248,17 +240,12 @@ export function TeamSeasonArchiveTab({
     return sorted[0] ?? null;
   }, [teamStats]);
 
-  // Solo and multiplayer enforce FFP differently: one winter window against three numbered windows.
   const ffpBadge = useMemo(() => {
     if (!budgetState) return null;
     if (budgetState.ffpTier === 2) {
       return {
         label: `FFP 2단계 (+${budgetState.excessPct}%)`,
-        sub: `${
-          isolateFromGameContext
-            ? `영입은 2차에 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회만`
-            : '겨울 현금 영입 불가'
-        } · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
+        sub: `겨울 현금 영입 불가 · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`,
         cls: 'bg-rose-500/15 text-rose-200',
         icon: <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />,
       };
@@ -266,11 +253,7 @@ export function TeamSeasonArchiveTab({
     if (budgetState.ffpTier === 1) {
       return {
         label: `FFP 1단계 (+${budgetState.excessPct}%)`,
-        sub: `${
-          isolateFromGameContext
-            ? `이적시장마다 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회`
-            : `겨울 영입 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지`
-        } · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
+        sub: `겨울 영입 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건까지 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`,
         cls: 'bg-amber-500/15 text-amber-200',
         icon: <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
       };
@@ -290,7 +273,7 @@ export function TeamSeasonArchiveTab({
       cls: 'bg-emerald-500/10 text-emerald-200',
       icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
     };
-  }, [budgetState, isolateFromGameContext]);
+  }, [budgetState]);
 
   return (
     <div className="space-y-4">
@@ -541,7 +524,6 @@ export function TeamSeasonArchiveTab({
               chemistry: chemistry.total,
               ffpTier: budgetState?.ffpTier,
               teamStats,
-              h2hSummary,
             });
           return <TeamIntroBanner intro={resolvedStory.intro} compact />;
         })()}
@@ -612,7 +594,6 @@ export function TeamSeasonArchiveTab({
               chemistry: chemistry.total,
               ffpTier: budgetState?.ffpTier,
               teamStats,
-              h2hSummary,
             });
           return (
             <TeamStoryTab
@@ -637,7 +618,6 @@ export function TeamSeasonArchiveTab({
             showStaffCoachBadge={false}
             showManagerFitStrip
             tactic={tactic}
-            isolateFromGameContext={isolateFromGameContext}
             showBench
             showChemLegend
             compact

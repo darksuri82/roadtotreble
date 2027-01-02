@@ -90,7 +90,7 @@ describe('critic-4 · dot-18: the squad tab strip stays inside its window', () =
 describe('critic-9: wide record tables tell that more columns are hidden', () => {
   it('the wide tables use the swipe box with a pinned first column', () => {
     for (const path of [
-      'league/SquadManagerModal.tsx', 'league/TeamAnalyticsTab.tsx', 'multiplayer/league/MpLeagueSeasonSummary.tsx',
+      'league/SquadManagerModal.tsx', 'league/TeamAnalyticsTab.tsx',
       'dynasty/DynastyHallOfFameView.tsx', 'dynasty/DynastyBestXiPitch.tsx',
     ]) expect(src(path), path).toContain('<SwipeTable');
     expect(src('common/SwipeTable.tsx')).toContain('옆으로 더 보기 →');

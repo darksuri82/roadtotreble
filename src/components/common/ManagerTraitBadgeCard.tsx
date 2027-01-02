@@ -6,7 +6,6 @@ import { TACTICS } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type {
   FormationId,
-  ManagerAvatarConfig,
   ManagerTraitId,
 } from '../../types/game';
 import type { TacticId } from '../../types/league';
@@ -16,8 +15,6 @@ import { PixelManagerAvatar } from './PixelManagerAvatar';
 
 interface ManagerTraitBadgeCardProps {
   traitId: ManagerTraitId | null;
-  managerName?: string;
-  managerAvatar?: ManagerAvatarConfig;
   starters?: (Player | null)[];
   tactic?: TacticId;
   formation?: FormationId;
@@ -26,8 +23,6 @@ interface ManagerTraitBadgeCardProps {
 
 export function ManagerTraitBadgeCard({
   traitId,
-  managerName,
-  managerAvatar,
   starters: startersProp,
   tactic: tacticProp,
   formation: formationProp,
@@ -38,8 +33,8 @@ export function ManagerTraitBadgeCard({
   const trait = MANAGER_TRAITS[traitId];
   if (!trait) return null;
 
-  const displayName = managerName ?? state.manager.name;
-  const displayAvatar = managerAvatar ?? state.manager.avatar;
+  const displayName = state.manager.name;
+  const displayAvatar = state.manager.avatar;
   const effectiveStarters = startersProp ?? state.starters;
   const effectiveTactic: TacticId =
     tacticProp ??

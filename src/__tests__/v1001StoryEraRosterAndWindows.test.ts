@@ -16,7 +16,7 @@ import {
   STORY_ACTIVE_SAVE_KEY,
 } from '../engine/storyModeEngine';
 import {
-  buildTradeClubOfferForClub,
+  buildTransferClubSquad,
   checkTransferWindowTrigger,
   estimateStoryForeignClubRank,
   generateIncomingTradeOffers,
@@ -63,8 +63,8 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
           expect(isStoryEraPlayerId(p.id)).toBe(true);
         }
 
-        // 2) buildTradeClubOfferForClub (scouting / counter-offer pitch view)
-        const offer = buildTradeClubOfferForClub({
+        // 2) buildTransferClubSquad (the club's own pitch view in the transfer market)
+        const pitchSquad = buildTransferClubSquad({
           club: entry.club,
           leagueId: entry.leagueId,
           clubRank: 2,
@@ -81,7 +81,7 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
           excludeIds: userOwned,
           strictRosterOnly: true,
         });
-        for (const t of offer.squad) {
+        for (const t of pitchSquad) {
           expect(MODERN_ACTIVE_IDS.has(t.player.id)).toBe(false);
           expect(Boolean(t.player.isGenerated)).toBe(false);
           expect(isStoryEraPlayerId(t.player.id)).toBe(true);

@@ -290,7 +290,7 @@ export function pollPitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSim
   feed.beats = c.beats;
   feed.skillWins = c.skillWins;
 
-  // scripted highlights (multi-league) end in a reveal; a goal there is also counted above
+  // scripted highlights (1v1) end in a reveal; a goal there is also counted above
   const revealKey = sim.director?.stage === 'reveal' ? `${sim.director.key}:${sim.director.outcome}` : '';
   if (revealKey && revealKey !== feed.revealKey && c.goals === feed.goals) {
     const o = sim.director?.outcome;

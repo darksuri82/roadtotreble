@@ -28,7 +28,7 @@ import { isNeutralTeamStyle, sanitizeTeamStyleTweaks } from './teamStyleEngine';
 
 /**
  * v12.77 the multiplayer side of the single-player tactics: individual roles, team style and mid-half
- * touchline orders, shared by the 1v1 arena and multi-league friend matches.
+ * touchline orders, used by the 1v1 arena.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────

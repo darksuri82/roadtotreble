@@ -59,7 +59,7 @@ export const GUIDE_TAB_SECTIONS: Record<GuideTabId, { id: string; label: string 
     { id: 'guide-legacy-hof', label: '명예의 전당·드림 매치' },
     { id: 'guide-legacy-reset', label: '글로벌 랭킹' },
     { id: 'guide-legacy-saves', label: '저장·소리' },
-    { id: 'guide-legacy-multi', label: '멀티 리그·1대1' },
+    { id: 'guide-legacy-multi', label: '1대1 대전' },
   ],
 };
 

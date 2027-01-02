@@ -3,7 +3,6 @@ import trophySrc from '../components/common/PixelTrophySvg.tsx?raw';
 import dreamSrc from '../components/dream/DreamMatchArena.tsx?raw';
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import multiplayerSrc from '../components/multiplayer/MultiplayerArena.tsx?raw';
-import mpH2hSrc from '../components/multiplayer/league/MpLeagueH2HView.tsx?raw';
 import { applyLiveHalfToHalftime, countRecordGoals } from '../engine/liveResolveMerge';
 import type { LiveHalfOutcome } from '../engine/liveResolveMerge';
 import { resolveLiveEventMinute } from '../engine/pitchLiveResolve';
@@ -160,7 +159,6 @@ describe('v14.0 skipping to the extra-time break keeps the part that was watched
     expect(locker).toContain('...prev,');
     expect(locker).not.toContain('liveHalftime.');
     expect(multiplayerSrc).not.toContain('applyLiveHalfOutcome');
-    expect(mpH2hSrc).not.toContain('applyLiveHalfOutcome');
   });
 });
 

@@ -345,7 +345,6 @@ interface TeamStylePanelProps {
   tweaks?: TeamStyleTweaks | null;
   starters: readonly (Player | null)[];
   locked?: boolean;
-  defaultOpen?: boolean;
   onSetAxis: (axis: TeamStyleAxisId, level: number) => void;
   onReset: () => void;
 }
@@ -355,11 +354,10 @@ export function TeamStylePanel({
   tweaks,
   starters,
   locked = false,
-  defaultOpen = true,
   onSetAxis,
   onReset,
 }: TeamStylePanelProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(true);
   const levels = resolveTeamStyleLevels(tactic, tweaks);
   const preset = TACTIC_STYLE_PRESETS[tactic] ?? TACTIC_STYLE_PRESETS.balanced;
   const neutral = isNeutralTeamStyle(tweaks);

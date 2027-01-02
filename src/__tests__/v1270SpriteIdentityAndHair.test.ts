@@ -6,7 +6,6 @@ import { PIXEL_SPRITE_BACKLIT } from '../components/common/PixelPlayerSpriteSvg'
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import mpDashboardSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   BOOT_CANDIDATES,
@@ -228,7 +227,6 @@ describe('v12.70.0 sprite identity: hair kept whole, club keepers, boots, crest,
     expect(awakeningSrc).not.toContain('action="celebrate"');
     expect(awakeningSrc).not.toMatch(/backdrop-blur|zoom:/);
     expect(appSrc).toContain('club={state.userClub}');
-    expect(mpDashboardSrc).toContain('club={myHuman?.profile}');
     // the backlit palette: a pale top rim, a dim side rim, a body darker than the night sky behind it
     expect(PIXEL_SPRITE_BACKLIT.top).toBe('#fecdd3');
     expect(colorDistanceHex(PIXEL_SPRITE_BACKLIT.body, '#170811')).toBeGreaterThan(15);

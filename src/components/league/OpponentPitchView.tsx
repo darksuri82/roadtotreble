@@ -72,7 +72,7 @@ interface OpponentPitchViewProps {
     playerId: string,
     context?: OpponentPlayerInspectContext,
   ) => void;
-  /** 1대1 · 멀티 리그 맞대결: the friend's tactic stays hidden until both line-ups are settled */
+  /** 1대1: the friend's tactic stays hidden until both line-ups are settled */
   tacticHidden?: boolean;
   /** Multiplayer rooms: never read my single-player season (its injuries belong to another world) */
   isolateFromGameContext?: boolean;

@@ -6,7 +6,6 @@ import type {
   LocalBlindDraftCache,
   MpLineupPayload,
   MpMatchState,
-  MpRoomMode,
   MpRoomPlayerRow,
   MpRoomRow,
   MpRoomSettings,
@@ -187,7 +186,8 @@ export function clearLocalMpDraft(roomCode: string, playerId: string): void {
 
 const MP_SERVER_OFF = '멀티플레이 서버에 연결할 수 없습니다.';
 const MP_NOT_READY = '지금은 멀티플레이를 할 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
-const MP_LEAGUE_NOT_READY = '지금은 멀티 리그를 열 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
+/** v15.8.0: rooms of the removed multi league mode may still be in the database. */
+const MP_LEAGUE_ROOM_GONE = '멀티 리그 방은 이제 열 수 없습니다.';
 const MP_JOIN_FAILED = '방에 들어가지 못했습니다. 초대 코드를 확인하고 다시 시도해 주세요.';
 const MP_CREATE_FAILED = '방을 만들지 못했습니다. 다시 눌러 주세요.';
 
@@ -292,7 +292,6 @@ export async function createRoom(params: {
   nickname: string;
   avatar: ManagerAvatarConfig;
   clubProfile: UserClubProfile;
-  mode?: MpRoomMode;
   settings?: Partial<MpRoomSettings>;
 }): Promise<MpServiceResult<MpRoomSnapshot>> {
   const client = getSupabaseClient();
@@ -307,14 +306,12 @@ export async function createRoom(params: {
     knockoutRules: params.settings?.knockoutRules ?? true,
     draftGeneration: 1,
     matchNumber: 1,
-    ...(params.mode === 'multi_league' && params.settings?.league
-      ? { league: params.settings.league }
-      : {}),
   };
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = generateRoomCode();
     try {
+      // `mode` is left to the DB column DEFAULT, which satisfies any mode CHECK constraint.
       const insertRoomPayload: Record<string, unknown> = {
         code,
         status: 'lobby',
@@ -322,11 +319,6 @@ export async function createRoom(params: {
         settings,
         match_state: null,
       };
-      // Only pass explicit mode for non-default modes; for 1v1, let DB column DEFAULT satisfy any mode CHECK constraint.
-      if (params.mode === 'multi_league') {
-        insertRoomPayload.mode = 'multi_league';
-      }
-
       const { data: roomData, error: roomErr } = await client
         .from('mp_rooms')
         .insert(insertRoomPayload)
@@ -335,13 +327,6 @@ export async function createRoom(params: {
 
       if (roomErr) {
         if (roomErr.code === '23505') continue; // duplicate code collision
-        if (roomErr.code === '23514' && params.mode === 'multi_league') {
-          console.warn('[RoadToTreble] run the v8.0 section of supabase/schema.sql to open multi leagues', roomErr);
-          return {
-            data: null,
-            error: MP_LEAGUE_NOT_READY,
-          };
-        }
         return { data: null, error: normalizeError(roomErr, MP_CREATE_FAILED) };
       }
 
@@ -411,6 +396,11 @@ export async function joinRoomByCode(params: {
   if (snapRes.error || !snapRes.data) return snapRes;
 
   const { room, players } = snapRes.data;
+  if ((room.mode as string) === 'multi_league') {
+    if (loadActiveRoomCode() === room.code) saveActiveRoomCode(null);
+    clearRoomCodeFromUrl();
+    return { data: null, error: MP_LEAGUE_ROOM_GONE };
+  }
   const existingMe = players.find((p) => p.player_id === params.playerId);
 
   if (existingMe) {
@@ -433,11 +423,7 @@ export async function joinRoomByCode(params: {
     return { data: null, error: '이미 경기를 시작한 방입니다.' };
   }
 
-  const maxPlayers =
-    room.mode === 'multi_league'
-      ? Math.max(2, Math.min(4, room.settings?.league?.maxPlayers ?? 4))
-      : 2;
-  if (players.length >= maxPlayers) {
+  if (players.length >= 2) {
     return { data: null, error: '방이 가득 찼습니다.' };
   }
 

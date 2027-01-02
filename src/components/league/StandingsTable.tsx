@@ -6,13 +6,7 @@ interface StandingsTableProps {
   standings: StandingRow[];
   clubsById: Record<string, Club>;
   uclSpots?: number;
-  midZoneSpots?: number;
   relegationSpots?: number;
-  title?: string;
-  topZoneLabel?: string;
-  midZoneLabel?: string;
-  bottomZoneLabel?: string;
-  accent?: 'league' | 'ucl';
   onSelectClub?: (clubId: string) => void;
 }
 
@@ -20,41 +14,24 @@ export const StandingsTable = memo(function StandingsTable({
   standings,
   clubsById,
   uclSpots = 4,
-  midZoneSpots,
   relegationSpots = 3,
-  title = '리그 순위표',
-  topZoneLabel,
-  midZoneLabel,
-  bottomZoneLabel = '강등권',
-  accent = 'league',
   onSelectClub,
 }: StandingsTableProps) {
   const totalTeams = standings.length;
-  const resolvedTopLabel = topZoneLabel ?? `1~${uclSpots}위 챔피언스리그 진출권`;
 
   return (
-    <div
-      className={`overflow-hidden rounded-lg border ${
-        accent === 'ucl' ? 'border-sky-500/30 bg-ucl' : 'border-line bg-panel'
-      }`}
-    >
-      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b px-3 sm:px-4 py-2.5 ${accent === 'ucl' ? 'border-sky-500/20' : 'border-line'}`}>
-        <h2 className={`hud-title text-sm ${accent === 'ucl' ? 'hud-title--sky' : ''}`}>{title}</h2>
+    <div className="overflow-hidden rounded-lg border border-line bg-panel">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-3 sm:px-4 py-2.5">
+        <h2 className="hud-title text-sm">리그 순위표</h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
           <span className="flex items-center gap-1.5 text-emerald-300">
             <span className="h-2.5 w-[3px] rounded-sm bg-emerald-400" />
-            {resolvedTopLabel}
+            {`1~${uclSpots}위 챔피언스리그 진출권`}
           </span>
-          {midZoneSpots && midZoneLabel && (
-            <span className="flex items-center gap-1.5 text-sky-300">
-              <span className="h-2.5 w-[3px] rounded-sm bg-sky-400" />
-              {midZoneLabel}
-            </span>
-          )}
           {relegationSpots > 0 && (
             <span className="flex items-center gap-1.5 text-rose-400">
               <span className="h-2.5 w-[3px] rounded-sm bg-rose-500" />
-              {bottomZoneLabel}
+              강등권
             </span>
           )}
         </div>
@@ -81,7 +58,6 @@ export const StandingsTable = memo(function StandingsTable({
             {standings.map((row, idx) => {
               const rank = idx + 1;
               const isUcl = rank <= uclSpots;
-              const isMidZone = Boolean(midZoneSpots && rank > uclSpots && rank <= midZoneSpots);
               const isRelegation = rank > totalTeams - relegationSpots;
               const club = clubsById[row.teamId];
 
@@ -101,9 +77,6 @@ export const StandingsTable = memo(function StandingsTable({
                     {isUcl && (
                       <span className="absolute inset-y-0 left-0 w-[3px] bg-emerald-400" />
                     )}
-                    {isMidZone && (
-                      <span className="absolute inset-y-0 left-0 w-[3px] bg-sky-400" />
-                    )}
                     {isRelegation && (
                       <span className="absolute inset-y-0 left-0 w-[3px] bg-rose-500" />
                     )}
@@ -111,11 +84,9 @@ export const StandingsTable = memo(function StandingsTable({
                       className={
                         isUcl
                           ? 'text-emerald-300'
-                          : isMidZone
-                            ? 'text-sky-300'
-                            : isRelegation
-                              ? 'text-rose-400'
-                              : 'text-slate-400'
+                          : isRelegation
+                            ? 'text-rose-400'
+                            : 'text-slate-400'
                       }
                     >
                       {rank}

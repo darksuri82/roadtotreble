@@ -7,16 +7,6 @@ import {
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import multiplayerArenaSrc from '../components/multiplayer/MultiplayerArena.tsx?raw';
 import multiplayerLobbySrc from '../components/multiplayer/MultiplayerLobby.tsx?raw';
-import mpLeagueDashboardSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
-import mpLeagueDuelResultPopupSrc from '../components/multiplayer/league/MpLeagueDuelResultPopup.tsx?raw';
-import mpLeagueFinalBoardSrc from '../components/multiplayer/league/MpLeagueFinalBoard.tsx?raw';
-import mpLeagueH2HViewSrc from '../components/multiplayer/league/MpLeagueH2HView.tsx?raw';
-import mpLeaguePodiumPopupSrc from '../components/multiplayer/league/MpLeaguePodiumPopup.tsx?raw';
-import mpLeagueSeasonSummarySrc from '../components/multiplayer/league/MpLeagueSeasonSummary.tsx?raw';
-import mpLeagueSnakeDraftSrc from '../components/multiplayer/league/MpLeagueSnakeDraft.tsx?raw';
-import mpLeagueSquadEditorSrc from '../components/multiplayer/league/MpLeagueSquadEditor.tsx?raw';
-import mpLeagueTransferModalSrc from '../components/multiplayer/league/MpLeagueTransferModal.tsx?raw';
-import mpUclMatchPreviewModalSrc from '../components/multiplayer/league/MpUclMatchPreviewModal.tsx?raw';
 import storyChecklistTrackerSrc from '../components/story/StoryChecklistTracker.tsx?raw';
 import storyIntroModalSrc from '../components/story/StoryIntroModal.tsx?raw';
 import storyModeHubSrc from '../components/story/StoryModeHub.tsx?raw';
@@ -33,66 +23,9 @@ const ALL_MP_TSX_SOURCES = import.meta.glob<string>(
 );
 
 describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal Polish', () => {
-  it('1. Multiplayer League dashboard training quick-entry, dark slate modals, PixelTrophySvg, clubStints UI & zero missing ignoreSeasonCondition', () => {
-    // Dashboard training quick-entry badge (N/2 + ⚡꿈틀 -> initialTab="training")
-    expect(mpLeagueDashboardSrc).toContain('id="mpl-open-training-btn"');
-    expect(mpLeagueDashboardSrc).toContain("openSquadEditor('training')");
-    expect(mpLeagueDashboardSrc).toContain('initialTab={editorInitialTab}');
-    expect(mpLeagueDashboardSrc).toContain('⚡꿈틀');
-    expect(mpLeagueDashboardSrc).toContain('MAX_FOCUSED_DEVELOPMENT_PLAYERS');
-
-    // Unified chrome tokens across Multiplayer League modals
-    for (const src of [
-      mpLeagueDashboardSrc,
-      mpLeagueSquadEditorSrc,
-      mpLeagueSeasonSummarySrc,
-      mpLeagueFinalBoardSrc,
-      mpLeaguePodiumPopupSrc,
-      mpLeagueDuelResultPopupSrc,
-      mpLeagueTransferModalSrc,
-      mpLeagueH2HViewSrc,
-    ]) {
-      // v11.8.0: blue-slate hex chrome replaced by the shared matte-charcoal design tokens
-      expect(src).toContain('border-line');
-      expect(src).not.toMatch(/#0e141d|#0b1018|bg-slate-9(00|50)/);
-    }
-
-    // Consistent PixelTrophySvg usage across summary, final board, podium, duel, UCL preview
-    for (const src of [
-      mpLeagueSeasonSummarySrc,
-      mpLeagueFinalBoardSrc,
-      mpLeaguePodiumPopupSrc,
-      mpLeagueDuelResultPopupSrc,
-      mpUclMatchPreviewModalSrc,
-    ]) {
-      expect(src).toContain('PixelTrophySvg');
-    }
-
-    // Club stint transfer markers & stats passed to PlayerDetailModal
-    expect(mpLeagueSeasonSummarySrc).toContain('extractTransferStintMeta');
-    expect(mpLeagueSeasonSummarySrc).toContain('getPlayerAllStintsTotal');
-    expect(mpLeagueSeasonSummarySrc).toContain('이적생');
-    expect(mpLeagueFinalBoardSrc).toContain('final.squadStats');
-
-    // Single .modal-scroll container + mobile touch scroll safety
-    for (const src of [
-      mpLeagueDashboardSrc,
-      mpLeagueSquadEditorSrc,
-      mpLeaguePodiumPopupSrc,
-      mpLeagueDuelResultPopupSrc,
-      mpLeagueTransferModalSrc,
-      mpLeagueH2HViewSrc,
-    ]) {
-      expect(src).toContain('modal-scroll');
-      expect(src).toContain('overscroll-contain touch-pan-y');
-    }
-
-    // 360px mobile overflow guards across Multiplayer League & 1v1 Arena
-    expect(mpLeagueDashboardSrc).toContain('overflow-x-clip');
-    expect(mpLeagueSquadEditorSrc).toContain('flex-wrap');
-    expect(mpLeagueTransferModalSrc).toContain('판매 불가');
-    expect(mpLeagueSnakeDraftSrc).toContain('whitespace-nowrap');
-    expect(multiplayerLobbySrc).toContain('grid-cols-1 sm:grid-cols-2');
+  it('1. Multiplayer lobby & arena phone guards, zero missing ignoreSeasonCondition', () => {
+    // 360px mobile overflow guards across the multiplayer lobby & 1v1 Arena
+    expect(multiplayerLobbySrc).toContain('grid-cols-1 gap-3.5 md:grid-cols-2');
     expect(multiplayerArenaSrc).toContain('whitespace-nowrap');
 
     // Every <PlayerDetailModal ... /> invocation in src/components/multiplayer/ MUST pass ignoreSeasonCondition
@@ -107,7 +40,7 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
         }
       }
     }
-    expect(totalDetailModals).toBeGreaterThanOrEqual(8);
+    expect(totalDetailModals).toBeGreaterThanOrEqual(3);
     expect(missingIgnore).toEqual([]);
   });
 

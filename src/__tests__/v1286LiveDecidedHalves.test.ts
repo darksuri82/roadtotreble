@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import dreamSrc from '../components/dream/DreamMatchArena.tsx?raw';
 import multiplayerSrc from '../components/multiplayer/MultiplayerArena.tsx?raw';
-import mpH2hSrc from '../components/multiplayer/league/MpLeagueH2HView.tsx?raw';
 import pitchSimEngineSrc from '../engine/pitchSimEngine.ts?raw';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import { buildAiClubRoster, LEAGUES } from '../engine/dataLoader';
@@ -189,7 +188,6 @@ describe('v12.86 the dream match is decided on the pitch, multiplayer keeps the 
     // an instant finish commits the half the pitch just played in the same click
     expect(dreamSrc).toContain('applied && applied.base === liveHalftime ? applied.next : liveHalftime');
     expect(multiplayerSrc).not.toContain('applyLiveHalfOutcome');
-    expect(mpH2hSrc).not.toContain('applyLiveHalfOutcome');
   });
 
   it('7) the shared helper writes a half only into the phase it belongs to', () => {

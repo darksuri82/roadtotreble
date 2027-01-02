@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import mpLeagueEngineSrc from '../engine/mpLeagueEngine.ts?raw';
 import gameContextSrc from '../store/GameContext.tsx?raw';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
@@ -67,10 +66,9 @@ describe('v12.80 season one rates clubs from their rosters', () => {
     }
   });
 
-  it('3) only the single-player opening changes: the multiplayer league builds its own clubs', () => {
+  it('3) the single-player opening rates its clubs from their rosters', () => {
     expect(gameContextSrc).toContain('const clubs = rateOpeningClubsFromRosters(dataSheetClubs, aiRosters, USER_CLUB_ID);');
     expect(gameContextSrc).toContain('otherLeagues: rateOpeningOtherLeagues(createOtherLeaguesState(league.id, allocatedIds, Math.random, 16)),');
-    expect(mpLeagueEngineSrc).not.toContain('rateOpeningClubsFromRosters');
   });
 });
 

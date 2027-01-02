@@ -1,4 +1,4 @@
-import { Radio, Swords } from 'lucide-react';
+import { Radio } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import type { Club } from '../../types/league';
@@ -19,16 +19,8 @@ export interface LiveTieOverlay {
   clockLabel: string;
   /** True while match is streaming (blocks winner highlight & loser dimming) */
   isLive: boolean;
-  /** True if both teams in this tie are human participants */
-  isH2H?: boolean;
   penaltyScoreA?: number;
   penaltyScoreB?: number;
-}
-
-export interface UclBracketParticipant {
-  clubId: string;
-  nickname: string;
-  isMe?: boolean;
 }
 
 export interface UclBracketTreeProps {
@@ -38,7 +30,6 @@ export interface UclBracketTreeProps {
   >;
   clubsById: Record<string, Club>;
   myClubId?: string | null;
-  participants?: UclBracketParticipant[];
   liveTieOverlays?: Record<string, LiveTieOverlay>;
   hideChampion?: boolean;
   onSelectTie?: (tie: UclKnockoutTie) => void;
@@ -103,7 +94,6 @@ function TieCard({
   clubsById,
   placeholderLabel,
   myClubId,
-  participantByClub,
   overlay,
   fullWidth = false,
   onSelectTie,
@@ -112,7 +102,6 @@ function TieCard({
   clubsById: Record<string, Club>;
   placeholderLabel: string;
   myClubId: string | null;
-  participantByClub: Map<string, UclBracketParticipant>;
   overlay?: LiveTieOverlay;
   fullWidth?: boolean;
   onSelectTie?: (tie: UclKnockoutTie) => void;
@@ -131,13 +120,9 @@ function TieCard({
 
   const clubA = clubsById[tie.teamAId];
   const clubB = clubsById[tie.teamBId];
-  const pA = participantByClub.get(tie.teamAId);
-  const pB = participantByClub.get(tie.teamBId);
-  const aIsMe = Boolean(myClubId && tie.teamAId === myClubId) || Boolean(pA?.isMe);
-  const bIsMe = Boolean(myClubId && tie.teamBId === myClubId) || Boolean(pB?.isMe);
+  const aIsMe = Boolean(myClubId && tie.teamAId === myClubId);
+  const bIsMe = Boolean(myClubId && tie.teamBId === myClubId);
   const involvesMe = aIsMe || bIsMe;
-  const involvesAnyHuman = Boolean(involvesMe || pA || pB);
-  const isFriendH2H = Boolean(overlay?.isH2H || (pA && pB));
 
   // Spoiler guard: while streaming live, NEVER reveal winner/loser state!
   const isLive = Boolean(overlay?.isLive);
@@ -176,7 +161,6 @@ function TieCard({
     teamId: string,
     side: 'A' | 'B',
     isMe: boolean,
-    participant: UclBracketParticipant | undefined,
     won: boolean,
     agg: number,
   ) => {
@@ -207,26 +191,20 @@ function TieCard({
             className={`min-w-0 break-keep leading-[1.1] ${
               isMe
                 ? 'font-extrabold text-emerald-300'
-                : participant
-                  ? 'font-bold text-sky-200'
-                  : won
-                    ? 'font-extrabold text-white'
-                    : lost
-                      ? 'text-slate-400'
-                      : 'text-slate-300'
+                : won
+                  ? 'font-extrabold text-white'
+                  : lost
+                    ? 'text-slate-400'
+                    : 'text-slate-300'
             }`}
           >
             {club?.name ?? teamId}
           </span>
-          {isMe ? (
+          {isMe && (
             <span className="shrink-0 rounded border border-emerald-500/45 bg-emerald-500/15 px-1 py-px text-[11px] font-bold leading-none text-emerald-300 whitespace-nowrap">
               내 팀
             </span>
-          ) : participant ? (
-            <span className="shrink-0 rounded border border-sky-400/35 bg-sky-500/15 px-1 py-px text-[11px] font-bold leading-none text-sky-200">
-              {Array.from(participant.nickname.trim()).slice(0, 3).join('')}
-            </span>
-          ) : null}
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
           <span className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[11px] leading-none font-semibold text-slate-400">
@@ -263,28 +241,14 @@ function TieCard({
             <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
             LIVE {overlay?.clockLabel}
           </span>
-          {isFriendH2H && (
-            <span className="inline-flex items-center gap-0.5 text-amber-300">
-              <Swords className="h-2.5 w-2.5" />
-              맞대결
-            </span>
-          )}
-        </div>
-      )}
-      {!isLive && isFriendH2H && (
-        <div className="flex items-center justify-end border-b border-amber-500/20 bg-amber-500/8 px-2 py-px text-[11px] font-bold text-amber-300">
-          <span className="inline-flex items-center gap-0.5">
-            <Swords className="h-2.5 w-2.5" />
-            친구 맞대결
-          </span>
         </div>
       )}
 
-      {renderRow(clubA, tie.teamAId, 'A', aIsMe, pA, aWon, displayAggA)}
+      {renderRow(clubA, tie.teamAId, 'A', aIsMe, aWon, displayAggA)}
 
       <div className="h-px bg-slate-400/14" />
 
-      {renderRow(clubB, tie.teamBId, 'B', bIsMe, pB, bWon, displayAggB)}
+      {renderRow(clubB, tie.teamBId, 'B', bIsMe, bWon, displayAggB)}
     </>
   );
 
@@ -293,9 +257,7 @@ function TieCard({
       ? 'border-rose-400/60 bg-raised'
       : involvesMe
         ? 'border-emerald-500/45 bg-raised'
-        : involvesAnyHuman
-          ? 'border-sky-400/45 bg-raised'
-          : 'border-line bg-raised'
+        : 'border-line bg-raised'
   } ${clickable ? 'hover:border-sky-400/70 hover:bg-hover cursor-pointer' : ''}`;
 
   if (clickable && onSelectTie) {
@@ -365,7 +327,6 @@ export function UclBracketTree({
   ucl,
   clubsById,
   myClubId = USER_CLUB_ID,
-  participants,
   liveTieOverlays,
   hideChampion = false,
   onSelectTie,
@@ -390,14 +351,6 @@ export function UclBracketTree({
   const [mobileViewMode, setMobileViewMode] = useState<'round' | 'tree'>('round');
 
   const activeMobileStage = mobileStageChoice ?? defaultMobileStage;
-
-  const participantByClub = useMemo(() => {
-    const map = new Map<string, UclBracketParticipant>();
-    for (const p of participants ?? []) {
-      map.set(p.clubId, p);
-    }
-    return map;
-  }, [participants]);
 
   const playoffTies = ucl.ties.playoff ?? [];
   const r16Ties = ucl.ties.r16 ?? [];
@@ -548,7 +501,6 @@ export function UclBracketTree({
                     clubsById={clubsById}
                     placeholderLabel={`${KO_STAGES.find((s) => s.id === activeMobileStage)?.label} #${idx + 1}`}
                     myClubId={myClubId}
-                    participantByClub={participantByClub}
                     overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
                     fullWidth
                     onSelectTie={onSelectTie}
@@ -615,7 +567,6 @@ export function UclBracketTree({
                       clubsById={clubsById}
                       placeholderLabel={`플레이오프 #${idx + 1}`}
                       myClubId={myClubId}
-                      participantByClub={participantByClub}
                       overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
                       fullWidth
                       onSelectTie={onSelectTie}
@@ -678,7 +629,6 @@ export function UclBracketTree({
                           clubsById={clubsById}
                           placeholderLabel={`16강 #${idx + 1}`}
                           myClubId={myClubId}
-                          participantByClub={participantByClub}
                           overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
                           onSelectTie={onSelectTie}
                         />
@@ -704,7 +654,6 @@ export function UclBracketTree({
                           clubsById={clubsById}
                           placeholderLabel={`8강 #${idx + 1}`}
                           myClubId={myClubId}
-                          participantByClub={participantByClub}
                           overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
                           onSelectTie={onSelectTie}
                         />
@@ -730,7 +679,6 @@ export function UclBracketTree({
                           clubsById={clubsById}
                           placeholderLabel={`4강 #${idx + 1}`}
                           myClubId={myClubId}
-                          participantByClub={participantByClub}
                           overlay={tie ? liveTieOverlays?.[tie.id] : undefined}
                           onSelectTie={onSelectTie}
                         />
@@ -748,7 +696,6 @@ export function UclBracketTree({
                     clubsById={clubsById}
                     placeholderLabel="결승"
                     myClubId={myClubId}
-                    participantByClub={participantByClub}
                     overlay={finalTie ? liveTieOverlays?.[finalTie.id] : undefined}
                     onSelectTie={onSelectTie}
                   />

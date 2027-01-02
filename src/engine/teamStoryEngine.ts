@@ -4444,7 +4444,6 @@ export interface MpClubStoryInput {
   chemistry: number;
   ffpTier?: 0 | 1 | 2;
   teamStats: PlayerSeasonStats[];
-  h2hSummary?: { wins: number; draws: number; losses: number } | null;
   leagueAvgOvr?: number;
 }
 
@@ -4532,28 +4531,6 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
   });
 
   const highlights: TeamStoryHighlight[] = [];
-
-  if (
-    input.h2hSummary &&
-    input.h2hSummary.wins + input.h2hSummary.draws + input.h2hSummary.losses > 0
-  ) {
-    const { wins, draws, losses } = input.h2hSummary;
-    highlights.push({
-      kind: losses > wins ? 'setback' : 'best_match',
-      period: '친구 맞대결',
-      tag: losses > wins ? '맞대결 열위' : wins > losses ? '맞대결 우위' : '맞대결 동률',
-      title: `친구와의 맞대결 ${wins}승 ${draws}무 ${losses}패`,
-      detail:
-        wins > losses
-          ? `친구를 ${wins}번 이겼다. 단톡방에서 먼저 말을 꺼낼 자격이 생겼다.`
-          : losses > wins
-            ? `친구에게 ${losses}번 졌다. 다음에 갚아 주면 된다.`
-            : wins === 0
-              ? '친구와의 맞대결은 모두 무승부였다. 결판은 다음으로 미뤘다.'
-              : `친구와 ${wins}번씩 이기고 졌다. 결판은 다음으로 미뤘다.`,
-      metric: `${wins + draws + losses}경기`,
-    });
-  }
 
   if (awakened.length > 0) {
     const hero = [...awakened].sort(

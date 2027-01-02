@@ -24,15 +24,12 @@ import {
 } from '../../services/multiplayerService';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import type { LeagueId } from '../../types/league';
-import { normalizeMpLeagueSettings } from '../../types/mpLeague';
 import type {
-  MpRoomMode,
   MpRoomSettings,
   MpRoomSnapshot,
 } from '../../types/multiplayer';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
-import { MpLeagueLobbyRoom } from './league/MpLeagueLobbyRoom';
 import { MpProfileCustomizerModal } from './MpProfileCustomizerModal';
 import { LEAGUE_SHORT_LABELS } from '../../data/leagueShortLabels';
 
@@ -56,7 +53,7 @@ interface MultiplayerLobbyProps {
   errorMsg: string | null;
   savedReconnectCode: string | null;
   initialJoinCode: string;
-  onCreateRoom: (mode: MpRoomMode, settings: MpRoomSettings) => void;
+  onCreateRoom: (settings: MpRoomSettings) => void;
   onJoinRoom: (code: string) => void;
   onUpdateSettings: (settings: MpRoomSettings) => void;
   onUpdateCustomProfile?: (payload: {
@@ -92,13 +89,9 @@ export function MultiplayerLobby({
   onLeaveRoom,
   onCloseMultiplayer,
 }: MultiplayerLobbyProps) {
-  const [selectedMode, setSelectedMode] = useState<MpRoomMode>('1v1_blind_draft');
   const [joinCode, setJoinCode] = useState<string>(sanitizeRoomCode(initialJoinCode));
   const [createPool, setCreatePool] = useState<LeagueId[]>([...DEFAULT_MP_LEAGUE_POOL]);
   const [createKnockout, setCreateKnockout] = useState<boolean>(true);
-  const [createLeagueId, setCreateLeagueId] = useState<LeagueId>('epl');
-  const [createUcl, setCreateUcl] = useState<boolean>(true);
-  const isLeagueMode = selectedMode === 'multi_league';
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
   const [customizerOpen, setCustomizerOpen] = useState<boolean>(false);
 
@@ -226,52 +219,11 @@ export function MultiplayerLobby({
           </div>
         )}
 
-        {/* Mode Selector + Profile Bar */}
+        {/* Mode Card + Profile Bar */}
         <div className="rounded-lg border border-line bg-panel p-4 space-y-4">
-          {/* Extensible Mode Switcher */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedMode('1v1_blind_draft')}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors duration-150 cursor-pointer ${
-                selectedMode === '1v1_blind_draft'
-                  ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
-                  : 'border-line text-slate-400 hover:bg-hover'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold truncate">
-                    1대1 블라인드 대전
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                    비공개 드래프트 · 실시간 중계
-                  </div>
-                </div>
-              </div>
-            </button>
-
-            <button
-              id="mp-mode-league-btn"
-              type="button"
-              onClick={() => setSelectedMode('multi_league')}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors duration-150 cursor-pointer ${
-                isLeagueMode
-                  ? 'border-sky-400/55 bg-sky-500/[0.08] text-white'
-                  : 'border-line text-slate-400 hover:bg-hover'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold truncate">
-                    멀티 리그
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                    2~4명 · 리그 · UCL
-                  </div>
-                </div>
-              </div>
-            </button>
+          <div className="min-w-0 rounded-lg border border-emerald-500/60 bg-emerald-500/[0.07] px-3 sm:px-3.5 py-2.5 sm:py-3 text-white">
+            <div className="text-xs sm:text-sm font-extrabold truncate">1대1 블라인드 대전</div>
+            <div className="mt-0.5 text-[10px] text-slate-400 truncate">비공개 드래프트 · 실시간 중계</div>
           </div>
 
           {/* Manager Profile Strip */}
@@ -386,60 +338,22 @@ export function MultiplayerLobby({
                 </div>
               </div>
 
-              {isLeagueMode ? (
-                <>
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold text-slate-300">진행 리그</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {LEAGUE_OPTIONS.map((lg) => (
-                        <button
-                          key={lg.id}
-                          type="button"
-                          onClick={() => setCreateLeagueId(lg.id)}
-                          className={`min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                            createLeagueId === lg.id
-                              ? 'border-sky-400/55 bg-sky-500/12 text-sky-200'
-                              : 'border-line text-slate-500 hover:bg-hover hover:text-slate-300'
-                          }`}
-                        >
-                          {lg.shortLabel}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                    <span className="text-[11px] font-bold text-slate-300">챔피언스리그</span>
-                    <button
-                      type="button"
-                      onClick={() => setCreateUcl((v) => !v)}
-                      className={`min-h-9 min-w-12 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-extrabold tabular-nums transition-colors duration-150 cursor-pointer ${
-                        createUcl
-                          ? 'bg-sky-500/15 text-sky-300 border border-sky-400/40'
-                          : 'text-slate-400 border border-line-strong'
-                      }`}
-                    >
-                      {createUcl ? '켬' : '끔'}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                  <span className="text-[11px] font-bold text-slate-300 break-keep">
-                    90분에 비기면 연장 · 승부차기
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCreateKnockout((v) => !v)}
-                    className={`min-h-9 min-w-12 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-extrabold tabular-nums transition-colors duration-150 cursor-pointer ${
-                      createKnockout
-                        ? 'bg-emerald-500/[0.07] text-emerald-300 border border-emerald-500/60'
-                        : 'text-slate-400 border border-line-strong'
-                    }`}
-                  >
-                    {createKnockout ? '켬' : '끔'}
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                <span className="text-[11px] font-bold text-slate-300 break-keep">
+                  90분에 비기면 연장 · 승부차기
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCreateKnockout((v) => !v)}
+                  className={`min-h-9 min-w-12 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-extrabold tabular-nums transition-colors duration-150 cursor-pointer ${
+                    createKnockout
+                      ? 'bg-emerald-500/[0.07] text-emerald-300 border border-emerald-500/60'
+                      : 'text-slate-400 border border-line-strong'
+                  }`}
+                >
+                  {createKnockout ? '켬' : '끔'}
+                </button>
+              </div>
             </div>
 
             <button
@@ -447,19 +361,11 @@ export function MultiplayerLobby({
               type="button"
               disabled={busy || createPool.length === 0}
               onClick={() =>
-                onCreateRoom(selectedMode, {
+                onCreateRoom({
                   draftLeaguePool: createPool,
                   knockoutRules: createKnockout,
                   draftGeneration: 1,
                   matchNumber: 1,
-                  ...(isLeagueMode
-                    ? {
-                        league: normalizeMpLeagueSettings({
-                          leagueId: createLeagueId,
-                          uclEnabled: createUcl,
-                        }),
-                      }
-                    : {}),
                 })
               }
               className="btn-primary w-full gap-2 py-3 text-sm"
@@ -526,30 +432,6 @@ export function MultiplayerLobby({
   // =========================================================================
   // VIEW B: Active Lobby Room
   // =========================================================================
-  if (snapshot.room.mode === 'multi_league') {
-    return (
-      <MpLeagueLobbyRoom
-        snapshot={snapshot}
-        playerId={playerId}
-        nickname={nickname}
-        avatar={avatar}
-        clubProfile={clubProfile}
-        onlinePlayerIds={onlinePlayerIds}
-        connectionStatus={connectionStatus}
-        busy={busy}
-        errorMsg={errorMsg}
-        onUpdateSettings={onUpdateSettings}
-        onApplyCustomProfile={(payload) => {
-          onChangeNickname(payload.nickname);
-          onUpdateCustomProfile?.(payload);
-        }}
-        onToggleReady={onToggleReady}
-        onStart={onStartDraft}
-        onLeaveRoom={onLeaveRoom}
-      />
-    );
-  }
-
   const { room, players } = snapshot;
   const isHost = room.host_player_id === playerId;
   // v12.91 the host left the lobby (the seat is gone): the guest is told so and keeps the guest seat

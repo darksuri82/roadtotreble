@@ -9,11 +9,8 @@ interface LeagueLeadersSideCardProps {
   scorers: PlayerSeasonStats[];
   assisters: PlayerSeasonStats[];
   myClubId?: string | null;
-  friendLabelByClub?: Record<string, string>;
   maxRows?: number;
   desktopLayout?: 'stack' | 'two-col';
-  competitionPrefix?: string;
-  accent?: 'league' | 'ucl';
   onSelectPlayer?: (stats: PlayerSeasonStats) => void;
 }
 
@@ -23,14 +20,12 @@ function LeaderRows({
   entries,
   mode,
   myClubId,
-  friendLabelByClub,
   maxRows,
   onSelectPlayer,
 }: {
   entries: PlayerSeasonStats[];
   mode: LeaderTab;
   myClubId?: string | null;
-  friendLabelByClub?: Record<string, string>;
   maxRows: number;
   onSelectPlayer?: (stats: PlayerSeasonStats) => void;
 }) {
@@ -51,15 +46,13 @@ function LeaderRows({
       {sliced.map((entry, idx) => {
         const isMine =
           entry.isUserTeam || (myClubId != null && entry.teamId === myClubId);
-        const friendLabel =
-          !isMine && friendLabelByClub ? friendLabelByClub[entry.teamId] : undefined;
         const nat = getPlayerNationalityMeta(entry.playerId);
 
         return (
           <div
             key={`${mode}-${entry.teamId}-${entry.playerId}`}
             className={`flex items-center justify-between gap-1.5 px-1.5 py-1.5 text-[11px] tabular-nums ${
-              isMine ? 'bg-emerald-500/12' : friendLabel ? 'bg-sky-500/8' : ''
+              isMine ? 'bg-emerald-500/12' : ''
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -95,11 +88,6 @@ function LeaderRows({
                 isUserTeam={isMine}
                 size="xs"
               />
-              {friendLabel && (
-                <span className="shrink-0 rounded border border-sky-400/45 bg-sky-500/15 px-1 py-0.5 text-[10px] font-bold leading-none text-sky-200">
-                  {friendLabel}
-                </span>
-              )}
             </div>
             <span
               className={`shrink-0 whitespace-nowrap font-display text-xs font-bold ${
@@ -124,11 +112,8 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
   scorers,
   assisters,
   myClubId = null,
-  friendLabelByClub,
   maxRows = 5,
   desktopLayout = 'stack',
-  competitionPrefix,
-  accent = 'league',
   onSelectPlayer,
 }: LeagueLeadersSideCardProps) {
   const [mobileTab, setMobileTab] = useState<LeaderTab>('goals');
@@ -136,13 +121,6 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
   const hasAny =
     scorers.some((s) => s.goals > 0) || assisters.some((a) => a.assists > 0);
   if (!hasAny) return null;
-
-  const cardSurface =
-    accent === 'ucl'
-      ? 'border-sky-500/30 bg-ucl'
-      : 'border-line bg-panel';
-  const titleTone = accent === 'ucl' ? 'hud-title--sky' : '';
-  const prefix = competitionPrefix ? `${competitionPrefix} ` : '';
 
   return (
     <>
@@ -152,10 +130,10 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           desktopLayout === 'two-col' ? 'grid-cols-2' : 'grid-cols-1'
         }`}
       >
-        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className="rounded-lg border border-line bg-panel p-2.5 space-y-1.5">
           <div className="flex items-center justify-between px-0.5">
-            <span className={`hud-title text-[11px] ${titleTone}`}>
-              {prefix}득점 순위
+            <span className="hud-title text-[11px]">
+              득점 순위
             </span>
             <span className="hud-eyebrow tabular-nums">TOP {maxRows}</span>
           </div>
@@ -163,16 +141,15 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
             entries={scorers}
             mode="goals"
             myClubId={myClubId}
-            friendLabelByClub={friendLabelByClub}
             maxRows={maxRows}
             onSelectPlayer={onSelectPlayer}
           />
         </div>
 
-        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className="rounded-lg border border-line bg-panel p-2.5 space-y-1.5">
           <div className="flex items-center justify-between px-0.5">
-            <span className={`hud-title text-[11px] ${titleTone}`}>
-              {prefix}도움 순위
+            <span className="hud-title text-[11px]">
+              도움 순위
             </span>
             <span className="hud-eyebrow tabular-nums">TOP {maxRows}</span>
           </div>
@@ -180,7 +157,6 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
             entries={assisters}
             mode="assists"
             myClubId={myClubId}
-            friendLabelByClub={friendLabelByClub}
             maxRows={maxRows}
             onSelectPlayer={onSelectPlayer}
           />
@@ -188,10 +164,10 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
       </div>
 
       {/* Mobile (<lg): Compact single card with instant [득점 | 도움] toggle */}
-      <div className={`lg:hidden rounded-lg border p-2.5 space-y-2 ${cardSurface}`}>
+      <div className="lg:hidden rounded-lg border border-line bg-panel p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className={`hud-title min-w-0 text-[11px] tabular-nums ${titleTone}`}>
-            {prefix}개인 기록 TOP {maxRows}
+          <span className="hud-title min-w-0 text-[11px] tabular-nums">
+            개인 기록 TOP {maxRows}
           </span>
           <div className="inline-flex shrink-0 rounded-md border border-line bg-canvas p-0.5 text-[11px]">
             <button
@@ -223,7 +199,6 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           entries={mobileTab === 'goals' ? scorers : assisters}
           mode={mobileTab}
           myClubId={myClubId}
-          friendLabelByClub={friendLabelByClub}
           maxRows={maxRows}
           onSelectPlayer={onSelectPlayer}
         />

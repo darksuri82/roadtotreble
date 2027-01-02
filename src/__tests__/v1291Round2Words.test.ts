@@ -13,8 +13,6 @@ import trainingSrc from '../components/league/TrainingGroundTab.tsx?raw';
 import dynastyDetailSrc from '../components/legacy/DynastyArchiveDetailView.tsx?raw';
 import legacyHubSrc from '../components/legacy/LegacyHubModal.tsx?raw';
 import blindDraftSrc from '../components/multiplayer/MultiplayerBlindDraft.tsx?raw';
-import mpDashboardSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
-import mpTransferSrc from '../components/multiplayer/league/MpLeagueTransferModal.tsx?raw';
 import rouletteSrc from '../components/setup/ManagerRouletteScreen.tsx?raw';
 import roleGuideSrc from '../components/tactics/playerRoleGuideData.ts?raw';
 import marketWidgetsSrc from '../components/transfer/MarketSharedWidgets.tsx?raw';
@@ -229,11 +227,10 @@ describe('말 맞추기 (textB-5 · 7 · 8 · 10)', () => {
     expect(midSeasonEngineSrc).not.toContain('급매');
     expect(midSeasonEngineSrc).toContain('할인 매물이나 임대로');
     expect(shown(transferEngineSrc)).not.toContain("급매 (-35%)");
-    for (const src of [marketSrc, systemGuideSrc, midSeasonModalSrc, mpTransferSrc, newsEngineSrc]) {
+    for (const src of [marketSrc, systemGuideSrc, midSeasonModalSrc, newsEngineSrc]) {
       expect(shown(src)).not.toContain('바겐세일');
       expect(src).toContain('할인 매물');
     }
-    expect(shown(mpTransferSrc)).not.toContain('급매');
     expect(marketWidgetsSrc).toContain('급매로 팔기');
   });
 
@@ -246,7 +243,6 @@ describe('말 맞추기 (textB-5 · 7 · 8 · 10)', () => {
     for (const src of [roleGuideSrc, roleEngineSrc, tacticsTypesSrc]) expect(shown(src)).not.toContain('3백');
     expect(dynastyReducerSrc).not.toContain('유일한 골키퍼');
     expect(dreamSrc).not.toContain('명전');
-    expect(mpDashboardSrc).not.toContain('각성 조짐');
   });
 
   it('money for transfers is 이적 자금 or 자금', () => {

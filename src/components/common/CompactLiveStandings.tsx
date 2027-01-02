@@ -1,6 +1,5 @@
 import { memo, useMemo, useState } from 'react';
 import type { StandingRow } from '../../types/league';
-import { uclZoneOf } from '../multiplayer/league/MpUclSidePanel';
 
 export interface CompactLiveStandingsProps {
   title: string;
@@ -14,6 +13,32 @@ export interface CompactLiveStandingsProps {
   defaultMode?: 'focus' | 'all';
   onSelectClub?: (teamId: string) => void;
   onOpenFullModal?: () => void;
+}
+
+export function uclZoneOf(rank: number): {
+  label: string;
+  badgeCls: string;
+  rankCls: string;
+} {
+  if (rank <= 8) {
+    return {
+      label: '16강 직행',
+      badgeCls: 'bg-emerald-500/18 text-emerald-200 border-emerald-400/40',
+      rankCls: 'text-emerald-300',
+    };
+  }
+  if (rank <= 24) {
+    return {
+      label: '플레이오프',
+      badgeCls: 'bg-amber-500/15 text-amber-200 border-amber-400/40',
+      rankCls: 'text-amber-300',
+    };
+  }
+  return {
+    label: '탈락권',
+    badgeCls: 'bg-rose-500/15 text-rose-200 border-rose-400/35',
+    rankCls: 'text-rose-300/85',
+  };
 }
 
 /** Computes focused row indices (top zone + my club ± 1 + cutline) so live standings fit cleanly on mobile & desktop. */

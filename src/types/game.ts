@@ -703,9 +703,9 @@ export interface SeasonBudgetState {
   /** Phase 1: Accumulated in-season matchday / win / cup cash revenue (€M) */
   inSeasonMatchRevenueM?: number;
   chemPenalty: number; // 0 (tier 0), -8 (tier 1), -14 (tier 2)
-  window1MaxAttempts?: number; // legacy/mpLeague field
-  window2MaxAttempts: number; // legacy/mpLeague field
-  window3MaxAttempts?: number; // legacy/mpLeague field
+  window1MaxAttempts?: number; // kept for old saves
+  window2MaxAttempts: number; // kept for old saves
+  window3MaxAttempts?: number; // kept for old saves
   scoreMultiplier: number; // 1.0 (tier 0), 0.94 (tier 1), 0.88 (tier 2)
   extraLossMoraleDrop: number; // 0 (tier 0), 1 (tier 1), 2 (tier 2)
 }

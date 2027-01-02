@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import tacticsRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import oddsSrc from '../components/common/LiveOddsGraphPanel.tsx?raw';
-import mpSummarySrc from '../components/multiplayer/league/MpLeagueSeasonSummary.tsx?raw';
 import toastSrc from '../components/legacy/AchievementToast.tsx?raw';
 import scrollLockSrc from '../hooks/useBodyScrollLock.ts?raw';
 import campusSrc from '../components/clubhouse/ClubhouseCampusView.tsx?raw';
@@ -31,11 +30,6 @@ describe('v12.91.0 last recheck · screens', () => {
     const open = Object.entries(MODALS).filter(([, src]) => src.includes('modal-backdrop fixed'));
     expect(open.length).toBeGreaterThan(40);
     for (const [file, src] of open) expect(src, file).toMatch(/useBodyScrollLock|ModalBodyLock/);
-  });
-
-  it('a big score keeps to one line in the multi summary, and a club is not named twice', () => {
-    expect(mpSummarySrc).toMatch(/whitespace-nowrap">\s*\{row\.goalsFor\} : \{row\.goalsAgainst\}/);
-    expect(mpSummarySrc).toContain('!stintIds.has(tr.fromClubId)');
   });
 
   it('the exposure word before a match is the one the guide uses', () => {

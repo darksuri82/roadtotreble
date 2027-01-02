@@ -1,10 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import mpArenaSrc from '../components/multiplayer/MultiplayerArena.tsx?raw';
-import mpTransferModalSrc from '../components/multiplayer/league/MpLeagueTransferModal.tsx?raw';
-import mpDashboardSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
-import mpDraftBudgetSrc from '../components/multiplayer/league/MpLeagueDraftBoard.tsx?raw';
-import mpFinalBoardSrc from '../components/multiplayer/league/MpLeagueFinalBoard.tsx?raw';
-import ffpNoticeSrc from '../components/common/FfpOpeningNoticeModal.tsx?raw';
 import dreamArenaSrc from '../components/dream/DreamMatchArena.tsx?raw';
 import seasonSummarySrc from '../components/league/SeasonSummary.tsx?raw';
 import uclBracketSrc from '../components/ucl/UclBracketTree.tsx?raw';
@@ -15,39 +10,11 @@ import rankingServiceSrc from '../services/globalRankingService.ts?raw';
 import { secondLegResultLabel } from '../components/ucl/uclTieVerdict';
 import { countDreamDraftPlayers, parseDreamDraft, serializeDreamDraft } from '../components/dream/dreamDraftSave';
 import type { DreamDraftProgress } from '../components/dream/dreamDraftSave';
-import { buildSquadRows } from '../components/multiplayer/league/MpLeagueSeasonSummary';
 import { MANAGER_TRAITS } from '../data/managerTraits';
 import { PLAYSTYLES } from '../data/playstyles';
-import {
-  buildFfpPenaltyHelpItems,
-  computePlayerDraftCostM,
-  describeMpFfpTransferRule,
-  DRAFT_BUDGET_CAP_M,
-  formatFfpBadgeSummary,
-} from '../engine/budgetEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { spinClubRoulette } from '../engine/draftEngine';
 import { extraTimeClosingLine } from '../engine/matchScoreLines';
-import {
-  autoPickAllowanceM,
-  buildAutoPick,
-  collectTakenIds,
-  draftRoundOf,
-  mayAutoDraftOverspend,
-  rebuildSquadFromPicks,
-  rollCandidates,
-  roundSpinnerId,
-  snakePickerId,
-  spinSharedRoll,
-  totalSnakePicks,
-} from '../engine/mpLeagueDraft';
-import {
-  createMpLeagueSeason,
-  keepsOfferTerms,
-  mpHumanClubId,
-  submitMpLeagueTrade,
-} from '../engine/mpLeagueEngine';
-import { analyzeClubPositionNeeds } from '../engine/transferEngine';
 import {
   formatMpSeries,
   loadUnsavedMpResult,
@@ -57,11 +24,7 @@ import {
   storeUnsavedMpResult,
 } from '../services/multiplayerResultSave';
 import type { MpReportSave, MpReportSaveIo } from '../services/multiplayerResultSave';
-import { DEFAULT_MANAGER_AVATAR } from '../types/game';
-import type { GameState, IncomingTradeOffer, SeasonBudgetState } from '../types/game';
-import type { LeagueId, PlayerSeasonStats } from '../types/league';
-import type { MpLeagueHostState, MpLeagueHuman, MpLeaguePickRow, MpSquadInput } from '../types/mpLeague';
-import { normalizeMpLeagueSettings } from '../types/mpLeague';
+import type { GameState } from '../types/game';
 import type { MpMatchState, MpRoomSnapshot, MpTacticSubmission } from '../types/multiplayer';
 import type { Player } from '../types/player';
 import { withDistinctClubNames } from '../utils/distinctClubNames';
@@ -92,122 +55,9 @@ function rngOf(seed: number): () => number {
   };
 }
 
-const POOL: LeagueId[] = ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'];
-
-function makeHumans(count: number): MpLeagueHuman[] {
-  return Array.from({ length: count }, (_, i) => ({
-    playerId: `p${i + 1}`,
-    clubId: mpHumanClubId(i),
-    nickname: `감독${i + 1}`,
-    avatar: DEFAULT_MANAGER_AVATAR,
-    profile: {
-      name: `FC 친구${i + 1}`,
-      shortName: `F${i + 1}`,
-      primaryColor: '#10b981',
-      secondaryColor: '#f8fafc',
-      pattern: 'solid' as const,
-    },
-    managerTraitId: 'big_game_hunter' as const,
-  }));
-}
-
-/** The whole snake draft on auto picks. */
-function autoDraft(ids: string[], rng: () => number, pool = POOL): Record<string, MpSquadInput> {
-  const picks: MpLeaguePickRow[] = [];
-  let roll: ReturnType<typeof spinSharedRoll> = [];
-  for (let pickNo = 0; pickNo < totalSnakePicks(ids.length); pickNo += 1) {
-    const pickerId = snakePickerId(pickNo, ids)!;
-    const board = rebuildSquadFromPicks(picks, pickerId);
-    const takenIds = collectTakenIds(picks);
-    if (pickNo % ids.length === 0) {
-      expect(roundSpinnerId(draftRoundOf(pickNo, ids.length), ids)).toBe(pickerId);
-      roll = spinSharedRoll({
-        formation: '4-3-3', starters: board.starters, bench: board.bench, takenIds,
-        allowedLeagueIds: pool, playerCount: ids.length, rng,
-      });
-    }
-    const pick = buildAutoPick({
-      formation: '4-3-3', starters: board.starters, bench: board.bench, takenIds,
-      allowedLeagueIds: pool, shownCandidates: rollCandidates(roll, takenIds), rng,
-    })!;
-    picks.push({
-      room_id: 'r', draft_generation: 1, pick_no: pickNo, player_ref: pick.player.id,
-      picker_id: pickerId, player_json: pick,
-    } as MpLeaguePickRow);
-  }
-  return Object.fromEntries(
-    ids.map((id) => {
-      const b = rebuildSquadFromPicks(picks, id);
-      return [id, {
-        formation: '4-3-3', tactic: 'balanced', starters: b.starters as Player[], bench: b.bench as Player[],
-        updatedAt: '2026-12-22T00:00:00Z',
-      } as unknown as MpSquadInput];
-    }),
-  );
-}
-
 const [GK, DF, MF, FW] = ['GK', 'DF', 'MF', 'FW'].map((pos) => ACTIVE_PLAYERS.filter((p) => p.position === pos));
 const XI = [GK[0], ...DF.slice(0, 4), ...MF.slice(0, 3), ...FW.slice(0, 3)];
 const BENCH = [GK[1], DF[4], MF[3], FW[3], FW[4]];
-
-/** A record as the league keeps it: totals plus one entry per club he played for. */
-function statOf(p: Player, teamId: string): PlayerSeasonStats {
-  const stint = {
-    teamId, teamName: 'FC 친구1', teamShortName: 'F1', teamPrimaryColor: '#10b981', teamSecondaryColor: '#f8fafc',
-    isUserTeam: true, appearances: 12, starts: 11, subAppearances: 1, minutesPlayed: 960, goals: 3, assists: 2,
-    xgSum: 2.4, cleanSheets: 0, avgRating: 7.21, ratingSum: 86.5, momCount: 1, positionCounts: {},
-  };
-  return {
-    clubStints: { [teamId]: stint },
-    playerId: p.id, playerName: p.name, teamId, teamName: 'FC 친구1', teamShortName: 'F1',
-    teamPrimaryColor: '#10b981', teamSecondaryColor: '#f8fafc', isUserTeam: false, position: p.position,
-    mainPositions: p.mainPositions, ovr: p.ovr, appearances: 12, starts: 11, subAppearances: 1, minutesPlayed: 960,
-    goals: 3, assists: 2, xgSum: 2.4, cleanSheets: 0, avgRating: 7.21, ratingSum: 86.5, momCount: 1,
-    positionCounts: {}, isLegend: false,
-  };
-}
-
-describe('modes-1 / modes-3: the multiplayer season summary reads the friend’s own record', () => {
-  it('lists each friend’s appearances under his own club id', () => {
-    const squad = { formation: '4-3-3', tactic: 'balanced', starters: XI, bench: BENCH, updatedAt: '' } as unknown as MpSquadInput;
-    const rows = buildSquadRows([...XI, ...BENCH].map((p) => statOf(p, 'mp-1')), squad, 'mp-1');
-    expect(rows).toHaveLength(16);
-    expect(rows.every((r) => r.appearances === 12 && r.goals === 3)).toBe(true);
-    // the same stats read as somebody else's club give nothing: the club id matters
-    const foreign = buildSquadRows([...XI, ...BENCH].map((p) => statOf(p, 'mp-1')), squad, 'mp-2');
-    expect(foreign.every((r) => r.appearances === 0)).toBe(true);
-  });
-
-  it('writes the cup and UCL result from the settled record, not from a running view', () => {
-    expect(mpFinalBoardSrc).toContain('fRow?.cupLabel');
-    expect(mpFinalBoardSrc).toContain('fRow?.uclLabel');
-  });
-});
-
-describe('modes-2: FFP text of the multiplayer league', () => {
-  const budget = (tier: 1 | 2) =>
-    ({ capM: 800, initialSpentM: tier === 2 ? 960 : 860, excessM: tier === 2 ? 160 : 60, excessPct: tier === 2 ? 20 : 7.5, ffpTier: tier } as SeasonBudgetState);
-
-  it('names the three windows of the multiplayer season and nothing that only exists in solo', () => {
-    for (const tier of [1, 2] as const) {
-      const text = [
-        formatFfpBadgeSummary(tier, { multiplayer: true }),
-        formatFfpBadgeSummary(tier, { multiplayer: true, windowIndex: 1, isEmbargo: tier === 2 }),
-        describeMpFfpTransferRule(tier),
-        ...buildFfpPenaltyHelpItems(budget(tier), { multiplayer: true }),
-      ].join('\n');
-      expect(text).not.toMatch(/겨울|임대|일일 랭킹|글로벌 랭킹|1월/);
-      expect(text).toContain('이적시장');
-    }
-    expect(describeMpFfpTransferRule(2)).toContain('1·3차');
-  });
-
-  it('every multiplayer screen asks for that text', () => {
-    for (const src of [mpTransferModalSrc, mpDashboardSrc]) expect(src).toContain('multiplayer: true');
-    expect(mpDraftBudgetSrc).toMatch(/<DraftBudgetBar[\s\S]{0,400}multiplayer/);
-    expect(ffpNoticeSrc).toContain('describeMpFfpTransferRule');
-  });
-});
 
 describe('modes-7: the saved career plays in the Dream Match from the title screen', () => {
   const full = { starters: XI, bench: BENCH } as unknown as GameState;
@@ -351,32 +201,6 @@ describe('modes-15: a popup covers the whole screen inside a spaced list', () =>
   });
 });
 
-describe('modes-16: auto picks stay inside the draft budget', () => {
-  it('nobody ends above the cap, with two or four managers', () => {
-    for (const n of [2, 4]) {
-      for (let seed = 1; seed <= 6; seed += 1) {
-        const ids = Array.from({ length: n }, (_, i) => `p${i + 1}`);
-        const squads = autoDraft(ids, rngOf(seed * 977 + n));
-        for (const id of ids) {
-          const all = [...squads[id].starters, ...squads[id].bench];
-          expect(all.filter(Boolean)).toHaveLength(16);
-          expect(all.reduce((sum, p) => sum + computePlayerDraftCostM(p), 0)).toBeLessThanOrEqual(DRAFT_BUDGET_CAP_M);
-        }
-      }
-    }
-  });
-
-  it('warns before the rest is handed over when the money no longer reaches', () => {
-    const none = Array<Player | null>(11).fill(null);
-    const bench = Array<Player | null>(5).fill(null);
-    expect(mayAutoDraftOverspend(none, bench)).toBe(false);
-    const rich = [...ACTIVE_PLAYERS].sort((a, b) => computePlayerDraftCostM(b) - computePlayerDraftCostM(a)).slice(0, 7);
-    const starters = none.map((_, i) => rich[i] ?? null);
-    expect(autoPickAllowanceM(starters, bench)).toBeLessThan(0);
-    expect(mayAutoDraftOverspend(starters, bench)).toBe(true);
-  });
-});
-
 describe('modes-20 / modes-23: names stay whole and losers stay readable', () => {
   it('the bracket wraps names and does not fade the loser out', () => {
     expect(uclBracketSrc).not.toMatch(/\btruncate\b[^"'`]*"[^>]*>\s*\{(?:clubA|clubB|club)\??\.name/);
@@ -424,7 +248,7 @@ describe('modes-21: two managers with the same club name', () => {
 
 describe('modes-22: one word for one thing', () => {
   it('my club is 내 팀 and nobody is NFS', () => {
-    for (const src of [uclBracketSrc, uclDashboardSrc, mpTransferModalSrc, mpDashboardSrc, mpFinalBoardSrc]) {
+    for (const src of [uclBracketSrc, uclDashboardSrc]) {
       expect(src).not.toMatch(/>\s*(?:MY|우리 팀|내 구단|나)\s*</);
       expect(src).not.toMatch(/>\s*(?:NFS|판매불가)/);
     }
@@ -474,44 +298,6 @@ describe('modes-24: an unfinished dream draft comes back after a reload', () => 
 });
 
 describe('modes-25: a club does not hesitate over its own offer', () => {
-  it('sending the received terms back unchanged is always accepted; other terms are weighed', () => {
-    const rng = rngOf(129125);
-    const humans = makeHumans(2);
-    const drafted = autoDraft(humans.map((h) => h.playerId), rng);
-    const squads = Object.fromEntries(humans.map((h) => [h.clubId, drafted[h.playerId]]));
-    const clubId = humans[0].clubId;
-    const base: MpLeagueHostState = createMpLeagueSeason({
-      roomId: 'r', seasonKey: 's', settings: normalizeMpLeagueSettings({ leagueId: 'epl', uclEnabled: false }),
-      draftLeaguePool: POOL, humans, squads, rng,
-    });
-    const club = base.clubs.find((c) => !c.id.startsWith('mp-'))!;
-    const roster = base.aiRosters[club.id];
-    // the worst deal for the club: its best man for my weakest
-    const incoming = roster.filter((p) => p.position !== 'GK').sort((a, b) => b.ovr - a.ovr)[0];
-    const mine = squads[clubId].starters.filter((p) => p.position !== 'GK').sort((a, b) => a.ovr - b.ovr);
-    const offer: IncomingTradeOffer = {
-      id: 'o1', club, leagueId: 'epl', clubRank: 6, leagueSize: 20, clubNeeds: analyzeClubPositionNeeds(roster),
-      userRequestedPlayers: [mine[0]], aiOffersPlayers: [incoming], aiPitch: '', status: 'pending',
-    };
-    const state: MpLeagueHostState = {
-      ...base, round: 14, flow: { kind: 'transfer', key: 'transfer:1' }, transferWindowIndex: 1,
-      perHuman: { ...base.perHuman, [clubId]: { ...base.perHuman[clubId], offers: [offer], attemptsLeft: 3 } },
-    };
-    const unlucky = () => 0.999999;
-    const same = submitMpLeagueTrade({
-      state, env: { squads, rng: unlucky }, clubId, offerId: 'o1',
-      userSentPlayerIds: [mine[0].id], aiTargetPlayerIds: [incoming.id], aiFillerPlayerIds: [],
-    });
-    expect(same.note).toMatchObject({ success: true, probability: 100 });
-    const other = submitMpLeagueTrade({
-      state, env: { squads, rng: unlucky }, clubId, offerId: 'o1',
-      userSentPlayerIds: [mine[1].id], aiTargetPlayerIds: [incoming.id], aiFillerPlayerIds: [],
-    });
-    expect(other.note.success).toBe(false);
-    expect(keepsOfferTerms(offer, { sentIds: [mine[0].id], targetIds: [incoming.id], fillerIds: ['x'] })).toBe(false);
-    expect(mpTransferModalSrc).toContain('저희가 드린 조건 그대로입니다. 바로 진행하시죠.');
-  });
-
   it('the end of extra time names the aggregate and the side that goes through', () => {
     const tie = {
       homeClub: { id: 'b', shortName: 'BVB' }, awayClub: { id: 'f', shortName: 'FUD' }, homeGoals: 1, awayGoals: 1, winnerTeamId: 'b',

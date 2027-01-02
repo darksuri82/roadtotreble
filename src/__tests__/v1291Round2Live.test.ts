@@ -5,18 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { PenaltyShootoutVisual } from '../components/common/PenaltyShootoutVisual';
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import arenaSrc from '../components/multiplayer/MultiplayerArena.tsx?raw';
-import tickerSrc from '../components/multiplayer/league/MpLiveTicker.tsx?raw';
+import tickerSrc from '../components/common/LiveTickerMatchCard.tsx?raw';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
-import { livePeriodMetricsOf, readHalftimeHint } from '../engine/liveResolveMerge';
+import { readHalftimeHint } from '../engine/liveResolveMerge';
 import { extraTimeClosingLine, hideShootoutScore } from '../engine/matchScoreLines';
-import {
-  extraTimeFirstHalfMpH2H,
-  extraTimeSecondHalfMpH2H,
-  kickoffMpH2H,
-  mpH2HNeedsExtraTime,
-  secondHalfMpH2H,
-} from '../engine/mpLeagueH2H';
-import type { MpH2HSideInput } from '../engine/mpLeagueH2H';
 import {
   buildExtraTimeCoachBriefing,
   buildHalftimeCoachRecommendations,
@@ -24,22 +16,9 @@ import {
   readHalftimeFlow,
   TACTIC_LIST,
 } from '../engine/tacticEngine';
-import { DEFAULT_MANAGER_AVATAR } from '../types/game';
 import type { Club, LiveHalftimeState, MatchEvent, TacticId } from '../types/league';
-import type { MpH2HSpec } from '../types/mpLeague';
 import type { Player } from '../types/player';
 import { readMatchLine } from '../utils/matchEventTeam';
-
-function rngOf(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 type Board = { u: number; o: number; ux: number; ox: number; us: number; os: number; p: number };
 const TACTICS_ALL: TacticId[] = ['possession', 'gegenpressing', 'counter', 'wingplay', 'balanced'];
@@ -189,42 +168,9 @@ function squadOf(o: number): { starters: Player[]; bench: Player[] } {
 }
 
 describe('2-modes-4 — a friends\' extra time counts on from the board at 90\'', () => {
-  it('both halves of extra time carry the counts they kicked off with, and the result is the same roll', () => {
-    const side = (i: number): MpH2HSideInput => ({
-      human: {
-        playerId: `p${i}`, clubId: `mp-human-${i}`, nickname: `감독${i}`, avatar: DEFAULT_MANAGER_AVATAR, managerTraitId: 'big_game_hunter',
-        profile: { name: `FC 친구${i}`, shortName: `F${i}`, primaryColor: '#10b981', secondaryColor: '#f8fafc', pattern: 'solid' },
-      },
-      formation: '4-3-3', tactic: 'balanced', ...squadOf(i), teamMorale: 0,
-    });
-    const spec: MpH2HSpec = { key: 'live-et', ctx: 'cup' as MpH2HSpec['ctx'], label: 'FA컵 8강', homeClubId: 'mp-human-0', awayClubId: 'mp-human-1', round: 9, knockout: true, speed: 1 };
-    let extra = 0;
-    for (let seed = 1; seed <= 60 && extra < 3; seed += 1) {
-      const base = { spec, home: side(0), away: side(1), conditions: {}, rng: rngOf(seed * 13) };
-      const ninety = secondHalfMpH2H({ ...base, match: kickoffMpH2H({ ...base, seasonKey: 's' }) });
-      if (!mpH2HNeedsExtraTime(spec, ninety)) continue;
-      extra += 1;
-      const et1 = extraTimeFirstHalfMpH2H({ ...base, match: ninety });
-      expect(et1.liveHalftime.etBaseMetrics?.at90).toEqual(livePeriodMetricsOf(ninety.liveHalftime.fullMatchResult!));
-      const et2 = extraTimeSecondHalfMpH2H({ ...base, match: et1 });
-      expect(et2.liveHalftime.etBaseMetrics?.at90).toEqual(et1.liveHalftime.etBaseMetrics?.at90);
-      expect(et2.liveHalftime.etBaseMetrics?.at105).toEqual(livePeriodMetricsOf(et1.liveHalftime.fullMatchResult!));
-      const [a, b, c] = [et1.liveHalftime.etBaseMetrics!.at90!, et2.liveHalftime.etBaseMetrics!.at105!, et2.finalResult!];
-      expect(b.homeShots).toBeGreaterThanOrEqual(a.homeShots);
-      expect(b.awayXg).toBeGreaterThanOrEqual(a.awayXg);
-      expect(c.homeShots).toBeGreaterThanOrEqual(b.homeShots);
-    }
-    expect(extra).toBe(3);
-  }, 60_000);
-
-  it('the 1 v 1 room writes the same base, and the board starts from it even when the pitch does not decide the match', () => {
+  it('both halves of extra time carry the counts they kicked off with', () => {
     expect(arenaSrc).toContain('etBaseMetrics: { at90: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult) }');
-    expect(arenaSrc).toContain('at105: livePeriodMetricsOf(matchState.liveHalftime.fullMatchResult)');
-    const at = broadcastSrc.indexOf('const initialMetricsForPhase');
-    expect(at).toBeGreaterThan(0);
-    const body = broadcastSrc.slice(at, at + 900);
-    expect(body).toContain('liveEtBase');
-    expect(body).not.toContain('liveResolveActive && liveEtBase');
+    expect(arenaSrc).toMatch(/etBaseMetrics: \{\s*\.\.\.matchState\.liveHalftime\.etBaseMetrics,\s*at105: livePeriodMetricsOf\(/);
   });
 });
 

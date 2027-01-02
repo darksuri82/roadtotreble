@@ -78,8 +78,6 @@ import {
 } from '../../services/multiplayerService';
 import type { OptimisticSettingsSyncController } from '../../services/multiplayerService';
 import { describeServiceError } from '../../services/serviceErrorText';
-import { createPreSeasonLive } from '../../engine/mpLeagueDraft';
-import { startMpLeagueRoom } from '../../services/mpLeagueService';
 import {
   loadUnsavedMpResult,
   formatMpSeries,
@@ -109,19 +107,18 @@ import {
   isMpFinishedStatus,
   isMpLiveMatchStatus,
   isMpTacticsStatus,
+  MP_BREAK_WAIT_MAX_MS,
 } from '../../types/multiplayer';
 import type {
   MpLineupPayload,
   MpMatchPhase,
   MpMatchState,
-  MpRoomMode,
   MpRoomRow,
   MpRoomSettings,
   MpRoomSnapshot,
   MpTacticBarrierPhase,
   MpTacticSubmission,
 } from '../../types/multiplayer';
-import { normalizeMpLeagueSettings } from '../../types/mpLeague';
 import type { Player, SubPosition } from '../../types/player';
 import type { PlayerTacticsConfig, TeamStyleAxisId, TeamStyleTweaks } from '../../types/tactics';
 import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
@@ -134,14 +131,12 @@ import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
-import { MpLeagueRoot } from './league/MpLeagueRoot';
 import { useMpReportSave } from './useMpReportSave';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
-import { MpTempoLabel } from './MpOpeningOrdersRow';
-import { MpWaitCountdown } from './league/MpWaitCountdown';
+import { MpTempoLabel } from './MpTempoLabel';
+import { MpWaitCountdown } from './MpWaitCountdown';
 import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
-import { MP_LEAGUE_WAIT_MAX_MS } from '../../types/mpLeague';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
 import { useMpLiveSyncLag } from './useMpLiveSyncLag';
@@ -152,7 +147,7 @@ const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConf
 /** v12.77 how long a dropped-out guest may keep a break waiting before his unchanged plan is locked */
 const MP_ABSENT_BREAK_GRACE_MS = 30_000;
 /** v15.4 the same for a guest who is connected but not answering (his own screen sends first) */
-const MP_IDLE_BREAK_GRACE_MS = MP_LEAGUE_WAIT_MAX_MS.duel_break + 5_000;
+const MP_IDLE_BREAK_GRACE_MS = MP_BREAK_WAIT_MAX_MS + 5_000;
 /** v15.4 how soon the host tries a step again that did not reach the server */
 const MP_HOST_STEP_RETRY_MS = 2_000;
 /** v12.77 a guest screen that already closed the match answers no break: the host locks its plan after this */
@@ -356,16 +351,6 @@ function mergeRoomSnapshot(
       return p;
     }
     playersChanged = true;
-    // Even if activity updated on this row, keep the same league_payload reference when rev matches
-    if (
-      p?.league_payload &&
-      q.league_payload &&
-      p.league_payload.rev === q.league_payload.rev &&
-      p.league_payload.by === q.league_payload.by &&
-      p.league_payload.starters.length === q.league_payload.starters.length
-    ) {
-      return { ...q, league_payload: p.league_payload };
-    }
     return q;
   });
   if (keepPrevRoom && !playersChanged) return prev;
@@ -486,6 +471,7 @@ export function MultiplayerArena() {
       setBusy(false);
       if (res.error || !res.data) {
         setErrorMsg(res.error ?? '방에 들어가지 못했습니다. 초대 코드를 확인하고 다시 시도해 주세요.');
+        setSavedReconnectCode(loadActiveRoomCode());
         return;
       }
       setSnapshot(res.data);
@@ -1672,7 +1658,7 @@ export function MultiplayerArena() {
   // LOBBY & REMATCH ACTION HANDLERS
   // =========================================================================
 
-  const handleCreateRoom = async (mode: MpRoomMode, settings: MpRoomSettings) => {
+  const handleCreateRoom = async (settings: MpRoomSettings) => {
     setBusy(true);
     setErrorMsg(null);
     const res = await createRoom({
@@ -1680,7 +1666,6 @@ export function MultiplayerArena() {
       nickname: nickname.trim() || state.manager.name || DEFAULT_MANAGER_NAME,
       avatar: state.manager.avatar ?? DEFAULT_MANAGER_AVATAR,
       clubProfile: state.userClub,
-      mode,
       settings,
     });
     setBusy(false);
@@ -1778,29 +1763,6 @@ export function MultiplayerArena() {
       settingsSyncRef.current?.getPendingSettings() ?? room.settings;
     settingsSyncRef.current?.reset();
     transitionGuardRef.current.clear();
-    if (room.mode === 'multi_league') {
-      const leagueSettings = normalizeMpLeagueSettings(effectiveSettings.league);
-      const nextGeneration = (effectiveSettings.draftGeneration ?? 1) + 1;
-      const res = await startMpLeagueRoom({
-        roomId: room.id,
-        settings: { ...effectiveSettings, league: leagueSettings },
-        draftGeneration: nextGeneration,
-        live: createPreSeasonLive({
-          seasonKey: `s${Date.now().toString(36)}`,
-          settings: leagueSettings,
-          stage: 'setup',
-          draft: null,
-          rev: 1,
-        }),
-      });
-      setBusy(false);
-      if (res.error) setErrorMsg(res.error);
-      else {
-        const snap = await fetchRoomSnapshot(room.id);
-        if (snap.data) setSnapshot(snap.data);
-      }
-      return;
-    }
     clearLocalMpDraft(room.code, playerId);
     const res = await startBlindDraft(room.id, effectiveSettings);
     setBusy(false);
@@ -2451,7 +2413,6 @@ export function MultiplayerArena() {
         breakWaitSince !== null ? (
           <MpWaitCountdown
             key={currentBarrierKey}
-            kind="duel_break"
             since={breakWaitSince}
             onBeforeEnd={
               hasSubmittedCurrentLiveBarrier ||
@@ -2677,23 +2638,6 @@ export function MultiplayerArena() {
         onStartDraft={handleStartDraft}
         onLeaveRoom={handleLeaveRoom}
         onCloseMultiplayer={closeMultiplayer}
-      />
-    );
-  }
-
-  // v8.0 Multi league (2~4 friends): fully separate screen flow, 1v1 logic below is untouched
-  if (room.mode === 'multi_league') {
-    return (
-      <MpLeagueRoot
-        snapshot={snapshot}
-        playerId={playerId}
-        onlinePlayerIds={onlinePlayerIds}
-        connectionStatus={connectionStatus}
-        onLeaveRoom={() => {
-          // Keep my seat so I can reconnect with the saved room code mid-season
-          setSnapshot(null);
-          setErrorMsg(null);
-        }}
       />
     );
   }

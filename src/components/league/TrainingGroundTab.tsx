@@ -63,8 +63,6 @@ interface TrainingGroundTabProps {
   currentSeasonNumber?: number;
   /** True when rendered inside History Story Mode (hides Dynasty offseason copy & enables Story focus resonance) */
   isStoryMode?: boolean;
-  /** True when rendered inside Multiplayer League (hides Dynasty offseason copy) */
-  isMultiplayer?: boolean;
   storyFocusPlayerIds?: string[];
   missionKeyPlayerIds?: string[];
   academyYouthCount?: number;
@@ -617,7 +615,6 @@ export function TrainingGroundTab({
   allPlayerStats,
   currentSeasonNumber = 1,
   isStoryMode = false,
-  isMultiplayer = false,
   storyFocusPlayerIds,
   missionKeyPlayerIds,
   academyYouthCount,
@@ -939,12 +936,6 @@ export function TrainingGroundTab({
                 <span className="text-amber-200/90">
                   📖 스토리 공명 선수는 제자리와 시너지 2선만 맞추면 됩니다. OVR 85~89도 보통 속도로 자랍니다.
                 </span>
-                <span>훈련에 넣지 않은 선수도 리그 MVP급으로 활약하면 각성할 때가 있습니다.</span>
-              </>
-            ) : isMultiplayer ? (
-              <>
-                <span>한 시즌에 0~3명쯤 각성합니다. 선수마다 한 번뿐이고, 시대별 클래식은 각성하지 않습니다.</span>
-                <span>훈련 선수를 바꿔도 숙련도는 남습니다. 훈련 지정은 방장 화면에 바로 반영됩니다.</span>
                 <span>훈련에 넣지 않은 선수도 리그 MVP급으로 활약하면 각성할 때가 있습니다.</span>
               </>
             ) : (

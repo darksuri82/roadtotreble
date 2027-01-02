@@ -35,7 +35,6 @@ import {
 import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from '../engine/dataLoader';
 import { DEFAULT_ROULETTE_LEGEND_RATE } from '../engine/draftEngine';
 import { HOF_AUTO_INDUCTION_MIN_SCORE } from '../engine/legacyEngine';
-import { MP_H2H_MAX_POINTS } from '../engine/mpLeagueScore';
 import { evaluatePositionFit } from '../engine/positionEngine';
 import { MAX_MATCH_SUBS, TACTIC_STAMINA_MULT } from '../engine/staminaEngine';
 import {
@@ -111,7 +110,6 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(TRANSFER_ROULETTE_LEGEND_RATE).toBe(0.025);
     expect(ATTEMPTS_PER_WINDOW).toBe(3);
     expect(HOF_AUTO_INDUCTION_MIN_SCORE).toBe(6500);
-    expect(MP_H2H_MAX_POINTS).toBe(1500);
     expect(MAX_MATCH_SUBS).toBe(5);
     expect(TACTIC_STAMINA_MULT.gegenpressing).toBe(1.35);
     expect(TACTIC_STAMINA_MULT.counter).toBe(0.9);
