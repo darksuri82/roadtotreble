@@ -8,7 +8,7 @@ import pitchBoardSrc from '../components/common/PitchBoard.tsx?raw';
 import playerNameButtonSrc from '../components/common/PlayerNameButton.tsx?raw';
 import offseasonSrc from '../components/dynasty/OffseasonWizard.tsx?raw';
 import midSeasonSrc from '../components/league/MidSeasonReviewModal.tsx?raw';
-import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
+import seasonGlanceSrc from '../components/league/SeasonGlanceCard.tsx?raw';
 import tierPickerSrc from '../components/setup/ClubTierPicker.tsx?raw';
 import marketWidgetsSrc from '../components/transfer/MarketSharedWidgets.tsx?raw';
 import marketSrc from '../components/transfer/TransferMarketModal.tsx?raw';
@@ -161,6 +161,10 @@ describe('v12.91 2차 · 표시만 바로잡은 것', () => {
 
   it('no list marks an away match with "@", and the recent results keep home first (newbie-15)', () => {
     for (const [path, src] of Object.entries(allSources)) expect(src, path).not.toContain("'vs' : '@'");
-    expect(seasonDashboardSrc).toContain('{m.homeGoals} : {m.awayGoals}');
+    // v15.8 the last match and the recent form live in the glance card, still home side first
+    expect(seasonGlanceSrc).toMatch(
+      /\{nameOf\(last\.homeTeamId\)\}[\s\S]{0,120}\{last\.homeGoals\}:\{last\.awayGoals\}[\s\S]{0,60}\{nameOf\(last\.awayTeamId\)\}/
+    );
+    expect(seasonGlanceSrc).toContain('${nameOf(m.homeTeamId)} ${m.homeGoals}:${m.awayGoals} ${nameOf(m.awayTeamId)}');
   });
 });

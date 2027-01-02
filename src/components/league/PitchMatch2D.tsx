@@ -330,13 +330,12 @@ const PITCH_DRIVEN_PASS_MS = 19;
 /** v13.0 a stop from this fast (m/s) digs the planted boot into the grass. */
 const PITCH_HARD_STOP_SCAR_MS = 5.6;
 
-const PITCH_VIEW_ORDER: readonly PitchViewMode[] = ['wide_tv', 'action_zoom', 'tactical'];
-const PITCH_VIEW_LABELS: Record<PitchViewMode, string> = {
-  wide_tv: '광각 TV',
-  action_zoom: '액션 줌',
-  tactical: '전술 바둑알',
-};
-const PITCH_VIEW_ICONS: Record<PitchViewMode, typeof Tv> = { wide_tv: Tv, action_zoom: Video, tactical: CircleDot };
+/** in the order the one view button turns through them */
+const PITCH_VIEWS: readonly { readonly id: PitchViewMode; readonly label: string; readonly Icon: typeof Tv }[] = [
+  { id: 'wide_tv', label: '광각 TV', Icon: Tv },
+  { id: 'action_zoom', label: '액션 줌', Icon: Video },
+  { id: 'tactical', label: '전술 바둑알', Icon: CircleDot },
+];
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -941,8 +940,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const [viewMode, setViewMode] = useState<PitchViewMode>(() =>
     loadSavedPitchViewMode(),
   );
-  const nextViewMode = PITCH_VIEW_ORDER[(PITCH_VIEW_ORDER.indexOf(viewMode) + 1) % PITCH_VIEW_ORDER.length];
-  const ViewModeIcon = PITCH_VIEW_ICONS[viewMode];
+  const viewAt = PITCH_VIEWS.findIndex((v) => v.id === viewMode);
+  const view = PITCH_VIEWS[viewAt];
+  const nextView = PITCH_VIEWS[(viewAt + 1) % PITCH_VIEWS.length];
   const handleChangeViewMode = (nextMode: PitchViewMode) => {
     setViewMode(nextMode);
     persistPitchViewMode(nextMode);
@@ -6926,13 +6926,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         <button
           id="pitch-view-mode-btn"
           type="button"
-          onClick={() => handleChangeViewMode(nextViewMode)}
-          aria-label={`중계 화면 바꾸기, 지금은 ${PITCH_VIEW_LABELS[viewMode]}`}
-          title={`다음 화면: ${PITCH_VIEW_LABELS[nextViewMode]}`}
+          onClick={() => handleChangeViewMode(nextView.id)}
+          aria-label={`중계 화면 바꾸기, 지금은 ${view.label}`}
+          title={`다음 화면: ${nextView.label}`}
           className="ml-auto sm:ml-0 hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold text-slate-200 whitespace-nowrap transition-colors cursor-pointer hover:border-slate-500 hover:text-white"
         >
-          <ViewModeIcon className="h-3 w-3 shrink-0" aria-hidden />
-          {PITCH_VIEW_LABELS[viewMode]}
+          <view.Icon className="h-3 w-3 shrink-0" aria-hidden />
+          {view.label}
           <ChevronsUpDown className="h-3 w-3 shrink-0 text-slate-500" aria-hidden />
         </button>
 
