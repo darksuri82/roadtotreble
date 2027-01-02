@@ -23,6 +23,7 @@ import {
   predictLooseBallMeetPoint,
   recordBallTouch,
   setAgentPose,
+  stepRoundedKeeperBody,
   GK_HELD_BALL_Z,
   GK_HOLD_BOUNCE_CYCLE_SEC,
   isKeeperHeldBounceCycleDone,
@@ -447,10 +448,7 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     const beaten = isKeeperBeaten(state, gk);
     if (beaten || (state.activeSkillMove?.keeperRound && state.activeSkillMove.isHome !== isHome)) {
       setKeeperMode(state, gk, null);
-      if (beaten) {
-        gk.vx *= 0.7;
-        gk.vy *= 0.7;
-      }
+      stepRoundedKeeperBody(state, gk, dt);
       gk.roleAction = 'keeper';
       return true;
     }

@@ -44,13 +44,125 @@ const LOOKS = {
   spiky: makePlayerAppearance('M', 3, 'spiky', 'black', 'gentle'),
 } as const;
 
-/** v15.5 the finishes of a man through on goal, and the lay-off a combination is made of */
-const FINISHES: readonly Shot[] = [
-  { label: '구석으로', action: 'shot_side_foot_place', frame: 3, look: LOOKS.tidy },
-  { label: '칩슛', action: 'shot_chip_scoop', frame: 3, look: LOOKS.long },
-  { label: '키퍼 제치기', action: 'skill_stepover', frame: 3, look: LOOKS.dreads },
-  { label: '원터치', action: 'pass_first_time_side', frame: 2, look: LOOKS.spiky },
+const KEEPER_KIT = '#7c3aed';
+const SCENE_W = 168;
+const SCENE_H = 104;
+
+interface Finish {
+  readonly label: string;
+  /** the scorer and the keeper: their frame, and where their picture starts in the scene */
+  readonly man: Shot & { readonly x: number };
+  readonly keeper: Shot & { readonly x: number };
+  /** the way the ball goes, 0..1 along it */
+  readonly way: (t: number) => readonly [number, number];
+  /** the ball is this far along it */
+  readonly ballAt: number;
+}
+
+const bez = (a: readonly [number, number], c: readonly [number, number], b: readonly [number, number]) => (t: number): readonly [number, number] => [
+  (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * c[0] + t ** 2 * b[0],
+  (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * c[1] + t ** 2 * b[1],
 ];
+
+/** v15.5 the three finishes of a man through on goal: the ball's way tells them apart */
+const FINISHES: readonly Finish[] = [
+  {
+    label: '구석으로',
+    man: { label: '', action: 'shot_side_foot_place', frame: 3, look: LOOKS.tidy, x: -24 },
+    keeper: { label: '', action: 'gk_dive', frame: 4, look: LOOKS.long, x: 46 },
+    way: bez([38, 92], [90, 99], [156, 91]),
+    ballAt: 0.94,
+  },
+  {
+    label: '칩슛',
+    man: { label: '', action: 'shot_chip_scoop', frame: 3, look: LOOKS.long, x: -24 },
+    keeper: { label: '', action: 'gk_one_v_one_spread', frame: 4, look: LOOKS.tidy, x: 42 },
+    way: bez([36, 88], [92, -62], [154, 82]),
+    ballAt: 0.6,
+  },
+  {
+    label: '키퍼 제치기',
+    man: { label: '', action: 'sprint', frame: 2, look: LOOKS.dreads, x: 58 },
+    keeper: { label: '', action: 'gk_dive', frame: 8, look: LOOKS.spiky, x: -2 },
+    way: bez([8, 66], [58, 116], [130, 92]),
+    ballAt: 1,
+  },
+];
+
+const BALL = [
+  '...ooooo...',
+  '..owwwwwo..',
+  '.owwwkwwwo.',
+  'okwwkkkwwko',
+  'owwwkkkwwwo',
+  'owwwwwwwwwo',
+  'owkwwwwwkwo',
+  'okkkwwwkkko',
+  '.okwwwwwko.',
+  '..owwkwwo..',
+  '...ooooo...',
+] as const;
+const BALL_FILL: Readonly<Record<string, string>> = { o: '#0f172a', w: '#f8fafc', k: '#334155' };
+
+/** A figure of the match in the scene; the keeper looks the other way. */
+function SceneFigure({ shot, x, keeper = false }: { shot: Shot; x: number; keeper?: boolean }) {
+  const { size, paths } = useMemo(() => {
+    const spec = resolveSdCharacterSpec({
+      appearance: shot.look,
+      kitPrimary: keeper ? KEEPER_KIT : KIT,
+      kitSecondary: KIT_TRIM,
+      isGk: keeper,
+      playerId: `whats-new-${keeper ? 'gk' : 'man'}-${shot.action}`,
+    });
+    const strip = PITCH_SPRITE_ACTION_SPECS[shot.action];
+    const grid = heroFrameGrid(renderHeroFrame(spec, poseForFrameView(strip.startFrame + Math.min(strip.frameCount - 1, shot.frame), 0)));
+    return { size: grid.w, paths: colourPaths(grid.w, (px, py) => grid.get(px, py)) };
+  }, [shot, keeper]);
+  return (
+    <g transform={keeper ? `translate(${x + size} 4) scale(-1 1)` : `translate(${x} 4)`}>
+      {paths.map((p) => (
+        <path key={p.fill} d={p.d} fill={p.fill} />
+      ))}
+    </g>
+  );
+}
+
+function FinishCard({ finish }: { finish: Finish }) {
+  const dots: (readonly [number, number])[] = [];
+  let last: readonly [number, number] = finish.way(0);
+  for (let t = 0; t <= finish.ballAt; t += 0.01) {
+    const at = finish.way(t);
+    if (t === 0 || Math.hypot(at[0] - last[0], at[1] - last[1]) >= 7) {
+      dots.push(at);
+      last = at;
+    }
+  }
+  const [bx, by] = finish.way(finish.ballAt).map(Math.round);
+  return (
+    <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
+      <svg viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
+        {/* the goal */}
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <rect key={`h${i}`} x={148} y={38 + i * 10} width={20} height={1} fill="#ffffff" opacity={0.28} />
+        ))}
+        {[0, 1, 2].map((i) => (
+          <rect key={`v${i}`} x={153 + i * 6} y={32} width={1} height={64} fill="#ffffff" opacity={0.28} />
+        ))}
+        <rect x={146} y={30} width={22} height={3} fill="#f8fafc" />
+        <rect x={146} y={30} width={3} height={68} fill="#f8fafc" />
+        <SceneFigure shot={finish.keeper} x={finish.keeper.x} keeper />
+        {dots.map(([x, y]) => (
+          <rect key={`${x}:${y}`} x={Math.round(x) - 1} y={Math.round(y) - 1} width={3} height={3} fill="#fde68a" />
+        ))}
+        <SceneFigure shot={finish.man} x={finish.man.x} />
+        {BALL.map((row, y) =>
+          [...row].map((c, x) => (c === '.' ? null : <rect key={`${x}:${y}`} x={bx - 5 + x} y={by - 5 + y} width={1} height={1} fill={BALL_FILL[c]} />)),
+        )}
+      </svg>
+      <figcaption className="bg-raised py-1">{finish.label}</figcaption>
+    </figure>
+  );
+}
 
 /** v15.2 a clubhouse walker in a training bib */
 function ClubhouseShot() {
@@ -164,9 +276,9 @@ export default function MatchMotionStrip({ set }: { set: 'finishes' | 'places' |
     );
   }
   return (
-    <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-      {FINISHES.map((shot) => (
-        <ShotCard key={shot.label} shot={shot} />
+    <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold text-slate-200">
+      {FINISHES.map((finish) => (
+        <FinishCard key={finish.label} finish={finish} />
       ))}
     </div>
   );

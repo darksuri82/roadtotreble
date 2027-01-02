@@ -15,11 +15,15 @@ export interface PitchMovePass {
   firstTime: boolean;
   /** a cross or a switch of play: no part of a short one-touch combination */
   long?: boolean;
+  /** where it was taken: his first touch, or the boot that played it on (absent: still on its way) */
+  to?: { x: number; y: number };
 }
 
 export interface PitchMoveState {
   isHome: boolean;
   passes: PitchMovePass[];
+  /** the shot that came out of the move, from where it was struck */
+  shot?: { x: number; y: number };
 }
 
 /** Longer than this between two passes and the move has gone stale: the next pass starts a new one (s). */
@@ -47,8 +51,27 @@ export function noteMovePass(state: PitchSimState, isHome: boolean, pass: PitchM
     state.move = { isHome, passes: [pass] };
     return;
   }
+  last.to ??= { x: pass.x, y: pass.y };
+  move.shot = undefined;
   move.passes.push(pass);
   if (move.passes.length > MOVE_MAX_PASSES) move.passes.shift();
+}
+
+/** The shot of the side on the move: the way the ball goes from here on starts at his boot. */
+export function noteMoveShot(state: PitchSimState, isHome: boolean, x: number, y: number): void {
+  const move = state.move;
+  if (!move || move.isHome !== isHome || move.passes.length === 0) return;
+  move.passes[move.passes.length - 1].to ??= { x, y };
+  move.shot = { x, y };
+}
+
+/** Every step: the last pass of the move ends where somebody takes it. */
+export function stepMoveLedger(state: Pick<PitchSimState, 'move' | 'ball' | 'simTime'>): void {
+  const move = state.move;
+  const last = move?.passes[move.passes.length - 1];
+  if (!last || last.to || state.ball.ownerIdx === null || state.simTime <= last.t) return;
+  if (state.ball.ownerTeamIsHome === move!.isHome && state.ball.ownerIdx === last.idx) return;
+  last.to = { x: state.ball.x, y: state.ball.y };
 }
 
 /** The quick part of a move: its last passes inside the window, short ones only. */
@@ -79,17 +102,24 @@ export function isCombination(move: { firstTime: number; quick: readonly PitchMo
   return move.firstTime >= COMBINATION_MIN_FIRST_TIME && move.quick.length >= COMBINATION_MIN_FIRST_TIME + 1;
 }
 
+export interface PitchComboLeg {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
+
 /** The line through a combination stays this long after its last pass, then fades over the same again (s). */
 export const COMBO_PATH_HOLD_SEC = 1.3;
 export const COMBO_PATH_FADE_SEC = 1.1;
 
 /**
- * v15.5 the way the ball went in a one-touch move, as the pitch draws it: where each pass was struck and
- * where the ball is now. After a goal that came from it, the line stays for the first look at the scorer.
+ * v15.5 the way the ball went in a one-touch move, as the pitch draws it: each pass from the boot that
+ * struck it to the man who took it (or to the ball, still on its way), then the shot from where it was
+ * struck. A dribble in between is left open. After a goal that came from it, the line stays for the
+ * first look at the scorer.
  */
 export function resolveComboPath(
   state: Pick<PitchSimState, 'move' | 'simTime' | 'liveTouches' | 'ball' | 'director'>,
-): { pts: { x: number; y: number }[]; alpha: number; isHome: boolean } | null {
+): { legs: PitchComboLeg[]; alpha: number; isHome: boolean } | null {
   const move = state.move;
   if (!move || move.passes.length < COMBINATION_MIN_FIRST_TIME + 1) return null;
   const last = move.passes[move.passes.length - 1];
@@ -99,10 +129,11 @@ export function resolveComboPath(
   const quick = quickRun(move.passes);
   if (!isCombination({ quick, firstTime: quick.filter((p) => p.firstTime).length })) return null;
   if (!scored && lostSince(state, move.isHome, last.t)) return null;
-  const pts = quick.map((p) => ({ x: p.x, y: p.y }));
-  pts.push({ x: state.ball.x, y: state.ball.y });
+  const ball = { x: state.ball.x, y: state.ball.y };
+  const legs: PitchComboLeg[] = quick.map((p) => ({ from: { x: p.x, y: p.y }, to: p.to ?? ball }));
+  if (move.shot) legs.push({ from: move.shot, to: ball });
   return {
-    pts,
+    legs,
     alpha: age <= COMBO_PATH_HOLD_SEC ? 1 : 1 - (age - COMBO_PATH_HOLD_SEC) / COMBO_PATH_FADE_SEC,
     isHome: move.isHome,
   };

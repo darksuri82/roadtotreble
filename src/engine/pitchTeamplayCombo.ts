@@ -354,7 +354,7 @@ const CALLOUT_LABEL: Record<FirstTimeKind, string> = {
   first_time_flick: '플릭',
   dummy_leave: '흘리기',
   knockdown_header: '떨궈주기',
-  chip_dink: '칩샷',
+  chip_dink: '칩슛',
   diving_tap_in: '다이빙',
   first_time_volley: '발리',
   first_time_header: '헤더',

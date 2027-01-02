@@ -52,6 +52,7 @@ import {
   noteOneOnOneOpen,
   stepLiveMoment,
 } from './pitchLiveResolve';
+import { stepMoveLedger } from './pitchMoveLedger';
 import { resolveKeeperRoundChance, resolveKeeperRoundExit, resolveOneOnOneAct, resolveOneOnOneRunTarget } from './pitchOneOnOne';
 import { resolveAbsoluteFreedomLevel, resolveFreedomImproviseGain, resolveIndividualLicense } from './pitchIndividualLicense';
 import {
@@ -2507,7 +2508,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       (dirCue.stage === 'earn_set_piece' && dirCue.earnPhase !== 'build') ||
       (dirCue.stage === 'reveal' &&
         (dirCue.outcome === 'goal' || dirCue.outcome === 'var_offside')));
-  if (blockFreezeGuard || state.restart || state.activeDuel?.contested || isBallOutOfPlay(ball)) {
+  // v15.5 a man going round the keeper is no stall: the guard used to hurry a shot into him halfway through
+  const roundingKeeper = state.activeSkillMove?.keeperRound === true;
+  if (blockFreezeGuard || roundingKeeper || state.restart || state.activeDuel?.contested || isBallOutOfPlay(ball)) {
     state.boxStallTimer = 0;
     state.looseBallStallTimer = 0;
     return;
@@ -10728,6 +10731,7 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   preScanFirstTimeAction(state, recordLiveShotEvent);
   stepDirectorSignatureTeamplay(state);
 
+  stepMoveLedger(state);
   // v12.55 live-resolved match: touches are read as they happen; a ball in the net is a goal
   if (state.liveResolve) {
     observeLiveTouches(state);

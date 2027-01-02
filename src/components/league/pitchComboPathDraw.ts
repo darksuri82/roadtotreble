@@ -1,21 +1,22 @@
-/** v15.5 the line through a one-touch move: dots from pass to pass on the grass, a mark where each was struck. */
+import type { PitchComboLeg } from '../../engine/pitchMoveLedger';
+
+/** v15.5 the line through a one-touch move: dots along each pass on the grass, a mark where each was struck. */
 export function drawComboPath(
   ctx: CanvasRenderingContext2D,
   pitchToScreen: (x: number, y: number) => { x: number; y: number },
-  path: { pts: readonly { x: number; y: number }[]; alpha: number },
+  path: { legs: readonly PitchComboLeg[]; alpha: number },
   color: string,
   pixelScale: number,
 ): void {
-  const pts = path.pts.map((p) => pitchToScreen(p.x, p.y));
+  const legs = path.legs.map((l) => ({ a: pitchToScreen(l.from.x, l.from.y), b: pitchToScreen(l.to.x, l.to.y) }));
   const dot = Math.max(2, Math.round(2 * pixelScale));
   const step = Math.max(6, 5.4 * pixelScale);
   ctx.save();
-  for (let i = 1; i < pts.length; i += 1) {
-    const a = pts[i - 1];
-    const b = pts[i];
+  for (let i = 0; i < legs.length; i += 1) {
+    const { a, b } = legs[i];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     // the older the leg, the fainter
-    ctx.globalAlpha = path.alpha * (0.4 + 0.55 * (i / (pts.length - 1)));
+    ctx.globalAlpha = path.alpha * (0.4 + 0.55 * ((i + 1) / legs.length));
     for (let s = step; s < len - step * 0.5; s += step) {
       const x = Math.round(a.x + (b.x - a.x) * (s / len));
       const y = Math.round(a.y + (b.y - a.y) * (s / len));
@@ -27,9 +28,9 @@ export function drawComboPath(
   }
   const r = Math.max(4, Math.round(3.4 * pixelScale));
   ctx.globalAlpha = path.alpha * 0.85;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const x = Math.round(pts[i].x);
-    const y = Math.round(pts[i].y);
+  for (const { a } of legs) {
+    const x = Math.round(a.x);
+    const y = Math.round(a.y);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(x - r, y - Math.ceil(r / 2), r * 2, r);
     ctx.fillStyle = color;

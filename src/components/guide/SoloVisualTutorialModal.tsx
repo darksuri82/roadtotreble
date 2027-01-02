@@ -398,7 +398,7 @@ const SHOT_TRAIL_KEYS = [
   ['강슛', 'bg-orange-500'],
   ['무회전', 'bg-purple-400'],
   ['발리', 'bg-yellow-300'],
-  ['칩샷', 'bg-slate-100'],
+  ['칩슛', 'bg-slate-100'],
 ] as const;
 
 function Step4Visual() {

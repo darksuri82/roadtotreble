@@ -3203,6 +3203,27 @@ function applySkillTouchBeat(
 
 /** v15.5 how long a keeper taken round stays on the grass (s). */
 export const KEEPER_ROUNDED_DOWN_SEC = 1.7;
+/** ... the last of it on the way up again (s). */
+export const KEEPER_ROUNDED_GETUP_SEC = 0.36;
+
+/**
+ * v15.5 the body of a keeper being taken round: the dive plays out, he lies there beaten, then gets up off
+ * his hands. The move (or the shot into the empty net) steps him in place of his own reading of the play,
+ * so his strip has to be run here or he stands frozen in its first frame.
+ */
+export function stepRoundedKeeperBody(state: Pick<PitchSimState, 'simTime'>, gk: PlayerAgentState, dt: number): void {
+  gk.spriteActionLockTimer = Math.max(0, gk.spriteActionLockTimer - dt);
+  gk.spriteAnimTimer += dt * computeAgentAnimTimerRate(gk.spriteAction, 0);
+  const left = (gk.gkBeatenUntil ?? -1) - state.simTime;
+  if (left <= 0) return;
+  gk.vx *= 0.7;
+  gk.vy *= 0.7;
+  if (left <= KEEPER_ROUNDED_GETUP_SEC && gk.spriteAction === 'gk_dive') {
+    setAgentPose(gk, 'gk_low_collapse_save', left, 'none');
+    // the strip ends on its get-up frame
+    gk.spriteAnimTimer = 0.5 * KEEPER_STRIP_TIMER_RATE;
+  }
+}
 
 export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   const move = state.activeSkillMove;
@@ -3372,7 +3393,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       defender.gkBeatenUntil = state.simTime + KEEPER_ROUNDED_DOWN_SEC;
       state.stats.keeperRoundsWon = (state.stats.keeperRoundsWon ?? 0) + 1;
       defender.vx = 0;
-      setAgentPose(defender, 'gk_low_collapse_save', 0.9, 'none');
+      setAgentPose(defender, 'gk_dive', KEEPER_ROUNDED_DOWN_SEC, 'none');
     }
     // v12.58 he is still on him as he goes past: the one moment a trip / grab can be a real contact
     if (isRealDuelSkillMove(move) && !move.keeperRound) {

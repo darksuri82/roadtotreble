@@ -1449,7 +1449,7 @@ export function SeasonDashboard() {
                     <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                     <span className="truncate">뉴스<span className="max-sm:hidden"> · 커뮤</span></span>
                     {unreadNewsCount > 0 && (
-                      <span className={`inline-flex items-center rounded bg-rose-600 px-1 py-px font-display text-[11px] font-black text-white leading-tight tabular-nums shrink-0 ${DOCK_BADGE_CLASS}`}>
+                      <span className={`inline-flex items-center rounded bg-rose-600 px-1 py-px font-display text-[11px] font-black text-white leading-tight tabular-nums shrink-0 max-sm:rounded-full max-sm:px-1.5 max-sm:py-0 max-sm:font-sans max-sm:leading-4 ${DOCK_BADGE_CLASS}`}>
                         <span className="max-sm:hidden">N</span>{unreadNewsCount}
                       </span>
                     )}
@@ -1470,7 +1470,7 @@ export function SeasonDashboard() {
                       title={`자유계약(FA) 시장 · 시즌당 ${MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명까지`}
                       className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100 ${DOCK_BUTTON_CLASS}`}
                     >
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0 max-sm:-translate-x-1.5" />
                       <span className="truncate">FA 영입</span>
                       <span className={`rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[11px] font-black text-emerald-200 leading-tight shrink-0 max-sm:border-0 max-sm:bg-transparent max-sm:text-slate-400 ${DOCK_BADGE_CLASS}`}>
                         {faRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}

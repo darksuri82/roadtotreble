@@ -182,10 +182,12 @@ import {
   resolveKeeperDiveSide,
   resolveShotEtaAtKeeper,
   stepKeeperShotSavePose,
+  stepRoundedKeeperBody,
   resolvePassFlightTiming,
 } from './pitchSkillBallPhysics';
 import { resolveLiveFinalBallFocalPref, resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
+import { noteMoveShot } from './pitchMoveLedger';
 import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG, noteLiveMomentStrike } from './pitchLiveResolve';
 import { isKeeperBeaten } from './pitchOneOnOne';
 import { applyBreakChaseToDefender, resolveBreakChaseFrame } from './pitchBreakChase';
@@ -1498,6 +1500,7 @@ export function launchOpenPlayShotOnGoal(
     targetIdx: null,
     ...(liveChip ? { duration: chipSec, lineZ: 0.12 + nextSimRng(state) * 0.14 } : {}),
   });
+  noteMoveShot(state, isHome, fromX, fromY);
   // v12.37 strike height. A body only blocks a ball between shin and waist, so the height the ball
   // leaves the boot with decides who can get to it: a mishit balloons past the crowd and runs out,
   // a frame strike arrives under the bar, and part of the clean strikes rise towards the top half
@@ -5495,6 +5498,8 @@ export function updateTeamAgentsTactical(params: {
         } else if (!state.openPlayShot.keeperBeaten) {
           // v12.78 watching it come (before the read / a shot going wide): the set, never a frozen frame
           stepKeeperShotSavePose(agent, 0, 0, 99, 0.1, effDt);
+        } else {
+          stepRoundedKeeperBody(state, agent, effDt);
         }
         continue;
       }

@@ -11,7 +11,7 @@ import {
   resolveComboPassCount,
 } from '../engine/pitchComboAttack';
 import { LONE_MARKER_PULL_MAX, resolveLoneMarkerPull } from '../engine/pitchIndividualLicense';
-import { isCombination, MOVE_GAP_SEC, noteMovePass, readMove, resolveComboPath } from '../engine/pitchMoveLedger';
+import { isCombination, MOVE_GAP_SEC, noteMovePass, noteMoveShot, readMove, resolveComboPath, stepMoveLedger } from '../engine/pitchMoveLedger';
 import { beginLiveMoment, noteOneOnOneOpen, ONE_ON_ONE_CLOSED_SEC, stepLiveMoment } from '../engine/pitchLiveResolve';
 import {
   isKeeperBeaten,
@@ -22,7 +22,9 @@ import {
   resolveOneOnOneAct,
   resolveOneOnOneFinishWeights,
 } from '../engine/pitchOneOnOne';
+import { resolveAgentSpriteFrame } from '../engine/pitchPixelSprites';
 import { createPitchSimState, FIXED_DT, stepPitchSim } from '../engine/pitchSimEngine';
+import { KEEPER_ROUNDED_DOWN_SEC, KEEPER_ROUNDED_GETUP_SEC, setAgentPose, stepRoundedKeeperBody } from '../engine/pitchSkillBallPhysics';
 import type { PitchSimState, PlayerAgentState } from '../engine/pitchSimTypes';
 import { resolveTacticIdentityProfile } from '../engine/pitchTacticalGrammar';
 import type { TacticId } from '../types/league';
@@ -122,6 +124,27 @@ describe('v15.5 one on one: only when he really is through', () => {
     expect(Math.abs(exit.y - 0.5) * WM).toBeLessThan(6);
     expect(isKeeperBeaten({ simTime: 10 }, { gkBeatenUntil: 10.8 })).toBe(true);
     expect(isKeeperBeaten({ simTime: 11 }, { gkBeatenUntil: 10.8 })).toBe(false);
+  });
+});
+
+describe('v15.5 a keeper who has been taken round', () => {
+  it('goes down, lies there and gets up at the end: never frozen on his feet', () => {
+    const s = newSim('v1550-down');
+    const gk = s.awayAgents[0];
+    s.simTime = 20;
+    gk.gkBeatenUntil = 20 + KEEPER_ROUNDED_DOWN_SEC;
+    setAgentPose(gk, 'gk_dive', KEEPER_ROUNDED_DOWN_SEC, 'none');
+    gk.spriteAnimTimer = 0;
+    const poses: [number, string, number][] = [];
+    while (s.simTime < gk.gkBeatenUntil) {
+      stepRoundedKeeperBody(s, gk, FIXED_DT);
+      poses.push([s.simTime - 20, gk.spriteAction, resolveAgentSpriteFrame(gk).localFrame]);
+      s.simTime += FIXED_DT;
+    }
+    const flat = poses.filter(([t]) => t > 0.5 && t < KEEPER_ROUNDED_DOWN_SEC - KEEPER_ROUNDED_GETUP_SEC - 0.05);
+    expect(flat.length).toBeGreaterThan(30);
+    expect(flat.every(([, pose, frame]) => pose === 'gk_dive' && frame >= 4)).toBe(true);
+    expect(poses[poses.length - 1][1]).toBe('gk_low_collapse_save');
   });
 });
 
@@ -230,7 +253,7 @@ describe('v15.5 the one-touch combination', () => {
     s.simTime = 3.2;
     expect(readMove(s, true)).toMatchObject({ passes: 3, firstTime: 2 });
     expect(isCombination(readMove(s, true))).toBe(true);
-    expect(resolveComboPath(s)?.pts).toHaveLength(4); // three strikes and the ball
+    expect(resolveComboPath(s)?.legs).toHaveLength(3);
     expect(readMove(s, false).passes).toBe(0);
     s.simTime = 3 + MOVE_GAP_SEC + 0.1;
     expect(readMove(s, true).passes).toBe(0);
@@ -273,6 +296,30 @@ describe('v15.5 the one-touch combination', () => {
     pass(5, true);
     s.simTime = 5.1;
     expect(isCombination(readMove(s, true))).toBe(false);
+  });
+
+  it('the line goes pass by pass to the man who took it, and the shot starts at the boot that struck it', () => {
+    const s = newSim('v1550-line');
+    s.liveTouches = [];
+    const pass = (t: number, idx: number, x: number, y: number) => noteMovePass(s, true, { t, idx, x, y, firstTime: true });
+    pass(1, 6, 0.6, 0.4);
+    pass(2, 7, 0.66, 0.5);
+    pass(3, 8, 0.72, 0.42);
+    const at = (simTime: number, x: number, y: number, ownerIdx: number | null) => {
+      s.simTime = simTime;
+      Object.assign(s.ball, { x, y, ownerIdx, ownerTeamIsHome: ownerIdx === null ? null : true });
+      stepMoveLedger(s);
+      return resolveComboPath(s)!.legs;
+    };
+    // on its way: the last leg ends at the ball
+    expect(at(3.2, 0.76, 0.45, null).map((l) => l.to.x)).toEqual([0.66, 0.72, 0.76]);
+    // taken, then carried on: the leg stays where he took it
+    at(3.4, 0.8, 0.5, 9);
+    expect(at(3.9, 0.86, 0.48, 9).map((l) => l.to.x)).toEqual([0.66, 0.72, 0.8]);
+    noteMoveShot(s, true, 0.87, 0.48);
+    const legs = at(4, 0.95, 0.5, null);
+    expect(legs).toHaveLength(4);
+    expect(legs[3]).toEqual({ from: { x: 0.87, y: 0.48 }, to: { x: 0.95, y: 0.5 } });
   });
 
   it('a possession side really plays them, more than a counter side', () => {

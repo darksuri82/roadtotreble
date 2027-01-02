@@ -64,13 +64,16 @@ export function FullTimeCard({
         </div>
       )}
       {best.length > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-2 text-[11px]">
+        <div className="flex min-w-0 flex-col gap-x-3 gap-y-1 border-t border-line pt-2 text-[11px] sm:flex-row sm:items-center">
           <span className="font-semibold text-slate-400 whitespace-nowrap">내 팀 평점</span>
-          {best.map((r) => (
-            <span key={r.playerId} className="whitespace-nowrap text-slate-200">
-              {r.playerName} <strong className="font-display text-emerald-300 tabular-nums">{r.rating.toFixed(1)}</strong>
-            </span>
-          ))}
+          {/* three even columns on a phone: a long name breaks inside its own, never under the heading */}
+          <div className="grid min-w-0 grid-cols-3 gap-x-2 sm:flex sm:gap-x-3">
+            {best.map((r) => (
+              <span key={r.playerId} className="min-w-0 break-keep text-slate-200">
+                {r.playerName} <strong className="font-display text-emerald-300 tabular-nums">{r.rating.toFixed(1)}</strong>
+              </span>
+            ))}
+          </div>
         </div>
       )}
     </div>
