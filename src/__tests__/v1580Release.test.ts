@@ -8,6 +8,7 @@ import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT }
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import pitchSrc from '../components/league/PitchMatch2D.tsx?raw';
 import dashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
+import glanceSrc from '../components/league/SeasonGlanceCard.tsx?raw';
 import { SeasonGlanceCard } from '../components/league/SeasonGlanceCard';
 import summarySrc from '../components/league/SeasonSummary.tsx?raw';
 import uclDashboardSrc from '../components/ucl/UclDashboard.tsx?raw';
@@ -133,6 +134,12 @@ describe('v15.8.0 the foot of the match tab', () => {
     const pens = match(2, 1, 1, { competition: 'cup', extraTime: { penalties: { winnerTeamId: 'a', homePenGoals: 2, awayPenGoals: 4 } } } as unknown as Partial<MatchResult>);
     expect(draw([match(1, 1, 0), pens])).toMatch(/직전 경기<\/span><span[^>]*><span[^>]*>패</);
     expect(draw([match(1, 1, 0), pens])).toContain('승부차기 2:4');
+  });
+
+  it('on a phone the two names of the scoring line are short enough to share it', () => {
+    expect(glanceSrc).toContain('formatPitchPlayerShortName(topScorer.playerName, NAME_CHARS)');
+    expect(glanceSrc).toContain('formatPitchPlayerShortName(topAssister.playerName, NAME_CHARS)');
+    expect(glanceSrc).toContain('const NAME_CHARS = 6;');
   });
 
   it('has the move of the last round', () => {

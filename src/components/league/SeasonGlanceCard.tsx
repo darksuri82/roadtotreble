@@ -5,6 +5,9 @@ import type { Club, MatchResult, PlayerSeasonStats, StandingRow } from '../../ty
 import { matchStageTitle } from '../../utils/matchStage';
 import { formatPitchPlayerShortName } from '../../utils/playerShortName';
 
+/** On a phone the top scorer and the top assister share a line: two long names fit at this length. */
+const NAME_CHARS = 6;
+
 type Outcome = 'win' | 'draw' | 'loss';
 
 const OUTCOME_LABEL: Record<Outcome, string> = { win: '승', draw: '무', loss: '패' };
@@ -116,7 +119,7 @@ export function SeasonGlanceCard({
         <GlanceRow label="득점 1위" onOpen={onOpenRecords}>
           <span className="flex min-w-0 items-baseline gap-1">
             <strong className={`min-w-0 truncate font-bold ${topScorer.isUserTeam ? 'text-emerald-300' : 'text-white'}`}>
-              <span className="sm:hidden">{formatPitchPlayerShortName(topScorer.playerName)}</span>
+              <span className="sm:hidden">{formatPitchPlayerShortName(topScorer.playerName, NAME_CHARS)}</span>
               <span className="max-sm:hidden">{topScorer.playerName}</span>
             </strong>
             <span className="shrink-0">{topScorer.goals}골</span>
@@ -125,7 +128,7 @@ export function SeasonGlanceCard({
             <span className="ml-auto flex min-w-0 items-baseline gap-1 text-[11px] text-slate-400">
               <span className="shrink-0">도움 1위</span>
               <span className={`min-w-0 truncate ${topAssister.isUserTeam ? 'text-emerald-300' : 'text-slate-200'}`}>
-                <span className="sm:hidden">{formatPitchPlayerShortName(topAssister.playerName)}</span>
+                <span className="sm:hidden">{formatPitchPlayerShortName(topAssister.playerName, NAME_CHARS)}</span>
                 <span className="max-sm:hidden">{topAssister.playerName}</span>
               </span>
               <span className="shrink-0">{topAssister.assists}</span>
