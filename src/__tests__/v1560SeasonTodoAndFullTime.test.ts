@@ -83,7 +83,7 @@ describe('v15.6.0 the card at the final whistle', () => {
     ];
     expect(listFullTimeScorers(events, 'me')).toEqual([
       { name: '나', minutes: "28', 71' (PK)", ownGoal: false },
-      { name: '또', minutes: "45+2'", ownGoal: false },
+      { name: '또', minutes: "45+2' (결승골)", ownGoal: false },
       { name: '상대', minutes: "80'", ownGoal: true },
     ]);
     expect(listFullTimeScorers(events, 'you')).toEqual([{ name: '너', minutes: "12'", ownGoal: false }]);

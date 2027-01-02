@@ -41,23 +41,34 @@ export function currentStageLabel(label: string): string {
     .replace(/결승전/g, '결승');
 }
 
+interface StagedMatch {
+  round: number;
+  competition?: 'league' | 'cup' | 'ucl';
+  competitionLabel?: string;
+}
+
+/** A league round, as against a cup, Champions League or one-off match. */
+export function isLeagueMatch(match: StagedMatch): boolean {
+  const label = match.competitionLabel;
+  return (
+    match.competition === 'league' ||
+    (match.competition === undefined && (!label || (/\s\d+R$/.test(label) && !/UCL|챔피언스/.test(label))))
+  );
+}
+
 /**
  * v12.91.0 the name of one played match in a window or card title. League records are "14라운드" whether the match
  * was watched (its record holds "프리미어리그 14R") or skipped (no label at all); cup, Champions League and one-off
  * matches keep the name they were played under. `leaguePrefix` is for a window that also opens the other two.
  */
-export function matchStageTitle(
-  match: { round: number; competition?: 'league' | 'cup' | 'ucl'; competitionLabel?: string },
-  leaguePrefix = '',
-): string {
+export function matchStageTitle(match: StagedMatch, leaguePrefix = ''): string {
   const label = match.competitionLabel;
-  const isLeagueRound =
-    !label ||
-    match.competition === 'league' ||
-    (match.competition === undefined && /\s\d+R$/.test(label) && !/UCL|챔피언스/.test(label));
-  if (isLeagueRound) return `${leaguePrefix ? `${leaguePrefix} ` : ''}${match.round}라운드`;
+  if (!label || isLeagueMatch(match)) return `${leaguePrefix ? `${leaguePrefix} ` : ''}${match.round}라운드`;
   return currentStageLabel(label);
 }
+
+/** v15.7 the result window of a match that a reload cut off (it was played out while the save was read). */
+export const CUT_OFF_MATCH_NOTE = '끊긴 경기의 남은 시간을 마저 치렀습니다.';
 
 /** Round 16 is both the second semi-final leg and the final; `uclCompleted` tells which one was just played. */
 export function uclStageNameAt(round: number, uclCompleted = false): string {

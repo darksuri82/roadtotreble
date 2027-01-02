@@ -537,7 +537,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       },
     ];
 
-    const story = generateSoloSeasonTeamStory({
+    const storyOf = (userMatchHistory: MatchResult[]) => generateSoloSeasonTeamStory({
       userClubName: 'FC 기적',
       managerName: '김명장',
       managerRating: 82,
@@ -552,7 +552,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       standings,
       clubs: [oppClub],
       fixtures: [],
-      userMatchHistory: history,
+      userMatchHistory,
       userCupMatchHistory: [],
       userUclMatchHistory: [],
       cup: null,
@@ -561,10 +561,20 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       bench: [],
       combinedStatsMap: {},
     });
+    const story = storyOf(history);
 
     expect(story.highlights.some((h) => h.tag === '대각성')).toBe(true);
     expect(story.highlights.some((h) => h.tag === '무실점 행진')).toBe(true);
     expect(story.highlights.some((h) => h.tag === '극장골')).toBe(true);
+
+    // v15.7: 2-0 up after 88 minutes and a goal back: the first goal won it, so no late winner is told
+    const lateSecond = mkMatch(6, 2, 1, 88);
+    lateSecond.events = [
+      { ...lateSecond.events[0], minute: 30, half: 1 },
+      lateSecond.events[0],
+      { ...lateSecond.events[0], minute: 90, teamId: oppClub.id, scorerId: 'opp', scorerName: '상대' },
+    ];
+    expect(storyOf([...history.slice(0, 5), lateSecond]).highlights.some((h) => h.tag === '극장골')).toBe(false);
 
     // Release version sync (the version itself moves with every release; only the sync is pinned)
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);

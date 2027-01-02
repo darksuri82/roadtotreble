@@ -837,6 +837,8 @@ export interface SeasonState {
   standings: StandingRow[];
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
   lastUserMatch: MatchResult | null;
+  /** v15.7 my place in the table before my last league match (null: it was the first one) */
+  lastLeagueRankMove?: { round: number; from: number | null } | null;
   liveHalftime: LiveHalftimeState | null;
   userMatchHistory: MatchResult[];
   allPlayerStats: Record<string, PlayerSeasonStats>;

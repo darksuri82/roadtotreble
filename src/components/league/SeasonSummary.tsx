@@ -820,6 +820,20 @@ export function SeasonSummary() {
   if (!season || !combinedTeamAnalytics || !leagueTeamAnalytics) return null;
 
   const league = getLeagueById(season.leagueId);
+  const lastRound = season.fixtures.find(
+    (f) => f.round === season.totalRounds && (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+  );
+  const iWasHome = lastRound?.homeTeamId === USER_CLUB_ID;
+  // a save keeps the score of a played fixture without its record
+  const lastScore = lastRound?.result ? [lastRound.result.homeGoals, lastRound.result.awayGoals] : lastRound?.score;
+  const lastLeagueMatch =
+    lastRound && lastScore
+      ? {
+          opponent: clubsById[iWasHome ? lastRound.awayTeamId : lastRound.homeTeamId]?.name ?? '상대',
+          mine: lastScore[iWasHome ? 0 : 1],
+          theirs: lastScore[iWasHome ? 1 : 0],
+        }
+      : null;
   const viewedLeagueId: LeagueId = summaryLeagueId ?? season.leagueId;
   const viewedLeagueMeta = getLeagueById(viewedLeagueId);
   const isViewingUserLeague = viewedLeagueId === season.leagueId;
@@ -952,6 +966,7 @@ export function SeasonSummary() {
           userClub={state.userClub}
           userStanding={userRow}
           finalRank={finalRank}
+          lastMatch={lastLeagueMatch}
           canEnterUcl={canStartUcl}
           storyNoUclReason={storyNoUclReason}
           storyUclLabel={isStoryMode ? (state.storyMode?.uclLabel ?? 'UCL 16강') : null}

@@ -8,7 +8,8 @@ interface InjuryReturnToastProps {
 }
 
 /**
- * Top notification banner alerting the manager whenever a previously injured
+ * Notification banner (at the top, on a phone above the buttons at the foot: the top holds the league place)
+ * alerting the manager whenever a previously injured
  * starter fully recovers and is automatically restored to their starting XI slot
  * (v12.91: and whenever a bench man started a match for a starter who was out).
  */
@@ -29,7 +30,7 @@ export function InjuryReturnToast({
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed top-14 left-1/2 z-[75] flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
+    <div className="pointer-events-none fixed bottom-20 left-1/2 sm:bottom-auto sm:top-14 z-[75] flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
       {toasts.slice(0, 3).map((item) => (
         <div
           key={item.id}

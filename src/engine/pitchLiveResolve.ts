@@ -13,8 +13,18 @@
 import type { MatchEvent } from '../types/league';
 import type { BallFlightType, PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
-import { isCombinationGoal, keeperClaimLine, liveGoalLine, LONG_MOVE_GOAL_MIN_PASSES, LONG_RANGE_GOAL_M } from './matchLineBank';
-import type { LiveGoalLineInput } from './matchLineBank';
+import {
+  isCombinationGoal,
+  keeperClaimLine,
+  LIVE_GOAL_ORIGIN_LABELS,
+  liveGoalLine,
+  liveGoalScoreTail,
+  LONG_MOVE_GOAL_MIN_PASSES,
+  LONG_RANGE_GOAL_M,
+  resolveLiveGoalWord,
+} from './matchLineBank';
+import type { LiveGoalLineInput, LiveGoalOrigin, LiveGoalWord } from './matchLineBank';
+import { HIGH_WIN_MIN_DEPTH, isWideBall } from './pitchBallWon';
 import { readMove } from './pitchMoveLedger';
 
 /** Result-engine records that a live-resolved match does not replay (decided on the pitch instead). */
@@ -205,6 +215,10 @@ export function buildLiveGoalEvent(params: {
   const def = credit.isHome ? state.awayAgents : state.homeAgents;
   const teamId = credit.isHome ? state.homeTeamId : state.awayTeamId;
   const minute = resolveLiveEventMinute(state);
+  const scoreKey = `${state.homeTeamId}|${state.awayTeamId}|${state.half}|${minute}|${state.homeGoalsLive}${state.awayGoalsLive}`;
+  const mine = credit.isHome ? state.homeGoalsLive : state.awayGoalsLive;
+  const theirs = credit.isHome ? state.awayGoalsLive : state.homeGoalsLive;
+  const tail = liveGoalScoreTail({ key: scoreKey, word: liveGoalWord(state, credit.isHome), mine: mine + 1, theirs, minute });
   if (credit.ownGoalIdx >= 0) {
     const og = def[credit.ownGoalIdx];
     return withAddedMinute(state, {
@@ -217,7 +231,7 @@ export function buildLiveGoalEvent(params: {
       ownGoalPlayerName: agentName(og),
       xgDelta: 0,
       highlightOutcome: 'goal',
-      description: `${agentName(og)}의 몸에 맞고 골문 안으로! 자책골입니다.`,
+      description: `${agentName(og)}의 몸에 맞고 골문 안으로! 자책골입니다.${tail}`,
     });
   }
   const scorer = atk[credit.scorerIdx];
@@ -251,10 +265,10 @@ export function buildLiveGoalEvent(params: {
               : 'inside_shot',
     ...(beaten > 0 ? { dribbleBeatCount: beaten } : {}),
     highlightOutcome: 'goal',
-    description: params.isPenalty
+    description: (params.isPenalty
       ? `${agentName(scorer)}의 페널티킥, 골!`
       : liveGoalLine({
-          key: `${state.homeTeamId}|${state.awayTeamId}|${state.half}|${minute}|${state.homeGoalsLive}${state.awayGoalsLive}|${scorer?.profile.playerId}`,
+          key: `${scoreKey}|${scorer?.profile.playerId}`,
           scorer: agentName(scorer),
           assist: assist ? agentName(assist) : undefined,
           finish: params.isHeader ? 'header' : how.finish,
@@ -263,7 +277,11 @@ export function buildLiveGoalEvent(params: {
           firstTime: how.firstTime,
           distM: how.distM,
           deflected: credit.deflected,
-        }),
+          origin: how.origin,
+          told: state.liveEvents
+            .filter((e) => e.event.type === 'goal')
+            .map((e) => ({ line: e.event.description, names: [e.event.scorerName, e.event.assistName] })),
+        })) + tail,
   });
 }
 
@@ -274,11 +292,89 @@ const LIVE_FINISH_TO_GOAL_SEC = 4;
 function readLiveGoalStory(
   state: PitchSimState,
   credit: LiveGoalCredit,
-): { finish: LiveGoalLineInput['finish']; distM: number; passes: number; firstTime: number } {
+): { finish: LiveGoalLineInput['finish']; distM: number; passes: number; firstTime: number; origin: LiveGoalOrigin | null } {
   const f = state.lastLiveFinish;
   const his = f && f.isHome === credit.isHome && f.actorIdx === credit.scorerIdx && state.simTime - f.at <= LIVE_FINISH_TO_GOAL_SEC ? f : null;
   const move = readMove(state, credit.isHome);
-  return { finish: his?.kind ?? 'plain', distM: his?.distM ?? 0, passes: move.passes, firstTime: move.firstTime };
+  return {
+    finish: his?.kind ?? 'plain',
+    distM: his?.distM ?? 0,
+    passes: move.passes,
+    firstTime: move.firstTime,
+    origin: resolveLiveGoalOrigin(state, credit),
+  };
+}
+
+/** v15.7 a shot of his side this soon before his own: he put away what came back from it (s). */
+export const GOAL_REBOUND_SEC = 3.5;
+/** A goal this soon after a corner / free kick / throw-in belongs to it (s). */
+export const GOAL_SET_PIECE_SEC = 8;
+/** A goal this soon after the ball was won high, or won deep and carried up in this few passes (s). */
+export const GOAL_PRESS_SEC = 8;
+export const GOAL_COUNTER_SEC = 10;
+export const GOAL_COUNTER_MAX_PASSES = 3;
+/** Ball pulled back from this close to the goal line, this far out from the middle (m). */
+const CUTBACK_MIN_DEPTH = 1 - 15 / PITCH_LENGTH_M;
+const CUTBACK_MIN_OUT_M = 7;
+
+/** v15.7 how the chance came about, from what the pitch recorded (null: nothing worth a name). */
+export function resolveLiveGoalOrigin(state: PitchSimState, credit: LiveGoalCredit): LiveGoalOrigin | null {
+  const { isHome } = credit;
+  const touches = state.liveTouches;
+  let his = touches.length - 1;
+  while (his >= 0 && !(touches[his].isHome === isHome && touches[his].idx === credit.scorerIdx)) his -= 1;
+  for (let i = his - 1; i >= 0 && touches[his].t - touches[i].t <= GOAL_REBOUND_SEC; i -= 1) {
+    if (touches[i].isHome === isHome && touches[i].kind === 'shot') return 'rebound';
+  }
+  const won = state.ballWon && state.ballWon.isHome === isHome ? state.ballWon : null;
+  const since = won ? state.simTime - won.t : Infinity;
+  const { passes } = readMove(state, isHome);
+  // the man who took it, and nobody of either side on the ball between his kick and the net
+  const taken = state.restartReleasedAt;
+  const struckIt =
+    taken?.restart.takerIdx === credit.scorerIdx && !credit.deflected && !touches.slice(0, Math.max(0, his)).some((t) => t.t > taken.simTime);
+  if (won && since <= GOAL_SET_PIECE_SEC) {
+    if (won.from === 'corner_kick') return 'corner';
+    if (won.from === 'free_kick' && won.depth >= HIGH_WIN_MIN_DEPTH) return struckIt && credit.assistIdx < 0 && passes === 0 ? 'direct_free_kick' : 'free_kick';
+  }
+  const last = passes > 0 ? state.move!.passes[state.move!.passes.length - 1] : null;
+  const ball = last && credit.assistIdx >= 0 && last.idx === credit.assistIdx ? last : null;
+  if (ball?.to) {
+    const depth = isHome ? ball.x : 1 - ball.x;
+    const toDepth = isHome ? ball.to.x : 1 - ball.to.x;
+    if (depth >= CUTBACK_MIN_DEPTH && toDepth < depth && Math.abs(ball.y - 0.5) * PITCH_WIDTH_M >= CUTBACK_MIN_OUT_M) return 'cutback';
+    if (ball.flight === 'cross') return 'cross';
+    if (isWideBall(isHome, ball, ball.to)) return ball.flight === 'long_switch' ? 'cross' : 'low_cross';
+  }
+  if (won && won.from === null) {
+    if (won.depth >= HIGH_WIN_MIN_DEPTH && since <= GOAL_PRESS_SEC) return 'press';
+    if (won.depth < 0.5 && since <= GOAL_COUNTER_SEC && passes <= GOAL_COUNTER_MAX_PASSES) return 'counter';
+  }
+  if (ball?.flight === 'through_ball') return 'through';
+  return won?.from === 'throw_in' && since <= GOAL_SET_PIECE_SEC ? 'throw_in' : null;
+}
+
+/** v15.7 what the goal about to be counted does to the score. */
+export function liveGoalWord(state: PitchSimState, isHome: boolean): LiveGoalWord {
+  return resolveLiveGoalWord({
+    mine: isHome ? state.homeGoalsLive : state.awayGoalsLive,
+    theirs: isHome ? state.awayGoalsLive : state.homeGoalsLive,
+    trailed: (isHome ? state.homeTrailed : state.awayTrailed) === true,
+  });
+}
+
+/** v15.7 who has been behind since he last led, goal by goal (true: the home side's goal). */
+export function readTrailed(goals: readonly boolean[]): { home: boolean; away: boolean } {
+  let diff = 0;
+  const trailed = { home: false, away: false };
+  for (const homeGoal of goals) {
+    diff += homeGoal ? 1 : -1;
+    if (diff !== 0) {
+      trailed.home = diff < 0;
+      trailed.away = diff > 0;
+    }
+  }
+  return trailed;
 }
 
 /** v15.5 what kind of goal it was, in a word or two for the goal banner. */
@@ -286,16 +382,18 @@ export function liveGoalTag(state: PitchSimState, credit: LiveGoalCredit, isPena
   if (credit.ownGoalIdx >= 0) return '자책골';
   if (isPenalty) return '페널티킥';
   const how = readLiveGoalStory(state, credit);
+  if (how.origin === 'direct_free_kick') return LIVE_GOAL_ORIGIN_LABELS[how.origin];
   const chain = state.dribbleChain;
   const beaten = chain && chain.isHome === credit.isHome && chain.carrierIdx === credit.scorerIdx ? chain.count : 0;
   if (how.finish === 'round') return '키퍼까지 제친 골';
   if (beaten >= 2) return `수비 ${beaten}명 돌파`;
   if (how.finish === 'chip') return '칩슛';
   if (isCombinationGoal(how.passes, how.firstTime)) return `원터치 ${how.firstTime}번 연계`;
-  if (how.finish === 'header') return '헤더';
+  if (how.finish === 'header') return how.origin === 'corner' || how.origin === 'free_kick' ? `${LIVE_GOAL_ORIGIN_LABELS[how.origin]} 헤더` : '헤더';
   if (how.finish === 'one_on_one') return '1대1';
   if (credit.deflected) return '굴절 골';
   if (how.distM >= LONG_RANGE_GOAL_M) return '중거리 슛';
+  if (how.origin) return LIVE_GOAL_ORIGIN_LABELS[how.origin];
   return how.passes >= LONG_MOVE_GOAL_MIN_PASSES ? `패스 ${how.passes}번` : '';
 }
 

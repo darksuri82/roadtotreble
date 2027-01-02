@@ -229,6 +229,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player } from '../../types/player';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
 import { teamStyleSignature } from '../../engine/teamStyleEngine';
 import {
@@ -274,6 +275,16 @@ const CALLOUT_UNDER_BOOTS_PX = 8;
 const CALLOUT_UNDER_PLATE_PX = 28;
 /** Half a head (sprite px): where the head's centre is below its crown. */
 const HEAD_MARK_RADIUS_PX = 13;
+/** v15.7 the goal banner: two short lines, low enough to leave the pitch in view */
+const GOAL_BANNER_H = 38;
+/** ... and how far up or down the pitch the scorer gets on his run, as a share of its width. */
+const GOAL_RUN_Y = 0.1;
+/** Where a man stands in the picture, from the top of his head to his boots. */
+interface ScreenSpan {
+  x: number;
+  top: number;
+  bottom: number;
+}
 /** v12.84 a locomotion facing row shows once it has held this long (s, sim): no A → B → A flicker. */
 const AGENT_ROW_SETTLE_SEC = 0.09;
 /** v12.84 the least time (s, sim) between two duel sparks on screen (the duel ticks every 0.1s). */
@@ -421,6 +432,8 @@ export interface PitchMatch2DProps {
   initialLiveMetrics?: Partial<PitchSimLiveMetrics>;
   homeGoalsSoFar?: number;
   awayGoalsSoFar?: number;
+  /** v15.7 who came into this half from behind (a goal that turns it round is called so) */
+  trailedSoFar?: { home: boolean; away: boolean };
   isBigMatch?: boolean;
   isKnockoutDecider?: boolean;
   aggHomeBeforeMatch?: number;
@@ -786,6 +799,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   initialLiveMetrics,
   homeGoalsSoFar = 0,
   awayGoalsSoFar = 0,
+  trailedSoFar,
   isBigMatch = false,
   isKnockoutDecider = false,
   aggHomeBeforeMatch = 0,
@@ -1133,6 +1147,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         initialLiveMetrics: t.initialLiveMetrics,
         homeGoalsSoFar: t.homeGoalsSoFar,
         awayGoalsSoFar: t.awayGoalsSoFar,
+        trailedSoFar,
         isBigMatch: isBigMatch || finalTheme !== 'none',
         isKnockoutDecider,
         aggHomeBeforeMatch,
@@ -3284,6 +3299,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
     };
 
+    // v15.7 where the goal banner lies for the goal on show: settled as it appears, it never jumps
+    let goalSlotCue: PitchSimState['director'] = null;
+    let goalSlot: 'top' | 'bottom' = 'top';
+    /** the scorer now and where his run takes him (he wheels away to the nearer touchline) */
+    const scorerPath = (man: PlayerAgentState, at: (x: number, y: number) => ScreenSpan): ScreenSpan[] => {
+      const runTo = man.y < 0.5 ? Math.max(0.16, man.y - GOAL_RUN_Y) : Math.min(0.84, man.y + GOAL_RUN_Y);
+      return [at(man.x, man.y), at(man.x, runTo)];
+    };
+    const scorerOf = (sim: PitchSimState) => {
+      const cue = sim.director;
+      if (!cue || cue.stage !== 'reveal' || cue.outcome !== 'goal') return null;
+      return (cue.isHomeAttack ? sim.homeAgents : sim.awayAgents)[cue.scorerIdx] ?? null;
+    };
+
     const drawDirectorBanners = (
       bctx: CanvasRenderingContext2D,
       viewW: number,
@@ -3295,11 +3324,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       varLineTopPxY: number,
       varLineBotPxY: number,
       hideSetupPill: boolean,
-    ): number => {
-      // Returns the bottom Y of the pill drawn in the top slot (0 when the slot is free)
+      bottomLimit: number,
+      scorerRun: ScreenSpan[],
+    ): { top: number; bottomH: number } => {
+      // Returns the bottom Y of the pill drawn in the top slot and the height taken at the bottom (0: free)
       const dirCue = sim.director;
-      if (!dirCue) return 0;
+      if (!dirCue) return { top: 0, bottomH: 0 };
       let topSlotBottom = 0;
+      let bottomSlotH = 0;
       const patternLabel =
         ROUTE_BADGE_LABELS[dirCue.attackRoute] ||
         PATTERN_BADGE_LABELS[dirCue.pattern];
@@ -3313,17 +3345,26 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           bctx.save();
           bctx.globalAlpha = fadeAlpha;
           const bw = Math.min(viewW * 0.80, 320);
-          const bh = dirCue.event.assistName ? 58 : 48;
+          const bh = GOAL_BANNER_H;
           const bLeft = (viewW - bw) / 2;
           // v13.0 up in the top slot: the finish, the net and the celebration stay in view
-          const bTop = padYTop + 7;
-          topSlotBottom = bTop + bh;
+          // v15.7 ... and at the foot of the picture while the scorer himself is up there
+          const bottomTop = bottomLimit - bh;
+          if (goalSlotCue !== dirCue) {
+            goalSlotCue = dirCue;
+            const covers = (top: number) =>
+              scorerRun.some((s) => s.bottom > top && s.top < top + bh && s.x > bLeft - 12 && s.x < bLeft + bw + 12);
+            goalSlot = covers(padYTop + 7) && !covers(bottomTop) ? 'bottom' : 'top';
+          }
+          const bTop = goalSlot === 'top' ? padYTop + 7 : bottomTop;
+          if (goalSlot === 'top') topSlotBottom = bTop + bh;
+          else bottomSlotH = bh + 5;
 
           bctx.fillStyle = 'rgba(11, 16, 24, 0.94)';
           bctx.strokeStyle = '#fbbf24';
           bctx.lineWidth = 1.8;
           bctx.beginPath();
-          bctx.roundRect(bLeft, bTop, bw, bh, 10);
+          bctx.roundRect(bLeft, bTop, bw, bh, 8);
           bctx.fill();
           bctx.stroke();
 
@@ -3334,23 +3375,31 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // v15.5 a goal decided on the pitch names what it was (it used to read "컷백 마무리" every time)
           const goalKind = dirCue.goalTag ?? patternLabel;
           bctx.fillText(
-            `골 · ${teamShort} ${dirCue.event.minute}'${goalKind ? ` · ${goalKind}` : ''}`,
+            `${dirCue.goalWord ?? '골'} · ${teamShort} ${formatMatchEventMinute(dirCue.event)}${goalKind ? ` · ${goalKind}` : ''}`,
             viewW / 2,
-            bTop + 15,
+            bTop + 13,
+            bw - 16,
           );
 
+          // v15.7 the scorer and the man who set him up share one line
+          const scorerFont = '800 13px system-ui, sans-serif';
+          const assistFont = '600 11px system-ui, sans-serif';
+          const scorerText = dirCue.event.scorerName ?? teamShort;
+          const assistText = dirCue.event.assistName ? `도움 ${dirCue.event.assistName}` : '';
+          bctx.font = scorerFont;
+          const scorerW = bctx.measureText(scorerText).width;
+          bctx.font = assistFont;
+          const assistW = assistText ? bctx.measureText(assistText).width + 8 : 0;
+          const squeeze = Math.min(1, (bw - 16) / (scorerW + assistW));
+          const nameLeft = viewW / 2 - ((scorerW + assistW) * squeeze) / 2;
+          bctx.textAlign = 'left';
           bctx.fillStyle = '#ffffff';
-          bctx.font = '800 13px system-ui, sans-serif';
-          bctx.fillText(
-            dirCue.event.scorerName ?? teamShort,
-            viewW / 2,
-            bTop + (dirCue.event.assistName ? 33 : 34),
-          );
-
-          if (dirCue.event.assistName) {
+          bctx.font = scorerFont;
+          bctx.fillText(scorerText, nameLeft, bTop + 29, scorerW * squeeze);
+          if (assistText) {
             bctx.fillStyle = '#94a3b8';
-            bctx.font = '600 10px system-ui, sans-serif';
-            bctx.fillText(`도움: ${dirCue.event.assistName}`, viewW / 2, bTop + 48);
+            bctx.font = assistFont;
+            bctx.fillText(assistText, nameLeft + (scorerW + 8) * squeeze, bTop + 29, (assistW - 8) * squeeze);
           }
           bctx.restore();
         } else if (dirCue.outcome === 'var_offside') {
@@ -3498,7 +3547,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         bctx.restore();
         topSlotBottom = bTop + bh;
       }
-      return topSlotBottom;
+      return { top: topSlotBottom, bottomH: bottomSlotH };
     };
 
     // v12.39 set-piece broadcast layer (render-only, driven by sim time: the same at 1x / 2x / 4x).
@@ -6184,7 +6233,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ribbonActive,
           sim.restart ? proj.pitchToScreen(sim.restart.spotX, sim.restart.spotY) : null,
         );
-        const directorPillBottom = drawDirectorBanners(
+        const scorerAgent = scorerOf(sim);
+        const directorPill = drawDirectorBanners(
           ctx,
           width,
           topBannerPad,
@@ -6195,6 +6245,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           varTopPxY,
           varBotPxY,
           ribbonActive,
+          height - radarReserveH - 6,
+          scorerAgent
+            ? scorerPath(scorerAgent, (x, y) => {
+                const feet = proj.pitchToScreen(x, y);
+                return {
+                  x: feet.x,
+                  top: feet.y - (PITCH_SPRITE_FOOT_Y - PITCH_SPRITE_HEAD_TOP_Y) * agentSpriteScale,
+                  // his name plate lies under his boots
+                  bottom: feet.y + CALLOUT_UNDER_PLATE_PX,
+                };
+              })
+            : [],
         );
         if (encFx) drawEncourageChip(topBannerPad);
         const ballHudPos = proj.pitchToScreen(ballNx, ballNy);
@@ -6207,10 +6269,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aClub,
           homeFill,
           awayFill,
-          Math.max(directorPillBottom, prepPillBottom) > 0
-            ? Math.max(directorPillBottom, prepPillBottom) + 5
+          Math.max(directorPill.top, prepPillBottom) > 0
+            ? Math.max(directorPill.top, prepPillBottom) + 5
             : topBannerPad + 7,
-          height - radarReserveH - BROADCAST_BANNER_HEIGHT - 6,
+          height - radarReserveH - BROADCAST_BANNER_HEIGHT - 6 - directorPill.bottomH,
           ballHudPos.x,
           ballHudY,
           curSpeed,
@@ -6686,7 +6748,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           null,
         );
         if (encFx) drawEncourageChip(padY + 6);
-        const discPillBottom = drawDirectorBanners(
+        const discScorer = scorerOf(sim);
+        const discPill = drawDirectorBanners(
           ctx,
           width,
           padY,
@@ -6697,6 +6760,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           padY,
           padY + ph,
           isRibbonVisible(sim),
+          height - padY - 8,
+          discScorer
+            ? scorerPath(discScorer, (x, y) => {
+                const at = toPx({ x, y });
+                return { x: at.x, top: at.y - markerR, bottom: at.y + markerR };
+              })
+            : [],
         );
         drawBroadcastRibbonHud(
           ctx,
@@ -6706,10 +6776,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aClub,
           homeFill,
           awayFill,
-          Math.max(discPillBottom, discPrepBottom) > 0
-            ? Math.max(discPillBottom, discPrepBottom) + 5
+          Math.max(discPill.top, discPrepBottom) > 0
+            ? Math.max(discPill.top, discPrepBottom) + 5
             : padY + 7,
-          height - padY - BROADCAST_BANNER_HEIGHT - 8,
+          height - padY - BROADCAST_BANNER_HEIGHT - 8 - discPill.bottomH,
           bp.x,
           bp.y - liftOffsetPx,
           curSpeed,

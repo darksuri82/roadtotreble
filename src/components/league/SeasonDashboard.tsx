@@ -42,7 +42,7 @@ import {
 import { getLeagueById, LEAGUES } from '../../engine/dataLoader';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
-import { getUserRank } from '../../engine/standingsEngine';
+import { describeLeagueRank, getUserRank } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
@@ -143,7 +143,7 @@ import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { SeasonTransferHistoryCard } from './SeasonTransferHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
-import { matchStageTitle } from '../../utils/matchStage';
+import { CUT_OFF_MATCH_NOTE, isLeagueMatch, matchStageTitle } from '../../utils/matchStage';
 import { josa } from '../../utils/josa';
 import { findStoredMatchReport, isReportForMatch } from '../../utils/tacticsReportMatch';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
@@ -841,6 +841,11 @@ export function SeasonDashboard() {
   const userRank = getUserRank(displayStandings, USER_CLUB_ID);
   const userRow = displayStandings.find((r) => r.teamId === USER_CLUB_ID);
   const inUclZone = userRank <= 4;
+  // v15.7 what my last league match did to the table: a mark by the rank, a line in its result window
+  const leagueRankMove =
+    season.lastLeagueRankMove?.round === season.currentRound
+      ? describeLeagueRank(season.standings, season.lastLeagueRankMove.from)
+      : null;
 
   const nextTransferRound = getNextTransferWindowRound(
     season.currentRound,
@@ -1134,7 +1139,7 @@ export function SeasonDashboard() {
       {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Golden Trophy Cabinet) */}
       <section className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5 sm:space-y-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 max-[389px]:gap-1 sm:gap-2 lg:shrink-0">
             <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-white whitespace-nowrap">
               <span
                 className="h-3.5 w-[3px] shrink-0 rounded-sm"
@@ -1146,7 +1151,7 @@ export function SeasonDashboard() {
               {displayRound}/{season.totalRounds}R
             </span>
             <span
-              className={`hud-chip whitespace-nowrap sm:text-[11px] ${
+              className={`hud-chip whitespace-nowrap max-[389px]:px-1 max-[374px]:tracking-tighter sm:text-[11px] ${
                 inUclZone && (userRow?.played ?? 0) > 0 ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : ''
               }`}
             >
@@ -1154,10 +1159,25 @@ export function SeasonDashboard() {
                 // v12.88 before matchday 1 the order is alphabetical, so a rank means nothing yet
                 <>개막 전 · {season.totalRounds}경기</>
               ) : (
-                <>
-                  {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
-                  {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
-                </>
+                // one span: the chip is a flex row and would put a gap around every piece
+                <span>
+                  {userRank}위
+                  {leagueRankMove && leagueRankMove.climbed !== 0 && (
+                    <span
+                      className={
+                        leagueRankMove.climbed < 0 ? 'text-rose-300' : inUclZone ? 'font-extrabold text-white' : 'text-emerald-300'
+                      }
+                      title={leagueRankMove.place}
+                    >
+                      {' '}
+                      {leagueRankMove.climbed > 0 ? '▲' : '▼'}
+                      {Math.abs(leagueRankMove.climbed)}
+                    </span>
+                  )}{' '}
+                  · {userRow?.points ?? 0}점 <span className="max-[389px]:hidden">(</span>
+                  {userRow?.won ?? 0}승 {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패
+                  <span className="max-[389px]:hidden">)</span>
+                </span>
               )}
             </span>
             {season.cup && (() => {
@@ -2714,6 +2734,27 @@ export function SeasonDashboard() {
                     </span>
                   </div>
                 </div>
+
+                {blockingModalFlags.resultInterrupted && (
+                  <p className="text-center text-[11px] text-slate-400 break-keep">{CUT_OFF_MATCH_NOTE}</p>
+                )}
+
+                {leagueRankMove && isLeagueMatch(m) && (
+                  <p id="result-league-rank" className="text-center text-xs text-slate-300 tabular-nums break-keep">
+                    <strong
+                      className={`font-bold ${
+                        leagueRankMove.climbed > 0
+                          ? 'text-emerald-300'
+                          : leagueRankMove.climbed < 0
+                            ? 'text-rose-300'
+                            : 'text-white'
+                      }`}
+                    >
+                      {leagueRankMove.place}
+                    </strong>
+                    {leagueRankMove.gap && ` · ${leagueRankMove.gap}`}
+                  </p>
+                )}
 
                 {/* v12.91 the assistant played this one with another tactic: say so where the tactic is read */}
                 {m.coachVariedFrom && (

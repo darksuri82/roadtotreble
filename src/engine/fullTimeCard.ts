@@ -5,7 +5,7 @@ export type FullTimeWord = '승리' | '무승부' | '패배' | '승부차기 승
 
 export interface FullTimeScorer {
   readonly name: string;
-  /** "28', 45+2' (PK)" */
+  /** "28', 45+2' (PK)", "71' (결승골)" */
   readonly minutes: string;
   readonly ownGoal: boolean;
 }
@@ -15,18 +15,35 @@ export function resolveFullTimeWord(myGoals: number, oppGoals: number, penaltyWi
   return myGoals > oppGoals ? '승리' : myGoals < oppGoals ? '패배' : '무승부';
 }
 
+const byClock = (a: MatchEvent, b: MatchEvent) => a.minute - b.minute || (a.addedMinute ?? 0) - (b.addedMinute ?? 0);
+
+/** v15.7 the goal that broke the last level score: the winners were never caught after it (null in a draw). */
+export function findWinningGoal(events: readonly MatchEvent[]): MatchEvent | null {
+  let winner: MatchEvent | null = null;
+  let lead = 0;
+  for (const g of events.filter((e) => e.type === 'goal').sort(byClock)) {
+    if (!winner || lead === 0) {
+      winner = g;
+      lead = 1;
+    } else {
+      lead += g.teamId === winner.teamId ? 1 : -1;
+    }
+  }
+  return lead > 0 ? winner : null;
+}
+
 /** One side's scorers in the order of their first goal, a man's goals on one line. */
 export function listFullTimeScorers(events: readonly MatchEvent[], teamId: string): FullTimeScorer[] {
   const rows = new Map<string, { name: string; ownGoal: boolean; minutes: string[] }>();
-  const goals = events
-    .filter((e) => e.type === 'goal' && e.teamId === teamId)
-    .sort((a, b) => a.minute - b.minute || (a.addedMinute ?? 0) - (b.addedMinute ?? 0));
+  const winning = findWinningGoal(events);
+  const goals = events.filter((e) => e.type === 'goal' && e.teamId === teamId).sort(byClock);
   for (const g of goals) {
     const ownGoal = g.isOwnGoal === true;
     const name = (ownGoal ? g.ownGoalPlayerName : g.scorerName) ?? '득점';
     const key = `${ownGoal}:${name}`;
     const row = rows.get(key) ?? { name, ownGoal, minutes: [] };
-    row.minutes.push(`${g.minute}${g.addedMinute ? `+${g.addedMinute}` : ''}'${g.isPenalty ? ' (PK)' : ''}`);
+    const notes = [g.isPenalty && 'PK', g === winning && '결승골'].filter(Boolean);
+    row.minutes.push(`${g.minute}${g.addedMinute ? `+${g.addedMinute}` : ''}'${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`);
     rows.set(key, row);
   }
   return [...rows.values()].map((r) => ({ name: r.name, ownGoal: r.ownGoal, minutes: r.minutes.join(', ') }));

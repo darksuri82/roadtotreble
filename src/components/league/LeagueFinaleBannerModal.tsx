@@ -20,6 +20,8 @@ interface LeagueFinaleBannerModalProps {
   userClub: UserClubProfile | Club;
   userStanding: StandingRow;
   finalRank: number;
+  /** the last round's own match: there is no other window for it */
+  lastMatch?: { opponent: string; mine: number; theirs: number } | null;
   canEnterUcl?: boolean;
   storyNoUclReason?: string | null;
   /** Story season that already holds its own UCL knockout place: the league rank does not decide it */
@@ -53,6 +55,7 @@ export function LeagueFinaleBannerModal({
   userClub,
   userStanding,
   finalRank,
+  lastMatch = null,
   canEnterUcl = false,
   storyNoUclReason = null,
   storyUclLabel = null,
@@ -103,6 +106,12 @@ export function LeagueFinaleBannerModal({
             {leagueName} {totalRounds}R 종료
           </span>
         </div>
+        {lastMatch && (
+          <p className="mt-1 break-keep text-xs font-semibold tabular-nums text-slate-300">
+            {lastMatch.opponent}전 {lastMatch.mine}-{lastMatch.theirs}{' '}
+            {lastMatch.mine > lastMatch.theirs ? '승' : lastMatch.mine < lastMatch.theirs ? '패' : '무'}
+          </p>
+        )}
 
         {/* Center Visual Icon / Pixel Trophy */}
         <div className="my-4 flex flex-col items-center justify-center">

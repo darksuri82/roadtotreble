@@ -56,7 +56,8 @@ import {
 import type { LiveHalfOutcome, LivePeriod } from '../../engine/liveResolveMerge';
 import { hideShootoutScore, restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { resolveOpponentMatchdayRoster } from '../../engine/opponentMatchdayRoster';
-import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
+import { readTacticMark } from '../../engine/liveTacticTrace';
+import { isLiveResolvedEventType, readTrailed } from '../../engine/pitchLiveResolve';
 import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
   computePlayerStaminaPct,
@@ -81,6 +82,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { evaluatePositionFit } from '../../engine/positionEngine';
 import { useGame } from '../../store/GameContext';
+import { keepWatchedHalf, type WatchedHalf } from '../../store/watchedHalf';
 import type { PlayerConditionMap } from '../../types/condition';
 import type { MasteryMowId } from '../../types/mastery';
 import type {
@@ -510,6 +512,7 @@ export function LiveMatchBroadcast({
   const [quickRefOpen, setQuickRefOpen] = useState(false);
   // v12.83 from 1024px the console sits beside the pitch (above the commentary) so it is in view
   const isLgViewport = useMediaQuery('(min-width: 1024px)');
+  const isPhone = useMediaQuery('(max-width: 639px)');
   const [speed, setSpeed] = useState<BroadcastSpeed>(lockedSpeed ?? 1);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => pitchMatchSfx.isMuted());
   // v12.84 the last touchline order, handed to the pitch as a render-only pulse (and the button's flash)
@@ -892,6 +895,41 @@ export function LiveMatchBroadcast({
     () => liveHalfEvents.reduce((m, e) => Math.max(m, e.event.minute), minute),
     [liveHalfEvents, minute],
   );
+
+  // v15.7 the half as it has been watched so far is put aside at each of its events and when the page goes
+  // away, so that a reload or a closed tab keeps what was seen
+  const inStory = Boolean(gameCtx.state.storyMode);
+  const watchedHalf = useMemo<WatchedHalf | null>(
+    () =>
+      !override && liveResolveActive && halftime && simLiveMetricsState?.sessionKey === simSessionKey
+        ? {
+            slot: inStory ? 'story' : 'career',
+            fixtureId: halftime.fixtureId,
+            seed: halftime.resultSeed,
+            outcome: buildLiveHalfOutcome(watchedMinute, liveHalfEvents, simLiveMetricsState.metrics),
+          }
+        : null,
+    [override, liveResolveActive, halftime, simLiveMetricsState, simSessionKey, inStory, buildLiveHalfOutcome, watchedMinute, liveHalfEvents],
+  );
+  const watchedHalfRef = useRef(watchedHalf);
+  useEffect(() => {
+    watchedHalfRef.current = watchedHalf;
+  }, [watchedHalf]);
+  const watchedEventCount = watchedHalf ? liveHalfEvents.length : null;
+  useEffect(() => {
+    if (watchedEventCount === null) return;
+    const keep = () => {
+      // a half already taken into the match is not put aside again
+      if (watchedHalfRef.current && liveAppliedSessionRef.current !== simSessionKey) keepWatchedHalf(watchedHalfRef.current);
+    };
+    keep();
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      document.removeEventListener('visibilitychange', keep);
+    };
+  }, [watchedEventCount, simSessionKey]);
 
   // Callbacks driven by PitchMatch2D's Fixed-Timestep Accumulator (exact 1x/2x/4x parity)
   const minuteObserverRef = useRef<((m: number) => void) | undefined>(undefined);
@@ -1280,14 +1318,14 @@ export function LiveMatchBroadcast({
 
   // v12.86 the score a live-decided half is picked up from: the record's goals before the half (and, in a
   // half joined midway, before the join) - not what the list happens to show on the first frame
-  const goalsBeforePitch = countRecordGoals(
-    allMatchEvents.filter(
-      (ev) =>
-        ev.minute <= phaseClockBounds.preCutoff ||
-        (phase !== 'first_half' && (ev.half ?? (ev.minute <= 45 ? 1 : 2)) === 1),
-    ),
-    halftime.homeTeamId,
-    halftime.awayTeamId,
+  const eventsBeforePitch = allMatchEvents.filter(
+    (ev) =>
+      ev.minute <= phaseClockBounds.preCutoff ||
+      (phase !== 'first_half' && (ev.half ?? (ev.minute <= 45 ? 1 : 2)) === 1),
+  );
+  const goalsBeforePitch = countRecordGoals(eventsBeforePitch, halftime.homeTeamId, halftime.awayTeamId);
+  const trailedBeforePitch = readTrailed(
+    eventsBeforePitch.filter((ev) => ev.type === 'goal').map((ev) => ev.teamId === halftime.homeTeamId),
   );
   // v12.86 a half joined midway starts from the record's share of the minutes before the join (the
   // stream's counts), so the pitch adds to them and the half's record reads one count. v12.87 each live
@@ -2075,6 +2113,12 @@ export function LiveMatchBroadcast({
     ) {
       liveAppliedSessionRef.current = simSessionKey;
       applyLiveHalfOutcome(buildLiveHalfOutcome(watchedMinute, liveHalfEvents, activeSimMetrics));
+    }
+    // v15.7 a match finished early ends on its result window (it used to fall back to the season screen without a word)
+    if (!override) {
+      gameCtx.setBlockingModalFlags(
+        halftime.competition === 'ucl' ? { uclSkipResultOpen: true } : { leagueQuickSkipOpen: true },
+      );
     }
     if (phase === 'second_half') {
       setMinute(90);
@@ -3583,6 +3627,18 @@ export function LiveMatchBroadcast({
         ? 'border-amber-400/30 bg-canvas'
         : 'border-line bg-canvas';
 
+  const commitButton = isSecondHalfDone && (
+    <button
+      id="commit-live-match-btn"
+      type="button"
+      onClick={() => commitLiveMatch()}
+      data-sfx="confirm"
+      className={`btn-primary px-4 ${isPhone ? 'min-h-11 w-full text-sm' : 'min-h-9 text-xs'}`}
+    >
+      {override?.commitButtonLabel ?? '결과 확정 →'}
+    </button>
+  );
+
   return (
     // the match plays its own sounds
     <div
@@ -3884,17 +3940,7 @@ export function LiveMatchBroadcast({
               </div>
             )}
 
-            {isSecondHalfDone && (
-              <button
-                id="commit-live-match-btn"
-                type="button"
-                onClick={() => commitLiveMatch()}
-                data-sfx="confirm"
-                className="btn-primary min-h-9 px-4 text-xs"
-              >
-                {override?.commitButtonLabel ?? '결과 확정 →'}
-              </button>
-            )}
+            {!isPhone && commitButton}
           </div>
         </div>
 
@@ -4204,6 +4250,7 @@ export function LiveMatchBroadcast({
               myTeamId={myTeamId}
               events={visibleEvents}
               result={fullResult}
+              tacticMark={readTacticMark(halftime.liveTrace, halftime.isUserHome ? homeTacticLive : awayTacticLive)}
             />
           )}
 
@@ -4311,6 +4358,7 @@ export function LiveMatchBroadcast({
                   initialLiveMetrics={initialMetricsForPhase}
                   homeGoalsSoFar={liveResolveActive ? goalsBeforePitch.home : liveHomeGoals}
                   awayGoalsSoFar={liveResolveActive ? goalsBeforePitch.away : liveAwayGoals}
+                  trailedSoFar={trailedBeforePitch}
                   isBigMatch={Boolean(halftime.isKnockoutDecider || isFinalShowcase)}
                   isKnockoutDecider={Boolean(halftime.isKnockoutDecider)}
                   aggHomeBeforeMatch={halftime.aggHomeBeforeMatch ?? 0}
@@ -5198,6 +5246,8 @@ export function LiveMatchBroadcast({
             </div>
           )}
         </div>
+        {/* v15.7 a phone is read from the top down: the way on is under the thumb */}
+        {isPhone && commitButton && <div className="modal-footer">{commitButton}</div>}
       </div>
 
       {/* Locker Room Bench Substitution Safety Confirmation Modal (HT & ET) */}

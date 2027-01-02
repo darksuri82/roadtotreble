@@ -384,6 +384,21 @@ export interface LivePitchTrace {
   oppTouches?: number;
   oppShots?: number;
   oppAce?: LivePitchAceTrace | null;
+  /** v15.7 what each side did of the things the tactics are about */
+  marks?: LiveTacticMarks;
+  oppMarks?: LiveTacticMarks;
+  /** the tactic they were counted under, and the half it was switched to (absent: played from the start) */
+  marksTactic?: TacticId;
+  marksSince?: 2 | 3 | 4;
+}
+
+export interface LiveTacticMarks {
+  /** one-touch passes that found their man */
+  oneTouch: number;
+  /** balls won in the other side's half */
+  oppHalfWins: number;
+  behindAttacks: number;
+  wideAttacks: number;
 }
 
 /** v12.87 a match's shot counts, xG and possession at one moment (the start of an extra-time half). */
@@ -452,6 +467,8 @@ export interface LiveHalftimeState {
   interventionLog?: LiveInterventionLogEntry[];
   /** v12.82.0 my side's per-player counts of the halves played on the 2D pitch (the 내 전술 흔적 line) */
   liveTrace?: LivePitchTrace | null;
+  /** v15.7 how far the pitch has decided this match */
+  livePlayedTo?: { half: 1 | 2 | 3 | 4; minute: number };
   preMatchStarters?: (Player | null)[];
   preMatchBench?: (Player | null)[];
   /** v12.91 the eleven and bench that kicked off, kept only when a bench man covered for an injured starter */

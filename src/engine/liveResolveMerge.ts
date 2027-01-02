@@ -21,7 +21,9 @@ import type {
   MatchEvent,
   MatchPlayerRating,
   MatchResult,
+  TacticId,
 } from '../types/league';
+import { mergeLivePitchTrace } from './liveTacticTrace';
 import { restampExtraTimeHalftimeLine, restampScoreLines, sortRecordEvents } from './matchScoreLines';
 import { buildHalftimeTacticalHint } from './tacticEngine';
 import { resolveTwoLegLeader } from './twoLegTieRules';
@@ -517,6 +519,33 @@ export function livePeriodMetricsOf(result: MatchResult): LivePeriodMetrics {
  * half is played from, and period 4 is settled by `settle` (the winner / the shoot-out from the new score).
  */
 export function applyLiveHalfToHalftime(
+  halftime: LiveHalftimeState,
+  outcome: LiveHalfOutcome,
+  settle?: (result: MatchResult) => MatchResult,
+): LiveHalftimeState {
+  const next = applyPeriodToHalftime(halftime, outcome, settle);
+  if (next === halftime) return halftime;
+  // v12.82.0 what the men did on the pitch, for the post-match line; v15.7 kept in every mode that plays on it
+  const tactic = halftime.isUserHome
+    ? (halftime.fullMatchResult?.homeTactic ?? halftime.homeTactic)
+    : (halftime.fullMatchResult?.awayTactic ?? halftime.awayTactic);
+  const liveTrace = mergeLivePitchTrace(tacticTraceFrom(halftime.liveTrace, outcome, tactic), outcome.trace);
+  const livePlayedTo = { half: outcome.half, minute: outcome.upToMinute };
+  if (!liveTrace) return { ...next, livePlayedTo };
+  // v15.7 a first half left early ([하프타임으로]) has no count: the line must not read as the whole match
+  const firstCounted = outcome.half !== 1 && outcome.trace?.marks && !halftime.liveTrace?.marks ? outcome.half : undefined;
+  const marksSince = firstCounted ?? liveTrace.marksSince;
+  return { ...next, livePlayedTo, liveTrace: { ...liveTrace, marksTactic: tactic, ...(marksSince ? { marksSince } : {}) } };
+}
+
+/** v15.7 a tactic switched at the break is counted from there: what was done under the old one is not its work. */
+function tacticTraceFrom(trace: LivePitchTrace | null | undefined, outcome: LiveHalfOutcome, tactic: TacticId): LivePitchTrace | null {
+  if (!trace) return null;
+  if (outcome.half === 1 || !trace.marksTactic || trace.marksTactic === tactic) return trace;
+  return { ...trace, marks: undefined, oppMarks: undefined, marksSince: outcome.half };
+}
+
+function applyPeriodToHalftime(
   halftime: LiveHalftimeState,
   outcome: LiveHalfOutcome,
   settle?: (result: MatchResult) => MatchResult,

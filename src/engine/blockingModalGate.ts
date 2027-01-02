@@ -51,6 +51,8 @@ export interface BlockingModalLocalFlags {
   soloTickerPlaying?: boolean;
   /** SeasonDashboard: 1-match instant skip result modal open */
   leagueQuickSkipOpen?: boolean;
+  /** v15.7 the result on show is of a match that was cut off (reload, closed tab) and settled on its own */
+  resultInterrupted?: boolean;
   /** SeasonDashboard: FastSimModal actively running (defers transfer_market & resume prompts until handoff) */
   leagueFastSimRunning?: boolean;
   /** SeasonDashboard: Transfer tab currently selected (TransferMarketModal renders embedded inline) */

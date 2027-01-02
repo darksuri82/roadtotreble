@@ -464,6 +464,17 @@ function Step4Visual() {
             </span>
           ))}
         </div>
+
+        {/* The goal banner on the 2D pitch */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-raised px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
+          <span className="text-slate-500">골 표시:</span>
+          <span className="rounded-md border border-amber-400 bg-canvas px-2 py-0.5 text-amber-300 whitespace-nowrap">
+            역전골 · 71&apos; · 역습
+          </span>
+          <span className="rounded-md border border-amber-400 bg-canvas px-2 py-0.5 text-amber-300 whitespace-nowrap">
+            동점골 · 58&apos; · 크로스
+          </span>
+        </div>
       </div>
 
     </div>
@@ -756,7 +767,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     bullets: [
       `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${josa(String(EXPOSURE_DANGER_THRESHOLD), '을/를')} 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
       '2D 중계에서는 [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
-      '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 전력이 좋은 팀은 공격을 더 자주 만듭니다.',
+      '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 골 표시에는 어떻게 들어간 골인지 나옵니다.',
       '공이 남기는 색으로 어떤 슈팅인지 알 수 있습니다. 지친 선수는 걸음이 무거워지니 교체할 때를 살핍니다.',
     ],
     visual: <Step4Visual />,

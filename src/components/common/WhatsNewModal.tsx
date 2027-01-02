@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.2.0 ~ v15.6.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.3.0 ~ v15.7.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -60,21 +60,33 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1560' | 'v1550' | 'v1540' | 'v1530' | 'v1520';
+type WhatsNewTabId = 'v1570' | 'v1560' | 'v1550' | 'v1540' | 'v1530';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1570', label: '골의 이유·순위 변화', badge: '15.7.0' },
   { id: 'v1560', label: '지금 할 일·경기 종료', badge: '15.6.0' },
   { id: 'v1550', label: '진짜 1대1·원터치 연계', badge: '15.5.0' },
   { id: 'v1540', label: '멀티 대기·퇴장 정지', badge: '15.4.0' },
   { id: 'v1530', label: '새 감독·감독 옷', badge: '15.3.0' },
-  { id: 'v1520', label: '모든 화면의 새 선수', badge: '15.2.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+/** v15.7 two goal banners as the pitch draws them, and what each tactic is counted by, with made-up names */
+const GOAL_SAMPLE: ReadonlyArray<readonly [string, string, string]> = [
+  ["역전골 · 우리 팀 71' · 역습", '공격수', '도움 윙어'],
+  ["동점골 · 우리 팀 58' · 코너킥 헤더", '수비수', '도움 미드필더'],
+];
+const TACTIC_MARK_SAMPLE: ReadonlyArray<readonly [string, string, number, number]> = [
+  ['점유율', '원터치 패스', 18, 9],
+  ['역습', '뒷공간 공격', 6, 4],
+  ['압박', '상대 진영에서 뺏은 공', 4, 2],
+  ['측면', '측면 공격', 12, 8],
+];
 
 /** v15.6 the season line and the full-time card as the game draws them, with made-up names */
 const TODO_SAMPLE = ['선발과 전술 보기', '훈련장에 선수 보내기'] as const;
@@ -217,7 +229,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1560');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1570');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -333,10 +345,80 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1570' && (
+            <UpdateSheet
+              version="v15.7.0"
+              isLatest
+              headline="골마다 이유가 있습니다"
+              dek="어떻게 들어간 골인지, 순위가 어떻게 바뀌었는지 바로 보입니다."
+              sections={[
+                {
+                  title: '골 표시',
+                  body: (
+                    <>
+                      <div className="grid gap-1.5 rounded-md border border-line bg-[#24512f] p-2.5 text-center sm:grid-cols-2" aria-hidden>
+                        {GOAL_SAMPLE.map(([line, scorer, assist]) => (
+                          <div key={line} className="rounded-lg border-2 border-amber-400 bg-canvas px-2 py-1 leading-tight">
+                            <div className="text-[11px] font-extrabold text-amber-300">{line}</div>
+                            <div className="text-[12px] font-extrabold text-white">
+                              {scorer} <span className="text-[10.5px] font-semibold text-slate-400">{assist}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 역습, 전방 압박, 프리킥, 흘러나온 공처럼 <strong className="text-emerald-300">어떻게 들어간 골인지</strong> 나옵니다.
+                      </p>
+                      <p>• 선제골, 동점골, 역전골을 나눠 부릅니다. 표시는 골 넣은 선수를 피해 위나 아래에 나옵니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '순위 변화',
+                  body: (
+                    <>
+                      <div className="rounded-md bg-canvas px-2.5 py-2 text-center text-[12px] text-slate-300 tabular-nums" aria-hidden>
+                        <strong className="text-emerald-300">5위 → 4위</strong> · 3위와 2점 차
+                      </div>
+                      <p>• 리그 경기를 건너뛰거나 [즉시 결과 보기]로 끝내면 결과 창에 나옵니다.</p>
+                      <p>• 시즌 화면의 순위 옆에도 오르내린 만큼 표시됩니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '내 전술이 한 일',
+                  body: (
+                    <>
+                      <dl className="space-y-1 rounded-md bg-canvas px-2.5 py-2 text-[11px]">
+                        {TACTIC_MARK_SAMPLE.map(([tactic, label, mine, theirs]) => (
+                          <div key={tactic} className="flex items-baseline gap-2">
+                            <dt className="w-10 shrink-0 font-semibold text-slate-400">{tactic}</dt>
+                            <dd className="text-slate-200">
+                              {label} <strong className="font-display text-emerald-300 tabular-nums">{mine}번</strong>{' '}
+                              <span className="text-slate-400 tabular-nums">상대 {theirs}번</span>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p>• 경기가 끝난 화면에서 상대와 나란히 봅니다. 결승골에도 표시가 붙습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '휴대폰의 [결과 확정]',
+                  body: <p>• 경기가 끝나면 화면 맨 아래에 큰 버튼으로 나옵니다.</p>,
+                },
+                {
+                  title: '끊긴 경기',
+                  body: <p>• 경기 도중에 새로고침해도 이미 본 골은 그대로입니다. 남은 시간의 결과가 창으로 나옵니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1560' && (
             <UpdateSheet
               version="v15.6.0"
-              isLatest
               headline="다음에 뭘 할지 화면이 알려 줍니다"
               dek="처음 온 감독에게는 튜토리얼이 먼저 나옵니다. 경기가 끝나면 결과를 한곳에서 봅니다."
               sections={[
@@ -544,38 +626,6 @@ export function WhatsNewModal({
                 {
                   title: '휴대폰의 얼굴',
                   body: <p>• 구단주, 에이전트, 코치, 기자의 얼굴이 새 그림입니다. 표정 6가지가 더 잘 구분됩니다.</p>,
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1520' && (
-            <UpdateSheet
-              version="v15.2.0"
-              headline="모든 화면의 선수를 새로 그렸습니다"
-              dek="클럽하우스, 뉴스, 휴대폰, 훈련장의 선수가 2D 경기와 같은 새 그림입니다."
-              sections={[
-                {
-                  title: '새 그림으로 바뀐 화면',
-                  body: (
-                    <>
-                      <Suspense fallback={<div className="aspect-[4/1] w-full rounded-md bg-raised" />}>
-                        <MatchMotionStrip set="places" />
-                      </Suspense>
-                      <p>
-                        • 클럽하우스, 라커룸, 입장 터널, 기사 사진, 이벤트, 스토리, 승부차기의 선수가 <strong className="text-emerald-300">모두 새 그림</strong>입니다.
-                      </p>
-                      <p>• 휴대폰 메시지와 유스 선수의 얼굴도 더 촘촘합니다. 주장은 팔에 완장을 찹니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '더 또렷한 클럽하우스',
-                  body: <p>• 화면 크기에 맞춰 더 촘촘하게 그립니다. 휴대폰에서도 얼굴과 유니폼이 또렷합니다.</p>,
-                },
-                {
-                  title: '밝은 유니폼',
-                  body: <p>• 노란색과 연두색과 하늘색 유니폼의 그늘이 탁해 보이던 문제를 고쳤습니다.</p>,
                 },
               ]}
             />
