@@ -5,7 +5,7 @@ import type { SeasonTodo, SeasonTodoId } from '../../engine/seasonTodoEngine';
 export function SeasonTodoLine({ todos, onPick }: { todos: readonly SeasonTodo[]; onPick: (id: SeasonTodoId) => void }) {
   if (todos.length === 0) return null;
   return (
-    <div id="season-todo-line" className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] sm:text-xs">
+    <div id="season-todo-line" className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs">
       <span className="shrink-0 font-semibold text-slate-400 whitespace-nowrap">지금 할 일</span>
       {todos.slice(0, 2).map((t) => (
         <button

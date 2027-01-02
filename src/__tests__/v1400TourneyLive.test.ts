@@ -633,7 +633,10 @@ describe('v14.0 the record of extra time', () => {
       for (const result of [fromBreak, finishLiveMatch(tie, live)]) {
         const lines = [late, first, second].flatMap((p) => subsOf(result, p.name));
         expect(lines.map((e) => e.minute)).toEqual([90, 91, 106]);
-        expect(lines[1]).toMatchObject({ subOutName: off.name, isUserTeam: true, half: 2, description: `교체 ${off.name} → ${first.name}` });
+        expect(lines[1]).toMatchObject({ subOutName: off.name, isUserTeam: true, half: 2 });
+        // v15.6 worded from the line bank, naming both men
+        expect(lines[1].description).toContain(off.name);
+        expect(lines[1].description).toContain(first.name);
         expect(result.playerRatings.find((r) => r.playerId === off.id)!.minutesPlayed).toBe(91);
         const minutes = result.events.map((e) => e.minute);
         expect(minutes).toEqual([...minutes].sort((a, b) => a - b));

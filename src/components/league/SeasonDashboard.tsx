@@ -110,7 +110,7 @@ import {
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { SeasonTodoLine } from './SeasonTodoLine';
-import { SQUAD_PITCH_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
+import { SQUAD_PITCH_ID, SQUAD_SHAPE_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { listSeasonTodos, type SeasonTodoId } from '../../engine/seasonTodoEngine';
 import { OpponentHistoryLine } from './OpponentHistoryLine';
 import { MatchReportPanel } from './MatchReportPanel';
@@ -1123,7 +1123,8 @@ export function SeasonDashboard() {
     else if (id === 'reply_phone') setPhoneTarget({ tab: 'messages' });
     else {
       openSquadAtRightTab('tactics');
-      revealSquadPanel(SQUAD_PITCH_ID);
+      // the first look promises the tactics too: stop above them, not at the formation
+      revealSquadPanel(id === 'see_tactics' ? SQUAD_SHAPE_ID : SQUAD_PITCH_ID);
     }
   };
 

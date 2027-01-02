@@ -40,7 +40,7 @@ import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
-import { SQUAD_PITCH_ID, SQUAD_RIGHT_PANEL_ID } from '../../hooks/useRevealSquadPanel';
+import { SQUAD_PITCH_ID, SQUAD_RIGHT_PANEL_ID, SQUAD_SHAPE_ID } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
@@ -341,7 +341,8 @@ export function SquadManagerModal({
           compact
         />
         <div
-          className={`rounded-lg bg-canvas p-3 space-y-2.5 ${
+          id={SQUAD_SHAPE_ID}
+          className={`rounded-lg bg-canvas p-3 space-y-2.5 scroll-mt-14 ${
             editLocked ? 'opacity-60' : ''
           }`}
         >

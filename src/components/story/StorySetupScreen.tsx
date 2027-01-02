@@ -207,8 +207,13 @@ export function StorySetupScreen() {
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
                   </button>
-                  <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                    선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong> · 공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비 {formatDecimal1(ratings.effectiveDef)}
+                  <span className="flex min-w-0 flex-1 flex-wrap justify-end gap-x-1.5 font-mono text-[11px] font-bold text-slate-300 tabular-nums">
+                    <span className="whitespace-nowrap">
+                      선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong>
+                    </span>
+                    <span className="whitespace-nowrap">
+                      공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비 {formatDecimal1(ratings.effectiveDef)}
+                    </span>
                   </span>
                 </div>
               }

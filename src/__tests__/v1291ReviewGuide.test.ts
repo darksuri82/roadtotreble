@@ -216,7 +216,7 @@ describe('v12.91 review: the guides say what the game does', () => {
 
   it('new words come with a short meaning', () => {
     expect(soloTutorialSrc).toContain('클래식(시대별 스타)');
-    expect(rouletteSrc).toContain('ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.');
+    expect(rouletteSrc).toContain('전 라인은 공격, 중원, 수비 모두를, xG는 기대 득점을 뜻합니다.');
     expect(clubOfficeSrc).toContain('협상 버튼의 숫자는 상대가 받아들일 확률입니다.');
     expect(clubOfficeSrc).not.toContain("byId.get(oppId)?.shortName");
   });

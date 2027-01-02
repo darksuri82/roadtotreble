@@ -204,21 +204,21 @@ export function liveGoalLine(p: LiveGoalLineInput): string {
 export type LiveShotOutcome = 'save' | 'block' | 'woodwork' | 'wide';
 
 const KEEPER_STOP_TAILS: readonly string[] = [
-  '막아냅니다',
-  '몸을 날려 막습니다',
-  '손을 뻗어 막습니다',
-  '끝까지 보고 막아냅니다',
-  '방향을 읽었습니다',
-  '골문을 지켜냅니다',
-  '물러서지 않고 막습니다',
-  '먼저 움직여 막습니다',
+  '막아냅니다.',
+  '몸을 날려 막습니다.',
+  '손을 뻗어 막습니다.',
+  '끝까지 보고 막아냅니다.',
+  '방향을 읽고 막습니다.',
+  '골문을 지켜냅니다.',
+  '물러서지 않고 막습니다.',
+  '먼저 움직여 막습니다.',
 ];
 /** ... and when it ended up in his hands. */
-const KEEPER_HOLD_TAILS: readonly string[] = ['품에 안습니다', '그대로 잡아냅니다', '두 손으로 잡습니다', '가볍게 잡습니다'];
+const KEEPER_HOLD_TAILS: readonly string[] = ['품에 안습니다.', '그대로 잡아냅니다.', '두 손으로 잡습니다.', '가볍게 잡습니다.'];
 const SHOT_MISS_TAILS: Readonly<Record<Exclude<LiveShotOutcome, 'save'>, readonly string[]>> = {
-  block: ['수비 몸에 막힙니다', '수비가 몸을 던져 막습니다', '수비 발에 걸립니다', '수비에 막혀 튕겨 나옵니다'],
-  woodwork: ['골대를 때립니다', '골대를 맞고 나옵니다', '골대가 막아섭니다', '골대에 막힙니다'],
-  wide: ['골문 옆으로 나갑니다', '살짝 빗나갑니다', '골문을 벗어납니다', '아쉽게 옆으로 흐릅니다'],
+  block: ['수비 몸에 막힙니다.', '수비가 몸을 던져 막습니다.', '수비 발에 걸립니다.', '수비에 막혀 튕겨 나옵니다.'],
+  woodwork: ['골대를 때립니다.', '골대를 맞고 나옵니다.', '골대가 막아섭니다.', '골대에 막힙니다.'],
+  wide: ['골문 옆으로 나갑니다.', '살짝 빗나갑니다.', '골문을 벗어납니다.', '아쉽게 옆으로 흐릅니다.'],
 };
 
 /** The keeper takes the ball off the feet of the man running at him: no shot, but not a thing to leave out. */

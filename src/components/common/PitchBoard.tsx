@@ -503,7 +503,7 @@ export const PitchBoard = memo(function PitchBoard({
             </div>
           </InfoHelpButton>
         </div>
-        {headerRight && <div className="shrink-0">{headerRight}</div>}
+        {headerRight && <div className="max-w-full shrink-0">{headerRight}</div>}
       </div>
       )}
 
