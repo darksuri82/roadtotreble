@@ -1171,7 +1171,8 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--sky text-[13px]">2D 중계와 자동진행</div>
             <GuideRules>
               <GuideRule name="직접 지휘">
-                2D 중계로 보면서 전술과 교체를 바꿉니다. 배속은 1배, 2배, 4배입니다.
+                2D 중계로 보면서 지시를 내립니다. 배속은 1배, 2배, 4배이고, 그 왼쪽의 [일시정지]로 언제든 멈춥니다. 전술은
+                하프타임에 바꾸고, 교체는 하프타임부터 할 수 있습니다.
               </GuideRule>
               <GuideRule name="부딪치는 장면">
                 슛, 태클, 선방, 골에서 화면이 짧게 멈칫합니다. 1배속에서 가장 크고 2배속에서는 약하며, 4배속이거나 기기에서

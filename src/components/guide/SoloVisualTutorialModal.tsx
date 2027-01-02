@@ -11,6 +11,7 @@ import {
   Flame,
   HelpCircle,
   House,
+  Pause,
   Play,
   ShieldCheck,
   SkipForward,
@@ -449,6 +450,23 @@ function Step4Visual() {
           </div>
         </div>
 
+        {/* The live match controls: pause and speed, then the tempo */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-raised px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
+          <span className="text-slate-500">2D 지휘:</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-400/70 bg-amber-500/20 px-1.5 py-0.5 text-amber-100">
+            <Pause aria-hidden="true" className="h-3 w-3" />
+            일시정지
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-display text-slate-400">
+            1x 2x 4x
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="rounded bg-canvas px-1.5 py-0.5">잠그기</span>
+            <span className="rounded bg-hover px-1.5 py-0.5 text-white">균형</span>
+            <span className="rounded bg-canvas px-1.5 py-0.5">총공세</span>
+          </span>
+        </div>
+
         {/* Shot trails on the 2D pitch */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-raised px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
           <span className="text-slate-500">슈팅 궤적:</span>
@@ -766,7 +784,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '전술을 바꿔 가며 직접 지휘합니다',
     bullets: [
       `같은 포메이션과 전술을 ${ADAPTATION_HISTORY_WINDOW}경기쯤 이어 쓰면 노출도가 ${josa(String(EXPOSURE_DANGER_THRESHOLD), '을/를')} 넘고 상대가 읽습니다. 하나만 바꿔도 크게 내려가지만, 바로 되돌리면 다시 올라갑니다.`,
-      '2D 중계에서는 [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
+      '2D 중계는 [일시정지]로 언제든 멈춥니다. [잠그기], [균형], [총공세]로 흐름을 바꾸고 상대 에이스에게 1:1 마크를 붙입니다.',
       '골 · 선방 · 카드는 미리 정해져 있지 않고 경기장에서 갈립니다. 골 표시에는 어떻게 들어간 골인지 나옵니다.',
       '공이 남기는 색으로 어떤 슈팅인지 알 수 있습니다. 지친 선수는 걸음이 무거워지니 교체할 때를 살핍니다.',
     ],

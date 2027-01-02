@@ -3938,7 +3938,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const nowPixel = isPixelBroadcastMode(curViewMode);
         prevTrackedViewMode = curViewMode;
         renderImpactFlashTimer = 0;
-        if (nowPixel && !wasPixel) {
+        // a held match has no running camera: the new view is framed at once
+        if (nowPixel && (!wasPixel || curPaused)) {
           const bWorld = pitchNormToWorldNorm(sim.ball.x, sim.ball.y);
           resetPitchCamera(
             cameraState,

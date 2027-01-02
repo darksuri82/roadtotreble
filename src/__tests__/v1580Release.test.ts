@@ -115,7 +115,8 @@ describe('v15.8.0 the foot of the match tab', () => {
         topScorer: { playerName: '홍길동', goals: 4, isUserTeam: true } as unknown as PlayerSeasonStats,
         topAssister: null,
         onOpenMatch: () => {},
-        onOpenStandings: () => {},
+        onOpenTable: () => {},
+        onOpenRecords: () => {},
       }),
     );
 
@@ -129,8 +130,9 @@ describe('v15.8.0 the foot of the match tab', () => {
   it('keeps at most six results, and a shoot-out has a winner', () => {
     const html = draw(Array.from({ length: 9 }, (_, i) => match(i + 1, 1, 0)));
     expect(html.match(/기록 보기"/g)).toHaveLength(6);
-    const pens = match(2, 1, 1, { competition: 'cup', extraTime: { penalties: { winnerTeamId: 'a' } } } as unknown as Partial<MatchResult>);
+    const pens = match(2, 1, 1, { competition: 'cup', extraTime: { penalties: { winnerTeamId: 'a', homePenGoals: 2, awayPenGoals: 4 } } } as unknown as Partial<MatchResult>);
     expect(draw([match(1, 1, 0), pens])).toMatch(/직전 경기<\/span><span[^>]*><span[^>]*>패</);
+    expect(draw([match(1, 1, 0), pens])).toContain('승부차기 2:4');
   });
 
   it('has the move of the last round', () => {
@@ -143,6 +145,9 @@ describe('v15.8.0 the foot of the match tab', () => {
     expect(html).toMatch(/직전 경기<\/span><span[^>]*><span[^>]*>패</);
     expect([...html.matchAll(/기록 보기"[^>]*>(승|무|패)</g)].map((m) => m[1])).toEqual(['승', '승']);
     expect(dashboardSrc).toContain('last={displayLastMatch}');
+    // a line opens on what it names, not on the foot of the tab
+    expect(dashboardSrc).toContain('openStandingsAt(STANDINGS_TABLE_ID)');
+    expect(dashboardSrc).toContain('openStandingsAt(PLAYER_RECORDS_ID)');
   });
 
   it('what a watched match did to the table is said once, and not after a result window said it', () => {
@@ -198,6 +203,18 @@ describe('v15.8.0 one set of buttons', () => {
       expect(ids(to(formation)).sort()).toEqual(ids(starters).sort());
     }
     expect(broadcastSrc).toContain('changeFormation(f.id, selectedTactic)');
+  });
+
+  it('on a phone the lock chip of a big match stays away, so [⋯] keeps its row, and the cup bar sits on the floor', () => {
+    const chip = broadcastSrc.indexOf('spotlight-broadcast-2d-lock-chip');
+    expect(broadcastSrc.slice(chip, chip + 600)).toContain('max-sm:hidden');
+    expect(uclDashboardSrc).toContain('sm:hidden fixed inset-x-0 bottom-0 z-30 mb-0');
+    expect(uclDashboardSrc).toContain('youthGrowthEvents={season.youthMatchGrowthEvents}');
+  });
+
+  it('a view picked while the match is held is framed at once', () => {
+    expect(pitchSrc).toContain('nowPixel && (!wasPixel || curPaused)');
+    for (const text of [guideSrc, tutorialSrc]) expect(text).toContain('[일시정지]로 언제든 멈춥니다');
   });
 
   it('on a phone the view and full screen buttons keep a row of their own, so the pitch never jumps', () => {

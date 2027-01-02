@@ -2784,7 +2784,7 @@ export function LiveMatchBroadcast({
           }}
           aria-pressed={speed === spd}
           className={`rounded border font-bold transition-colors duration-150 cursor-pointer ${
-            compact ? 'min-h-8 px-2 py-0.5' : 'min-h-9 sm:min-h-8 px-2.5 py-1'
+            compact ? 'min-h-8 px-2 py-0.5' : 'min-h-9 sm:min-h-8 px-2 sm:px-2.5 py-1'
           } ${
             speed === spd && !livePaused
               ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
@@ -3833,7 +3833,8 @@ export function LiveMatchBroadcast({
                 <span
                   id="spotlight-broadcast-2d-lock-chip"
                   title="빅매치는 결과 건너뛰기 없이 직접 지휘합니다"
-                  className="hud-chip inline-flex items-center gap-1 border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap"
+                  // on a phone the gold badge by the title says it, and [⋯] keeps its place on the one row
+                  className="hud-chip inline-flex items-center gap-1 border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap max-sm:hidden"
                 >
                   <Lock className="h-3 w-3" />
                   빅매치 직접 지휘

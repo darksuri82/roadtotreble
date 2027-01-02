@@ -174,6 +174,9 @@ const LIVE_AUTO_RESUME_COPY: Record<
   },
 };
 
+const STANDINGS_TABLE_ID = 'league-standings';
+const PLAYER_RECORDS_ID = 'league-player-records';
+
 export function SeasonDashboard() {
   const {
     state,
@@ -235,6 +238,12 @@ export function SeasonDashboard() {
     },
     [setBlockingModalFlags],
   );
+  // v15.8 a line at the foot of the match tab opens on what it names, in my own league
+  const openStandingsAt = (targetId: string) => {
+    setStandingsLeagueId(null);
+    setActiveTab('standings');
+    revealSquadPanel(targetId);
+  };
   const openSquadAtRightTab = useCallback(
     (tab: SquadRightPanelTab) => {
       setSquadInitialTab(tab);
@@ -1975,7 +1984,8 @@ export function SeasonDashboard() {
               topScorer={topScorer}
               topAssister={topAssister}
               onOpenMatch={setInspectedMatch}
-              onOpenStandings={() => setActiveTab('standings')}
+              onOpenTable={() => openStandingsAt(STANDINGS_TABLE_ID)}
+              onOpenRecords={() => openStandingsAt(PLAYER_RECORDS_ID)}
             />
           ) : (
             <div className="empty-state">
@@ -2113,7 +2123,7 @@ export function SeasonDashboard() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-7 space-y-4">
+            <div id={STANDINGS_TABLE_ID} className="scroll-mt-14 lg:col-span-7 space-y-4">
               <StandingsTable
                 standings={viewedStandings}
                 clubsById={viewedClubsById}
@@ -2176,7 +2186,7 @@ export function SeasonDashboard() {
                 </div>
               )}
 
-              <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-3">
+              <div id={PLAYER_RECORDS_ID} className="scroll-mt-14 rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <div className="hud-title hud-title--gold text-xs tabular-nums">
                     {viewedLeagueMeta.koreanName} 개인 기록 TOP 10

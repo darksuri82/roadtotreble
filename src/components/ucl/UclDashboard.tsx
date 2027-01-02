@@ -1068,7 +1068,7 @@ export function UclDashboard() {
         !liveTickerPlaying &&
         activeBlockingModal === null &&
         !shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
-          <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 mb-0 border-t border-line bg-panel px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <div className="grid grid-cols-12 gap-2">
               <button
                 type="button"
@@ -1183,6 +1183,7 @@ export function UclDashboard() {
         clubsById={clubsById}
         onSelectPlayer={(playerId) => openPlayerById(playerId)}
         findReport={(m) => findStoredMatchReport(m, season)}
+        youthGrowthEvents={season.youthMatchGrowthEvents}
         onClose={() => {
           setInspectedMatch(null);
           setInspectedTie(null);

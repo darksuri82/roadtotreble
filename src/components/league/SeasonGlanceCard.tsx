@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { describeLeagueRank } from '../../engine/standingsEngine';
 import type { Club, MatchResult, PlayerSeasonStats, StandingRow } from '../../types/league';
 import { matchStageTitle } from '../../utils/matchStage';
+import { formatPitchPlayerShortName } from '../../utils/playerShortName';
 
 type Outcome = 'win' | 'draw' | 'loss';
 
@@ -48,7 +49,8 @@ interface SeasonGlanceCardProps {
   topScorer: PlayerSeasonStats | null;
   topAssister: PlayerSeasonStats | null;
   onOpenMatch: (match: MatchResult) => void;
-  onOpenStandings: () => void;
+  onOpenTable: () => void;
+  onOpenRecords: () => void;
 }
 
 /** v15.8 the foot of the match tab: last match, table, records and form, one line each. */
@@ -62,7 +64,8 @@ export function SeasonGlanceCard({
   topScorer,
   topAssister,
   onOpenMatch,
-  onOpenStandings,
+  onOpenTable,
+  onOpenRecords,
 }: SeasonGlanceCardProps) {
   const nameOf = (id: string) => (id === myTeamId ? '내 팀' : (clubsById[id]?.name ?? '상대'));
   // a long name gives way, never the score
@@ -70,6 +73,8 @@ export function SeasonGlanceCard({
   const mine = standings.find((r) => r.teamId === myTeamId);
   const rank = rankMove ?? describeLeagueRank(standings, null);
   const lastOutcome = outcomeOf(last, myTeamId);
+  // a level score says nothing of who went through: the shoot-out takes the place of the round
+  const pens = last.extraTime?.penalties;
 
   return (
     <section
@@ -88,11 +93,13 @@ export function SeasonGlanceCard({
           </strong>
           <span className={nameClass(last.awayTeamId)}>{nameOf(last.awayTeamId)}</span>
         </span>
-        <span className="ml-auto shrink-0 text-[11px] text-slate-500">{matchStageTitle(last)}</span>
+        <span className="ml-auto shrink-0 text-[11px] text-slate-500">
+          {pens ? `승부차기 ${pens.homePenGoals}:${pens.awayPenGoals}` : matchStageTitle(last)}
+        </span>
       </GlanceRow>
 
       {mine && mine.played > 0 && (
-        <GlanceRow label="순위" onOpen={onOpenStandings}>
+        <GlanceRow label="순위" onOpen={onOpenTable}>
           <strong
             className={`shrink-0 font-bold ${
               rank.climbed > 0 ? 'text-emerald-300' : rank.climbed < 0 ? 'text-rose-300' : 'text-white'
@@ -106,10 +113,11 @@ export function SeasonGlanceCard({
       )}
 
       {topScorer && (
-        <GlanceRow label="득점 1위" onOpen={onOpenStandings}>
+        <GlanceRow label="득점 1위" onOpen={onOpenRecords}>
           <span className="flex min-w-0 items-baseline gap-1">
             <strong className={`min-w-0 truncate font-bold ${topScorer.isUserTeam ? 'text-emerald-300' : 'text-white'}`}>
-              {topScorer.playerName}
+              <span className="sm:hidden">{formatPitchPlayerShortName(topScorer.playerName)}</span>
+              <span className="max-sm:hidden">{topScorer.playerName}</span>
             </strong>
             <span className="shrink-0">{topScorer.goals}골</span>
           </span>
@@ -117,7 +125,8 @@ export function SeasonGlanceCard({
             <span className="ml-auto flex min-w-0 items-baseline gap-1 text-[11px] text-slate-400">
               <span className="shrink-0">도움 1위</span>
               <span className={`min-w-0 truncate ${topAssister.isUserTeam ? 'text-emerald-300' : 'text-slate-200'}`}>
-                {topAssister.playerName}
+                <span className="sm:hidden">{formatPitchPlayerShortName(topAssister.playerName)}</span>
+                <span className="max-sm:hidden">{topAssister.playerName}</span>
               </span>
               <span className="shrink-0">{topAssister.assists}</span>
             </span>

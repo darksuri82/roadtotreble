@@ -163,7 +163,7 @@ describe('v12.91 2차 · 표시만 바로잡은 것', () => {
     for (const [path, src] of Object.entries(allSources)) expect(src, path).not.toContain("'vs' : '@'");
     // v15.8 the last match and the recent form live in the glance card, still home side first
     expect(seasonGlanceSrc).toMatch(
-      /\{nameOf\(last\.homeTeamId\)\}[\s\S]{0,120}\{last\.homeGoals\}:\{last\.awayGoals\}[\s\S]{0,60}\{nameOf\(last\.awayTeamId\)\}/
+      /\{nameOf\(last\.homeTeamId\)\}[\s\S]{0,120}\{last\.homeGoals\}:\{last\.awayGoals\}[\s\S]{0,120}\{nameOf\(last\.awayTeamId\)\}/
     );
     expect(seasonGlanceSrc).toContain('${nameOf(m.homeTeamId)} ${m.homeGoals}:${m.awayGoals} ${nameOf(m.awayTeamId)}');
   });
