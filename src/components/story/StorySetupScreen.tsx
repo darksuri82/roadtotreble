@@ -46,7 +46,7 @@ export function StorySetupScreen() {
   } | null>(null);
   const [showIntroReplay, setShowIntroReplay] = useState(false);
 
-  // v12.72.0: 철학 카드마다 지금 라인업 기준 A·M·D를 미리 보여 준다 (3번 눌러 비교할 필요 없음).
+  // v12.72.0: 철학 카드마다 지금 라인업 기준 공격·중원·수비를 미리 보여 준다 (3번 눌러 비교할 필요 없음).
   const traitOptionIds = state.storyMode
     ? getStoryScenarioMeta(state.storyMode.scenarioId).managerTraitOptions.map((o) => o.traitId)
     : [];
@@ -207,8 +207,13 @@ export function StorySetupScreen() {
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
                   </button>
-                  <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                    선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong> · A{formatDecimal1(ratings.effectiveAtt)}/M{formatDecimal1(ratings.effectiveMid)}/D{formatDecimal1(ratings.effectiveDef)}
+                  <span className="flex min-w-0 flex-1 flex-wrap justify-end gap-x-1.5 font-mono text-[11px] font-bold text-slate-300 tabular-nums">
+                    <span className="whitespace-nowrap">
+                      선발 OVR <strong className="text-white">{formatDecimal1(starterAverageOvr(state.starters))}</strong>
+                    </span>
+                    <span className="whitespace-nowrap">
+                      공격 {formatDecimal1(ratings.effectiveAtt)} 중원 {formatDecimal1(ratings.effectiveMid)} 수비 {formatDecimal1(ratings.effectiveDef)}
+                    </span>
                   </span>
                 </div>
               }
@@ -230,7 +235,7 @@ export function StorySetupScreen() {
                     {formatManagerTitle(meta.managerName)}의 전술 철학
                   </h2>
                   <p className="text-[11px] text-slate-400 break-keep">
-                    셋 중 하나. A · M · D는 지금 선발로 계산한 값입니다.
+                    셋 중 하나. 공격 · 중원 · 수비는 지금 선발로 계산한 값입니다.
                   </p>
                 </div>
               </div>
@@ -277,9 +282,9 @@ export function StorySetupScreen() {
                         if (!pv) return null;
                         return (
                           <span className="mt-1.5 inline-flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold tabular-nums text-slate-400">
-                            <span className="rounded bg-canvas px-1 py-px">A{formatDecimal1(pv.att)}</span>
-                            <span className="rounded bg-canvas px-1 py-px">M{formatDecimal1(pv.mid)}</span>
-                            <span className="rounded bg-canvas px-1 py-px">D{formatDecimal1(pv.def)}</span>
+                            <span className="rounded bg-canvas px-1 py-px">공격 {formatDecimal1(pv.att)}</span>
+                            <span className="rounded bg-canvas px-1 py-px">중원 {formatDecimal1(pv.mid)}</span>
+                            <span className="rounded bg-canvas px-1 py-px">수비 {formatDecimal1(pv.def)}</span>
                           </span>
                         );
                       })()}

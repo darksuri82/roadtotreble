@@ -55,6 +55,8 @@ import {
 } from './pitchBallMastery';
 import type { BallMasteryProfile, BallMasteryStyle, BallMasteryTouchPlan, PressEscapeRead } from './pitchBallMastery';
 import { resolveIndividualLicense, resolveTrickFlairShare } from './pitchIndividualLicense';
+import { liveShotDetail } from './matchLineBank';
+import { noteMovePass } from './pitchMoveLedger';
 import { V13_ONE_SHOT_IDS } from './pitchMotionV2Timing';
 import { recordPassOffsideSnapshot, recordShotOffsideSnapshot } from './pitchOffsideEngine';
 import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
@@ -1629,15 +1631,20 @@ function noteLiveShotOutcome(
   const xg = shot.xg ?? 0;
   const shooterIdx = shot.shooterIdx ?? -1;
   if (shooterIdx < 0) return;
-  const detail =
-    result === 'save'
-      ? '슈팅, 골키퍼 선방'
-      : result === 'block'
-        ? '슈팅, 수비 몸에 막힘'
-        : result === 'woodwork'
-          ? '슈팅, 골대 강타'
-          : '슈팅, 골문 옆으로';
+  const finish = state.lastLiveFinish;
+  const ofThis = finish && finish.isHome === shot.isHome && finish.actorIdx === shooterIdx ? finish : null;
   if (result !== 'save' && xg < LIVE_MOMENT_MIN_XG && result !== 'woodwork') return;
+  const keeper = (shot.isHome ? state.awayAgents : state.homeAgents)[0];
+  const detail = liveShotDetail({
+    key: `${state.homeTeamId}|${state.awayTeamId}`,
+    result: result === 'save' || result === 'block' || result === 'woodwork' ? result : 'wide',
+    finish: ofThis?.kind ?? 'plain',
+    distM: ofThis?.distM ?? 0,
+    half: state.half,
+    keeper: keeper?.profile.name,
+    held: state.ball.ownerIdx === 0 && state.ball.ownerTeamIsHome === !shot.isHome,
+    used: state.liveEvents.map((e) => e.event.description),
+  });
   const event = buildLiveShotEvent({
     state,
     isHome: shot.isHome,
@@ -2549,7 +2556,8 @@ export function selectAndTrySkillMove(params: {
   const triggerProb = onRun
     ? chainGo
     : clamp(
-        (0.28 +
+        // v15.5 a man who has it in him shows it more often (0.28 before: a match in three had no trick at all)
+        (0.48 +
           crackPresenceBoost +
           isoEngagedBoost +
           driFactor * 0.24 +
@@ -2558,8 +2566,8 @@ export function selectAndTrySkillMove(params: {
           (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
           stallPressure * 0.06) *
           resolveTrickFlairShare(carrier.profile, atkDoctrine),
-        0.04,
-        0.82,
+        0.05,
+        0.88,
       );
   if (nextSimRng(state) > triggerProb) return false;
 
@@ -3193,6 +3201,30 @@ function applySkillTouchBeat(
   return true;
 }
 
+/** v15.5 how long a keeper taken round stays on the grass (s). */
+export const KEEPER_ROUNDED_DOWN_SEC = 1.7;
+/** ... the last of it on the way up again (s). */
+export const KEEPER_ROUNDED_GETUP_SEC = 0.36;
+
+/**
+ * v15.5 the body of a keeper being taken round: the dive plays out, he lies there beaten, then gets up off
+ * his hands. The move (or the shot into the empty net) steps him in place of his own reading of the play,
+ * so his strip has to be run here or he stands frozen in its first frame.
+ */
+export function stepRoundedKeeperBody(state: Pick<PitchSimState, 'simTime'>, gk: PlayerAgentState, dt: number): void {
+  gk.spriteActionLockTimer = Math.max(0, gk.spriteActionLockTimer - dt);
+  gk.spriteAnimTimer += dt * computeAgentAnimTimerRate(gk.spriteAction, 0);
+  const left = (gk.gkBeatenUntil ?? -1) - state.simTime;
+  if (left <= 0) return;
+  gk.vx *= 0.7;
+  gk.vy *= 0.7;
+  if (left <= KEEPER_ROUNDED_GETUP_SEC && gk.spriteAction === 'gk_dive') {
+    setAgentPose(gk, 'gk_low_collapse_save', left, 'none');
+    // the strip ends on its get-up frame
+    gk.spriteAnimTimer = 0.5 * KEEPER_STRIP_TIMER_RATE;
+  }
+}
+
 export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   const move = state.activeSkillMove;
   if (!move) return;
@@ -3356,8 +3388,15 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     defender.touchCooldown = Math.max(defender.touchCooldown, 0.72);
     defender.vx *= 0.35;
     defender.vy = lerp(defender.vy, -move.lateralSign * 0.07, 0.6);
+    if (move.keeperRound) {
+      // v15.5 the keeper has gone down for it and the ball is not there any more
+      defender.gkBeatenUntil = state.simTime + KEEPER_ROUNDED_DOWN_SEC;
+      state.stats.keeperRoundsWon = (state.stats.keeperRoundsWon ?? 0) + 1;
+      defender.vx = 0;
+      setAgentPose(defender, 'gk_dive', KEEPER_ROUNDED_DOWN_SEC, 'none');
+    }
     // v12.58 he is still on him as he goes past: the one moment a trip / grab can be a real contact
-    if (isRealDuelSkillMove(move)) {
+    if (isRealDuelSkillMove(move) && !move.keeperRound) {
       state.takeOnBeatMoment = { isHome: move.isHome, actorIdx: move.actorIdx, defenderIdx: defender.slotIndex };
     }
   }
@@ -3407,6 +3446,13 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       }
       state.tacticalLabel = '하프스페이스 침투';
       state.tacticalLabelTeamIsHome = move.isHome;
+    } else if (defender && move.keeperRound) {
+      // v15.5 he read it: the ball is smothered at the striker's feet
+      catchBallInKeeperHands(state, defender, !move.isHome, 'gk_low_collapse_save', 0.5);
+      state.possessionIsHome = !move.isHome;
+      state.lastPasserIsHome = null;
+      state.lastPasserIdx = null;
+      state.stats.keeperRoundsLost = (state.stats.keeperRoundsLost ?? 0) + 1;
     } else if (defender) {
       // Failed skill duel -> the tackle foot meets the ball WHERE IT IS: cushion if it is within reach,
       // otherwise a short physical deflection in the tackle direction (no midpoint jump, no suction)
@@ -4060,6 +4106,8 @@ export function solveGuidedShotBallistics(params: {
   shotStyle: PitchShotStyleId;
   maxArcZHint: number;
   startZ?: number;
+  /** v15.5 the height it drops in at (a live chip has to come down under the bar). */
+  lineZ?: number;
 }): GuidedBallisticsSolution {
   const { origin, end, duration, shotStyle, maxArcZHint } = params;
   const spinZ = clamp(params.spinZ, -MAX_SPIN_Z, MAX_SPIN_Z);
@@ -4089,7 +4137,10 @@ export function solveGuidedShotBallistics(params: {
   let vx0 = dx / alignedDur;
   let vy0 = dy / alignedDur;
   const baseVz =
-    shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
+    params.lineZ !== undefined
+      ? (params.lineZ - z0) / alignedDur +
+        0.5 * (BALL_GRAVITY - MAGNUS_LIFT_COEFF * spinY * (Math.hypot(dx, dy) / alignedDur)) * alignedDur
+      : shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
       ? z0 > 0.04
         ? Math.max(0.04, 0.22 * BALL_GRAVITY * alignedDur - (z0 * 0.35) / alignedDur)
         : 0.10
@@ -4920,6 +4971,7 @@ export function launchBallFlight(params: {
     passerIdx,
     passPattern,
     rebound: Boolean(params.physicalBounce) || params.minDuration !== undefined,
+    bounce: Boolean(params.physicalBounce),
   });
   const chordMidX = (actualFromX + toX) * 0.5;
   const chordMidY = (actualFromY + toY) * 0.5;
@@ -5137,6 +5189,7 @@ export function launchBallisticShot(params: {
   flankSide?: -1 | 1;
   arcColor?: string;
   startZ?: number;
+  lineZ?: number;
 }): GuidedBallisticsSolution {
   const {
     state,
@@ -5182,6 +5235,7 @@ export function launchBallisticShot(params: {
     shotStyle,
     maxArcZHint: spec.preferredMaxArcZ,
     startZ: params.startZ ?? incomingZ,
+    lineZ: params.lineZ,
   });
 
   // v12.85 the ball as it came to him (the strike below overwrites it) - for the body only
@@ -5814,6 +5868,7 @@ export const ONE_TOUCH_PASS_OWNED_SEC = 0.32;
 /** v12.59 a ground pass that leaves this many outfield men behind it, for this gain (m), is a kill pass. */
 export const KILL_PASS_BYPASSED_MIN = 3;
 export const KILL_PASS_GAIN_M = 14;
+const MOVE_PASS_FLIGHTS: ReadonlySet<BallFlightType> = new Set<BallFlightType>(['ground_pass', 'through_ball', 'cross', 'long_switch']);
 
 /**
  * v12.59 the render marks of a pass at its launch (read by the renderer only - no decision reads them):
@@ -5830,16 +5885,29 @@ function markPassRenderTraits(
     passerIdx: number;
     passPattern: PitchPassPatternId | null;
     rebound: boolean;
+    bounce: boolean;
   },
 ): void {
   const ball = state.ball;
   ball.killPass = false;
   ball.oneTouchPass = false;
-  if (p.rebound || p.passerIdx < 0) return;
   const atHisFoot = ball.ownerIdx === p.passerIdx && ball.ownerTeamIsHome === p.passerIsHome;
   const oneTouch = atHisFoot
     ? ball.ownedTime < ONE_TOUCH_PASS_OWNED_SEC
     : ball.ownerIdx === null && Math.hypot(ball.vx, ball.vy) > 0.08;
+  // v15.5 the ball weighted for a runner is a pass of the move as well (only a bounce is not)
+  if (!p.bounce && p.passerIdx >= 0 && MOVE_PASS_FLIGHTS.has(p.flightType)) {
+    // the one place a pass is written down: each pass counts once
+    noteMovePass(state, p.passerIsHome, {
+      t: state.simTime,
+      idx: p.passerIdx,
+      x: ball.x,
+      y: ball.y,
+      firstTime: oneTouch && !state.restart,
+      ...(p.flightType === 'cross' || p.flightType === 'long_switch' ? { long: true } : {}),
+    });
+  }
+  if (p.rebound || p.passerIdx < 0) return;
   const fromDepth = getAttackDepth(p.passerIsHome, ball.x);
   const toDepth = getAttackDepth(p.passerIsHome, p.toX);
   let bypassed = 0;
@@ -7656,7 +7724,7 @@ function tryOpenPlayShotBodyContact(
     // v12.37: the keeper only goes for a shot that is on his goal; one he has judged wide / onto
     // the frame he lets run (it still hits him if it really runs into his body)
     const hit =
-      i === 0 && shot.onTargetAim
+      i === 0 && shot.onTargetAim && !shot.keeperBeaten
         ? d <=
             (state.liveResolve
               ? resolveLiveKeeperReachM(def, ball.flightElapsed - (shot.curlReadDelaySec ?? 0))

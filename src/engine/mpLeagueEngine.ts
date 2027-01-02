@@ -82,7 +82,7 @@ import {
 } from './lineupOptimizer';
 import type { UserMatchContext } from './matchEngine';
 import { simulateExtraTimeAndPenalties, simulateMatch } from './matchEngine';
-import { getAllMatchEvents } from './matchEventList';
+import { getAllMatchEvents, listSentOffPlayerIds } from './matchEventList';
 import { resolveMpH2HFullInstant } from './mpLeagueH2H';
 import { sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
 import { insertPlayerIntoEmptySlot } from './offseasonEngine';
@@ -670,6 +670,7 @@ function applyPostHumanMatch(params: {
     starterSlotIndexByPlayerId,
     extraLossMoraleDrop,
     moraleLossDefense: staffEffect.moraleLossDefense,
+    sentOffIds: listSentOffPlayerIds(result, clubId),
     rng,
   });
   Object.assign(conditions, update.conditionMap);
@@ -848,6 +849,7 @@ function commitAiSide(params: {
     outcome: gf > ga ? 'W' : gf < ga ? 'L' : 'D',
     goalDiff: gf - ga,
     cleanSheet: ga === 0,
+    result,
     rng,
   });
 }
@@ -3847,6 +3849,17 @@ function buildUclLive(state: MpLeagueHostState): MpUclLive | null {
   };
 }
 
+/** v15.4 the step the room is waiting at ('auto' while it plays on by itself). */
+export function mpLeagueWaitStepKey(
+  state: Pick<MpLeagueHostState, 'flow' | 'h2hLive'>,
+): string {
+  const { flow } = state;
+  if (flow.kind === 'h2h') {
+    return `h2h:${state.h2hLive?.spec.key ?? ''}:${state.h2hLive?.match?.phase ?? 'pre'}`;
+  }
+  return 'key' in flow ? `${flow.kind}:${flow.key}` : flow.kind;
+}
+
 export function buildMpLeagueLive(
   state: MpLeagueHostState,
   squads: Record<string, MpSquadInput>,
@@ -3940,6 +3953,7 @@ export function buildMpLeagueLive(
     final: state.final,
     transferWindowIndex: state.transferWindowIndex,
     handledActionIds: state.handledActionIds,
+    waitSince: state.waitStep?.since,
     updatedAt: new Date().toISOString(),
   };
 }

@@ -247,6 +247,7 @@ function simulateOtherLeagueOneRound(
             : 'D',
       goalDiff: result.homeGoals - result.awayGoals,
       cleanSheet: result.awayGoals === 0,
+      result,
       rng,
     });
     commitAiClubPostMatchConditions({
@@ -265,6 +266,7 @@ function simulateOtherLeagueOneRound(
             : 'D',
       goalDiff: result.awayGoals - result.homeGoals,
       cleanSheet: result.homeGoals === 0,
+      result,
       rng,
     });
     roundResults.push(result);

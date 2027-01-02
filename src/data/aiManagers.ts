@@ -99,7 +99,7 @@ export const AI_MANAGERS_BY_CLUB_ID: Record<string, AiManagerProfile> = {
   'bun-tsg': { name: '크리스티안 일처', ovr: 80, traitId: 'gegenpress_guru', preferredFormations: ['4-2-3-1', '4-4-2-diamond'], preferredTactics: ['balanced', 'gegenpressing'] },
   'bun-fca': { name: '마누엘 바움', ovr: 76, traitId: 'catenaccio', preferredFormations: ['3-5-2', '3-5-2-dm'], preferredTactics: ['counter', 'balanced'] },
   'bun-fcu': { name: '마우로 루스트리넬리', ovr: 76, traitId: 'set_piece_master', preferredFormations: ['3-4-3', '3-5-2-dm'], preferredTactics: ['counter', 'wingplay'] },
-  'bun-koe': { name: 'R. 바그너', ovr: 76, traitId: 'wing_bomber', preferredFormations: ['4-2-3-1', '4-4-2'], preferredTactics: ['wingplay', 'counter'] },
+  'bun-koe': { name: '르네 바그너', ovr: 76, traitId: 'wing_bomber', preferredFormations: ['4-2-3-1', '4-4-2'], preferredTactics: ['wingplay', 'counter'] },
   'bun-hsv': { name: '메를린 폴친', ovr: 77, traitId: 'tiki_taka', preferredFormations: ['4-3-3', '4-2-3-1'], preferredTactics: ['possession', 'wingplay'] },
   'bun-s04': { name: '미론 무슬리치', ovr: 77, traitId: 'underdog_killer', preferredFormations: ['4-2-3-1', '3-5-2-dm'], preferredTactics: ['counter', 'gegenpressing'] },
   'bun-elv': { name: '빈첸트 바그너', ovr: 75, traitId: 'gegenpress_guru', preferredFormations: ['4-2-3-1', '4-4-2'], preferredTactics: ['gegenpressing', 'counter'] },

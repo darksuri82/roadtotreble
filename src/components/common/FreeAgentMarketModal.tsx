@@ -612,10 +612,10 @@ export function FreeAgentMarketModal({
                   전 {dramaOriginClubName}
                 </span>
               )}
-              <span>ATT {player.att}</span>
-              <span>MID {player.mid}</span>
-              <span>DEF {player.def}</span>
-              <span>STA {player.stamina}</span>
+              <span>공격 {player.att}</span>
+              <span>중원 {player.mid}</span>
+              <span>수비 {player.def}</span>
+              <span>스태미나 {player.stamina}</span>
               {quickChemDelta !== 0 && (
                 <span
                   className={`rounded border px-1 py-px text-[10px] font-extrabold whitespace-nowrap ${

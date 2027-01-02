@@ -41,6 +41,7 @@ import {
 } from './pitchDiscipline';
 import {
   buildLiveGoalEvent,
+  liveGoalTag,
   estimateLiveShotXg,
   filterLiveResolveScheduledEvents,
   resolveLiveEventMinute,
@@ -48,13 +49,28 @@ import {
   beginLiveMoment,
   resolveLiveGoalCredit,
   resolveLiveMoment,
+  noteOneOnOneOpen,
   stepLiveMoment,
 } from './pitchLiveResolve';
-import { resolveIndividualLicense } from './pitchIndividualLicense';
+import { stepMoveLedger } from './pitchMoveLedger';
+import { resolveKeeperRoundChance, resolveKeeperRoundExit, resolveOneOnOneAct, resolveOneOnOneRunTarget } from './pitchOneOnOne';
+import { resolveAbsoluteFreedomLevel, resolveFreedomImproviseGain, resolveIndividualLicense } from './pitchIndividualLicense';
+import {
+  COMBO_CARRY_MAX_SEC,
+  COMBO_EXTRA_SEC,
+  COMBO_HOLD_MAX_SEC,
+  COMBO_SETUP_MAX_SEC,
+  COMBO_START_DEPTH,
+  COMBO_SUPPORT_EVERY_SEC,
+  pickComboPass,
+  pickComboSupport,
+  resolveComboPassCount,
+} from './pitchComboAttack';
 import { stepDefenderFooting } from './pitchDefenderFooting';
 import {
   applyGrammarGearToDoctrine,
   readTeamGear,
+  resolveTacticIdentityProfile,
   updateTacticalGrammarGears,
 } from './pitchTacticalGrammar';
 import {
@@ -150,6 +166,7 @@ import {
   CLEAR_DANGER_OWN_DEPTH,
   resolveLoftedKickSpeed,
   CLEAR_DANGER_PRESS_DIST,
+  isFinesseCurlerSpot,
   isZeroAngleShotSpot,
   MAX_WHISTLE_PAUSE_SEC,
   tryStartContestedBallDuel,
@@ -283,6 +300,7 @@ import { observePressingSystems } from './pitchPressingSystems';
 import {
   executeFirstTimeTouch,
   noteTrappedReception,
+  ONE_TOUCH_PASS_SPEED,
   preScanFirstTimeAction,
   stepDirectorSignatureTeamplay,
   stepFinishSignature,
@@ -1101,6 +1119,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pendingBookings: [],
     dribbleChain: null,
     takeOnResult: null,
+    oneOnOne: null,
+    lastLiveFinish: null,
     takeOnBeatMoment: null,
     addedTime: createAddedTimeState(),
     liveEvents: [],
@@ -2488,7 +2508,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       (dirCue.stage === 'earn_set_piece' && dirCue.earnPhase !== 'build') ||
       (dirCue.stage === 'reveal' &&
         (dirCue.outcome === 'goal' || dirCue.outcome === 'var_offside')));
-  if (blockFreezeGuard || state.restart || state.activeDuel?.contested || isBallOutOfPlay(ball)) {
+  // v15.5 a man going round the keeper is no stall: the guard used to hurry a shot into him halfway through
+  const roundingKeeper = state.activeSkillMove?.keeperRound === true;
+  if (blockFreezeGuard || roundingKeeper || state.restart || state.activeDuel?.contested || isBallOutOfPlay(ball)) {
     state.boxStallTimer = 0;
     state.looseBallStallTimer = 0;
     return;
@@ -4055,6 +4077,7 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
       ? 0
       : estimateLiveShotXg({ isHome: scoringIsHome, x: scorerAgent.x, y: scorerAgent.y });
   const event = buildLiveGoalEvent({ state, credit, xg });
+  const goalTag = liveGoalTag(state, credit);
   const key = `live:${state.half}:${state.liveEvents.length + 1}`;
   state.liveEvents.push({ key, event });
   state.handledEventKeys.add(key);
@@ -4095,6 +4118,7 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
   const cue: DirectorCueState = {
     key,
     event,
+    goalTag,
     isHomeAttack: scoringIsHome,
     pattern: 'cutback_finish',
     attackRoute: 'through_ball',
@@ -5224,8 +5248,11 @@ export function resolveLiveXgPaceFloor(startMinute: number, endMinute: number): 
   const spanMin = Math.max(1, endMinute - startMinute);
   return LIVE_XG_PACE_FLOOR_PER_HALF * Math.min(1, spanMin / 45);
 }
-/** ... and the live attacks it builds in one ... */
-export const LIVE_ATTACKS_PER_HALF_REF = 7.5;
+/**
+ * ... and the live attacks it builds in one (v15.5: 7.5 before; a man through on goal now runs on and
+ * finishes, so fewer of them make the same score) ...
+ */
+export const LIVE_ATTACKS_PER_HALF_REF = 6.4;
 /** ... and how far a side's count follows its volume against that (1 = in full, 0 = not at all). */
 export const LIVE_ATTACK_VOLUME_STRENGTH_EXP = 0.6;
 
@@ -5513,6 +5540,9 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   const cue = state.director as DirectorCueState | null;
   if (!cue) return;
   cue.live = true;
+  // v15.5 the side's own one-touch game comes before the final ball (a possession side plays three or so)
+  const quick = resolveTacticIdentityProfile(doctrine, readTeamGear(state, isHome)).firstTime;
+  cue.comboLeft = resolveComboPassCount(plan.route, quick.oneTouch, quick.chainMax, nextSimRng(state));
   cue.minShotDepth = resolveLiveAttackFinishDepth(plan.route) - 0.015;
   // the side commits men forward for it (full-backs on, midfielders into the box, the tempo up); its
   // shape comes back the moment the move is over (endLiveAttackCue)
@@ -5591,7 +5621,8 @@ function launchLiveFinalBall(
   dirCue.routeSubStep = 1;
   // a ball that opens the goal up is the highlight: the slow-motion starts with the pass, not the result
   const momentKind = resolveLiveFinalBallMomentKind(isH, passer, target, flightType, chance);
-  if (momentKind) beginLiveMoment(state, momentKind, isH, receiver.slotIndex, chance);
+  // v15.5 a ball in behind that a defender gets to as well is no highlight (one in two was cut out in slow motion)
+  if (momentKind && (flightType !== 'through_ball' || isThroughRaceWon(state, isH, receiver, target))) beginLiveMoment(state, momentKind, isH, receiver.slotIndex, chance);
   const ctrl: SimVec2 =
     flightType === 'cross'
       ? { x: atkX(isH, 0.87), y: lerp(state.ball.y, target.y, 0.45) }
@@ -5625,10 +5656,154 @@ function launchLiveFinalBall(
   state.stats.liveFinalBalls = (state.stats.liveFinalBalls ?? 0) + 1;
 }
 
+/** v15.5 a runner gets to the ball this much (s) ahead of every defender: he is away. */
+export const THROUGH_RACE_MARGIN_SEC = 0.3;
+const THROUGH_RACE_RUN_MS = 8;
+const THROUGH_RACE_TURN_SEC = 0.35;
+
+/** v15.5 nobody but the keeper can get to the ball in behind before the man it is meant for. */
+export function isThroughRaceWon(
+  state: Pick<PitchSimState, 'homeAgents' | 'awayAgents'>,
+  isHomeAttack: boolean,
+  runner: Pick<PlayerAgentState, 'x' | 'y'>,
+  target: SimVec2,
+): boolean {
+  const his = meterDist(target.x - runner.x, target.y - runner.y) / THROUGH_RACE_RUN_MS;
+  const defs = isHomeAttack ? state.awayAgents : state.homeAgents;
+  return defs.every(
+    (d) =>
+      d.slotIndex === 0 ||
+      d.sentOff ||
+      // already turned towards his own goal and goal-side: he needs no turn
+      meterDist(target.x - d.x, target.y - d.y) / THROUGH_RACE_RUN_MS +
+        (getAttackDepth(isHomeAttack, d.x) > getAttackDepth(isHomeAttack, runner.x) ? 0 : THROUGH_RACE_TURN_SEC) >=
+        his + THROUGH_RACE_MARGIN_SEC,
+  );
+}
+
+/** v15.5 a quick ball of the combination wrong-foots the men near the passer for this long (s). */
+const COMBO_WRONG_FOOT_SEC = 0.34;
+const COMBO_WRONG_FOOT_M = 5;
+
+/**
+ * v15.5 the one-touch balls before the final one. True while the combination is running (the ball is on
+ * its way to the next man, or the carrier is still bringing it up to where it starts).
+ */
+function stepLiveCombination(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  passer: PlayerAgentState,
+  onBall: boolean,
+  dt: number,
+): boolean {
+  if (!dirCue.comboLeft) return false;
+  const played = dirCue.comboPlayed ?? 0;
+  const isH = dirCue.isHomeAttack;
+  const atk = isH ? state.homeAgents : state.awayAgents;
+  const def = isH ? state.awayAgents : state.homeAgents;
+  const defDoctrine = isH ? state.awayDoctrine : state.homeDoctrine;
+  const lineX = computeOffsideLineX(def, state.ball.x, isH);
+  // two men come to offer round the man on the ball (round the spot he meets it while it is on its way)
+  const coming = !onBall && state.ball.ownerIdx === null && state.ball.passTargetIdx === passer.slotIndex;
+  const around = coming ? { x: state.ball.destX, y: state.ball.destY } : { x: passer.x, y: passer.y };
+  if (state.simTime - (dirCue.comboSupportAt ?? -1) >= COMBO_SUPPORT_EVERY_SEC) {
+    dirCue.comboSupportAt = state.simTime;
+    dirCue.comboSupport = pickComboSupport({
+      around,
+      holderIdx: passer.slotIndex,
+      runnerIdx: dirCue.scorerIdx,
+      attackers: atk,
+      defenders: def,
+      attackIsHome: isH,
+      maxDepthX: lineX - (isH ? 0.008 : -0.008),
+      laneSafety: (to) => evaluateRestartLaneSafety(around, to, def, defDoctrine),
+    });
+  }
+  for (const s of dirCue.comboSupport ?? []) {
+    const mate = atk[s.idx];
+    if (mate.sentOff || mate.slotIndex === passer.slotIndex) continue;
+    applyAgentSteering({
+      agent: mate,
+      targetX: s.to.x,
+      targetY: s.to.y,
+      sprintDemand: 1,
+      teammates: atk,
+      doctrine: isH ? state.homeDoctrine : state.awayDoctrine,
+      dt,
+      jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+      speedBoost: 1.18,
+    });
+    mate.directorSteerAt = state.simTime;
+  }
+  // the last ball is still on its way to him
+  if (!onBall) return played > 0 && state.ball.ownerIdx === null;
+  if (played === 0 && getAttackDepth(isH, passer.x) < COMBO_START_DEPTH && dirCue.stageTimer < COMBO_CARRY_MAX_SEC) return true;
+  const from = { x: state.ball.x, y: state.ball.y };
+  const pick = pickComboPass({
+    passer,
+    from,
+    attackers: atk,
+    defenders: def,
+    attackIsHome: isH,
+    cameFrom: dirCue.comboFrom ?? -1,
+    returnsLeft: dirCue.comboReturned !== true,
+    runnerIdx: dirCue.scorerIdx,
+    isOnside: (a) => !isInOffsidePosition(a.x, lineX, isH),
+    laneSafety: (to) => evaluateRestartLaneSafety(from, to, def, defDoctrine),
+  });
+  if (!pick) {
+    // nobody close is free yet: he gives them a moment, then it is the final ball he looks for
+    dirCue.comboWaitSec = (dirCue.comboWaitSec ?? 0) + dt;
+    if (dirCue.comboWaitSec < (played === 0 ? COMBO_SETUP_MAX_SEC : COMBO_HOLD_MAX_SEC)) return true;
+    dirCue.comboLeft = 0;
+    return false;
+  }
+  dirCue.comboWaitSec = 0;
+  dirCue.comboSupportAt = undefined;
+  const mate = atk[pick.idx];
+  launchBallFlight({
+    state,
+    flightType: 'ground_pass',
+    fromX: from.x,
+    fromY: from.y,
+    toX: pick.to.x,
+    toY: pick.to.y,
+    targetTeamIsHome: isH,
+    targetIdx: mate.slotIndex,
+    passerIsHome: isH,
+    passerIdx: passer.slotIndex,
+    speedOverride: ONE_TOUCH_PASS_SPEED,
+    arcColor: '#34d399',
+    passPattern: 'one_two_wall',
+  });
+  state.stats.passesAttempted += 1;
+  state.lastPasserIsHome = isH;
+  state.lastPasserIdx = passer.slotIndex;
+  // he spins off into space after it, the men round him are a beat late
+  passer.postPassMoveTimer = Math.max(passer.postPassMoveTimer ?? 0, 1.1);
+  for (const d of def) {
+    if (d.slotIndex === 0 || d.sentOff || meterDist(d.x - passer.x, d.y - passer.y) > COMBO_WRONG_FOOT_M) continue;
+    d.wrongFootedTimer = Math.max(d.wrongFootedTimer, COMBO_WRONG_FOOT_SEC);
+  }
+  dirCue.comboReturned = dirCue.comboReturned === true || mate.slotIndex === dirCue.comboFrom;
+  dirCue.comboFrom = passer.slotIndex;
+  dirCue.assisterIdx = mate.slotIndex;
+  // the runner became a wall: the man who gave it makes the run instead
+  if (mate.slotIndex === dirCue.scorerIdx) dirCue.scorerIdx = passer.slotIndex;
+  dirCue.comboLeft -= 1;
+  dirCue.comboPlayed = played + 1;
+  dirCue.liveLookAt = undefined;
+  state.stats.liveComboPasses = (state.stats.liveComboPasses ?? 0) + 1;
+  return true;
+}
+
 /** v12.55 a final ball worth this chance (the receiver's look at goal) starts the slow-motion. */
 export const LIVE_FINAL_BALL_MOMENT_MIN_CHANCE = 0.16;
 
-/** v12.55 what kind of highlight a final ball is (null: an ordinary ball, no slow-motion). */
+/**
+ * v12.55 what kind of highlight a final ball is (null: an ordinary ball, no slow-motion).
+ * v15.5 never a 1v1: that is read from the pitch once he really is through (`stepOneOnOne`).
+ */
 export function resolveLiveFinalBallMomentKind(
   isHomeAttack: boolean,
   passer: Pick<PlayerAgentState, 'x' | 'y'>,
@@ -5640,7 +5815,8 @@ export function resolveLiveFinalBallMomentKind(
   const passerDepth = getAttackDepth(isHomeAttack, passer.x);
   const targetDepth = getAttackDepth(isHomeAttack, target.x);
   if (flightType === 'cross') return 'header';
-  if (flightType === 'through_ball') return chance >= 0.36 ? 'one_v_one' : 'through_ball';
+  // v15.5 a ball in behind is a ball in behind: it only becomes a 1v1 once he really is through
+  if (flightType === 'through_ball') return 'through_ball';
   // pulled back from the byline to a man arriving: the cutback
   if (passerDepth >= 0.88 && targetDepth < passerDepth - 0.015) return 'cutback';
   if (targetDepth >= 0.83) return 'box_combo';
@@ -5830,6 +6006,33 @@ function stepLiveSoloEngage(state: PitchSimState, dirCue: DirectorCueState, scor
     dirCue.soloOrigin = { x: scorer.x, y: scorer.y };
     dirCue.soloWaypoint = { x: lerp(scorer.x, scorerDest.x, 0.45), y: scorerDest.y };
   }
+}
+
+/** v15.5 how readily a top dribbler who receives the final ball goes at the man in front of him. */
+export const RECEIVER_TAKE_ON_SHARE = 0.7;
+/** ... with that man this close (m), and not yet where he would simply hit it (attack depth). */
+const RECEIVER_TAKE_ON_M = 4.4;
+const RECEIVER_TAKE_ON_MAX_DEPTH = 0.87;
+
+/** v15.5 the receiver has one man to beat: a dribbler goes past him with a trick, then finishes. */
+function startReceiverTakeOn(state: PitchSimState, dirCue: DirectorCueState, scorer: PlayerAgentState, isH: boolean): boolean {
+  if (dirCue.receiverWeighed || state.activeSkillMove || state.ball.z > 0.06) return false;
+  if (bodyGapM(scorer, state.ball.x, state.ball.y) > DIRECTOR_KICK_REACH_M) return false;
+  const depth = getAttackDepth(isH, scorer.x);
+  if (depth < 0.56 || depth > RECEIVER_TAKE_ON_MAX_DEPTH) return false;
+  const target = findLiveTakeOnTarget(state, scorer, isH, RECEIVER_TAKE_ON_M);
+  if (!target) return false;
+  dirCue.receiverWeighed = true;
+  // the side's freedom level says how welcome that is
+  const freedom = resolveFreedomImproviseGain(resolveAbsoluteFreedomLevel(isH ? state.homeDoctrine : state.awayDoctrine));
+  const will = Math.min(0.95, RECEIVER_TAKE_ON_SHARE * freedom * resolveChainDribbleAppetite(scorer.profile, scorer.staminaPct));
+  if (nextSimRng(state) >= will) return false;
+  dirCue.attackRoute = 'solo_dribble';
+  dirCue.soloPhase = 'engage_duel';
+  dirCue.soloDuelTimer = 0;
+  dirCue.stageTimer = 0;
+  state.stats.receiverTakeOns = (state.stats.receiverTakeOns ?? 0) + 1;
+  return true;
 }
 
 /**
@@ -6194,6 +6397,131 @@ function resolveTakeOnBeatFoul(state: PitchSimState): void {
   });
 }
 
+/** v15.5 the trick he goes round the keeper with. */
+const KEEPER_ROUND_MOVES: readonly PitchSkillMoveId[] = ['body_feint_drop', 'stepover_burst', 'phantom_dribble'];
+const KEEPER_ROUND_SEC = 0.62;
+/** A 1v1 is on screen once he has been through this long (s): never for a passing gap in the line. */
+const ONE_ON_ONE_SHOW_AFTER_SEC = 0.12;
+
+function beginKeeperRound(state: PitchSimState, man: PlayerAgentState, isH: boolean): void {
+  const gk = (isH ? state.awayAgents : state.homeAgents)[0];
+  const id = KEEPER_ROUND_MOVES[Math.min(KEEPER_ROUND_MOVES.length - 1, Math.floor(nextSimRng(state) * KEEPER_ROUND_MOVES.length))];
+  const spec = SKILL_MOVE_CATALOG[id];
+  const exit = resolveKeeperRoundExit(isH, man, gk);
+  state.activeSkillMove = {
+    id,
+    isHome: isH,
+    actorIdx: man.slotIndex,
+    defenderIdx: 0,
+    progress: 0,
+    duration: KEEPER_ROUND_SEC,
+    lateralSign: exit.side,
+    beatDefender: nextSimRng(state) < resolveKeeperRoundChance(man.profile.attrs, gk.profile.attrs.gk),
+    startX: man.x,
+    startY: man.y,
+    endX: exit.x,
+    endY: exit.y,
+    ballStartX: state.ball.x,
+    ballStartY: state.ball.y,
+    stage: 'setup',
+    spinPhase: 0,
+    ballOffsetX: state.ball.x - man.x,
+    ballOffsetY: state.ball.y - man.y,
+    spritePose: spec.spritePose,
+    fxCue: spec.fxCue,
+    allowDuringDirector: true,
+    liveDuel: true,
+    keeperRound: true,
+  };
+  setAgentPose(man, spec.spritePose, KEEPER_ROUND_SEC + 0.04, spec.fxCue);
+  triggerPitchCallout(state, '키퍼 제치기', man.x, man.y, isH, spec.fxCue, 1.15);
+}
+
+/**
+ * v15.5 live-resolved match: a man who really is through (nobody but the keeper in front of him, no
+ * chaser on his shoulder) runs on at the keeper and finishes it his way, in open play and inside a live
+ * attack alike. Returns true when it has played his step.
+ */
+function stepOneOnOne(state: PitchSimState, dt: number): boolean {
+  if (!state.liveResolve) return false;
+  if (state.activeSkillMove) return Boolean(state.activeSkillMove.keeperRound);
+  const b = state.ball;
+  const cue = state.director;
+  const isH = b.ownerTeamIsHome;
+  const man = isH === null || b.ownerIdx === null ? undefined : (isH ? state.homeAgents : state.awayAgents)[b.ownerIdx];
+  if (
+    isH === null ||
+    !man ||
+    man.slotIndex === 0 ||
+    state.restart ||
+    state.kickoffPending ||
+    state.cardFoul ||
+    state.varReview ||
+    state.activeDuel ||
+    state.pendingLiveFoul ||
+    state.freeKickCooldown > 0 ||
+    state.whistlePauseTimer > 0 ||
+    // a live attack: only its finisher, once the ball is his to finish with
+    (cue &&
+      (!cue.live ||
+        cue.isHomeAttack !== isH ||
+        cue.scorerIdx !== man.slotIndex ||
+        !(cue.routeSubStep === 2 || cue.soloPhase === 'cut_in_drive')))
+  ) {
+    state.oneOnOne = null;
+    return false;
+  }
+  const before = state.oneOnOne;
+  const act = resolveOneOnOneAct(state, isH, man);
+  noteOneOnOneOpen(state, isH, man.slotIndex, act !== null);
+  if (act === null) return false;
+  const one = state.oneOnOne;
+  if (one && one !== before) state.stats.oneOnOnes = (state.stats.oneOnOnes ?? 0) + 1;
+  if (one && state.simTime - one.startedAt >= ONE_ON_ONE_SHOW_AFTER_SEC) {
+    beginLiveMoment(state, 'one_v_one', isH, man.slotIndex, estimateLiveShotXg({ isHome: isH, x: man.x, y: man.y }));
+  }
+  const atFeet = bodyGapM(man, b.x, b.y) <= DIRECTOR_KICK_REACH_M && b.z <= 0.14;
+  if (act !== 'run' && atFeet && !isZeroAngleShotSpot(b.x, b.y, isH)) {
+    if (act === 'round') {
+      beginKeeperRound(state, man, isH);
+      return true;
+    }
+    if (act === 'chip') state.stats.oneOnOneChips = (state.stats.oneOnOneChips ?? 0) + 1;
+    const style: PitchShotStyleId =
+      act === 'chip' ? 'chip_lob' : act === 'place' && isFinesseCurlerSpot(b.x, b.y, isH) && nextSimRng(state) < 0.4 ? 'finesse_curler' : 'low_driven';
+    man.lastActionId = 'uni_shoot';
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = 0.36;
+    state.oneOnOne = null;
+    launchOpenPlayShotOnGoal(state, man, isH, style, recordLiveShotEvent, 0, {
+      kind: act === 'chip' ? 'chip' : act === 'tap_in' ? 'round' : 'one_on_one',
+    });
+    if (state.director) endLiveAttackCue(state, 'shot');
+    return true;
+  }
+  const to = resolveOneOnOneRunTarget(isH, man);
+  man.targetX = to.x;
+  man.targetY = to.y;
+  man.carrierPhase = 'carry_space';
+  state.carrierDecisionDelay = Math.max(state.carrierDecisionDelay, state.carrierHoldTimer + 0.2);
+  if (cue) {
+    applyAgentSteering({
+      agent: man,
+      targetX: to.x,
+      targetY: to.y,
+      sprintDemand: 1,
+      teammates: isH ? state.homeAgents : state.awayAgents,
+      jockeyBallPos: { x: b.x, y: b.y },
+      isCarrier: true,
+      doctrine: isH ? state.homeDoctrine : state.awayDoctrine,
+      dt,
+      skipSeparation: true,
+      speedBoost: DIRECTOR_RECEIVER_MAX_SPEED_BOOST,
+    });
+  }
+  return true;
+}
+
 function stepDirectorCue(state: PitchSimState, dt: number) {
   const dirCue = state.director;
   if (!dirCue) return;
@@ -6220,12 +6548,14 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       endLiveAttackCue(state, 'out');
       return;
     }
-    if (dirCue.liveElapsedSec >= LIVE_ATTACK_MAX_SEC) {
+    if (dirCue.liveElapsedSec >= LIVE_ATTACK_MAX_SEC + (dirCue.comboPlayed ?? 0) * COMBO_EXTRA_SEC) {
       endLiveAttackCue(state, 'timeout');
       return;
     }
     // v12.56 the man breaking at them is dragged down before the move can get going
     if (tryLiveTacticalFoul(state, dirCue, dt)) return;
+    // v15.5 he is through with only the keeper to beat: he runs on and picks his finish
+    if (stepOneOnOne(state, dt)) return;
   }
   if (dirCue.stage === 'approach' || dirCue.stage === 'execute_route') {
     const b = state.ball;
@@ -8093,6 +8423,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       // v12.55 live attack: the passer looks up for the free man (anyone in or around the box) and
       // plays it the moment one is really on; nobody free for long enough and he plays on himself
       if (dirCue.live) {
+        if (stepLiveCombination(state, dirCue, assister, assisterOnBall, dt)) return;
         if (assisterOnBall && (assisterInLaunchZone || dirCue.stageTimer >= LIVE_ATTACK_LOOK_UP_SEC)) {
           if (state.simTime - (dirCue.liveLookAt ?? -1) >= LIVE_ATTACK_LOOK_EVERY_SEC) {
             dirCue.liveLookAt = state.simTime;
@@ -8382,6 +8713,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         closestGapM = Math.min(closestGapM, meterDist(d.x - scorer.x, d.y - scorer.y));
       }
       const finishDepth = resolveLiveAttackFinishDepth(dirCue.attackRoute);
+      if (owns && startReceiverTakeOn(state, dirCue, scorer, isH)) return;
       // v12.56 the shot is on (in the box, a clear sight, a real angle): he hits it once his feet are
       // set. At the D the run goes on to its spot - the man stepping out to him is the pressure strike.
       // v12.57 a chance per second from the appeal, his feet and his temperament, with the lay-off to a
@@ -10362,6 +10694,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   // Step Director if active
   if (state.director) {
     stepDirectorCue(state, effDt);
+  } else {
+    stepOneOnOne(state, effDt);
   }
 
   // v12.85 the ball before this step's touches (the line guard reads what his body / boot changed)
@@ -10397,6 +10731,7 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   preScanFirstTimeAction(state, recordLiveShotEvent);
   stepDirectorSignatureTeamplay(state);
 
+  stepMoveLedger(state);
   // v12.55 live-resolved match: touches are read as they happen; a ball in the net is a goal
   if (state.liveResolve) {
     observeLiveTouches(state);

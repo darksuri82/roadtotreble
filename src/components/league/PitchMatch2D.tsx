@@ -41,6 +41,8 @@ import {
   type SetPieceBroadcastKind,
 } from '../../engine/pitchRestartEngine';
 import { resolveVarReviewTitle, VAR_VERDICT_AT_SEC } from '../../engine/pitchOffsideEngine';
+import { resolveComboPath } from '../../engine/pitchMoveLedger';
+import { drawComboPath } from './pitchComboPathDraw';
 import {
   resolveCelebrationDisplayAction,
   bakePixelBallStrip,
@@ -428,7 +430,8 @@ export interface PitchMatch2DProps {
   preHandledKeys?: string[];
   onMinuteChange?: (minute: number) => void;
   onEventReveal?: (eventKey: string) => void;
-  onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null) => void;
+  /** `bigChance`: a chance worth the name is on right now (not every attack the pitch sets up) */
+  onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null, bigChance?: boolean) => void;
   onLiveMetricsChange?: (metrics: PitchSimLiveMetrics) => void;
   /** v12.55 a live-resolved half hands back what it played (its goals / saves / chances and counts). */
   onHalfComplete?: (live?: PitchLiveHalfReport) => void;
@@ -641,6 +644,11 @@ function resolveDisplayPhaseLabel(sim: PitchSimState): {
         : `슬로모션 · ${LIVE_MOMENT_KIND_LABELS[moment.kind]}`,
       isRoleHighlight: true,
     };
+  }
+  if (sim.completed) return { label: '종료 휘슬', isRoleHighlight: false };
+  // v15.6 while a goal is celebrated the label says so, not the move that led to it
+  if (sim.director?.stage === 'reveal' && sim.director.outcome === 'goal' && sim.director.revealed) {
+    return { label: LIVE_MOMENT_OUTCOME_LABELS.goal, isRoleHighlight: true };
   }
   const isHome = sim.tacticalLabelTeamIsHome;
   const teamAgents = isHome ? sim.homeAgents : sim.awayAgents;
@@ -1810,6 +1818,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let lastNotifiedMin = -1;
     let lastNotifiedHighlight = false;
     let lastNotifiedHighlightMin: number | null = null;
+    let lastNotifiedBigChance = false;
     let lastAddedTimeSig = '';
     let lastCompletedSession: string | null = null;
     let lastBadgeLabel = '후방 빌드업';
@@ -3322,8 +3331,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           bctx.font = '800 12px system-ui, sans-serif';
           bctx.textAlign = 'center';
           bctx.textBaseline = 'middle';
+          // v15.5 a goal decided on the pitch names what it was (it used to read "컷백 마무리" every time)
+          const goalKind = dirCue.goalTag ?? patternLabel;
           bctx.fillText(
-            `골 · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
+            `골 · ${teamShort} ${dirCue.event.minute}'${goalKind ? ` · ${goalKind}` : ''}`,
             viewW / 2,
             bTop + 15,
           );
@@ -3816,6 +3827,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         lastNotifiedMin = -1;
         lastNotifiedHighlight = false;
         lastNotifiedHighlightMin = null;
+        lastNotifiedBigChance = false;
         lastAddedTimeSig = '';
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
@@ -4055,13 +4067,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         sim.director || (sim.matchMinuteFloat >= sim.endMinute && !sim.completed && addedAnnounced <= 0),
       );
       const activeEventMin = sim.director ? sim.director.event.minute : null;
+      const bigChance = Boolean(sim.liveMoment || (sim.director && !sim.director.live && sim.director.stage !== 'reveal'));
       if (
         highlightActive !== lastNotifiedHighlight ||
+        bigChance !== lastNotifiedBigChance ||
         activeEventMin !== lastNotifiedHighlightMin
       ) {
         lastNotifiedHighlight = highlightActive;
         lastNotifiedHighlightMin = activeEventMin;
-        callbacksRef.current.onHighlightActiveChange?.(highlightActive, activeEventMin);
+        lastNotifiedBigChance = bigChance;
+        callbacksRef.current.onHighlightActiveChange?.(highlightActive, activeEventMin, bigChance);
       }
 
       // Emit real-time 2D-synced match stats only when values change (throttled ≤2Hz, immediate on reveal/completion)
@@ -4362,6 +4377,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ? { side: ringingFrame, px: resolveWoodworkShakePx(ringingAge, curSpeed, isCalm()) }
           : null;
         if (curSpeed !== 4) turfScars.draw(ctx, proj.pitchToScreen);
+        // v15.5 a one-touch move leaves its way on the grass for a moment
+        const comboPath = curSpeed !== 4 ? resolveComboPath(sim) : null;
+        if (comboPath) drawComboPath(ctx, proj.pitchToScreen, comboPath, comboPath.isHome ? homeFill : awayFill, proj.pixelScale);
         drawPixelGoalsBackLayer(ctx, proj, sim.goalRipple, frameShake);
 
         if (sim.pitchFlashAlpha > 0.01) {
@@ -6834,7 +6852,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('wide_tv')}
             aria-pressed={viewMode === 'wide_tv'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'wide_tv'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6847,7 +6865,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('action_zoom')}
             aria-pressed={viewMode === 'action_zoom'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'action_zoom'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6860,7 +6878,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('tactical')}
             aria-pressed={viewMode === 'tactical'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'tactical'
                 ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
@@ -6876,7 +6894,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           onClick={isFullscreen ? exitFullscreen : enterFullscreen}
           aria-pressed={isFullscreen}
           aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
-          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
             isFullscreen
               ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
               : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'

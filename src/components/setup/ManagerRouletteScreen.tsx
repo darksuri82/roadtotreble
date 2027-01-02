@@ -165,7 +165,7 @@ export function ManagerRouletteScreen() {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="hud-eyebrow">STEP 2</p>
+          <p className="hud-eyebrow">2단계</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
             감독 특성
           </h1>
@@ -228,7 +228,7 @@ export function ManagerRouletteScreen() {
                 `전술형 ${builderCount}종은 맞는 선발이 목표 인원에 가까울수록 팀이 강해집니다. 목표는 ${getPhilosophyTargetSummary('builder')}입니다. ★추천 전술을 쓰면 더 오릅니다.`,
                 `스페셜리스트 ${specialistCount}종은 하프타임, 교체, 빅매치, 세트피스처럼 정해진 상황에서 강해집니다.`,
                 '★ 감독 궁합이 맞는 선수는 OVR이 1 오릅니다. 인접 시너지와 합치면 최대 4입니다.',
-                'ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.',
+                '전 라인은 공격, 중원, 수비 모두를, xG는 기대 득점을 뜻합니다.',
               ]}
             />
           </div>
@@ -501,7 +501,7 @@ export function ManagerRouletteScreen() {
                   )}
                   {activeTrait.id === 'super_sub' && (
                     <span className="rounded border border-pink-400/35 bg-pink-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-pink-200 whitespace-nowrap">
-                      STA 86+
+                      스태미나 86+
                     </span>
                   )}
                 </div>

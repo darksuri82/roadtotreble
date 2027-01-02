@@ -25,7 +25,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '티키타카 마스터',
     tagline: '짧은 패스로 공을 놓지 않는 축구',
     effectSummary:
-      '궁합 1~9명 MID +3.2 · 점유율 +6.5% | 점유율 전술 시 ATT +1.0 · MID +1.0 추가 | 궁합 선수 OVR +1',
+      '궁합 1~9명 중원 +3.2 · 점유율 +6.5% | 점유율 전술 시 공격 +1.0 · 중원 +1.0 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
       '후방조율·찬스메이커·빌드업 CB·크랙을 9명까지 모을수록 중원과 점유율이 오릅니다.',
     badgeColor: '#38bdf8',
@@ -45,7 +45,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '게겐프레싱 전도사',
     tagline: '전방 압박이 최고의 플레이메이커',
     effectSummary:
-      '궁합 1~9명 ATT +2.2 · MID +1.8 | 압박 전술 시 ATT/DEF +0.8 · 체력 소모 완화(1.35→1.15배) | 궁합 +1',
+      '궁합 1~9명 공격 +2.2 · 중원 +1.8 | 압박 전술 시 공격·수비 +0.8 · 체력 소모 완화(1.35→1.15배) | 궁합 +1',
     draftGuideTip:
       'B2B·볼위너·침투형·오버래핑을 9명까지 모을수록 공격과 중원이 오릅니다. 압박 전술의 체력 소모도 줄어듭니다.',
     badgeColor: '#f97316',
@@ -64,7 +64,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '카테나치오',
     tagline: '잠그고 기다렸다가 한 번에 찌르는 역습',
     effectSummary:
-      '궁합 1~9명 DEF +3.3 | 역습 전술 시 DEF +1.2 · 상대 xG -0.14 추가 | 궁합 선수 OVR +1',
+      '궁합 1~9명 수비 +3.3 | 역습 전술 시 수비 +1.2 · 상대 xG -0.14 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
       '파이터 CB·슈퍼세이브·볼위너·침투형을 9명까지 모으고 역습 전술을 쓰면 수비가 가장 단단해집니다.',
     badgeColor: '#94a3b8',
@@ -83,7 +83,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '측면 폭격기',
     tagline: '터치라인을 넓게 쓰는 돌파와 크로스',
     effectSummary:
-      '궁합 1~6명 ATT +2.6 | 측면 전술 시 ATT +1.2 · xG +0.15 추가 | 궁합 선수 OVR +1',
+      '궁합 1~6명 공격 +2.6 | 측면 전술 시 공격 +1.2 · xG +0.15 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
       '측면돌파·오버래핑·크랙·포처가 6명이면 효과가 다 찹니다. 측면 전술과 함께 쓰면 공격이 더 오릅니다.',
     badgeColor: '#22c55e',
@@ -102,7 +102,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '하프타임 마법사',
     tagline: '하프타임에 판을 다시 짜는 감독',
     effectSummary:
-      '하프타임에 전술이나 포메이션을 바꾸면 변경 효과 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (지고 있으면 ATT +1.0 · xG +0.12 더)',
+      '하프타임에 전술이나 포메이션을 바꾸면 변경 효과 1.8배 · 공격 +2.0 · 중원 +1.7 · 수비 +1.4 · xG +0.24 (지고 있으면 공격 +1.0 · xG +0.12 더)',
     draftGuideTip:
       '찬스메이커·후방조율·B2B·완성형 FW는 개인 OVR +1을 받습니다. 전반이 안 풀리면 하프타임에 전술을 바꾸세요.',
     badgeColor: '#f59e0b',
@@ -120,7 +120,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '빅게임 승부사',
     tagline: '강팀을 만날수록 강해지는 감독',
     effectSummary:
-      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 A·M·D +2.5 · xG +0.14 | 궁합 선수 OVR +1',
+      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 전 라인 +2.5 · xG +0.14 | 궁합 선수 OVR +1',
     draftGuideTip:
       '완성형 FW·슈퍼세이브·파이터 CB·찬스메이커로 큰 경기에 나설 뼈대를 세우세요.',
     badgeColor: '#ef4444',
@@ -138,7 +138,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '세트피스 장인',
     tagline: '코너킥과 프리킥으로 승점을 따는 팀',
     effectSummary:
-      '궁합 1~6명 ATT/DEF +0.9 · 세트피스 xG +0.15~+0.30 · 코너/프리킥 2.8배 · 상대 xG -0.07 | 궁합 +1',
+      '궁합 1~6명 공격·수비 +0.9 · 세트피스 xG +0.15~+0.30 · 코너/프리킥 2.8배 · 상대 xG -0.07 | 궁합 +1',
     draftGuideTip:
       '파이터 CB·완성형 FW·포처·후방조율을 6명까지 모을수록 코너킥과 프리킥이 강해집니다.',
     badgeColor: '#14b8a6',
@@ -156,7 +156,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '언더독 킬러',
     tagline: '전력이 밀리는 경기에서 더 강한 팀',
     effectSummary:
-      '상대 OVR이 우리와 비슷하거나(1.5 이내) 더 높으면 A·M·D +1.2~+3.5 · 격차가 클수록 크게 | 궁합 선수 OVR +1',
+      '상대 OVR이 우리와 비슷하거나(1.5 이내) 더 높으면 전 라인 +1.2~+3.5 · 격차가 클수록 크게 | 궁합 선수 OVR +1',
     draftGuideTip:
       '침투형·볼위너·슈퍼세이브·B2B로 막고 버티다 강팀의 뒷공간을 노리세요.',
     badgeColor: '#eab308',
@@ -174,7 +174,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '토탈 풋볼',
     tagline: '누가 어디에 서도 돌아가는 축구',
     effectSummary:
-      '전술 노출 -38% · 파훼 피해 -40% | 부포지션 감점 없음 · 같은 라인 -1 · 다른 라인 -4 | 3포지션+ 선수 1~6명 A·M·D +0.35/명 (최대 +2.1) · 개인 OVR +1',
+      '전술 노출 -38% · 파훼 피해 -40% | 부포지션 감점 없음 · 같은 라인 -1 · 다른 라인 -4 | 3포지션+ 선수 1~6명 전 라인 +0.35/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
       '포지션을 3개 이상 보는 선수를 6명까지 모으세요. 같은 전술을 반복해도 상대에게 덜 읽힙니다.',
     badgeColor: '#06b6d4',
@@ -187,7 +187,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '갈락티코 매니저',
     tagline: '스타를 모아 한 팀으로 만드는 감독',
     effectSummary:
-      'OVR 88+나 클래식 선발 1~5명 A·M·D +0.42/명 (최대 +2.1) · 개인 OVR +1',
+      'OVR 88+나 클래식 선발 1~5명 전 라인 +0.42/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
       'OVR 88 이상 스타와 시대별 클래식을 5명까지 모을수록 공격·중원·수비가 함께 오릅니다.',
     badgeColor: '#fbbf24',
@@ -200,7 +200,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '다이렉트 풋볼',
     tagline: '군더더기 없이 곧장 골문으로',
     effectSummary:
-      '어떤 전술이든 궁합 1~6명 ATT +3.0 · xG 최대 +0.16 | 궁합 선수 OVR +1',
+      '어떤 전술이든 궁합 1~6명 공격 +3.0 · xG 최대 +0.16 | 궁합 선수 OVR +1',
     draftGuideTip:
       '침투형·포처·완성형 FW·측면돌파·후방조율을 6명까지 모으세요. 전술과 상관없이 공격이 오릅니다.',
     badgeColor: '#fb7185',
@@ -219,7 +219,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '수비 조직력 전문가',
     tagline: '간격을 지켜 골을 내주지 않는 팀',
     effectSummary:
-      '어떤 전술이든 궁합 1~6명 DEF +3.0 · 상대 xG 최대 -0.15 | 궁합 선수 OVR +1',
+      '어떤 전술이든 궁합 1~6명 수비 +3.0 · 상대 xG 최대 -0.15 | 궁합 선수 OVR +1',
     draftGuideTip:
       '파이터 CB·빌드업 CB·볼위너·슈퍼세이브 6명이면 어떤 전술을 써도 뒷문이 단단합니다.',
     badgeColor: '#60a5fa',
@@ -237,7 +237,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '중원 지배자',
     tagline: '중원부터 잡고 시작하는 축구',
     effectSummary:
-      '어떤 전술이든 궁합 1~6명 MID +3.0 · 점유율 최대 +6% · xG 최대 +0.08 · 상대 xG 최대 -0.06 | 궁합 선수 OVR +1',
+      '어떤 전술이든 궁합 1~6명 중원 +3.0 · 점유율 최대 +6% · xG 최대 +0.08 · 상대 xG 최대 -0.06 | 궁합 선수 OVR +1',
     draftGuideTip:
       '후방조율·찬스메이커·B2B·볼위너·빌드업 CB를 6명까지 모을수록 중원 싸움에서 앞섭니다.',
     badgeColor: '#34d399',
@@ -256,7 +256,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '교체 카드의 귀재',
     tagline: '후반에 들어간 선수가 경기를 바꾼다',
     effectSummary:
-      '후반 교체 선수 OVR +3.0 · 팀 A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11 (최대 +0.33)',
+      '후반 교체 선수 OVR +3.0 · 팀 공격 +2.0 · 중원 +1.5 · 수비 +1.2 · 교체당 xG +0.11 (최대 +0.33)',
     draftGuideTip:
       '벤치에 침투형·포처·크랙과 스태미나 86 이상 선수를 두고 후반에 넣으세요.',
     badgeColor: '#f472b6',
@@ -474,12 +474,12 @@ function formatStatDeltaParts(att: number, mid: number, def: number): string {
   const m = Math.round(mid * 10) / 10;
   const d = Math.round(def * 10) / 10;
   if (a > 0 && a === m && m === d) {
-    return `A·M·D +${a.toFixed(1)}`;
+    return `전 라인 +${a.toFixed(1)}`;
   }
   const parts: string[] = [];
-  if (a > 0) parts.push(`A +${a.toFixed(1)}`);
-  if (m > 0) parts.push(`M +${m.toFixed(1)}`);
-  if (d > 0) parts.push(`D +${d.toFixed(1)}`);
+  if (a > 0) parts.push(`공격 +${a.toFixed(1)}`);
+  if (m > 0) parts.push(`중원 +${m.toFixed(1)}`);
+  if (d > 0) parts.push(`수비 +${d.toFixed(1)}`);
   return parts.join(' · ');
 }
 
@@ -659,7 +659,7 @@ export function evaluateManagerTeamEffect(
         situationalMidDelta += 2.5;
         situationalDefDelta += 2.5;
         xgBonus += 0.14;
-        situationalBadge = '빅게임 A·M·D +2.5';
+        situationalBadge = '빅게임 전 라인 +2.5';
       }
       break;
     }
@@ -679,25 +679,25 @@ export function evaluateManagerTeamEffect(
           situationalDefDelta += 3.5;
           xgBonus += 0.16;
           oppXgPenalty += 0.12;
-          situationalBadge = '자이언트 킬러 A·M·D +3.5';
+          situationalBadge = '자이언트 킬러 전 라인 +3.5';
         } else if (gap >= 2) {
           situationalAttDelta += 2.8;
           situationalMidDelta += 2.8;
           situationalDefDelta += 2.8;
           xgBonus += 0.06;
           oppXgPenalty += 0.1;
-          situationalBadge = '언더독 A·M·D +2.8';
+          situationalBadge = '언더독 전 라인 +2.8';
         } else if (gap >= 0) {
           situationalAttDelta += 2.0;
           situationalMidDelta += 2.0;
           situationalDefDelta += 2.0;
           oppXgPenalty += 0.05;
-          situationalBadge = '언더독 A·M·D +2.0';
+          situationalBadge = '언더독 전 라인 +2.0';
         } else {
           situationalAttDelta += 1.2;
           situationalMidDelta += 1.2;
           situationalDefDelta += 1.2;
-          situationalBadge = '접전 A·M·D +1.2';
+          situationalBadge = '접전 전 라인 +1.2';
         }
       }
       break;
@@ -763,9 +763,9 @@ export function evaluateManagerTeamEffect(
     if (traitId === 'set_piece_master') {
       compactSummary = `세트피스 xG +${xgBonus.toFixed(2)}`;
     } else if (traitId === 'big_game_hunter') {
-      compactSummary = situationalBadge ?? '강팀·토너먼트 A·M·D +2.5';
+      compactSummary = situationalBadge ?? '강팀·토너먼트 전 라인 +2.5';
     } else if (traitId === 'underdog_killer') {
-      compactSummary = situationalBadge ?? '동급↑ 상대 A·M·D +1.2~3.5';
+      compactSummary = situationalBadge ?? '동급↑ 상대 전 라인 +1.2~3.5';
     } else if (traitId === 'halftime_wizard') {
       compactSummary = '하프타임 변경 1.8배';
     } else if (traitId === 'super_sub') {
@@ -890,23 +890,23 @@ const SYNERGY_TACTIC_LABELS: Record<TacticId, string> = {
 };
 
 const TACTIC_SYNERGY_BONUS_LABELS: Partial<Record<ManagerTraitId, string>> = {
-  tiki_taka: '점유율 전술 시 ATT +1.0 · MID +1.0 추가',
-  gegenpress_guru: '압박 전술 시 ATT +0.8 · DEF +0.8 · 체력 소모 완화',
-  catenaccio: '역습 전술 시 DEF +1.2 · 상대 xG -0.14 추가',
-  wing_bomber: '측면 전술 시 ATT +1.2 · xG +0.15 추가',
+  tiki_taka: '점유율 전술 시 공격 +1.0 · 중원 +1.0 추가',
+  gegenpress_guru: '압박 전술 시 공격 +0.8 · 수비 +0.8 · 체력 소모 완화',
+  catenaccio: '역습 전술 시 수비 +1.2 · 상대 xG -0.14 추가',
+  wing_bomber: '측면 전술 시 공격 +1.2 · xG +0.15 추가',
 };
 
 const PER_PLAYER_STEP_LABELS: Partial<Record<ManagerTraitId, string>> = {
-  tiki_taka: '+1명당 MID +0.36 · 점유율 +0.7% (최대 9명)',
-  gegenpress_guru: '+1명당 ATT +0.24 · MID +0.20 (최대 9명)',
-  catenaccio: '+1명당 DEF +0.37 (최대 9명)',
-  wing_bomber: '+1명당 ATT +0.43 (최대 6명)',
-  direct_football: '+1명당 ATT +0.50 · xG +0.027 (최대 6명)',
-  defensive_architect: '+1명당 DEF +0.50 · 상대 xG -0.025 (최대 6명)',
-  midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
-  galactico_manager: '+1명당 A·M·D +0.42 (최대 5명)',
-  total_football: '+1명당 A·M·D +0.35 (최대 6명)',
-  set_piece_master: '+1명당 A·D +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
+  tiki_taka: '+1명당 중원 +0.36 · 점유율 +0.7% (최대 9명)',
+  gegenpress_guru: '+1명당 공격 +0.24 · 중원 +0.20 (최대 9명)',
+  catenaccio: '+1명당 수비 +0.37 (최대 9명)',
+  wing_bomber: '+1명당 공격 +0.43 (최대 6명)',
+  direct_football: '+1명당 공격 +0.50 · xG +0.027 (최대 6명)',
+  defensive_architect: '+1명당 수비 +0.50 · 상대 xG -0.025 (최대 6명)',
+  midfield_maestro: '+1명당 중원 +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
+  galactico_manager: '+1명당 전 라인 +0.42 (최대 5명)',
+  total_football: '+1명당 전 라인 +0.35 (최대 6명)',
+  set_piece_master: '+1명당 공격·수비 +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
 };
 
 const SITUATIONAL_RULES: Partial<
@@ -915,25 +915,25 @@ const SITUATIONAL_RULES: Partial<
   big_game_hunter: {
     shortTrigger: '강팀·빅매치 +2.5',
     triggerLabel: '상위 6팀 · OVR 84+ · 컵 4강/결승 · UCL 토너먼트',
-    effectLabel: 'A·M·D +2.5 · xG +0.14',
+    effectLabel: '전 라인 +2.5 · xG +0.14',
     note: '궁합 인원과 상관없이 조건만 맞으면 적용됩니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   underdog_killer: {
     shortTrigger: '동급↑ 상대 +1.2~3.5',
     triggerLabel: '상대 평균 OVR이 우리와 비슷하거나(1.5 이내) 더 높을 때',
-    effectLabel: '격차별 A·M·D +1.2 / +2.0 / +2.8 / +3.5 · 격차가 크면 xG도 유리',
+    effectLabel: '격차별 전 라인 +1.2 / +2.0 / +2.8 / +3.5 · 격차가 크면 xG도 유리',
     note: '궁합 인원과 상관없이 상대 전력만 봅니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   halftime_wizard: {
     shortTrigger: '하프타임 변경 1.8배',
     triggerLabel: '하프타임에 전술이나 포메이션을 바꿨을 때',
-    effectLabel: '변경 효과 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (지고 있으면 더)',
+    effectLabel: '변경 효과 1.8배 · 공격 +2.0 · 중원 +1.7 · 수비 +1.4 · xG +0.24 (지고 있으면 더)',
     note: '궁합 인원과 상관없이 하프타임에 바꾸면 적용됩니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
   super_sub: {
     shortTrigger: '후반 조커 +3.0',
     triggerLabel: '후반에 벤치 선수를 넣었을 때',
-    effectLabel: '조커 OVR +3.0 · A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11',
+    effectLabel: '조커 OVR +3.0 · 공격 +2.0 · 중원 +1.5 · 수비 +1.2 · 교체당 xG +0.11',
     note: '궁합 인원과 상관없이 후반 교체에 적용됩니다. 스킵이나 자동진행 때도 55분부터 4~5명을 먼저 넣습니다. 궁합 선수는 개인 OVR +1을 따로 받습니다.',
   },
 };

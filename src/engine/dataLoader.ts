@@ -228,7 +228,7 @@ export const GENERATED_ROTATION_MAX_OVR = 79;
  * and to complete AI 11-man rosters.
  */
 export function generateClubRotationPlayer(params: {
-  club: Club;
+  club: Pick<Club, 'id' | 'name' | 'att' | 'mid' | 'def'>;
   leagueId: LeagueId;
   subPosition: SubPosition;
   customName?: string;
@@ -433,7 +433,7 @@ export function buildAiClubRoster(
  * Selects a balanced replacement player when an AI club loses a player to a mid-season user transfer:
  * 1) Unused real player of the same club & broad position (highest OVR)
  * 2) Compatible non-Legend outPlayer from the trade swap (if matching broad position and not excluded)
- * 3) Any unused real player of the same club
+ * 3) Any unused real player of the same club (outfield only: a keeper is replaced by a keeper)
  * 4) Deterministic club rotation player filling the departed slot's subPosition
  */
 export function pickReplacementForAiClub(params: {
@@ -505,8 +505,9 @@ export function pickReplacementForAiClub(params: {
     };
   }
 
-  // 3) Any real depth player of this club
-  if (clubDepth[0]) return clubDepth[0];
+  // 3) Any real depth player of this club (v15.4: never a field player for a goalkeeper, or the other way round)
+  const outfieldDepth = targetBroad === 'GK' ? null : clubDepth.find((p) => p.position !== 'GK');
+  if (outfieldDepth) return outfieldDepth;
 
   // 4) Fallback generated club rotation player
   const seedKey = `repl-${club.id}-${departedPlayer.id}-r${round}`;

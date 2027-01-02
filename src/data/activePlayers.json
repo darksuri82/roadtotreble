@@ -1697,7 +1697,7 @@
       "playmaker_10",
       "box_to_box"
     ],
-    "scoutNote": "리버풀을 이끄는 월드클래스 CDM/CAM 핵심 자원",
+    "scoutNote": "리버풀을 이끄는 월드클래스 CAM/CM 핵심 자원",
     "isLegend": false,
     "attrs": {
       "sho": 81,
@@ -5172,7 +5172,7 @@
     "playstyles": [
       "deep_playmaker"
     ],
-    "scoutNote": "인테르 밀란의 확고한 주전 CM/CDM 전력",
+    "scoutNote": "인테르 밀란의 확고한 주전 CDM/CM 전력",
     "isLegend": false,
     "attrs": {
       "sho": 82,
@@ -5294,7 +5294,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "바이에른 뮌헨의 공수 연결과 전진 패스를 주도하는 중앙 미드필더",
+    "scoutNote": "풀백 자리에서 중원까지 쉬지 않고 쫓아다니는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 68,
@@ -5615,12 +5615,11 @@
     "name": "이강인",
     "position": "FW",
     "mainPositions": [
-      "ST",
       "RW",
-      "RM"
+      "CAM"
     ],
     "secondaryPositions": [
-      "CAM",
+      "RM",
       "CM"
     ],
     "ovr": 84,
@@ -5633,16 +5632,17 @@
     "def": 48,
     "stamina": 81,
     "playstyles": [
-      "poacher"
+      "inverted_winger",
+      "playmaker_10"
     ],
     "scoutNote": "압박을 벗겨 내고 반대편까지 열어 주는 왼발",
     "isLegend": false,
     "attrs": {
-      "sho": 92,
-      "pas": 72,
-      "cro": 61,
-      "dri": 81,
-      "aer": 85,
+      "sho": 81,
+      "pas": 87,
+      "cro": 82,
+      "dri": 86,
+      "aer": 57,
       "def": 46,
       "pac": 74,
       "phy": 65
@@ -14605,7 +14605,9 @@
       "RB"
     ],
     "secondaryPositions": [
-      "RWB"
+      "RWB",
+      "CDM",
+      "CM"
     ],
     "ovr": 80,
     "nationality": "네덜란드",
@@ -14619,7 +14621,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "브라이튼의 중원 압박과 수비 보호의 핵심 수비형 미드필더",
+    "scoutNote": "오른쪽 수비와 중원을 번갈아 맡는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -14735,7 +14737,7 @@
     "playstyles": [
       "box_to_box"
     ],
-    "scoutNote": "브라이튼 1군 로테이션의 핵심 RW/CM 선수",
+    "scoutNote": "브라이튼 1군 로테이션의 핵심 CM/CAM 선수",
     "isLegend": false,
     "attrs": {
       "sho": 73,
@@ -18879,12 +18881,10 @@
   {
     "id": "act-0162",
     "name": "메를린 뢸",
-    "position": "DF",
+    "position": "MF",
     "mainPositions": [
-      "RB",
-      "RW",
-      "RWB",
-      "RM"
+      "CAM",
+      "CM"
     ],
     "secondaryPositions": [
       "CDM"
@@ -18894,22 +18894,22 @@
     "nationalityCode": "DE",
     "leagueId": "epl",
     "club": "에버턴",
-    "att": 64,
-    "mid": 72,
-    "def": 80,
+    "att": 78,
+    "mid": 80,
+    "def": 63,
     "stamina": 87,
     "playstyles": [
-      "attacking_wingback"
+      "box_to_box"
     ],
-    "scoutNote": "에버턴 1군 로테이션의 핵심 RB/RW 선수",
+    "scoutNote": "에버턴 1군 로테이션의 핵심 CAM/CM 선수",
     "isLegend": false,
     "attrs": {
-      "sho": 63,
-      "pas": 76,
-      "cro": 84,
-      "dri": 80,
-      "aer": 68,
-      "def": 77,
+      "sho": 76,
+      "pas": 81,
+      "cro": 77,
+      "dri": 82,
+      "aer": 57,
+      "def": 57,
       "pac": 78,
       "phy": 70
     },
@@ -20242,37 +20242,35 @@
   {
     "id": "act-522",
     "name": "하비 게라",
-    "position": "FW",
+    "position": "MF",
     "mainPositions": [
-      "ST",
       "CM"
     ],
     "secondaryPositions": [
       "CDM",
-      "CAM",
-      "LM"
+      "CAM"
     ],
     "ovr": 83,
     "nationality": "스페인",
     "nationalityCode": "ES",
     "leagueId": "laliga",
     "club": "발렌시아",
-    "att": 84,
-    "mid": 73,
-    "def": 44,
+    "att": 78,
+    "mid": 84,
+    "def": 74,
     "stamina": 83,
     "playstyles": [
-      "poacher"
+      "box_to_box"
     ],
     "scoutNote": "중원에서 출발해 박스까지 혼자 치고 가는 선수",
     "isLegend": false,
     "attrs": {
-      "sho": 88,
-      "pas": 71,
-      "cro": 63,
-      "dri": 81,
-      "aer": 83,
-      "def": 44,
+      "sho": 77,
+      "pas": 88,
+      "cro": 82,
+      "dri": 85,
+      "aer": 70,
+      "def": 81,
       "pac": 77,
       "phy": 78
     },
@@ -20421,7 +20419,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "아틀레티코 마드리드의 우측면 기동력과 크로스 품질이 뛰어난 미드필더",
+    "scoutNote": "옆줄을 끝까지 오르내려도 지치지 않는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 65,
@@ -23684,7 +23682,7 @@
       "box_to_box",
       "deep_playmaker"
     ],
-    "scoutNote": "브라이튼 1군 로테이션의 핵심 RW/CAM 선수",
+    "scoutNote": "브라이튼 1군 로테이션의 핵심 CM/CAM 선수",
     "isLegend": false,
     "attrs": {
       "sho": 76,
@@ -25235,7 +25233,7 @@
     "playstyles": [
       "attacking_wingback"
     ],
-    "scoutNote": "레알 소시에다드의 측면 돌파와 헌신적 수비 가담이 돋보이는 미드필더",
+    "scoutNote": "왼쪽 끝까지 올라가 크로스를 올리는 풀백",
     "isLegend": false,
     "attrs": {
       "sho": 64,
@@ -25331,36 +25329,35 @@
   {
     "id": "act-371",
     "name": "루카 수치치",
-    "position": "FW",
+    "position": "MF",
     "mainPositions": [
-      "ST",
+      "CM",
       "CAM"
     ],
     "secondaryPositions": [
-      "RM",
-      "RW"
+      "ST"
     ],
     "ovr": 78,
     "nationality": "크로아티아",
     "nationalityCode": "HR",
     "leagueId": "laliga",
     "club": "레알 소시에다드",
-    "att": 79,
-    "mid": 69,
-    "def": 42,
+    "att": 73,
+    "mid": 79,
+    "def": 69,
     "stamina": 83,
     "playstyles": [
-      "line_breaker"
+      "playmaker_10"
     ],
     "scoutNote": "레알 소시에다드의 공수 연결과 전진 패스를 주도하는 중앙 미드필더",
     "isLegend": false,
     "attrs": {
-      "sho": 82,
-      "pas": 67,
-      "cro": 62,
-      "dri": 78,
-      "aer": 77,
-      "def": 41,
+      "sho": 70,
+      "pas": 82,
+      "cro": 75,
+      "dri": 81,
+      "aer": 63,
+      "def": 71,
       "pac": 78,
       "phy": 73
     },
@@ -26067,35 +26064,33 @@
   {
     "id": "act-1162",
     "name": "마마두 쿨리발리",
-    "position": "FW",
+    "position": "MF",
     "mainPositions": [
-      "RW",
+      "CM",
       "CDM"
     ],
-    "secondaryPositions": [
-      "CM"
-    ],
+    "secondaryPositions": [],
     "ovr": 78,
     "nationality": "프랑스",
     "nationalityCode": "FR",
     "leagueId": "ligue1",
     "club": "AS 모나코",
-    "att": 79,
-    "mid": 69,
-    "def": 42,
+    "att": 73,
+    "mid": 79,
+    "def": 69,
     "stamina": 85,
     "playstyles": [
-      "inverted_winger"
+      "box_to_box"
     ],
-    "scoutNote": "AS 모나코 1군 로테이션의 핵심 RW/CDM 선수",
+    "scoutNote": "AS 모나코 1군 로테이션의 핵심 CM/CDM 선수",
     "isLegend": false,
     "attrs": {
-      "sho": 80,
-      "pas": 78,
-      "cro": 75,
-      "dri": 82,
-      "aer": 56,
-      "def": 43,
+      "sho": 76,
+      "pas": 84,
+      "cro": 74,
+      "dri": 77,
+      "aer": 66,
+      "def": 75,
       "pac": 72,
       "phy": 72
     },
@@ -29090,15 +29085,13 @@
   {
     "id": "act-704",
     "name": "안스가르 크나우프",
-    "position": "FW",
+    "position": "MF",
     "mainPositions": [
-      "ST",
-      "LW",
-      "RWB"
+      "LM",
+      "LW"
     ],
     "secondaryPositions": [
       "CAM",
-      "RW",
       "RM"
     ],
     "ovr": 77,
@@ -29106,22 +29099,22 @@
     "nationalityCode": "DE",
     "leagueId": "bundesliga",
     "club": "아인트라흐트 프랑크푸르트",
-    "att": 78,
-    "mid": 68,
-    "def": 41,
+    "att": 76,
+    "mid": 78,
+    "def": 61,
     "stamina": 83,
     "playstyles": [
-      "line_breaker"
+      "classic_winger"
     ],
-    "scoutNote": "아인트라흐트 프랑크푸르트의 우측면 기동력과 크로스 품질이 뛰어난 미드필더",
+    "scoutNote": "빈 옆줄이 보이면 빠른 발로 치고 나가는 선수",
     "isLegend": false,
     "attrs": {
-      "sho": 80,
-      "pas": 68,
-      "cro": 60,
-      "dri": 77,
-      "aer": 71,
-      "def": 43,
+      "sho": 69,
+      "pas": 73,
+      "cro": 79,
+      "dri": 80,
+      "aer": 56,
+      "def": 62,
       "pac": 90,
       "phy": 62
     },
@@ -31621,34 +31614,36 @@
   {
     "id": "act-1169",
     "name": "바샤르 외날",
-    "position": "DF",
+    "position": "MF",
     "mainPositions": [
-      "LWB",
-      "LW",
-      "LM"
+      "LM",
+      "LW"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RM",
+      "RW"
+    ],
     "ovr": 77,
     "nationality": "튀르키예",
     "nationalityCode": "TR",
     "leagueId": "ligue1",
     "club": "LOSC 릴",
-    "att": 62,
-    "mid": 70,
-    "def": 78,
+    "att": 76,
+    "mid": 78,
+    "def": 61,
     "stamina": 87,
     "playstyles": [
-      "attacking_wingback"
+      "classic_winger"
     ],
-    "scoutNote": "LOSC 릴 소속 LWB/LW 스쿼드 자원",
+    "scoutNote": "LOSC 릴 소속 LM/LW 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 61,
-      "pas": 74,
-      "cro": 81,
-      "dri": 73,
-      "aer": 63,
-      "def": 76,
+      "sho": 70,
+      "pas": 75,
+      "cro": 84,
+      "dri": 79,
+      "aer": 57,
+      "def": 62,
       "pac": 82,
       "phy": 68
     },
@@ -36636,7 +36631,10 @@
     "mainPositions": [
       "ST"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "CAM",
+      "CM"
+    ],
     "ovr": 76,
     "nationality": "나이지리아",
     "nationalityCode": "NG",
@@ -36649,7 +36647,7 @@
     "playstyles": [
       "poacher"
     ],
-    "scoutNote": "헤타페의 창의적인 키패스로 공격을 조율하는 플레이메이커",
+    "scoutNote": "몸싸움으로 수비수를 묶어 두는 최전방 공격수",
     "isLegend": false,
     "attrs": {
       "sho": 83,
@@ -39243,7 +39241,7 @@
     "playstyles": [
       "playmaker_10"
     ],
-    "scoutNote": "바이어 레버쿠젠의 안쪽으로 파고드는 드리블과 슈팅이 날카로운 윙어",
+    "scoutNote": "왼쪽에서 안으로 파고들어 직접 때리는 선수",
     "isLegend": false,
     "attrs": {
       "sho": 71,
@@ -40970,36 +40968,36 @@
   {
     "id": "act-0309",
     "name": "파블로 마린",
-    "position": "FW",
+    "position": "MF",
     "mainPositions": [
-      "RW",
-      "LM",
-      "RM"
+      "CM",
+      "CAM"
     ],
     "secondaryPositions": [
-      "LW"
+      "CDM",
+      "LM"
     ],
     "ovr": 75,
     "nationality": "스페인",
     "nationalityCode": "ES",
     "leagueId": "laliga",
     "club": "레알 소시에다드",
-    "att": 76,
-    "mid": 66,
-    "def": 39,
+    "att": 70,
+    "mid": 76,
+    "def": 66,
     "stamina": 85,
     "playstyles": [
-      "classic_winger"
+      "box_to_box"
     ],
-    "scoutNote": "레알 소시에다드 소속 RW/LM 스쿼드 자원",
+    "scoutNote": "레알 소시에다드 소속 CM/CAM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 72,
-      "pas": 69,
-      "cro": 77,
-      "dri": 82,
-      "aer": 55,
-      "def": 44,
+      "sho": 73,
+      "pas": 77,
+      "cro": 72,
+      "dri": 78,
+      "aer": 65,
+      "def": 73,
       "pac": 71,
       "phy": 62
     },
@@ -41044,35 +41042,35 @@
   {
     "id": "act-539",
     "name": "페펠루",
-    "position": "DF",
+    "position": "MF",
     "mainPositions": [
-      "CB",
-      "CM"
+      "CM",
+      "CDM"
     ],
     "secondaryPositions": [
-      "CDM"
+      "CB"
     ],
     "ovr": 75,
     "nationality": "스페인",
     "nationalityCode": "ES",
     "leagueId": "laliga",
     "club": "발렌시아",
-    "att": 53,
-    "mid": 65,
-    "def": 76,
+    "att": 70,
+    "mid": 76,
+    "def": 66,
     "stamina": 80,
     "playstyles": [
-      "ball_playing_cb"
+      "ball_winner"
     ],
     "scoutNote": "발렌시아의 중원 압박과 수비 보호의 핵심 수비형 미드필더",
     "isLegend": false,
     "attrs": {
-      "sho": 51,
-      "pas": 73,
-      "cro": 51,
-      "dri": 67,
-      "aer": 79,
-      "def": 76,
+      "sho": 66,
+      "pas": 78,
+      "cro": 69,
+      "dri": 77,
+      "aer": 67,
+      "def": 74,
       "pac": 64,
       "phy": 73
     },
@@ -43635,7 +43633,7 @@
     "name": "마티야 프리간",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "ST"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -43648,17 +43646,17 @@
     "def": 39,
     "stamina": 85,
     "playstyles": [
-      "inverted_winger"
+      "line_breaker"
     ],
-    "scoutNote": "파르마 소속 LW 스쿼드 자원",
+    "scoutNote": "파르마 소속 ST 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 74,
-      "pas": 72,
-      "cro": 70,
-      "dri": 82,
-      "aer": 54,
-      "def": 45,
+      "sho": 78,
+      "pas": 66,
+      "cro": 57,
+      "dri": 75,
+      "aer": 74,
+      "def": 43,
       "pac": 79,
       "phy": 74
     },
@@ -48956,36 +48954,35 @@
   {
     "id": "act-0585",
     "name": "파비아노 파리시",
-    "position": "FW",
+    "position": "DF",
     "mainPositions": [
-      "RW",
-      "LM",
-      "RM"
+      "LB"
     ],
     "secondaryPositions": [
-      "LB"
+      "RB",
+      "CM"
     ],
     "ovr": 74,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
     "leagueId": "seriea",
     "club": "피오렌티나",
-    "att": 75,
-    "mid": 65,
-    "def": 38,
+    "att": 59,
+    "mid": 67,
+    "def": 75,
     "stamina": 83,
     "playstyles": [
-      "classic_winger"
+      "attacking_wingback"
     ],
-    "scoutNote": "피오렌티나 소속 RW/LM 스쿼드 자원",
+    "scoutNote": "피오렌티나 소속 LB 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 67,
-      "pas": 71,
-      "cro": 76,
-      "dri": 80,
-      "aer": 51,
-      "def": 45,
+      "sho": 57,
+      "pas": 73,
+      "cro": 78,
+      "dri": 75,
+      "aer": 62,
+      "def": 74,
       "pac": 74,
       "phy": 63
     },
@@ -58960,9 +58957,9 @@
   {
     "id": "act-0673",
     "name": "리야드 이드리시",
-    "position": "MF",
+    "position": "DF",
     "mainPositions": [
-      "LM"
+      "LB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -58970,22 +58967,22 @@
     "nationalityCode": "IT",
     "leagueId": "seriea",
     "club": "칼리아리",
-    "att": 71,
-    "mid": 73,
-    "def": 56,
+    "att": 57,
+    "mid": 65,
+    "def": 73,
     "stamina": 85,
     "playstyles": [
-      "inverted_winger"
+      "attacking_wingback"
     ],
-    "scoutNote": "칼리아리 소속 LM 스쿼드 자원",
+    "scoutNote": "칼리아리 소속 LB 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 68,
-      "pas": 69,
-      "cro": 73,
-      "dri": 76,
-      "aer": 56,
-      "def": 54,
+      "sho": 55,
+      "pas": 68,
+      "cro": 76,
+      "dri": 71,
+      "aer": 63,
+      "def": 70,
       "pac": 81,
       "phy": 65
     },
@@ -62048,10 +62045,10 @@
   {
     "id": "act-961",
     "name": "페데리코 레돈도",
-    "position": "DF",
+    "position": "MF",
     "mainPositions": [
-      "CB",
-      "CM"
+      "CM",
+      "CDM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62059,22 +62056,22 @@
     "nationalityCode": "AR",
     "leagueId": "laliga",
     "club": "엘체",
-    "att": 49,
-    "mid": 61,
-    "def": 72,
+    "att": 66,
+    "mid": 72,
+    "def": 62,
     "stamina": 82,
     "playstyles": [
-      "stopper_cb"
+      "ball_winner"
     ],
     "scoutNote": "엘체의 중원 압박과 수비 보호의 핵심 수비형 미드필더",
     "isLegend": false,
     "attrs": {
-      "sho": 44,
-      "pas": 61,
-      "cro": 50,
-      "dri": 57,
-      "aer": 74,
-      "def": 74,
+      "sho": 59,
+      "pas": 74,
+      "cro": 68,
+      "dri": 71,
+      "aer": 62,
+      "def": 72,
       "pac": 72,
       "phy": 75
     },
@@ -68047,7 +68044,9 @@
       "CDM",
       "CM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "CB"
+    ],
     "ovr": 70,
     "nationality": "벨기에",
     "nationalityCode": "BE",
@@ -68060,7 +68059,7 @@
     "playstyles": [
       "ball_winner"
     ],
-    "scoutNote": "OGC 니스의 후방 빌드업과 대인 수비를 이끄는 센터백",
+    "scoutNote": "수비 앞에서 공을 지키고 쉽게 풀어 주는 베테랑",
     "isLegend": false,
     "attrs": {
       "sho": 55,
@@ -68080,9 +68079,13 @@
     "name": "나탄 은구무",
     "position": "FW",
     "mainPositions": [
-      "ST"
+      "RW",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LW",
+      "LM"
+    ],
     "ovr": 70,
     "nationality": "카메룬",
     "nationalityCode": "CM",
@@ -68093,17 +68096,17 @@
     "def": 34,
     "stamina": 81,
     "playstyles": [
-      "line_breaker"
+      "classic_winger"
     ],
-    "scoutNote": "OGC 니스 소속 ST 스쿼드 자원",
+    "scoutNote": "OGC 니스 소속 RW/RM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 73,
-      "pas": 62,
-      "cro": 54,
-      "dri": 66,
-      "aer": 68,
-      "def": 44,
+      "sho": 64,
+      "pas": 66,
+      "cro": 71,
+      "dri": 72,
+      "aer": 48,
+      "def": 46,
       "pac": 86,
       "phy": 63
     },
@@ -73673,36 +73676,35 @@
   {
     "id": "act-1256",
     "name": "뤼카 투사르",
-    "position": "DF",
+    "position": "MF",
     "mainPositions": [
-      "CB",
-      "CAM"
+      "CDM",
+      "CM"
     ],
     "secondaryPositions": [
-      "CM",
-      "CDM"
+      "CAM"
     ],
     "ovr": 69,
     "nationality": "프랑스",
     "nationalityCode": "FR",
     "leagueId": "ligue1",
     "club": "스타드 브레스투아",
-    "att": 47,
-    "mid": 59,
-    "def": 70,
+    "att": 58,
+    "mid": 70,
+    "def": 67,
     "stamina": 80,
     "playstyles": [
-      "stopper_cb"
+      "ball_winner"
     ],
-    "scoutNote": "스타드 브레스투아 소속 CB/CAM 스쿼드 자원",
+    "scoutNote": "스타드 브레스투아 소속 CDM/CM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
-      "sho": 45,
-      "pas": 58,
-      "cro": 45,
-      "dri": 55,
-      "aer": 72,
-      "def": 71,
+      "sho": 54,
+      "pas": 67,
+      "cro": 57,
+      "dri": 63,
+      "aer": 63,
+      "def": 73,
       "pac": 57,
       "phy": 76
     },
@@ -74553,7 +74555,8 @@
     "name": "리카르도 소틸",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -74568,7 +74571,7 @@
     "playstyles": [
       "inverted_winger"
     ],
-    "scoutNote": "피오렌티나 소속 LW 스쿼드 자원",
+    "scoutNote": "피오렌티나 소속 LW/LM 스쿼드 자원",
     "isLegend": false,
     "attrs": {
       "sho": 69,
@@ -76354,32 +76357,36 @@
   {
     "id": "act-933",
     "name": "플로리앙 소토카",
-    "position": "MF",
+    "position": "FW",
     "mainPositions": [
-      "CAM"
+      "ST",
+      "RW"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "CAM",
+      "RM"
+    ],
     "ovr": 68,
     "nationality": "프랑스",
     "nationalityCode": "FR",
     "leagueId": "ligue1",
     "club": "RC 랑스",
-    "att": 67,
-    "mid": 69,
-    "def": 52,
+    "att": 69,
+    "mid": 59,
+    "def": 32,
     "stamina": 71,
     "playstyles": [
-      "playmaker_10"
+      "complete_forward"
     ],
     "scoutNote": "수비수가 공을 잡으면 먼저 달려드는 공격수",
     "isLegend": false,
     "attrs": {
-      "sho": 65,
-      "pas": 75,
-      "cro": 67,
-      "dri": 70,
-      "aer": 46,
-      "def": 48,
+      "sho": 73,
+      "pas": 61,
+      "cro": 50,
+      "dri": 66,
+      "aer": 68,
+      "def": 40,
       "pac": 53,
       "phy": 70
     },

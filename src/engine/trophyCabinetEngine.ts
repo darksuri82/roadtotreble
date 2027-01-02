@@ -27,7 +27,7 @@ import type {
 import type { Position } from '../types/player';
 import { tidyScorerSummary } from '../utils/goalAssistText';
 import { josa } from '../utils/josa';
-import { formatManagerTitle } from '../utils/managerTitle';
+import { formatManagerTitle, veteranManagerTitle } from '../utils/managerTitle';
 
 function isUserAwardWinner(
   winner: { isUserTeam?: boolean; teamId?: string } | null | undefined,
@@ -489,15 +489,15 @@ export function generateDynastyChronicleStory(params: {
     introSentences.push(
       pickBySeed(
         [
-          `${josa(formatManagerTitle(managerName), '이/가')} 이끈 3년, ${josa(clubName, '은/는')} 트로피 ${totalTrophies}개를 들었다. 구단은 진열장을 새로 짜야 했다.`,
-          `리그도 챔피언스리그도 ${clubName}의 차지였다. ${formatManagerTitle(managerName)}의 3년은 그렇게 남았다.`,
+          `${josa(veteranManagerTitle(managerName), '이/가')} 이끈 3년, ${josa(clubName, '은/는')} 트로피 ${totalTrophies}개를 들었다. 구단은 진열장을 새로 짜야 했다.`,
+          `리그도 챔피언스리그도 ${clubName}의 차지였다. ${veteranManagerTitle(managerName)}의 3년은 그렇게 남았다.`,
         ],
         `${seedKey}-i1`,
       ),
     );
   } else if (hasUclThreepeat) {
     introSentences.push(
-      `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 세 시즌 연속 빅이어를 들었다. 유럽 결승에서 이 팀을 막은 상대는 없었다.`,
+      `${veteranManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 세 시즌 연속 빅이어를 들었다. 유럽 결승에서 이 팀을 막은 상대는 없었다.`,
     );
   } else if (hasLeagueThreepeat) {
     introSentences.push(
@@ -511,19 +511,19 @@ export function generateDynastyChronicleStory(params: {
     );
   } else if (uclTitles >= 1 && leagueTitles >= 1) {
     introSentences.push(
-      `${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName} ${leagueTitles}회, 챔피언스리그 ${uclTitles}회 우승을 했다. ${josa(formatManagerTitle(managerName), '과/와')} 함께 든 트로피는 모두 ${totalTrophies}개다.`,
+      `${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName} ${leagueTitles}회, 챔피언스리그 ${uclTitles}회 우승을 했다. ${josa(veteranManagerTitle(managerName), '과/와')} 함께 든 트로피는 모두 ${totalTrophies}개다.`,
     );
   } else if (totalTrophies >= 3) {
     introSentences.push(
-      `${josa(formatManagerTitle(managerName), '과/와')} 함께한 3년, ${clubName} 진열장에는 트로피 ${totalTrophies}개가 늘었다.`,
+      `${josa(veteranManagerTitle(managerName), '과/와')} 함께한 3년, ${clubName} 진열장에는 트로피 ${totalTrophies}개가 늘었다.`,
     );
   } else if (totalTrophies >= 1) {
     introSentences.push(
-      `매 시즌 순탄하지는 않았다. 그래도 ${josa(formatManagerTitle(managerName), '과/와')} ${josa(clubName, '은/는')} 3년 동안 트로피 ${totalTrophies}개를 들었다.`,
+      `매 시즌 순탄하지는 않았다. 그래도 ${josa(veteranManagerTitle(managerName), '과/와')} ${josa(clubName, '은/는')} 3년 동안 트로피 ${totalTrophies}개를 들었다.`,
     );
   } else {
     introSentences.push(
-      `${formatManagerTitle(managerName)}의 3시즌에 트로피는 없었다. 그래도 ${clubName} 팬들은 매주 자리를 채웠다.`,
+      `${veteranManagerTitle(managerName)}의 3시즌에 트로피는 없었다. 그래도 ${clubName} 팬들은 매주 자리를 채웠다.`,
     );
   }
 
@@ -691,8 +691,8 @@ export function generateDynastyChronicleStory(params: {
                 : '트로피 없이 끝난 3시즌',
       detail: `마지막 시즌은 리그 ${s3.finalLeagueRank}위(${s3.leagueRecord}), ${s3.cupName} ${s3.cupResultLabel}, UCL ${s3.uclResultLabel}. ${
         legacyBits.length > 0
-          ? `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 동안 ${josa(legacyBits.join(', '), '을/를')} 남겼다.`
-          : `${formatManagerTitle(managerName)}의 3시즌은 여기서 끝났다.`
+          ? `${veteranManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 동안 ${josa(legacyBits.join(', '), '을/를')} 남겼다.`
+          : `${veteranManagerTitle(managerName)}의 3시즌은 여기서 끝났다.`
       }`,
       metric: totalTrophies > 0 ? `트로피 ${totalTrophies}개` : undefined,
     });

@@ -46,14 +46,15 @@ export function InjuryReturnToast({
                 <p className="min-w-0 text-xs font-semibold text-amber-100 leading-snug break-keep">
                   {item.coverName ? (
                     <>
-                      <span className="text-white font-extrabold">{item.playerName}</span> 결장 ·{' '}
+                      <span className="text-white font-extrabold">{item.playerName}</span>{' '}
+                      {item.suspended ? '출전 정지' : '결장'} ·{' '}
                       {item.slotLabel ? `${item.slotLabel} ` : ''}
                       <span className="text-white font-extrabold">{item.coverName}</span> 선발
                     </>
                   ) : (
                     <>
-                      <span className="text-white font-extrabold">{item.playerName}</span> 부상 출전 ·
-                      대신 뛸 벤치 선수 없음
+                      <span className="text-white font-extrabold">{item.playerName}</span>{' '}
+                      {item.suspended ? '그대로 출전' : '부상 출전'} · 대신 뛸 벤치 선수 없음
                     </>
                   )}
                 </p>

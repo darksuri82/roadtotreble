@@ -126,6 +126,47 @@ export function getMpLeagueLockRemainingMs(
   return Math.max(0, Math.min(max, max - (nowMs - seenAtMs)));
 }
 
+/** v15.4 steps where the whole room waits for every manager's own answer. */
+export type MpLeagueWaitKind =
+  | 'event'
+  | 'transfer'
+  | 'summary'
+  | 'consent'
+  | 'h2h_pre'
+  | 'h2h_break'
+  | 'h2h_done'
+  /** 1v1: a break of a synced match, counted from the first manager's lock */
+  | 'duel_break';
+
+/**
+ * v15.4: the longest the room waits at such a step, also for a friend who is connected but not
+ * answering (only a dropped connection used to be let go, so an idle tab froze the season).
+ */
+export const MP_LEAGUE_WAIT_MAX_MS: Record<MpLeagueWaitKind, number> = {
+  event: MP_LEAGUE_LOCK_MAX_MS.interview,
+  transfer: 300_000,
+  summary: 120_000,
+  consent: 180_000,
+  h2h_pre: 90_000,
+  h2h_break: 150_000,
+  h2h_done: 150_000,
+  duel_break: 180_000,
+};
+
+/** v15.4 how long the host waits before [기다리지 않고 진행] can be pressed. */
+export const MP_LEAGUE_FORCE_AFTER_MS = 30_000;
+
+/** Time left at a wait step that began at `sinceMs` (0 once it is over, null when unknown). */
+export function getMpLeagueWaitRemainingMs(
+  kind: MpLeagueWaitKind,
+  sinceMs: number | null | undefined,
+  nowMs: number,
+): number | null {
+  if (sinceMs === null || sinceMs === undefined || !Number.isFinite(sinceMs)) return null;
+  const max = MP_LEAGUE_WAIT_MAX_MS[kind];
+  return Math.max(0, Math.min(max, max - (nowMs - sinceMs)));
+}
+
 /** Player-owned ephemeral status (mp_room_players.activity). */
 export interface MpLeagueActivity {
   lock?: { reason: MpLeagueLockReason; since: string } | null;
@@ -530,6 +571,8 @@ export interface MpLeagueLive {
   transferWindowIndex: number | null;
   /** Most recently processed mp_league_actions IDs so each player clears busy state accurately even under 4-player concurrency */
   handledActionIds?: string[];
+  /** v15.4 when the room reached the current step (host clock), for the countdown on every screen */
+  waitSince?: number;
   updatedAt: string;
 }
 
@@ -582,6 +625,8 @@ export interface MpLeagueHostState {
   /** Last squads the host validated for every friend (source of truth for roster membership) */
   squads: Record<string, MpSquadInput>;
   handledActionIds?: string[];
+  /** v15.4 the step the room is on and when it began (host clock) */
+  waitStep?: { key: string; since: number };
   rev: number;
 }
 

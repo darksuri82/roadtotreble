@@ -23,12 +23,13 @@ export function InjuryCoverLine({ formation, starters, bench, managerTraitId, co
         <span key={c.outPlayer.id}>
           {c.inPlayer ? (
             <>
-              <strong className="text-white">{c.outPlayer.name}</strong> 결장 · {slots[c.slotIndex]?.subPosition}{' '}
+              <strong className="text-white">{c.outPlayer.name}</strong> {c.suspended ? '출전 정지' : '결장'} · {slots[c.slotIndex]?.subPosition}{' '}
               <strong className="text-white">{c.inPlayer.name}</strong> 선발
             </>
           ) : (
             <>
-              <strong className="text-white">{c.outPlayer.name}</strong> 부상 출전 · 대신 뛸 벤치 선수 없음
+              <strong className="text-white">{c.outPlayer.name}</strong>{' '}
+              {c.suspended ? '그대로 출전' : '부상 출전'} · 대신 뛸 벤치 선수 없음
             </>
           )}
         </span>

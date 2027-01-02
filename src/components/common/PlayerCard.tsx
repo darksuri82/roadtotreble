@@ -25,6 +25,7 @@ import {
 } from '../../types/player';
 import type { CardTier, Player, SubPosition } from '../../types/player';
 import { FatigueChip } from './FatigueChip';
+import { SuspensionChip } from './SuspensionChip';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { GeneratedPlayerChip } from './GeneratedPlayerChip';
@@ -204,6 +205,7 @@ export function PlayerCard({
                 {isSuperstar && (
                   <Diamond className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                 )}
+                <SuspensionChip condition={condition} />
                 <FatigueChip condition={condition} />
                 {isInjured && condition?.injury && (
                   <PixelStatusIcon
@@ -454,15 +456,15 @@ export function PlayerCard({
 
         {/* Row 3: Inline A/M/D + Compact Action/Lock */}
         <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-line pt-1 tabular-nums">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 whitespace-nowrap">
             <span>
-              A<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
+              공격<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
             </span>
             <span>
-              M<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.mid}</strong>
+              중원<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.mid}</strong>
             </span>
             <span>
-              D<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.def}</strong>
+              수비<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.def}</strong>
             </span>
           </div>
 
@@ -617,6 +619,7 @@ export function PlayerCard({
           <h3 className="truncate text-sm font-bold text-slate-100 group-hover:text-white">
             {player.name}
           </h3>
+          <SuspensionChip condition={condition} />
           <FatigueChip condition={condition} />
           {isInjured && condition?.injury && (
             <PixelStatusIcon

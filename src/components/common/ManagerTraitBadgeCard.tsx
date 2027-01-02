@@ -98,7 +98,7 @@ export function ManagerTraitBadgeCard({
                     </span>
                   )}
                   {detail.totalOvrDelta > 0 && (
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/12 px-1 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+                    <span className="text-[10px] font-bold text-emerald-200 whitespace-nowrap">
                       팀 OVR +{detail.totalOvrDelta.toFixed(1)}
                     </span>
                   )}
@@ -190,7 +190,7 @@ export function ManagerTraitBadgeCard({
           {detail.criteriaLabels.map((label) => (
             <span
               key={label}
-              className="rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 font-semibold text-slate-200 whitespace-nowrap"
+              className="rounded bg-canvas px-1.5 py-0.5 font-semibold text-slate-200 whitespace-nowrap"
             >
               {label}
             </span>

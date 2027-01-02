@@ -40,6 +40,7 @@ import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { SQUAD_PITCH_ID, SQUAD_RIGHT_PANEL_ID, SQUAD_SHAPE_ID } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
@@ -48,6 +49,7 @@ import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { buildPlayerCompetitionBreakdown } from '../../utils/playerLookup';
 import { FatigueChip } from '../common/FatigueChip';
+import { SuspensionChip } from '../common/SuspensionChip';
 import { AcademyPanel } from '../common/AcademyPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
@@ -339,7 +341,8 @@ export function SquadManagerModal({
           compact
         />
         <div
-          className={`rounded-lg bg-canvas p-3 space-y-2.5 ${
+          id={SQUAD_SHAPE_ID}
+          className={`rounded-lg bg-canvas p-3 space-y-2.5 scroll-mt-14 ${
             editLocked ? 'opacity-60' : ''
           }`}
         >
@@ -440,7 +443,7 @@ export function SquadManagerModal({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id={SQUAD_PITCH_ID} className="flex flex-wrap items-center justify-between gap-2 text-xs scroll-mt-14">
           <div className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 text-[11px]">
             <button
               type="button"
@@ -494,8 +497,9 @@ export function SquadManagerModal({
                 </button>
               )}
             <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums whitespace-nowrap">
-              A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
-              {formatDecimal1(ratings.effectiveDef)}
+              공격 <strong className="text-slate-200">{formatDecimal1(ratings.effectiveAtt)}</strong> 중원{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveMid)}</strong> 수비{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveDef)}</strong>
             </span>
           </div>
         </div>
@@ -543,9 +547,10 @@ export function SquadManagerModal({
 
       {/* Right: Switchable Player Tactics, Training Ground, Academy & Squad Stats beside Live Formation */}
       <div
+        id={SQUAD_RIGHT_PANEL_ID}
         ref={rightPanelRef}
         {...rightSwipeHandlers}
-        className="lg:col-span-7 space-y-2.5"
+        className="scroll-mt-14 lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* v12.88 phone: 3x2 grid so 아카데미 · 성장 · 목록 are never hidden off-screen; a wide desktop puts them on one row the width of the column */}
@@ -947,6 +952,7 @@ export function SquadManagerModal({
                             {isFocused ? '✓ 육성' : '+ 육성'}
                           </button>
                         )}
+                        <SuspensionChip condition={cond} />
                         <FatigueChip condition={cond} />
                         {injured && cond?.injury && (
                           <span

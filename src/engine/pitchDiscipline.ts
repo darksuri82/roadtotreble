@@ -11,6 +11,7 @@
  */
 import type { MatchEvent } from '../types/league';
 import { DISCIPLINE_RED_MIN_MINUTE } from './matchEngine';
+import { pickLine } from './matchLineBank';
 import type { PitchBookingReason, PitchDisciplineState, PitchFoulStyle } from './pitchSimTypes';
 
 /** The discipline state a half starts from: the bookings and reds already on the record before it. */
@@ -176,24 +177,27 @@ export const PITCH_TACTIC_FOUL_MULT: Readonly<Record<string, number>> = {
   possession: 0.86,
 };
 
-const BOOKING_LINES: Readonly<Record<PitchBookingReason, string>> = {
-  reckless: '거친 태클로 경고를 받습니다.',
-  tactical: '역습을 끊는 반칙으로 경고를 받습니다.',
-  dogso: '마지막 수비수 반칙으로 곧바로 퇴장당합니다.',
-  persistent: '반복된 반칙으로 경고를 받습니다.',
-  careless: '무리한 반칙으로 경고를 받습니다.',
-  serious: '위험한 태클로 곧바로 퇴장당합니다.',
-  second_yellow: '두 번째 경고로 퇴장당합니다.',
-  record: '경고를 받습니다.',
+const BOOKING_LINES: Readonly<Record<PitchBookingReason, readonly string[]>> = {
+  reckless: ['거친 태클로 경고를 받습니다.', '늦은 발이 들어가 경고를 받습니다.', '깊은 태클로 경고를 받습니다.'],
+  tactical: ['역습을 끊는 반칙으로 경고를 받습니다.', '뛰어나가는 상대를 반칙으로 끊어 경고를 받습니다.', '상대의 역습을 막으려다 경고를 받습니다.'],
+  dogso: ['마지막 수비수 반칙으로 곧바로 퇴장당합니다.'],
+  persistent: ['반복된 반칙으로 경고를 받습니다.', '반칙이 쌓여 경고를 받습니다.'],
+  careless: ['무리한 반칙으로 경고를 받습니다.', '늦게 들어갔다가 경고를 받습니다.', '공보다 사람을 먼저 건드려 경고를 받습니다.'],
+  serious: ['위험한 태클로 곧바로 퇴장당합니다.'],
+  second_yellow: ['두 번째 경고로 퇴장당합니다.'],
+  record: ['경고를 받습니다.'],
+};
+/** ... and how he did it, for a careless or a reckless one. */
+const BOOKING_STYLE_LINES: Partial<Record<PitchFoulStyle, readonly string[]>> = {
+  hold: ['유니폼을 잡아당겨 경고를 받습니다.', '빠져나가는 선수를 붙잡아 경고를 받습니다.', '팔로 잡아채 경고를 받습니다.'],
+  trip: ['뒤에서 걸어 넘어뜨려 경고를 받습니다.', '돌파하는 선수의 발을 걸어 경고를 받습니다.', '다리를 걸어 경고를 받습니다.'],
+  push: ['몸으로 밀어 넘어뜨려 경고를 받습니다.', '등을 밀어 경고를 받습니다.', '무리한 몸싸움으로 경고를 받습니다.'],
 };
 
 /** v12.56 the line a live booking is recorded with (the style refines a careless / reckless one). */
-export function describePitchBooking(name: string, reason: PitchBookingReason, style?: PitchFoulStyle): string {
-  if ((reason === 'careless' || reason === 'reckless') && style === 'hold') return `${name}, 유니폼을 잡아당겨 경고를 받습니다.`;
-  if ((reason === 'careless' || reason === 'reckless') && style === 'trip') {
-    return `${name}, 뒤에서 걸어 넘어뜨려 경고를 받습니다.`;
-  }
-  return `${name}, ${BOOKING_LINES[reason]}`;
+export function describePitchBooking(name: string, reason: PitchBookingReason, style?: PitchFoulStyle, key = name): string {
+  const styled = reason === 'careless' || reason === 'reckless' ? style && BOOKING_STYLE_LINES[style] : undefined;
+  return `${name}, ${pickLine(key, styled ?? BOOKING_LINES[reason])}`;
 }
 
 /** v12.56 the record event of a booking the pitch decided (the result engine's booking shape). */
@@ -218,6 +222,6 @@ export function buildPitchBookingEvent(params: {
     scorerName: params.playerName,
     ...(params.isSecondYellow ? { isSecondYellow: true } : {}),
     ...(params.addedMinute && params.addedMinute > 0 ? { addedMinute: params.addedMinute } : {}),
-    description: describePitchBooking(params.playerName, params.reason, params.style),
+    description: describePitchBooking(params.playerName, params.reason, params.style, `${params.teamId}|${params.half}|${params.minute}|${params.playerName}`),
   };
 }

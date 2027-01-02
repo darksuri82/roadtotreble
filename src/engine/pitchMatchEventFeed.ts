@@ -265,7 +265,8 @@ export function pollPitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSim
   }
   if (mKey && mKey !== feed.momentOutcomeKey && moment && !chanceEnded) {
     const o = moment.outcome;
-    if ((o === 'wide' || o === 'blocked' || o === 'cleared') && !(o === 'blocked' && c.blocks > feed.blocks)) {
+    if (o === 'claimed') out.push({ kind: 'chance_end', isHome: moment.isHome, xg: moment.xg, outcome: 'cleared' });
+    else if ((o === 'wide' || o === 'blocked' || o === 'cleared') && !(o === 'blocked' && c.blocks > feed.blocks)) {
       out.push({ kind: 'chance_end', isHome: moment.isHome, xg: moment.xg, outcome: o });
     }
   }

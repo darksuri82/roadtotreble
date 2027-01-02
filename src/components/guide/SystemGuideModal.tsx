@@ -120,7 +120,7 @@ import {
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
 import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
-import { MP_LEAGUE_LOCK_MAX_MS } from '../../types/mpLeague';
+import { MP_LEAGUE_FORCE_AFTER_MS, MP_LEAGUE_LOCK_MAX_MS, MP_LEAGUE_WAIT_MAX_MS } from '../../types/mpLeague';
 import { MP_UCL_LEG2_AUTO_READY_SECONDS } from '../../engine/mpLeaguePopupPolicy';
 import {
   MP_LIVE_ORDER_LAST_MINUTE,
@@ -531,6 +531,30 @@ export function SystemGuideContent({
               </GuideRule>
             </GuideRules>
           </div>
+
+          {/* 1-7. The short words the screens use */}
+          <div id="guide-budget-words" className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5">
+            <div className="hud-title hud-title--sky text-[13px]">자주 나오는 줄임말</div>
+            <GuideRules>
+              <GuideRule name="OVR">선수의 종합 능력입니다. 시너지, 사기, 부상에 따라 오르내립니다.</GuideRule>
+              <GuideRule name="공격 · 중원 · 수비">
+                지금 선발로 계산한 라인별 전력입니다. 선수 상세와 능력치 표에서는 ATT, MID, DEF로 적습니다. 전 라인은 셋 모두를 뜻합니다.
+              </GuideRule>
+              <GuideRule name="SHO, PAS, PAC 등">
+                선수의 세부 능력치입니다. 뜻은 [경기·컨디션]의 세부 능력치에 모아 두었습니다.
+              </GuideRule>
+              <GuideRule name="스태미나와 체력">
+                스태미나(STA)는 선수가 타고난 지구력이고, 체력은 지금 남은 힘입니다.
+              </GuideRule>
+              <GuideRule name="케미">선수끼리의 호흡입니다. 구단이나 국적이 같거나 스타일이 맞는 선수를 붙여 세우면 오릅니다.</GuideRule>
+              <GuideRule name="FFP">구단 재정 규정입니다. 드래프트 예산을 넘기면 걸립니다.</GuideRule>
+              <GuideRule name="FA">소속 팀이 없는 선수입니다. 이적료 대신 계약금을 냅니다.</GuideRule>
+              <GuideRule name="UCL">챔피언스리그입니다.</GuideRule>
+              <GuideRule name="R">라운드입니다. 7/38R은 38라운드 가운데 7라운드까지 마쳤다는 뜻입니다.</GuideRule>
+              <GuideRule name="xG">기대 득점입니다. 만든 기회라면 보통 몇 골이 나는지를 숫자로 적습니다.</GuideRule>
+              <GuideRule name="MOM">그 경기 최고의 선수입니다. 평점이 가장 높은 선수가 됩니다.</GuideRule>
+            </GuideRules>
+          </div>
         </div>
       )}
 
@@ -907,7 +931,7 @@ export function SystemGuideContent({
             <div className="hud-title hud-title--gold text-[13px] tabular-nums">감독 특성 {MANAGER_TRAIT_LIST.length}종</div>
             <p className="text-[11px] text-slate-300">
               전술형 감독은 자기 축구에 맞는 선수가 모일수록 강해집니다. 스페셜리스트 감독은 하프타임이나 강팀전처럼 정해진 상황에서
-              강해집니다. ATT(A)는 공격, MID(M)는 중원, DEF(D)는 수비, xG는 기대 득점입니다.
+              강해집니다. 전 라인은 공격, 중원, 수비 모두를, xG는 기대 득점을 뜻합니다.
             </p>
             {(
               [
@@ -948,7 +972,7 @@ export function SystemGuideContent({
                 숙련도가 100%가 되고 조건까지 맞으면 ⚡꿈틀이 뜹니다. 조건이 모자라면 95%에서 멈춥니다.
               </GuideRule>
               <GuideRule name="3. 각성">
-                꿈틀이 온 선수가 강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)를 남기면 각성합니다.
+                꿈틀이 온 선수가 강팀 상대 높은 평점, MOM, 연속 공격포인트(수비와 GK는 무실점)를 남기면 각성할 기회가 옵니다. 시너지와 감독 궁합이 좋을수록 잘 되고, 한 번에 최대 68%입니다.
               </GuideRule>
               <GuideRule name="빨리 크는 조건">
                 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선 이상, OVR {FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 이하, 감독 궁합입니다. 제자리 선발이어야 제 속도로 쌓입니다.
@@ -1204,6 +1228,9 @@ export function SystemGuideContent({
                 한 경기를 5초, 7초, 9초로 보여 주고 3초 쉬었다 넘어갑니다. 쉬는 동안 전술을 고치면 다음 경기부터 쓰고, 도중에 2D
                 중계로 들어가도 됩니다.
               </GuideRule>
+              <GuideRule name="경기 종료">
+                이겼는지 졌는지와 골 넣은 선수, MOM, 내 팀에서 평점이 높은 세 명이 나옵니다. [결과 확정]을 눌러야 기록됩니다.
+              </GuideRule>
               <GuideRule name="저절로 멈출 때">컵 경기, 빅매치, 이적시장 앞에서 멈춥니다. 선수가 다쳐도 멈춥니다.</GuideRule>
             </GuideRules>
 
@@ -1314,8 +1341,15 @@ export function SystemGuideContent({
                   <GuideRule name="압박 벗어나기">
                     수비가 붙으면 발재간으로 벗어납니다. 작고 빠른 선수는 잔 터치로, 힘센 선수는 등으로 버티며 돌아섭니다.
                   </GuideRule>
+                  <GuideRule name="골키퍼와 1대1">
+                    앞을 막는 수비가 없고 옆에 붙은 수비도 없을 때입니다. 키퍼 앞까지 몰고 가서 구석에 넣거나, 나온 키퍼를 넘겨 띄우거나, 제치고
+                    넣습니다. 수비가 바짝 쫓아오면 바로 때립니다.
+                  </GuideRule>
+                  <GuideRule name="원터치 연계">
+                    동료 둘이 공 옆으로 다가와 짧게 주고받다 마지막 패스를 찌릅니다. 점유율 전술이 가장 많이 하고, 역습은 곧장 앞으로 찌릅니다.
+                  </GuideRule>
                   <GuideRule name="자유도">
-                    끝까지 올리면 개인기가 하프당 2.2번쯤에서 4번쯤으로 늡니다. 점유율 전술은 패스를, 역습과 측면은 1대1을 더 고릅니다.
+                    올릴수록 앞의 수비에게 개인기로 덤빕니다. 점유율 전술은 패스를, 역습과 측면은 돌파를 더 고릅니다.
                   </GuideRule>
                   <GuideRule name="오버래핑">
                     앞이 막힌 윙어는 공을 지키며 풀백을 기다립니다. 한번 올라간 풀백은 끝까지 달립니다.
@@ -1349,12 +1383,13 @@ export function SystemGuideContent({
                   </GuideRule>
                   <GuideRule name="공의 궤적">
                     금빛은 수비 여럿을 가르는 패스, 은빛은 원터치 패스, 휘는 띠는 감아 찬 슈팅입니다. 하늘색 선은 낮게 깔린 슈팅, 주황 불꽃은 강슛,
-                    보라색 점은 무회전, 노란 선은 논스톱 발리, 그림자가 따로 떨어진 흰 점은 칩샷과 긴 전환 패스입니다.
+                    보라색 점은 무회전, 노란 선은 논스톱 발리, 그림자가 따로 떨어진 흰 점은 칩슛과 긴 전환 패스입니다. 선수 사이에 남는 흰 점선은
+                    원터치 연계가 지나간 길입니다.
                   </GuideRule>
                   <GuideRule name="부딪힘 효과">
                     강슛, 선방, 태클에서 화면이 잠깐 멈칫합니다. 배속을 올리면 줄고 4배속에서는 흔들리지 않습니다. 기기에서 동작 줄이기를 켜면 빠집니다.
                   </GuideRule>
-                  <GuideRule name="슬로모션">큰 찬스의 슈팅에만 짧게 걸립니다. 4배속에는 없습니다.</GuideRule>
+                  <GuideRule name="슬로모션">1대1과 큰 찬스에만 짧게 걸립니다. 4배속에는 없습니다.</GuideRule>
                   <GuideRule name="관중">
                     홈 팀 편입니다. 원정 골에는 원정석만 들썩이고, 더비와 결승은 더 시끄럽습니다.
                   </GuideRule>
@@ -1482,12 +1517,16 @@ export function SystemGuideContent({
                   1군에서 뛸수록 OVR이 오릅니다(한 시즌 최대 +{YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN}). 훈련장에서도 30% 빨리 큽니다.
                 </GuideRule>
                 <GuideRule name="팀 적응">적응 기간이 없고, 유스끼리는 성골 선으로 시너지가 이어집니다.</GuideRule>
+                <GuideRule name="매각">시즌 중에 승격한 선수는 그 시즌에 현금으로 팔 수 없습니다.</GuideRule>
                 <GuideRule name="각성">각성으로 오른 OVR은 잠재력에 들어가지 않습니다. 각성한 뒤에도 원래 잠재력까지 더 자랍니다.</GuideRule>
               </GuideRules>
             </GuideFold>
 
             <div className="hud-title pt-1 text-[13px]">시즌 중에 있는 일</div>
             <GuideRules>
+              <GuideRule name="지금 할 일">
+                시즌 메뉴 아래에 급한 일부터 나옵니다. 첫 경기 준비, 빈 선발 자리, 못 뛰는 선발, 훈련, 핸드폰 답장이 있을 때만 보이고, 누르면 그 화면으로 갑니다.
+              </GuideRule>
               <GuideRule name="빅매치">
                 컵 4강과 결승, 선두 싸움, 옛 에이스와의 재회 같은 경기는 건너뛸 수 없습니다. 리그에서 {SPOTLIGHT_LEAGUE_SEASON_CAP}번,
                 시즌 전체로 {SPOTLIGHT_TOTAL_SEASON_CAP}번까지이고 결승은 따로 셉니다.
@@ -1683,6 +1722,9 @@ export function SystemGuideContent({
                 <House className="inline h-3.5 w-3.5 align-[-2px] text-slate-200" aria-hidden="true" />으로 타이틀 화면에 나가도
                 지워지지 않고, [이어하기]로 돌아옵니다.
               </GuideRule>
+              <GuideRule name="저장 파일">
+                첫 화면 맨 아래에서 저장 파일을 내보내고 불러옵니다. 기기를 바꾸거나 브라우저 기록을 지우기 전에 내보내 두세요.
+              </GuideRule>
               <GuideRule name="못 읽은 저장">
                 지우지 않고 따로 둡니다. 타이틀 화면에서 파일로 내보냅니다.
               </GuideRule>
@@ -1778,12 +1820,21 @@ export function SystemGuideContent({
                 전술 편집 {Math.round(MP_LEAGUE_LOCK_MAX_MS.tactics / 60000)}분, 인터뷰 {MP_LEAGUE_LOCK_MAX_MS.interview / 1000}초, 부상
                 교체 {MP_LEAGUE_LOCK_MAX_MS.injury / 1000}초입니다. 넘기면 마지막으로 저장한 스쿼드로 뜁니다.
               </GuideRule>
+              <GuideRule name="서로 기다릴 때">
+                이적시장 {MP_LEAGUE_WAIT_MAX_MS.transfer / 60000}분, 이벤트 {MP_LEAGUE_WAIT_MAX_MS.event / 1000}초, 시즌 결산{' '}
+                {MP_LEAGUE_WAIT_MAX_MS.summary / 60000}분, 맞대결 준비 {MP_LEAGUE_WAIT_MAX_MS.h2h_pre / 1000}초, 맞대결 휴식{' '}
+                {MP_LEAGUE_WAIT_MAX_MS.h2h_break / 1000}초, 1대1 대전 휴식 {MP_LEAGUE_WAIT_MAX_MS.duel_break / 60000}분까지 기다립니다. 남은
+                시간이 화면에 나오고, 다 지나면 지금 설정대로 이어집니다. 멀티 리그 방장은{' '}
+                {MP_LEAGUE_FORCE_AFTER_MS / 1000}초가 지나면 [기다리지 않고 진행]을 누를 수 있습니다.
+              </GuideRule>
               <GuideRule name="경기 중 지시">
                 보낸 지 {MP_LIVE_ORDER_LEAD_MINUTES}분 뒤부터 먹히고, 한 경기에 {MP_LIVE_ORDER_MAX_PER_SIDE}번까지 보냅니다. 전반{' '}
                 {MP_LIVE_ORDER_LAST_MINUTE[1] - MP_LIVE_ORDER_LEAD_MINUTES}분, 후반{' '}
                 {MP_LIVE_ORDER_LAST_MINUTE[2] - MP_LIVE_ORDER_LEAD_MINUTES}분을 넘긴 지시는 다음 휴식 때 먹힙니다.
               </GuideRule>
-              <GuideRule name="선수 전술">개별 역할, 키커, 교체 방식을 싱글플레이와 똑같이 정합니다.</GuideRule>
+              <GuideRule name="선수 전술">
+                개별 역할과 키커를 싱글플레이와 똑같이 정합니다. 교체 방식은 직접 보지 않는 경기에만 쓰입니다.
+              </GuideRule>
               <GuideRule name="자동진행">
                 개막, 선발이 2경기 이상 빠지는 부상, 챔피언스리그 토너먼트의 큰 경기에서만 멈춥니다. 2차전은{' '}
                 {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 저절로 준비됩니다.

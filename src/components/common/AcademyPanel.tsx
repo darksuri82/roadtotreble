@@ -880,7 +880,7 @@ export function AcademyPanel({
               <p className="text-[11px] font-semibold text-amber-200/90">
                 {isStoryRun
                   ? '내보낸 선수는 FA 시장으로 갑니다.'
-                  : '내보낸 선수는 다른 구단으로 떠나고, 다음 시즌이 끝날 때까지 다시 데려올 수 없습니다.'}
+                  : '내보낸 선수는 다른 구단으로 떠납니다. 다시 데려오려면 그 구단에 제값을 내야 합니다.'}
               </p>
               <div className="flex items-center justify-end gap-2 shrink-0">
                 <button

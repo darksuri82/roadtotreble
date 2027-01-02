@@ -1,6 +1,10 @@
-import { LEGACY_STORAGE_KEY } from '../engine/legacyEngine';
+import { LEGACY_BACKUP_KEY, LEGACY_STORAGE_KEY } from '../engine/legacyEngine';
 import { MASTERY_BACKUP_KEY } from '../engine/masteryState';
-import { STORY_ACTIVE_SAVE_KEY } from '../engine/storyModeEngine';
+import {
+  STORY_ACTIVE_META_KEY,
+  STORY_ACTIVE_SAVE_KEY,
+  STORY_CODEX_STORAGE_KEY,
+} from '../engine/storyModeEngine';
 import type { GameState } from '../types/game';
 
 /** Career (single-player) save slot. */
@@ -165,11 +169,24 @@ const TOURNEY_SAVE_KEY = 'rtt_mixed_tourney_save_v1';
 const EXPORT_KEYS = [
   GAME_STORAGE_KEY,
   STORY_ACTIVE_SAVE_KEY,
+  STORY_ACTIVE_META_KEY,
+  STORY_CODEX_STORAGE_KEY,
   GAME_SAVE_BACKUP_KEY,
   LEGACY_STORAGE_KEY,
+  LEGACY_BACKUP_KEY,
   MASTERY_BACKUP_KEY,
   TOURNEY_SAVE_KEY,
 ];
+
+/** What a save file can bring back (the copies of unreadable saves are only ever taken out). */
+const IMPORT_LABELS: Record<string, string> = {
+  [GAME_STORAGE_KEY]: '커리어',
+  [STORY_ACTIVE_SAVE_KEY]: '스토리',
+  [TOURNEY_SAVE_KEY]: '토너먼트',
+  [LEGACY_STORAGE_KEY]: '명예의 전당',
+  [STORY_CODEX_STORAGE_KEY]: '스토리 기록',
+  [MASTERY_BACKUP_KEY]: '마스터리',
+};
 
 /** Every save slot as raw strings, for a file export. Missing slots are left out. */
 export function collectSaveExport(): Record<string, string> {
@@ -209,6 +226,106 @@ export function downloadSaveExport(): boolean {
   } catch {
     return false;
   }
+}
+
+export interface SaveImport {
+  /** slot key → raw string, as it was exported */
+  saves: Record<string, string>;
+  /** '커리어', '명예의 전당', … in the order of the slots */
+  labels: string[];
+  /** when the file was written (null: the file does not say) */
+  exportedAt: string | null;
+}
+
+/** Reads a file made by `downloadSaveExport`. Null when it is no such file or holds nothing to bring back. */
+export function parseSaveImport(text: string): SaveImport | null {
+  let file: unknown;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const source = (file as { saves?: unknown } | null)?.saves;
+  if (!source || typeof source !== 'object') return null;
+  const saves: Record<string, string> = {};
+  const labels: string[] = [];
+  for (const [key, label] of Object.entries(IMPORT_LABELS)) {
+    const raw = (source as Record<string, unknown>)[key];
+    if (typeof raw !== 'string' || !isJsonObject(raw)) continue;
+    saves[key] = raw;
+    labels.push(label);
+  }
+  if (labels.length === 0) return null;
+  const meta = (source as Record<string, unknown>)[STORY_ACTIVE_META_KEY];
+  if (saves[STORY_ACTIVE_SAVE_KEY] && typeof meta === 'string' && isJsonObject(meta)) {
+    saves[STORY_ACTIVE_META_KEY] = meta;
+  }
+  const at = (file as { exportedAt?: unknown }).exportedAt;
+  return {
+    saves,
+    labels,
+    exportedAt: typeof at === 'string' && Number.isFinite(Date.parse(at)) ? at : null,
+  };
+}
+
+function isJsonObject(raw: string): boolean {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  } catch {
+    return false;
+  }
+}
+
+let saveWriteHeld = false;
+
+/** True from a finished import until the page has reloaded: the state still in memory is the old one. */
+export function isSaveWriteHeld(): boolean {
+  return saveWriteHeld;
+}
+
+/**
+ * Puts the slots of a save file in place of the ones on this device (slots the file does not have stay).
+ * All or nothing: a full quota puts the old ones back and returns false. The page has to reload after it.
+ */
+export function applySaveImport({ saves }: Pick<SaveImport, 'saves'>): boolean {
+  const storage = safeLocalStorage();
+  if (!storage) return false;
+  const before = new Map<string, string | null>();
+  try {
+    for (const key of Object.keys(saves)) before.set(key, storage.getItem(key));
+    // the old ones go first, so that two big careers never have to fit side by side
+    for (const key of before.keys()) storage.removeItem(key);
+    for (const [key, raw] of Object.entries(saves)) storage.setItem(key, raw);
+  } catch {
+    for (const key of before.keys()) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+    }
+    for (const [key, raw] of before) {
+      try {
+        if (raw !== null) storage.setItem(key, raw);
+      } catch {
+        /* ignore */
+      }
+    }
+    return false;
+  }
+  saveWriteHeld = true;
+  lastActiveSlotCache = null;
+  try {
+    storage.setItem(
+      LAST_ACTIVE_SLOT_KEY,
+      saves[GAME_STORAGE_KEY] ? 'career' : saves[STORY_ACTIVE_SAVE_KEY] ? 'story' : 'none',
+    );
+  } catch {
+    /* only the resume hint */
+  }
+  requestBootToTitle();
+  return true;
 }
 
 /** Moves the current career save to the backup slot and clears it, so the next boot starts clean. */

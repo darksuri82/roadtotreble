@@ -27,6 +27,7 @@ export const GUIDE_TAB_SECTIONS: Record<GuideTabId, { id: string; label: string 
     { id: 'guide-budget-cost', label: '드래프트 몸값·시장가' },
     { id: 'guide-budget-ffp', label: 'FFP 1·2단계' },
     { id: 'guide-budget-cash', label: '이적 자금' },
+    { id: 'guide-budget-words', label: '줄임말' },
   ],
   tactics: [
     { id: 'guide-tactics-5zone', label: '전술 5종·상성' },

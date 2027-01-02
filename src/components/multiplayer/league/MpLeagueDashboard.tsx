@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   evaluateManagerFitDetail,
   MANAGER_TRAITS,
@@ -107,6 +108,7 @@ import {
 } from './MpLiveTicker';
 import { MpUclMatchPreviewModal } from './MpUclMatchPreviewModal';
 import { MpAutoReadyCountdown } from './MpAutoReadyCountdown';
+import { MpWaitCountdown } from './MpWaitCountdown';
 import { MpUclMulticastBoard } from './MpUclMulticastBoard';
 import {
   MpCupChampionPopup,
@@ -220,6 +222,8 @@ interface MpLeagueDashboardProps {
   onToggleFocusedPlayer?: (playerId: string) => void;
   onSetAutoMs: (ms: number) => void;
   onForceResume: () => void;
+  /** v15.4 host: play on at a wait step without the friends who have not answered */
+  onForceWaitStep?: (flowKey: string) => void;
   onLeaveRoom: () => void;
 }
 
@@ -482,6 +486,7 @@ export function MpLeagueDashboard({
   onToggleFocusedPlayer,
   onSetAutoMs,
   onForceResume,
+  onForceWaitStep,
   onLeaveRoom,
 }: MpLeagueDashboardProps) {
   const [tabChoice, setTabChoice] = useState<DashTab | null>(null);
@@ -929,6 +934,30 @@ export function MpLeagueDashboard({
           ? '이적시장 · 내 차례'
           : '이적시장 마감 중';
   }
+  // v15.4 time left at this step, and the host's way past a friend who does not answer
+  const waitSlotFor = (myPartDone: boolean, othersPending: boolean): ReactNode => {
+    if (
+      flow.kind !== 'event' &&
+      flow.kind !== 'transfer' &&
+      flow.kind !== 'summary' &&
+      flow.kind !== 'consent'
+    ) {
+      return null;
+    }
+    const { key } = flow;
+    return (
+      <MpWaitCountdown
+        key={`wait-${key}`}
+        kind={flow.kind}
+        since={live.waitSince}
+        onForce={
+          isHost && onForceWaitStep && myPartDone && othersPending
+            ? () => onForceWaitStep(key)
+            : undefined
+        }
+      />
+    );
+  };
   const showLockNotes = pauseText === null && lockNotes.length > 0;
   const canForceResume =
     isHost && flow.kind === 'auto' && lockNotes.length > 0 && lockNotes.every((n) => n.offline);
@@ -1470,8 +1499,8 @@ export function MpLeagueDashboard({
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums">
               {ratings && (
                 <span className="whitespace-nowrap">
-                  A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
-                  <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
+                  공격 <strong className="text-slate-200">{ratings.effectiveAtt}</strong> 중원{' '}
+                  <strong className="text-slate-200">{ratings.effectiveMid}</strong> 수비{' '}
                   <strong className="text-slate-200">{ratings.effectiveDef}</strong>
                 </span>
               )}
@@ -1737,6 +1766,13 @@ export function MpLeagueDashboard({
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-amber-200 break-keep">
             <Pause className="w-3.5 h-3.5 shrink-0" />
             {pauseText ?? <MpLockNotesText notes={lockNotes} />}
+            {pauseText !== null &&
+              (flow.kind === 'event'
+                ? waitSlotFor(!mine?.event, othersInEvent.length > 0)
+                : waitSlotFor(
+                    !transferWaitingHumans.some((h) => h.clubId === myClubId),
+                    transferWaiting.length > 0,
+                  ))}
           </div>
           {transferAvailable && transferMinimized && (
             <button
@@ -1871,6 +1907,11 @@ export function MpLeagueDashboard({
                   })()}
                 </span>
               )}
+              {!flow.allEliminated &&
+                waitSlotFor(
+                  uclKoPrepMode === 'spectate' || uclKoAcked,
+                  pendingAckNames(flow.key, flow.requiredClubIds ?? []).length > 0,
+                )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1928,6 +1969,7 @@ export function MpLeagueDashboard({
                   <span className="text-[11px] font-bold text-sky-200 tabular-nums">
                     준비 {readyCount}/{survivorHumans.length}
                   </span>
+                  {waitSlotFor(iAcked || !iAmRequired, waitingSurvivors.length > 0)}
                   {survivorHumans.map((h) => {
                     const ok = hasPlayerAck(h, flow.key);
                     return (
@@ -2034,9 +2076,12 @@ export function MpLeagueDashboard({
                     {flow.label}
                   </h2>
                 </div>
-                <span className="hud-chip shrink-0 border-emerald-500/35 bg-emerald-500/10 text-emerald-300">
-                  준비 {readyCount}/{participants.length}
-                </span>
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {waitSlotFor(iAcked, waitingList.length > 0)}
+                  <span className="hud-chip shrink-0 border-emerald-500/35 bg-emerald-500/10 text-emerald-300">
+                    준비 {readyCount}/{participants.length}
+                  </span>
+                </div>
               </div>
 
               <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
@@ -2752,6 +2797,15 @@ export function MpLeagueDashboard({
             hasPlayerAck={hasPlayerAck}
             iAcked={ackKeys.includes(flow.key)}
             waitingSurvivors={pendingAckNames(flow.key, requiredClubIds)}
+            waitSlot={
+              allEliminated
+                ? null
+                : waitSlotFor(
+                    ackKeys.includes(flow.key) ||
+                      !(myClubId && requiredClubIds.includes(myClubId)),
+                    pendingAckNames(flow.key, requiredClubIds).length > 0,
+                  )
+            }
             onSaveSquad={onSaveSquadAsync ?? onSaveSquad}
             onAck={onAck}
             onInspectPlayer={(player) => setInspected({ player })}
@@ -2790,6 +2844,11 @@ export function MpLeagueDashboard({
           h2hByClub={h2hByClub}
           acked={summaryActive && flow.kind === 'summary' && ackKeys.includes(flow.key)}
           waitingNames={flow.kind === 'summary' ? pendingAckNames(flow.key) : []}
+          waitSlot={
+            flow.kind === 'summary'
+              ? waitSlotFor(ackKeys.includes(flow.key), pendingAckNames(flow.key).length > 0)
+              : null
+          }
           canContinue={summaryActive}
           onContinue={() => {
             if (flow.kind === 'summary') onAck(flow.key);
@@ -2807,6 +2866,7 @@ export function MpLeagueDashboard({
           managerName={myHuman.nickname}
           userClub={myHuman.profile}
           hasHeadCoach={Boolean(hiredStaffCoachId)}
+          waitSlot={visibleEvent && flow.kind === 'event' ? waitSlotFor(false, false) : null}
           onSelectChoice={onEventChoice}
           onDismissResolution={() => {
             if (resolutionKey) onDismissResolution(resolutionKey);
@@ -2873,6 +2933,7 @@ export function MpLeagueDashboard({
             busy={actionBusy}
             done={transferDone}
             waitingNames={transferWaiting}
+            waitSlot={waitSlotFor(transferDone, transferWaiting.length > 0)}
             onAccept={onTradeAccept}
             onReject={onTradeReject}
             onCounter={onTradeCounter}

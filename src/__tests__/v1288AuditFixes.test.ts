@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import gameContextSrc from '../store/GameContext.tsx?raw';
 import uclFastSimSrc from '../components/ucl/UclLeaguePhaseFastSimModal.tsx?raw';
 import uclDashboardSrc from '../components/ucl/UclDashboard.tsx?raw';
+import fullTimeCardSrc from '../components/league/FullTimeCard.tsx?raw';
 import liveBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
 import { formatFormationShort } from '../data/formations';
@@ -421,7 +422,7 @@ describe('v12.88 screens', () => {
 
   it('17. the broadcast holds the half-time / full-time line until the whistle, and the MOM line carries the era tag', () => {
     expect(liveBroadcastSrc).toContain('if (ev.minute < minute) return true;');
-    expect(liveBroadcastSrc).toContain('MomNameRating');
+    expect(fullTimeCardSrc).toContain('MomNameRating'); // v15.6 the final whistle has a card of its own
     expect(seasonDashboardSrc).toContain('MomNameRating');
     expect(uclDashboardSrc).toContain('MomNameRating');
     for (const chip of ['하프타임', '연장 준비', '연장 하프타임', '승부차기']) expect(liveBroadcastSrc).toContain(chip);

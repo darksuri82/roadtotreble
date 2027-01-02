@@ -32,6 +32,7 @@ import {
   FLUID_MAX_SQUAD_SIZE,
   insertPlayerIntoFluidSquad,
   isSoleClubGoalkeeper,
+  recordAcquiredInCurrentWindow,
   registerUserReleasedPlayer,
   removePlayerFromFluidSquad,
 } from './rosterIntegrity';
@@ -2744,6 +2745,8 @@ export function executeAcademyYouthCallUp(
     awakeningPremonitions: nextPremonitions,
     departedPlayerIds: nextDeparted,
   };
+  // v15.4 a free call-up follows the signing rule: no cash sale before the season is over
+  nextSeason = recordAcquiredInCurrentWindow(nextSeason, promotedPlayer.id);
 
   const nextDynasty = state.dynasty
     ? {

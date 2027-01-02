@@ -1191,7 +1191,7 @@ export function MpLeagueDraftBoard({
                     </button>
                   )}
                   <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                    A {activeView.ratings.effectiveAtt} / M {activeView.ratings.effectiveMid} / D{' '}
+                    공격 {activeView.ratings.effectiveAtt} 중원 {activeView.ratings.effectiveMid} 수비{' '}
                     {activeView.ratings.effectiveDef}
                   </span>
                 </div>

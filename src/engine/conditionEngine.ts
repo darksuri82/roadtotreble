@@ -12,9 +12,10 @@ import type {
   PositionGroupId,
 } from '../types/condition';
 import type { FormationId, ManagerTraitId } from '../types/game';
-import type { Club, TacticId } from '../types/league';
+import type { Club, MatchResult, TacticId } from '../types/league';
 import type { Player, Position, SubPosition } from '../types/player';
 import { getClubRealDepthPool } from './dataLoader';
+import { listSentOffPlayerIds } from './matchEventList';
 import { evaluatePositionFit } from './positionEngine';
 
 // ── Injury Catalogs ──────────────────────────────────────────────────────────
@@ -113,9 +114,19 @@ export function clampMorale(value: number): number {
   return Math.max(-5, Math.min(5, Math.round(value)));
 }
 
+/** v15.4 a red card costs the next match, in any competition. */
+const RED_CARD_BAN_MATCHES = 1;
+
 // ── Injury Evaluation & Rolling ──────────────────────────────────────────────
 
+/** v15.4 sent off in the last match: he sits out the next one. */
+export function isPlayerSuspended(condition: PlayerConditionState | undefined | null): boolean {
+  return (condition?.suspendedMatches ?? 0) > 0;
+}
+
+/** Cannot be picked for the next match: hurt and not able to play through it, or suspended. */
 export function isPlayerUnavailable(condition: PlayerConditionState | undefined | null): boolean {
+  if (isPlayerSuspended(condition)) return true;
   if (!condition?.injury) return false;
   return condition.injury.matchesRemaining > 0 && !condition.injury.canPlayThrough;
 }
@@ -435,7 +446,8 @@ export function computeFullPlayerOvrBreakdown(params: {
     ? (playerSynergyBonus ?? 0) + (managerBonus ?? 0)
     : synergyBonus;
   const condBr = getPlayerConditionOvrBreakdown(condition);
-  const isUnavailableInjured = isPlayerUnavailable(condition);
+  const isSuspended = isPlayerSuspended(condition);
+  const isUnavailableInjured = isPlayerUnavailable(condition) && !isSuspended;
   const finalEffectiveOvr = Math.max(
     50,
     Math.min(
@@ -464,7 +476,8 @@ export function computeFullPlayerOvrBreakdown(params: {
     : `${condBr.injuryPenalty}`;
   const fatigueStr = condBr.fatiguePenalty < 0 ? ` / 피로 ${condBr.fatiguePenalty}` : '';
   const adaptStr = adaptationPenalty < 0 ? ` / 팀 적응 ${adaptationPenalty}` : '';
-  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr}${adaptStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
+  const banStr = isSuspended ? ' / 출전 정지' : '';
+  const summaryLine = `기본 OVR ${baseOvr}${posPart}${synPart} / 사기 ${moraleStr} / 부상 ${injStr}${fatigueStr}${adaptStr}${banStr} → 최종 실효 OVR ${finalEffectiveOvr}`;
 
   return {
     baseOvr,
@@ -543,6 +556,8 @@ export interface PostMatchTeamUpdateInput {
   extraLossMoraleDrop?: number;
   /** Locker Room Assistant Coach: mitigates morale drop on losses */
   moraleLossDefense?: number;
+  /** v15.4 sent off in this match: each sits out the next one */
+  sentOffIds?: ReadonlySet<string>;
   rng?: () => number;
 }
 
@@ -582,6 +597,7 @@ export function updateSquadConditionsAfterMatch(
     starterSlotIndexByPlayerId = {},
     extraLossMoraleDrop = 0,
     moraleLossDefense = 0,
+    sentOffIds,
     rng = Math.random,
   } = input;
 
@@ -745,7 +761,8 @@ export function updateSquadConditionsAfterMatch(
       : 0;
 
     // Unhappy starter-caliber player continuously benched (when healthy)
-    const isHealthy = !nextInjury || nextInjury.matchesRemaining === 0;
+    const isHealthy =
+      (!nextInjury || nextInjury.matchesRemaining === 0) && !isPlayerSuspended(prev);
     const nextBenchStreak = played
       ? 0
       : isHealthy
@@ -821,6 +838,10 @@ export function updateSquadConditionsAfterMatch(
           : prev.recentGoalDrought + 1
         : prev.recentGoalDrought;
 
+    const suspendedMatches = sentOffIds?.has(player.id)
+      ? RED_CARD_BAN_MATCHES
+      : Math.max(0, (prev.suspendedMatches ?? 0) - 1);
+
     nextMap[player.id] = {
       morale: clampMorale(nextMorale),
       injury: nextInjury,
@@ -831,6 +852,7 @@ export function updateSquadConditionsAfterMatch(
       ...((prev.fatigueMatches ?? 0) > 1
         ? { fatigueMatches: (prev.fatigueMatches ?? 0) - 1, fatigueOvr: prev.fatigueOvr }
         : {}),
+      ...(suspendedMatches > 0 ? { suspendedMatches } : {}),
     };
   }
 
@@ -1095,11 +1117,13 @@ export function recommendBenchReplacements(params: {
   });
 }
 
-/** One starter who is out of a match and the man who starts in his place (null: nobody can, he plays hurt). */
+/** One starter who is out of a match and the man who starts in his place (null: nobody can, he plays anyway). */
 export interface InjuryCover {
   slotIndex: number;
   outPlayer: Player;
   inPlayer: Player | null;
+  /** v15.4 out because of a red card, not hurt */
+  suspended: boolean;
 }
 
 /**
@@ -1129,7 +1153,12 @@ export function coverUnavailableStarters(params: {
       conditionMap,
       managerTraitId,
     }).find((rec) => !rec.isGkMismatch);
-    covers.push({ slotIndex, outPlayer: starter, inPlayer: best?.player ?? null });
+    covers.push({
+      slotIndex,
+      outPlayer: starter,
+      inPlayer: best?.player ?? null,
+      suspended: isPlayerSuspended(conditionMap?.[starter.id]),
+    });
     if (!best) return;
     starters = starters.map((p, i) => (i === slotIndex ? best.player : p));
     bench = bench.map((p, i) => (i === best.benchIndex ? starter : p));
@@ -1323,6 +1352,8 @@ export function commitAiClubPostMatchConditions(params: {
   outcome?: 'W' | 'D' | 'L';
   goalDiff?: number;
   cleanSheet?: boolean;
+  /** v15.4 the match record: its red cards are served in the club's next match */
+  result?: Pick<MatchResult, 'events' | 'extraTime'>;
   rng?: () => number;
 }): void {
   const {
@@ -1336,6 +1367,7 @@ export function commitAiClubPostMatchConditions(params: {
     outcome,
     goalDiff = 0,
     cleanSheet = false,
+    result,
     rng = Math.random,
   } = params;
   if (!conditionMap) return;
@@ -1358,6 +1390,7 @@ export function commitAiClubPostMatchConditions(params: {
     outcome,
     goalDiff,
     cleanSheet,
+    sentOffIds: result ? listSentOffPlayerIds(result, club.id) : undefined,
     rng,
   });
 
@@ -1385,7 +1418,8 @@ export function compactConditionMapForStorage(
       c.consecutiveBenchMatches > 0 ||
       c.consecutiveMatchesPlayed > 0 ||
       c.recentGoalDrought > 0 ||
-      (c.fatigueMatches ?? 0) > 0
+      (c.fatigueMatches ?? 0) > 0 ||
+      (c.suspendedMatches ?? 0) > 0
     ) {
       out[id] = c;
     }

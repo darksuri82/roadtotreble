@@ -748,9 +748,13 @@ function FastSimModalInner({
                       <div
                         key={m.fixtureId}
                         className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs tabular-nums transition-colors duration-150 ${
-                          idx === 0
-                            ? 'border-emerald-500/40 bg-emerald-500/10'
-                            : 'border-transparent bg-raised'
+                          idx !== 0
+                            ? 'border-transparent bg-raised'
+                            : resTag === '승'
+                              ? 'border-emerald-500/40 bg-emerald-500/10'
+                              : resTag === '패'
+                                ? 'border-rose-400/40 bg-rose-500/10'
+                                : 'border-line-strong bg-raised'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">

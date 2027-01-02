@@ -83,10 +83,10 @@ interface TutorialStepSpec {
 }
 
 const STEP1_FLOW: Array<{ step: string; title: string; sub: string; tone: string; label: string }> = [
-  { step: 'STEP 01', title: '드래프트', sub: `16인 · €${CLUB_TIER_PROFILES.small.draftCapM}~${DRAFT_BUDGET_CAP_M}M`, tone: 'border-emerald-500/50', label: 'text-emerald-300' },
-  { step: 'STEP 02', title: '5대 리그', sub: '4위까지 UCL 진출', tone: 'border-sky-400/45', label: 'text-sky-300' },
-  { step: 'STEP 03', title: '자국 컵', sub: '단판 토너먼트', tone: 'border-rose-400/45', label: 'text-rose-300' },
-  { step: 'STEP 04', title: '챔피언스리그', sub: '36팀 리그 페이즈 · 토너먼트', tone: 'border-sky-400/70', label: 'text-sky-300' },
+  { step: '1단계', title: '드래프트', sub: `16인 · €${CLUB_TIER_PROFILES.small.draftCapM}~${DRAFT_BUDGET_CAP_M}M`, tone: 'border-emerald-500/50', label: 'text-emerald-300' },
+  { step: '2단계', title: '5대 리그', sub: '4위까지 UCL 진출', tone: 'border-sky-400/45', label: 'text-sky-300' },
+  { step: '3단계', title: '자국 컵', sub: '단판 토너먼트', tone: 'border-rose-400/45', label: 'text-rose-300' },
+  { step: '4단계', title: '챔피언스리그', sub: '36팀 리그 페이즈 · 토너먼트', tone: 'border-sky-400/70', label: 'text-sky-300' },
 ];
 
 function Step1Visual() {
@@ -98,13 +98,13 @@ function Step1Visual() {
       >
         {STEP1_FLOW.map((item) => (
           <li key={item.step} className={`rounded-md border bg-panel px-2 py-2.5 text-center ${item.tone}`}>
-            <div className={`font-mono text-[10px] font-bold tabular-nums ${item.label}`}>{item.step}</div>
+            <div className={`text-[10px] font-bold ${item.label}`}>{item.step}</div>
             <div className="mt-1 text-[13px] font-extrabold leading-tight text-white break-keep">{item.title}</div>
             <div className="mt-0.5 text-[11px] leading-snug text-slate-400 break-keep">{item.sub}</div>
           </li>
         ))}
         <li className="col-span-2 rounded-md border border-amber-400/70 bg-amber-500/[0.07] px-2 py-2.5 text-center sm:col-span-1">
-          <div className="font-mono text-[10px] font-extrabold text-amber-300">★ GOAL</div>
+          <div className="text-[10px] font-extrabold text-amber-300">★ 목표</div>
           <div className="mt-1 text-[13px] font-black leading-tight text-amber-100 break-keep">트레블</div>
           <div className="mt-0.5 text-[11px] leading-snug text-amber-200/90 break-keep">세 대회 모두 우승</div>
         </li>
@@ -398,7 +398,7 @@ const SHOT_TRAIL_KEYS = [
   ['강슛', 'bg-orange-500'],
   ['무회전', 'bg-purple-400'],
   ['발리', 'bg-yellow-300'],
-  ['칩샷', 'bg-slate-100'],
+  ['칩슛', 'bg-slate-100'],
 ] as const;
 
 function Step4Visual() {
@@ -581,6 +581,15 @@ const CHRONICLE_SAMPLES = [
   ['ex_player', 'boomerang_ride', '옛 제자'],
 ] as const;
 
+const SHORT_WORDS: readonly (readonly [string, string])[] = [
+  ['OVR', '선수 종합 능력'],
+  ['케미', '선수끼리 호흡'],
+  ['FA', '소속 팀 없는 선수'],
+  ['FFP', '구단 재정 규정'],
+  ['xG', '기대 득점'],
+  ['MOM', '그 경기 최고 선수'],
+];
+
 function Step6Visual() {
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-2.5">
@@ -628,6 +637,19 @@ function Step6Visual() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* v15.6.0: 화면에 자주 나오는 줄임말 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="text-[10px] font-bold text-slate-300">자주 나오는 줄임말</div>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] sm:grid-cols-3">
+          {SHORT_WORDS.map(([word, meaning]) => (
+            <div key={word} className="flex min-w-0 items-baseline gap-1.5">
+              <dt className="w-9 shrink-0 font-display font-bold text-emerald-300">{word}</dt>
+              <dd className="min-w-0 text-slate-300 break-keep">{meaning}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {/* v12.61.0: 자동 저장 · 이어하기 · 확인 단계 미니 도식 */}
@@ -758,6 +780,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     bullets: [
       '시즌이 끝나면 나이, 재정, 유스, 여름 이적시장 순서로 정리하고 다음 시즌을 엽니다. 시즌 3을 마치면 세 시즌 기록과 커리어의 장면을 모은 [기행록]이 열립니다.',
       '커리어는 저절로 저장됩니다. 타이틀 화면의 [이어하기]로 돌아옵니다.',
+      '시즌 화면의 [지금 할 일]은 다음에 할 일을 알려 줍니다. 누르면 그 화면으로 갑니다.',
       '헷갈리면 화면 곳곳의 물음표를 누르세요. 맨 위 물음표는 가이드북, 책은 전술 도감입니다.',
     ],
     visual: <Step6Visual />,
@@ -766,7 +789,8 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
 
 interface SoloVisualTutorialModalProps {
   open: boolean;
-  mode: 'onboarding' | 'replay';
+  /** v15.6 'welcome': the very first visit, before anything else; its box starts ticked so it comes once */
+  mode: 'welcome' | 'onboarding' | 'replay';
   onClose: () => void;
   onProceed?: () => void;
 }
@@ -785,8 +809,9 @@ export function SoloVisualTutorialModal({
     setShownStep(stepIndex);
     setStepDir(stepIndex > shownStep ? 'right' : 'left');
   }
+  const canStart = mode !== 'replay';
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(() =>
-    isSoloTutorialDismissed(),
+    mode === 'welcome' || isSoloTutorialDismissed(),
   );
   const touchStartXRef = useRef<number | null>(null);
 
@@ -794,7 +819,7 @@ export function SoloVisualTutorialModal({
 
   const finishAndExit = useCallback(
     (shouldProceed: boolean) => {
-      if (mode === 'onboarding') {
+      if (canStart) {
         setSoloTutorialDismissed(dontShowAgain);
       } else if (dontShowAgain !== isSoloTutorialDismissed()) {
         setSoloTutorialDismissed(dontShowAgain);
@@ -804,7 +829,7 @@ export function SoloVisualTutorialModal({
         onProceed();
       }
     },
-    [dontShowAgain, mode, onClose, onProceed],
+    [canStart, dontShowAgain, onClose, onProceed],
   );
 
   useEffect(() => {
@@ -821,7 +846,7 @@ export function SoloVisualTutorialModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, finishAndExit, mode]);
+  }, [open, finishAndExit]);
 
   if (!open) return null;
 
@@ -873,7 +898,7 @@ export function SoloVisualTutorialModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {mode === 'onboarding' && (
+            {canStart && (
               <button
                 type="button"
                 onClick={() => finishAndExit(true)}
@@ -994,11 +1019,11 @@ export function SoloVisualTutorialModal({
               <button
                 id="tutorial-start-career-btn"
                 type="button"
-                onClick={() => finishAndExit(mode === 'onboarding')}
+                onClick={() => finishAndExit(canStart)}
                 className="btn-primary px-4 py-2 text-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                {mode === 'onboarding' ? '시즌 시작하기' : '닫기'}
+                {canStart ? '시즌 시작하기' : '닫기'}
               </button>
             ) : (
               <button

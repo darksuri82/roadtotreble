@@ -12,6 +12,7 @@ import { stripAwakeningForOtherClub } from './awakeningEngine';
 import { clampMorale, createDefaultCondition } from './conditionEngine';
 import {
   ACTIVE_PLAYERS,
+  generateClubRotationPlayer,
   getClubRealDepthPool,
   pickReplacementForAiClub,
 } from './dataLoader';
@@ -98,6 +99,30 @@ export function stripLoanMetadata(player: Player): Player {
   return next;
 }
 
+/** OVR the stand-in keeper is built around (he comes out at 68..73). */
+const STAND_IN_KEEPER_LINE = 72;
+
+function buildStandInGoalkeeper(
+  state: GameState,
+  season: SeasonState,
+  blockedIds: ReadonlySet<string>,
+): Player {
+  const names = new Set([...state.starters, ...state.bench].filter(isValidPlayer).map((p) => p.name));
+  const leagueId = season.leagueId;
+  const line = STAND_IN_KEEPER_LINE;
+  for (let attempt = 0; ; attempt += 1) {
+    const keeper = generateClubRotationPlayer({
+      club: { id: USER_CLUB_ID, name: state.userClub.name, att: line, mid: line, def: line },
+      leagueId,
+      subPosition: 'GK',
+      seedKey: `stand-in-gk-s${season.seasonNumber ?? 1}-r${season.currentRound}-${attempt}`,
+      excludeNames: names,
+      rng: () => 0.5,
+    });
+    if (!blockedIds.has(keeper.id)) return { ...keeper, scoutNote: '소속 팀 없이 훈련하던 가상 선수' };
+  }
+}
+
 export function preparePlayerForFreeAgent(player: Player): Player {
   const cleanLoan = stripLoanMetadata(player);
   const stripped = stripAwakeningForOtherClub(cleanLoan);
@@ -177,7 +202,7 @@ export function canReleaseOrSellFromUserSquad(
       allowed: false,
       blockedByCurrentWindowResale: true,
       reason:
-        '이번 시장이나 시즌 중 FA로 데려온 선수는 현금 재매각이 안 됩니다. (€0 방출은 가능)',
+        '이번 시장이나 시즌 중에 데려오거나 승격한 선수는 현금으로 팔 수 없습니다. (€0 방출은 가능)',
     };
   }
   if (all.length <= minSquadSize) {
@@ -1549,6 +1574,10 @@ export function executeUserSignFromFreeAgentPool(
       (p) => !p.isLegend && !blocked.has(p.id) && p.position === targetPos && p.ovr <= 76,
     ).sort((a, b) => b.ovr - a.ovr);
     chosen = candidates[0] ?? fallbackLow[0] ?? null;
+    // v15.4 every real keeper is taken: a stand-in, so a squad without a goalkeeper is never stuck
+    if (!chosen && targetPos === 'GK') {
+      chosen = buildStandInGoalkeeper(state, state.season, blocked);
+    }
   }
 
   if (!chosen) {

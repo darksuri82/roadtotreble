@@ -139,7 +139,9 @@ import { useMpReportSave } from './useMpReportSave';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { MpTempoLabel } from './MpOpeningOrdersRow';
+import { MpWaitCountdown } from './league/MpWaitCountdown';
 import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
+import { MP_LEAGUE_WAIT_MAX_MS } from '../../types/mpLeague';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
 import { useMpLiveSyncLag } from './useMpLiveSyncLag';
@@ -149,6 +151,10 @@ import { formatManagerTitle } from '../../utils/managerTitle';
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 /** v12.77 how long a dropped-out guest may keep a break waiting before his unchanged plan is locked */
 const MP_ABSENT_BREAK_GRACE_MS = 30_000;
+/** v15.4 the same for a guest who is connected but not answering (his own screen sends first) */
+const MP_IDLE_BREAK_GRACE_MS = MP_LEAGUE_WAIT_MAX_MS.duel_break + 5_000;
+/** v15.4 how soon the host tries a step again that did not reach the server */
+const MP_HOST_STEP_RETRY_MS = 2_000;
 /** v12.77 a guest screen that already closed the match answers no break: the host locks its plan after this */
 const MP_CLOSED_GUEST_BREAK_GRACE_MS = 4_000;
 /** v12.77 the longest the host's rematch waits for the guest's report ack */
@@ -420,6 +426,9 @@ export function MultiplayerArena() {
   const hostMinuteRef = useRef(0);
   const liveOrderBusyRef = useRef<string | null>(null);
   const [liveOrderRetryTick, setLiveOrderRetryTick] = useState(0);
+  const [hostStepRetryTick, setHostStepRetryTick] = useState(0);
+  /** v15.4 guest: the break whose time ran out while the host's own plan never came */
+  const [stalledBreakKey, setStalledBreakKey] = useState<string | null>(null);
   const [localPhaseOverride, setLocalPhaseOverride] = useState<MpMatchPhase | null>(
     null,
   );
@@ -760,6 +769,23 @@ export function MultiplayerArena() {
   // HOST AUTHORITATIVE ORCHESTRATION EFFECTS (Zero AI Override, 100% Synced)
   // =========================================================================
 
+  // v15.4 a step that did not reach the server is tried again by itself (the guard used to open, but
+  // nothing ran the step a second time until some other row changed)
+  const settleHostStep = useCallback(
+    async (roomId: string, guardKey: string, error: string | null) => {
+      if (error) {
+        transitionGuardRef.current.delete(guardKey);
+        setErrorMsg(error);
+        window.setTimeout(() => setHostStepRetryTick((t) => t + 1), MP_HOST_STEP_RETRY_MS);
+        return;
+      }
+      setErrorMsg(null);
+      const snap = await fetchRoomSnapshot(roomId);
+      if (snap.data) setSnapshot(snap.data);
+    },
+    [],
+  );
+
   // 1) Both finished blind draft -> advance room to 'tactics' (THE REVEAL!)
   useEffect(() => {
     if (!isHost || !room || room.status !== 'drafting') return;
@@ -774,16 +800,10 @@ export function MultiplayerArena() {
       transitionGuardRef.current.add(guardKey);
       void (async () => {
         const res = await updateRoomStatus(room.id, 'tactics');
-        if (res.error) {
-          transitionGuardRef.current.delete(guardKey);
-          setErrorMsg(res.error);
-          return;
-        }
-        const snap = await fetchRoomSnapshot(room.id);
-        if (snap.data) setSnapshot(snap.data);
+        await settleHostStep(room.id, guardKey, res.error);
       })();
     }
-  }, [isHost, room, hostRow, guestRow]);
+  }, [isHost, room, hostRow, guestRow, hostStepRetryTick, settleHostStep]);
 
   // 2) Host starts kickoff explicitly from PreKickoffRevealModal once BOTH players confirmed tactics & clicked Ready
   const handleHostKickoffMatch = useCallback(async () => {
@@ -1182,16 +1202,10 @@ export function MultiplayerArena() {
 
       void (async () => {
         const res = await publishMatchState(room.id, 'live_match', nextState);
-        if (res.error) {
-          transitionGuardRef.current.delete(guardKey);
-          setErrorMsg(res.error);
-          return;
-        }
-        const snap = await fetchRoomSnapshot(room.id);
-        if (snap.data) setSnapshot(snap.data);
+        await settleHostStep(room.id, guardKey, res.error);
       })();
     }
-  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow]);
+  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow, hostStepRetryTick, settleHostStep]);
 
   // 4) Both submitted Extra Time 1st Half tactics (90' tied under knockoutRules)
   useEffect(() => {
@@ -1367,16 +1381,10 @@ export function MultiplayerArena() {
 
       void (async () => {
         const res = await publishMatchState(room.id, 'live_match', nextState);
-        if (res.error) {
-          transitionGuardRef.current.delete(guardKey);
-          setErrorMsg(res.error);
-          return;
-        }
-        const snap = await fetchRoomSnapshot(room.id);
-        if (snap.data) setSnapshot(snap.data);
+        await settleHostStep(room.id, guardKey, res.error);
       })();
     }
-  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow]);
+  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow, hostStepRetryTick, settleHostStep]);
 
   // 5) Both submitted Extra Time 2nd Half tactics (105' ET Halftime) -> computes ET2 + PK!
   useEffect(() => {
@@ -1556,16 +1564,10 @@ export function MultiplayerArena() {
 
       void (async () => {
         const res = await publishMatchState(room.id, 'live_match', nextState);
-        if (res.error) {
-          transitionGuardRef.current.delete(guardKey);
-          setErrorMsg(res.error);
-          return;
-        }
-        const snap = await fetchRoomSnapshot(room.id);
-        if (snap.data) setSnapshot(snap.data);
+        await settleHostStep(room.id, guardKey, res.error);
       })();
     }
-  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow]);
+  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow, hostStepRetryTick, settleHostStep]);
 
   // 6) v12.77 mid-half orders (either manager): the host plays the rest of the half again from a few
   // minutes ahead of both screens, with both managers' live contexts, and publishes it (one at a time)
@@ -1950,7 +1952,6 @@ export function MultiplayerArena() {
   const guestClosedMatch = Boolean(matchState && guestBarrierKeyNow === `ack:${matchState.matchId}`);
   useEffect(() => {
     if (!room || !absentBreakPhase || !guestPlayerIdNow || !hostBarrierKeyNow) return;
-    if (opponentOnline && !guestClosedMatch) return;
     const roomId = room.id;
     const barrierKey = hostBarrierKeyNow;
     const t = window.setTimeout(() => {
@@ -1969,7 +1970,7 @@ export function MultiplayerArena() {
         teamStyle: ms.guestTeamStyle ?? null,
         submittedAt: new Date().toISOString(),
       });
-    }, guestClosedMatch ? MP_CLOSED_GUEST_BREAK_GRACE_MS : MP_ABSENT_BREAK_GRACE_MS);
+    }, guestClosedMatch ? MP_CLOSED_GUEST_BREAK_GRACE_MS : opponentOnline ? MP_IDLE_BREAK_GRACE_MS : MP_ABSENT_BREAK_GRACE_MS);
     return () => window.clearTimeout(t);
   }, [room, absentBreakPhase, opponentOnline, guestClosedMatch, guestPlayerIdNow, hostBarrierKeyNow]);
 
@@ -2247,6 +2248,26 @@ export function MultiplayerArena() {
     return false;
   }, [matchState, effectiveLivePhase, oppBarrierKey]);
 
+  // v15.4 a break is counted from the first manager's lock: the other's line-up goes out as it stands
+  // when the time is up, and a guest whose host never answers may leave
+  const breakWaitSince = useMemo(() => {
+    if (!currentBarrierKey) return null;
+    const lockedAt = (sub: MpTacticSubmission | null | undefined) =>
+      sub?.barrierKey === currentBarrierKey ? Date.parse(sub.submittedAt) : null;
+    const mine = lockedAt(myRow?.tactic_submission);
+    const theirs = lockedAt(oppRow?.tactic_submission);
+    if (mine !== null && theirs !== null) return null;
+    return mine ?? theirs;
+  }, [currentBarrierKey, myRow?.tactic_submission, oppRow?.tactic_submission]);
+  const waitsOnHostBreak = Boolean(!isHost && breakWaitSince !== null && hasSubmittedCurrentLiveBarrier);
+  useEffect(() => {
+    if (!waitsOnHostBreak || !currentBarrierKey) return;
+    const key = currentBarrierKey;
+    const t = window.setTimeout(() => setStalledBreakKey(key), MP_IDLE_BREAK_GRACE_MS);
+    return () => window.clearTimeout(t);
+  }, [waitsOnHostBreak, currentBarrierKey]);
+  const hostStalled = waitsOnHostBreak && stalledBreakKey === currentBarrierKey;
+
   const waitingForOpponentLabel = useMemo(() => {
     if (!hasSubmittedCurrentLiveBarrier || !effectiveLivePhase) return null;
     const oppName = oppRow?.nickname ?? '상대';
@@ -2425,6 +2446,24 @@ export function MultiplayerArena() {
       },
       disableInstantFinish: true,
       disableLiveSub: true,
+      hidesSubPolicy: true,
+      topBarAction:
+        breakWaitSince !== null ? (
+          <MpWaitCountdown
+            key={currentBarrierKey}
+            kind="duel_break"
+            since={breakWaitSince}
+            onBeforeEnd={
+              hasSubmittedCurrentLiveBarrier ||
+              !currentBarrierKey ||
+              (effectiveLivePhase !== 'halftime' &&
+                effectiveLivePhase !== 'extra_time_break' &&
+                effectiveLivePhase !== 'extra_time_ht')
+                ? undefined
+                : () => void submitMyBarrier(effectiveLivePhase, currentBarrierKey, myTactic)
+            }
+          />
+        ) : undefined,
       // v12.77 touchline orders work mid-half too (the host plays them a few minutes ahead)
       touchlineLockerOnly: false,
       homeTouchlineDirectivesOverride: matchState.hostTouchlineDirectives,
@@ -2589,6 +2628,9 @@ export function MultiplayerArena() {
     myTouchlineDirectives,
     myTeamId,
     waitingForOpponentLabel,
+    breakWaitSince,
+    currentBarrierKey,
+    hasSubmittedCurrentLiveBarrier,
     myChemistry,
     handleChangeMyFormation,
     handleOptimizeMyHalftimeStarters,
@@ -2775,6 +2817,7 @@ export function MultiplayerArena() {
             chemistry={myChemistry}
             managerTraitId={myManagerTraitId}
             isolateFromGameContext
+            hidesSubPolicy
             locked={myLocked}
             playerTactics={myPlayerTactics ?? EMPTY_PLAYER_TACTICS}
             onSetPlayerIndividualRole={(pid, roleId) =>
@@ -2996,18 +3039,24 @@ export function MultiplayerArena() {
   if (liveOverride) {
     return (
       <div className="relative" data-sfx-scope="off">
-        {(connectionStatus === 'reconnecting' || !opponentOnline || errorMsg) && (
+        {(connectionStatus === 'reconnecting' || !opponentOnline || hostStalled || errorMsg) && (
           <div className="fixed top-2 left-1/2 z-[96] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1">
             {connectionStatus === 'reconnecting' && (
               <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rose-500/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-rose-200 shadow-lg">
                 <WifiOff className="w-3.5 h-3.5 shrink-0" />내 연결 끊김 · 다시 연결 중
               </div>
             )}
-            {!opponentOnline && oppRow && (
+            {(!opponentOnline || hostStalled) && oppRow && (
               <div className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg">
                 <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                {oppRow.nickname} 연결 끊김 ·{' '}
-                {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
+                {opponentOnline ? (
+                  `${oppRow.nickname} 응답 없음`
+                ) : (
+                  <>
+                    {oppRow.nickname} 연결 끊김 ·{' '}
+                    {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
+                  </>
+                )}
                 {!isHost && (
                   <TwoTapConfirmButton
                     onConfirm={() => void handleLeaveRoom()}

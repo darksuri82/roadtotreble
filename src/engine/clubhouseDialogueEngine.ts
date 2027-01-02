@@ -281,7 +281,7 @@ export function buildClubhouseConversationPool(
   if (npc.isPotm) {
     scripts.push({
       id: 'ctx_potm_hot',
-      topicTag: '이달의 선수 (POTM)',
+      topicTag: '이달의 선수',
       openingLines: [
         ...say({
           youth: ['이달의 선수 상 받았다고 집에 전화했더니 저보다 더 좋아하세요!'],

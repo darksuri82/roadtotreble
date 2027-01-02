@@ -47,6 +47,7 @@ import {
   PitchCardTags,
 } from '../common/PitchCard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
+import { SuspensionChip } from '../common/SuspensionChip';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 
 export interface OpponentPlayerInspectContext {
@@ -600,6 +601,7 @@ export function OpponentPitchView({
                   <span className="text-[11px] leading-[14px] text-slate-500">미정</span>
                 )}
                 <PitchCardFoot label={slot.label}>
+                  <SuspensionChip condition={cond} compact />
                   {isPlayerActivelyInjured(cond) && cond?.injury && (
                     <PixelStatusIcon
                       variant="injury"

@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v14.2.1 ~ v15.3.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.2.0 ~ v15.6.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -27,6 +27,16 @@ export function isWhatsNewDismissed(
     );
   } catch {
     return false;
+  }
+}
+
+/** v15.6 whether any version's popup was ever put away on this device (a newcomer's has not been). */
+export function hasWhatsNewEverBeenDismissed(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(WHATS_NEW_DISMISSED_STORAGE_KEY) !== null;
+  } catch {
+    return true;
   }
 }
 
@@ -50,40 +60,76 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1530' | 'v1520' | 'v1510' | 'v1500' | 'v1421';
+type WhatsNewTabId = 'v1560' | 'v1550' | 'v1540' | 'v1530' | 'v1520';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1560', label: '지금 할 일·경기 종료', badge: '15.6.0' },
+  { id: 'v1550', label: '진짜 1대1·원터치 연계', badge: '15.5.0' },
+  { id: 'v1540', label: '멀티 대기·퇴장 정지', badge: '15.4.0' },
   { id: 'v1530', label: '새 감독·감독 옷', badge: '15.3.0' },
   { id: 'v1520', label: '모든 화면의 새 선수', badge: '15.2.0' },
-  { id: 'v1510', label: '발에 붙는 공·넓은 경기장', badge: '15.1.0' },
-  { id: 'v1500', label: '새 선수 그림·타격감', badge: '15.0.0' },
-  { id: 'v1421', label: '드림 팀 저장·퇴장 선수', badge: '14.2.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
 
-/** v14.2.1 what the two bugs did, and what happens now */
-const DRAFTED_TEAM: ReadonlyArray<readonly [string, string, string]> = [
-  ['새로 만든 골키퍼', '팀이 사라짐', '그대로'],
-  ['이미 사라진 팀', '없음', '골키퍼만 다시'],
-];
-const SENT_OFF: ReadonlyArray<readonly [string, string, string]> = [
-  ['연장 시작', '11명', '10명'],
-  ['퇴장 선수 교체', '가능', '불가'],
+/** v15.6 the season line and the full-time card as the game draws them, with made-up names */
+const TODO_SAMPLE = ['선발과 전술 보기', '훈련장에 선수 보내기'] as const;
+const WORD_CHANGES: ReadonlyArray<readonly [string, string]> = [
+  ['A · M · D', '공격 · 중원 · 수비'],
+  ['POTM', '이달의 선수'],
+  ['STEP 1', '1단계'],
 ];
 
-/** v15.0.0 what is seen at each contact, in the colour its burst has on the pitch */
-const CONTACTS: ReadonlyArray<readonly [string, string, string]> = [
-  ['슛', '발이 닿는 순간 공이 튀어 나감', '#ffdf70'],
-  ['헤딩', '이마에서 번쩍임', '#d8ecff'],
-  ['태클', '몸이 밀리고 잔디가 튐', '#f7d694'],
-  ['선방', '장갑에서 번쩍임', '#a9e4ff'],
-  ['골대', '불꽃과 떨림', '#fff0b8'],
-  ['골', '그물에서 크게 번쩍임', '#fff2c2'],
+/** v15.5 a move as the pitch draws it: where each ball was played first time, and the finish */
+const COMBO_MOVE: ReadonlyArray<readonly [number, number]> = [
+  [34, 44],
+  [66, 22],
+  [92, 50],
+  [124, 26],
+  [150, 42],
+];
+
+/** v15.5 a one-touch move on the grass: the line it leaves, and the last ball in behind. */
+function ComboSketch() {
+  const legs = COMBO_MOVE.slice(1).map(([x, y], i) => ({ x0: COMBO_MOVE[i][0], y0: COMBO_MOVE[i][1], x, y }));
+  return (
+    <svg viewBox="0 0 200 68" className="block h-auto w-full rounded-md border border-line bg-[#24512f]" role="img" aria-label="네 번의 원터치 패스가 골문 앞까지 이어진 길">
+      <path d="M0 0h25v68H0zM50 0h25v68H50zM100 0h25v68h-25zM150 0h25v68h-25z" fill="#2a5c36" />
+      <path d="M200 10h-40v48h40M200 22h-16v24h16" fill="none" stroke="#e2f3e6" strokeOpacity="0.7" />
+      {legs.map((l) => (
+        <line key={l.x} x1={l.x0} y1={l.y0} x2={l.x} y2={l.y} stroke="#f8fafc" strokeWidth="1.6" strokeDasharray="1.6 2.6" />
+      ))}
+      <line x1="150" y1="42" x2="195" y2="32" stroke="#fbbf24" strokeWidth="1.8" />
+      {[
+        [78, 42],
+        [110, 40],
+        [136, 30],
+      ].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="3" fill="#e2e8f0" />
+      ))}
+      {COMBO_MOVE.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="3.4" fill="#dc2626" stroke="#f8fafc" strokeWidth="1" />
+      ))}
+      <circle cx="195" cy="32" r="2.2" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/** v15.4 how long the room waits at each step */
+const WAITS: ReadonlyArray<readonly [string, string]> = [
+  ['이적시장', '5분'],
+  ['시즌 결산', '2분'],
+  ['이벤트', '90초'],
+];
+/** v15.4 the match after a red card */
+const BAN: ReadonlyArray<readonly [string, string, boolean]> = [
+  ['5라운드', '퇴장', true],
+  ['다음 경기', '출전 정지', true],
+  ['그다음 경기', '복귀', false],
 ];
 
 interface UpdateSheetProps {
@@ -171,7 +217,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1530');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1560');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -287,10 +333,191 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1560' && (
+            <UpdateSheet
+              version="v15.6.0"
+              isLatest
+              headline="다음에 뭘 할지 화면이 알려 줍니다"
+              dek="처음 온 감독에게는 튜토리얼이 먼저 나옵니다. 경기가 끝나면 결과를 한곳에서 봅니다."
+              sections={[
+                {
+                  title: '지금 할 일',
+                  body: (
+                    <>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-md bg-canvas px-2.5 py-2 text-[11px]" aria-hidden>
+                        <span className="font-semibold text-slate-400 whitespace-nowrap">지금 할 일</span>
+                        {TODO_SAMPLE.map((label) => (
+                          <span key={label} className="inline-flex items-center gap-0.5 rounded-md bg-raised px-2 py-1.5 font-bold text-slate-100 whitespace-nowrap">
+                            {label}
+                            <ChevronRight className="h-3.5 w-3.5 text-emerald-300" />
+                          </span>
+                        ))}
+                      </div>
+                      <p>
+                        • 시즌 메뉴 아래에 <strong className="text-emerald-300">급한 일부터</strong> 나옵니다. 누르면 그 화면으로 갑니다.
+                      </p>
+                      <p>• 첫 경기 준비, 빈 선발 자리, 못 뛰는 선발, 훈련, 핸드폰 답장이 있을 때만 보입니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 종료',
+                  body: (
+                    <>
+                      <div className="space-y-1.5 rounded-md bg-canvas px-2.5 py-2 text-[11px]" aria-hidden>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[15px] font-black leading-none text-emerald-300">승리</span>
+                          <span className="font-bold text-amber-200">★ MOM 9번 · 8.4</span>
+                        </div>
+                        <div className="grid grid-cols-[1fr_1px_1fr] gap-2.5 text-[10.5px] text-slate-200">
+                          <span className="text-right">9번 28', 71'</span>
+                          <span className="bg-line" />
+                          <span>11번 55'</span>
+                        </div>
+                      </div>
+                      <p>• 승패, 골 넣은 선수, MOM, 내 팀에서 평점이 높은 세 명이 한곳에 나옵니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '줄임말',
+                  body: (
+                    <>
+                      <dl className="space-y-1 rounded-md bg-canvas px-2.5 py-2 text-[11px]">
+                        {WORD_CHANGES.map(([before, after]) => (
+                          <div key={before} className="flex items-center gap-2">
+                            <dt className="w-14 shrink-0 font-display text-slate-500 line-through">{before}</dt>
+                            <dd className="font-bold text-slate-100">{after}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p>• OVR, FFP, xG처럼 남긴 말의 뜻은 가이드북에 모아 두었습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '처음 하는 감독',
+                  body: <p>• 게임을 처음 열면 튜토리얼이 먼저 나옵니다. 첫 화면에서 언제든 다시 봅니다.</p>,
+                },
+                {
+                  title: '휴대폰 화면',
+                  body: <p>• 시즌 화면의 위쪽과 클럽하우스의 단추를 줄이고, 전술 화면에서 겹친 상자를 걷어 냈습니다.</p>,
+                },
+              ]}
+            />
+          )}
+
+          {activeTab === 'v1550' && (
+            <UpdateSheet
+              version="v15.5.0"
+              headline="1대1이 진짜 1대1이 됐습니다"
+              dek="직접 보는 경기의 마무리와 패스가 달라졌습니다. 혼자 하는 모든 모드에 적용됩니다."
+              sections={[
+                {
+                  title: '골키퍼와 1대1',
+                  body: (
+                    <>
+                      <Suspense fallback={<div className="aspect-[4/1] w-full rounded-md bg-raised" />}>
+                        <MatchMotionStrip set="finishes" />
+                      </Suspense>
+                      <p>
+                        • 앞을 막는 수비가 없을 때만 <strong className="text-amber-200">1대1 찬스</strong>가 뜹니다.
+                      </p>
+                      <p>• 박스 앞에서 급하게 때리지 않고 키퍼 앞까지 몰고 갑니다. 구석에 넣거나, 띄우거나, 키퍼를 제칩니다.</p>
+                      <p>• 열에 한 번 들어가던 1대1이 이제 세 번에 한 번쯤 골이 됩니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '원터치 연계',
+                  body: (
+                    <>
+                      <ComboSketch />
+                      <p>• 동료 둘이 다가와 받아 주고, 짧은 패스를 주고받다 마지막 패스를 찌릅니다.</p>
+                      <p>• 점유율 전술에서 가장 많습니다. 역습은 곧장 앞으로 찌릅니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '개인기',
+                  body: <p>• 드리블이 좋은 선수는 앞에 한 명만 있으면 제치고 들어갑니다. 개인기가 두 배쯤 자주 나옵니다.</p>,
+                },
+                {
+                  title: '중계',
+                  body: (
+                    <>
+                      <p>• 골이 어떻게 들어갔는지 문장과 골 표시에 나옵니다. 칩슛, 헤더, 원터치 2번 연계처럼요.</p>
+                      <p>• 경고, 선방, 교체 문장이 여러 가지로 늘었습니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+          {activeTab === 'v1540' && (
+            <UpdateSheet
+              version="v15.4.0"
+              headline="친구가 자리를 비워도 경기가 이어집니다"
+              dek="멀티플레이의 끝없는 대기를 없앴습니다. 퇴장 정지와 저장 파일 불러오기가 새로 생겼습니다."
+              sections={[
+                {
+                  title: '멀티플레이의 기다리는 시간',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {WAITS.map(([label, limit]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 font-mono text-[14px] font-extrabold text-amber-200 tabular-nums">{limit}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 시간이 다 지나면 지금 설정대로 이어집니다. 남은 시간은 화면에 나옵니다.</p>
+                      <p>
+                        • 멀티 리그 방장은 30초 뒤부터 <strong className="text-emerald-300">[기다리지 않고 진행]</strong>을 누를 수 있습니다.
+                      </p>
+                      <p>• 1대1 대전은 결과를 보내다 끊기면 저절로 다시 보내고, 상대가 떠난 방에서 바로 나갈 수 있습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '퇴장 정지',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {BAN.map(([when, what, isOut]) => (
+                          <div key={when} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{when}</div>
+                            <div className={`mt-0.5 text-[12px] font-extrabold whitespace-nowrap ${isOut ? 'text-rose-300' : 'text-emerald-300'}`}>
+                              {what}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>• 레드카드를 받으면 어느 대회든 다음 1경기를 쉽니다. 나와 붙은 상대 선수도 같습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '저장 파일 불러오기',
+                  body: <p>• 첫 화면 맨 아래에서 저장 파일을 내보내고, 다른 기기에서 불러옵니다.</p>,
+                },
+                {
+                  title: '바로잡은 것',
+                  body: (
+                    <>
+                      <p>• 무료로 승격한 유스를 바로 팔던 문제, 골키퍼 없이 뛰던 구단, 새로고침하면 바뀌던 소속을 고쳤습니다.</p>
+                      <p>• 선수 17명의 포지션을 EA FC 27 기준으로 맞추고, 실제 규칙과 다르던 안내문을 고쳤습니다.</p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1530' && (
             <UpdateSheet
               version="v15.3.0"
-              isLatest
               headline="감독과 감독 옷을 새로 그렸습니다"
               dek="얼굴과 몸매, 머리 모양 18가지, 옷 25벌이 모두 바뀌었고 새 옷 10벌이 들어왔습니다."
               sections={[
@@ -354,163 +581,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v1510' && (
-            <UpdateSheet
-              version="v15.1.0"
-              headline="공이 발에 붙고, 경기장이 넓어졌습니다"
-              dek="2D 경기가 더 부드럽게 움직입니다. 헤딩과 선방과 발재간의 동작도 크게 다시 잡았습니다."
-              sections={[
-                {
-                  title: '더 커진 동작',
-                  body: (
-                    <>
-                      <Suspense fallback={<div className="aspect-[2/1] w-full rounded-md bg-raised" />}>
-                        <MatchMotionStrip set="bodies" />
-                      </Suspense>
-                      <p>
-                        • 헤딩은 몸을 활처럼 젖혔다가 <strong className="text-emerald-300">이마로 내리찍습니다</strong>. 골키퍼는 손과 발을 끝까지 뻗습니다.
-                      </p>
-                      <p>• 트래핑과 발재간에서 팔과 다리가 서로 반대로 크게 움직입니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '발에 붙는 공',
-                  body: (
-                    <>
-                      <p>• 드리블할 때 달리는 발 바로 앞에서 공이 구릅니다.</p>
-                      <p>• 트래핑과 발재간은 공을 만지는 발에, 킥은 발끝에 공이 붙습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '넓어진 경기장',
-                  body: (
-                    <>
-                      <svg viewBox="0 0 174 82" className="block h-auto w-full rounded-md bg-raised" shapeRendering="crispEdges" aria-hidden>
-                        <rect x="0.5" y="0.5" width="173" height="81" fill="#24512f" stroke="#a7f3d0" />
-                        <path d="M87 1v80M1 20h22v42h-22M173 20h-22v42h22" fill="none" stroke="#a7f3d0" strokeOpacity="0.55" />
-                        <rect x="12.5" y="6.5" width="149" height="69" fill="none" stroke="#e2e8f0" strokeOpacity="0.7" strokeDasharray="3 3" />
-                      </svg>
-                      <p>
-                        • 가로와 세로가 <strong className="text-emerald-300">16%</strong>씩 넓어졌습니다. 점선이 예전 크기입니다.
-                      </p>
-                      <p>• 화면에서만 넓어졌습니다. 경기 결과를 정하는 방식은 그대로입니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '부드러운 움직임',
-                  body: <p>• 휴대폰에서 한 장면을 그리는 시간이 40% 넘게 줄었습니다.</p>,
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1500' && (
-            <UpdateSheet
-              version="v15.0.0"
-              headline="2D 경기의 선수를 새로 그렸습니다"
-              dek="337가지 동작을 모두 더 촘촘한 도트로 바꾸고, 공과 몸이 부딪칠 때의 타격감을 키웠습니다."
-              sections={[
-                {
-                  title: '새 선수 그림',
-                  body: (
-                    <>
-                      <Suspense fallback={<div className="aspect-[2/1] w-full rounded-md bg-raised" />}>
-                        <MatchMotionStrip />
-                      </Suspense>
-                      <p>
-                        • 도트가 <strong className="text-emerald-300">1.5배 촘촘</strong>합니다. 머리 모양 17가지를 앞, 옆, 뒤에서 모두 새로 그렸습니다.
-                      </p>
-                      <p>• 킥, 발리, 태클 자세를 다시 잡았습니다. 휴대폰에서는 선수가 더 크게 보입니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '부딪칠 때',
-                  body: (
-                    <ul className="grid grid-cols-2 gap-1.5">
-                      {CONTACTS.map(([label, what, color]) => (
-                        <li key={label} className="rounded-md bg-raised px-2 py-1.5">
-                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-white">
-                            <svg viewBox="0 0 9 9" className="h-3 w-3 shrink-0" shapeRendering="crispEdges" aria-hidden>
-                              <path d="M4 0h1v2h1v1h1v1h2v1h-2v1h-1v1h-1v2h-1v-2h-1v-1h-1v-1h-2v-1h2v-1h1v-1h1z" fill={color} />
-                              <path d="M4 3h1v1h1v1h-1v1h-1v-1h-1v-1h1z" fill="#ffffff" />
-                            </svg>
-                            {label}
-                          </div>
-                          <div className="mt-0.5 text-[10px] text-slate-400">{what}</div>
-                        </li>
-                      ))}
-                    </ul>
-                  ),
-                },
-                {
-                  title: '배속과 설정',
-                  body: (
-                    <>
-                      <p>• 1배속에서 가장 크고, 2배속에서는 약하고, 4배속에서는 거의 없습니다.</p>
-                      <p>• 기기에서 [동작 줄이기]를 켜면 화면이 멈칫하거나 흔들리지 않습니다.</p>
-                      <p>• 그림만 바뀌었습니다. 경기 결과를 정하는 방식은 그대로입니다.</p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1421' && (
-            <UpdateSheet
-              version="v14.2.1"
-              headline="뽑은 드림 팀이 사라지지 않습니다"
-              dek="드림 매치의 저장 문제와, 퇴장당한 선수가 연장전에 다시 뛰던 문제를 고쳤습니다."
-              sections={[
-                {
-                  title: '드림 매치에서 뽑은 팀',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        {DRAFTED_TEAM.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>
-                        • 사라진 팀은 그 뒤에 새 팀을 뽑지 않았다면 돌아옵니다. 빈 골키퍼 자리는 <strong className="text-emerald-300">[이어 뽑기]</strong>로 채웁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '퇴장당한 선수',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        {SENT_OFF.map(([label, before, after]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 text-[11px] whitespace-nowrap">
-                              <span className="text-slate-500">{before}</span>
-                              <span className="px-0.5 text-slate-600">→</span>
-                              <span className="font-extrabold text-emerald-300">{after}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 시즌, 드림 매치, 토너먼트, 멀티플레이에 모두 적용됩니다. 선발끼리 자리를 바꾸는 것은 됩니다.</p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
           </div>
         </div>
 

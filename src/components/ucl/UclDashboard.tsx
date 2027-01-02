@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { SQUAD_RIGHT_PANEL_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
@@ -95,6 +96,7 @@ import { MatchDetailModal } from '../common/MatchDetailModal';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
 import { PitchBoard, type SlotRef } from '../common/PitchBoard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
+import { SuspensionChip } from '../common/SuspensionChip';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { PlayerNameButton } from '../common/PlayerNameButton';
@@ -350,6 +352,7 @@ export function UclDashboard() {
   const [inspectedTie, setInspectedTie] = useState<UclKnockoutTie | null>(null);
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
+  const revealSquadPanel = useRevealSquadPanel();
   const squadRightTabs = useMemo<
     readonly ('tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats')[]
   >(() => ['tactics', 'effects', 'training', 'academy', 'growth', 'stats'], []);
@@ -2421,7 +2424,7 @@ export function UclDashboard() {
                       </div>
                     </div>
                     <div className="min-w-0 bg-canvas px-2 py-2">
-                      <div className="text-[10px] text-slate-500">기대득점 xG</div>
+                      <div className="text-[10px] text-slate-500">기대 득점 xG</div>
                       <div className="text-xs font-extrabold text-sky-300 mt-0.5">
                         {lastMatch.homeXg.toFixed(1)} : {lastMatch.awayXg.toFixed(1)}
                       </div>
@@ -3310,15 +3313,15 @@ export function UclDashboard() {
                         id="ucl-squad-line-ovr"
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[11px] font-bold text-slate-400 tabular-nums"
                       >
-                        A{' '}
+                        공격{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveAtt)}
                         </strong>{' '}
-                        / M{' '}
+                        중원{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveMid)}
                         </strong>{' '}
-                        / D{' '}
+                        수비{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveDef)}
                         </strong>
@@ -3431,15 +3434,15 @@ export function UclDashboard() {
                     }
                     headerRight={
                       <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold text-slate-400 tabular-nums">
-                        A{' '}
+                        공격{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveAtt)}
                         </strong>{' '}
-                        / M{' '}
+                        중원{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveMid)}
                         </strong>{' '}
-                        / D{' '}
+                        수비{' '}
                         <strong className="text-white">
                           {formatDecimal1(ratings.effectiveDef)}
                         </strong>
@@ -3454,9 +3457,10 @@ export function UclDashboard() {
 
               {/* Right: Switchable [선수 전술 | 감독·효과 | 훈련장 | 아카데미 | 성장 기록 | 목록·기록] Panel beside Live Formation (7 cols) */}
               <div
+                id={SQUAD_RIGHT_PANEL_ID}
                 ref={squadRightRef}
                 {...squadRightSwipeHandlers}
-                className="lg:col-span-7 space-y-2.5"
+                className="scroll-mt-14 lg:col-span-7 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="grid w-full grid-cols-3 border-b border-line xl:flex">
@@ -3807,6 +3811,7 @@ export function UclDashboard() {
                                     const mt = getMoraleTier(cond.morale);
                                     return (
                                       <>
+                                        <SuspensionChip condition={cond} compact />
                                         {inj && cond.injury && (
                                           <PixelStatusIcon
                                             variant="injury"
@@ -3942,10 +3947,12 @@ export function UclDashboard() {
           onOpenTrainingTab={() => {
             setTab('squad');
             setSquadRightTab('training');
+            revealSquadPanel();
           }}
           onOpenAcademyTab={() => {
             setTab('squad');
             setSquadRightTab('academy');
+            revealSquadPanel();
           }}
           onOpenMatchTab={() => setTab('match')}
           onOpenTrophyCabinet={handleOpenTrophyCabinet}

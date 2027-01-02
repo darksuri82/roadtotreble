@@ -36,7 +36,7 @@ export function UnifiedTacticsStrip({
   return (
     <div className="space-y-1.5">
       {/* Minimal 1-Line Unified Tactical Zone Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-raised/40 px-2.5 py-1.5 text-[11px]">
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-black tabular-nums ${fitBadgeCls}`}
@@ -60,20 +60,20 @@ export function UnifiedTacticsStrip({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {matchup.zones.map((z) => {
             const cls =
               z.status === 'up'
-                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                ? 'text-emerald-300'
                 : z.status === 'down'
-                  ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
-                  : 'border-line-strong bg-raised/50 text-slate-400';
+                  ? 'text-rose-300'
+                  : 'text-slate-400';
             const arrow = z.status === 'up' ? '▲' : z.status === 'down' ? '▼' : '▬';
             return (
               <span
                 key={z.id}
                 title={`${z.label} (${ZONE_ROLE_DESC[z.id]}): ${z.detail}`}
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${cls}`}
+                className={`inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ${cls}`}
               >
                 <span>{z.shortLabel}</span>
                 <span className="text-[10px]">{arrow}</span>

@@ -182,17 +182,21 @@ import {
   resolveKeeperDiveSide,
   resolveShotEtaAtKeeper,
   stepKeeperShotSavePose,
+  stepRoundedKeeperBody,
   resolvePassFlightTiming,
 } from './pitchSkillBallPhysics';
 import { resolveLiveFinalBallFocalPref, resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
+import { noteMoveShot } from './pitchMoveLedger';
 import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG, noteLiveMomentStrike } from './pitchLiveResolve';
+import { isKeeperBeaten } from './pitchOneOnOne';
 import { applyBreakChaseToDefender, resolveBreakChaseFrame } from './pitchBreakChase';
 import type { BreakChaseFrame } from './pitchBreakChase';
 import {
   INDIVIDUAL_LICENSE_CHOICE_FLOOR,
   resolveCarrierTakeOnTendency,
   resolveIndividualLicense,
+  resolveLoneMarkerPull,
 } from './pitchIndividualLicense';
 import { LIVE_CONFIDENCE_PASS_LEAN, LIVE_CONFIDENCE_SHOOT_LEAN } from './pitchLiveConfidence';
 import { resolveAttrPac } from './attributeEngine';
@@ -1316,6 +1320,34 @@ export const OPEN_PLAY_SHOT_AIM_DEPTH = 0.995;
 export const OPEN_PLAY_SHOT_CORNER_MIN_Y = 0.415;
 export const OPEN_PLAY_SHOT_CORNER_MAX_Y = 0.585;
 
+/** v15.6 how finely he looks along the goal mouth for the way in, once the keeper is on the grass. */
+const EMPTY_NET_AIM_STEPS = 6;
+/** ... and the stretch of it with the most room past everyone between him and the line, the man lying there included. */
+export function pickEmptyNetY(fromX: number, fromY: number, goalX: number, defenders: readonly PlayerAgentState[]): number {
+  const lx = (goalX - fromX) * PITCH_LENGTH_M;
+  let best = 0.5;
+  let bestM = -1;
+  for (let k = 0; k <= EMPTY_NET_AIM_STEPS; k += 1) {
+    const ty = lerp(OPEN_PLAY_SHOT_CORNER_MIN_Y, OPEN_PLAY_SHOT_CORNER_MAX_Y, k / EMPTY_NET_AIM_STEPS);
+    const ly = (ty - fromY) * PITCH_WIDTH_M;
+    const len2 = Math.max(1e-4, lx * lx + ly * ly);
+    let clearM = 9;
+    for (const d of defenders) {
+      if (d.sentOff) continue;
+      const dx = (d.x - fromX) * PITCH_LENGTH_M;
+      const dy = (d.y - fromY) * PITCH_WIDTH_M;
+      const t = (dx * lx + dy * ly) / len2;
+      if (t <= 0 || t > 1.1) continue;
+      clearM = Math.min(clearM, Math.hypot(lx * t - dx, ly * t - dy));
+    }
+    if (clearM > bestM) {
+      bestM = clearM;
+      best = ty;
+    }
+  }
+  return best;
+}
+
 /**
  * v12.35 honest open-play shot. The shooter picks a corner of the real goal (`atkX 0.995`,
  * y `0.415..0.585`) and nothing else: never a defender's body, never the keeper's reach. His finishing
@@ -1332,6 +1364,7 @@ export function launchOpenPlayShotOnGoal(
   shotStyle: PitchShotStyleId,
   recordLiveShot: RecordLiveShotFn,
   xgDelta: number,
+  finish?: { kind: 'one_on_one' | 'chip' | 'round' },
 ): void {
   const defenders = isHome ? state.awayAgents : state.homeAgents;
   const fromX = state.ball.x;
@@ -1378,10 +1411,25 @@ export function launchOpenPlayShotOnGoal(
     if (nearLaneClearance(other) > chosenClearance) side = other;
   }
   const cornerInset = nextSimRng(state) * 0.04;
-  const cornerY = side < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y + cornerInset : OPEN_PLAY_SHOT_CORNER_MAX_Y - cornerInset;
+  let cornerY = side < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y + cornerInset : OPEN_PLAY_SHOT_CORNER_MAX_Y - cornerInset;
+  // v15.6 the keeper is on the grass: only the men running back matter, so he rolls it past them
+  const keeperBeaten = state.liveResolve && isKeeperBeaten(state, defenders[0]);
+  if (keeperBeaten) {
+    cornerY = pickEmptyNetY(fromX, fromY, goalX, defenders);
+    side = cornerY < 0.5 ? -1 : 1;
+  }
 
   // 2) Execution: finishing keeps it inside the post, a poor strike drifts onto / past the frame
-  const keptOnTarget = nextSimRng(state) < resolveShotOnTargetChance(carrier, airborne, shotStyle === 'power_header');
+  // v15.5 through on goal he has time to look; with the keeper on the grass the net is empty
+  const calm = keeperBeaten
+    ? EMPTY_NET_ON_TARGET_BONUS
+    : finish
+      ? finish.kind === 'chip'
+        ? -CHIP_ON_TARGET_COST
+        : ONE_ON_ONE_ON_TARGET_BONUS
+      : 0;
+  const keptOnTarget =
+    nextSimRng(state) < Math.min(0.97, resolveShotOnTargetChance(carrier, airborne, shotStyle === 'power_header') + calm);
   const postY = side < 0 ? GOAL_POST_Y_MIN : GOAL_POST_Y_MAX;
   let aimY = cornerY;
   let frameStrike = false;
@@ -1470,6 +1518,9 @@ export function launchOpenPlayShotOnGoal(
     isGoal: false,
     xgDelta: state.liveResolve ? liveXg : onTargetAim ? xgDelta : xgDelta * 0.6,
   });
+  // v15.5 a live chip hangs over the keeper and drops in under the bar (it used to clear the bar every time)
+  const liveChip = state.liveResolve && shotStyle === 'chip_lob';
+  const chipSec = clamp(0.95 + meterDist(goalX - fromX, aimY - fromY) * 0.022, 1.08, 1.45);
   launchBallisticShot({
     state,
     shotStyle,
@@ -1480,7 +1531,9 @@ export function launchOpenPlayShotOnGoal(
     toY: aimY,
     targetTeamIsHome: null,
     targetIdx: null,
+    ...(liveChip ? { duration: chipSec, lineZ: 0.12 + nextSimRng(state) * 0.14 } : {}),
   });
+  noteMoveShot(state, isHome, fromX, fromY);
   // v12.37 strike height. A body only blocks a ball between shin and waist, so the height the ball
   // leaves the boot with decides who can get to it: a mishit balloons past the crowd and runs out,
   // a frame strike arrives under the bar, and part of the clean strikes rise towards the top half
@@ -1499,9 +1552,50 @@ export function launchOpenPlayShotOnGoal(
     resolved: false,
     shooterIdx: carrier.slotIndex,
     xg: liveXg,
-    ...(state.liveResolve ? { curlReadDelaySec: resolveCurlReadDelaySec(carrier, shotStyle) } : {}),
+    ...(state.liveResolve
+      ? {
+          // v15.5 off his line, he has to turn and get back before a chip is his to reach for
+          curlReadDelaySec: liveChip
+            ? chipSec * CHIP_KEEPER_STRANDED_SHARE
+            : resolveCurlReadDelaySec(carrier, shotStyle) + (finish?.kind === 'one_on_one' ? resolveOneOnOneReadDelaySec(carrier) : 0),
+          ...(keeperBeaten ? { keeperBeaten: true } : {}),
+        }
+      : {}),
   };
+  if (state.liveResolve) {
+    state.lastLiveFinish = {
+      isHome,
+      actorIdx: carrier.slotIndex,
+      at: state.simTime,
+      kind: finish
+        ? keeperBeaten
+          ? 'round'
+          : finish.kind
+        : liveChip
+          ? 'chip'
+          : shotStyle === 'power_header'
+            ? 'header'
+            : 'plain',
+      distM: meterDist(fromX - goalX, fromY - 0.5),
+    };
+  }
 }
+
+/** v15.5 how much surer a man through on goal finds the target / with the keeper taken out of it. */
+export const ONE_ON_ONE_ON_TARGET_BONUS = 0.06;
+export const EMPTY_NET_ON_TARGET_BONUS = 0.22;
+/** v15.5 a chip is the harder ball to hit: how much less often it is on target than a plain strike. */
+export const CHIP_ON_TARGET_COST = 0.17;
+/**
+ * v15.5 a keeper coming out on his feet is caught between steps: he goes down a beat later for a finish
+ * from a man who has looked up and waited for him (more for a clean finisher).
+ */
+export const ONE_ON_ONE_READ_DELAY_MAX_SEC = 0.11;
+export function resolveOneOnOneReadDelaySec(shooter: Pick<PlayerAgentState, 'profile'>): number {
+  return ONE_ON_ONE_READ_DELAY_MAX_SEC * clamp((shooter.profile.attrs.sho - 55) / 35, 0.25, 1);
+}
+/** v15.5 the share of a chip's flight the keeper who came out is under it. */
+export const CHIP_KEEPER_STRANDED_SHARE = 0.72;
 
 /** Raises the launch so a shot already struck reaches the goal line at `lineZ` (never lowers it). */
 function liftShotToLineHeight(ball: PitchSimState['ball'], lineZ: number): void {
@@ -3510,6 +3604,8 @@ export function executeCarrierUtilityDecision(
         // v12.82.0 the 1v1 focal point out wide with his man alone in front of him goes at him (the
         // duel itself is still his dribbling against that defender)
         takeOnScore += resolveFocalIsoTakeOnBonus(prof, carrier.y, cover);
+        // v15.5 one man alone between a real dribbler and the space behind him: he goes at him
+        takeOnScore += decisionTemp * resolveLoneMarkerPull({ dri: prof.attrs.dri, license, depth: carrierDepth, cover });
       }
     }
     // v12.37 protecting a lead: no take-ons in the own half
@@ -5267,6 +5363,9 @@ export function updateTeamAgentsTactical(params: {
       }
     }
 
+    // v15.5 a man offering for the next one-touch ball of a live attack is moved by the combination
+    if (state.director?.live && i !== 0 && agents[i].directorSteerAt === state.simTime) continue;
+
     // Active skill move owns actor coordinates cleanly
     if (
       state.activeSkillMove &&
@@ -5409,6 +5508,7 @@ export function updateTeamAgentsTactical(params: {
         // v12.59 a curler's swerve is read a beat late (live-resolved match only)
         if (
           state.openPlayShot.onTargetAim &&
+          !state.openPlayShot.keeperBeaten &&
           sb.flightElapsed >= dive.reactionSec + (state.openPlayShot.curlReadDelaySec ?? 0)
         ) {
           const share = Math.abs(sdx) > 1e-4 ? clamp((agent.x - sb.x) / sdx, 0, 1) : 0;
@@ -5428,9 +5528,11 @@ export function updateTeamAgentsTactical(params: {
           // v12.78 the step across, then the take-off timed so his full stretch meets the ball
           const eta = resolveShotEtaAtKeeper(sb, agent.x, resolveKeeperReachAlongX(reachM, Math.abs(lineY - agent.y) * PITCH_WIDTH_M));
           stepKeeperShotSavePose(agent, gap, resolveKeeperDiveSide(fromY, lineY), eta, predictShotZ(sb, eta), effDt);
-        } else {
+        } else if (!state.openPlayShot.keeperBeaten) {
           // v12.78 watching it come (before the read / a shot going wide): the set, never a frozen frame
           stepKeeperShotSavePose(agent, 0, 0, 99, 0.1, effDt);
+        } else {
+          stepRoundedKeeperBody(state, agent, effDt);
         }
         continue;
       }

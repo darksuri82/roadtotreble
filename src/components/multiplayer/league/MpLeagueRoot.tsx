@@ -838,6 +838,7 @@ export function MpLeagueRoot({
         ackKeys={activity.ackKeys ?? []}
         onlinePlayerIds={onlinePlayerIds}
         hostPlayerId={room.host_player_id}
+        waitSince={live.waitSince}
         onLeaveRoom={onLeaveRoom}
         onSubmitBarrier={async (submission: MpTacticSubmission) => {
           const res = await submitTacticBarrier(room.id, playerId, submission);
@@ -961,6 +962,7 @@ export function MpLeagueRoot({
       }
       onSetAutoMs={host.setAutoMs}
       onForceResume={host.forceResume}
+      onForceWaitStep={host.forceWaitStep}
       onLeaveRoom={onLeaveRoom}
     />
   );

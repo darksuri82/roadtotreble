@@ -1296,7 +1296,7 @@ export function OffseasonWizard() {
                       '빈자리는 17~19세 새 유망주로 채워 늘 3명을 둡니다.',
                       '지금 1명을 무료로 올려도 되고, 시즌 중에 스쿼드의 아카데미에서 올려도 됩니다.',
                       '성골 유스는 적응 기간이 없고 훈련이 30% 빠릅니다. 유지비와 재계약금은 OVR 84까지 무료, 85부터 절반입니다.',
-                      '16명이 다 찼으면 내보낼 선수 1명을 골라야 합니다. 내보낸 선수는 바로 FA 시장으로 갑니다.',
+                      '16명이 다 찼으면 내보낼 선수 1명을 골라야 합니다. 내보낸 선수는 다른 구단으로 갑니다.',
                     ]}
                   />
                 </div>
@@ -1459,8 +1459,8 @@ export function OffseasonWizard() {
                         }
                         headerRight={
                           <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums">
-                            A <strong className="text-white">{formatDecimal1(activeRatings.effectiveAtt)}</strong> · M{' '}
-                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveMid)}</strong> · D{' '}
+                            공격 <strong className="text-white">{formatDecimal1(activeRatings.effectiveAtt)}</strong> 중원{' '}
+                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveMid)}</strong> 수비{' '}
                             <strong className="text-white">{formatDecimal1(activeRatings.effectiveDef)}</strong>
                           </span>
                         }

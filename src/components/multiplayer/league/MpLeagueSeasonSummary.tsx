@@ -12,6 +12,7 @@ import {
 import { SwipeTable } from '../../common/SwipeTable';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
 import { Fragment, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { FORMATIONS } from '../../../data/formations';
 import { computeSquadPlayerAnalytics } from '../../../engine/analyticsEngine';
 import { buildAiClubRoster, getLeagueById } from '../../../engine/dataLoader';
@@ -91,6 +92,8 @@ interface MpLeagueSeasonSummaryProps {
   h2hByClub?: Record<string, MpH2HRecord>;
   acked: boolean;
   waitingNames: string[];
+  /** v15.4 time left at this step */
+  waitSlot?: ReactNode;
   canContinue: boolean;
   onContinue: () => void;
   onClose?: () => void;
@@ -1093,7 +1096,7 @@ export function MpFriendSquadTab({
                           {(r.awakeningGain ?? 0) > 0 ? (
                             <span className="text-rose-300 font-bold"> (각성)</span>
                           ) : null}
-                          {r.stamina !== null ? ` · STA ${r.stamina}` : ''} ·{' '}
+                          {r.stamina !== null ? ` · 스태미나 ${r.stamina}` : ''} ·{' '}
                           <span className="whitespace-nowrap">
                             {formatMainPositions({ mainPositions: r.mainPositions })}
                           </span>
@@ -1169,6 +1172,7 @@ export function MpLeagueSeasonSummary({
   h2hByClub,
   acked,
   waitingNames,
+  waitSlot,
   canContinue,
   onContinue,
   onClose,
@@ -1318,6 +1322,7 @@ export function MpLeagueSeasonSummary({
             </div>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {!headingToUcl && waitSlot}
               {!headingToUcl && (
                 acked ? (
                   <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-[11px] font-bold text-slate-400">
@@ -1419,7 +1424,8 @@ export function MpLeagueSeasonSummary({
                 </div>
               </div>
 
-              <div className="shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {waitSlot}
                 {acked ? (
                   <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-line px-4 py-2.5 text-xs font-bold text-slate-400">
                     <Hourglass className="w-3.5 h-3.5 shrink-0 text-sky-300" />

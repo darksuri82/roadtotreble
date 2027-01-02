@@ -1667,7 +1667,8 @@ export function ClubhouseCampusView({
       <div className="rounded-lg border border-line bg-panel px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 sm:px-2 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
+            {/* on a phone the zone bar below already says where he is */}
+            <span className="max-sm:hidden inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 sm:px-2 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
               <Compass className="h-3 w-3 shrink-0 text-emerald-300" />
               <span className="hidden sm:inline">
                 {activeScene === 'indoor' ? '본관 실내' : '야외 캠퍼스'} ·{' '}
@@ -2238,7 +2239,7 @@ export function ClubhouseCampusView({
                                 : ''}
                           </span>
                           <span className="font-mono text-slate-400 tabular-nums">
-                            ATT {activeNpc.player.att} / MID {activeNpc.player.mid} / DEF{' '}
+                            공격 {activeNpc.player.att} 중원 {activeNpc.player.mid} 수비{' '}
                             {activeNpc.player.def}
                           </span>
                         </div>
@@ -2425,8 +2426,8 @@ export function ClubhouseCampusView({
                       <div className="rounded-md border border-line bg-canvas p-2.5 flex items-center justify-between text-xs tabular-nums">
                         <span className="text-slate-400 font-semibold">지금 전력</span>
                         <span>
-                          ATT <strong className="text-white">{formatDecimal1(ratings.effectiveAtt)}</strong> · MID{' '}
-                          <strong className="text-white">{formatDecimal1(ratings.effectiveMid)}</strong> · DEF{' '}
+                          공격 <strong className="text-white">{formatDecimal1(ratings.effectiveAtt)}</strong> 중원{' '}
+                          <strong className="text-white">{formatDecimal1(ratings.effectiveMid)}</strong> 수비{' '}
                           <strong className="text-white">{formatDecimal1(ratings.effectiveDef)}</strong>
                         </span>
                       </div>

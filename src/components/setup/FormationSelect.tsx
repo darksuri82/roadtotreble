@@ -123,7 +123,7 @@ export function FormationSelect() {
       {/* Header + Compact Active Club/Manager Profile Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="hud-eyebrow">STEP 1</p>
+          <p className="hud-eyebrow">1단계</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white break-keep">
             구단과 포메이션
           </h1>

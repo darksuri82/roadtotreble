@@ -27,6 +27,8 @@ export interface PlayerConditionState {
   /** v12.89.0: tired legs from a friendly — `fatigueOvr` applies for this many more team matches */
   fatigueMatches?: number;
   fatigueOvr?: number;
+  /** v15.4 sent off: team matches still to sit out (any competition) */
+  suspendedMatches?: number;
 }
 
 export type PlayerConditionMap = Record<string, PlayerConditionState>;
@@ -60,6 +62,8 @@ export interface InjuryReturnNotification {
   /** v12.91 'cover': the player was out and `coverName` started for him (null: nobody could, he played hurt) */
   kind?: 'returned' | 'cover';
   coverName?: string | null;
+  /** v15.4 a 'cover' line for a suspended man (not an injured one) */
+  suspended?: boolean;
 }
 
 export type ManagerEventCategory =

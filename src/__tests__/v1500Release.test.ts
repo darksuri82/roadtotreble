@@ -43,10 +43,10 @@ describe('v15.0.0 release', () => {
     expect(text).toContain(`${PITCH_SPRITE_ART_SCALE}배 촘촘`);
   });
 
-  it('the guide has the rule, and the old and the new figure are loaded with the popup only', () => {
+  it('the guide has the rule, and the pictures are loaded with the popup only', () => {
     const rule = guideSrc.slice(guideSrc.indexOf('name="부딪치는 장면"'), guideSrc.indexOf('name="자동진행"'));
     expect(rule).toContain('[동작 줄이기]');
     expect(rule).toContain('결과에는 영향이 없습니다');
-    expect(whatsNewSrc.includes("lazy(() => import('./MatchMotionStrip'))")).toBe(isInReleaseWindow('v15.0.0'));
+    expect(whatsNewSrc).toContain("lazy(() => import('./MatchMotionStrip'))");
   });
 });

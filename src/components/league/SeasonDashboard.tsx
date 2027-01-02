@@ -31,6 +31,7 @@ import {
   formatMoraleLabel,
   getMoraleTier,
   isPlayerActivelyInjured,
+  isPlayerSuspended,
 } from '../../engine/conditionEngine';
 import {
   CUP_STAGE_LABELS,
@@ -108,6 +109,9 @@ import {
   shouldRenderLiveMatchBroadcast,
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
+import { SeasonTodoLine } from './SeasonTodoLine';
+import { SQUAD_PITCH_ID, SQUAD_SHAPE_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
+import { listSeasonTodos, type SeasonTodoId } from '../../engine/seasonTodoEngine';
 import { OpponentHistoryLine } from './OpponentHistoryLine';
 import { MatchReportPanel } from './MatchReportPanel';
 import {
@@ -115,7 +119,7 @@ import {
   type SquadRightPanelTab,
 } from './SquadManagerModal';
 import { ManagerPhoneSheet, type PhoneTarget } from '../phone/ManagerPhoneSheet';
-import { PhoneButton } from '../phone/PhoneButton';
+import { DOCK_BADGE_CLASS, DOCK_BUTTON_CLASS, PhoneButton } from '../phone/PhoneButton';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import {
@@ -216,6 +220,11 @@ export function SeasonDashboard() {
   const tabPanelClass = TAB_SLIDE_CLASS[tabView.dir];
   const [squadInitialTab, setSquadInitialTab] =
     useState<SquadRightPanelTab>('tactics');
+  // counts the buttons that ask for one of its panels, so the same one works a second time
+  const [squadOpenSeq, setSquadOpenSeq] = useState(0);
+  const revealSquadPanel = useRevealSquadPanel();
+  // v15.6 the first-kickoff steps move on once the line-up has been looked at
+  const [sawTactics, setSawTactics] = useState(false);
   const setActiveTab = useCallback(
     (next: SeasonTab) => {
       setTabView((prev) => {
@@ -224,6 +233,7 @@ export function SeasonDashboard() {
         const to = SEASON_TAB_ORDER.indexOf(next);
         return { tab: next, dir: to > from ? 'right' : 'left' };
       });
+      if (next === 'squad') setSawTactics(true);
       setBlockingModalFlags({ leagueTransferTabActive: next === 'transfer' });
     },
     [setBlockingModalFlags],
@@ -231,9 +241,11 @@ export function SeasonDashboard() {
   const openSquadAtRightTab = useCallback(
     (tab: SquadRightPanelTab) => {
       setSquadInitialTab(tab);
+      setSquadOpenSeq((n) => n + 1);
       setActiveTab('squad');
+      if (tab !== 'tactics') revealSquadPanel();
     },
-    [setActiveTab],
+    [setActiveTab, revealSquadPanel],
   );
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
@@ -1090,6 +1102,32 @@ export function SeasonDashboard() {
     },
   ];
 
+  // v15.6 the next things to do; nothing while a match or a window has the screen
+  const todos =
+    controlsBlocked || state.storyMode || season.currentRound >= season.totalRounds
+      ? []
+      : listSeasonTodos({
+          starters: state.starters,
+          bench: state.bench,
+          conditions: season.playerConditions,
+          focusedCount: season.focusedDevelopmentPlayerIds?.length ?? 0,
+          awakened: season.awakenedPlayers,
+          inbox: season.managerInbox,
+          firstKickoff: season.currentRound === 0 && (season.seasonNumber ?? 1) === 1 && legacyState.hallOfFame.length === 0,
+          sawTactics,
+          onMatchTab: activeTab === 'match',
+        });
+  const handleTodo = (id: SeasonTodoId) => {
+    if (id === 'first_match') setActiveTab('match');
+    else if (id === 'training') openSquadAtRightTab('training');
+    else if (id === 'reply_phone') setPhoneTarget({ tab: 'messages' });
+    else {
+      openSquadAtRightTab('tactics');
+      // the first look promises the tactics too: stop above them, not at the formation
+      revealSquadPanel(id === 'see_tactics' ? SQUAD_SHAPE_ID : SQUAD_PITCH_ID);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-3 sm:space-y-5">
       {state.storyMode && <StoryChecklistTracker />}
@@ -1144,7 +1182,7 @@ export function SeasonDashboard() {
                     ? 'border-line bg-canvas text-slate-400'
                     : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
               return (
-                <span className={`rounded border px-1.5 py-px text-[11px] font-bold whitespace-nowrap ${tone}`}>
+                <span className={`rounded border px-1.5 py-px text-[11px] font-bold whitespace-nowrap ${cupWon ? '' : 'max-sm:hidden'} ${tone}`}>
                   {label}
                 </span>
               );
@@ -1153,6 +1191,7 @@ export function SeasonDashboard() {
               title="경기 진행 방법"
               align="left"
               size="xs"
+              className="max-sm:ml-auto"
               guideTab="match"
               guideSection="guide-match-broadcast"
               items={[
@@ -1167,15 +1206,16 @@ export function SeasonDashboard() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums lg:justify-end">
-            <span className="whitespace-nowrap">
-              A <strong className="text-slate-200">{formatDecimal1(ratings.effectiveAtt)}</strong> · M{' '}
-              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveMid)}</strong> · D{' '}
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums lg:justify-end">
+            <span className="whitespace-nowrap" title="공격 · 중원 · 수비 전력">
+              공격 <strong className="text-slate-200">{formatDecimal1(ratings.effectiveAtt)}</strong> 중원{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveMid)}</strong> 수비{' '}
               <strong className="text-slate-200">{formatDecimal1(ratings.effectiveDef)}</strong>
             </span>
-            <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-300 whitespace-nowrap">
+            <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-300 whitespace-nowrap" title="팀 케미와 그만큼 오르내리는 전력">
               <Zap className="w-3 h-3" />
-              {chemistry.total} ({formatSignedDelta1(chemistry.chemistryOvrBonus, '+0.0')})
+              {chemistry.total}
+              <span className="max-sm:hidden">({formatSignedDelta1(chemistry.chemistryOvrBonus, '+0.0')})</span>
             </span>
             {(() => {
               const condMap = season.playerConditions;
@@ -1183,6 +1223,9 @@ export function SeasonDashboard() {
               const mTier = getMoraleTier(teamMorale);
               const injuredCount = [...state.starters, ...state.bench].filter(
                 (p) => p && isPlayerActivelyInjured(condMap?.[p.id]),
+              ).length;
+              const suspendedCount = [...state.starters, ...state.bench].filter(
+                (p) => p && isPlayerSuspended(condMap?.[p.id]),
               ).length;
 
               return (
@@ -1203,7 +1246,8 @@ export function SeasonDashboard() {
                     {mTier === 'frozen' && (
                       <PixelStatusIcon variant="morale_low" size={11} />
                     )}
-                    팀 사기 {formatMoraleLabel(teamMorale)}
+                    <span className="sm:hidden">사기 {teamMorale > 0 ? `+${teamMorale}` : teamMorale}</span>
+                    <span className="max-sm:hidden">팀 사기 {formatMoraleLabel(teamMorale)}</span>
                   </span>
                   {injuredCount > 0 && (
                     <span
@@ -1214,12 +1258,20 @@ export function SeasonDashboard() {
                       부상 {injuredCount}
                     </span>
                   )}
+                  {suspendedCount > 0 && (
+                    <span
+                      title="퇴장으로 다음 경기에 못 나오는 선수 수"
+                      className="inline-flex items-center rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-px text-[11px] font-bold text-rose-200 whitespace-nowrap"
+                    >
+                      정지 {suspendedCount}
+                    </span>
+                  )}
                 </>
               );
             })()}
             {nextTransferRound !== null && (
               <span
-                className="text-amber-300/90 whitespace-nowrap"
+                className="max-sm:hidden text-amber-300/90 whitespace-nowrap"
                 title={`${nextTransferRound}R이 끝나면 이적시장이 열립니다`}
               >
                 {season.transferWindows.filter((r) => r > 0 && r <= season.totalRounds).length > 1
@@ -1248,7 +1300,11 @@ export function SeasonDashboard() {
                 >
                   {season.budgetState.ffpTier >= 1
                     ? formatFfpBadgeSummary(season.budgetState.ffpTier)
-                    : `자금 €${season.budgetState.transferCashM}M`}
+                    : (
+                        <>
+                          <span className="max-sm:hidden">자금</span>€{season.budgetState.transferCashM}M
+                        </>
+                      )}
                 </span>
                 {season.budgetState.ffpTier >= 1 && (
                   <InfoHelpButton
@@ -1370,11 +1426,11 @@ export function SeasonDashboard() {
               </nav>
 
               <div
-                className={`grid gap-1.5 ${showNewsTab ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}
+                className={`grid gap-1 sm:gap-1.5 ${showNewsTab ? 'grid-cols-5' : 'grid-cols-3'}`}
               >
                 {showNewsTab && (
                   <PhoneButton
-                    className="col-span-2 sm:col-span-1"
+                    dock
                     disabled={controlsBlocked}
                     onOpen={() => setPhoneTarget({ tab: 'messages' })}
                   />
@@ -1385,17 +1441,17 @@ export function SeasonDashboard() {
                     type="button"
                     onClick={() => setNewsModalOpen(true)}
                     title="뉴스 · 이적 소문 · 커뮤니티 반응"
-                    className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-sky-500/15 hover:text-sky-100 ${
+                    className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-sky-500/15 hover:text-sky-100 ${DOCK_BUTTON_CLASS} ${
                       unreadNewsCount > 0
                         ? 'border-sky-400/60 bg-sky-500/10 text-sky-100'
                         : 'border-sky-400/30 text-sky-200'
                     }`}
                   >
                     <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                    <span className="truncate">뉴스 · 커뮤</span>
+                    <span className="truncate">뉴스<span className="max-sm:hidden"> · 커뮤</span></span>
                     {unreadNewsCount > 0 && (
-                      <span className="inline-flex items-center rounded bg-rose-600 px-1 py-px font-display text-[11px] font-black text-white leading-tight tabular-nums shrink-0">
-                        N{unreadNewsCount}
+                      <span className={`inline-flex items-center rounded bg-rose-600 px-1 py-px font-display text-[11px] font-black text-white leading-tight tabular-nums shrink-0 max-sm:rounded-full max-sm:px-1.5 max-sm:py-0 max-sm:font-sans max-sm:leading-4 ${DOCK_BADGE_CLASS}`}>
+                        <span className="max-sm:hidden">N</span>{unreadNewsCount}
                       </span>
                     )}
                   </button>
@@ -1413,11 +1469,11 @@ export function SeasonDashboard() {
                       disabled={controlsBlocked}
                       onClick={() => setAlwaysFaOpen(true)}
                       title={`자유계약(FA) 시장 · 시즌당 ${MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명까지`}
-                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
+                      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100 ${DOCK_BUTTON_CLASS}`}
                     >
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0 max-sm:-translate-x-1.5" />
                       <span className="truncate">FA 영입</span>
-                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[11px] font-black text-emerald-200 leading-tight shrink-0">
+                      <span className={`rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[11px] font-black text-emerald-200 leading-tight shrink-0 max-sm:border-0 max-sm:bg-transparent max-sm:text-slate-400 ${DOCK_BADGE_CLASS}`}>
                         {faRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
                       </span>
                     </button>
@@ -1428,10 +1484,10 @@ export function SeasonDashboard() {
                   type="button"
                   onClick={() => setLiveOddsOpen(true)}
                   title="라운드별 우승 · MVP 배당"
-                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-amber-500/18 hover:text-amber-100"
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-amber-500/18 hover:text-amber-100 ${DOCK_BUTTON_CLASS}`}
                 >
                   <TrendingUp className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="truncate">실시간 배당</span>
+                  <span className="truncate"><span className="max-sm:hidden">실시간 </span>배당</span>
                 </button>
 
                 <button
@@ -1439,7 +1495,7 @@ export function SeasonDashboard() {
                   type="button"
                   onClick={handleOpenTrophyCabinet}
                   title="트로피함 열기"
-                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-amber-500/25 ${
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-amber-500/25 ${DOCK_BUTTON_CLASS} ${
                     hasNewTrophies
                       ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
                       : 'border-amber-400/60 bg-amber-500/12 text-amber-100'
@@ -1447,11 +1503,11 @@ export function SeasonDashboard() {
                 >
                   <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="truncate">트로피함</span>
-                  <span className="rounded border border-amber-300/50 bg-amber-400/15 px-1 py-px font-display text-[11px] font-black text-amber-200 leading-tight shrink-0">
+                  <span className={`rounded border border-amber-300/50 bg-amber-400/15 px-1 py-px font-display text-[11px] font-black text-amber-200 leading-tight shrink-0 max-sm:border-0 max-sm:bg-transparent max-sm:text-slate-400 ${DOCK_BADGE_CLASS} ${hasNewTrophies ? 'max-sm:hidden' : ''}`}>
                     {liveTrophyItems.length}
                   </span>
                   {hasNewTrophies && (
-                    <span className="rounded bg-amber-400 px-1 py-px text-[11px] font-black text-slate-950 leading-tight shrink-0">
+                    <span className={`rounded bg-amber-400 px-1 py-px text-[11px] font-black text-slate-950 leading-tight shrink-0 ${DOCK_BADGE_CLASS}`}>
                       NEW
                     </span>
                   )}
@@ -1460,6 +1516,8 @@ export function SeasonDashboard() {
             </div>
           );
         })()}
+
+        <SeasonTodoLine todos={todos} onPick={handleTodo} />
 
         {/* Minimal Season Progress Bar */}
         <div
@@ -2037,7 +2095,7 @@ export function SeasonDashboard() {
       {activeTab === 'squad' && (
         <div className={tabPanelClass}>
         <SquadManagerModal
-          key={`squad-${squadInitialTab}`}
+          key={`squad-${squadInitialTab}-${squadOpenSeq}`}
           embedded
           initialRightTab={squadInitialTab}
           nextOpponent={

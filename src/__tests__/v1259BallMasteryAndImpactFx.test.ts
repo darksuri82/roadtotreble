@@ -667,7 +667,7 @@ describe('v12.59.0 the cut-in curler and the movement in the box', () => {
     expect(resolveCurlReadDelaySec(winger(0.2, 82, 0.2, 0), 'finesse_curler')).toBeLessThan(best * 0.5);
     expect(resolveCurlReadDelaySec(winger(0.9, 60, 0.2, 0.08), 'trivela_curler')).toBe(0);
     // only the live-resolved keeper reads it (the scripted mode is untouched)
-    expect(tacticalAiSrc).toContain('...(state.liveResolve ? { curlReadDelaySec: resolveCurlReadDelaySec(carrier, shotStyle) } : {})');
+    expect(tacticalAiSrc).toMatch(/\.\.\.\(state\.liveResolve\s+\? \{[\s\S]{0,260}: resolveCurlReadDelaySec\(carrier, shotStyle\)/);
   });
 
   it('17. the double movement: a check toward the ball, then the dart in behind his man on the far side - sharper for a clever striker, always in the box', () => {

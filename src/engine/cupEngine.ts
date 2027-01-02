@@ -390,6 +390,7 @@ export function advanceCupStage(params: {
               : 'D',
         goalDiff: finalResult.homeGoals - finalResult.awayGoals,
         cleanSheet: finalResult.awayGoals === 0,
+        result: finalResult,
         rng,
       });
     }
@@ -411,6 +412,7 @@ export function advanceCupStage(params: {
               : 'D',
         goalDiff: finalResult.awayGoals - finalResult.homeGoals,
         cleanSheet: finalResult.homeGoals === 0,
+        result: finalResult,
         rng,
       });
     }

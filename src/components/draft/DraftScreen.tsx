@@ -345,7 +345,7 @@ export function DraftScreen() {
                 )}
                 {activeTrait.id === 'super_sub' && (
                   <span className="hud-chip border-pink-400/40 bg-pink-500/15 text-pink-200">
-                    STA 86+
+                    스태미나 86+
                   </span>
                 )}
               </div>
@@ -488,7 +488,7 @@ export function DraftScreen() {
           {/* Live Team Ratings Strip (reflects previewCandidate in real time) */}
           <div className="grid grid-cols-4 gap-1.5 tabular-nums">
             <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
-              <div className="text-[10px] text-slate-400">ATT</div>
+              <div className="text-[10px] text-slate-400">공격</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.att || '-'}
                 {previewCandidate &&
@@ -508,7 +508,7 @@ export function DraftScreen() {
               </div>
             </div>
             <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
-              <div className="text-[10px] text-slate-400">MID</div>
+              <div className="text-[10px] text-slate-400">중원</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.mid || '-'}
                 {previewCandidate &&
@@ -528,7 +528,7 @@ export function DraftScreen() {
               </div>
             </div>
             <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
-              <div className="text-[10px] text-slate-400">DEF</div>
+              <div className="text-[10px] text-slate-400">수비</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.def || '-'}
                 {previewCandidate &&

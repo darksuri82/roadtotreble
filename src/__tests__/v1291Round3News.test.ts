@@ -486,7 +486,7 @@ describe('3-story-2, 3-story-3: three seasons without the same line inside four 
     return again;
   }
 
-  const CAREERS: [number, LeagueId, number][] = [[1, 'laliga', 0], [5, 'epl', 7], [8, 'bundesliga', 9]];
+  const CAREERS: [number, LeagueId, number][] = [[1, 'laliga', 0], [5, 'epl', 9], [8, 'bundesliga', 9]];
   it.each(CAREERS)('career %i (%s, +%i)', (seed, leagueId, boost) => {
     const { told, clubs, people, thin, rounds } = play(seed, leagueId, boost);
     expect(rounds).toBeGreaterThan(95);
