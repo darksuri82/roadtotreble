@@ -147,7 +147,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'line',
     categoryLabel: '라인 강화',
     shortBadge: '상시 공격 +2.0',
-    effectSummary: '어떤 전술이든 팀 공격력(A) +2.0',
+    effectSummary: '어떤 전술이든 팀 공격 전력 +2.0',
     accentColor: '#fb7185',
     avatar: {
       gender: 'male',
@@ -165,8 +165,8 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     roleTitle: '미드필드 전담 코치',
     category: 'line',
     categoryLabel: '라인 강화',
-    shortBadge: '상시 M +2.0',
-    effectSummary: '어떤 전술이든 팀 중원력(M) +2.0',
+    shortBadge: '상시 중원 +2.0',
+    effectSummary: '어떤 전술이든 팀 중원 전력 +2.0',
     accentColor: '#34d399',
     avatar: {
       gender: 'male',
@@ -184,8 +184,8 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     roleTitle: '수비 전담 코치',
     category: 'line',
     categoryLabel: '라인 강화',
-    shortBadge: '상시 D +2.0',
-    effectSummary: '어떤 전술이든 팀 수비력(D) +2.0',
+    shortBadge: '상시 수비 +2.0',
+    effectSummary: '어떤 전술이든 팀 수비 전력 +2.0',
     accentColor: '#60a5fa',
     avatar: {
       gender: 'male',
@@ -430,7 +430,7 @@ export function evaluateStaffCoachEffect(
       coach,
       isActiveNow: true,
       midDelta: STAFF_COACH_LINE_LIFT,
-      statusChip: '상시 · M +2.0',
+      statusChip: '상시 · 중원 +2.0',
     };
   }
   if (coachId === 'line_defense') {
@@ -439,7 +439,7 @@ export function evaluateStaffCoachEffect(
       coach,
       isActiveNow: true,
       defDelta: STAFF_COACH_LINE_LIFT,
-      statusChip: '상시 · D +2.0',
+      statusChip: '상시 · 수비 +2.0',
     };
   }
 

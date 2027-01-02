@@ -49,6 +49,7 @@ import {
   beginLiveMoment,
   resolveLiveGoalCredit,
   resolveLiveMoment,
+  noteOneOnOneOpen,
   stepLiveMoment,
 } from './pitchLiveResolve';
 import { resolveKeeperRoundChance, resolveKeeperRoundExit, resolveOneOnOneAct, resolveOneOnOneRunTarget } from './pitchOneOnOne';
@@ -6469,6 +6470,7 @@ function stepOneOnOne(state: PitchSimState, dt: number): boolean {
   }
   const before = state.oneOnOne;
   const act = resolveOneOnOneAct(state, isH, man);
+  noteOneOnOneOpen(state, isH, man.slotIndex, act !== null);
   if (act === null) return false;
   const one = state.oneOnOne;
   if (one && one !== before) state.stats.oneOnOnes = (state.stats.oneOnOnes ?? 0) + 1;

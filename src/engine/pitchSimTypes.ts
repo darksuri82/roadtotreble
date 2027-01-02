@@ -2030,8 +2030,10 @@ export interface PitchLiveMoment {
   /** the last time the play added to it (the final ball, then the strike): a fizzled chance ends from here */
   lastActAt: number;
   /** filled once the ball is dead / caught / cleared: what really happened */
-  outcome: 'goal' | 'save' | 'woodwork' | 'wide' | 'blocked' | 'cleared' | null;
+  outcome: 'goal' | 'save' | 'claimed' | 'woodwork' | 'wide' | 'blocked' | 'cleared' | null;
   outcomeAt: number | null;
+  /** a one-on-one a defender has got back in front of, since when (simTime) */
+  closedSince?: number;
   xg: number;
   /** v12.84 the strike's own xG once the chance is struck (render-only: how much slow-motion it earns) */
   strikeXg?: number;

@@ -5876,7 +5876,15 @@ function markPassRenderTraits(
     : ball.ownerIdx === null && Math.hypot(ball.vx, ball.vy) > 0.08;
   // v15.5 the ball weighted for a runner is a pass of the move as well (only a bounce is not)
   if (!p.bounce && p.passerIdx >= 0 && MOVE_PASS_FLIGHTS.has(p.flightType)) {
-    noteMovePass(state, p.passerIsHome, { t: state.simTime, idx: p.passerIdx, x: ball.x, y: ball.y, firstTime: oneTouch && !state.restart });
+    // the one place a pass is written down: each pass counts once
+    noteMovePass(state, p.passerIsHome, {
+      t: state.simTime,
+      idx: p.passerIdx,
+      x: ball.x,
+      y: ball.y,
+      firstTime: oneTouch && !state.restart,
+      ...(p.flightType === 'cross' || p.flightType === 'long_switch' ? { long: true } : {}),
+    });
   }
   if (p.rebound || p.passerIdx < 0) return;
   const fromDepth = getAttackDepth(p.passerIsHome, ball.x);
@@ -5899,7 +5907,6 @@ function markPassRenderTraits(
   ball.killPass = kill;
   ball.oneTouchPass = oneTouch;
   state.passLaunchSeq = (state.passLaunchSeq ?? 0) + 1;
-  noteMovePass(state, p.passerIsHome, { t: state.simTime, idx: p.passerIdx, x: ball.x, y: ball.y, firstTime: oneTouch });
   state.lastPassFlight = p.flightType;
   if (kill) state.stats.killPasses = (state.stats.killPasses ?? 0) + 1;
   if (oneTouch) state.stats.oneTouchPasses = (state.stats.oneTouchPasses ?? 0) + 1;

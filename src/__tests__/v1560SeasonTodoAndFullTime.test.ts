@@ -15,7 +15,6 @@ const base: SeasonTodoInput = {
   starters: stars.slice(0, 11),
   bench: stars.slice(11, 16),
   conditions: {},
-  transferOpen: false,
   focusedCount: 0,
   firstKickoff: false,
   sawTactics: false,
@@ -31,8 +30,8 @@ describe('v15.6.0 the next things to do', () => {
   it('puts the eleven before everything else', () => {
     const conditions = { [stars[2].id]: { suspendedMatches: 1 } } as unknown as PlayerConditionMap;
     const holed = [null, ...stars.slice(1, 11)];
-    const todos = listSeasonTodos({ ...base, starters: holed, conditions, transferOpen: true, firstKickoff: true });
-    expect(todos.map((t) => t.id)).toEqual(['fill_lineup', 'swap_out', 'transfer_window', 'see_tactics']);
+    const todos = listSeasonTodos({ ...base, starters: holed, conditions, firstKickoff: true });
+    expect(todos.map((t) => t.id)).toEqual(['fill_lineup', 'swap_out', 'see_tactics']);
     expect(todos[0].label).toBe('선발 빈자리 1곳 채우기');
     expect(todos[1].label).toContain(stars[2].name);
   });

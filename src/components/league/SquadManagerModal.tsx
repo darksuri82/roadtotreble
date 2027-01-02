@@ -40,7 +40,7 @@ import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
-import { SQUAD_RIGHT_PANEL_ID } from '../../hooks/useRevealSquadPanel';
+import { SQUAD_PITCH_ID, SQUAD_RIGHT_PANEL_ID } from '../../hooks/useRevealSquadPanel';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
@@ -442,7 +442,7 @@ export function SquadManagerModal({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id={SQUAD_PITCH_ID} className="flex flex-wrap items-center justify-between gap-2 text-xs scroll-mt-14">
           <div className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 text-[11px]">
             <button
               type="button"

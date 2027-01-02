@@ -12,6 +12,7 @@ import {
 } from '../engine/pitchComboAttack';
 import { LONE_MARKER_PULL_MAX, resolveLoneMarkerPull } from '../engine/pitchIndividualLicense';
 import { isCombination, MOVE_GAP_SEC, noteMovePass, readMove, resolveComboPath } from '../engine/pitchMoveLedger';
+import { beginLiveMoment, noteOneOnOneOpen, ONE_ON_ONE_CLOSED_SEC, stepLiveMoment } from '../engine/pitchLiveResolve';
 import {
   isKeeperBeaten,
   ONE_ON_ONE_MAX_GOAL_M,
@@ -124,6 +125,45 @@ describe('v15.5 one on one: only when he really is through', () => {
   });
 });
 
+describe('v15.5 the one-on-one label follows the picture', () => {
+  it('a defender back in front for a moment and it is a big chance, not a one-on-one', () => {
+    const s = newSim('v1550-label');
+    s.simTime = 50;
+    expect(beginLiveMoment(s, 'one_v_one', true, 9, 0.3)).toBe(true);
+    noteOneOnOneOpen(s, true, 9, false);
+    s.simTime += ONE_ON_ONE_CLOSED_SEC / 2;
+    noteOneOnOneOpen(s, true, 9, true); // he is clear of him again
+    s.simTime += ONE_ON_ONE_CLOSED_SEC;
+    noteOneOnOneOpen(s, true, 9, false);
+    expect(s.liveMoment?.kind).toBe('one_v_one');
+    s.simTime += ONE_ON_ONE_CLOSED_SEC + 0.01;
+    noteOneOnOneOpen(s, true, 9, false);
+    expect(s.liveMoment?.kind).toBe('shot');
+    expect(s.liveMoment?.outcome).toBeNull();
+  });
+
+  it('the keeper takes it off him: a line in the record, and no save or shot is counted', () => {
+    const s = newSim('v1550-claim');
+    s.simTime = 50;
+    beginLiveMoment(s, 'one_v_one', true, 9, 0.3);
+    const shots = s.liveMetrics.homeShots;
+    const saves = s.liveMetrics.awaySaves;
+    s.ball.ownerTeamIsHome = false;
+    s.ball.ownerIdx = 0;
+    stepLiveMoment(s);
+    expect(s.liveMoment?.outcome).toBe('claimed');
+    const line = s.liveEvents[s.liveEvents.length - 1].event;
+    expect(line.type).toBe('chance');
+    expect(line.teamId).toBe('H');
+    expect(line.description).toContain(s.awayAgents[0].profile.name);
+    expect(line.description).toContain(s.homeAgents[9].profile.name);
+    expect([s.liveMetrics.homeShots, s.liveMetrics.awaySaves]).toEqual([shots, saves]);
+    const lines = s.liveEvents.length;
+    stepLiveMoment(s);
+    expect(s.liveEvents).toHaveLength(lines);
+  });
+});
+
 describe('v15.5 the one-touch combination', () => {
   it('a possession side strings balls together, a counter side goes straight', () => {
     const avg = (t: TacticId, route: Parameters<typeof resolveComboPassCount>[0]) => {
@@ -198,6 +238,41 @@ describe('v15.5 the one-touch combination', () => {
     pass(20, true); // a new move after the gap
     s.simTime = 20;
     expect(readMove(s, true).passes).toBe(1);
+  });
+
+  it('writes every pass down once, and a cross or a switch is no part of a short combination', () => {
+    const s = newSim('v1550-live', 'possession');
+    let move = s.move;
+    let seen = 0;
+    let noted = 0;
+    let twice = 0;
+    for (let k = 0; k < 60 * 75 && !s.completed; k += 1) {
+      stepPitchSim(s, FIXED_DT);
+      if (s.move !== move) {
+        move = s.move;
+        seen = 0;
+      }
+      const passes = s.move?.passes ?? [];
+      const fresh = passes.slice(seen);
+      noted += fresh.length;
+      if (new Set(fresh.map((p) => `${p.t}:${p.idx}`)).size < fresh.length) twice += 1;
+      seen = passes.length;
+    }
+    expect(noted).toBeGreaterThan(15);
+    expect(twice).toBe(0);
+
+    s.liveTouches = [];
+    s.move = null;
+    const pass = (t: number, long?: boolean) => noteMovePass(s, true, { t, idx: 6, x: 0.6, y: 0.5, firstTime: true, ...(long ? { long } : {}) });
+    pass(1);
+    pass(2, true);
+    pass(3);
+    pass(4);
+    s.simTime = 4.1;
+    expect(readMove(s, true)).toMatchObject({ passes: 4, firstTime: 2 });
+    pass(5, true);
+    s.simTime = 5.1;
+    expect(isCombination(readMove(s, true))).toBe(false);
   });
 
   it('a possession side really plays them, more than a counter side', () => {

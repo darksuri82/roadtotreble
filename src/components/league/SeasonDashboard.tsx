@@ -110,7 +110,7 @@ import {
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { SeasonTodoLine } from './SeasonTodoLine';
-import { useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
+import { SQUAD_PITCH_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { listSeasonTodos, type SeasonTodoId } from '../../engine/seasonTodoEngine';
 import { OpponentHistoryLine } from './OpponentHistoryLine';
 import { MatchReportPanel } from './MatchReportPanel';
@@ -1104,13 +1104,12 @@ export function SeasonDashboard() {
 
   // v15.6 the next things to do; nothing while a match or a window has the screen
   const todos =
-    (controlsBlocked && !season.transferMarket.isOpen) || state.storyMode || season.currentRound >= season.totalRounds
+    controlsBlocked || state.storyMode || season.currentRound >= season.totalRounds
       ? []
       : listSeasonTodos({
           starters: state.starters,
           bench: state.bench,
           conditions: season.playerConditions,
-          transferOpen: season.transferMarket.isOpen && activeTab !== 'transfer',
           focusedCount: season.focusedDevelopmentPlayerIds?.length ?? 0,
           awakened: season.awakenedPlayers,
           inbox: season.managerInbox,
@@ -1119,11 +1118,13 @@ export function SeasonDashboard() {
           onMatchTab: activeTab === 'match',
         });
   const handleTodo = (id: SeasonTodoId) => {
-    if (id === 'transfer_window') setActiveTab('transfer');
-    else if (id === 'first_match') setActiveTab('match');
+    if (id === 'first_match') setActiveTab('match');
     else if (id === 'training') openSquadAtRightTab('training');
     else if (id === 'reply_phone') setPhoneTarget({ tab: 'messages' });
-    else openSquadAtRightTab('tactics');
+    else {
+      openSquadAtRightTab('tactics');
+      revealSquadPanel(SQUAD_PITCH_ID);
+    }
   };
 
   return (

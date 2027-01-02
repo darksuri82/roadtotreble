@@ -1525,8 +1525,7 @@ export function SystemGuideContent({
             <div className="hud-title pt-1 text-[13px]">시즌 중에 있는 일</div>
             <GuideRules>
               <GuideRule name="지금 할 일">
-                시즌 메뉴 아래에 급한 일부터 나옵니다. 첫 경기 준비, 빈 선발 자리, 못 뛰는 선발, 열린 이적시장, 훈련, 핸드폰 답장이 있을 때만 보이고,
-                누르면 그 화면으로 갑니다.
+                시즌 메뉴 아래에 급한 일부터 나옵니다. 첫 경기 준비, 빈 선발 자리, 못 뛰는 선발, 훈련, 핸드폰 답장이 있을 때만 보이고, 누르면 그 화면으로 갑니다.
               </GuideRule>
               <GuideRule name="빅매치">
                 컵 4강과 결승, 선두 싸움, 옛 에이스와의 재회 같은 경기는 건너뛸 수 없습니다. 리그에서 {SPOTLIGHT_LEAGUE_SEASON_CAP}번,

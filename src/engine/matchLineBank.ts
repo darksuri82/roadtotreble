@@ -221,6 +221,12 @@ const SHOT_MISS_TAILS: Readonly<Record<Exclude<LiveShotOutcome, 'save'>, readonl
   wide: ['골문 옆으로 나갑니다', '살짝 빗나갑니다', '골문을 벗어납니다', '아쉽게 옆으로 흐릅니다'],
 };
 
+/** The keeper takes the ball off the feet of the man running at him: no shot, but not a thing to leave out. */
+export function keeperClaimLine(key: string, keeper: string, runner: string): string {
+  const ga = josa(keeper, '이/가');
+  return pickLine(key, [`${ga} 뛰어나와 ${runner}의 발밑에서 공을 덮칩니다.`, `${ga} 먼저 나와 ${runner}의 공을 낚아챕니다.`, `골문 앞의 ${runner}, ${keeper}에게 걸립니다.`]);
+}
+
 /** A live shot that did not go in, after the shooter's name ("…의 슈팅, …"). The keeper is called by his name. */
 export function liveShotDetail(p: {
   /** the match, the same for both halves */
@@ -237,8 +243,10 @@ export function liveShotDetail(p: {
 }): string {
   const { key, finish } = p;
   const used = p.used ?? [];
+  // a defender threw himself in front of it: he was not alone with the keeper any more
+  const alone = finish === 'one_on_one' && p.result !== 'block';
   const shot =
-    finish === 'chip' ? '칩슛' : finish === 'header' ? '헤더' : finish === 'one_on_one' ? '1대1 슈팅' : p.distM >= LONG_RANGE_GOAL_M ? '중거리 슈팅' : '슈팅';
+    finish === 'chip' ? '칩슛' : finish === 'header' ? '헤더' : alone ? '1대1 슈팅' : p.distM >= LONG_RANGE_GOAL_M ? '중거리 슈팅' : '슈팅';
   if (p.result !== 'save') return `${shot}, ${pickFreshLine(key, SHOT_MISS_TAILS[p.result], used, p.half)}`;
   const tail = pickFreshLine(key, p.held ? KEEPER_HOLD_TAILS : KEEPER_STOP_TAILS, used, p.half);
   return `${shot}, ${p.keeper ? josa(p.keeper, '이/가') : '골키퍼가'} ${tail}`;

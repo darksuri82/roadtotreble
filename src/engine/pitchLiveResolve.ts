@@ -13,7 +13,7 @@
 import type { MatchEvent } from '../types/league';
 import type { BallFlightType, PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
-import { isCombinationGoal, liveGoalLine, LONG_MOVE_GOAL_MIN_PASSES, LONG_RANGE_GOAL_M } from './matchLineBank';
+import { isCombinationGoal, keeperClaimLine, liveGoalLine, LONG_MOVE_GOAL_MIN_PASSES, LONG_RANGE_GOAL_M } from './matchLineBank';
 import type { LiveGoalLineInput } from './matchLineBank';
 import { readMove } from './pitchMoveLedger';
 
@@ -391,14 +391,40 @@ export function resolveLiveMoment(state: PitchSimState, outcome: NonNullable<Pit
   m.outcomeAt = state.simTime;
 }
 
+/** The keeper had it off the man through on goal before he could shoot: a line in the record, no shot and no save. */
+function noteKeeperClaim(state: PitchSimState, m: PitchLiveMoment): void {
+  const runner = (m.isHome ? state.homeAgents : state.awayAgents)[m.actorIdx];
+  const keeper = (m.isHome ? state.awayAgents : state.homeAgents)[0];
+  if (!runner || !keeper) return;
+  const event = buildLiveShotEvent({ state, isHome: m.isHome, shooterIdx: m.actorIdx, kind: 'chance', xg: 0, detail: '' });
+  event.description = keeperClaimLine(`${state.homeTeamId}|${state.awayTeamId}|${event.minute}`, agentName(keeper), agentName(runner));
+  state.liveEvents.push({ key: `live:${state.half}:${state.liveEvents.length + 1}`, event });
+}
+
+/** A defender back across him this long (s) and it is no one-on-one any more. */
+export const ONE_ON_ONE_CLOSED_SEC = 0.2;
+
+/** v15.6 whether the man the highlight calls through on goal still is: the label follows the picture. */
+export function noteOneOnOneOpen(state: PitchSimState, isHome: boolean, actorIdx: number, open: boolean): void {
+  const m = state.liveMoment;
+  if (!m || m.kind !== 'one_v_one' || m.outcome !== null || m.isHome !== isHome || m.actorIdx !== actorIdx) return;
+  if (open) {
+    m.closedSince = undefined;
+    return;
+  }
+  m.closedSince ??= state.simTime;
+  if (state.simTime - m.closedSince >= ONE_ON_ONE_CLOSED_SEC) m.kind = 'shot';
+}
+
 /** Ends a finished (or fizzled-out) highlight. Called every step. */
 export function stepLiveMoment(state: PitchSimState): void {
   const m = state.liveMoment;
   if (!m) return;
   // the defending side won the ball before anything was struck: the chance was snuffed out
   if (m.outcome === null && state.ball.ownerTeamIsHome !== null && state.ball.ownerTeamIsHome !== m.isHome) {
-    // v15.5 the keeper had it off the man through on goal: that is his save
-    resolveLiveMoment(state, m.kind === 'one_v_one' && state.ball.ownerIdx === 0 ? 'save' : 'cleared');
+    const claimed = m.kind === 'one_v_one' && state.ball.ownerIdx === 0;
+    resolveLiveMoment(state, claimed ? 'claimed' : 'cleared');
+    if (claimed) noteKeeperClaim(state, m);
   }
   const done =
     (m.outcomeAt !== null && state.simTime - m.outcomeAt >= LIVE_MOMENT_TAIL_SEC) ||
@@ -504,6 +530,7 @@ export const LIVE_MOMENT_KIND_LABELS: Record<PitchLiveMoment['kind'], string> = 
 export const LIVE_MOMENT_OUTCOME_LABELS: Record<NonNullable<PitchLiveMoment['outcome']>, string> = {
   goal: '골!',
   save: '선방',
+  claimed: '키퍼가 먼저',
   woodwork: '골대 강타',
   wide: '빗나감',
   blocked: '몸 날린 블록',

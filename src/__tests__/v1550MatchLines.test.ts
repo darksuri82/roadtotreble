@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isCombinationGoal,
+  keeperClaimLine,
   keeperSaveLine,
   LONG_RANGE_GOAL_M,
   liveGoalLine,
@@ -94,6 +95,11 @@ describe('v15.5 the record reads differently from match to match', () => {
       expect(new Set(halves.flat()).size).toBe(halves.flat().length);
       for (const line of lines) clean(line);
     }
+    // a defender in the way of it: he was not alone with the keeper
+    expect(KEYS.every((key) => !liveShotDetail({ key, result: 'block', finish: 'one_on_one', distM: 10 }).includes('1대1'))).toBe(true);
+    const claims = pool((key, runner, keeper) => keeperClaimLine(key, keeper, runner));
+    expect(claims.size).toBeGreaterThan(NAMES.length);
+    for (const line of claims) clean(line);
     expect(liveShotDetail({ key: 'k', result: 'save', finish: 'chip', distM: 12, keeper: '라야' })).toMatch(/^칩슛, 라야가 /);
     expect(liveShotDetail({ key: 'k', result: 'wide', finish: 'one_on_one', distM: 10 })).toMatch(/^1대1 슈팅/);
     expect(liveShotDetail({ key: 'k', result: 'wide', finish: 'plain', distM: LONG_RANGE_GOAL_M + 2 })).toMatch(/^중거리 슈팅/);

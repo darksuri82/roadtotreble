@@ -13,6 +13,8 @@ export interface PitchMovePass {
   x: number;
   y: number;
   firstTime: boolean;
+  /** a cross or a switch of play: no part of a short one-touch combination */
+  long?: boolean;
 }
 
 export interface PitchMoveState {
@@ -49,6 +51,15 @@ export function noteMovePass(state: PitchSimState, isHome: boolean, pass: PitchM
   if (move.passes.length > MOVE_MAX_PASSES) move.passes.shift();
 }
 
+/** The quick part of a move: its last passes inside the window, short ones only. */
+function quickRun(passes: readonly PitchMovePass[]): readonly PitchMovePass[] {
+  const last = passes[passes.length - 1];
+  if (!last || last.long) return [];
+  let from = passes.length - 1;
+  while (from > 0 && !passes[from - 1].long && last.t - passes[from - 1].t <= COMBINATION_WINDOW_SEC) from -= 1;
+  return passes.slice(from);
+}
+
 /** The move a side is on right now: how many passes, and the run of quick ones it ends in. */
 export function readMove(
   state: PitchSimState,
@@ -59,10 +70,7 @@ export function readMove(
   if (!move || move.isHome !== isHome || move.passes.length === 0) return none;
   const last = move.passes[move.passes.length - 1];
   if (state.simTime - last.t > MOVE_GAP_SEC || lostSince(state, isHome, last.t)) return none;
-  // the quick part: the passes at the end of the move inside the window, from the pass the run began with
-  let from = move.passes.length - 1;
-  while (from > 0 && last.t - move.passes[from - 1].t <= COMBINATION_WINDOW_SEC) from -= 1;
-  const quick = move.passes.slice(from);
+  const quick = quickRun(move.passes);
   return { passes: move.passes.length, firstTime: quick.filter((p) => p.firstTime).length, quick };
 }
 
@@ -88,9 +96,7 @@ export function resolveComboPath(
   const scored = state.director?.goalTag !== undefined && state.director.isHomeAttack === move.isHome && state.director.goalTag.includes('연계');
   const age = scored ? Math.max(0, state.director!.stageTimer - COMBO_PATH_HOLD_SEC) : state.simTime - last.t;
   if (age > COMBO_PATH_HOLD_SEC + COMBO_PATH_FADE_SEC) return null;
-  let from = move.passes.length - 1;
-  while (from > 0 && last.t - move.passes[from - 1].t <= COMBINATION_WINDOW_SEC) from -= 1;
-  const quick = move.passes.slice(from);
+  const quick = quickRun(move.passes);
   if (!isCombination({ quick, firstTime: quick.filter((p) => p.firstTime).length })) return null;
   if (!scored && lostSince(state, move.isHome, last.t)) return null;
   const pts = quick.map((p) => ({ x: p.x, y: p.y }));

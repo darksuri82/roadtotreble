@@ -3939,15 +3939,23 @@ export function LiveMatchBroadcast({
               )}
 
             {/* 1-Line Opposing-Manager Halftime Counter Notification */}
-            {phase === 'second_half' &&
-              minute <= HALFTIME_COUNTER_NOTE_UNTIL &&
-              (fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment) && (
-                <div className="flex items-center justify-center rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
-                  <span className="break-keep text-center">
-                    {(fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment)!.headline}
-                  </span>
+            {phase === 'second_half' && (fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment) && (
+              // it folds away slowly: the pitch under it must not jump while the ball is in play
+              <div
+                aria-hidden={minute > HALFTIME_COUNTER_NOTE_UNTIL}
+                className={`grid transition-[grid-template-rows,opacity,margin] duration-[1600ms] ease-in-out ${
+                  minute <= HALFTIME_COUNTER_NOTE_UNTIL ? 'grid-rows-[1fr] opacity-100' : '!mt-0 grid-rows-[0fr] opacity-0'
+                }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="flex items-center justify-center rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                    <span className="break-keep text-center">
+                      {(fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment)!.headline}
+                    </span>
+                  </div>
                 </div>
-              )}
+              </div>
+            )}
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center text-center gap-1.5 sm:gap-2">
               <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 text-right min-w-0">

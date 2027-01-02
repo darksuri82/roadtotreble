@@ -187,7 +187,7 @@ export function InjuryMoraleGuideContent() {
         </p>
         <p className="text-[11px] text-slate-300">
           <strong className="text-rose-300">퇴장 정지:</strong> 레드카드를 받은 선수는 리그, 컵, 챔피언스리그 어디서든 다음
-          1경기를 쉽니다. 상대 팀도 같습니다.
+          1경기를 쉽니다. 나와 붙은 상대 선수도 같습니다.
         </p>
       </div>
 

@@ -906,7 +906,7 @@ const PER_PLAYER_STEP_LABELS: Partial<Record<ManagerTraitId, string>> = {
   midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
   galactico_manager: '+1명당 전 라인 +0.42 (최대 5명)',
   total_football: '+1명당 전 라인 +0.35 (최대 6명)',
-  set_piece_master: '+1명당 A·D +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
+  set_piece_master: '+1명당 ATT/DEF +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
 };
 
 const SITUATIONAL_RULES: Partial<
