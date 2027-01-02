@@ -92,7 +92,7 @@ const LESS_TO_PRESS: ReadonlyArray<readonly [string, string]> = [
   ['코치 변주 스위치', '늘 켜짐'],
   ['하프타임 자리 배치', '포메이션을 바꾸면 저절로'],
   ['경기장 보기 단추 셋', '하나로'],
-  ['경기 전 라커룸', '첫 경기·컵·빅매치만'],
+  ['경기 전 라커룸', '첫 경기·토너먼트·빅매치만'],
 ];
 
 /** v15.7 two goal banners as the pitch draws them, and what each tactic is counted by, with made-up names */

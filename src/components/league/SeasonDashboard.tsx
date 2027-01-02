@@ -143,7 +143,7 @@ import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCar
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { CUT_OFF_MATCH_NOTE, isLeagueMatch, matchStageTitle } from '../../utils/matchStage';
 import { josa } from '../../utils/josa';
-import { findStoredMatchReport, isReportForMatch } from '../../utils/tacticsReportMatch';
+import { findStoredCoachVariation, findStoredMatchReport, isReportForMatch } from '../../utils/tacticsReportMatch';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
@@ -2989,6 +2989,7 @@ export function SeasonDashboard() {
         clubsById={clubsById}
         onSelectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         findReport={(m) => findStoredMatchReport(m, season)}
+        findCoachVariation={(m) => findStoredCoachVariation(m, season)}
         youthGrowthEvents={season.youthMatchGrowthEvents}
         onClose={() => setInspectedMatch(null)}
       />

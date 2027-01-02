@@ -24,6 +24,7 @@ import type { FormationId, GameState } from '../types/game';
 import type { Club, MatchResult, PlayerSeasonStats, StandingRow, TacticId } from '../types/league';
 import type { HallOfFameEntry } from '../types/legacy';
 import type { Player } from '../types/player';
+import { findStoredCoachVariation } from '../utils/tacticsReportMatch';
 import { CLICHE, wrongParticle } from './newsBankLint';
 import { isInReleaseWindow, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED } from './releaseWindow';
 
@@ -217,6 +218,17 @@ describe('v15.8.0 one set of buttons', () => {
     expect(broadcastSrc.slice(chip, chip + 600)).toContain('max-sm:hidden');
     expect(uclDashboardSrc).toContain('sm:hidden fixed inset-x-0 bottom-0 z-30 mb-0');
     expect(uclDashboardSrc).toContain('youthGrowthEvents={season.youthMatchGrowthEvents}');
+  });
+
+  it('the record of a match the assistant varied says so from the cup bracket and the cup screens too', () => {
+    const stored = { fixtureId: 'ucl-9', competition: 'ucl', coachVariedFrom: 'pressing' } as unknown as MatchResult;
+    const copy = { ...stored, coachVariedFrom: undefined } as MatchResult;
+    const season = { userMatchHistory: [], userCupMatchHistory: [], userUclMatchHistory: [stored] };
+    expect(findStoredCoachVariation(copy, season)).toBe('pressing');
+    expect(findStoredCoachVariation({ ...copy, competition: 'cup' }, season)).toBeNull();
+    for (const src of [dashboardSrc, uclDashboardSrc, summarySrc]) {
+      expect(src).toContain('findCoachVariation={(m) => findStoredCoachVariation(m, season)}');
+    }
   });
 
   it('a view picked while the match is held is framed at once', () => {

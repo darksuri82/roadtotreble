@@ -157,7 +157,7 @@ import {
   type SoloUclCastProgress,
 } from './UclMulticastPopupBoard';
 import { areLiveTieOverlaysEqual } from '../../utils/liveTieOverlayEquality';
-import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
+import { findStoredCoachVariation, findStoredMatchReport } from '../../utils/tacticsReportMatch';
 import { CUT_OFF_MATCH_NOTE, currentStageLabel } from '../../utils/matchStage';
 import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
 
@@ -1183,6 +1183,7 @@ export function UclDashboard() {
         clubsById={clubsById}
         onSelectPlayer={(playerId) => openPlayerById(playerId)}
         findReport={(m) => findStoredMatchReport(m, season)}
+        findCoachVariation={(m) => findStoredCoachVariation(m, season)}
         youthGrowthEvents={season.youthMatchGrowthEvents}
         onClose={() => {
           setInspectedMatch(null);

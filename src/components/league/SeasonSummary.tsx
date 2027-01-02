@@ -153,7 +153,7 @@ import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
-import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
+import { findStoredCoachVariation, findStoredMatchReport } from '../../utils/tacticsReportMatch';
 import { breakthroughLabel } from '../../utils/breakthroughLabel';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { josa } from '../../utils/josa';
@@ -3317,6 +3317,7 @@ export function SeasonSummary() {
         clubsById={uclClubsById}
         onSelectPlayer={(playerId) => openPlayerById(playerId)}
         findReport={(m) => findStoredMatchReport(m, season)}
+        findCoachVariation={(m) => findStoredCoachVariation(m, season)}
         onClose={() => {
           setInspectedMatch(null);
           setInspectedTie(null);

@@ -6,7 +6,7 @@ import { TACTICS } from '../../engine/tacticEngine';
 import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { YouthMatchGrowthEvent } from '../../types/game';
-import type { Club, MatchResult } from '../../types/league';
+import type { Club, MatchResult, TacticId } from '../../types/league';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import type { UclKnockoutTie } from '../../types/ucl';
 import { ClubTag } from './ClubTag';
@@ -32,6 +32,8 @@ export interface MatchDetailModalProps {
   myTeamId?: string;
   /** v12.83.1 the stored tactics report of a result opened from the cup bracket or a UCL tie */
   findReport?: (match: MatchResult) => PostMatchTacticsGrowthReport | null;
+  /** v15.8 the tactic the assistant moved away from (the bracket copies of a result do not carry it) */
+  findCoachVariation?: (match: MatchResult) => TacticId | null;
   /** v15.8 the season's academy growth: a match says who grew in it */
   youthGrowthEvents?: readonly YouthMatchGrowthEvent[];
 }
@@ -89,6 +91,7 @@ export function MatchDetailModal({
   onClose,
   myTeamId = USER_CLUB_ID,
   findReport,
+  findCoachVariation,
   youthGrowthEvents,
 }: MatchDetailModalProps) {
   const hasTwoLegs = Boolean(tie && tie.stage !== 'final' && tie.leg1 && tie.leg2);
@@ -154,6 +157,7 @@ export function MatchDetailModal({
     (ev) => ev.round === activeMatch.round && ev.competition === (activeMatch.competition ?? 'league'),
   );
   const tacticsReport = activeMatch.tacticsGrowthReport ?? findReport?.(activeMatch) ?? null;
+  const coachVariedFrom = activeMatch.coachVariedFrom ?? findCoachVariation?.(activeMatch) ?? null;
 
   return (
     <div
@@ -334,10 +338,10 @@ export function MatchDetailModal({
             </div>
           )}
 
-          {activeMatch.coachVariedFrom && (
+          {coachVariedFrom && (
             <div className="rounded-md border border-sky-400/35 bg-sky-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-sky-200 break-keep">
               {coachVariationLine(
-                activeMatch.coachVariedFrom,
+                coachVariedFrom,
                 activeMatch.homeTeamId === myTeamId ? activeMatch.homeTactic : activeMatch.awayTactic,
               )}
             </div>
