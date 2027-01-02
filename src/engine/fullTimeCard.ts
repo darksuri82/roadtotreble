@@ -17,15 +17,19 @@ export function resolveFullTimeWord(myGoals: number, oppGoals: number, penaltyWi
 
 const byClock = (a: MatchEvent, b: MatchEvent) => a.minute - b.minute || (a.addedMinute ?? 0) - (b.addedMinute ?? 0);
 
-/** v15.7 the goal that broke the last level score and won the match (none in a draw or when the lead had more in it). */
+/** v15.7 the goal that broke the last level score: the winners were never caught after it (null in a draw). */
 export function findWinningGoal(events: readonly MatchEvent[]): MatchEvent | null {
-  const goals = events.filter((e) => e.type === 'goal').sort(byClock);
-  const count = (teamId: string) => goals.filter((g) => g.teamId === teamId).length;
-  const sides = [...new Set(goals.map((g) => g.teamId))].sort((a, b) => count(b) - count(a));
-  const beaten = sides[1] ? count(sides[1]) : 0;
-  if (!sides[0] || count(sides[0]) === beaten) return null;
-  const winner = goals[beaten * 2];
-  return winner.teamId === sides[0] ? winner : null;
+  let winner: MatchEvent | null = null;
+  let lead = 0;
+  for (const g of events.filter((e) => e.type === 'goal').sort(byClock)) {
+    if (!winner || lead === 0) {
+      winner = g;
+      lead = 1;
+    } else {
+      lead += g.teamId === winner.teamId ? 1 : -1;
+    }
+  }
+  return lead > 0 ? winner : null;
 }
 
 /** One side's scorers in the order of their first goal, a man's goals on one line. */

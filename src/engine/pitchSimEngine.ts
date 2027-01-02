@@ -10697,6 +10697,7 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   // v12.37 kick-off: both sides hold their staged shape until the taker has played the first pass
   if (stepKickoffPending(state, effDt)) {
+    if (state.liveResolve) stepBallWon(state);
     stepBallPhysics(state, effDt, computeCarrierDecisionDelay);
     updateLiveMetrics(state, effDt, false);
     return;

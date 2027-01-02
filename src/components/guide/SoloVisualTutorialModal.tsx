@@ -472,7 +472,7 @@ function Step4Visual() {
             역전골 · 71&apos; · 역습
           </span>
           <span className="rounded-md border border-amber-400 bg-canvas px-2 py-0.5 text-amber-300 whitespace-nowrap">
-            동점골 · 58&apos; · 컷백
+            동점골 · 58&apos; · 크로스
           </span>
         </div>
       </div>

@@ -36,6 +36,7 @@ import {
 } from '../data/newsTemplates';
 import { formatFormationShort, formatFormationText } from '../data/formations';
 import { isAwakeningRecordFromSeason } from './awakeningEngine';
+import { findWinningGoal } from './fullTimeCard';
 import { readMatchTextFacts, readPlayerLastMatch } from './matchTextFacts';
 import { isContractNewsRound, isRivalClub, isWorthyRivalBetrayal } from './offseasonEngine';
 import type {
@@ -516,10 +517,8 @@ function lateWinningGoal(
   goalsAgainst: number,
 ): MatchEvent | undefined {
   if (goalsFor <= goalsAgainst) return undefined;
-  const late = events
-    .filter((ev) => ev.type === 'goal' && ev.teamId === USER_CLUB_ID && ev.minute >= 85)
-    .sort((a, b) => a.minute - b.minute);
-  return late[goalsAgainst - (goalsFor - late.length)];
+  const winner = findWinningGoal(events);
+  return winner && winner.teamId === USER_CLUB_ID && winner.minute >= 85 ? winner : undefined;
 }
 
 /**

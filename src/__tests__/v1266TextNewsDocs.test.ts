@@ -23,6 +23,8 @@ import {
 } from '../data/managerTraits';
 import { computePlayerDraftCostM, DRAFT_BUDGET_CAP_M } from '../engine/budgetEngine';
 import { createInitialState, gameReducer } from '../store/GameContext';
+import { findWinningGoal } from '../engine/fullTimeCard';
+import type { MatchEvent } from '../types/league';
 import type { Player } from '../types/player';
 import pitchBoardSrc from '../components/common/PitchBoard.tsx?raw';
 import marketWidgetsSrc from '../components/transfer/MarketSharedWidgets.tsx?raw';
@@ -147,9 +149,12 @@ describe('v12.66 no 을(를) left on screen', () => {
 
 describe('v12.66 news accuracy', () => {
   it('calls a win a late winner only when the goals from the 85th minute turned the result', () => {
-    // v12.91.0: one shared helper returns the goal that put us ahead for good (own goals are told apart)
-    expect(newsEngineSrc).toContain('late[goalsAgainst - (goalsFor - late.length)]');
-    expect(newsEngineSrc).toMatch(/ev\.type === 'goal' && ev\.teamId === USER_CLUB_ID && ev\.minute >= 85/);
+    // v15.7: the winner is the one the full-time card names, and only from the 85th minute it is a late one
+    expect(newsEngineSrc).toMatch(/const winner = findWinningGoal\(events\);\s+return winner && winner\.teamId === USER_CLUB_ID && winner\.minute >= 85/);
+    const goal = (teamId: string, minute: number) => ({ type: 'goal', teamId, minute }) as MatchEvent;
+    expect(findWinningGoal([goal('me', 30), goal('you', 60), goal('me', 88)])?.minute).toBe(88);
+    // 2-0 up, a goal back at the end: the first goal won it, the one in the 88th minute did not
+    expect(findWinningGoal([goal('me', 30), goal('me', 88), goal('you', 90)])?.minute).toBe(30);
   });
 });
 

@@ -276,11 +276,6 @@ export function resolveActiveBlockingModal(
   return null;
 }
 
-/** v15.7 a match result is on show: the notices that came with it wait behind it. */
-export function isMatchResultModal(key: ActiveBlockingModalKey | null): boolean {
-  return key === 'quick_skip_result' || key === 'ucl_skip_result';
-}
-
 /**
  * Multiplayer League single sequential overlay modal queue (aligned with solo priority).
  */

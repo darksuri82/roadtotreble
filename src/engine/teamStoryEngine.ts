@@ -31,6 +31,7 @@ import type {
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
 import type { UclKnockoutTie, UclTournamentState } from '../types/ucl';
+import { findWinningGoal } from './fullTimeCard';
 import { USER_CLUB_ID } from './matchEngine';
 import { getAllMatchEvents } from './matchEventList';
 import { STAFF_COACHES } from './staffCoachEngine';
@@ -3350,17 +3351,14 @@ export function generateSoloSeasonTeamStory(
     if (usedMatchIds.has(m.fixtureId)) continue;
     const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
     if (info.outcome !== 'W' || info.ug - info.og !== 1) continue;
-    // The last goal of a one-goal win is the winner, unless an opponent put it in for us
-    const userGoalsEv = getAllMatchEvents(m).filter(
-      (e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName,
-    );
-    const lastEv = userGoalsEv[userGoalsEv.length - 1];
-    if (lastEv && lastEv.minute >= 85 && !lastEv.isOwnGoal) {
+    // v15.7 the same winner as the full-time card and the news, unless an opponent put it in for us
+    const lastEv = findWinningGoal(getAllMatchEvents(m));
+    if (lastEv?.scorerName && lastEv.minute >= 85 && !lastEv.isOwnGoal) {
       if (!lateWinner || lastEv.minute > lateWinner.minute) {
         lateWinner = {
           match: m,
           minute: lastEv.minute,
-          scorerName: lastEv.scorerName!,
+          scorerName: lastEv.scorerName,
           ug: info.ug,
           og: info.og,
           oppName: info.oppName,

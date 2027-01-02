@@ -278,6 +278,9 @@ export function buildLiveGoalEvent(params: {
           distM: how.distM,
           deflected: credit.deflected,
           origin: how.origin,
+          told: state.liveEvents
+            .filter((e) => e.event.type === 'goal')
+            .map((e) => ({ line: e.event.description, names: [e.event.scorerName, e.event.assistName] })),
         })) + tail,
   });
 }
@@ -326,9 +329,13 @@ export function resolveLiveGoalOrigin(state: PitchSimState, credit: LiveGoalCred
   const won = state.ballWon && state.ballWon.isHome === isHome ? state.ballWon : null;
   const since = won ? state.simTime - won.t : Infinity;
   const { passes } = readMove(state, isHome);
+  // the man who took it, and nobody of either side on the ball between his kick and the net
+  const taken = state.restartReleasedAt;
+  const struckIt =
+    taken?.restart.takerIdx === credit.scorerIdx && !credit.deflected && !touches.slice(0, Math.max(0, his)).some((t) => t.t > taken.simTime);
   if (won && since <= GOAL_SET_PIECE_SEC) {
     if (won.from === 'corner_kick') return 'corner';
-    if (won.from === 'free_kick' && won.depth >= HIGH_WIN_MIN_DEPTH) return credit.assistIdx < 0 && passes === 0 ? 'direct_free_kick' : 'free_kick';
+    if (won.from === 'free_kick' && won.depth >= HIGH_WIN_MIN_DEPTH) return struckIt && credit.assistIdx < 0 && passes === 0 ? 'direct_free_kick' : 'free_kick';
   }
   const last = passes > 0 ? state.move!.passes[state.move!.passes.length - 1] : null;
   const ball = last && credit.assistIdx >= 0 && last.idx === credit.assistIdx ? last : null;
@@ -375,6 +382,7 @@ export function liveGoalTag(state: PitchSimState, credit: LiveGoalCredit, isPena
   if (credit.ownGoalIdx >= 0) return '자책골';
   if (isPenalty) return '페널티킥';
   const how = readLiveGoalStory(state, credit);
+  if (how.origin === 'direct_free_kick') return LIVE_GOAL_ORIGIN_LABELS[how.origin];
   const chain = state.dribbleChain;
   const beaten = chain && chain.isHome === credit.isHome && chain.carrierIdx === credit.scorerIdx ? chain.count : 0;
   if (how.finish === 'round') return '키퍼까지 제친 골';

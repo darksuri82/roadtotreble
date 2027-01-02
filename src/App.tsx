@@ -30,7 +30,6 @@ import { FormationSelect } from './components/setup/FormationSelect';
 import { ManagerRouletteScreen } from './components/setup/ManagerRouletteScreen';
 import { TitleScreen } from './components/setup/TitleScreen';
 import { UclDashboard } from './components/ucl/UclDashboard';
-import { isMatchResultModal } from './engine/blockingModalGate';
 import { getLeagueById } from './engine/dataLoader';
 import { resetBodyScrollOnPhaseChange } from './hooks/useBodyScrollLock';
 import { useGlobalModalA11y } from './hooks/useGlobalModalA11y';
@@ -153,8 +152,8 @@ function GameRouter() {
     !state.season?.liveHalftime &&
     (state.phase === 'season' || state.phase === 'ucl');
 
-  // v15.7 the notices of a match wait until its result window is closed (they used to lie on its title)
-  const noticesAllowed = isPlayableSeason && !isMatchResultModal(activeBlockingModal);
+  // v15.7 the notices of a match wait until every window after it is closed (they used to lie on its title)
+  const noticesAllowed = isPlayableSeason && activeBlockingModal === null;
   const injuryReturnToasts =
     noticesAllowed ? (state.season?.injuryReturnToasts ?? []) : [];
   const rolePlaystyleToasts =

@@ -78,8 +78,8 @@ export const WHATS_NEW_TAB_COUNT = TABS.length;
 
 /** v15.7 two goal banners as the pitch draws them, and what each tactic is counted by, with made-up names */
 const GOAL_SAMPLE: ReadonlyArray<readonly [string, string, string]> = [
-  ["역전골 · 우리 팀 71' · 역습", '9번', '도움 10번'],
-  ["동점골 · 우리 팀 58' · 코너킥 헤더", '4번', '도움 7번'],
+  ["역전골 · 우리 팀 71' · 역습", '공격수', '도움 윙어'],
+  ["동점골 · 우리 팀 58' · 코너킥 헤더", '수비수', '도움 미드필더'],
 ];
 const TACTIC_MARK_SAMPLE: ReadonlyArray<readonly [string, string, number, number]> = [
   ['점유율', '원터치 패스', 18, 9],
@@ -369,7 +369,7 @@ export function WhatsNewModal({
                       <p>
                         • 역습, 전방 압박, 프리킥, 흘러나온 공처럼 <strong className="text-emerald-300">어떻게 들어간 골인지</strong> 나옵니다.
                       </p>
-                      <p>• 선제골, 동점골, 역전골을 나눠 부릅니다. 표시는 골 넣은 선수를 피해 자리를 옮깁니다.</p>
+                      <p>• 선제골, 동점골, 역전골을 나눠 부릅니다. 표시는 골 넣은 선수를 피해 위나 아래에 나옵니다.</p>
                     </>
                   ),
                 },

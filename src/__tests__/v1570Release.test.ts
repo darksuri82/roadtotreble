@@ -6,7 +6,7 @@ import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
-import { isMatchResultModal, resolveActiveBlockingModal } from '../engine/blockingModalGate';
+import { resolveActiveBlockingModal } from '../engine/blockingModalGate';
 import { findWinningGoal, listFullTimeScorers } from '../engine/fullTimeCard';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { describeLeagueRank, readLeagueRankMove } from '../engine/standingsEngine';
@@ -87,8 +87,11 @@ describe('v15.7.0 the end of a match', () => {
     expect(findWinningGoal([goal('me', '나', 40)])?.minute).toBe(40);
     expect(findWinningGoal([goal('you', '너', 10), goal('me', '나', 40)])).toBeNull();
     expect(findWinningGoal([])).toBeNull();
-    // 3-0 up, then 3-2: nobody broke a 2-2, so no goal is called the winner
-    expect(findWinningGoal([goal('me', 'a', 5), goal('me', 'b', 15), goal('me', 'c', 25), goal('you', 'd', 60), goal('you', 'e', 80)])).toBeNull();
+    // never caught after the first: 3-2 from 3-0 up, and a 4-1 with the other side's goal in the middle
+    expect(findWinningGoal([goal('me', 'a', 5), goal('me', 'b', 15), goal('me', 'c', 25), goal('you', 'd', 60), goal('you', 'e', 80)])?.scorerName).toBe('a');
+    expect(findWinningGoal([goal('me', 'a', 5), goal('me', 'b', 13), goal('you', 'c', 34), goal('me', 'd', 72), goal('me', 'e', 81)])?.scorerName).toBe('a');
+    // ahead, caught, ahead again in added time (the record need not be in order)
+    expect(findWinningGoal([goal('me', 'c', 90, { addedMinute: 3 }), goal('me', 'a', 5), goal('you', 'b', 90, { addedMinute: 1 })])?.scorerName).toBe('c');
   });
 
   it('one confirm button, in the bar above on a computer and at the foot of a phone', () => {
@@ -100,8 +103,7 @@ describe('v15.7.0 the end of a match', () => {
   it('an early finish and a cut-off match end on the result window, and the notices wait behind it', () => {
     const state = { phase: 'season', season: { lastUserMatch: {}, userUclMatchHistory: [], transferMarket: {} } } as unknown as GameState;
     expect(resolveActiveBlockingModal(state, { leagueQuickSkipOpen: true, resultInterrupted: true })).toBe('quick_skip_result');
-    expect([isMatchResultModal('quick_skip_result'), isMatchResultModal('ucl_skip_result'), isMatchResultModal('injury_alert'), isMatchResultModal(null)]).toEqual([true, true, false, false]);
-    expect(appSrc).toContain('isPlayableSeason && !isMatchResultModal(activeBlockingModal)');
+    expect(appSrc).toContain('isPlayableSeason && activeBlockingModal === null');
     expect(broadcastSrc).toContain("{ uclSkipResultOpen: true } : { leagueQuickSkipOpen: true }");
   });
 });

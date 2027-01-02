@@ -173,7 +173,7 @@ import {
   readLastActiveSlot,
   GAME_STORAGE_KEY,
 } from './saveRecovery';
-import { dropWatchedHalf, readWatchedHalf } from './watchedHalf';
+import { dropCutOffResult, dropWatchedHalf, keepCutOffResult, readCutOffResult, readWatchedHalf } from './watchedHalf';
 import {
   resimulateRemainingExtraTime,
   resimulateRemainingFirstHalf,
@@ -15214,18 +15214,20 @@ export function persistGameStateToStorage(state: GameState): boolean {
   return written;
 }
 
-/** v15.7 the match that was still on when the save was read, and so was settled there (the game opens on its result). */
-let cutOffMatchId: string | null = null;
-
 /** v15.7 settles the match a save was left in: the half as it was watched stands, the rest is the record's. */
 function settleCutOffMatch(saved: GameState): GameState {
-  const fixtureId = saved.season?.liveHalftime?.fixtureId;
-  const watched = fixtureId ? readWatchedHalf(saved.storyMode ? 'story' : 'career', fixtureId) : null;
+  const slot = saved.storyMode ? 'story' : 'career';
+  const live = saved.season?.liveHalftime;
+  const watched = live ? readWatchedHalf(slot, live) : null;
   const upToNow = watched
     ? gameReducer(saved, { type: 'APPLY_LIVE_HALF_OUTCOME', payload: { outcome: watched } })
     : saved;
   const committed = gameReducer(upToNow, { type: 'COMMIT_LIVE_MATCH' });
-  cutOffMatchId = committed.season?.lastUserMatch?.fixtureId ?? null;
+  dropWatchedHalf();
+  const last = committed.season?.lastUserMatch;
+  const seenTo = upToNow.season?.liveHalftime?.livePlayedTo?.minute ?? 0;
+  // the last round and the last UCL match go on to a window of their own
+  if (last && (committed.phase === 'season' || committed.phase === 'ucl')) keepCutOffResult({ slot, fixtureId: last.fixtureId, hadMore: seenTo < (last.extraTime ? 120 : 90) });
   return committed;
 }
 
@@ -16794,13 +16796,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
     flags: BlockingModalLocalFlags;
   }>(() => ({ scopeKey: modalScopeKey, flags: {} }));
 
-  // v15.7 a match cut off by a reload was settled while the save was read: its result opens once
-  const [cutOffResultId, setCutOffResultId] = useState<string | null>(() => cutOffMatchId);
-  const cutOffResultOpen = cutOffResultId !== null && state.season?.lastUserMatch?.fixtureId === cutOffResultId;
+  // v15.7 a match cut off by a reload was settled while the save was read: its result stays open until it is closed
+  const [cutOffResult, setCutOffResult] = useState(readCutOffResult);
+  const cutOffResultOpen =
+    cutOffResult !== null &&
+    cutOffResult.slot === (state.storyMode ? 'story' : 'career') &&
+    state.season?.lastUserMatch?.fixtureId === cutOffResult.fixtureId;
+  const cutOffHadMore = cutOffResult?.hadMore === true;
 
   const setBlockingModalFlags = useCallback(
     (patch: Partial<BlockingModalLocalFlags>) => {
-      if (patch.leagueQuickSkipOpen !== undefined || patch.uclSkipResultOpen !== undefined) setCutOffResultId(null);
+      if (patch.leagueQuickSkipOpen !== undefined || patch.uclSkipResultOpen !== undefined) {
+        dropCutOffResult();
+        setCutOffResult(null);
+      }
       setScopedModalFlags((prev) => {
         const base = prev.scopeKey === modalScopeKey ? prev.flags : {};
         let changed = prev.scopeKey !== modalScopeKey;
@@ -16824,8 +16833,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const blockingModalFlags = useMemo<BlockingModalLocalFlags>(() => {
     const flags = scopedModalFlags.scopeKey === modalScopeKey ? scopedModalFlags.flags : {};
-    return cutOffResultOpen ? { ...flags, leagueQuickSkipOpen: true, uclSkipResultOpen: true, resultInterrupted: true } : flags;
-  }, [scopedModalFlags, modalScopeKey, cutOffResultOpen]);
+    return cutOffResultOpen ? { ...flags, leagueQuickSkipOpen: true, uclSkipResultOpen: true, resultInterrupted: cutOffHadMore } : flags;
+  }, [scopedModalFlags, modalScopeKey, cutOffResultOpen, cutOffHadMore]);
 
   const activeBlockingModal = useMemo<ActiveBlockingModalKey | null>(
     () =>
@@ -17640,13 +17649,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resumeStorySave = useCallback((): boolean => {
-    cutOffMatchId = null;
     const saved = loadSavedStoryGameState();
     if (!saved) {
       setActiveStorySaveAvailable(false);
       return false;
     }
-    setCutOffResultId(cutOffMatchId);
+    setCutOffResult(readCutOffResult());
     setStoryLastNewBest(false);
     dispatch({ type: 'RESUME_STORY_SAVE', payload: { savedState: saved } });
     return true;
@@ -17667,11 +17675,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [resetBlockingModalFlags]);
 
   const resumeCareerSave = useCallback((): boolean => {
-    cutOffMatchId = null;
     const saved = loadSavedGameState();
     if (saved.storyMode || saved.phase === 'title') return false;
     resetBlockingModalFlags();
-    setCutOffResultId(cutOffMatchId);
+    setCutOffResult(readCutOffResult());
     dispatch({ type: 'RESUME_CAREER_SAVE', payload: { savedState: withWornMasteryOutfit(saved) } });
     return true;
   }, [resetBlockingModalFlags]);

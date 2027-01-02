@@ -40,6 +40,8 @@ const TACTIC_MARKS: Partial<Record<TacticId, { key: keyof LiveTacticMarks; label
   wingplay: { key: 'wideAttacks', label: '측면 공격' },
 };
 
+const SINCE_LABELS = { 2: '후반', 3: '연장', 4: '연장 후반' } as const;
+
 /** The full-time line on what my tactic did, next to the other side's count (null: nothing to show). */
 export function readTacticMark(
   trace: LivePitchTrace | null | undefined,
@@ -49,7 +51,8 @@ export function readTacticMark(
   if (!mark || !trace?.marks || !trace.oppMarks) return null;
   const mine = trace.marks[mark.key];
   const theirs = trace.oppMarks[mark.key];
-  return mine + theirs > 0 ? { label: mark.label, mine, theirs } : null;
+  const since = trace.marksSince ? `${SINCE_LABELS[trace.marksSince]} ` : '';
+  return mine + theirs > 0 ? { label: `${since}${mark.label}`, mine, theirs } : null;
 }
 
 /** One side's per-player counts of a pitch session (the slots map to the men on the pitch in it). */
@@ -176,6 +179,8 @@ export function mergeLivePitchTrace(
   const oppMarks = sumMarks(a.oppMarks, b.oppMarks);
   if (marks) merged.marks = marks;
   if (oppMarks) merged.oppMarks = oppMarks;
+  const since = b.marksSince ?? a.marksSince;
+  if (since) merged.marksSince = since;
   return merged;
 }
 

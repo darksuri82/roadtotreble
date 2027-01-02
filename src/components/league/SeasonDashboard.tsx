@@ -1139,7 +1139,7 @@ export function SeasonDashboard() {
       {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Golden Trophy Cabinet) */}
       <section className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5 sm:space-y-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 max-[389px]:gap-1 sm:gap-2 lg:shrink-0">
             <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-white whitespace-nowrap">
               <span
                 className="h-3.5 w-[3px] shrink-0 rounded-sm"
@@ -1151,7 +1151,7 @@ export function SeasonDashboard() {
               {displayRound}/{season.totalRounds}R
             </span>
             <span
-              className={`hud-chip whitespace-nowrap sm:text-[11px] ${
+              className={`hud-chip whitespace-nowrap max-[389px]:px-1 max-[374px]:tracking-tighter sm:text-[11px] ${
                 inUclZone && (userRow?.played ?? 0) > 0 ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : ''
               }`}
             >
@@ -1159,11 +1159,14 @@ export function SeasonDashboard() {
                 // v12.88 before matchday 1 the order is alphabetical, so a rank means nothing yet
                 <>개막 전 · {season.totalRounds}경기</>
               ) : (
-                <>
+                // one span: the chip is a flex row and would put a gap around every piece
+                <span>
                   {userRank}위
                   {leagueRankMove && leagueRankMove.climbed !== 0 && (
                     <span
-                      className={leagueRankMove.climbed > 0 ? 'text-emerald-300' : 'text-rose-300'}
+                      className={
+                        leagueRankMove.climbed < 0 ? 'text-rose-300' : inUclZone ? 'font-extrabold text-white' : 'text-emerald-300'
+                      }
                       title={leagueRankMove.place}
                     >
                       {' '}
@@ -1171,9 +1174,10 @@ export function SeasonDashboard() {
                       {Math.abs(leagueRankMove.climbed)}
                     </span>
                   )}{' '}
-                  · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
-                  {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
-                </>
+                  · {userRow?.points ?? 0}점 <span className="max-[389px]:hidden">(</span>
+                  {userRow?.won ?? 0}승 {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패
+                  <span className="max-[389px]:hidden">)</span>
+                </span>
               )}
             </span>
             {season.cup && (() => {

@@ -905,6 +905,7 @@ export function LiveMatchBroadcast({
         ? {
             slot: inStory ? 'story' : 'career',
             fixtureId: halftime.fixtureId,
+            seed: halftime.resultSeed,
             outcome: buildLiveHalfOutcome(watchedMinute, liveHalfEvents, simLiveMetricsState.metrics),
           }
         : null,

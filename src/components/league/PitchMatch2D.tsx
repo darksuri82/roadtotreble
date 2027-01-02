@@ -229,6 +229,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player } from '../../types/player';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
 import { teamStyleSignature } from '../../engine/teamStyleEngine';
 import {
@@ -276,6 +277,8 @@ const CALLOUT_UNDER_PLATE_PX = 28;
 const HEAD_MARK_RADIUS_PX = 13;
 /** v15.7 the goal banner: two short lines, low enough to leave the pitch in view */
 const GOAL_BANNER_H = 38;
+/** ... and how far up or down the pitch the scorer gets on his run, as a share of its width. */
+const GOAL_RUN_Y = 0.1;
 /** Where a man stands in the picture, from the top of his head to his boots. */
 interface ScreenSpan {
   x: number;
@@ -3296,10 +3299,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
     };
 
-    // v15.7 where the goal banner lies for the goal on show: it gives way to the scorer once, and stays there
+    // v15.7 where the goal banner lies for the goal on show: settled as it appears, it never jumps
     let goalSlotCue: PitchSimState['director'] = null;
     let goalSlot: 'top' | 'bottom' = 'top';
-    let goalSlotMoved = false;
+    /** the scorer now and where his run takes him (he wheels away to the nearer touchline) */
+    const scorerPath = (man: PlayerAgentState, at: (x: number, y: number) => ScreenSpan): ScreenSpan[] => {
+      const runTo = man.y < 0.5 ? Math.max(0.16, man.y - GOAL_RUN_Y) : Math.min(0.84, man.y + GOAL_RUN_Y);
+      return [at(man.x, man.y), at(man.x, runTo)];
+    };
     const scorerOf = (sim: PitchSimState) => {
       const cue = sim.director;
       if (!cue || cue.stage !== 'reveal' || cue.outcome !== 'goal') return null;
@@ -3318,7 +3325,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       varLineBotPxY: number,
       hideSetupPill: boolean,
       bottomLimit: number,
-      scorerAt: ScreenSpan | null,
+      scorerRun: ScreenSpan[],
     ): { top: number; bottomH: number } => {
       // Returns the bottom Y of the pill drawn in the top slot and the height taken at the bottom (0: free)
       const dirCue = sim.director;
@@ -3342,19 +3349,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const bLeft = (viewW - bw) / 2;
           // v13.0 up in the top slot: the finish, the net and the celebration stay in view
           // v15.7 ... and at the foot of the picture while the scorer himself is up there
+          const bottomTop = bottomLimit - bh;
           if (goalSlotCue !== dirCue) {
             goalSlotCue = dirCue;
-            goalSlot = 'top';
-            goalSlotMoved = false;
-          }
-          const bottomTop = bottomLimit - bh;
-          if (scorerAt && !goalSlotMoved) {
             const covers = (top: number) =>
-              scorerAt.bottom > top - 4 && scorerAt.top < top + bh + 4 && scorerAt.x > bLeft - 12 && scorerAt.x < bLeft + bw + 12;
-            if (covers(padYTop + 7) && !covers(bottomTop)) {
-              goalSlot = 'bottom';
-              goalSlotMoved = true;
-            }
+              scorerRun.some((s) => s.bottom > top && s.top < top + bh && s.x > bLeft - 12 && s.x < bLeft + bw + 12);
+            goalSlot = covers(padYTop + 7) && !covers(bottomTop) ? 'bottom' : 'top';
           }
           const bTop = goalSlot === 'top' ? padYTop + 7 : bottomTop;
           if (goalSlot === 'top') topSlotBottom = bTop + bh;
@@ -3375,7 +3375,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // v15.5 a goal decided on the pitch names what it was (it used to read "컷백 마무리" every time)
           const goalKind = dirCue.goalTag ?? patternLabel;
           bctx.fillText(
-            `${dirCue.goalWord ?? '골'} · ${teamShort} ${dirCue.event.minute}'${goalKind ? ` · ${goalKind}` : ''}`,
+            `${dirCue.goalWord ?? '골'} · ${teamShort} ${formatMatchEventMinute(dirCue.event)}${goalKind ? ` · ${goalKind}` : ''}`,
             viewW / 2,
             bTop + 13,
             bw - 16,
@@ -6234,12 +6234,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           sim.restart ? proj.pitchToScreen(sim.restart.spotX, sim.restart.spotY) : null,
         );
         const scorerAgent = scorerOf(sim);
-        const scorerFeet = scorerAgent
-          ? proj.pitchToScreen(
-              lerp(scorerAgent.prevX, scorerAgent.x, alpha),
-              lerp(scorerAgent.prevY, scorerAgent.y, alpha),
-            )
-          : null;
         const directorPill = drawDirectorBanners(
           ctx,
           width,
@@ -6252,12 +6246,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           varBotPxY,
           ribbonActive,
           height - radarReserveH - 6,
-          scorerFeet && {
-            x: scorerFeet.x,
-            top: scorerFeet.y - (PITCH_SPRITE_FOOT_Y - PITCH_SPRITE_HEAD_TOP_Y) * agentSpriteScale,
-            // his name plate lies under his boots
-            bottom: scorerFeet.y + CALLOUT_UNDER_PLATE_PX,
-          },
+          scorerAgent
+            ? scorerPath(scorerAgent, (x, y) => {
+                const feet = proj.pitchToScreen(x, y);
+                return {
+                  x: feet.x,
+                  top: feet.y - (PITCH_SPRITE_FOOT_Y - PITCH_SPRITE_HEAD_TOP_Y) * agentSpriteScale,
+                  // his name plate lies under his boots
+                  bottom: feet.y + CALLOUT_UNDER_PLATE_PX,
+                };
+              })
+            : [],
         );
         if (encFx) drawEncourageChip(topBannerPad);
         const ballHudPos = proj.pitchToScreen(ballNx, ballNy);
@@ -6750,9 +6749,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         );
         if (encFx) drawEncourageChip(padY + 6);
         const discScorer = scorerOf(sim);
-        const discScorerPx = discScorer
-          ? toPx({ x: lerp(discScorer.prevX, discScorer.x, alpha), y: lerp(discScorer.prevY, discScorer.y, alpha) })
-          : null;
         const discPill = drawDirectorBanners(
           ctx,
           width,
@@ -6765,7 +6761,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           padY + ph,
           isRibbonVisible(sim),
           height - padY - 8,
-          discScorerPx && { x: discScorerPx.x, top: discScorerPx.y - markerR, bottom: discScorerPx.y + markerR },
+          discScorer
+            ? scorerPath(discScorer, (x, y) => {
+                const at = toPx({ x, y });
+                return { x: at.x, top: at.y - markerR, bottom: at.y + markerR };
+              })
+            : [],
         );
         drawBroadcastRibbonHud(
           ctx,
