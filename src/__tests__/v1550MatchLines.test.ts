@@ -93,7 +93,12 @@ describe('v15.5 the record reads differently from match to match', () => {
         return used;
       });
       expect(new Set(halves.flat()).size).toBe(halves.flat().length);
-      for (const line of lines) clean(line);
+      for (const line of lines) {
+        clean(line);
+        expect(line.endsWith('니다.'), line).toBe(true);
+        // a save says that it was one, not only that he went the right way
+        if (result === 'save') expect(line).toMatch(/(막습니다|막아냅니다|지켜냅니다|안습니다|잡아냅니다|잡습니다)\.$/);
+      }
     }
     // a defender in the way of it: he was not alone with the keeper
     expect(KEYS.every((key) => !liveShotDetail({ key, result: 'block', finish: 'one_on_one', distM: 10 }).includes('1대1'))).toBe(true);
