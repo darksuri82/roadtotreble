@@ -173,6 +173,7 @@ import {
   readLastActiveSlot,
   GAME_STORAGE_KEY,
 } from './saveRecovery';
+import { dropWatchedHalf, readWatchedHalf } from './watchedHalf';
 import {
   resimulateRemainingExtraTime,
   resimulateRemainingFirstHalf,
@@ -231,6 +232,7 @@ import {
   createInitialPlayerStatsMap,
   createInitialStandings,
   getUserRank,
+  readLeagueRankMove,
   mergeRegisteredCompetitions,
   normalizeLegacyPlayerStatsMap,
   sortStandings,
@@ -559,7 +561,7 @@ import { extractRoomCodeFromUrl } from '../services/multiplayerService';
 import { getAllMatchEvents, listSentOffPlayerIds, reconcileMatchCreditRatings } from '../engine/matchEventList';
 import type { MatchCreditRosterEntry } from '../engine/matchEventList';
 import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../engine/liveResolveMerge';
-import { buildFocalTacticTrace, mergeLivePitchTrace } from '../engine/liveTacticTrace';
+import { buildFocalTacticTrace } from '../engine/liveTacticTrace';
 import type { LiveHalfOutcome } from '../engine/liveResolveMerge';
 import {
   DEFAULT_USER_CLUB_PROFILE,
@@ -6975,8 +6977,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const halftime = season?.liveHalftime ?? null;
       if (!season || !halftime) return state;
       const { outcome } = action.payload;
-      // v12.82.0 what my men did on the pitch this half, for the post-match 내 전술 흔적 line
-      const liveTrace = mergeLivePitchTrace(halftime.liveTrace, outcome.trace);
       // v12.87 the extra-time halves too; the second one is settled from the pitch's 120' score
       const next = applyLiveHalfToHalftime(halftime, outcome, (merged) =>
         settleSoloLiveExtraTime(state, halftime, merged),
@@ -6984,7 +6984,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       if (next === halftime) return state;
       return {
         ...state,
-        season: { ...season, liveHalftime: { ...next, liveTrace } },
+        season: { ...season, liveHalftime: next },
       };
     }
 
@@ -14218,6 +14218,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     if (dynasty !== next.dynasty) next = { ...next, dynasty };
   }
   next = attachPostMatchModalNotices(state, next);
+  if (next.season && state.season && next.season.standings !== state.season.standings) {
+    const move = readLeagueRankMove(state.season.standings, next.season.standings, next.season.currentRound);
+    if (move) next = { ...next, season: { ...next.season, lastLeagueRankMove: move } };
+  }
   if (
     next.season &&
     !next.season.liveHalftime &&
@@ -15210,6 +15214,21 @@ export function persistGameStateToStorage(state: GameState): boolean {
   return written;
 }
 
+/** v15.7 the match that was still on when the save was read, and so was settled there (the game opens on its result). */
+let cutOffMatchId: string | null = null;
+
+/** v15.7 settles the match a save was left in: the half as it was watched stands, the rest is the record's. */
+function settleCutOffMatch(saved: GameState): GameState {
+  const fixtureId = saved.season?.liveHalftime?.fixtureId;
+  const watched = fixtureId ? readWatchedHalf(saved.storyMode ? 'story' : 'career', fixtureId) : null;
+  const upToNow = watched
+    ? gameReducer(saved, { type: 'APPLY_LIVE_HALF_OUTCOME', payload: { outcome: watched } })
+    : saved;
+  const committed = gameReducer(upToNow, { type: 'COMMIT_LIVE_MATCH' });
+  cutOffMatchId = committed.season?.lastUserMatch?.fixtureId ?? null;
+  return committed;
+}
+
 export function loadSavedStoryGameState(): GameState | null {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -15487,7 +15506,7 @@ export function loadSavedStoryGameState(): GameState | null {
       { includeBench: Boolean(migratedStory.season?.liveHalftime) },
     );
     if (migratedStory.season?.liveHalftime) {
-      const committed = gameReducer(migratedStory, { type: 'COMMIT_LIVE_MATCH' });
+      const committed = settleCutOffMatch(migratedStory);
       persistGameStateToStorage(committed);
       return committed;
     }
@@ -16295,7 +16314,7 @@ export function loadSavedGameState(): GameState {
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream
         // OR 2D live broadcast), immediately simulate remaining time and commit the result!
         if (parsed.season.liveHalftime) {
-          const committed = gameReducer(parsed, { type: 'COMMIT_LIVE_MATCH' });
+          const committed = settleCutOffMatch(parsed);
           persistGameStateToStorage(committed);
           return committed;
         }
@@ -16775,8 +16794,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     flags: BlockingModalLocalFlags;
   }>(() => ({ scopeKey: modalScopeKey, flags: {} }));
 
+  // v15.7 a match cut off by a reload was settled while the save was read: its result opens once
+  const [cutOffResultId, setCutOffResultId] = useState<string | null>(() => cutOffMatchId);
+  const cutOffResultOpen = cutOffResultId !== null && state.season?.lastUserMatch?.fixtureId === cutOffResultId;
+
   const setBlockingModalFlags = useCallback(
     (patch: Partial<BlockingModalLocalFlags>) => {
+      if (patch.leagueQuickSkipOpen !== undefined || patch.uclSkipResultOpen !== undefined) setCutOffResultId(null);
       setScopedModalFlags((prev) => {
         const base = prev.scopeKey === modalScopeKey ? prev.flags : {};
         let changed = prev.scopeKey !== modalScopeKey;
@@ -16798,11 +16822,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setScopedModalFlags({ scopeKey: '', flags: {} });
   }, []);
 
-  const blockingModalFlags = useMemo<BlockingModalLocalFlags>(
-    () =>
-      scopedModalFlags.scopeKey === modalScopeKey ? scopedModalFlags.flags : {},
-    [scopedModalFlags, modalScopeKey],
-  );
+  const blockingModalFlags = useMemo<BlockingModalLocalFlags>(() => {
+    const flags = scopedModalFlags.scopeKey === modalScopeKey ? scopedModalFlags.flags : {};
+    return cutOffResultOpen ? { ...flags, leagueQuickSkipOpen: true, uclSkipResultOpen: true, resultInterrupted: true } : flags;
+  }, [scopedModalFlags, modalScopeKey, cutOffResultOpen]);
 
   const activeBlockingModal = useMemo<ActiveBlockingModalKey | null>(
     () =>
@@ -17617,11 +17640,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resumeStorySave = useCallback((): boolean => {
+    cutOffMatchId = null;
     const saved = loadSavedStoryGameState();
     if (!saved) {
       setActiveStorySaveAvailable(false);
       return false;
     }
+    setCutOffResultId(cutOffMatchId);
     setStoryLastNewBest(false);
     dispatch({ type: 'RESUME_STORY_SAVE', payload: { savedState: saved } });
     return true;
@@ -17642,9 +17667,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [resetBlockingModalFlags]);
 
   const resumeCareerSave = useCallback((): boolean => {
+    cutOffMatchId = null;
     const saved = loadSavedGameState();
     if (saved.storyMode || saved.phase === 'title') return false;
     resetBlockingModalFlags();
+    setCutOffResultId(cutOffMatchId);
     dispatch({ type: 'RESUME_CAREER_SAVE', payload: { savedState: withWornMasteryOutfit(saved) } });
     return true;
   }, [resetBlockingModalFlags]);
@@ -17853,8 +17880,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
       enterHalftimeLocker: () => dispatch({ type: 'ENTER_HALFTIME_LOCKER' }),
-      applyLiveHalfOutcome: (outcome) =>
-        dispatch({ type: 'APPLY_LIVE_HALF_OUTCOME', payload: { outcome } }),
+      applyLiveHalfOutcome: (outcome) => {
+        dropWatchedHalf();
+        dispatch({ type: 'APPLY_LIVE_HALF_OUTCOME', payload: { outcome } });
+      },
       startSecondHalfBroadcast: (payload) =>
         dispatch({ type: 'START_SECOND_HALF_BROADCAST', payload }),
       applySecondHalfLiveSub: (payload) =>

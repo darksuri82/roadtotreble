@@ -384,6 +384,18 @@ export interface LivePitchTrace {
   oppTouches?: number;
   oppShots?: number;
   oppAce?: LivePitchAceTrace | null;
+  /** v15.7 what each side did of the things the tactics are about */
+  marks?: LiveTacticMarks;
+  oppMarks?: LiveTacticMarks;
+}
+
+export interface LiveTacticMarks {
+  /** one-touch passes that found their man */
+  oneTouch: number;
+  /** balls won in the other side's half */
+  oppHalfWins: number;
+  behindAttacks: number;
+  wideAttacks: number;
 }
 
 /** v12.87 a match's shot counts, xG and possession at one moment (the start of an extra-time half). */

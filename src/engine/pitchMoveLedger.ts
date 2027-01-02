@@ -3,7 +3,7 @@
  * which of them were played first time. Reads only - the record of a goal, the highlight of a
  * combination and the line drawn through it all come from here.
  */
-import type { PitchSimState } from './pitchSimTypes';
+import type { BallFlightType, PitchSimState } from './pitchSimTypes';
 
 export interface PitchMovePass {
   /** simTime it was struck */
@@ -15,6 +15,7 @@ export interface PitchMovePass {
   firstTime: boolean;
   /** a cross or a switch of play: no part of a short one-touch combination */
   long?: boolean;
+  flight?: BallFlightType;
   /** where it was taken: his first touch, or the boot that played it on (absent: still on its way) */
   to?: { x: number; y: number };
 }

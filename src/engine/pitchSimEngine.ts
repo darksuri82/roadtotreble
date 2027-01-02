@@ -42,6 +42,7 @@ import {
 import {
   buildLiveGoalEvent,
   liveGoalTag,
+  liveGoalWord,
   estimateLiveShotXg,
   filterLiveResolveScheduledEvents,
   resolveLiveEventMinute,
@@ -53,6 +54,7 @@ import {
   stepLiveMoment,
 } from './pitchLiveResolve';
 import { stepMoveLedger } from './pitchMoveLedger';
+import { noteAttackRoute, stepBallWon } from './pitchBallWon';
 import { resolveKeeperRoundChance, resolveKeeperRoundExit, resolveOneOnOneAct, resolveOneOnOneRunTarget } from './pitchOneOnOne';
 import { resolveAbsoluteFreedomLevel, resolveFreedomImproviseGain, resolveIndividualLicense } from './pitchIndividualLicense';
 import {
@@ -1018,6 +1020,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     awayXgTarget: config.awayXgTarget,
     homeGoalsLive: config.homeGoalsSoFar,
     awayGoalsLive: config.awayGoalsSoFar,
+    homeTrailed: config.trailedSoFar?.home ?? config.homeGoalsSoFar < config.awayGoalsSoFar,
+    awayTrailed: config.trailedSoFar?.away ?? config.awayGoalsSoFar < config.homeGoalsSoFar,
     isBigMatch: Boolean(config.isBigMatch),
     isKnockoutDecider: isKoDecider,
     aggHomeBeforeMatch: aggHomeBefore,
@@ -4078,6 +4082,7 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
       : estimateLiveShotXg({ isHome: scoringIsHome, x: scorerAgent.x, y: scorerAgent.y });
   const event = buildLiveGoalEvent({ state, credit, xg });
   const goalTag = liveGoalTag(state, credit);
+  const goalWord = liveGoalWord(state, scoringIsHome);
   const key = `live:${state.half}:${state.liveEvents.length + 1}`;
   state.liveEvents.push({ key, event });
   state.handledEventKeys.add(key);
@@ -4101,6 +4106,10 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
   // the scoreboard: the attempt was counted when it was struck (a ball walked in counts one now)
   if (scoringIsHome) state.homeGoalsLive += 1;
   else state.awayGoalsLive += 1;
+  if (state.homeGoalsLive !== state.awayGoalsLive) {
+    state.homeTrailed = state.homeGoalsLive < state.awayGoalsLive;
+    state.awayTrailed = !state.homeTrailed;
+  }
   if (!shotCounted && !ownGoal) {
     recordLiveShotEvent(state, scoringIsHome, { onTarget: true, isSave: false, isGoal: false, xgDelta: xg });
   } else {
@@ -4119,6 +4128,7 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
     key,
     event,
     goalTag,
+    goalWord,
     isHomeAttack: scoringIsHome,
     pattern: 'cutback_finish',
     attackRoute: 'through_ball',
@@ -5546,6 +5556,7 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   cue.minShotDepth = resolveLiveAttackFinishDepth(plan.route) - 0.015;
   // the side commits men forward for it (full-backs on, midfielders into the box, the tempo up); its
   // shape comes back the moment the move is over (endLiveAttackCue)
+  noteAttackRoute(state, isHome, plan.route);
   const committed = commitDoctrineToLiveAttack(doctrine);
   if (isHome) state.homeDoctrine = committed;
   else state.awayDoctrine = committed;
@@ -10735,6 +10746,7 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   // v12.55 live-resolved match: touches are read as they happen; a ball in the net is a goal
   if (state.liveResolve) {
     observeLiveTouches(state);
+    stepBallWon(state);
     stepLiveMoment(state);
     if (tryRegisterLiveGoal(state)) {
       updateLiveMetrics(state, effDt, false);

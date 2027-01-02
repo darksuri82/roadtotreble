@@ -1231,6 +1231,18 @@ export function SystemGuideContent({
               <GuideRule name="경기 종료">
                 이겼는지 졌는지와 골 넣은 선수, MOM, 내 팀에서 평점이 높은 세 명이 나옵니다. [결과 확정]을 눌러야 기록됩니다.
               </GuideRule>
+              <GuideRule name="내 전술이 한 일">
+                종료 화면의 마지막 줄에서 상대와 견줍니다. 점유율은 원터치 패스, 역습은 수비 뒤를 노린 공격, 압박은 상대 진영에서
+                뺏은 공, 측면은 크로스와 컷백과 넓게 벌린 공격을 셉니다.
+              </GuideRule>
+              <GuideRule name="골 표시">
+                선제골, 동점골, 역전골 같은 흐름과 역습, 컷백, 흘러나온 공처럼 골이 나온 과정을 함께 적습니다. 결승골은 종료
+                화면에 표시합니다.
+              </GuideRule>
+              <GuideRule name="순위 변화">
+                리그 경기를 건너뛰거나 [즉시 결과 보기]로 끝내면 결과 창에 나옵니다. 끝까지 본 경기는 시즌 화면의 순위 옆에서
+                확인합니다.
+              </GuideRule>
               <GuideRule name="저절로 멈출 때">컵 경기, 빅매치, 이적시장 앞에서 멈춥니다. 선수가 다쳐도 멈춥니다.</GuideRule>
             </GuideRules>
 
@@ -1288,7 +1300,9 @@ export function SystemGuideContent({
                     문자 중계를 보다 2D로 들어오면 앞의 기록은 남고, 그 뒤부터 경기장에서 갈립니다.
                   </GuideRule>
                   <GuideRule name="중간에 나가면">본 데까지는 그대로 남고, 남은 시간은 계산한 결과만 나옵니다.</GuideRule>
-                  <GuideRule name="다시 불러오면">경기 도중 새로고침해도 결과를 새로 뽑지 않습니다.</GuideRule>
+                  <GuideRule name="다시 불러오면">
+                    경기 도중 새로고침해도 본 데까지는 그대로 남습니다. 남은 시간을 계산한 결과가 창으로 나옵니다.
+                  </GuideRule>
                   <GuideRule name="연장전도 경기장에서">
                     90분의 점수와 기록에서 이어집니다. 120분에도 같으면 승부차기로 가고, 퇴장당한 선수는 차지 않습니다.
                   </GuideRule>

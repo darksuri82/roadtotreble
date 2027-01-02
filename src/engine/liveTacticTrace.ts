@@ -4,12 +4,53 @@
  * post-match line for the core axis (attacking or defensive).
  * Read-only telemetry of the simulation (never fed back into it).
  */
-import type { LivePitchAceTrace, LivePitchPlayerTrace, LivePitchTrace } from '../types/league';
+import type { LivePitchAceTrace, LivePitchPlayerTrace, LivePitchTrace, LiveTacticMarks, TacticId } from '../types/league';
 import { isDefensiveFocalMode, type FocalPointMode, type PostMatchTacticTrace } from '../types/tactics';
 import { findOpponentAce } from './pitchCoreAxis';
 import type { PitchSimState } from './pitchSimTypes';
 
 export type { LivePitchAceTrace, LivePitchPlayerTrace, LivePitchTrace };
+
+function readSideMarks(state: PitchSimState, isHome: boolean): LiveTacticMarks {
+  const side = isHome ? 'home' : 'away';
+  const marks = state.stats.sideMarks?.[side];
+  return {
+    oneTouch: state.stats.passLedger?.[side].one_touch.ok ?? 0,
+    oppHalfWins: marks?.oppHalfWins ?? 0,
+    behindAttacks: marks?.behindAttacks ?? 0,
+    wideAttacks: marks?.wideAttacks ?? 0,
+  };
+}
+
+function sumMarks(a: LiveTacticMarks | undefined, b: LiveTacticMarks | undefined): LiveTacticMarks | undefined {
+  if (!a || !b) return a ?? b;
+  return {
+    oneTouch: a.oneTouch + b.oneTouch,
+    oppHalfWins: a.oppHalfWins + b.oppHalfWins,
+    behindAttacks: a.behindAttacks + b.behindAttacks,
+    wideAttacks: a.wideAttacks + b.wideAttacks,
+  };
+}
+
+/** v15.7 the one thing each tactic is about, counted on the pitch (a balanced side has no such thing). */
+const TACTIC_MARKS: Partial<Record<TacticId, { key: keyof LiveTacticMarks; label: string }>> = {
+  possession: { key: 'oneTouch', label: '원터치 패스' },
+  counter: { key: 'behindAttacks', label: '뒷공간 공격' },
+  gegenpressing: { key: 'oppHalfWins', label: '상대 진영에서 뺏은 공' },
+  wingplay: { key: 'wideAttacks', label: '측면 공격' },
+};
+
+/** The full-time line on what my tactic did, next to the other side's count (null: nothing to show). */
+export function readTacticMark(
+  trace: LivePitchTrace | null | undefined,
+  tactic: TacticId,
+): { label: string; mine: number; theirs: number } | null {
+  const mark = TACTIC_MARKS[tactic];
+  if (!mark || !trace?.marks || !trace.oppMarks) return null;
+  const mine = trace.marks[mark.key];
+  const theirs = trace.oppMarks[mark.key];
+  return mine + theirs > 0 ? { label: mark.label, mine, theirs } : null;
+}
 
 /** One side's per-player counts of a pitch session (the slots map to the men on the pitch in it). */
 export function extractPitchSideTrace(state: PitchSimState, isHome: boolean): LivePitchTrace {
@@ -70,6 +111,8 @@ export function extractPitchSideTrace(state: PitchSimState, isHome: boolean): Li
     oppTouches,
     oppShots,
     oppAce,
+    marks: readSideMarks(state, isHome),
+    oppMarks: readSideMarks(state, !isHome),
   };
 }
 
@@ -129,6 +172,10 @@ export function mergeLivePitchTrace(
   const oppShots = sumOpt(a.oppShots, b.oppShots);
   if (oppShots !== undefined) merged.oppShots = oppShots;
   if (a.oppAce !== undefined || b.oppAce !== undefined) merged.oppAce = mergeAce(a.oppAce, b.oppAce);
+  const marks = sumMarks(a.marks, b.marks);
+  const oppMarks = sumMarks(a.oppMarks, b.oppMarks);
+  if (marks) merged.marks = marks;
+  if (oppMarks) merged.oppMarks = oppMarks;
   return merged;
 }
 

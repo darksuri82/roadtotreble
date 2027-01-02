@@ -18,7 +18,7 @@ function ScorerColumn({ events, teamId, right = false }: { events: readonly Matc
   );
 }
 
-/** v15.6 the final whistle on one card: the result, both sides' scorers, the MOM and my best three. */
+/** v15.6 the final whistle on one card: the result, both sides' scorers, the MOM, my best three and what my tactic did. */
 export function FullTimeCard({
   homeId,
   awayId,
@@ -27,6 +27,7 @@ export function FullTimeCard({
   myTeamId,
   events,
   result,
+  tacticMark,
 }: {
   homeId: string;
   awayId: string;
@@ -35,6 +36,7 @@ export function FullTimeCard({
   myTeamId: string;
   events: readonly MatchEvent[];
   result: MatchResult;
+  tacticMark?: { label: string; mine: number; theirs: number } | null;
 }) {
   const iAmHome = homeId === myTeamId;
   const word = resolveFullTimeWord(
@@ -75,6 +77,15 @@ export function FullTimeCard({
               </span>
             ))}
           </div>
+        </div>
+      )}
+      {tacticMark && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line pt-2 text-[11px]">
+          <span className="font-semibold text-slate-400 whitespace-nowrap">내 전술</span>
+          <span className="whitespace-nowrap text-slate-200">
+            {tacticMark.label} <strong className="font-display text-emerald-300 tabular-nums">{tacticMark.mine}번</strong>
+          </span>
+          <span className="whitespace-nowrap text-slate-400 tabular-nums">상대 {tacticMark.theirs}번</span>
         </div>
       )}
     </div>

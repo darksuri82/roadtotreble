@@ -30,6 +30,7 @@ import { FormationSelect } from './components/setup/FormationSelect';
 import { ManagerRouletteScreen } from './components/setup/ManagerRouletteScreen';
 import { TitleScreen } from './components/setup/TitleScreen';
 import { UclDashboard } from './components/ucl/UclDashboard';
+import { isMatchResultModal } from './engine/blockingModalGate';
 import { getLeagueById } from './engine/dataLoader';
 import { resetBodyScrollOnPhaseChange } from './hooks/useBodyScrollLock';
 import { useGlobalModalA11y } from './hooks/useGlobalModalA11y';
@@ -152,10 +153,12 @@ function GameRouter() {
     !state.season?.liveHalftime &&
     (state.phase === 'season' || state.phase === 'ucl');
 
+  // v15.7 the notices of a match wait until its result window is closed (they used to lie on its title)
+  const noticesAllowed = isPlayableSeason && !isMatchResultModal(activeBlockingModal);
   const injuryReturnToasts =
-    isPlayableSeason ? (state.season?.injuryReturnToasts ?? []) : [];
+    noticesAllowed ? (state.season?.injuryReturnToasts ?? []) : [];
   const rolePlaystyleToasts =
-    isPlayableSeason ? (state.season?.pendingRolePlaystyleToasts ?? []) : [];
+    noticesAllowed ? (state.season?.pendingRolePlaystyleToasts ?? []) : [];
 
   // Single Active Blocking Modal Gate (resolved synchronously via resolveActiveBlockingModal in GameContext)
   // Priority: 1) Match/Trophy/Finale/UCL -> 1.5) Season Kickoff -> 2) FFP -> 3) Awakening -> Premonition -> 4) Injury -> 5) Manager Event -> 6) Adaptation -> 6.5) Mid-Season Review -> 7) Staff Coach -> 8) Transfer -> 9) Resume

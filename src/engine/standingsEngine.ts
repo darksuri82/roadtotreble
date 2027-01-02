@@ -66,6 +66,33 @@ export function getUserRank(
   return rank ?? standings.length;
 }
 
+/** v15.7 my league match has moved the table: where I stood before it (null before the first one). */
+export function readLeagueRankMove(
+  before: StandingRow[],
+  after: StandingRow[],
+  round: number,
+): { round: number; from: number | null } | null {
+  const played = (rows: StandingRow[]) => rows.find((r) => r.teamId === USER_CLUB_ID)?.played ?? 0;
+  if (played(after) <= played(before)) return null;
+  return { round, from: played(before) > 0 ? findUserRankOrNull(before) : null };
+}
+
+/** "5위 → 4위" and "3위와 2점 차": my place after the match and the club just above (below, at the top). */
+export function describeLeagueRank(
+  standings: StandingRow[],
+  from: number | null,
+): { place: string; gap: string; climbed: number } {
+  const to = getUserRank(standings);
+  const mine = standings[to - 1]?.points ?? 0;
+  const place = from === null ? `${to}위` : from === to ? `${to}위 유지` : `${from}위 → ${to}위`;
+  const climbed = from === null ? 0 : from - to;
+  const other = standings[to === 1 ? 1 : to - 2];
+  if (!other) return { place, gap: '', climbed };
+  const points = Math.abs(other.points - mine);
+  const gap = points === 0 ? `${to === 1 ? 2 : to - 1}위와 승점 같음` : to === 1 ? `2위에 ${points}점 앞섬` : `${to - 1}위와 ${points}점 차`;
+  return { place, gap, climbed };
+}
+
 export function getPlayerStatById(
   statsMap: Record<string, PlayerSeasonStats> | null | undefined,
   playerId: string,

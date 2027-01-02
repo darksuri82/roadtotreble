@@ -96,6 +96,119 @@ export interface LiveGoalLineInput {
   /** how far out it was struck (m) */
   distM?: number;
   deflected?: boolean;
+  /** v15.7 how the chance came about (read when the strike itself has nothing to say) */
+  origin?: LiveGoalOrigin | null;
+}
+
+/** v15.7 where a goal came from: the ball before it, or how the side got the ball. */
+export type LiveGoalOrigin =
+  | 'rebound'
+  | 'corner'
+  | 'direct_free_kick'
+  | 'free_kick'
+  | 'cutback'
+  | 'cross'
+  | 'low_cross'
+  | 'press'
+  | 'counter'
+  | 'through'
+  | 'throw_in';
+
+/** ... as the goal banner names it. */
+export const LIVE_GOAL_ORIGIN_LABELS: Record<LiveGoalOrigin, string> = {
+  rebound: '흘러나온 공',
+  corner: '코너킥',
+  direct_free_kick: '직접 프리킥',
+  free_kick: '프리킥',
+  cutback: '컷백',
+  cross: '크로스',
+  low_cross: '땅볼 크로스',
+  press: '전방 압박',
+  counter: '역습',
+  through: '침투 패스',
+  throw_in: '스로인',
+};
+
+/** v15.7 what a goal did to the score, as the goal banner opens. */
+export type LiveGoalWord = '선제골' | '동점골' | '역전골' | '앞서는 골' | '추가골' | '추격골';
+
+export function resolveLiveGoalWord(p: { mine: number; theirs: number; trailed: boolean }): LiveGoalWord {
+  const { mine, theirs } = p;
+  if (mine === 0 && theirs === 0) return '선제골';
+  if (mine === theirs) return p.trailed ? '역전골' : '앞서는 골';
+  if (mine > theirs) return '추가골';
+  return mine + 1 === theirs ? '동점골' : '추격골';
+}
+
+/** A lead taken from this minute on is a late one. */
+export const LATE_LEAD_MINUTE = 80;
+
+/** v15.7 the score and what it means, after the goals that turn a match only ('' for the others). */
+export function liveGoalScoreTail(p: { key: string; word: LiveGoalWord; mine: number; theirs: number; minute: number }): string {
+  const score = `${p.mine}-${p.theirs}`;
+  const key = `${p.key}|tail`;
+  if (p.word === '동점골') return ` ${pickLine(key, [`${score} 동점입니다.`, `${score}, 균형을 맞춥니다.`, `${score}, 따라붙었습니다.`])}`;
+  if (p.word === '역전골') return ` ${pickLine(key, [`${score} 역전입니다.`, `${score}, 경기를 뒤집습니다.`])}`;
+  if ((p.word === '선제골' || p.word === '앞서는 골') && p.minute >= LATE_LEAD_MINUTE) {
+    return ` ${pickLine(key, [`${score}, 막판에 앞서 나갑니다.`, `${score}, 끝나기 전에 앞서 나갑니다.`])}`;
+  }
+  return '';
+}
+
+/** The pools of the goals the strike itself says nothing about. */
+function originLines(origin: LiveGoalOrigin, scorer: string, assist: string | undefined): readonly string[] {
+  const sGa = josa(scorer, '이/가');
+  const aGa = assist ? josa(assist, '이/가') : '';
+  switch (origin) {
+    case 'rebound':
+      return [
+        `흘러나온 공에 ${sGa} 가장 먼저 달려듭니다. 골!`,
+        `튕겨 나온 공을 ${sGa} 다시 밀어 넣습니다. 골!`,
+        `앞에 떨어진 공을 ${sGa} 놓치지 않습니다. 골!`,
+      ];
+    case 'corner':
+      return [`코너킥에서 ${sGa} 넣습니다. 골!`, `코너킥을 골로 바꿉니다. ${scorer}, 골!`, `코너킥에서 이어진 공, 마무리는 ${scorer}. 골!`];
+    case 'direct_free_kick':
+      return [`${scorer}의 프리킥이 그대로 골문 안으로! 골!`, `${sGa} 프리킥을 직접 꽂아 넣습니다. 골!`];
+    case 'free_kick':
+      return [`프리킥에서 시작한 공격, ${sGa} 마무리합니다. 골!`, `프리킥 기회를 살립니다. ${scorer}, 골!`, `프리킥에서 이어진 공을 ${sGa} 차 넣습니다. 골!`];
+    case 'cutback':
+      return assist
+        ? [`${aGa} 뒤로 내준 공을 ${sGa} 차 넣습니다. 골!`, `${assist}의 컷백, ${sGa} 기다렸다 넣습니다. 골!`, `골줄 앞에서 ${aGa} 내주고 ${sGa} 마무리합니다. 골!`]
+        : [`뒤로 내준 공을 ${sGa} 차 넣습니다. 골!`];
+    case 'cross':
+      return assist
+        ? [`${aGa} 띄워 준 공을 ${sGa} 그대로 차 넣습니다. 골!`, `측면을 연 ${assist}, 가운데에서 ${sGa} 끝냅니다. 골!`, `${assist}의 크로스를 ${sGa} 놓치지 않습니다. 골!`]
+        : [`측면에서 온 공을 ${sGa} 차 넣습니다. 골!`];
+    case 'low_cross':
+      return assist
+        ? [
+            `${aGa} 옆에서 깔아 준 공을 ${sGa} 차 넣습니다. 골!`,
+            `측면을 연 ${assist}, 가운데에서 ${sGa} 끝냅니다. 골!`,
+            `${assist}의 낮은 크로스, ${sGa} 발만 갖다 댑니다. 골!`,
+            `옆에서 낮게 들어온 공을 ${sGa} 놓치지 않습니다. 골!`,
+          ]
+        : [`옆에서 낮게 들어온 공을 ${sGa} 차 넣습니다. 골!`];
+    case 'press':
+      return [
+        `상대 진영에서 공을 뺏어 그대로 골까지. ${scorer}, 골!`,
+        `높은 곳에서 공을 뺏습니다. ${sGa} 곧바로 넣습니다. 골!`,
+        `앞에서 끊은 공이 바로 기회가 됩니다. ${scorer}, 골!`,
+      ];
+    case 'counter':
+      return [
+        `공을 뺏자마자 앞으로 달렸습니다. 역습의 끝은 ${scorer}, 골!`,
+        `역습 한 번에 골문 앞까지. ${sGa} 넣습니다. 골!`,
+        `상대가 돌아오기 전에 ${sGa} 끝냅니다. 역습 골!`,
+        ...(assist ? [`${aGa} 역습을 이어 주고 ${sGa} 차 넣습니다. 골!`, `빠르게 올라간 ${assist}의 패스, ${sGa} 놓치지 않습니다. 골!`] : []),
+      ];
+    case 'through':
+      return assist
+        ? [`${assist}의 침투 패스, ${sGa} 받아 넣습니다. 골!`, `${aGa} 수비 사이로 찔러 주고 ${sGa} 넣습니다. 골!`, `수비 사이를 지난 ${assist}의 패스, 마무리는 ${scorer}. 골!`]
+        : [`수비 사이로 들어간 ${sGa} 차 넣습니다. 골!`];
+    case 'throw_in':
+      return [`스로인에서 이어진 공격, ${sGa} 마무리합니다. 골!`, `스로인 하나가 기회가 됩니다. ${scorer}, 골!`];
+  }
 }
 
 /** A move counts as a combination goal from this many passes, this many of them first time. */
@@ -184,6 +297,7 @@ export function liveGoalLine(p: LiveGoalLineInput): string {
       `${sGa} 박스 밖에서 과감하게 때려 넣습니다. 골!`,
     ]);
   }
+  if (p.origin) return pickLine(key, originLines(p.origin, scorer, assist));
   if (passes >= LONG_MOVE_GOAL_MIN_PASSES) {
     return pickLine(key, [`패스 ${passes}번을 이어 만든 골입니다. 마무리는 ${scorer}.`, `공을 오래 돌리다 빈틈을 찾았습니다. ${scorer}, 골!`]);
   }

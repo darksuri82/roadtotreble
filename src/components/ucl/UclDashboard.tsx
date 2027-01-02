@@ -159,7 +159,7 @@ import {
 } from './UclMulticastPopupBoard';
 import { areLiveTieOverlaysEqual } from '../../utils/liveTieOverlayEquality';
 import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
-import { currentStageLabel } from '../../utils/matchStage';
+import { CUT_OFF_MATCH_NOTE, currentStageLabel } from '../../utils/matchStage';
 import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
 
 type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse';
@@ -2246,6 +2246,9 @@ export function UclDashboard() {
                 </div>
 
                 <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
+                  {blockingModalFlags.resultInterrupted && (
+                    <p className="text-center text-[11px] text-slate-400 break-keep">{CUT_OFF_MATCH_NOTE}</p>
+                  )}
                   {/* Single-Match Scoreboard */}
                   <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-4 text-center">
                     <div className="flex flex-col items-center gap-1.5 min-w-0">

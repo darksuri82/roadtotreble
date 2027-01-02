@@ -5,6 +5,29 @@
 
 ---
 
+## [v15.7.0] - 2027-01-02 — 골마다 이유가 있습니다
+
+v15.6.0 페르소나 심사에서 나온 개선할 점 다섯 가지. 직접 보는 2D 경기의 골 설명, 경기가 끝난 뒤의 화면, 끊긴 경기. 경기장의 계산은 그대로(같은 시드 40경기에서 골 128 = 128, 슈팅 거리까지 같음). 저장에는 선택 칸 `season.lastLeagueRankMove` 하나만 늘어남. Supabase SQL 변경 없음.
+
+### 골 장면
+- **어떻게 들어간 골인지** (`pitchBallWon.ts`, `pitchLiveResolve.ts` `resolveLiveGoalOrigin`, `matchLineBank.ts` `LIVE_GOAL_ORIGIN_LABELS`): 공을 얻은 곳과 방법(`state.ballWon`), 마지막 패스의 종류(`PitchMovePass.flight`)와 방향을 읽어 흘러나온 공 · 코너킥 · 직접 프리킥 · 프리킥 · 컷백 · 크로스 · 땅볼 크로스 · 전방 압박 · 역습 · 침투 패스 · 스로인으로 나눔. 마무리 쪽 이름(칩슛, 1대1, 헤더, 원터치 연계 등)이 먼저. 이름이 비던 골 49% → 4 ~ 5%(40경기 두 벌).
+- **경기 흐름** (`liveGoalWord`, `resolveLiveGoalWord`): 선제골 · 동점골 · 역전골 · 앞서는 골 · 추가골 · 추격골. 동점골 · 역전골과 80분 이후의 앞서는 골에는 점수를 붙임(`liveGoalScoreTail`). 하프타임을 넘겨 이어지도록 `trailedSoFar`를 건넴.
+- **골 표시** (`PitchMatch2D.tsx` `drawDirectorBanners`): 높이 48 ~ 58 → 38px, 두 줄. 골 넣은 선수가 위쪽 자리에 겹치면 아래로 한 번 옮김.
+
+### 경기가 끝난 뒤
+- **순위 변화** (`standingsEngine.ts` `readLeagueRankMove` · `describeLeagueRank`): 결과 창에 `5위 → 4위 · 3위와 2점 차`, 시즌 화면의 순위 옆에 ▲ · ▼.
+- **내 전술이 한 일** (`liveTacticTrace.ts` `readTacticMark`, `FullTimeCard.tsx`): 점유율은 원터치 패스, 역습은 뒷공간 공격, 압박은 상대 진영에서 0.5초 넘게 지켜 낸 공, 측면은 크로스 · 컷백 · 넓은 전환 공격. 드림 매치와 토너먼트에서도 전후반을 더하도록 `applyLiveHalfToHalftime`이 `liveTrace`를 합침.
+- **결승골** (`fullTimeCard.ts` `findWinningGoal`): 마지막 동점을 깬 골. 크게 앞서다 따라잡힌 경기처럼 그런 골이 없으면 표시하지 않음.
+- **[즉시 결과 보기]** 뒤에 결과 창을 엶(리그 · 컵 · 챔피언스리그).
+- **끊긴 경기** (`watchedHalf.ts`, `GameContext.tsx` `settleCutOffMatch`): 보던 하프를 `rtt_watched_half_v1`에 두었다가, 새로고침 뒤 기록에 넣고 나머지를 마저 치른 다음 결과 창을 엶. 전에는 보던 하프의 골이 사라지고 미리 계산한 기록으로 바뀌었음(v12.55부터).
+- **출전 정지 · 복귀 알림**은 결과 창을 닫은 뒤에(`isMatchResultModal`).
+
+### 휴대폰
+- **[결과 확정]**을 창 맨 아래에 고정(640px 미만). 단추는 여전히 하나(`commit-live-match-btn`).
+
+### 테스트
+- `v1570GoalStory`, `v1570Release` 추가. `v1560SeasonTodoAndFullTime`의 득점자 줄에 결승골 표시를 반영.
+
 ## [v15.6.0] - 2027-01-01 — 처음부터 쉽게, 한눈에 보이게
 
 출시 전 점검의 세 번째 묶음. 입문자의 첫 화면과 시즌 · 경기 화면의 읽기. 경기 결과 계산, 저장 형식, Supabase SQL 변경 없음.

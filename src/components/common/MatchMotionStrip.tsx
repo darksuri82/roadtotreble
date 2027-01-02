@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
 import { heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig';
-import { bakeClubhousePlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
+import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
 import type { ManagerAvatarConfig } from '../../types/game';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
-import { PixelSenderPortrait } from './PixelSenderPortrait';
 
 /** One path per colour of a `size` x `size` picture. */
 function colourPaths(size: number, at: (x: number, y: number) => string | null): { fill: string; d: string }[] {
@@ -164,30 +163,6 @@ function FinishCard({ finish }: { finish: Finish }) {
   );
 }
 
-/** v15.2 a clubhouse walker in a training bib */
-function ClubhouseShot() {
-  const { size, paths } = useMemo(() => {
-    const grid = bakeClubhousePlayerFrameGrid(
-      { appearance: LOOKS.dreads, kitPrimary: KIT, kitSecondary: KIT_TRIM, isGk: false, playerId: 'whats-new-bib', bib: '#38bdf8' },
-      'front',
-      1,
-    );
-    return { size: grid.w, paths: colourPaths(grid.w, (x, y) => grid.get(x, y)) };
-  }, []);
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
-      {paths.map((p) => (
-        <path key={p.fill} d={p.d} fill={p.fill} />
-      ))}
-    </svg>
-  );
-}
-
-const PHONE_FACES = [
-  { label: '휴대폰', channel: 'player', mood: 'pleased', look: LOOKS.long },
-  { label: '주장', channel: 'captain', mood: 'stern', look: LOOKS.tidy },
-] as const;
-
 /** v15.3 four outfits each; hers show two of the new ones */
 const COACHES: readonly { readonly label: string; readonly avatar: ManagerAvatarConfig }[] = [
   { label: '클래식 수트', avatar: { gender: 'male', skinTone: 'light', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
@@ -200,43 +175,8 @@ const COACHES: readonly { readonly label: string; readonly avatar: ManagerAvatar
   { label: '머플러 코트', avatar: { gender: 'female', skinTone: 'warm', hairStyle: 'bob', hairColor: 'black', outfit: 'female_heritage_scarf_coat' } },
 ];
 
-function ShotCard({ shot }: { shot: Shot }) {
-  return (
-    <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-      <FrameShot shot={shot} />
-      <figcaption className="bg-raised py-1">{shot.label}</figcaption>
-    </figure>
-  );
-}
-
-/** One frame, dot for dot: the 2D match's own. */
-function FrameShot({ shot }: { shot: Shot }) {
-  const { size, paths } = useMemo(() => {
-    const spec = resolveSdCharacterSpec({
-      appearance: shot.look,
-      kitPrimary: KIT,
-      kitSecondary: KIT_TRIM,
-      isGk: false,
-      playerId: `whats-new-${shot.action}`,
-    });
-    const strip = PITCH_SPRITE_ACTION_SPECS[shot.action];
-    const pose = poseForFrameView(strip.startFrame + Math.min(strip.frameCount - 1, shot.frame), 0);
-    const grid = heroFrameGrid(renderHeroFrame(spec, pose));
-    return { size: grid.w, paths: colourPaths(grid.w, (x, y) => grid.get(x, y)) };
-  }, [shot]);
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden>
-      {paths.map((p) => (
-        <path key={p.fill} d={p.d} fill={p.fill} />
-      ))}
-    </svg>
-  );
-}
-
-const PHOTO: Shot = { label: '뉴스', action: 'celebrate_fist_pump', frame: 1, look: LOOKS.spiky };
-
 /** The pictures of the update popup, drawn by the match's own figures. Loaded with the popup only. */
-export default function MatchMotionStrip({ set }: { set: 'finishes' | 'places' | 'managers' }) {
+export default function MatchMotionStrip({ set }: { set: 'finishes' | 'managers' }) {
   if (set === 'managers') {
     return (
       <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
@@ -244,32 +184,6 @@ export default function MatchMotionStrip({ set }: { set: 'finishes' | 'places' |
           <figure key={label} className="overflow-hidden rounded-md border border-line bg-[#24512f]">
             <PixelManagerAvatar avatar={avatar} clubPrimaryColor={KIT} clubSecondaryColor={KIT_TRIM} size={96} className="mx-auto block h-auto w-full max-w-32 px-1 pt-1.5" />
             <figcaption className="truncate bg-raised py-1">{label}</figcaption>
-          </figure>
-        ))}
-      </div>
-    );
-  }
-  if (set === 'places') {
-    return (
-      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-        <figure className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-          <ClubhouseShot />
-          <figcaption className="bg-raised py-1">클럽하우스</figcaption>
-        </figure>
-        <ShotCard shot={PHOTO} />
-        {PHONE_FACES.map((face) => (
-          <figure key={face.label} className="flex flex-col overflow-hidden rounded-md border border-line bg-canvas">
-            <div className="flex flex-1 items-center justify-center py-1">
-              <PixelSenderPortrait
-                channel={face.channel}
-                seed={`whats-new-${face.label}`}
-                mood={face.mood}
-                size={64}
-                accentColor={KIT}
-                player={{ id: `whats-new-${face.label}`, isGk: false, appearance: face.look, kitSecondary: KIT_TRIM }}
-              />
-            </div>
-            <figcaption className="bg-raised py-1">{face.label}</figcaption>
           </figure>
         ))}
       </div>

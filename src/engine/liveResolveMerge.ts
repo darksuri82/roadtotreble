@@ -22,6 +22,7 @@ import type {
   MatchPlayerRating,
   MatchResult,
 } from '../types/league';
+import { mergeLivePitchTrace } from './liveTacticTrace';
 import { restampExtraTimeHalftimeLine, restampScoreLines, sortRecordEvents } from './matchScoreLines';
 import { buildHalftimeTacticalHint } from './tacticEngine';
 import { resolveTwoLegLeader } from './twoLegTieRules';
@@ -517,6 +518,18 @@ export function livePeriodMetricsOf(result: MatchResult): LivePeriodMetrics {
  * half is played from, and period 4 is settled by `settle` (the winner / the shoot-out from the new score).
  */
 export function applyLiveHalfToHalftime(
+  halftime: LiveHalftimeState,
+  outcome: LiveHalfOutcome,
+  settle?: (result: MatchResult) => MatchResult,
+): LiveHalftimeState {
+  const next = applyPeriodToHalftime(halftime, outcome, settle);
+  if (next === halftime) return halftime;
+  // v12.82.0 what the men did on the pitch, for the post-match line; v15.7 kept in every mode that plays on it
+  const liveTrace = mergeLivePitchTrace(halftime.liveTrace, outcome.trace);
+  return liveTrace ? { ...next, liveTrace } : next;
+}
+
+function applyPeriodToHalftime(
   halftime: LiveHalftimeState,
   outcome: LiveHalfOutcome,
   settle?: (result: MatchResult) => MatchResult,

@@ -2,6 +2,7 @@ import { V13_MOTION_IDS } from './pitchMotionActionIdsV2';
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../types/game';
 import type { PassLedger, PassLedgerPending } from './pitchPassLedger';
 import type { PitchMoveState } from './pitchMoveLedger';
+import type { PitchBallWon, PitchSideMarks } from './pitchBallWon';
 import type {
   AttackRouteId,
   HighlightOutcomeType,
@@ -1613,6 +1614,8 @@ export interface DirectorCueState {
   event: MatchEvent;
   /** v15.5 live goal: what kind of goal it was, as the banner reads it */
   goalTag?: string;
+  /** v15.7 live goal: what it did to the score (동점골, 역전골 ...), the first word of the banner */
+  goalWord?: string;
   /**
    * v12.55 live attack (live-resolved match): the build-up is choreographed (the runs, the final ball)
    * but nothing is decided - the defenders defend as in open play, the move can break down, and the
@@ -1973,6 +1976,8 @@ export interface PitchSimInitConfig {
   initialLiveMetrics?: Partial<PitchSimLiveMetrics>;
   homeGoalsSoFar: number;
   awayGoalsSoFar: number;
+  /** v15.7 whether each side has been behind before this half (live-decided halves: a turnaround says so) */
+  trailedSoFar?: { home: boolean; away: boolean };
   isBigMatch?: boolean;
   isKnockoutDecider?: boolean;
   aggHomeBeforeMatch?: number;
@@ -2353,6 +2358,13 @@ export interface PitchSimState {
   lastLiveFinish?: PitchLiveFinish | null;
   /** v15.5 the passes strung together since the ball was last lost (read by the record and the render). */
   move?: PitchMoveState | null;
+  /** v15.7 where the spell on the ball going on now began (live-decided halves only), the restart last read into it, and whether it has been counted */
+  ballWon?: PitchBallWon | null;
+  ballWonRestartSeen?: NonNullable<PitchSimState['restartReleasedAt']> | null;
+  ballWonCounted?: boolean;
+  /** v15.7 the side has been behind at some point of the match: its next lead is a turnaround */
+  homeTrailed?: boolean;
+  awayTrailed?: boolean;
   /**
    * v12.58 the moment a take-on beats its man (he bites on the fake, still on him): the only moment the
    * beaten man can drag the dribbler down. Consumed by the engine on the same tick.
@@ -2544,6 +2556,8 @@ export interface PitchSimState {
     liveFinalBalls?: number;
     /** v15.5 one-touch balls played by live attacks before the final one */
     liveComboPasses?: number;
+    /** v15.7 what each side did of the things the tactics are about */
+    sideMarks?: { home: PitchSideMarks; away: PitchSideMarks };
     /** v15.5 receivers of a final ball who went at the man in front of them */
     receiverTakeOns?: number;
     /** v12.55 reactive slides / stretched legs at a pass running past. */

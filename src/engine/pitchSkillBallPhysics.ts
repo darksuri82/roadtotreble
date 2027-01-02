@@ -5904,6 +5904,7 @@ function markPassRenderTraits(
       x: ball.x,
       y: ball.y,
       firstTime: oneTouch && !state.restart,
+      flight: p.flightType,
       ...(p.flightType === 'cross' || p.flightType === 'long_switch' ? { long: true } : {}),
     });
   }
