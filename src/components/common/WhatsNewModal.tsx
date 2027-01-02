@@ -92,7 +92,7 @@ const LESS_TO_PRESS: ReadonlyArray<readonly [string, string]> = [
   ['코치 변주 스위치', '늘 켜짐'],
   ['하프타임 자리 배치', '포메이션을 바꾸면 저절로'],
   ['경기장 보기 단추 셋', '하나로'],
-  ['경기 전 라커룸', '첫 경기와 빅매치만'],
+  ['경기 전 라커룸', '첫 경기·컵·빅매치만'],
 ];
 
 /** v15.7 two goal banners as the pitch draws them, and what each tactic is counted by, with made-up names */
@@ -407,7 +407,7 @@ export function WhatsNewModal({
                 },
                 {
                   title: '이적시장',
-                  body: <p>• 내 자금으로 살 수 있는 선수부터 나옵니다. [전체 보기]를 누르면 다 봅니다.</p>,
+                  body: <p>• [리그 탐색]은 내 자금으로 살 수 있는 선수부터 나옵니다. [전체 보기]를 누르면 다 봅니다.</p>,
                 },
                 {
                   title: '명예의 전당',

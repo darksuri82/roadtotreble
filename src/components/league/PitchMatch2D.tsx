@@ -6922,43 +6922,46 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           <HeaderKitSwatch shirt={headerKits.away.primary} shorts={headerKits.away.shorts} />
         </div>
 
-        {/* v15.8 one button: each tap goes to the next of the three views */}
-        <button
-          id="pitch-view-mode-btn"
-          type="button"
-          onClick={() => handleChangeViewMode(nextView.id)}
-          aria-label={`중계 화면 바꾸기, 지금은 ${view.label}`}
-          title={`다음 화면: ${nextView.label}`}
-          className="ml-auto sm:ml-0 hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold text-slate-200 whitespace-nowrap transition-colors cursor-pointer hover:border-slate-500 hover:text-white"
-        >
-          <view.Icon className="h-3 w-3 shrink-0" aria-hidden />
-          {view.label}
-          <ChevronsUpDown className="h-3 w-3 shrink-0 text-slate-500" aria-hidden />
-        </button>
+        {/* v15.8 one button: each tap goes to the next of the three views. On a phone the pair keeps a row of its
+            own, or the pitch would jump each time the phase label above changes its width. */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 max-sm:basis-full">
+          <button
+            id="pitch-view-mode-btn"
+            type="button"
+            onClick={() => handleChangeViewMode(nextView.id)}
+            aria-label={`중계 화면 바꾸기, 지금은 ${view.label}`}
+            title={`다음 화면: ${nextView.label}`}
+            className="hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold text-slate-200 whitespace-nowrap transition-colors cursor-pointer hover:border-slate-500 hover:text-white"
+          >
+            <view.Icon className="h-3 w-3 shrink-0" aria-hidden />
+            {view.label}
+            <ChevronsUpDown className="h-3 w-3 shrink-0 text-slate-500" aria-hidden />
+          </button>
 
-        <button
-          type="button"
-          onClick={isFullscreen ? exitFullscreen : enterFullscreen}
-          aria-pressed={isFullscreen}
-          aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
-          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-            isFullscreen
-              ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
-              : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
-          }`}
-        >
-          {isFullscreen ? (
-            <>
-              <X className="h-3 w-3 shrink-0" aria-hidden />
-              나가기
-            </>
-          ) : (
-            <>
-              <Maximize2 className="h-3 w-3 shrink-0" aria-hidden />
-              전체화면
-            </>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+            aria-pressed={isFullscreen}
+            aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
+            className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              isFullscreen
+                ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
+                : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
+            }`}
+          >
+            {isFullscreen ? (
+              <>
+                <X className="h-3 w-3 shrink-0" aria-hidden />
+                나가기
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3 w-3 shrink-0" aria-hidden />
+                전체화면
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {isFullscreen && onFullscreenHudSlot && (

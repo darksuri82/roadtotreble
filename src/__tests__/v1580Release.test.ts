@@ -150,6 +150,13 @@ describe('v15.8.0 one set of buttons', () => {
     expect(guideSrc).not.toContain('75분');
   });
 
+  it('on a phone the view and full screen buttons keep a row of their own, so the pitch never jumps', () => {
+    const row = pitchSrc.indexOf('max-sm:basis-full');
+    expect(row).toBeGreaterThan(0);
+    expect(pitchSrc.indexOf('id="pitch-view-mode-btn"')).toBeGreaterThan(row);
+    expect(pitchSrc.indexOf("'전체화면으로 보기'")).toBeGreaterThan(row);
+  });
+
   it('one button turns through the three views, the close camera among them', () => {
     expect(pitchSrc.match(/pitch-view-mode-btn/g)).toHaveLength(1);
     for (const label of ['광각 TV', '액션 줌', '전술 바둑알']) expect(pitchSrc).toContain(label);

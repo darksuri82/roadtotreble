@@ -252,7 +252,7 @@ export function InjuryMoraleGuideContent() {
             <strong className="text-amber-300">+3.0</strong>입니다.
           </GuideRule>
           <GuideRule name="경기 스킵">
-            건너뛴 경기에서도 53분부터 83분 사이에 지친 선수를 자리에 맞는 벤치 선수로 바꿉니다. 시점은 [교체 방식]에 따라 다릅니다.
+            건너뛴 경기에서도 53분부터 83분 사이에 지친 선수를 자리에 맞는 벤치 선수로 바꿉니다.
           </GuideRule>
         </GuideRules>
       </div>

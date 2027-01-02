@@ -2652,7 +2652,16 @@ function noteCoachVariation(before: SeasonState, after: SeasonState, played: Tac
   const last = after.lastUserMatch;
   if (!last || last === before.lastUserMatch) return after;
   if (before.nextMatchTactic || played === before.defaultTactic) return after;
-  return { ...after, lastUserMatch: { ...last, coachVariedFrom: before.defaultTactic } };
+  // the match record opens from the histories, so the line has to be there too
+  const mark = (matches: MatchResult[]) =>
+    matches.map((m) => (m.fixtureId === last.fixtureId ? { ...m, coachVariedFrom: before.defaultTactic } : m));
+  return {
+    ...after,
+    lastUserMatch: { ...last, coachVariedFrom: before.defaultTactic },
+    userMatchHistory: mark(after.userMatchHistory),
+    userCupMatchHistory: mark(after.userCupMatchHistory),
+    userUclMatchHistory: mark(after.userUclMatchHistory),
+  };
 }
 
 function simulateFullSingleRound(

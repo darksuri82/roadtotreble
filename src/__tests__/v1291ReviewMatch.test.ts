@@ -398,6 +398,11 @@ describe('solo-10 — a skipped match says when the assistant changed the tactic
         const m = st.season?.lastUserMatch;
         const userId = st.season?.clubs.find((c) => c.isUser)?.id;
         if (m) seen.push({ round: m.round, from: m.coachVariedFrom, played: m.homeTeamId === userId ? m.homeTactic : m.awayTactic });
+        // v15.8 the record window opens from the history, and it has to say the same
+        const kept = [...(st.season?.userMatchHistory ?? []), ...(st.season?.userCupMatchHistory ?? [])].find(
+          (h) => h.fixtureId === m?.fixtureId,
+        );
+        expect(kept?.coachVariedFrom).toBe(m?.coachVariedFrom);
         st = clearWindows(st);
       }
       return seen;

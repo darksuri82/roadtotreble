@@ -481,7 +481,7 @@ export function SystemGuideContent({
               </GuideRule>
               <GuideRule name="겨울과 여름">겨울 이적시장은 15~25% 비싸고, 여름은 제값입니다.</GuideRule>
               <GuideRule name="역제안까지 계산한 자금">
-                이적시장은 상대가 20% 더 불러도 살 수 있는 선수만 먼저 보여 줍니다. [전체 보기]를 누르면 다 나옵니다.
+                이적시장의 [리그 탐색]은 상대가 20% 더 불러도 살 수 있는 선수만 먼저 보여 줍니다. [전체 보기]를 누르면 다 나옵니다.
               </GuideRule>
             </GuideRules>
           </div>
@@ -1193,8 +1193,8 @@ export function SystemGuideContent({
                 함께 적습니다. 칩슛, 1대1, 헤더처럼 마무리에 이름이 있으면 그 이름이 먼저입니다. 종료 화면의 결승골은 마지막 동점을 깬 골입니다.
               </GuideRule>
               <GuideRule name="순위 변화">
-                리그 경기를 건너뛰거나 [즉시 결과 보기]로 끝내면 결과 창에 나옵니다. 끝까지 본 경기는 시즌 화면의 순위 옆에서
-                확인합니다.
+                리그 경기를 건너뛰거나 [즉시 결과 보기]로 끝내면 결과 창에 나옵니다. 끝까지 본 경기는 [결과 확정]을
+                누른 뒤 잠깐 나옵니다.
               </GuideRule>
               <GuideRule name="저절로 멈출 때">컵 경기, 빅매치, 이적시장 앞에서 멈춥니다. 선수가 다쳐도 멈춥니다.</GuideRule>
             </GuideRules>
