@@ -333,12 +333,9 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
           directFkPlayerId: 'sold-player-999',
           cornerFkPlayerId: benchPlayer.id,
         },
-        substitutionPolicy: {
-          frequency: 'aggressive',
-          priority: 'youth_dev',
-          protectedPlayerIds: [squad[5].id, squad[9].id, squad[8].id, 'sold-player-999'],
-        },
       };
+      // v15.8 a save from before keeps the automatic-change policy; nothing reads it any more
+      Object.assign(dirtyConfig, { substitutionPolicy: { frequency: 'aggressive', priority: 'youth_dev', protectedPlayerIds: [squad[5].id] } });
 
       const cleaned = sanitizePlayerTactics(dirtyConfig, squad, [benchPlayer]);
       expect(cleaned.individualRoles).toHaveLength(3);
@@ -351,7 +348,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(cleaned.setPieceTakers.penaltyPlayerId).toBe(squad[9].id);
       expect(cleaned.setPieceTakers.directFkPlayerId).toBeNull();
       expect(cleaned.setPieceTakers.cornerFkPlayerId).toBeNull();
-      expect(cleaned.substitutionPolicy.protectedPlayerIds).toHaveLength(2);
+      expect(cleaned).not.toHaveProperty('substitutionPolicy');
 
       // Reducer actions enforce caps and reset cleanly
       let st0 = createInitialState();
@@ -784,56 +781,23 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
         makePlayer({ id: 'b-df-2', name: '교체 풀백', position: 'DF', subPosition: 'LB', ovr: 81, age: 25 }),
       ];
 
-      // 1) Frequency & minute windows
-      const cons = planAutoSubstitutions({
+      // 1) three to five changes between 60' and 82'
+      const plan = planAutoSubstitutions({
         starters,
         bench,
         formation: '4-3-3',
         tactic: 'gegenpressing',
         managerTraitId: null,
-        substitutionPolicy: { frequency: 'conservative', priority: 'stamina', protectedPlayerIds: [] },
         rng: createSeededRng(301),
       });
-      const agg = planAutoSubstitutions({
-        starters,
-        bench,
-        formation: '4-3-3',
-        tactic: 'gegenpressing',
-        managerTraitId: null,
-        substitutionPolicy: { frequency: 'aggressive', priority: 'stamina', protectedPlayerIds: [] },
-        rng: createSeededRng(301),
-      });
-
-      expect(cons.subs.length).toBeGreaterThanOrEqual(2);
-      expect(cons.subs.length).toBeLessThanOrEqual(3);
-      for (const s of cons.subs) {
-        expect(s.minute).toBeGreaterThanOrEqual(70);
-        expect(s.minute).toBeLessThanOrEqual(84);
+      expect(plan.subs.length).toBeGreaterThanOrEqual(3);
+      expect(plan.subs.length).toBeLessThanOrEqual(5);
+      for (const s of plan.subs) {
+        expect(s.minute).toBeGreaterThanOrEqual(60);
+        expect(s.minute).toBeLessThanOrEqual(82);
       }
 
-      expect(agg.subs.length).toBeGreaterThanOrEqual(4);
-      expect(agg.subs.length).toBeLessThanOrEqual(5);
-      for (const s of agg.subs) {
-        expect(s.minute).toBeGreaterThanOrEqual(52);
-        expect(s.minute).toBeLessThanOrEqual(76);
-      }
-
-      // 2) Youth development priority brings on young/focused bench prospects when leading
-      const youthPlan = planAutoSubstitutions({
-        starters,
-        bench,
-        formation: '4-3-3',
-        tactic: 'balanced',
-        managerTraitId: null,
-        scoreDiff: 2,
-        focusedDevelopmentPlayerIds: ['b-fw-youth'],
-        substitutionPolicy: { frequency: 'balanced', priority: 'youth_dev', protectedPlayerIds: [] },
-        rng: createSeededRng(305),
-      });
-      const subbedInIds = youthPlan.subs.map((s) => s.inPlayerId);
-      expect(subbedInIds.includes('b-mf-youth') || subbedInIds.includes('b-fw-youth')).toBe(true);
-
-      // 3) Protected player stays on pitch while >=42% stamina, but gets overridden below 42%
+      // 2) v15.8 a player in focused training stays on while he has 42% left, and comes off below it
       const protPlan = planAutoSubstitutions({
         starters,
         bench,
@@ -841,11 +805,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
         tactic: 'gegenpressing',
         managerTraitId: null,
         roleStaminaMultByPlayerId: { 'exhausted-wb': 1.2 },
-        substitutionPolicy: {
-          frequency: 'aggressive',
-          priority: 'stamina',
-          protectedPlayerIds: ['star-mid', 'exhausted-wb'],
-        },
+        focusedDevelopmentPlayerIds: ['star-mid', 'exhausted-wb'],
         rng: createSeededRng(309),
       });
       const subbedOutIds = protPlan.subs.map((s) => s.outPlayerId);
@@ -862,7 +822,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(wbStam70).toBeLessThan(42);
       expect(subbedOutIds).toContain('exhausted-wb');
 
-      // 4) Role stamina multipliers: overlapping_wb (1.20x) drains faster than ball_winner_anchor (0.90x)
+      // 3) Role stamina multipliers: overlapping_wb (1.20x) drains faster than ball_winner_anchor (0.90x)
       const wbDrain = computePlayerStaminaPct({
         staminaStat: 82,
         subPosition: 'RB',

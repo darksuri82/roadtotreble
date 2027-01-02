@@ -11,14 +11,12 @@ import type {
   FocalPointMode,
   PlayerRoleId,
   PlayerTacticsConfig,
-  SubstitutionPolicy,
   TeamStyleTweaks,
 } from '../types/tactics';
 import {
   createDefaultPlayerTacticsConfig,
   isPlayerTacticsCustomized,
   MAX_INDIVIDUAL_ROLES,
-  MAX_PROTECTED_PLAYERS,
   sanitizePlayerTactics,
 } from '../types/tactics';
 import type { UserMatchContext } from './matchEngine';
@@ -62,12 +60,11 @@ export type PlayerTacticsEdit =
   | { kind: 'role'; playerId: string; roleId: PlayerRoleId | null }
   | { kind: 'focal'; focalPoint: { playerId: string; mode: FocalPointMode } | null }
   | { kind: 'set_piece'; setPiece: 'penalty' | 'directFk' | 'cornerFk'; playerId: string | null }
-  | { kind: 'sub_policy'; patch: Partial<SubstitutionPolicy> }
   | { kind: 'reset' };
 
 /**
- * Applies one edit to a local player tactics config, with the same caps as single player (3 roles,
- * 2 protected players) and the same clean-up against the current XI and bench.
+ * Applies one edit to a local player tactics config, with the same caps as single player (3 roles)
+ * and the same clean-up against the current XI and bench.
  */
 export function applyPlayerTacticsEdit(
   current: PlayerTacticsConfig | null | undefined,
@@ -97,20 +94,6 @@ export function applyPlayerTacticsEdit(
     else if (edit.setPiece === 'directFk') takers.directFkPlayerId = edit.playerId;
     else takers.cornerFkPlayerId = edit.playerId;
     next = { ...base, setPieceTakers: takers };
-  } else if (edit.kind === 'sub_policy') {
-    const merged: SubstitutionPolicy = {
-      ...base.substitutionPolicy,
-      ...edit.patch,
-      ...(edit.patch.protectedPlayerIds
-        ? {
-            protectedPlayerIds: Array.from(new Set(edit.patch.protectedPlayerIds)).slice(
-              0,
-              MAX_PROTECTED_PLAYERS,
-            ),
-          }
-        : {}),
-    };
-    next = { ...base, substitutionPolicy: merged };
   }
   return sanitizePlayerTactics(next, starters, bench, options);
 }
@@ -124,16 +107,12 @@ export function playerTacticsSignature(cfg: PlayerTacticsConfig | null | undefin
     .join(',');
   const fp = cfg.focalPoint ? `${cfg.focalPoint.playerId}:${cfg.focalPoint.mode}` : '';
   const sp = cfg.setPieceTakers;
-  const sub = cfg.substitutionPolicy;
   return [
     roles,
     fp,
     sp.penaltyPlayerId ?? '',
     sp.directFkPlayerId ?? '',
     sp.cornerFkPlayerId ?? '',
-    sub.frequency,
-    sub.priority,
-    [...sub.protectedPlayerIds].sort().join(','),
   ].join('|');
 }
 

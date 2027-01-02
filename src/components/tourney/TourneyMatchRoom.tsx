@@ -122,7 +122,6 @@ export function TourneyMatchRoom({ run, onChange, onFinish, onBack }: TourneyMat
         onSetPlayerIndividualRole={(playerId, roleId) => match.editPlayerTactics({ kind: 'role', playerId, roleId })}
         onSetFocalPoint={(focalPoint) => match.editPlayerTactics({ kind: 'focal', focalPoint })}
         onSetSetPieceTaker={(setPiece, playerId) => match.editPlayerTactics({ kind: 'set_piece', setPiece, playerId })}
-        onSetSubstitutionPolicy={(patch) => match.editPlayerTactics({ kind: 'sub_policy', patch })}
         onResetPlayerTactics={() => match.editPlayerTactics({ kind: 'reset' })}
         teamStyleControl={{
           tweaks: run.squad.teamStyle,

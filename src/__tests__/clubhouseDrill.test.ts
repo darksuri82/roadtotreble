@@ -257,11 +257,6 @@ describe('v12.21.0: Clubhouse Phase 2 — 20s Outdoor Mini Drills (Rondo & Targe
           directFkPlayerId: null,
           cornerFkPlayerId: null,
         },
-        substitutionPolicy: {
-          frequency: 'balanced',
-          priority: 'stamina',
-          protectedPlayerIds: [],
-        },
       },
       season: {
         ...base.season!,
@@ -335,11 +330,6 @@ describe('v12.21.0: Clubhouse Phase 2 — 20s Outdoor Mini Drills (Rondo & Targe
           penaltyPlayerId: null,
           directFkPlayerId: null,
           cornerFkPlayerId: null,
-        },
-        substitutionPolicy: {
-          frequency: 'balanced',
-          priority: 'stamina',
-          protectedPlayerIds: [],
         },
       },
       season: {

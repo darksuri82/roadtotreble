@@ -97,7 +97,6 @@ function ordersFor(starters: readonly Player[]): PlayerTacticsConfig {
   return {
     ...plan,
     setPieceTakers: { penaltyPlayerId: starters[2].id, directFkPlayerId: starters[7].id, cornerFkPlayerId: starters[8].id },
-    substitutionPolicy: { frequency: 'aggressive', priority: 'stamina', protectedPlayerIds: [starters[10].id] },
   };
 }
 
@@ -415,12 +414,10 @@ describe('v14.1 the tactics room of the tournament', () => {
     await m.do((x) => x.editPlayerTactics({ kind: 'focal', focalPoint: { playerId: e, mode: 'finish' } }));
     for (const id of [a, b, c]) await m.do((x) => x.editPlayerTactics({ kind: 'role', playerId: id, roleId: 'box_to_box' }));
     await m.do((x) => x.editPlayerTactics({ kind: 'set_piece', setPiece: 'penalty', playerId: d }));
-    await m.do((x) => x.editPlayerTactics({ kind: 'sub_policy', patch: { frequency: 'aggressive' } }));
     await m.do((x) => x.setStyleAxis('width', 2));
     const { squad } = m.run;
     expect(squad.playerTactics?.individualRoles.map((r) => r.playerId)).toEqual([a, b, c]);
     expect(squad.playerTactics?.focalPoint).toEqual({ playerId: e, mode: 'finish' });
-    expect(squad.playerTactics?.substitutionPolicy.frequency).toBe('aggressive');
     expect(squad.playerTactics?.setPieceTakers.penaltyPlayerId).toBe(d);
     expect(squad.teamStyle && Object.keys(squad.teamStyle)).toEqual(['width']);
     expect(parseTourneyRun(JSON.stringify(m.run))!.squad).toEqual(squad);
@@ -504,7 +501,7 @@ describe('v14.1 the tactics room of the tournament', () => {
     const html = renderToStaticMarkup(
       createElement(GameProvider, null, createElement(TourneyMatchRoom, { run, onChange: () => {}, onFinish: () => {}, onBack: () => {} })),
     );
-    expect(html).toContain('역할·키커·교체 설정');
+    expect(html).toContain('역할·키커 설정');
     expect(html).toContain('팀 스타일');
     expect(html).toMatch(/상대[^<]{0,12}역할/);
   });
@@ -523,7 +520,6 @@ describe('v14.1 the tactics room of the tournament', () => {
           onSetPlayerIndividualRole: () => {},
           onSetFocalPoint: () => {},
           onSetSetPieceTaker: () => {},
-          onSetSubstitutionPolicy: () => {},
           onResetPlayerTactics: () => {},
           ...extra,
         }),
@@ -561,8 +557,7 @@ describe('v14.1 the tactics room of the tournament', () => {
             onSetPlayerIndividualRole: () => {},
             onSetFocalPoint: () => {},
             onSetSetPieceTaker: () => {},
-            onSetSubstitutionPolicy: () => {},
-            onResetPlayerTactics: () => {},
+              onResetPlayerTactics: () => {},
             onSelectTactic: () => {},
             ...extra,
           } as never),

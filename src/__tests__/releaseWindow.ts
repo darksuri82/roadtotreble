@@ -5,7 +5,7 @@ import { PATCH_NOTES } from '../data/patchNotes';
  * tabs and the highlight range. A new release updates this list (and adds its own test) instead
  * of rewriting every older release test.
  */
-export const RELEASE_WINDOW = ['v15.7.0', 'v15.6.0', 'v15.5.0', 'v15.4.0', 'v15.3.0'] as const;
+export const RELEASE_WINDOW = ['v15.8.0', 'v15.7.0', 'v15.6.0', 'v15.5.0', 'v15.4.0'] as const;
 export const RELEASE_LATEST = RELEASE_WINDOW[0];
 
 export function isInReleaseWindow(version: string): boolean {

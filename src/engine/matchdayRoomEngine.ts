@@ -63,8 +63,9 @@ function facingToDir(dx: number, dy: number): ClubhouseDirection {
   return dy >= 0 ? 'down' : 'up';
 }
 
+/** v15.8 no choice saved: the room opens for the first match of a career and for big matches only. */
 export function loadMatchdayWalkinMode(): MatchdayWalkinMode {
-  if (typeof window === 'undefined') return 'all';
+  if (typeof window === 'undefined') return 'spotlight_only';
   try {
     const raw = window.localStorage.getItem(MATCHDAY_WALKIN_STORAGE_KEY);
     if (raw === 'all' || raw === 'spotlight_only' || raw === 'off') {
@@ -73,7 +74,7 @@ export function loadMatchdayWalkinMode(): MatchdayWalkinMode {
   } catch {
     // Ignore storage access errors
   }
-  return 'all';
+  return 'spotlight_only';
 }
 
 export function saveMatchdayWalkinMode(mode: MatchdayWalkinMode): void {
@@ -89,6 +90,8 @@ export function shouldUseMatchdayWalkin(params: {
   mode: MatchdayWalkinMode;
   isSpotlight?: boolean;
   isKnockoutOrCup?: boolean;
+  /** the very first match of a new career: the room is shown once */
+  isFirstMatch?: boolean;
   isStoryMode?: boolean;
   isMultiplayer?: boolean;
 }): boolean {
@@ -96,7 +99,7 @@ export function shouldUseMatchdayWalkin(params: {
     return false;
   }
   if (params.mode === 'spotlight_only') {
-    return Boolean(params.isSpotlight || params.isKnockoutOrCup);
+    return Boolean(params.isSpotlight || params.isKnockoutOrCup || params.isFirstMatch);
   }
   return true;
 }

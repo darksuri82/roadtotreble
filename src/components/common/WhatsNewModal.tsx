@@ -1,4 +1,4 @@
-import { Check, ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Pause, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
@@ -15,7 +15,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.3.0 ~ v15.7.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v15.4.0 ~ v15.8.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -60,21 +60,40 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1570' | 'v1560' | 'v1550' | 'v1540' | 'v1530';
+type WhatsNewTabId = 'v1580' | 'v1570' | 'v1560' | 'v1550' | 'v1540';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1580', label: '일시정지·짧아진 경기 탭', badge: '15.8.0' },
   { id: 'v1570', label: '골의 이유·순위 변화', badge: '15.7.0' },
   { id: 'v1560', label: '지금 할 일·경기 종료', badge: '15.6.0' },
   { id: 'v1550', label: '진짜 1대1·원터치 연계', badge: '15.5.0' },
-  { id: 'v1540', label: '멀티 대기·퇴장 정지', badge: '15.4.0' },
-  { id: 'v1530', label: '새 감독·감독 옷', badge: '15.3.0' },
+  { id: 'v1540', label: '퇴장 정지·저장 파일', badge: '15.4.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
+
+/** v15.8 the foot of the match tab and the live controls as the game draws them, with made-up results */
+const GLANCE_SAMPLE: ReadonlyArray<readonly [string, string, string]> = [
+  ['직전 경기', '승 2:1', '12라운드'],
+  ['순위', '4위 승점 25', '3위와 2점 차'],
+  ['득점 1위', '공격수 9골', '도움 1위 윙어 7'],
+];
+const FORM_SAMPLE = ['승', '무', '승', '패', '승', '승'] as const;
+const FORM_TONE: Record<(typeof FORM_SAMPLE)[number], string> = {
+  승: 'bg-emerald-500/15 text-emerald-300',
+  무: 'bg-slate-400/10 text-slate-300',
+  패: 'bg-rose-500/15 text-rose-300',
+};
+const LESS_TO_PRESS: ReadonlyArray<readonly [string, string]> = [
+  ['코치 변주 스위치', '늘 켜짐'],
+  ['하프타임 자리 배치', '포메이션을 바꾸면 저절로'],
+  ['경기장 보기 단추 셋', '하나로'],
+  ['경기 전 라커룸', '첫 경기와 빅매치만'],
+];
 
 /** v15.7 two goal banners as the pitch draws them, and what each tactic is counted by, with made-up names */
 const GOAL_SAMPLE: ReadonlyArray<readonly [string, string, string]> = [
@@ -131,12 +150,6 @@ function ComboSketch() {
   );
 }
 
-/** v15.4 how long the room waits at each step */
-const WAITS: ReadonlyArray<readonly [string, string]> = [
-  ['이적시장', '5분'],
-  ['시즌 결산', '2분'],
-  ['이벤트', '90초'],
-];
 /** v15.4 the match after a red card */
 const BAN: ReadonlyArray<readonly [string, string, boolean]> = [
   ['5라운드', '퇴장', true],
@@ -229,8 +242,7 @@ export function WhatsNewModal({
   onOpenTutorial,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1570');
-  const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1580');
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const tabIds = useMemo(() => TABS.map((t) => t.id), []);
@@ -245,12 +257,8 @@ export function WhatsNewModal({
     [activeTab, tabIds],
   );
 
-  const handleClose = useCallback(() => {
-    if (dontShowAgain) {
-      dismissWhatsNewForVersion(CURRENT_APP_VERSION);
-    }
-    onClose();
-  }, [dontShowAgain, onClose]);
+  // v15.8 read once is read: whichever way it is left, this version does not come back by itself
+  useEffect(() => dismissWhatsNewForVersion(CURRENT_APP_VERSION), []);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -266,7 +274,7 @@ export function WhatsNewModal({
     isModal: true,
     containerRef: panelRef,
     scrollContainerRef: scrollRef,
-    onEscape: handleClose,
+    onEscape: onClose,
   });
 
   return (
@@ -276,7 +284,7 @@ export function WhatsNewModal({
       aria-modal="true"
       aria-labelledby="whats-new-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -300,7 +308,7 @@ export function WhatsNewModal({
 
           <button
             type="button"
-            onClick={handleClose}
+            onClick={onClose}
             aria-label="닫기"
             className="modal-close shrink-0"
           >
@@ -345,10 +353,99 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v1580' && (
+            <UpdateSheet
+              version="v15.8.0"
+              isLatest
+              headline="꼭 필요한 단추만 남겼습니다"
+              dek="화면은 짧아지고, 경기는 언제든 멈출 수 있습니다."
+              sections={[
+                {
+                  title: '짧아진 경기 탭',
+                  body: (
+                    <>
+                      <div className="divide-y divide-line rounded-md border border-line bg-canvas text-[11px] tabular-nums" aria-hidden>
+                        {GLANCE_SAMPLE.map(([label, main, side]) => (
+                          <div key={label} className="flex items-center gap-2 px-2.5 py-1.5">
+                            <span className="w-14 shrink-0 font-bold text-slate-500">{label}</span>
+                            <strong className="font-bold text-slate-100">{main}</strong>
+                            <span className="ml-auto text-slate-400">{side}</span>
+                            <ChevronRight className="h-3 w-3 shrink-0 text-slate-500" />
+                          </div>
+                        ))}
+                        <div className="flex items-center gap-2 px-2.5 py-1.5">
+                          <span className="w-14 shrink-0 font-bold text-slate-500">최근 경기</span>
+                          <span className="grid flex-1 grid-cols-6 gap-1 text-center font-bold">
+                            {FORM_SAMPLE.map((r, i) => (
+                              <span key={i} className={`rounded py-0.5 ${FORM_TONE[r]}`}>{r}</span>
+                            ))}
+                          </span>
+                        </div>
+                      </div>
+                      <p>
+                        • 표와 카드 대신 <strong className="text-emerald-300">한 줄씩</strong> 봅니다. 누르면 경기 기록이나 순위표가 열립니다.
+                      </p>
+                      <p>• 휴대폰에서는 [경기 진행]과 [1경기 스킵]이 늘 화면 맨 아래에 있습니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '[일시정지]',
+                  body: (
+                    <>
+                      <div className="flex justify-center gap-1 rounded-md bg-canvas px-2.5 py-2 text-[11px] font-bold text-slate-300 tabular-nums" aria-hidden>
+                        <span className="inline-flex w-9 items-center justify-center rounded border border-amber-400/50 bg-amber-500/15 py-1.5 text-amber-200">
+                          <Pause className="h-3.5 w-3.5 fill-current" />
+                        </span>
+                        {['1x', '2x', '4x'].map((x) => (
+                          <span key={x} className="w-9 rounded border border-line py-1.5 text-center">{x}</span>
+                        ))}
+                      </div>
+                      <p>• 2D 경기를 언제든 멈추고 지시와 교체를 고릅니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이적시장',
+                  body: <p>• 내 자금으로 살 수 있는 선수부터 나옵니다. [전체 보기]를 누르면 다 봅니다.</p>,
+                },
+                {
+                  title: '명예의 전당',
+                  body: (
+                    <>
+                      <p>• 시즌 1을 마치면 저절로 오릅니다. 그 팀을 드림 매치와 토너먼트에 부를 수 있습니다.</p>
+                      <p>• 50칸이 차면 우승이 없는 오래된 기록부터 빠집니다.</p>
+                    </>
+                  ),
+                },
+                {
+                  title: '줄어든 단추',
+                  body: (
+                    <dl className="space-y-1 rounded-md bg-canvas px-2.5 py-2 text-[11px]">
+                      {LESS_TO_PRESS.map(([before, after]) => (
+                        <div key={before} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                          <dt className="text-slate-400">{before}</dt>
+                          <dd className="font-bold text-slate-100">{after}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ),
+                },
+                {
+                  title: '순위 변화',
+                  body: <p>• 끝까지 본 리그 경기도 [결과 확정]을 누르면 바뀐 순위가 잠깐 나옵니다.</p>,
+                },
+                {
+                  title: '멀티 리그',
+                  body: <p>• 멀티 리그는 문을 닫았습니다. 친구와는 1대1 대전으로 만납니다.</p>,
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1570' && (
             <UpdateSheet
               version="v15.7.0"
-              isLatest
               headline="골마다 이유가 있습니다"
               dek="어떻게 들어간 골인지, 순위가 어떻게 바뀌었는지 바로 보입니다."
               sections={[
@@ -500,7 +597,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <Suspense fallback={<div className="aspect-[4/1] w-full rounded-md bg-raised" />}>
-                        <MatchMotionStrip set="finishes" />
+                        <MatchMotionStrip />
                       </Suspense>
                       <p>
                         • 앞을 막는 수비가 없을 때만 <strong className="text-amber-200">1대1 찬스</strong>가 뜹니다.
@@ -539,29 +636,9 @@ export function WhatsNewModal({
           {activeTab === 'v1540' && (
             <UpdateSheet
               version="v15.4.0"
-              headline="친구가 자리를 비워도 경기가 이어집니다"
-              dek="멀티플레이의 끝없는 대기를 없앴습니다. 퇴장 정지와 저장 파일 불러오기가 새로 생겼습니다."
+              headline="퇴장당하면 다음 경기를 쉽니다"
+              dek="저장 파일을 다른 기기에서 불러오고, 끊긴 1대1 대전은 저절로 이어집니다."
               sections={[
-                {
-                  title: '멀티플레이의 기다리는 시간',
-                  body: (
-                    <>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {WAITS.map(([label, limit]) => (
-                          <div key={label} className="rounded-md bg-raised px-1 py-2">
-                            <div className="text-[10px] text-slate-400 whitespace-nowrap">{label}</div>
-                            <div className="mt-0.5 font-mono text-[14px] font-extrabold text-amber-200 tabular-nums">{limit}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>• 시간이 다 지나면 지금 설정대로 이어집니다. 남은 시간은 화면에 나옵니다.</p>
-                      <p>
-                        • 멀티 리그 방장은 30초 뒤부터 <strong className="text-emerald-300">[기다리지 않고 진행]</strong>을 누를 수 있습니다.
-                      </p>
-                      <p>• 1대1 대전은 결과를 보내다 끊기면 저절로 다시 보내고, 상대가 떠난 방에서 바로 나갈 수 있습니다.</p>
-                    </>
-                  ),
-                },
                 {
                   title: '퇴장 정지',
                   body: (
@@ -581,6 +658,10 @@ export function WhatsNewModal({
                   ),
                 },
                 {
+                  title: '친구와 하는 1대1',
+                  body: <p>• 결과를 보내다 끊기면 저절로 다시 보내고, 상대가 떠난 방에서 바로 나갈 수 있습니다.</p>,
+                },
+                {
                   title: '저장 파일 불러오기',
                   body: <p>• 첫 화면 맨 아래에서 저장 파일을 내보내고, 다른 기기에서 불러옵니다.</p>,
                 },
@@ -597,79 +678,17 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v1530' && (
-            <UpdateSheet
-              version="v15.3.0"
-              headline="감독과 감독 옷을 새로 그렸습니다"
-              dek="얼굴과 몸매, 머리 모양 18가지, 옷 25벌이 모두 바뀌었고 새 옷 10벌이 들어왔습니다."
-              sections={[
-                {
-                  title: '새 감독',
-                  body: (
-                    <>
-                      <Suspense fallback={<div className="aspect-[4/3] w-full rounded-md bg-raised" />}>
-                        <MatchMotionStrip set="managers" />
-                      </Suspense>
-                      <p>
-                        • 얼굴이 작아지고 다리가 길어졌습니다. 남자 감독은 어깨가 넓은 <strong className="text-emerald-300">선수 출신의 체형</strong>이고, 여자 감독은 허리가 잘록합니다. 옆모습도 앞모습과 같은 얼굴입니다.
-                      </p>
-                      <p>• 옷은 모두 몸에 붙게 다시 재단했습니다. 코트는 앞을 열어 입고, 치마와 재킷은 짧아졌습니다.</p>
-                      <p>• 여자 감독의 옷 <strong className="text-emerald-300">10벌</strong>이 새로 들어왔습니다. 크롭 티와 청바지, 홀터넥, 트위드 셋업, 랩 원피스, 이브닝 드레스를 바로 입을 수 있습니다.</p>
-                      <p>• 손을 내밀거나 가리킬 때 길게 늘어나던 팔을 고쳤습니다.</p>
-                    </>
-                  ),
-                },
-                {
-                  title: '모든 화면의 감독',
-                  body: <p>• 클럽하우스, 뉴스, 이벤트, 스토리, 타이틀, 멀티플레이의 감독과 코치가 새 그림입니다.</p>,
-                },
-                {
-                  title: '휴대폰의 얼굴',
-                  body: <p>• 구단주, 에이전트, 코치, 기자의 얼굴이 새 그림입니다. 표정 6가지가 더 잘 구분됩니다.</p>,
-                },
-              ]}
-            />
-          )}
-
           </div>
         </div>
 
         {/* Footer */}
-        <div className="modal-footer flex-wrap justify-between sm:px-5">
-          <label className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
-            <span className="relative flex h-4 w-4 items-center justify-center">
-              <input
-                id="whats-new-dont-show-checkbox"
-                type="checkbox"
-                checked={dontShowAgain}
-                onChange={(e) => setDontShowAgain(e.target.checked)}
-                className="peer sr-only"
-              />
-              <span className="flex h-4 w-4 items-center justify-center rounded-[3px] border border-slate-600 bg-canvas peer-checked:border-emerald-500 peer-checked:bg-emerald-500">
-                {dontShowAgain && (
-                  <Check className="h-3 w-3 text-slate-950 stroke-[3]" />
-                )}
-              </span>
-            </span>
-            <span className="whitespace-nowrap">
-              다시 보지 않기{' '}
-              <span className="text-[10px] text-slate-500">
-                (다음 업데이트 시 자동 재안내)
-              </span>
-            </span>
-          </label>
-
+        <div className="modal-footer flex-wrap sm:px-5">
           <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
             {onOpenTutorial && (
               <button
                 id="whats-new-tutorial-btn"
                 type="button"
-                onClick={() => {
-                  if (dontShowAgain) {
-                    dismissWhatsNewForVersion(CURRENT_APP_VERSION);
-                  }
-                  onOpenTutorial();
-                }}
+                onClick={onOpenTutorial}
                 className="btn-ghost px-3 py-2 text-xs text-emerald-200"
               >
                 입문 튜토리얼
@@ -678,12 +697,7 @@ export function WhatsNewModal({
             {onOpenPatchNotes && (
               <button
                 type="button"
-                onClick={() => {
-                  if (dontShowAgain) {
-                    dismissWhatsNewForVersion(CURRENT_APP_VERSION);
-                  }
-                  onOpenPatchNotes();
-                }}
+                onClick={onOpenPatchNotes}
                 className="btn-ghost px-3 py-2 text-xs"
               >
                 전체 패치노트
@@ -692,7 +706,7 @@ export function WhatsNewModal({
             <button
               id="whats-new-confirm-btn"
               type="button"
-              onClick={handleClose}
+              onClick={onClose}
               className="btn-primary px-4 py-2 text-xs"
             >
               확인

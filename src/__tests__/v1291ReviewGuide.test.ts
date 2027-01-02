@@ -14,7 +14,6 @@ import { InjuryMoraleGuideContent } from '../components/guide/InjuryMoraleGuideC
 import soloTutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { SystemGuideModal } from '../components/guide/SystemGuideModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import coachToggleSrc from '../components/league/CoachVariationToggle.tsx?raw';
 import liveMatchSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import tacticsRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import globalTopSrc from '../components/legacy/GlobalTop15CelebrationModal.tsx?raw';
@@ -154,8 +153,8 @@ describe('v12.91 review: the guides say what the game does', () => {
     const tactics = guide('tactics');
     for (const text of [injury, tactics]) expect(text).not.toContain('빠른 진행');
     expect(injury).toContain('경기 스킵');
-    expect(tactics).toContain('[코치 변주 켬]을 누르면 꺼집니다');
-    expect(coachToggleSrc).toContain("코치 변주 {on ? '켬' : '끔'}");
+    expect(tactics).toContain('다음 경기 전술을 직접 고르면 그대로 나갑니다.');
+    expect(tactics).not.toMatch(/코치 변주 [켬끔]/);
     expect(injury).not.toContain('보통해야');
     const records = guide('legacy');
     expect(records).toContain('리그 우승과 리그 MVP 배당을 봅니다. 발롱도르 배당은 챔피언스리그 화면에서 봅니다.');

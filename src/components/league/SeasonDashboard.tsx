@@ -3,7 +3,6 @@ import {
   Award,
   Building2,
   Check,
-  ChevronRight,
   FastForward,
   Lock,
   Newspaper,
@@ -69,7 +68,6 @@ import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
-import { CoachVariationToggle } from './CoachVariationToggle';
 import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import { JerseySvg } from '../common/JerseySvg';
 import { LiveOddsModal } from '../common/LiveOddsGraphPanel';
@@ -103,7 +101,8 @@ import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { CupBracketView } from './CupBracketView';
 import { CupChampionModal } from './CupChampionModal';
 import { FastSimModal } from './FastSimModal';
-import { LeagueLeadersSideCard } from './LeagueLeadersSideCard';
+import { RankMoveNote } from './RankMoveNote';
+import { SeasonGlanceCard } from './SeasonGlanceCard';
 import {
   LiveMatchBroadcast,
   shouldRenderLiveMatchBroadcast,
@@ -113,7 +112,6 @@ import { SeasonTodoLine } from './SeasonTodoLine';
 import { SQUAD_PITCH_ID, SQUAD_SHAPE_ID, useRevealSquadPanel } from '../../hooks/useRevealSquadPanel';
 import { listSeasonTodos, type SeasonTodoId } from '../../engine/seasonTodoEngine';
 import { OpponentHistoryLine } from './OpponentHistoryLine';
-import { MatchReportPanel } from './MatchReportPanel';
 import {
   SquadManagerModal,
   type SquadRightPanelTab,
@@ -202,7 +200,6 @@ export function SeasonDashboard() {
     setPlayerIndividualRole,
     setFocalPoint,
     setSetPieceTaker,
-    setSubstitutionPolicy,
     resetPlayerTactics,
     setTeamStyleAxis,
     resetTeamStyle,
@@ -324,10 +321,6 @@ export function SeasonDashboard() {
   >(null);
   // v12.88 one tap on 연속 스킵 used to start simulating at once: confirm first
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
-  // v12.88 phone: the kickoff buttons sit ~1.5 screens down; a floating bar shows them while
-  // they are still below the viewport (hidden once they scroll into view or above it)
-  const [primaryCtaEl, setPrimaryCtaEl] = useState<HTMLDivElement | null>(null);
-  const [primaryCtaBelowView, setPrimaryCtaBelowView] = useState(false);
   const [spotlightStopNotice, setSpotlightStopNotice] = useState<{
     message: string;
     matchKey: string;
@@ -488,6 +481,7 @@ export function SeasonDashboard() {
         mode: walkinMode,
         isSpotlight: Boolean(nextMatchSpotlight),
         isKnockoutOrCup: isNextCupMatch,
+        isFirstMatch: (season?.seasonNumber ?? 1) === 1 && season?.userMatchHistory.length === 0,
         isStoryMode: Boolean(state.storyMode),
         isMultiplayer: false,
       })
@@ -806,15 +800,18 @@ export function SeasonDashboard() {
     setActiveTab,
   ]);
 
-  // v12.91 every hook stays above the early return below (a hook after it crashes the screen)
-  useEffect(() => {
-    if (!primaryCtaEl || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => {
-      setPrimaryCtaBelowView(!entry.isIntersecting && entry.boundingClientRect.top > 0);
-    });
-    io.observe(primaryCtaEl);
-    return () => io.disconnect();
-  }, [primaryCtaEl]);
+  // v15.8 a league match was just watched to the end: its round owes the table line (said once, over the season screen)
+  const liveOnScreen = shouldRenderLiveMatchBroadcast(season?.liveHalftime);
+  const roundNow = season?.currentRound ?? 0;
+  const [liveWasOnScreen, setLiveWasOnScreen] = useState(liveOnScreen);
+  const [liveFromRound, setLiveFromRound] = useState(roundNow);
+  const [watchedRound, setWatchedRound] = useState<number | null>(null);
+  if (liveOnScreen !== liveWasOnScreen) {
+    setLiveWasOnScreen(liveOnScreen);
+    if (liveOnScreen) setLiveFromRound(roundNow);
+    // a cup tie leaves the league round where it was
+    setWatchedRound(!liveOnScreen && roundNow > liveFromRound ? roundNow : null);
+  }
 
   if (!season) return null;
 
@@ -846,6 +843,12 @@ export function SeasonDashboard() {
     season.lastLeagueRankMove?.round === season.currentRound
       ? describeLeagueRank(season.standings, season.lastLeagueRankMove.from)
       : null;
+
+  const leagueAppearers = Object.values(season.allPlayerStats).filter((s) => s.appearances > 0);
+  const topScorer =
+    leagueAppearers.filter((s) => s.goals > 0).sort((a, b) => b.goals - a.goals || b.assists - a.assists)[0] ?? null;
+  const topAssister =
+    leagueAppearers.filter((s) => s.assists > 0).sort((a, b) => b.assists - a.assists || b.goals - a.goals)[0] ?? null;
 
   const nextTransferRound = getNextTransferWindowRound(
     season.currentRound,
@@ -1740,14 +1743,14 @@ export function SeasonDashboard() {
           )}
           <div
             aria-disabled={isAutoSimBottomLocked}
-            className={`grid grid-cols-1 gap-5 lg:grid-cols-12 transition-opacity ${
+            className={`space-y-4 transition-opacity ${
               isAutoSimBottomLocked
                 ? 'pointer-events-none select-none opacity-55'
                 : ''
             }`}
           >
-          {/* Left: Next Match Preview & Live Controls (7 cols) */}
-          <div className="lg:col-span-7 space-y-5">
+          {/* Next Match Preview & Live Controls */}
+          <div>
             {nextOpponent && (
               <MatchDayTacticsRoom
                 opponent={nextOpponent}
@@ -1785,7 +1788,6 @@ export function SeasonDashboard() {
                 }
                 playerTactics={state.playerTactics}
                 roleFamiliarity={season.roleFamiliarity}
-                focusedPlayerIds={season.focusedDevelopmentPlayerIds}
                 onSetPlayerIndividualRole={(playerId, roleId) => {
                   setPlayerIndividualRole(playerId, roleId);
                   handleIntermissionTacticTouch();
@@ -1796,10 +1798,6 @@ export function SeasonDashboard() {
                 }}
                 onSetSetPieceTaker={(kind, playerId) => {
                   setSetPieceTaker(kind, playerId);
-                  handleIntermissionTacticTouch();
-                }}
-                onSetSubstitutionPolicy={(patch) => {
-                  setSubstitutionPolicy(patch);
                   handleIntermissionTacticTouch();
                 }}
                 onResetPlayerTactics={() => {
@@ -1822,9 +1820,6 @@ export function SeasonDashboard() {
                   setNextMatchTactic(tId);
                   handleIntermissionTacticTouch();
                 }}
-                tacticHeaderAction={
-                  isNextMatchMandatoryLive2D ? undefined : <CoachVariationToggle />
-                }
                 onChangeFormation={(f) => {
                   changeFormation(f);
                   handleIntermissionTacticTouch();
@@ -1858,13 +1853,14 @@ export function SeasonDashboard() {
                       빅매치 · 2D로 직접 지휘
                     </div>
                   )}
-                  <div ref={setPrimaryCtaEl} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  {/* v15.8 on a phone these two sit in the bar at the foot of the screen, and only there */}
+                  <div className="grid grid-cols-12 gap-2 max-sm:hidden">
                     <button
                       id="play-next-round-btn"
                       type="button"
                       onClick={handlePlayNextRound}
                       disabled={controlsBlocked && !isLiveAutoIntermission}
-                      className="btn-primary whitespace-nowrap sm:col-span-8 w-full gap-2 px-4 py-3 text-sm"
+                      className="btn-primary whitespace-nowrap col-span-8 w-full gap-2 px-4 py-3 text-sm"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       {isNextMatchMandatoryLive2D
@@ -1882,7 +1878,7 @@ export function SeasonDashboard() {
                           ? '빅매치는 건너뛸 수 없습니다. 2D 중계로 지휘하세요.'
                           : undefined
                       }
-                      className="btn-ghost whitespace-nowrap sm:col-span-4 w-full border-emerald-500/45 px-3 py-2.5 sm:py-3 text-xs sm:text-sm text-emerald-200 hover:bg-emerald-500/10"
+                      className="btn-ghost whitespace-nowrap col-span-4 w-full border-emerald-500/45 px-3 py-3 text-sm text-emerald-200 hover:bg-emerald-500/10"
                     >
                       {isNextMatchMandatoryLive2D ? (
                         <Lock className="w-3.5 h-3.5 text-amber-300" />
@@ -1945,168 +1941,53 @@ export function SeasonDashboard() {
                       {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '연속 스킵'}
                     </button>
                   </div>
-                  {!state.storyMode && (
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas/80 px-2.5 py-1.5 text-[11px]">
-                      <span className="font-bold text-slate-400 whitespace-nowrap">
-                        경기 전 라커룸·터널
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {(
-                          [
-                            { id: 'all', label: '항상' },
-                            { id: 'spotlight_only', label: '빅매치만' },
-                            { id: 'off', label: '건너뛰기' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              saveMatchdayWalkinMode(opt.id);
-                              setWalkinMode(opt.id);
-                            }}
-                            aria-pressed={walkinMode === opt.id}
-                            className={`inline-flex min-h-8 items-center rounded border px-2.5 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors pointer-coarse:min-h-9 ${
-                              walkinMode === opt.id
-                                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                                : 'border-line bg-panel text-slate-400 hover:text-slate-200'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                  {/* v15.8 the room has its own setting; only someone who turned it off needs a way back from here */}
+                  {!state.storyMode && walkinMode === 'off' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        saveMatchdayWalkinMode('spotlight_only');
+                        setWalkinMode('spotlight_only');
+                      }}
+                      className="min-h-9 text-[11px] font-bold text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline cursor-pointer"
+                    >
+                      빅매치 전 라커룸 다시 켜기
+                    </button>
                   )}
                 </div>
               </MatchDayTacticsRoom>
             )}
 
-            {/* Recent Match History Strip */}
-            {season.userMatchHistory.length > 0 && (
-              <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="hud-title hud-title--mono">최근 경기 결과</span>
-                </div>
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {[...season.userMatchHistory]
-                    .reverse()
-                    .slice(0, 6)
-                    .map((m) => {
-                      const isHome = m.homeTeamId === USER_CLUB_ID;
-                      const opp = clubsById[isHome ? m.awayTeamId : m.homeTeamId];
-                      const ug = isHome ? m.homeGoals : m.awayGoals;
-                      const og = isHome ? m.awayGoals : m.homeGoals;
-                      const badge =
-                        ug > og
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : ug < og
-                            ? 'bg-rose-500/15 text-rose-300'
-                            : 'bg-slate-400/10 text-slate-300';
-                      return (
-                        <button
-                          key={m.fixtureId}
-                          type="button"
-                          onClick={() => setInspectedMatch(m)}
-                          className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-transparent bg-canvas px-3 py-2 text-left text-xs tabular-nums transition-colors duration-150 hover:border-emerald-500/40 cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="shrink-0 text-[11px] text-slate-500">
-                              {m.round}R
-                            </span>
-                            {/* home side first, the same order as the result card beside it */}
-                            <span className="min-w-0 break-keep font-semibold text-slate-200">
-                              {isHome ? '내 팀' : (opp?.name ?? '상대')}{' '}
-                              <span className="font-normal text-slate-500">vs</span>{' '}
-                              {isHome ? (opp?.name ?? '상대') : '내 팀'}
-                            </span>
-                          </div>
-                          <span className="flex shrink-0 items-center gap-1">
-                            <span className={`whitespace-nowrap rounded px-2 py-0.5 font-display font-bold ${badge}`}>
-                              {m.homeGoals} : {m.awayGoals}
-                            </span>
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Right: Latest Match Report + League Top Scorers & Assisters Side Card (5 cols) */}
-          <div className="lg:col-span-5 space-y-4">
-            {displayLastMatch ? (
-              <MatchReportPanel
-                match={displayLastMatch}
-                clubsById={clubsById}
-                youthGrowthEvents={season.youthMatchGrowthEvents}
-                onSelectPlayer={(playerId) => setInspectedPlayer({ playerId })}
-                onOpenDetail={(m) => setInspectedMatch(m)}
-              />
-            ) : (
-              <div className="empty-state">
-                <strong className="block text-sm text-white">
-                  {league.koreanName}{' '}
-                  {state.storyMode
-                    ? state.storyMode.seasonLabel
-                    : `시즌 ${season.seasonNumber ?? 1}`}{' '}
-                  개막 전
-                </strong>
-                <span>
-                  {!state.storyMode && (season.seasonNumber ?? 1) === 1
-                    ? `${josa(season.replacedClubName, '을/를')} 대신해 이 리그에 들어왔습니다. 첫 상대의 전술부터 살피세요.`
-                    : `${state.userClub.name}의 시즌 첫 경기입니다. 상대 전술부터 살피세요.`}
-                </span>
-              </div>
-            )}
-
-            {!liveAutoActive && (
-              <CompactLiveStandings
-                title={`${league.koreanName} 순위`}
-                standings={displayStandings}
-                myClubId={USER_CLUB_ID}
-                variant="league"
-                uclSpots={league.uclSpots}
-                relegationSpots={league.relegationSpots}
-                roundLabel={`${displayRound}/${season.totalRounds}R`}
-                onSelectClub={(teamId) => {
-                  const c = clubsById[teamId];
-                  if (c) setInspectedClub({ club: c, leagueId: season.leagueId });
-                }}
-              />
-            )}
-
-            {season.currentRound > 0 && (() => {
-              const leagueList = Object.values(season.allPlayerStats).filter(
-                (s) => s.appearances > 0,
-              );
-              const sideScorers = [...leagueList]
-                .filter((s) => s.goals > 0)
-                .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
-                .slice(0, 5);
-              const sideAssisters = [...leagueList]
-                .filter((s) => s.assists > 0)
-                .sort((a, b) => b.assists - a.assists || b.goals - a.goals)
-                .slice(0, 5);
-              return (
-                <LeagueLeadersSideCard
-                  scorers={sideScorers}
-                  assisters={sideAssisters}
-                  myClubId={USER_CLUB_ID}
-                  maxRows={5}
-                  desktopLayout="stack"
-                  onSelectPlayer={(entry) =>
-                    setInspectedPlayer({
-                      playerId: entry.playerId,
-                      fallbackStats: entry,
-                    })
-                  }
-                />
-              );
-            })()}
-          </div>
+          {displayLastMatch ? (
+            <SeasonGlanceCard
+              matches={season.userMatchHistory}
+              clubsById={clubsById}
+              myTeamId={USER_CLUB_ID}
+              standings={displayStandings}
+              rankMove={leagueRankMove}
+              topScorer={topScorer}
+              topAssister={topAssister}
+              onOpenMatch={setInspectedMatch}
+              onOpenStandings={() => setActiveTab('standings')}
+            />
+          ) : (
+            <div className="empty-state">
+              <strong className="block text-sm text-white">
+                {league.koreanName}{' '}
+                {state.storyMode
+                  ? state.storyMode.seasonLabel
+                  : `시즌 ${season.seasonNumber ?? 1}`}{' '}
+                개막 전
+              </strong>
+              <span>
+                {!state.storyMode && (season.seasonNumber ?? 1) === 1
+                  ? `${josa(season.replacedClubName, '을/를')} 대신해 이 리그에 들어왔습니다. 첫 상대의 전술부터 살피세요.`
+                  : `${state.userClub.name}의 시즌 첫 경기입니다. 상대 전술부터 살피세요.`}
+              </span>
+            </div>
+          )}
           </div>
         </div>
       )}
@@ -2408,15 +2289,6 @@ export function SeasonDashboard() {
                   <Play className="w-3.5 h-3.5 fill-current" />
                   경기 화면으로
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSingleMatchSkip}
-                  disabled={controlsBlocked}
-                  className="btn-ghost whitespace-nowrap min-h-9 border-amber-400/40 px-3 py-2 text-xs text-amber-200 hover:bg-amber-500/10"
-                >
-                  <FastForward className="w-3.5 h-3.5" />
-                  1경기 스킵
-                </button>
               </div>
             </div>
           )}
@@ -2477,13 +2349,15 @@ export function SeasonDashboard() {
         <LiveMatchBroadcast clubsById={clubsById} />
       )}
 
-      {/* v12.88 phone: floating kickoff bar while the real buttons are still below the fold */}
+      {watchedRound === season.currentRound && leagueRankMove && !blockingModalFlags.leagueQuickSkipOpen && (
+        <RankMoveNote key={watchedRound} {...leagueRankMove} />
+      )}
+
+      {/* v12.88 phone: the kickoff bar at the foot of the screen */}
       {activeTab === 'match' &&
         nextOpponent &&
-        primaryCtaEl &&
-        primaryCtaBelowView &&
         skipFlowState === 'idle' &&
-        !liveAutoActive &&
+        (!liveAutoActive || isLiveAutoIntermission) &&
         !skipConfirmOpen &&
         activeBlockingModal === null &&
         !shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
@@ -3100,6 +2974,7 @@ export function SeasonDashboard() {
         clubsById={clubsById}
         onSelectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         findReport={(m) => findStoredMatchReport(m, season)}
+        youthGrowthEvents={season.youthMatchGrowthEvents}
         onClose={() => setInspectedMatch(null)}
       />
 
@@ -3255,7 +3130,6 @@ export function SeasonDashboard() {
           staffCoachId={season.staffCoach?.hiredCoachId ?? null}
           playerTactics={state.playerTactics}
           roleFamiliarity={season.roleFamiliarity}
-          focusedPlayerIds={season.focusedDevelopmentPlayerIds}
           onSelectTactic={(tId) =>
             setNextMatchTactic(tId)
           }
@@ -3272,7 +3146,6 @@ export function SeasonDashboard() {
           onSetPlayerIndividualRole={setPlayerIndividualRole}
           onSetFocalPoint={setFocalPoint}
           onSetSetPieceTaker={setSetPieceTaker}
-          onSetSubstitutionPolicy={setSubstitutionPolicy}
           onResetPlayerTactics={resetPlayerTactics}
         />
       )}

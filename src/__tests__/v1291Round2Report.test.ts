@@ -8,11 +8,9 @@ import playerDetailSrc from '../components/common/PlayerDetailModal.tsx?raw';
 import { PlayerNameButton } from '../components/common/PlayerNameButton';
 import saveToastSrc from '../components/common/SaveStatusToast.tsx?raw';
 import stripSrc from '../components/common/UnifiedTacticsStrip.tsx?raw';
-import guideSrc from '../components/guide/SystemGuideModal.tsx?raw';
 import fastSimSrc from '../components/league/FastSimModal.tsx?raw';
 import finaleSrc from '../components/league/LeagueFinaleBannerModal.tsx?raw';
 import liveSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
-import tacticsRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import { MatchReportPanel } from '../components/league/MatchReportPanel';
 import reportSrc from '../components/league/MatchReportPanel.tsx?raw';
 import dashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
@@ -167,14 +165,8 @@ describe('2-critic-16 · 결과 창의 [확인]은 늘 같은 자리', () => {
 });
 
 describe('2-critic-18 · 작은 버튼이 혼자 한 줄을 쓰지 않는다', () => {
-  it('the coach switch sits on the tactic row in the league and the Champions League', () => {
-    for (const src of [dashboardSrc, uclDashboardSrc]) {
-      expect(src).toMatch(/tacticHeaderAction=\{\s*\w+ \? undefined : <CoachVariationToggle \/>\s*\}/);
-      expect(src.match(/<CoachVariationToggle \/>/g)).toHaveLength(1);
-    }
-    expect(tacticsRoomSrc).toContain('{tacticHeaderAction}');
-    // the guide points at the place it is in now
-    expect(guideSrc).toContain('경기 탭의 전술 줄이나 [연속 스킵] 창에서 [코치 변주 켬]');
+  it('no coach switch is left (v15.8: always on) and the skip row of the Champions League wraps', () => {
+    for (const src of [dashboardSrc, uclDashboardSrc]) expect(src).not.toContain('CoachVariationToggle');
     expect(uclDashboardSrc).toContain('flex flex-wrap gap-2 max-sm:[&>.btn-ghost]:flex-1');
   });
 

@@ -252,8 +252,8 @@ describe('말 맞추기 (textB-5 · 7 · 8 · 10)', () => {
   it('money for transfers is 이적 자금 or 자금', () => {
     for (const src of [clubhouseSrc, kickoffSrc, midSeasonModalSrc]) expect(src).not.toMatch(/이적 예산|개막 예산/);
     for (const src of [marketSrc, marketWidgetsSrc, faMarketSrc]) expect(shown(src)).not.toContain('예산');
-    expect(marketSrc.match(/내 자금으로 가능/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(systemGuideSrc).toContain('[내 자금으로 가능]');
+    expect(marketSrc).toContain('내 자금으로 가능');
+    expect(systemGuideSrc).toContain('[전체 보기]를 누르면 다 나옵니다.');
   });
 });
 

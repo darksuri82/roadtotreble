@@ -1,4 +1,4 @@
-import { CircleDot, Maximize2, Tv, Video, X } from 'lucide-react';
+import { ChevronsUpDown, CircleDot, Maximize2, Tv, Video, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { resolveAttrPac } from '../../engine/attributeEngine';
 import { getPlayerById } from '../../engine/dataLoader';
@@ -329,6 +329,14 @@ const TACKLE_ONCE_SEC = 0.35;
 const PITCH_DRIVEN_PASS_MS = 19;
 /** v13.0 a stop from this fast (m/s) digs the planted boot into the grass. */
 const PITCH_HARD_STOP_SCAR_MS = 5.6;
+
+const PITCH_VIEW_ORDER: readonly PitchViewMode[] = ['wide_tv', 'action_zoom', 'tactical'];
+const PITCH_VIEW_LABELS: Record<PitchViewMode, string> = {
+  wide_tv: '광각 TV',
+  action_zoom: '액션 줌',
+  tactical: '전술 바둑알',
+};
+const PITCH_VIEW_ICONS: Record<PitchViewMode, typeof Tv> = { wide_tv: Tv, action_zoom: Video, tactical: CircleDot };
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -933,6 +941,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const [viewMode, setViewMode] = useState<PitchViewMode>(() =>
     loadSavedPitchViewMode(),
   );
+  const nextViewMode = PITCH_VIEW_ORDER[(PITCH_VIEW_ORDER.indexOf(viewMode) + 1) % PITCH_VIEW_ORDER.length];
+  const ViewModeIcon = PITCH_VIEW_ICONS[viewMode];
   const handleChangeViewMode = (nextMode: PitchViewMode) => {
     setViewMode(nextMode);
     persistPitchViewMode(nextMode);
@@ -6912,52 +6922,19 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           <HeaderKitSwatch shirt={headerKits.away.primary} shorts={headerKits.away.shorts} />
         </div>
 
-        {/* 3-Mode Broadcast Camera Toggle */}
-        <div
-          role="group"
-          aria-label="중계 화면 모드 전환"
-          className="ml-auto sm:ml-0 flex items-center rounded-md border border-line-strong bg-canvas p-0.5 text-[10px] font-bold shrink-0 gap-0.5"
+        {/* v15.8 one button: each tap goes to the next of the three views */}
+        <button
+          id="pitch-view-mode-btn"
+          type="button"
+          onClick={() => handleChangeViewMode(nextViewMode)}
+          aria-label={`중계 화면 바꾸기, 지금은 ${PITCH_VIEW_LABELS[viewMode]}`}
+          title={`다음 화면: ${PITCH_VIEW_LABELS[nextViewMode]}`}
+          className="ml-auto sm:ml-0 hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 pointer-coarse:min-h-8 text-[10px] font-bold text-slate-200 whitespace-nowrap transition-colors cursor-pointer hover:border-slate-500 hover:text-white"
         >
-          <button
-            type="button"
-            onClick={() => handleChangeViewMode('wide_tv')}
-            aria-pressed={viewMode === 'wide_tv'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'wide_tv'
-                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
-                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
-            }`}
-          >
-            <Tv className="h-3 w-3 shrink-0" aria-hidden />
-            광각 TV
-          </button>
-          <button
-            type="button"
-            onClick={() => handleChangeViewMode('action_zoom')}
-            aria-pressed={viewMode === 'action_zoom'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'action_zoom'
-                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
-                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
-            }`}
-          >
-            <Video className="h-3 w-3 shrink-0" aria-hidden />
-            액션 줌
-          </button>
-          <button
-            type="button"
-            onClick={() => handleChangeViewMode('tactical')}
-            aria-pressed={viewMode === 'tactical'}
-            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 pointer-coarse:min-h-8 transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'tactical'
-                ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
-                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
-            }`}
-          >
-            <CircleDot className="h-3 w-3 shrink-0" aria-hidden />
-            전술 바둑알
-          </button>
-        </div>
+          <ViewModeIcon className="h-3 w-3 shrink-0" aria-hidden />
+          {PITCH_VIEW_LABELS[viewMode]}
+          <ChevronsUpDown className="h-3 w-3 shrink-0 text-slate-500" aria-hidden />
+        </button>
 
         <button
           type="button"

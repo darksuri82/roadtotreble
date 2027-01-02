@@ -227,13 +227,11 @@ describe('modes-7: the saved career plays in the Dream Match from the title scre
   });
 });
 
-describe('modes-8: the Hall of Fame is offered, not hidden', () => {
-  it('asks once more before season 1 is left behind, and says how a team gets there', () => {
-    expect(seasonSummarySrc).toContain('hof-before-next-season');
-    expect(seasonSummarySrc).toContain('등록하고 넘어가기');
-    expect(seasonSummarySrc).toContain('그냥 넘어가기');
-    expect(dreamArenaSrc).toContain('HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()');
-    expect(dreamArenaSrc).toContain('[명예의 전당 수동 등록]');
+describe('modes-8: the Hall of Fame keeps every season 1', () => {
+  it('asks nothing before season 2 (v15.8: the season registers itself) and says how a team gets there', () => {
+    expect(seasonSummarySrc).not.toContain('hof-before-next-season');
+    expect(seasonSummarySrc).not.toContain('수동 등록');
+    expect(dreamArenaSrc).toContain('시즌 1을 마치면 그 팀이 저절로 남습니다.');
   });
 });
 

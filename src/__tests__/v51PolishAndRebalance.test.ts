@@ -14,10 +14,6 @@ import {
   rollPlayerMatchInjury,
 } from '../engine/conditionEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
-import {
-  HOF_AUTO_INDUCTION_MIN_SCORE,
-  isEligibleForAutoHofInduction,
-} from '../engine/legacyEngine';
 import type { PlayerConditionMap } from '../types/condition';
 import type { Player } from '../types/player';
 
@@ -29,7 +25,7 @@ function makeSeededRng(seed = 515151): () => number {
   };
 }
 
-describe('v5.1 Polish & Rebalance (Rare Injuries, Strict Morale/Interview Risk-Return, HOF Auto Threshold)', () => {
+describe('v5.1 Polish & Rebalance (Rare Injuries, Strict Morale/Interview Risk-Return)', () => {
   it('keeps outfield injuries genuinely rare (~0.143%) with severe injuries ultra-rare', () => {
     const fw = ACTIVE_PLAYERS.find((p) => p.position === 'FW')!;
     const rng = makeSeededRng(2026051);
@@ -133,53 +129,5 @@ describe('v5.1 Polish & Rebalance (Rare Injuries, Strict Morale/Interview Risk-R
         failRes.nextTeamMorale,
       );
     }
-  });
-
-  it('auto-inducts only historical-caliber seasons (>= 6,500 / S+ / UCL win / Treble) into Hall of Fame', () => {
-    expect(HOF_AUTO_INDUCTION_MIN_SCORE).toBe(6500);
-    const mkScore = (totalScore: number, grade: 'S+' | 'S' | 'A+' | 'A') =>
-      ({
-        totalScore,
-        grade,
-      }) as Parameters<typeof isEligibleForAutoHofInduction>[0]['seasonScore'];
-
-    // Ordinary non-title season or easy 5,500~6,499 run -> manual induction only
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: mkScore(4200, 'A'),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(false);
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: mkScore(6200, 'S'),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(false);
-    // 15-16 Leicester-level historical score (6,513) -> auto inducted
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: mkScore(6513, 'S'),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(true);
-    // UCL winner or S+ or Treble -> always auto inducted
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: mkScore(5100, 'A+'),
-        wonUcl: true,
-        isTreble: false,
-      }),
-    ).toBe(true);
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: mkScore(5200, 'S+'),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(true);
   });
 });

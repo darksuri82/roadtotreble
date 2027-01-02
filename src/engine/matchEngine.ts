@@ -4084,9 +4084,6 @@ export function simulateSecondHalf(params: {
     userContext.bench.length > 0 &&
     halftime.halftimeSubsMade < 3
   ) {
-    const userScoreDiffHt = isHomeUser
-      ? halftime.homeGoals - halftime.awayGoals
-      : halftime.awayGoals - halftime.homeGoals;
     const planned = planAutoSubstitutions({
       starters: userContext.starters,
       bench: userContext.bench,
@@ -4094,13 +4091,11 @@ export function simulateSecondHalf(params: {
       tactic: userContext.tactic,
       managerTraitId: userContext.managerTraitId,
       existingSubsCount: halftime.halftimeSubsMade,
-      substitutionPolicy: userContext.playerTactics?.substitutionPolicy ?? null,
       focusedDevelopmentPlayerIds: userContext.focusedDevelopmentPlayerIds,
       roleStaminaMultByPlayerId: userContext.playerTactics
         ? buildRoleStaminaMultMap(userContext.playerTactics)
         : undefined,
       teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(userContext.tactic, userContext.teamStyle),
-      scoreDiff: userScoreDiffHt,
       rng,
     });
     autoSubs = planned.subs;
@@ -4119,9 +4114,6 @@ export function simulateSecondHalf(params: {
     opponentUserContext.bench.length > 0 &&
     (opponentUserContext.halftimeSubsMade ?? 0) < 3
   ) {
-    const oppScoreDiffHt = isHomeUser
-      ? halftime.awayGoals - halftime.homeGoals
-      : halftime.homeGoals - halftime.awayGoals;
     const plannedOpp = planAutoSubstitutions({
       starters: opponentUserContext.starters,
       bench: opponentUserContext.bench,
@@ -4129,7 +4121,6 @@ export function simulateSecondHalf(params: {
       tactic: opponentUserContext.tactic,
       managerTraitId: opponentUserContext.managerTraitId,
       existingSubsCount: opponentUserContext.halftimeSubsMade ?? 0,
-      substitutionPolicy: opponentUserContext.playerTactics?.substitutionPolicy ?? null,
       focusedDevelopmentPlayerIds: opponentUserContext.focusedDevelopmentPlayerIds,
       roleStaminaMultByPlayerId: opponentUserContext.playerTactics
         ? buildRoleStaminaMultMap(opponentUserContext.playerTactics)
@@ -4138,7 +4129,6 @@ export function simulateSecondHalf(params: {
         opponentUserContext.tactic,
         opponentUserContext.teamStyle,
       ),
-      scoreDiff: oppScoreDiffHt,
       rng,
     });
     oppAutoSubs = plannedOpp.subs;
@@ -5527,7 +5517,6 @@ export function simulateMatch(
       formation: userContext.formation,
       tactic: userContext.tactic,
       managerTraitId: userContext.managerTraitId,
-      substitutionPolicy: userContext.playerTactics?.substitutionPolicy ?? null,
       focusedDevelopmentPlayerIds: userContext.focusedDevelopmentPlayerIds,
       roleStaminaMultByPlayerId: userContext.playerTactics
         ? buildRoleStaminaMultMap(userContext.playerTactics)

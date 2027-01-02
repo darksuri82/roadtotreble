@@ -82,28 +82,6 @@ export interface SetPieceTakersConfig {
   cornerFkPlayerId: string | null;
 }
 
-export const SUBSTITUTION_FREQUENCIES = [
-  'conservative',
-  'balanced',
-  'aggressive',
-] as const;
-
-export type SubstitutionFrequency = (typeof SUBSTITUTION_FREQUENCIES)[number];
-
-export const SUBSTITUTION_PRIORITIES = [
-  'stamina',
-  'tactical',
-  'youth_dev',
-] as const;
-
-export type SubstitutionPriority = (typeof SUBSTITUTION_PRIORITIES)[number];
-
-export interface SubstitutionPolicy {
-  frequency: SubstitutionFrequency;
-  priority: SubstitutionPriority;
-  protectedPlayerIds: string[];
-}
-
 export interface PlayerTacticsConfig {
   /** Max 3 individual role instructions */
   individualRoles: PlayerIndividualRoleAssignment[];
@@ -111,12 +89,10 @@ export interface PlayerTacticsConfig {
   focalPoint: PlayerFocalPointConfig | null;
   /** Designated set-piece takers (PK / Direct FK / Corner) */
   setPieceTakers: SetPieceTakersConfig;
-  /** Automatic substitution cadence, priority, and protected players */
-  substitutionPolicy: SubstitutionPolicy;
 }
 
 export const MAX_INDIVIDUAL_ROLES = 3;
-export const MAX_PROTECTED_PLAYERS = 2;
+/** A focused youngster is not taken off by the automatic changes unless he falls below this */
 export const PROTECTED_STAMINA_OVERRIDE_THRESHOLD = 42;
 
 /** Starting familiarity (%) when a player is newly assigned a role or focal point */
@@ -570,11 +546,6 @@ export function createDefaultPlayerTacticsConfig(): PlayerTacticsConfig {
       directFkPlayerId: null,
       cornerFkPlayerId: null,
     },
-    substitutionPolicy: {
-      frequency: 'balanced',
-      priority: 'stamina',
-      protectedPlayerIds: [],
-    },
   };
 }
 
@@ -589,20 +560,6 @@ export function isValidFocalPointMode(val: unknown): val is FocalPointMode {
   return (
     typeof val === 'string' &&
     (FOCAL_POINT_MODES as readonly string[]).includes(val)
-  );
-}
-
-export function isValidSubFrequency(val: unknown): val is SubstitutionFrequency {
-  return (
-    typeof val === 'string' &&
-    (SUBSTITUTION_FREQUENCIES as readonly string[]).includes(val)
-  );
-}
-
-export function isValidSubPriority(val: unknown): val is SubstitutionPriority {
-  return (
-    typeof val === 'string' &&
-    (SUBSTITUTION_PRIORITIES as readonly string[]).includes(val)
   );
 }
 
@@ -633,12 +590,7 @@ export function isPlayerTacticsCustomized(
   ) {
     return true;
   }
-  const sp = config.substitutionPolicy;
-  return (
-    sp.frequency !== 'balanced' ||
-    sp.priority !== 'stamina' ||
-    sp.protectedPlayerIds.length > 0
-  );
+  return false;
 }
 
 /**
@@ -734,35 +686,10 @@ export function sanitizePlayerTactics(
         : null,
   };
 
-  const rawSub = config.substitutionPolicy;
-  const seenProtected = new Set<string>();
-  const protectedPlayerIds: string[] = [];
-  if (Array.isArray(rawSub?.protectedPlayerIds)) {
-    for (const id of rawSub.protectedPlayerIds) {
-      if (protectedPlayerIds.length >= MAX_PROTECTED_PLAYERS) break;
-      if (typeof id !== 'string') continue;
-      if (!eligibleOutfieldIds.has(id)) continue;
-      if (seenProtected.has(id)) continue;
-      seenProtected.add(id);
-      protectedPlayerIds.push(id);
-    }
-  }
-
-  const substitutionPolicy: SubstitutionPolicy = {
-    frequency: isValidSubFrequency(rawSub?.frequency)
-      ? rawSub.frequency
-      : 'balanced',
-    priority: isValidSubPriority(rawSub?.priority)
-      ? rawSub.priority
-      : 'stamina',
-    protectedPlayerIds,
-  };
-
   return {
     individualRoles,
     focalPoint,
     setPieceTakers,
-    substitutionPolicy,
   };
 }
 

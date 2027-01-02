@@ -21,7 +21,6 @@ import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { useGame } from '../../store/GameContext';
-import { CoachVariationToggle } from './CoachVariationToggle';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { BigMatchSpotlightInfo } from '../../types/game';
 import type { Club } from '../../types/league';
@@ -532,8 +531,6 @@ function FastSimModalInner({
                     매우 빠르게
                   </button>
                 </div>
-
-                <CoachVariationToggle />
 
                 <button
                   type="button"

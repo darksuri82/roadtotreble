@@ -36,7 +36,6 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import {
   MAX_INDIVIDUAL_ROLES,
-  MAX_PROTECTED_PLAYERS,
   PLAYER_ROLE_IDS,
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
 } from '../../types/tactics';
@@ -333,9 +332,11 @@ function TacticsGuideModalInner({
                     <strong className="text-sky-300">방파제</strong>가 {extraPct(DEFENSIVE_FOCAL_STAMINA_MULT.breakwater)}%를 더 쓰고
                     전담 마크는 받지 않습니다.
                   </GuideRule>
-                  <GuideRule name="키커와 교체">
-                    PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다. 교체는 빈도와 우선순위를 정하고, 빼지 않을 선수를{' '}
-                    {MAX_PROTECTED_PLAYERS}명까지 잠급니다(체력이 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 밑이면 풀림).
+                  <GuideRule name="키커">
+                    PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다.
+                  </GuideRule>
+                  <GuideRule name="건너뛴 경기의 교체">
+                    지친 선수부터 세 명에서 다섯 명을 바꿉니다. 훈련장에서 키우는 선수는 체력이 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 밑으로 떨어지지 않으면 끝까지 뜁니다.
                   </GuideRule>
                   <GuideRule name="전술과의 어울림">
                     역할이 팀 전술, 포메이션과 맞으면 이득이고 어긋나면 손해입니다. 새 역할은 75%로 시작해 선발 3경기면 몸에 뱁니다.

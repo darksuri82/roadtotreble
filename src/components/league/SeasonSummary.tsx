@@ -32,7 +32,6 @@ import { getLeagueById, LEAGUES } from '../../engine/dataLoader';
 import {
   buildCompactMatchHistory,
   computeUserSeasonManagerRating,
-  HOF_AUTO_INDUCTION_MIN_SCORE,
   isFullFiveLeagueDraftPool,
   shownScoreDetail,
 } from '../../engine/legacyEngine';
@@ -331,7 +330,6 @@ export function SeasonSummary() {
     lastGlobalSubmitResult,
     lastDynastySubmitResult,
     globalRankingsVersion,
-    archiveCurrentSeasonNow,
     enterDynastyOffseason,
     markCupCelebrated,
     dismissLeagueFinaleBanner,
@@ -341,7 +339,6 @@ export function SeasonSummary() {
   } = useGame();
   const [mainTab, setMainTab] = useState<SummaryMainTab>('overview');
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
-  const [askHofRegister, setAskHofRegister] = useState(false);
   const [oddsDefaultUclCategory, setOddsDefaultUclCategory] = useState<'title' | 'mvp'>('title');
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const summaryTabs = useMemo<readonly SummaryMainTab[]>(
@@ -390,7 +387,6 @@ export function SeasonSummary() {
       !inspectedTie &&
       !inspectedClub &&
       !trophyCabinetOpen &&
-      !askHofRegister &&
       !bridgeStoryOpen,
     containerRef: summaryRef,
   });
@@ -1126,7 +1122,7 @@ export function SeasonSummary() {
 
               {!isStoryMode &&
                 (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 1 &&
-                (season.legacyArchived ? (
+                season.legacyArchived && (
                   <button
                     type="button"
                     onClick={() => setLegacyModalOpen(true)}
@@ -1135,17 +1131,7 @@ export function SeasonSummary() {
                     <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
                     명예의 전당에 등록됨 · 보기 →
                   </button>
-                ) : !canStartUcl && Boolean(season.ucl?.completed) ? (
-                  <button
-                    id="manual-hof-register-btn"
-                    type="button"
-                    onClick={archiveCurrentSeasonNow}
-                    title={`자동 등록 기준(${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점)에 못 미쳐도 직접 올릴 수 있습니다`}
-                    className="btn-ghost border-amber-400/45 px-4 py-2.5 text-xs text-amber-200 hover:bg-amber-500/10"
-                  >
-                    명예의 전당 수동 등록
-                  </button>
-                ) : null)}
+                )}
 
               {/* v11.1.0: 3-Season Dynasty Continuation CTA -> opens SeasonBridgeStoryModal first */}
               {!isStoryMode &&
@@ -1156,11 +1142,7 @@ export function SeasonSummary() {
                     <button
                       id="continue-dynasty-offseason-btn"
                       type="button"
-                      onClick={() => {
-                        // Season 1 can only enter the Hall of Fame from this screen.
-                        if (currentSeasonNumber === 1 && !season.legacyArchived) setAskHofRegister(true);
-                        else setBridgeStoryOpen(true);
-                      }}
+                      onClick={() => setBridgeStoryOpen(true)}
                       className="btn-primary px-5 py-2.5 text-xs sm:text-sm tabular-nums whitespace-nowrap"
                     >
                       다음 시즌 왕조 이어가기 (시즌 {currentSeasonNumber + 1}/3)
@@ -1246,69 +1228,6 @@ export function SeasonSummary() {
                   새 커리어 시작
                 </button>
               )}
-              {askHofRegister &&
-                createPortal(
-                  <div
-                    className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-3"
-                    onClick={() => setAskHofRegister(false)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setAskHofRegister(false);
-                    }}
-                  >
-                    <ModalBodyLock />
-                    <div
-                      id="hof-before-next-season"
-                      role="alertdialog"
-                      aria-modal="true"
-                      aria-label="명예의 전당 등록 확인"
-                      className="modal-panel w-full max-w-sm"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="modal-header">
-                        <h2 className="modal-title">명예의 전당에 남길까요?</h2>
-                        <button
-                          type="button"
-                          aria-label="닫기"
-                          onClick={() => setAskHofRegister(false)}
-                          className="modal-close"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <div className="space-y-4 p-4">
-                        <p className="text-sm text-slate-200 break-keep">
-                          시즌 1 기록은 지금만 등록할 수 있습니다. 시즌 2로 넘어가면 이 팀을 드림 매치에
-                          부를 수 없습니다.
-                        </p>
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAskHofRegister(false);
-                              setBridgeStoryOpen(true);
-                            }}
-                            className="btn-ghost min-h-10 px-4 text-sm"
-                          >
-                            그냥 넘어가기
-                          </button>
-                          <button
-                            type="button"
-                            autoFocus
-                            onClick={() => {
-                              archiveCurrentSeasonNow();
-                              setAskHofRegister(false);
-                              setBridgeStoryOpen(true);
-                            }}
-                            className="btn-primary min-h-10 px-4 text-sm"
-                          >
-                            등록하고 넘어가기
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>,
-                  document.body,
-                )}
               {/* v12.88 a real confirm (two taps on the same spot used to wipe the career) */}
               {confirmNewCareer &&
                 createPortal(

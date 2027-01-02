@@ -18,7 +18,6 @@ import {
   UserCog,
   Volume2,
   VolumeX,
-  Wand2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -207,8 +206,6 @@ export interface LiveMatchBroadcastOverride {
   catchUpAvailable?: boolean;
   /** v12.77 an extra control in the broadcast bar (the friend-match skip request) — never a floating overlay */
   topBarAction?: ReactNode;
-  /** v15.4 1v1: no match is played without being watched, so the sub policy is left out */
-  hidesSubPolicy?: boolean;
   disableLiveSub?: boolean;
   /** When true (synced PvP), touchline orders are editable ONLY in locker rooms (halftime/ET) and disabled during live playback */
   touchlineLockerOnly?: boolean;
@@ -254,7 +251,6 @@ export interface LiveMatchBroadcastOverride {
   commitButtonLabel?: string;
   chemistry: ChemistryResult;
   changeFormation: (formation: FormationId) => void;
-  optimizeHalftimeStarters: (tactic?: TacticId) => void;
   swapSquadPositions: (from: SlotRef, to: SlotRef) => void;
   enterHalftimeLocker: () => void;
   startSecondHalfBroadcast: (params: {
@@ -374,26 +370,8 @@ function internChemistry(slot: string, args: Parameters<typeof calculateChemistr
   return result;
 }
 
-/** v12.78 the 75' stop is the manager's own setting (this device). */
-const PAUSE75_STORAGE_KEY = 'rtt_broadcast_pause75_v1';
-const PAUSE75_MINUTE = 75;
 /** v15.6 the other manager's half-time change is news for a quarter of an hour, then the line goes */
 const HALFTIME_COUNTER_NOTE_UNTIL = 60;
-function readPause75Pref(): boolean {
-  try {
-    return typeof window !== 'undefined' && window.localStorage.getItem(PAUSE75_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function writePause75Pref(on: boolean): void {
-  try {
-    window.localStorage.setItem(PAUSE75_STORAGE_KEY, on ? '1' : '0');
-  } catch {
-    /* storage unavailable: the toggle still works for this match */
-  }
-}
-
 /** The real on-pitch kit after the clash guard (shirt over shorts) next to a club name in the HUD. */
 function PitchKitDualSwatch({
   shirt,
@@ -453,9 +431,6 @@ export function LiveMatchBroadcast({
   const changeFormation = override
     ? override.changeFormation
     : gameCtx.changeFormation;
-  const optimizeHalftimeStarters = override
-    ? override.optimizeHalftimeStarters
-    : gameCtx.optimizeHalftimeStarters;
   const swapSquadPositions = override
     ? override.swapSquadPositions
     : gameCtx.swapSquadPositions;
@@ -607,8 +582,8 @@ export function LiveMatchBroadcast({
     protectedIds: string[];
   } | null>(null);
   // v12.78 the 75' stop (setting) and the fixture it was already released for
-  const [pause75Enabled, setPause75Enabled] = useState<boolean>(readPause75Pref);
-  const [pause75ReleasedFixture, setPause75ReleasedFixture] = useState<string | null>(null);
+  /** v15.8 the half he stopped the broadcast in (a new half runs again by itself) */
+  const [pausedHalfKey, setPausedHalfKey] = useState<string | null>(null);
   // v14.0 the grass cut in use (mastery codex), read once: the ground is never re-laid during a match
   const [mowPref] = useState<MasteryMowId | null>(() => resolveEquippedMow(gameCtx.legacyState.mastery));
 
@@ -1216,7 +1191,6 @@ export function LiveMatchBroadcast({
       if (edit.kind === 'role') gameCtx.setPlayerIndividualRole(edit.playerId, edit.roleId);
       else if (edit.kind === 'focal') gameCtx.setFocalPoint(edit.focalPoint);
       else if (edit.kind === 'set_piece') gameCtx.setSetPieceTaker(edit.setPiece, edit.playerId);
-      else if (edit.kind === 'sub_policy') gameCtx.setSubstitutionPolicy(edit.patch);
       else gameCtx.resetPlayerTactics();
     },
     [override, gameCtx],
@@ -2071,15 +2045,6 @@ export function LiveMatchBroadcast({
     });
   };
 
-  const handleHalftimeQuickBestXi = () => {
-    if (isLockerLocked) return;
-    setSwapPick(null);
-    optimizeHalftimeStarters(selectedTactic);
-    setHtNotice(
-      `${formatFormationShort(state.formation)}에 맞춰 선발 11명의 자리를 다시 잡았습니다.`,
-    );
-  };
-
   const handleSlotClick = (area: 'starter' | 'bench', index: number) => {
     if (isLockerLocked) return;
     const clicked =
@@ -2778,24 +2743,56 @@ export function LiveMatchBroadcast({
     });
   };
 
-  // v12.78 the 75' stop: the broadcast holds at 75' once per match (the manager's own setting)
-  const canUsePause75 = lockedSpeed === undefined && !isSpectator && !override?.disableLiveSub;
-  const pause75Holding =
-    canUsePause75 &&
-    pause75Enabled &&
-    phase === 'second_half' &&
-    !isSecondHalfDone &&
-    minute >= PAUSE75_MINUTE &&
-    pause75ReleasedFixture !== halftime.fixtureId &&
-    !liveSubOpen;
-  const togglePause75 = () => {
-    const next = !pause75Enabled;
-    writePause75Pref(next);
-    setPause75Enabled(next);
-    // turning it on after 75' does not stop this match
-    if (next && phase === 'second_half' && minute >= PAUSE75_MINUTE) setPause75ReleasedFixture(halftime.fixtureId);
-  };
-  const releasePause75 = () => setPause75ReleasedFixture(halftime.fixtureId);
+  // v15.8 his own pause. Two managers on one clock never get it, and neither does a spectator.
+  const canPause =
+    lockedSpeed === undefined && !isSpectator && !override?.disableLiveSub && isLivePlayPhase && !isSecondHalfDone;
+  const halfKey = `${halftime.fixtureId}:${phase}`;
+  const livePaused = canPause && pausedHalfKey === halfKey;
+  const speedControl = (compact: boolean) => (
+    <div
+      className={`flex items-center gap-0.5 rounded-md border border-line-strong bg-panel p-0.5 tabular-nums ${compact ? '' : 'text-[11px]'}`}
+    >
+      {canPause && (
+        <button
+          id={compact ? undefined : 'live-pause-btn'}
+          type="button"
+          onClick={() => setPausedHalfKey(livePaused ? null : halfKey)}
+          aria-pressed={livePaused}
+          aria-label={livePaused ? '다시 재생' : '일시정지'}
+          title={livePaused ? '다시 재생' : '일시정지'}
+          className={`inline-flex items-center justify-center rounded border transition-colors duration-150 cursor-pointer ${
+            compact ? 'min-h-8 w-8' : 'min-h-9 w-9 sm:min-h-8 sm:w-8'
+          } ${
+            livePaused
+              ? 'border-amber-400/70 bg-amber-500/20 text-amber-100'
+              : 'border-transparent text-slate-300 hover:bg-hover hover:text-white'
+          }`}
+        >
+          {livePaused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+        </button>
+      )}
+      {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
+        <button
+          key={spd}
+          type="button"
+          onClick={() => {
+            setSpeed(spd);
+            setPausedHalfKey(null);
+          }}
+          aria-pressed={speed === spd}
+          className={`rounded border font-bold transition-colors duration-150 cursor-pointer ${
+            compact ? 'min-h-8 px-2 py-0.5' : 'min-h-9 sm:min-h-8 px-2.5 py-1'
+          } ${
+            speed === spd && !livePaused
+              ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
+              : 'border-transparent text-slate-300 hover:bg-hover hover:text-white'
+          }`}
+        >
+          {spd}x
+        </button>
+      ))}
+    </div>
+  );
 
   // v12.78 manager moments in the commentary (my orders as they landed; display only; v12.79.1 without the
   // grade tag - it never changes within a match and the 감독·효과 tab shows it)
@@ -3593,17 +3590,7 @@ export function LiveMatchBroadcast({
   };
   const showInstantFinish =
     !isSecondHalfDone && phase !== 'penalties' && !override?.disableInstantFinish && !isSpotlightMandatoryLive2D;
-  const showPause75Toggle = canUsePause75 && phase === 'second_half' && !isSecondHalfDone && minute < PAUSE75_MINUTE;
-  const headerOverflowActions: { id: string; label: string; icon: ReactNode; run: () => void; pressed?: boolean }[] = [
-    ...(showPause75Toggle
-      ? [{
-          id: 'p75',
-          label: `${PAUSE75_MINUTE}분 자동 정지`,
-          icon: <Pause className="h-3.5 w-3.5" />,
-          run: togglePause75,
-          pressed: pause75Enabled,
-        }]
-      : []),
+  const headerOverflowActions: { id: string; label: string; icon: ReactNode; run: () => void }[] = [
     ...(showSkipToHalftime
       ? [{ id: 'ht', label: lockedSpeed !== undefined ? '하프타임으로 (상대 대기)' : '하프타임으로', icon: <Pause className="h-3.5 w-3.5" />, run: handleSkipToHalftime }]
       : []),
@@ -3661,7 +3648,7 @@ export function LiveMatchBroadcast({
                     ? 'border-purple-400/50 bg-purple-500/15 text-purple-200'
                     : phase === 'penalties'
                       ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                      : liveSubOpen
+                      : liveSubOpen || livePaused
                       ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
                       : isSecondHalfDone
                         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
@@ -3676,7 +3663,7 @@ export function LiveMatchBroadcast({
                 '연장 하프타임'
               ) : phase === 'penalties' ? (
                 isPenaltiesDone ? `경기 종료 · PK ${livePenHomeScore}:${livePenAwayScore}` : '승부차기'
-              ) : liveSubOpen ? (
+              ) : liveSubOpen || livePaused ? (
                 <>
                   <Pause className="w-3 h-3" />
                   일시정지
@@ -3742,41 +3729,8 @@ export function LiveMatchBroadcast({
                   {lockedSpeed}x 고정
                 </span>
               ) : (
-                <div className="flex items-center gap-0.5 rounded-md border border-line-strong bg-panel p-0.5 text-[11px] tabular-nums">
-                  {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
-                    <button
-                      key={spd}
-                      type="button"
-                      onClick={() => setSpeed(spd)}
-                      className={`min-h-9 sm:min-h-8 rounded border px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer ${
-                        speed === spd
-                          ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
-                          : 'border-transparent text-slate-300 hover:bg-hover hover:text-white'
-                      }`}
-                    >
-                      {spd}x
-                    </button>
-                  ))}
-                </div>
+                speedControl(false)
               ))}
-
-            {showPause75Toggle && (
-              <button
-                id="live-pause75-toggle"
-                type="button"
-                onClick={togglePause75}
-                aria-pressed={pause75Enabled}
-                title={`${PAUSE75_MINUTE}분에 중계를 한 번 멈춥니다`}
-                className={`inline-flex min-h-9 sm:min-h-8 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 cursor-pointer${foldCls} ${
-                  pause75Enabled
-                    ? 'border-amber-400/60 bg-amber-500/12 text-amber-100'
-                    : 'border-line-strong bg-canvas text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Pause className="h-3 w-3" />
-                {PAUSE75_MINUTE}분 자동 정지
-              </button>
-            )}
 
             {(phase === 'first_half' ||
               phase === 'second_half' ||
@@ -3912,27 +3866,14 @@ export function LiveMatchBroadcast({
                       <button
                         key={a.id}
                         type="button"
-                        aria-pressed={a.pressed}
                         onClick={() => {
-                          // a toggle keeps the menu open so its new state is seen
-                          if (a.pressed === undefined) setHeaderMorePhase(null);
+                          setHeaderMorePhase(null);
                           a.run();
                         }}
-                        className={`flex min-h-9 w-full items-center gap-1.5 rounded px-2.5 text-left text-xs font-bold transition-colors duration-150 hover:bg-raised cursor-pointer ${
-                          a.pressed ? 'text-amber-100' : 'text-slate-200 hover:text-white'
-                        }`}
+                        className="flex min-h-9 w-full items-center gap-1.5 rounded px-2.5 text-left text-xs font-bold text-slate-200 transition-colors duration-150 hover:bg-raised hover:text-white cursor-pointer"
                       >
                         {a.icon}
                         <span className="min-w-0 flex-1">{a.label}</span>
-                        {a.pressed !== undefined && (
-                          <span
-                            className={`rounded border px-1 text-[11px] ${
-                              a.pressed ? 'border-amber-400/60 bg-amber-500/15 text-amber-100' : 'border-line text-slate-500'
-                            }`}
-                          >
-                            {a.pressed ? '켜짐' : '꺼짐'}
-                          </span>
-                        )}
                       </button>
                     ))}
                   </div>
@@ -4344,7 +4285,7 @@ export function LiveMatchBroadcast({
                   isFullTime={isSecondHalfDone}
                   paused={
                     liveSubOpen ||
-                    pause75Holding ||
+                    livePaused ||
                     ((manMarkPickerOpen || quickOpen || quickRefOpen) && !syncedPvpClock)
                   }
                   speed={effectiveSpeed}
@@ -4387,35 +4328,7 @@ export function LiveMatchBroadcast({
                         {liveAwayGoals} {away.shortName}
                       </span>
                       <span className="font-display text-[11px] font-bold text-emerald-400 tabular-nums">{minute}'</span>
-                      {pause75Holding && (
-                        <button
-                          type="button"
-                          onClick={releasePause75}
-                          className="inline-flex min-h-8 items-center gap-1 rounded border border-amber-400/60 bg-amber-500/12 px-2 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors duration-150 cursor-pointer"
-                        >
-                          <Play className="h-3 w-3" />
-                          {PAUSE75_MINUTE}' 재개
-                        </button>
-                      )}
-                      {lockedSpeed === undefined && !isSecondHalfDone && (
-                        <div className="flex items-center gap-0.5 rounded-md border border-line-strong bg-panel p-0.5 tabular-nums">
-                          {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
-                            <button
-                              key={spd}
-                              type="button"
-                              onClick={() => setSpeed(spd)}
-                              aria-pressed={speed === spd}
-                              className={`min-h-8 rounded border px-2 py-0.5 font-bold transition-colors duration-150 cursor-pointer ${
-                                speed === spd
-                                  ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
-                                  : 'border-transparent text-slate-300 hover:bg-hover hover:text-white'
-                              }`}
-                            >
-                              {spd}x
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                      {lockedSpeed === undefined && !isSecondHalfDone && speedControl(true)}
                       <button
                         type="button"
                         onClick={() => {
@@ -4456,39 +4369,7 @@ export function LiveMatchBroadcast({
                   !override?.touchlineLockerOnly &&
                   canUseTouchline &&
                   createPortal(renderTouchlineConsole('dock'), pitchHudSlot.dockEl)}
-                {pause75Holding && (
-                  <div
-                    id="live-pause75-bar"
-                    role="status"
-                    className="mt-1.5 flex min-w-0 items-center gap-1.5 rounded-md border border-amber-400/35 bg-panel px-2 py-1"
-                  >
-                    <Pause className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-amber-100">{PAUSE75_MINUTE}분에 멈췄습니다</span>
-                    {!override?.disableLiveSub && subsRemaining > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          releasePause75();
-                          handleOpenLiveSub();
-                        }}
-                        className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-sky-400/50 px-2 text-[11px] font-bold whitespace-nowrap text-sky-100 transition-colors duration-150 hover:bg-sky-500/15 cursor-pointer"
-                      >
-                        <ArrowLeftRight className="h-3.5 w-3.5" />
-                        교체·전술
-                      </button>
-                    )}
-                    <button
-                      id="live-pause75-resume-btn"
-                      type="button"
-                      onClick={releasePause75}
-                      className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2 text-[11px] font-bold whitespace-nowrap text-slate-200 transition-colors duration-150 hover:border-emerald-400/50 hover:text-emerald-200 cursor-pointer"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      재개
-                    </button>
-                  </div>
-                )}
-                {advisorIdea && !pause75Holding && (
+                {advisorIdea && (
                   <div className="mt-1.5">
                     <LiveAssistantBar
                       idea={advisorIdea}
@@ -4767,7 +4648,6 @@ export function LiveMatchBroadcast({
                     managerTraitId={state.manager.traitId}
                     locked={isLockerLocked}
                     hidesGrowth={Boolean(override)}
-                    hidesSubPolicy={override?.hidesSubPolicy}
                     nextOpponent={{
                       opponent: {
                         ...oppClub,
@@ -4783,7 +4663,6 @@ export function LiveMatchBroadcast({
                     }
                     externalPickerPlayerId={htRolePickerPlayerId}
                     onClearExternalPicker={() => setHtRolePickerPlayerId(null)}
-                    focusedPlayerIds={!override ? gameCtx.state.season?.focusedDevelopmentPlayerIds : undefined}
                     roleFamiliarity={!override ? gameCtx.state.season?.roleFamiliarity : override.myRoleFamiliarity}
                     onSetPlayerIndividualRole={(playerId, roleId) =>
                       editPlayerTactics({ kind: 'role', playerId, roleId })
@@ -4792,7 +4671,6 @@ export function LiveMatchBroadcast({
                     onSetSetPieceTaker={(setPiece, playerId) =>
                       editPlayerTactics({ kind: 'set_piece', setPiece, playerId })
                     }
-                    onSetSubstitutionPolicy={(patch) => editPlayerTactics({ kind: 'sub_policy', patch })}
                     onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
                   />
                 ) : (
@@ -5022,16 +4900,6 @@ export function LiveMatchBroadcast({
                       <span className="font-bold text-white">
                         {isEtBreakPhase ? '연장 포메이션' : '후반 포메이션'}
                       </span>
-                      <button
-                        type="button"
-                        disabled={Boolean(override?.waitingForOpponentLabel)}
-                        onClick={handleHalftimeQuickBestXi}
-                        title="지금 뛰는 11명을 고른 포메이션에 맞춰 다시 세웁니다"
-                        className="btn-ghost min-h-9 border-emerald-500/45 px-2.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
-                      >
-                        <Wand2 className="w-3 h-3" />
-                        자리 자동 배치
-                      </button>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                       {FORMATION_LIST.map((f) => {

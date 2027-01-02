@@ -86,7 +86,6 @@ import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { ManagerPhoneSheet, type PhoneTarget } from '../phone/ManagerPhoneSheet';
 import { PhoneButton } from '../phone/PhoneButton';
 import { InfoHelpButton } from '../common/InfoHelpButton';
-import { CoachVariationToggle } from '../league/CoachVariationToggle';
 import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import { MomNameRating } from '../common/MomNameRating';
 import { JerseySvg } from '../common/JerseySvg';
@@ -266,7 +265,6 @@ export function UclDashboard() {
     setPlayerIndividualRole,
     setFocalPoint,
     setSetPieceTaker,
-    setSubstitutionPolicy,
     resetPlayerTactics,
   } = useGame();
 
@@ -305,17 +303,6 @@ export function UclDashboard() {
     null,
   );
   const squadRightRef = useRef<HTMLDivElement | null>(null);
-  // v12.88 phone: floating kickoff bar while the match-tab buttons are still below the fold
-  const [uclCtaEl, setUclCtaEl] = useState<HTMLDivElement | null>(null);
-  const [uclCtaBelowView, setUclCtaBelowView] = useState(false);
-  useEffect(() => {
-    if (!uclCtaEl || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => {
-      setUclCtaBelowView(!entry.isIntersecting && entry.boundingClientRect.top > 0);
-    });
-    io.observe(uclCtaEl);
-    return () => io.disconnect();
-  }, [uclCtaEl]);
   const [lpSummaryDismissed, setLpSummaryDismissed] = useState(false);
   const lpFastSimOpen = Boolean(blockingModalFlags.uclLpFastSimOpen);
   const setLpFastSimOpen = useCallback(
@@ -1011,6 +998,13 @@ export function UclDashboard() {
         }
       : null;
 
+  const handleSkipSingleUclMatch = () => {
+    if (activeBlockingModal !== null || isCurrentUclMandatory2D) return;
+    stopUclLiveAuto();
+    setSkipResultModalOpen(true);
+    simulateSingleMatchInstant();
+  };
+
   const handleEnterUcl2DMatch = () => {
     if (
       uclNextOpponent &&
@@ -1066,28 +1060,42 @@ export function UclDashboard() {
         <LiveMatchBroadcast clubsById={clubsById} />
       )}
 
-      {/* v12.88 phone: floating kickoff bar while the match-tab buttons are below the fold */}
+      {/* v12.88 phone: the kickoff bar at the foot of the screen */}
       {tab === 'match' &&
-        uclCtaEl &&
-        uclCtaBelowView &&
+        isUserNextMatch &&
         !lpFastSimOpen &&
         autoPopupMode === null &&
         !liveTickerPlaying &&
         activeBlockingModal === null &&
         !shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
           <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <button
-              type="button"
-              onClick={() => {
-                setUclSpotlightStopNotice(null);
-                stopUclLiveAuto();
-                handleEnterUcl2DMatch();
-              }}
-              className="btn-primary w-full min-h-11 gap-2 px-4 text-sm"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              {isCurrentUclMandatory2D ? '2D 중계 입장' : '경기 진행 (2D 중계)'}
-            </button>
+            <div className="grid grid-cols-12 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setUclSpotlightStopNotice(null);
+                  stopUclLiveAuto();
+                  handleEnterUcl2DMatch();
+                }}
+                className="btn-primary col-span-8 min-h-11 gap-1.5 px-3 text-sm whitespace-nowrap"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {isCurrentUclMandatory2D ? '2D 직접 지휘' : '경기 진행'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSkipSingleUclMatch}
+                disabled={isCurrentUclMandatory2D}
+                className="btn-ghost col-span-4 min-h-11 px-2 text-xs whitespace-nowrap"
+              >
+                {isCurrentUclMandatory2D ? (
+                  <Lock className="h-3.5 w-3.5 text-amber-300" />
+                ) : (
+                  <FastForward className="h-4 w-4 text-slate-400" />
+                )}
+                {isCurrentUclMandatory2D ? '잠금' : '1경기 스킵'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -2688,11 +2696,9 @@ export function UclDashboard() {
                     }
                     playerTactics={state.playerTactics}
                     roleFamiliarity={season.roleFamiliarity}
-                    focusedPlayerIds={season.focusedDevelopmentPlayerIds}
                     onSetPlayerIndividualRole={setPlayerIndividualRole}
                     onSetFocalPoint={setFocalPoint}
                     onSetSetPieceTaker={setSetPieceTaker}
-                    onSetSubstitutionPolicy={setSubstitutionPolicy}
                     onResetPlayerTactics={resetPlayerTactics}
                     teamStyleControl={{
                       tweaks: state.teamStyle,
@@ -2701,9 +2707,6 @@ export function UclDashboard() {
                     }}
                     spotlight={currentUclSpotlight}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
-                    tacticHeaderAction={
-                      isCurrentUclMandatory2D ? undefined : <CoachVariationToggle />
-                    }
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
                     onAutoOptimize={autoOptimizeLineup}
@@ -2733,40 +2736,20 @@ export function UclDashboard() {
                           빅매치 · 2D로 직접 지휘
                         </div>
                       )}
-                      {!state.storyMode && (
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas/80 px-2.5 py-1.5 text-[11px]">
-                          <span className="font-bold text-slate-400 whitespace-nowrap">
-                            경기 전 라커룸·터널
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1">
-                            {(
-                              [
-                                { id: 'all', label: '항상' },
-                                { id: 'spotlight_only', label: '빅매치만' },
-                                { id: 'off', label: '건너뛰기' },
-                              ] as const
-                            ).map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                  saveMatchdayWalkinMode(opt.id);
-                                  setWalkinMode(opt.id);
-                                }}
-                                aria-pressed={walkinMode === opt.id}
-                                className={`inline-flex min-h-8 items-center rounded border px-2.5 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors pointer-coarse:min-h-9 ${
-                                  walkinMode === opt.id
-                                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                                    : 'border-line bg-panel text-slate-400 hover:text-slate-200'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                      {/* v15.8 the room has its own setting; only someone who turned it off needs a way back from here */}
+                      {!state.storyMode && walkinMode === 'off' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            saveMatchdayWalkinMode('spotlight_only');
+                            setWalkinMode('spotlight_only');
+                          }}
+                          className="min-h-9 text-[11px] font-bold text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline cursor-pointer"
+                        >
+                          빅매치 전 라커룸 다시 켜기
+                        </button>
                       )}
-                      <div ref={setUclCtaEl} className="flex flex-wrap gap-2 max-sm:[&>.btn-ghost]:flex-1">
+                      <div className="flex flex-wrap gap-2 max-sm:[&>.btn-ghost]:flex-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -2775,7 +2758,7 @@ export function UclDashboard() {
                             handleEnterUcl2DMatch();
                           }}
                           disabled={isUclAutoSimLocked}
-                          className="btn-primary flex-1 min-w-[200px] gap-2 px-5 py-3 text-sm touch-manipulation"
+                          className="btn-primary max-sm:hidden flex-1 min-w-[200px] gap-2 px-5 py-3 text-sm touch-manipulation"
                         >
                           <Play className="h-4 w-4 fill-current" />
                           {isCurrentUclMandatory2D
@@ -2843,19 +2826,14 @@ export function UclDashboard() {
                         <button
                           id="ucl-skip-single-match-btn"
                           type="button"
-                          onClick={() => {
-                            if (activeBlockingModal !== null || isCurrentUclMandatory2D) return;
-                            stopUclLiveAuto();
-                            setSkipResultModalOpen(true);
-                            simulateSingleMatchInstant();
-                          }}
+                          onClick={handleSkipSingleUclMatch}
                           disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
                           title={
                             isCurrentUclMandatory2D
                               ? '빅매치는 건너뛸 수 없습니다. 2D 중계로 지휘하세요.'
                               : undefined
                           }
-                          className="btn-ghost px-4 py-3 text-xs touch-manipulation"
+                          className="btn-ghost max-sm:hidden px-4 py-3 text-xs touch-manipulation"
                         >
                           {isCurrentUclMandatory2D ? (
                             <Lock className="h-3.5 w-3.5 text-amber-300" />
@@ -3633,12 +3611,10 @@ export function UclDashboard() {
                       }
                       externalPickerPlayerId={uclRolePickerPlayerId}
                       onClearExternalPicker={() => setUclRolePickerPlayerId(null)}
-                      focusedPlayerIds={focusedIds}
                       roleFamiliarity={season.roleFamiliarity}
                       onSetPlayerIndividualRole={setPlayerIndividualRole}
                       onSetFocalPoint={setFocalPoint}
                       onSetSetPieceTaker={setSetPieceTaker}
-                      onSetSubstitutionPolicy={setSubstitutionPolicy}
                       onResetPlayerTactics={resetPlayerTactics}
                     />
                     </div>
@@ -4067,7 +4043,6 @@ export function UclDashboard() {
           staffCoachId={season.staffCoach?.hiredCoachId ?? null}
           playerTactics={state.playerTactics}
           roleFamiliarity={season.roleFamiliarity}
-          focusedPlayerIds={season.focusedDevelopmentPlayerIds}
           onSelectTactic={(tId) => setNextMatchTactic(tId)}
           onChangeFormation={changeFormation}
           onSwapSquad={swapSquadPositions}
@@ -4089,7 +4064,6 @@ export function UclDashboard() {
           onSetPlayerIndividualRole={setPlayerIndividualRole}
           onSetFocalPoint={setFocalPoint}
           onSetSetPieceTaker={setSetPieceTaker}
-          onSetSubstitutionPolicy={setSubstitutionPolicy}
           onResetPlayerTactics={resetPlayerTactics}
         />
       )}

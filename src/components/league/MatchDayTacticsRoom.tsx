@@ -68,7 +68,6 @@ import {
   type PlayerRoleId,
   type PlayerTacticsConfig,
   type RoleFamiliarityMap,
-  type SubstitutionPolicy,
   type TeamStyleAxisId,
   type TeamStyleTweaks,
 } from '../../types/tactics';
@@ -156,17 +155,13 @@ interface MatchDayTacticsRoomProps {
    * style and my own familiarity are then read as in solo
    */
   opponentRolePlan?: AiPlayerTacticsPlan;
-  /** v15.4 every match here is watched, so the sub policy is left out */
-  hidesSubPolicy?: boolean;
   /** Optional v12.13.0 Player-Centric Tactics config & setters (solo league/cup/UCL) */
   playerTactics?: PlayerTacticsConfig | null;
   /** Optional v12.14.0 tactical role familiarity map (0..100%) */
   roleFamiliarity?: RoleFamiliarityMap | null;
-  focusedPlayerIds?: readonly string[];
   onSetPlayerIndividualRole?: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint?: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
   onSetSetPieceTaker?: (kind: SetPieceKind, playerId: string | null) => void;
-  onSetSubstitutionPolicy?: (patch: Partial<SubstitutionPolicy>) => void;
   onResetPlayerTactics?: () => void;
   /** v12.15.0 / v12.22.0 Big-match spotlight banner (solo career/dynasty only) */
   spotlight?: BigMatchSpotlightInfo | null;
@@ -182,8 +177,6 @@ interface MatchDayTacticsRoomProps {
    */
   opponentTeamStyle?: TeamStyleTweaks | null;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
-  /** v12.91 a small switch that belongs to the tactic itself (the coach's variation): right end of the 전술 row */
-  tacticHeaderAction?: React.ReactNode;
 }
 
 type PitchTabMode = 'split' | 'opponent' | 'our_squad';
@@ -261,20 +254,16 @@ function MatchDayTacticsRoomView({
   conditionByPlayerId,
   isolateFromGameContext = false,
   opponentRolePlan,
-  hidesSubPolicy = false,
   playerTactics = null,
   roleFamiliarity = null,
-  focusedPlayerIds,
   onSetPlayerIndividualRole,
   onSetFocalPoint,
   onSetSetPieceTaker,
-  onSetSubstitutionPolicy,
   onResetPlayerTactics,
   spotlight = null,
   teamStyleControl = null,
   opponentTeamStyle: opponentTeamStyleProp,
   children,
-  tacticHeaderAction,
 }: MatchDayTacticsRoomProps) {
   const hidesPlans = isolateFromGameContext && !opponentRolePlan;
   const [teamStyleOpen, setTeamStyleOpen] = useState(false);
@@ -299,7 +288,6 @@ function MatchDayTacticsRoomView({
       onSetPlayerIndividualRole &&
       onSetFocalPoint &&
       onSetSetPieceTaker &&
-      onSetSubstitutionPolicy &&
       onResetPlayerTactics,
   );
   const effectivePlayerTactics =
@@ -1306,14 +1294,8 @@ function MatchDayTacticsRoomView({
                 </span>
               )}
             </span>
-            <span className="flex min-w-0 items-center gap-2">
-              {/* the chosen button right below says the same, so on phones the switch takes this place */}
-              <span
-                className={`min-w-0 truncate text-[11px] font-bold text-slate-400 tabular-nums ${tacticHeaderAction ? 'max-sm:hidden' : ''}`}
-              >
-                {TACTICS[activeTactic].shortName} · {tacticFits[activeTactic]}%
-              </span>
-              {tacticHeaderAction}
+            <span className="min-w-0 truncate text-[11px] font-bold text-slate-400 tabular-nums">
+              {TACTICS[activeTactic].shortName} · {tacticFits[activeTactic]}%
             </span>
           </div>
 
@@ -1526,7 +1508,7 @@ function MatchDayTacticsRoomView({
               }}
               className="btn-ghost min-h-9 gap-1 px-2.5 py-1 text-[11px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
             >
-              <span>{playerTacticsOpen && !showOppScoutTab ? '접기' : '역할·키커·교체 설정'}</span>
+              <span>{playerTacticsOpen && !showOppScoutTab ? '접기' : '역할·키커 설정'}</span>
               {playerTacticsOpen && !showOppScoutTab ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -1862,7 +1844,6 @@ function MatchDayTacticsRoomView({
               managerTraitId={managerTraitId}
               roleFamiliarity={effectiveRoleFamiliarity}
               hidesGrowth={isolateFromGameContext || Boolean(opponentRolePlan)}
-              hidesSubPolicy={hidesSubPolicy}
               locked={locked}
               nextOpponent={
                 blindOpponentStatus
@@ -1883,11 +1864,9 @@ function MatchDayTacticsRoomView({
               }
               externalPickerPlayerId={rolePickerPlayerId}
               onClearExternalPicker={() => setRolePickerPlayerId(null)}
-              focusedPlayerIds={focusedPlayerIds}
               onSetPlayerIndividualRole={onSetPlayerIndividualRole!}
               onSetFocalPoint={onSetFocalPoint!}
               onSetSetPieceTaker={onSetSetPieceTaker!}
-              onSetSubstitutionPolicy={onSetSubstitutionPolicy!}
               onResetPlayerTactics={onResetPlayerTactics!}
             />
           )}

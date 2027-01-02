@@ -47,7 +47,6 @@ export function MarketSquadTacticsTab({
     setPlayerIndividualRole,
     setFocalPoint,
     setSetPieceTaker,
-    setSubstitutionPolicy,
     resetPlayerTactics,
   } = useGame();
 
@@ -315,7 +314,7 @@ export function MarketSquadTacticsTab({
               onClick={() => setPlayerTacticsOpen((prev) => !prev)}
               className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
             >
-              <span>{playerTacticsOpen ? '접기' : '역할·키커·교체 설정'}</span>
+              <span>{playerTacticsOpen ? '접기' : '역할·키커 설정'}</span>
               {playerTacticsOpen ? (
                 <ChevronUp className="w-3 h-3" />
               ) : (
@@ -334,11 +333,9 @@ export function MarketSquadTacticsTab({
               roleFamiliarity={state.season?.roleFamiliarity}
               externalPickerPlayerId={rolePickerPlayerId}
               onClearExternalPicker={() => setRolePickerPlayerId(null)}
-              focusedPlayerIds={state.season?.focusedDevelopmentPlayerIds}
               onSetPlayerIndividualRole={setPlayerIndividualRole}
               onSetFocalPoint={setFocalPoint}
               onSetSetPieceTaker={setSetPieceTaker}
-              onSetSubstitutionPolicy={setSubstitutionPolicy}
               onResetPlayerTactics={resetPlayerTactics}
             />
           )}

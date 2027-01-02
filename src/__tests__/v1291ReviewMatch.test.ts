@@ -407,8 +407,6 @@ describe('solo-10 — a skipped match says when the assistant changed the tactic
     const varied = auto.filter((m) => m.played !== 'possession');
     expect(varied.length).toBeGreaterThan(0);
     for (const m of auto) expect(m.from).toBe(m.played === 'possession' ? undefined : 'possession');
-    const off = play(base, (s) => ({ ...s, defaultTactic: 'possession', skipAutoVariation: false }));
-    expect(off.every((m) => m.from === undefined && m.played === 'possession')).toBe(true);
     const own = play(base, (s) => ({ ...s, defaultTactic: 'possession', nextMatchTactic: 'counter' }));
     expect(own.every((m) => m.from === undefined && m.played === 'counter')).toBe(true);
     expect(coachVariationLine('possession', 'balanced')).toBe('기본 전술 점유율이 읽혀 코치가 전술을 밸런스로 바꿨습니다.');

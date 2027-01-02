@@ -690,13 +690,13 @@ describe('v12.78 screens and guardrails', () => {
   });
 
   it('19) the live controls are wired and none of them nests a button', () => {
-    for (const id of ['live-pause75-toggle', 'live-pause75-bar', 'live-pause75-resume-btn', 'live-encourage-']) {
+    for (const id of ['live-pause-btn', 'live-encourage-']) {
       expect(liveMatchBroadcastSrc).toContain(id);
     }
     for (const id of ['live-strip-card-', 'live-quick-player-panel', 'live-quick-encourage-btn', 'live-assistant-bar', 'live-assistant-apply-btn']) {
       expect(liveStarterStripSrc).toContain(id);
     }
-    expect(liveMatchBroadcastSrc).toContain('rtt_broadcast_pause75_v1');
+    expect(liveMatchBroadcastSrc).not.toContain('pause75');
     for (const src of [liveStarterStripSrc, playerComparePanelSrc, effectsGuideSrc]) {
       // a button opened inside another button before it closes
       expect(maxButtonDepth(src)).toBeLessThanOrEqual(1);

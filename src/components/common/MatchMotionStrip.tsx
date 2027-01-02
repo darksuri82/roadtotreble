@@ -3,8 +3,6 @@ import { heroFrameGrid, renderHeroFrame } from '../../engine/pitchHeroSpriteRig'
 import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from '../../engine/pitchPixelSprites';
 import type { PitchSpriteAction } from '../../engine/pitchSimTypes';
 import { makePlayerAppearance, type PlayerAppearance } from '../../types/appearance';
-import type { ManagerAvatarConfig } from '../../types/game';
-import { PixelManagerAvatar } from './PixelManagerAvatar';
 
 /** One path per colour of a `size` x `size` picture. */
 function colourPaths(size: number, at: (x: number, y: number) => string | null): { fill: string; d: string }[] {
@@ -163,32 +161,8 @@ function FinishCard({ finish }: { finish: Finish }) {
   );
 }
 
-/** v15.3 four outfits each; hers show two of the new ones */
-const COACHES: readonly { readonly label: string; readonly avatar: ManagerAvatarConfig }[] = [
-  { label: '클래식 수트', avatar: { gender: 'male', skinTone: 'light', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
-  { label: '네이비 코트', avatar: { gender: 'male', skinTone: 'peach', hairStyle: 'slick', hairColor: 'brown', outfit: 'navy_coat' } },
-  { label: '트레이닝복', avatar: { gender: 'male', skinTone: 'warm', hairStyle: 'fluffy', hairColor: 'blonde', outfit: 'team_tracksuit' } },
-  { label: '골드 라펠', avatar: { gender: 'male', skinTone: 'tan', hairStyle: 'buzz', hairColor: 'black', outfit: 'gold_lapel_suit' } },
-  { label: '블레이저', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'long_wave', hairColor: 'black', outfit: 'female_blazer' } },
-  { label: '크롭 티', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'ponytail', hairColor: 'brown', outfit: 'female_crop_denim' } },
-  { label: '드레스', avatar: { gender: 'female', skinTone: 'light', hairStyle: 'updo_bun', hairColor: 'auburn', outfit: 'female_evening_dress' } },
-  { label: '머플러 코트', avatar: { gender: 'female', skinTone: 'warm', hairStyle: 'bob', hairColor: 'black', outfit: 'female_heritage_scarf_coat' } },
-];
-
 /** The pictures of the update popup, drawn by the match's own figures. Loaded with the popup only. */
-export default function MatchMotionStrip({ set }: { set: 'finishes' | 'managers' }) {
-  if (set === 'managers') {
-    return (
-      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold text-slate-200">
-        {COACHES.map(({ label, avatar }) => (
-          <figure key={label} className="overflow-hidden rounded-md border border-line bg-[#24512f]">
-            <PixelManagerAvatar avatar={avatar} clubPrimaryColor={KIT} clubSecondaryColor={KIT_TRIM} size={96} className="mx-auto block h-auto w-full max-w-32 px-1 pt-1.5" />
-            <figcaption className="truncate bg-raised py-1">{label}</figcaption>
-          </figure>
-        ))}
-      </div>
-    );
-  }
+export default function MatchMotionStrip() {
   return (
     <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold text-slate-200">
       {FINISHES.map((finish) => (

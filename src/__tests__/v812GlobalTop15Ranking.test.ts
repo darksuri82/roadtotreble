@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import schemaSql from '../../supabase/schema.sql?raw';
 import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from '../engine/dataLoader';
 import {
-  HOF_AUTO_INDUCTION_MIN_SCORE,
-  isEligibleForAutoHofInduction,
 } from '../engine/legacyEngine';
 import {
   applyTop15RankingLogic,
@@ -197,24 +195,6 @@ function makeRankingEntry(
 }
 
 describe('v8.12 Global TOP 15 Ranking, Auto-Prune & 1v1 Challenge', () => {
-  it('raises Hall of Fame auto-induction threshold to 6,500 (above 5,500, below S+ 7,200)', () => {
-    expect(HOF_AUTO_INDUCTION_MIN_SCORE).toBe(6500);
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: makeScoreBreakdown(6499),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(false);
-    expect(
-      isEligibleForAutoHofInduction({
-        seasonScore: makeScoreBreakdown(6500),
-        wonUcl: false,
-        isTreble: false,
-      }),
-    ).toBe(true);
-  });
-
   it('maintains strict daily TOP 20 cap, prunes 21st immediately, and respects tie-breakers', () => {
     const initial20 = Array.from({ length: GLOBAL_TOP15_LIMIT }, (_, i) =>
       makeRankingEntry(i + 1, 10000 - i * 100),

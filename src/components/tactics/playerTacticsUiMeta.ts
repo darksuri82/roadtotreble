@@ -24,8 +24,6 @@ import {
   type PlayerRoleId,
   type PlayerRoleLineGroup,
   type RoleAttributeKey,
-  type SubstitutionFrequency,
-  type SubstitutionPriority,
 } from '../../types/tactics';
 
 export const ROLE_CHIP_SHORT_LABELS: Record<PlayerRoleId, string> = {
@@ -179,62 +177,6 @@ export const SET_PIECE_KIND_META: readonly SetPieceKindMeta[] = [
     label: '코너킥 (CK)',
     shortLabel: '코너킥',
     description: '코너킥과 측면에서 올리는 프리킥',
-  },
-];
-
-export interface SubFrequencyMeta {
-  id: SubstitutionFrequency;
-  label: string;
-  timing: string;
-  count: string;
-  detail: string;
-}
-
-export const SUB_FREQUENCY_OPTIONS: readonly SubFrequencyMeta[] = [
-  {
-    id: 'conservative',
-    label: '보수적',
-    timing: "70'~84'",
-    count: '2~3명',
-    detail: '주전 위주로 가고 막판에만 바꾼다',
-  },
-  {
-    id: 'balanced',
-    label: '밸런스',
-    timing: "60'~82'",
-    count: '3~4명',
-    detail: '지치는 선수부터 차례로 바꾼다',
-  },
-  {
-    id: 'aggressive',
-    label: '적극 로테이션',
-    timing: "52'~76'",
-    count: '4~5명',
-    detail: '일찍부터 여러 명을 바꿔 체력을 아낀다',
-  },
-];
-
-export interface SubPriorityMeta {
-  id: SubstitutionPriority;
-  label: string;
-  detail: string;
-}
-
-export const SUB_PRIORITY_OPTIONS: readonly SubPriorityMeta[] = [
-  {
-    id: 'stamina',
-    label: '체력 우선',
-    detail: '가장 지친 선발부터 뺀다',
-  },
-  {
-    id: 'tactical',
-    label: '상황별 승부수',
-    detail: '이기면 수비, 지면 공격 카드를 먼저 넣는다',
-  },
-  {
-    id: 'youth_dev',
-    label: '유스·육성 우선',
-    detail: '벤치의 유스와 집중 육성 선수부터 넣는다',
   },
 ];
 

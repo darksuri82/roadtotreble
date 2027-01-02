@@ -1307,6 +1307,27 @@ export function generateSeasonRunId(): string {
   return `run-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export const HOF_MAX_ENTRIES = 50;
+
+const hofTitleWeight = (e: HallOfFameEntry): number =>
+  e.isTreble ? 4 : e.uclWon ? 3 : e.isLeagueChampion ? 2 : e.cupWon ? 1 : 0;
+
+/**
+ * v15.8 every season 1 registers by itself, so a full hall gives up its seasons without a trophy first, the oldest of
+ * them; a title goes only when nothing but titles is left. The season just played (the first entry) always stays.
+ */
+export function keepHallOfFameWithin(entries: HallOfFameEntry[], max = HOF_MAX_ENTRIES): HallOfFameEntry[] {
+  const kept = [...entries];
+  while (kept.length > max) {
+    let out = kept.length - 1;
+    for (let i = out - 1; i > 0; i -= 1) {
+      if (hofTitleWeight(kept[i]) < hofTitleWeight(kept[out])) out = i;
+    }
+    kept.splice(out, 1);
+  }
+  return kept;
+}
+
 export function archiveSeasonToHallOfFame(params: {
   runId?: string;
   draftLeaguePool?: LeagueId[];
@@ -1486,34 +1507,13 @@ export function archiveSeasonToHallOfFame(params: {
     unlockedAchievementIds,
   };
 
-  const nextHallOfFame = [entry, ...current.hallOfFame].slice(0, 50);
+  const nextHallOfFame = keepHallOfFameWithin([entry, ...current.hallOfFame]);
   const updated: LegacyStorageState = {
     ...current,
     hallOfFame: nextHallOfFame,
   };
   saveLegacyState(updated);
   return updated;
-}
-
-/**
- * Minimum season score to automatically enter the Hall of Fame (comparable to
- * the lowest Historical Benchmark team: 15-16 Leicester City at 6,513 pts, below S+ 7,200).
- * Seasons below this threshold can still be manually inducted from Season Summary.
- */
-export const HOF_AUTO_INDUCTION_MIN_SCORE = 6500;
-
-export function isEligibleForAutoHofInduction(params: {
-  seasonScore: SeasonScoreBreakdown;
-  wonUcl: boolean;
-  isTreble: boolean;
-}): boolean {
-  const { seasonScore, wonUcl, isTreble } = params;
-  return (
-    seasonScore.totalScore >= HOF_AUTO_INDUCTION_MIN_SCORE ||
-    seasonScore.grade === 'S+' ||
-    wonUcl ||
-    isTreble
-  );
 }
 
 export function deleteHallOfFameEntry(entryId: string): LegacyStorageState {

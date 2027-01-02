@@ -198,8 +198,10 @@ describe('v12.68.0 transfer screen', () => {
   });
 
   it('filters "within my budget" by the worst counter-offer and counts used/limit everywhere', () => {
-    expect(transferModalSrc).toContain('getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget');
-    expect(transferModalSrc).toContain('내 자금으로 가능 · 역제안 포함');
+    expect(transferModalSrc).toContain('getMaxCounterOfferPriceM(row.askingPriceM) >');
+    // v15.8 on from the start; [전체 보기] is the other half of the switch
+    expect(transferModalSrc).toContain('useState(true)');
+    expect(transferModalSrc).toContain('전체 보기');
     expect(transferModalSrc).not.toContain('남은 영입');
     expect(transferModalSrc).toContain('{winterUsedAcquisitions}/{tm.maxAttempts}건');
     expect(transferModalSrc).toContain('{loansSignedCount}/{ffpPolicy.maxLoans}건');

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import choiceCardsSrc from '../components/common/ManagerChoiceCards.tsx?raw';
-import coachToggleSrc from '../components/league/CoachVariationToggle.tsx?raw';
 import fastSimSrc from '../components/league/FastSimModal.tsx?raw';
 import tacticsRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
@@ -200,7 +199,7 @@ describe('v12.63 skipped matches are varied by the assistant', () => {
     return s.season?.tacticalAdaptation?.history.filter((h) => h.competition === 'league').at(-1)?.tactic;
   }
 
-  it('a fast round plays the varied tactic, honours an explicit pick, and can be switched off', () => {
+  it('a fast round plays the varied tactic, and honours an explicit pick', () => {
     const base = seasonReady();
     const payload = { stopAtTransfer: false, stopAtCup: false, stopAtSpotlight: false };
     const roundBefore = base.season!.currentRound;
@@ -208,13 +207,6 @@ describe('v12.63 skipped matches are varied by the assistant', () => {
     const varied = gameReducer(base, { type: 'SIMULATE_ONE_FAST_ROUND', payload });
     expect(varied.season!.currentRound).toBe(roundBefore + 1);
     expect(lastLeagueTactic(varied)).toBe('balanced');
-
-    const off = gameReducer(gameReducer(base, { type: 'SET_SKIP_AUTO_VARIATION', payload: { enabled: false } }), {
-      type: 'SIMULATE_ONE_FAST_ROUND',
-      payload,
-    });
-    expect(off.season!.skipAutoVariation).toBe(false);
-    expect(lastLeagueTactic(off)).toBe('possession');
 
     const picked = gameReducer(gameReducer(base, { type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic: 'counter' } }), {
       type: 'SIMULATE_ONE_FAST_ROUND',
@@ -224,12 +216,9 @@ describe('v12.63 skipped matches are varied by the assistant', () => {
     expect(picked.season!.nextMatchTactic).toBeNull();
   });
 
-  it('the UI exposes the switch, the counter chance for every manager and the event odds', () => {
-    // v12.91 one switch, in the 연속 스킵 window and beside 1경기 스킵
-    expect(fastSimSrc).toContain('<CoachVariationToggle />');
-    expect(seasonDashboardSrc).toContain('<CoachVariationToggle />');
-    expect(coachToggleSrc).toContain('role="switch"');
-    expect(coachToggleSrc).toContain('코치 변주');
+  it('the UI exposes the counter chance for every manager and the event odds', () => {
+    // v15.8 the coach always varies a read tactic: no switch is left anywhere
+    for (const src of [fastSimSrc, seasonDashboardSrc]) expect(src).not.toContain('CoachVariationToggle');
     expect(fastSimSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(tacticsRoomSrc).toContain('estimateCounterSwitchChance({');
     expect(tacticsRoomSrc).not.toContain('oppManager.ovr >= 85 && (');

@@ -389,7 +389,6 @@ export function MpLeagueSquadEditor({
                 formation={formation}
                 activeTactic={tactic}
                 managerTraitId={managerTraitId}
-                focusedPlayerIds={effectiveFocusedIds}
                 hidesGrowth
                 onSetPlayerIndividualRole={(playerId, roleId) =>
                   editPlayerTactics({ kind: 'role', playerId, roleId })
@@ -398,7 +397,6 @@ export function MpLeagueSquadEditor({
                 onSetSetPieceTaker={(setPiece, playerId) =>
                   editPlayerTactics({ kind: 'set_piece', setPiece, playerId })
                 }
-                onSetSubstitutionPolicy={(patch) => editPlayerTactics({ kind: 'sub_policy', patch })}
                 onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
               />
             </>

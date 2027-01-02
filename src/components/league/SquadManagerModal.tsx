@@ -124,7 +124,6 @@ export function SquadManagerModal({
     setPlayerIndividualRole,
     setFocalPoint,
     setSetPieceTaker,
-    setSubstitutionPolicy,
     resetPlayerTactics,
     setTeamStyleAxis,
     resetTeamStyle,
@@ -713,11 +712,9 @@ export function SquadManagerModal({
             nextOpponent={nextOpponent}
             externalPickerPlayerId={externalPickerPlayerId}
             onClearExternalPicker={() => setExternalPickerPlayerId(null)}
-            focusedPlayerIds={focusedIds}
             onSetPlayerIndividualRole={setPlayerIndividualRole}
             onSetFocalPoint={setFocalPoint}
             onSetSetPieceTaker={setSetPieceTaker}
-            onSetSubstitutionPolicy={setSubstitutionPolicy}
             onResetPlayerTactics={resetPlayerTactics}
           />
           </div>

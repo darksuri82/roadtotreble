@@ -12,7 +12,6 @@ import { LIVE_FOCUS_IDS } from '../types/league';
 import type { Player, SubPosition } from '../types/player';
 import {
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
-  type SubstitutionPolicy,
 } from '../types/tactics';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
 import { resolveLiveFocusStaminaMult } from './teamStyleEngine';
@@ -669,31 +668,15 @@ export function computeLineupStaminaImpact(params: {
 }
 
 /**
- * Plans realistic automatic substitutions for quick-skip / fast-sim / instant-finish matches,
- * respecting optional `substitutionPolicy` (`conservative` 70'~84' 2~3 subs / `balanced` 60'~82' 3~4 subs /
- * `aggressive` 52'~76' 4~5 subs), `priority` (`stamina` / `tactical` / `youth_dev`), and `protectedPlayerIds`
- * (protected from auto-subbing unless stamina drops below 42%).
- * v11.5: the `super_sub` manager always uses 4..5 subs and sends them on earlier (55'~77') under default/balanced policy.
+ * Plans realistic automatic substitutions for quick-skip / fast-sim / instant-finish matches: 3..5 changes
+ * between 60' and 82', the most tired first. Players in focused training stay on unless they fall below 42%.
+ * v11.5: the `super_sub` manager always uses 4..5 subs and sends them on earlier (55'~77').
  */
 /** v11.5: super_sub manager auto-substitution plan for skip / auto-progress / fast-sim matches */
 export const SUPER_SUB_AUTO_MIN_SUBS = 4;
 export const SUPER_SUB_AUTO_SUB_WINDOWS: readonly number[] = [56, 60, 65, 70, 75];
-
-const CONSERVATIVE_SUB_WINDOWS: readonly number[] = [71, 77, 83];
-const BALANCED_POLICY_SUB_WINDOWS: readonly number[] = [61, 68, 75, 81];
-const AGGRESSIVE_SUB_WINDOWS: readonly number[] = [53, 58, 64, 70, 75];
-
-function isYouthOrFocusedPlayer(
-  player: Player,
-  focusedSet: Set<string>,
-): boolean {
-  return Boolean(
-    focusedSet.has(player.id) ||
-      player.isHomegrownYouth ||
-      player.isYouthAcademy ||
-      (typeof player.age === 'number' && player.age <= 21),
-  );
-}
+const AUTO_SUB_WINDOWS: readonly number[] = [61, 67, 72, 77, 81];
+const AUTO_SUB_STAMINA_MINUTE = 65;
 
 export function planAutoSubstitutions(params: {
   starters: Player[];
@@ -702,13 +685,10 @@ export function planAutoSubstitutions(params: {
   tactic: TacticId;
   managerTraitId: ManagerTraitId | null;
   existingSubsCount?: number;
-  substitutionPolicy?: SubstitutionPolicy | null;
   focusedDevelopmentPlayerIds?: readonly string[];
   roleStaminaMultByPlayerId?: Record<string, number>;
   /** v12.60.0 team style drain multiplier (default 1.0) */
   teamStyleStaminaMult?: number;
-  /** Optional score differential (myGoals - oppGoals) used by tactical & youth_dev priorities */
-  scoreDiff?: number;
   rng?: () => number;
 }): {
   subs: LiveSubRecord[];
@@ -721,11 +701,9 @@ export function planAutoSubstitutions(params: {
     tactic,
     managerTraitId,
     existingSubsCount = 0,
-    substitutionPolicy = null,
     focusedDevelopmentPlayerIds = [],
     roleStaminaMultByPlayerId,
     teamStyleStaminaMult,
-    scoreDiff = 0,
     rng = Math.random,
   } = params;
 
@@ -736,71 +714,20 @@ export function planAutoSubstitutions(params: {
   }
 
   const isSuperSub = managerTraitId === 'super_sub';
-  const hasCustomPolicy = Boolean(
-    substitutionPolicy &&
-      (substitutionPolicy.frequency !== 'balanced' ||
-        substitutionPolicy.priority !== 'stamina' ||
-        substitutionPolicy.protectedPlayerIds.length > 0),
+  const subCountRoll = 3 + Math.floor(rng() * 3); // 3..5 realistic subs per match
+  const desiredSubs = Math.min(
+    maxRemaining,
+    availableBench.length,
+    isSuperSub ? Math.max(SUPER_SUB_AUTO_MIN_SUBS, subCountRoll) : subCountRoll,
   );
-
-  let desiredSubs: number;
-  let subMinuteWindows: readonly number[];
-  let minSubMinute: number;
-  let maxSubMinute: number;
-  let evalStaminaMinute = 65;
-
-  if (substitutionPolicy && hasCustomPolicy) {
-    if (substitutionPolicy.frequency === 'conservative') {
-      const roll = 2 + Math.floor(rng() * 2); // 2..3 subs
-      desiredSubs = Math.min(maxRemaining, availableBench.length, roll);
-      subMinuteWindows = CONSERVATIVE_SUB_WINDOWS;
-      minSubMinute = 70;
-      maxSubMinute = 84;
-      evalStaminaMinute = 74;
-    } else if (substitutionPolicy.frequency === 'aggressive') {
-      const roll = 4 + Math.floor(rng() * 2); // 4..5 subs
-      desiredSubs = Math.min(maxRemaining, availableBench.length, roll);
-      subMinuteWindows = AGGRESSIVE_SUB_WINDOWS;
-      minSubMinute = 52;
-      maxSubMinute = 76;
-      evalStaminaMinute = 58;
-    } else {
-      // balanced with custom priority/protection
-      const roll = 3 + Math.floor(rng() * 2); // 3..4 subs (super_sub keeps min 4)
-      desiredSubs = Math.min(
-        maxRemaining,
-        availableBench.length,
-        isSuperSub ? Math.max(SUPER_SUB_AUTO_MIN_SUBS, roll) : roll,
-      );
-      subMinuteWindows = isSuperSub
-        ? SUPER_SUB_AUTO_SUB_WINDOWS
-        : BALANCED_POLICY_SUB_WINDOWS;
-      minSubMinute = isSuperSub ? 55 : 60;
-      maxSubMinute = isSuperSub ? 77 : 82;
-      evalStaminaMinute = 65;
-    }
-  } else {
-    // 100% legacy-identical default behavior when policy is omitted or neutral
-    const subCountRoll = 3 + Math.floor(rng() * 3); // 3..5 realistic subs per match
-    desiredSubs = Math.min(
-      maxRemaining,
-      availableBench.length,
-      isSuperSub ? Math.max(SUPER_SUB_AUTO_MIN_SUBS, subCountRoll) : subCountRoll,
-    );
-    subMinuteWindows = isSuperSub
-      ? SUPER_SUB_AUTO_SUB_WINDOWS
-      : [61, 67, 72, 77, 81];
-    minSubMinute = isSuperSub ? 55 : 60;
-    maxSubMinute = isSuperSub ? 77 : 82;
-    evalStaminaMinute = 65;
-  }
+  const subMinuteWindows = isSuperSub ? SUPER_SUB_AUTO_SUB_WINDOWS : AUTO_SUB_WINDOWS;
+  const minSubMinute = isSuperSub ? 55 : 60;
+  const maxSubMinute = isSuperSub ? 77 : 82;
 
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
-  const protectedSet = new Set(substitutionPolicy?.protectedPlayerIds ?? []);
   const focusedSet = new Set(focusedDevelopmentPlayerIds);
-  const priority = substitutionPolicy?.priority ?? 'stamina';
 
-  // Score non-GK starters by fatigue (+ optional policy priority) & enforce protectedPlayerIds (<42% exhaustion override)
+  // Score non-GK starters by fatigue; the focused ones stay on above 42%
   const starterCandidates = starters
     .map((player, slotIndex) => {
       const subPosition = slots[slotIndex]?.subPosition ?? getPrimaryPosition(player);
@@ -808,34 +735,16 @@ export function planAutoSubstitutions(params: {
         staminaStat: getPlayerStaminaStat(player),
         subPosition,
         tactic,
-        minutesPlayed: evalStaminaMinute,
+        minutesPlayed: AUTO_SUB_STAMINA_MINUTE,
         managerTraitId,
         roleStaminaMult: roleStaminaMultByPlayerId?.[player.id] ?? 1.0,
         teamStyleStaminaMult,
       });
       const isProtected =
-        protectedSet.has(player.id) &&
+        focusedSet.has(player.id) &&
         stamAtWindow >= PROTECTED_STAMINA_OVERRIDE_THRESHOLD;
 
-      let priorityBias = 0;
-      if (hasCustomPolicy) {
-        if (priority === 'tactical') {
-          if (scoreDiff < 0 && (player.position === 'DF' || subPosition === 'CDM')) {
-            priorityBias += 6;
-          } else if (scoreDiff > 0 && (player.position === 'FW' || subPosition === 'CAM')) {
-            priorityBias += 6;
-          }
-        } else if (priority === 'youth_dev') {
-          // Keep already-playing youth/focused starters on pitch; prefer rotating veterans/non-youth
-          if (isYouthOrFocusedPlayer(player, focusedSet)) {
-            priorityBias -= 16;
-          } else if (scoreDiff >= 0) {
-            priorityBias += 6;
-          }
-        }
-      }
-
-      const fatigueScore = 100 - stamAtWindow + priorityBias + rng() * 14;
+      const fatigueScore = 100 - stamAtWindow + rng() * 14;
       return {
         player,
         slotIndex,
@@ -866,32 +775,7 @@ export function planAutoSubstitutions(params: {
       const fitBonus =
         fit.fit === 'main' ? 18 : fit.fit === 'secondary' ? 9 : 0;
 
-      let policyBenchBonus = 0;
-      if (hasCustomPolicy) {
-        if (priority === 'youth_dev') {
-          if (isYouthOrFocusedPlayer(bp, focusedSet)) {
-            policyBenchBonus += scoreDiff >= 0 ? 28 : 14;
-          }
-        } else if (priority === 'tactical') {
-          if (scoreDiff < 0) {
-            if (bp.position === 'FW' || bp.mainPositions.includes('CAM')) {
-              policyBenchBonus += 10;
-            }
-            policyBenchBonus += (bp.att - 75) * 0.25;
-          } else if (scoreDiff > 0) {
-            if (bp.position === 'DF' || bp.mainPositions.includes('CDM')) {
-              policyBenchBonus += 10;
-            }
-            policyBenchBonus += (bp.def - 75) * 0.25;
-          } else {
-            policyBenchBonus += (fit.effectiveOvr - cand.player.ovr) * 0.6;
-          }
-        } else if (priority === 'stamina') {
-          policyBenchBonus += (getPlayerStaminaStat(bp) - 78) * 0.15;
-        }
-      }
-
-      const score = fit.effectiveOvr + fitBonus + policyBenchBonus + rng() * 4;
+      const score = fit.effectiveOvr + fitBonus + rng() * 4;
       if (score > bestScore) {
         bestScore = score;
         bestBench = bp;

@@ -137,7 +137,6 @@ import {
   deleteHallOfFameEntry,
   evaluateAchievements,
   generateSeasonRunId,
-  isEligibleForAutoHofInduction,
   isFullFiveLeagueDraftPool,
   loadLegacyState,
   recordDreamMatchResult,
@@ -159,7 +158,6 @@ import { recordMinigameGoalAndCheckAchievement } from '../engine/titleMinigameSt
 import {
   adjustAiClubRatingsForRosterChange,
   optimizeBestLineup,
-  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
   reoptimizeAiClubRoster,
 } from '../engine/lineupOptimizer';
@@ -525,12 +523,10 @@ import type {
 import {
   createDefaultPlayerTacticsConfig,
   MAX_INDIVIDUAL_ROLES,
-  MAX_PROTECTED_PLAYERS,
   sanitizePlayerTactics,
   type FocalPointMode,
   type PlayerRoleId,
   type PlayerTacticsConfig,
-  type SubstitutionPolicy,
   type TeamStyleAxisId,
   type TeamStyleTweaks,
 } from '../types/tactics';
@@ -2630,7 +2626,7 @@ function rateOpeningOtherLeagues(
 /**
  * v12.63.0: the tactic a skipped / instant match is played with.
  * An explicit next-match tactic (tactics room) always wins; otherwise the default tactic,
- * varied by the assistant once its exposure reaches the warning band (unless switched off).
+ * varied by the assistant once its exposure reaches the warning band.
  */
 function resolveSkipMatchTactic(
   season: SeasonState,
@@ -2639,7 +2635,6 @@ function resolveSkipMatchTactic(
   honourNextMatchTactic = true,
 ): TacticId {
   if (honourNextMatchTactic && season.nextMatchTactic) return season.nextMatchTactic;
-  if (season.skipAutoVariation === false) return season.defaultTactic;
   return pickAutoVariedTactic({
     history: season.tacticalAdaptation?.history ?? [],
     formation,
@@ -3695,7 +3690,6 @@ type GameAction =
   | { type: 'SET_DRAFT_LEAGUE_POOL'; payload: { leagues: LeagueId[] } }
   | { type: 'CHANGE_FORMATION'; payload: { formation: FormationId } }
   | { type: 'AUTO_OPTIMIZE_LINEUP' }
-  | { type: 'OPTIMIZE_HALFTIME_STARTERS'; payload?: { tactic?: TacticId } }
   | { type: 'SET_DEFAULT_TACTIC'; payload: { tactic: TacticId } }
   | {
       type: 'SET_TEAM_STYLE_AXIS';
@@ -3715,7 +3709,6 @@ type GameAction =
     }
   | { type: 'SELECT_LEAGUE'; payload: { leagueId: LeagueId } }
   | { type: 'SET_NEXT_MATCH_TACTIC'; payload: { tactic: TacticId | null } }
-  | { type: 'SET_SKIP_AUTO_VARIATION'; payload: { enabled: boolean } }
   | { type: 'SET_NEXT_MATCH_GAMBIT'; payload: { gambit: PreMatchGambitId } }
   | { type: 'START_LIVE_MATCH' }
   | { type: 'ENTER_HALFTIME_LOCKER' }
@@ -4057,7 +4050,6 @@ type GameAction =
       type: 'SET_SET_PIECE_TAKER';
       payload: { kind: 'penalty' | 'directFk' | 'cornerFk'; playerId: string | null };
     }
-  | { type: 'SET_SUBSTITUTION_POLICY'; payload: Partial<SubstitutionPolicy> }
   | { type: 'RESET_PLAYER_TACTICS' }
   | { type: 'CLUBHOUSE_ENCOURAGE_PLAYER'; payload: { playerId: string } }
   | { type: 'COMPLETE_CLUBHOUSE_DRILL'; payload: ClubhouseDrillCompletionPayload }
@@ -6038,26 +6030,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'OPTIMIZE_HALFTIME_STARTERS': {
-      const currentTactic =
-        action.payload?.tactic ??
-        state.season?.nextMatchTactic ??
-        state.season?.defaultTactic ??
-        state.defaultTactic;
-      const optStarters = optimizeCurrentStartersForFormation(
-        state.starters,
-        state.formation,
-        currentTactic,
-        state.manager.traitId,
-        state.userClub.name,
-        { individualRoles: state.playerTactics?.individualRoles ?? null },
-      );
-      return {
-        ...state,
-        starters: optStarters,
-      };
-    }
-
     case 'SET_DEFAULT_TACTIC': {
       const nextTactic = action.payload.tactic;
       return {
@@ -6670,17 +6642,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         season: {
           ...state.season,
           nextMatchTactic: action.payload.tactic,
-        },
-      };
-    }
-
-    case 'SET_SKIP_AUTO_VARIATION': {
-      if (!state.season) return state;
-      return {
-        ...state,
-        season: {
-          ...state.season,
-          skipAutoVariation: action.payload.enabled,
         },
       };
     }
@@ -13795,31 +13756,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'SET_SUBSTITUTION_POLICY': {
-      const current = state.playerTactics ?? createDefaultPlayerTacticsConfig();
-      const mergedPolicy: SubstitutionPolicy = {
-        ...current.substitutionPolicy,
-        ...action.payload,
-        ...(action.payload.protectedPlayerIds
-          ? {
-              protectedPlayerIds: Array.from(
-                new Set(action.payload.protectedPlayerIds),
-              ).slice(0, MAX_PROTECTED_PLAYERS),
-            }
-          : {}),
-      };
-      const sanitized = sanitizePlayerTactics(
-        { ...current, substitutionPolicy: mergedPolicy },
-        state.starters,
-        state.bench,
-        { includeBench: Boolean(state.season?.liveHalftime) },
-      );
-      return {
-        ...state,
-        playerTactics: sanitized,
-      };
-    }
-
     case 'RESET_PLAYER_TACTICS': {
       return {
         ...state,
@@ -16502,7 +16438,6 @@ interface GameContextValue {
   setDraftLeaguePool: (leagues: LeagueId[]) => void;
   changeFormation: (formation: FormationId) => void;
   autoOptimizeLineup: () => void;
-  optimizeHalftimeStarters: (tactic?: TacticId) => void;
   setDefaultTactic: (tactic: TacticId) => void;
   /** v12.60.0 team style (세부 전술): set one axis to a level (-2..2) */
   setTeamStyleAxis: (axis: TeamStyleAxisId, level: number, tactic?: TacticId) => void;
@@ -16518,7 +16453,6 @@ interface GameContextValue {
   ) => void;
   selectLeague: (leagueId: LeagueId) => void;
   setNextMatchTactic: (tactic: TacticId | null) => void;
-  setSkipAutoVariation: (enabled: boolean) => void;
   setNextMatchGambit: (gambit: PreMatchGambitId) => void;
   startLiveMatch: () => void;
   enterHalftimeLocker: () => void;
@@ -16733,7 +16667,6 @@ interface GameContextValue {
     kind: 'penalty' | 'directFk' | 'cornerFk',
     playerId: string | null,
   ) => void;
-  setSubstitutionPolicy: (patch: Partial<SubstitutionPolicy>) => void;
   resetPlayerTactics: () => void;
   // v12.16.0 Clubhouse & Training Campus RPG Phase 1 & Phase 2 Drills
   encourageClubhousePlayer: (playerId: string) => void;
@@ -17280,44 +17213,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, [state, ratings, chemistry, submitHallOfFameEntryToGlobal]);
 
-  // Auto-archive completed Season 1 runs into Hall of Fame ONLY when reaching historical-team caliber
-  // (score >= 6,500, S+ grade, UCL title, or Treble). Dynasty Seasons 2..3 are strictly isolated.
+  // v15.8 every completed season 1 goes into the Hall of Fame by itself. Dynasty seasons 2..3 have their own record.
   useEffect(() => {
     const seasonNum = state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
     if (
       state.storyMode ||
       state.phase !== 'season_end' ||
-      !state.season ||
+      !state.season?.ucl?.completed ||
       state.season.legacyArchived ||
       seasonNum > 1
     ) {
       return;
     }
-    const uclDone = Boolean(state.season.ucl?.completed);
-    if (!uclDone) return;
-
-    const score =
-      state.season.seasonScore ?? computeSeasonScoreFromState(state);
-    if (!score) return;
-
-    const wonLeague =
-      getUserRank(state.season.standings, USER_CLUB_ID) === 1;
-    const wonCup = didUserWinCup(state.season.cup, USER_CLUB_ID);
-    const wonUcl = didUserWinUcl(state.season.ucl, USER_CLUB_ID);
-    const isTreble = wonLeague && wonCup && wonUcl;
-
-    if (
-      isEligibleForAutoHofInduction({
-        seasonScore: score,
-        wonUcl,
-        isTreble,
-      })
-    ) {
-      const timer = window.setTimeout(() => {
-        archiveCurrentSeasonNow();
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
+    const timer = window.setTimeout(archiveCurrentSeasonNow, 0);
+    return () => window.clearTimeout(timer);
   }, [state, archiveCurrentSeasonNow]);
 
   // v15.4 careers already sent this visit (a record the device keeps refusing is not sent again and again)
@@ -17861,8 +17770,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       changeFormation: (formation) =>
         dispatch({ type: 'CHANGE_FORMATION', payload: { formation } }),
       autoOptimizeLineup: () => dispatch({ type: 'AUTO_OPTIMIZE_LINEUP' }),
-      optimizeHalftimeStarters: (tactic) =>
-        dispatch({ type: 'OPTIMIZE_HALFTIME_STARTERS', payload: { tactic } }),
       setDefaultTactic: (tactic) =>
         dispatch({ type: 'SET_DEFAULT_TACTIC', payload: { tactic } }),
       setTeamStyleAxis: (axis, level, tactic) =>
@@ -17881,8 +17788,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       setNextMatchTactic: (tactic) =>
         dispatch({ type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic } }),
-      setSkipAutoVariation: (enabled) =>
-        dispatch({ type: 'SET_SKIP_AUTO_VARIATION', payload: { enabled } }),
       setNextMatchGambit: (gambit) =>
         dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
@@ -18188,8 +18093,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
           type: 'SET_SET_PIECE_TAKER',
           payload: { kind, playerId },
         }),
-      setSubstitutionPolicy: (patch) =>
-        dispatch({ type: 'SET_SUBSTITUTION_POLICY', payload: patch }),
       resetPlayerTactics: () => dispatch({ type: 'RESET_PLAYER_TACTICS' }),
       encourageClubhousePlayer: (playerId) =>
         dispatch({ type: 'CLUBHOUSE_ENCOURAGE_PLAYER', payload: { playerId } }),

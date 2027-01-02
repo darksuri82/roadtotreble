@@ -116,7 +116,7 @@ import {
 } from '../../engine/draftEngine';
 import {
   getModernLeagueRankBonusTable,
-  HOF_AUTO_INDUCTION_MIN_SCORE,
+  HOF_MAX_ENTRIES,
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
 import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
@@ -205,7 +205,6 @@ import {
 } from '../../hooks/useTabSwipeAndKeys';
 import {
   MAX_INDIVIDUAL_ROLES,
-  MAX_PROTECTED_PLAYERS,
   PLAYER_ROLE_DEFINITIONS,
   PLAYER_ROLE_IDS,
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
@@ -519,7 +518,7 @@ export function SystemGuideContent({
               </GuideRule>
               <GuideRule name="겨울과 여름">겨울 이적시장은 15~25% 비싸고, 여름은 제값입니다.</GuideRule>
               <GuideRule name="역제안까지 계산한 자금">
-                이적시장의 [내 자금으로 가능]을 켜면 상대가 20% 더 불러도 살 수 있는 선수만 남습니다.
+                이적시장은 상대가 20% 더 불러도 살 수 있는 선수만 먼저 보여 줍니다. [전체 보기]를 누르면 다 나옵니다.
               </GuideRule>
               <GuideRule name="멀티 리그 트레이드">
                 남은 돈을 트레이드 점수로 바꿔 보탭니다. €{CASH_TO_TP_SOFT_CAP_M}M까지는 €1M에 {CASH_TO_TP_RATE}점, 그 위로는{' '}
@@ -707,9 +706,11 @@ export function SystemGuideContent({
                 같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 감독 OVR{' '}
                 {FOCAL_STREAK_READ_MIN_OVR} 이상인 팀이 읽습니다. 효과가 35~65% 줄어듭니다.
               </GuideRule>
-              <GuideRule name="키커와 교체">
-                PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다. 교체는 빈도와 우선순위를 정하고, 빼지 않을 선수를{' '}
-                {MAX_PROTECTED_PLAYERS}명까지 잠급니다(체력이 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 밑이면 풀림).
+              <GuideRule name="키커">
+                PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다.
+              </GuideRule>
+              <GuideRule name="건너뛴 경기의 교체">
+                지친 선수부터 세 명에서 다섯 명을 바꿉니다. 훈련장에서 키우는 선수는 체력이 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 밑으로 떨어지지 않으면 끝까지 뜁니다.
               </GuideRule>
               <GuideRule name="골키퍼 역할">
                 <strong className="text-cyan-200">스위퍼 키퍼</strong>는 박스 밖까지 나와 뒷공간을 끊습니다.{' '}
@@ -774,9 +775,9 @@ export function SystemGuideContent({
               <GuideRule name="전술 분석 코치">
                 노출도가 {Math.round(COACH_ADAPTATION_MITIGATION * 100)}% 덜 쌓입니다.
               </GuideRule>
-              <GuideRule name="[코치 변주]">
+              <GuideRule name="코치 변주">
                 경기를 건너뛸 때 노출도가 {SKIP_AUTO_VARIATION_TRIGGER} 이상이면 수석코치가 덜 읽힌 전술로 바꾸고 결과 창에 적습니다.
-                경기 탭의 전술 줄이나 [연속 스킵] 창에서 [코치 변주 켬]을 누르면 꺼집니다.
+                다음 경기 전술을 직접 고르면 그대로 나갑니다.
               </GuideRule>
             </GuideRules>
           </div>
@@ -1267,8 +1268,7 @@ export function SystemGuideContent({
                 이어집니다.
               </GuideRule>
               <GuideRule name="수석코치의 제안">
-                {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 지치거나 경고를 받은 선수의 교체를 권합니다. 경기는 멈추지 않고,
-                [75분 자동 정지]를 켜면 그때 한 번 멈춥니다.
+                {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 지치거나 경고를 받은 선수의 교체를 권합니다. 경기는 멈추지 않습니다.
               </GuideRule>
               <GuideRule name="우리 감독의 능력 등급">
                 전술 지휘, 동기 부여, 위기 관리 등급이 높을수록 지시, 격려, 템포가 잘 먹힙니다. 등급은 스쿼드 화면의 [감독·효과]에
@@ -1390,7 +1390,7 @@ export function SystemGuideContent({
               <GuideFold title="화면과 소리">
                 <GuideRules>
                   <GuideRule name="화면 고르기">
-                    광각 TV, 액션 줌, 전술 바둑알 가운데 고릅니다. [전체화면]은 버튼이나 ESC로 나옵니다.
+                    버튼을 누를 때마다 광각 TV, 액션 줌, 전술 바둑알로 바뀝니다. [전체화면]은 버튼이나 ESC로 나옵니다.
                   </GuideRule>
                   <GuideRule name="내 팀 찾기">
                     발밑의 밝은 고리와 머리 위 하늘색 ▼가 우리 선수입니다. 이름이 늘 보이는 선수는 역할이나 중심축을 맡았습니다.
@@ -1596,14 +1596,14 @@ export function SystemGuideContent({
               </GuideRule>
               <GuideRule name="왕조 점수">세 시즌 점수에 연속 우승, 트레블, 각성 보너스를 더합니다.</GuideRule>
               <GuideRule name="내 명예의 전당">
-                {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점을 넘긴 시즌은 저절로 들어갑니다. [스몰클럽]을 누르면 스몰클럽 기록만
-                모아 봅니다.
+                시즌 1을 마치면 저절로 들어갑니다. {HOF_MAX_ENTRIES}개가 차면 우승이 없는 오래된 기록부터 빠집니다.
+                [스몰클럽]을 누르면 스몰클럽 기록만 모아 봅니다.
               </GuideRule>
               <GuideRule name="드림 매치">
                 역대 강팀 {historicalCount}팀, 연도별 베스트 11 {eraBestXiCount}팀, 랭킹에 오른 팀, 예전 내 팀과 겨룹니다.
               </GuideRule>
               <GuideRule name="드림 매치 전술">
-                중심축, 개별 역할, 키커, 교체 정책, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 이번 시즌 팀은 시즌의 설정과
+                중심축, 개별 역할, 키커, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 이번 시즌 팀은 시즌의 설정과
                 호흡을 가져오고, 다른 팀은 빈 상태로 시작합니다. 다시 붙거나 상대를 바꿔도 설정이 남고, 내 팀을 바꾸면
                 새로 시작합니다. 시즌에는 영향을 주지 않고, 능력치와 호흡은 오르지 않습니다.
               </GuideRule>
@@ -1618,7 +1618,7 @@ export function SystemGuideContent({
                 적용하지 않습니다.
               </GuideRule>
               <GuideRule name="토너먼트 전술">
-                중심축, 개별 역할, 키커, 교체 정책, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 지금 커리어의 팀은 시즌의
+                중심축, 개별 역할, 키커, 팀 스타일, 격려를 시즌과 똑같이 씁니다. 지금 커리어의 팀은 시즌의
                 설정과 호흡을 가져오고, 다른 팀은 빈 상태로 시작합니다. 설정은 대회가 끝날 때까지 남고 시즌에는 영향을
                 주지 않습니다. 이 대회에서는 능력치와 호흡이 오르지 않습니다.
               </GuideRule>

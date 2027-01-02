@@ -88,7 +88,6 @@ import type {
   PlayerRoleId,
   PlayerTacticsConfig,
   RoleFamiliarityMap,
-  SubstitutionPolicy,
 } from '../../types/tactics';
 import type { SetPieceKind } from '../../engine/playerRoleTacticsEngine';
 import type { SlotRef } from '../common/PitchBoard';
@@ -132,7 +131,6 @@ export interface MatchdayLockerTunnelViewProps {
   missionHighlightPlayerIds?: Set<string>;
   playerTactics?: PlayerTacticsConfig | null;
   roleFamiliarity?: RoleFamiliarityMap | null;
-  focusedPlayerIds?: readonly string[];
   onSelectTactic: (tactic: TacticId) => void;
   onChangeFormation: (formation: FormationId) => void;
   onSwapSquad: (from: SlotRef, to: SlotRef) => void;
@@ -140,7 +138,6 @@ export interface MatchdayLockerTunnelViewProps {
   onSetPlayerIndividualRole?: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint?: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
   onSetSetPieceTaker?: (kind: SetPieceKind, playerId: string | null) => void;
-  onSetSubstitutionPolicy?: (patch: Partial<SubstitutionPolicy>) => void;
   onResetPlayerTactics?: () => void;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
   onClickOpponentPlayerName?: (
@@ -249,7 +246,6 @@ export function MatchdayLockerTunnelView({
   missionHighlightPlayerIds,
   playerTactics = null,
   roleFamiliarity = null,
-  focusedPlayerIds,
   onSelectTactic,
   onChangeFormation,
   onSwapSquad,
@@ -257,7 +253,6 @@ export function MatchdayLockerTunnelView({
   onSetPlayerIndividualRole,
   onSetFocalPoint,
   onSetSetPieceTaker,
-  onSetSubstitutionPolicy,
   onResetPlayerTactics,
   onInspectPlayer,
   onClickOpponentPlayerName,
@@ -1792,7 +1787,6 @@ export function MatchdayLockerTunnelView({
               missionHighlightPlayerIds={missionHighlightPlayerIds}
               playerTactics={playerTactics}
               roleFamiliarity={roleFamiliarity}
-              focusedPlayerIds={focusedPlayerIds}
               spotlight={spotlight}
               onSelectTactic={onSelectTactic}
               onChangeFormation={onChangeFormation}
@@ -1803,7 +1797,6 @@ export function MatchdayLockerTunnelView({
               onSetPlayerIndividualRole={onSetPlayerIndividualRole}
               onSetFocalPoint={onSetFocalPoint}
               onSetSetPieceTaker={onSetSetPieceTaker}
-              onSetSubstitutionPolicy={onSetSubstitutionPolicy}
               onResetPlayerTactics={onResetPlayerTactics}
               teamStyleControl={tacticsTeamStyleControl}
             >

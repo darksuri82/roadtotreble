@@ -20,7 +20,6 @@ import {
   opponentRosterNow,
   pitchOpponentEleven,
   playUserTieInstantly,
-  rearrangeStarters,
   savePlayedPeriod,
   startEtSecondHalf,
   startExtraTime,
@@ -162,7 +161,6 @@ function playEverything(run: TourneyRun) {
   live = keep(enterHalftime(tie, live));
   live = keep(swapPlacesLive(live, { area: 'starter', index: 9 }, { area: 'bench', index: 0 }));
   live = keep({ ...live, ...changeShape(tie, live, live.formation === '4-3-3' ? '4-2-3-1' : '4-3-3') });
-  live = keep({ ...live, ...rearrangeStarters(tie, live, 'gegenpressing') });
   live = keep(startSecondHalf(tie, live, 'gegenpressing'));
   const [off, on] = [live.starters[6], live.bench.find((p) => p.position !== 'GK' && p.id !== run.squad.starters[9].id)!];
   live = keep(applyLiveSub(tie, live, { minute: 61, subs: [{ outPlayerId: off.id, inPlayerId: on.id }] }));
@@ -428,7 +426,6 @@ describe('v14.0 leaving a tournament match and coming back', () => {
     for (const line of [
       changeShape(tie, squad, squad.formation === '4-3-3' ? '3-5-2' : '4-3-3')!,
       pickBestLineup(tie, squad, 'gegenpressing')!,
-      rearrangeStarters(tie, squad, 'gegenpressing')!,
       swapPlaces(squad, { area: 'starter', index: 4 }, { area: 'bench', index: 2 })!,
     ]) {
       expect(line.starters).toHaveLength(11);

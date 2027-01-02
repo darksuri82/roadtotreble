@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Crosshair,
   Plus,
-  RefreshCw,
   RotateCcw,
   Shield,
   Sparkles,
@@ -49,14 +48,11 @@ import {
   isKeeperFocalMode,
   isPlayerTacticsCustomized,
   MAX_INDIVIDUAL_ROLES,
-  MAX_PROTECTED_PLAYERS,
   PLAYER_ROLE_DEFINITIONS,
-  PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
   type FocalPointMode,
   type PlayerRoleId,
   type PlayerTacticsConfig,
   type RoleFamiliarityMap,
-  type SubstitutionPolicy,
 } from '../../types/tactics';
 import {
   ATTR_SHORT_CODE,
@@ -70,8 +66,6 @@ import {
   ROLE_PITCH_CHIP_CLS,
   SET_PIECE_KIND_META,
   SET_PIECE_SCORE_BASIS,
-  SUB_FREQUENCY_OPTIONS,
-  SUB_PRIORITY_OPTIONS,
 } from './playerTacticsUiMeta';
 import { roleTradeoffLine } from './playerRoleGuideData';
 import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
@@ -79,7 +73,7 @@ import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
 import { squadCardNames } from '../../utils/playerShortName';
 import { RolePickerModal } from './RolePickerModal';
 
-export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'subs' | 'matchup';
+export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'matchup';
 
 export interface NextOpponentMatchupContext {
   opponent: Club;
@@ -114,16 +108,11 @@ export interface PlayerTacticsPanelProps {
   onClearExternalPicker?: () => void;
   /** Default sub-tab section */
   defaultSection?: PlayerTacticsSectionId;
-  /** Optional focused development player IDs (highlights youth/dev tags in substitution protection) */
-  focusedPlayerIds?: readonly string[];
   /** v14.1 no one grows here (the tournament): the season's progress lines are left out */
   hidesGrowth?: boolean;
-  /** v15.4 every match here is watched (1v1): the sub policy would never be used */
-  hidesSubPolicy?: boolean;
   onSetPlayerIndividualRole: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
   onSetSetPieceTaker: (kind: SetPieceKind, playerId: string | null) => void;
-  onSetSubstitutionPolicy: (patch: Partial<SubstitutionPolicy>) => void;
   onResetPlayerTactics: () => void;
 }
 
@@ -180,13 +169,10 @@ export function PlayerTacticsPanel({
   externalPickerPlayerId = null,
   onClearExternalPicker,
   defaultSection = 'roles',
-  focusedPlayerIds = [],
   hidesGrowth = false,
-  hidesSubPolicy = false,
   onSetPlayerIndividualRole,
   onSetFocalPoint,
   onSetSetPieceTaker,
-  onSetSubstitutionPolicy,
   onResetPlayerTactics,
 }: PlayerTacticsPanelProps) {
   const config = rawConfig ?? createDefaultPlayerTacticsConfig();
@@ -266,7 +252,6 @@ export function PlayerTacticsPanel({
     return map;
   }, [roleEligibleList]);
 
-  const focusedIdSet = useMemo(() => new Set(focusedPlayerIds), [focusedPlayerIds]);
 
   const synergyReport = useMemo(
     () =>
@@ -380,20 +365,6 @@ export function PlayerTacticsPanel({
   );
   const focalIsDefensive = isDefensiveFocalMode(config.focalPoint?.mode);
 
-  const toggleProtectedPlayer = (playerId: string) => {
-    if (locked) return;
-    const current = config.substitutionPolicy.protectedPlayerIds;
-    if (current.includes(playerId)) {
-      onSetSubstitutionPolicy({
-        protectedPlayerIds: current.filter((id) => id !== playerId),
-      });
-    } else if (current.length < MAX_PROTECTED_PLAYERS) {
-      onSetSubstitutionPolicy({
-        protectedPlayerIds: [...current, playerId],
-      });
-    }
-  };
-
   return (
     <div className="rounded-lg border border-line bg-panel p-2.5 sm:p-3.5 space-y-3 break-keep">
       {/* Top Header Strip */}
@@ -438,12 +409,8 @@ export function PlayerTacticsPanel({
         </div>
       </div>
 
-      {/* 4-Section Clean Sub-Tab Switcher (2x2 on 360px mobile, 4-col on sm+) */}
-      <div
-        className={`grid gap-1 rounded-md bg-canvas p-1 text-[11px] ${
-          hidesSubPolicy ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
-        }`}
-      >
+      {/* Sub-tabs: roles / focal point and takers / matchup */}
+      <div className="grid grid-cols-3 gap-1 rounded-md bg-canvas p-1 text-[11px]">
         <button
           type="button"
           onClick={() => setSection('roles')}
@@ -472,24 +439,6 @@ export function PlayerTacticsPanel({
           <Target className="w-3.5 h-3.5 shrink-0 text-amber-300" />
           <span className="truncate">중심축·키커</span>
         </button>
-
-        {!hidesSubPolicy && <button
-          type="button"
-          onClick={() => setSection('subs')}
-          className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded px-2 py-1.5 font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            section === 'subs'
-              ? 'bg-hover text-white'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <RefreshCw className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
-          <span className="truncate">교체 정책</span>
-          {config.substitutionPolicy.protectedPlayerIds.length > 0 && (
-            <span className="font-mono text-[11px] text-emerald-300 tabular-nums">
-              보호 {config.substitutionPolicy.protectedPlayerIds.length}
-            </span>
-          )}
-        </button>}
 
         <button
           type="button"
@@ -1427,171 +1376,7 @@ export function PlayerTacticsPanel({
       )}
 
       {/* =================================================================== */}
-      {/* SECTION 3: 교체 운용 정책 (Substitution Policy)                     */}
-      {/* =================================================================== */}
-      {section === 'subs' && !hidesSubPolicy && (
-        <div className="space-y-2.5">
-          {/* Frequency / Timing 3-Segment */}
-          <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-white whitespace-nowrap">
-                교체 빈도
-              </span>
-              <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                직접 보지 않는 경기에 적용
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {SUB_FREQUENCY_OPTIONS.map((opt) => {
-                const active = config.substitutionPolicy.frequency === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={locked}
-                    onClick={() =>
-                      onSetSubstitutionPolicy({ frequency: opt.id })
-                    }
-                    className={`min-w-0 rounded-md border px-1.5 sm:px-2 py-2 text-left transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      active
-                        ? 'border-emerald-400/65 bg-emerald-500/12 text-white'
-                        : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
-                    }`}
-                  >
-                    <div className="text-[11px] font-extrabold truncate">
-                      {opt.label}
-                    </div>
-                    <div
-                      className={`mt-0.5 flex flex-wrap items-center gap-x-1 font-mono text-[11px] font-bold tabular-nums leading-tight ${
-                        active ? 'text-emerald-300' : 'text-slate-400'
-                      }`}
-                    >
-                      <span className="whitespace-nowrap">{opt.timing}</span>
-                      <span className="hidden sm:inline text-slate-400">·</span>
-                      <span className="whitespace-nowrap">{opt.count}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              {
-                SUB_FREQUENCY_OPTIONS.find(
-                  (o) => o.id === config.substitutionPolicy.frequency,
-                )?.detail
-              }
-            </div>
-          </div>
-
-          {/* Priority 3-Segment */}
-          <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
-            <span className="block text-xs font-extrabold text-white">
-              교체 우선순위
-            </span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {SUB_PRIORITY_OPTIONS.map((opt) => {
-                const active = config.substitutionPolicy.priority === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={locked}
-                    onClick={() =>
-                      onSetSubstitutionPolicy({ priority: opt.id })
-                    }
-                    className={`min-h-9 min-w-0 rounded-md border px-1 sm:px-2 py-2 text-center transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      active
-                        ? 'border-sky-400/65 bg-sky-500/12 text-white'
-                        : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
-                    }`}
-                  >
-                    <div className="text-[11px] font-extrabold leading-tight truncate">
-                      {opt.label}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              {
-                SUB_PRIORITY_OPTIONS.find(
-                  (o) => o.id === config.substitutionPolicy.priority,
-                )?.detail
-              }
-            </div>
-          </div>
-
-          {/* Substitution Protection Lock (Max 2) */}
-          <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
-                <span className="text-xs font-extrabold text-white whitespace-nowrap">
-                  교체하지 않을 선수 ({config.substitutionPolicy.protectedPlayerIds.length}/
-                  {MAX_PROTECTED_PLAYERS})
-                </span>
-              </div>
-              <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
-                체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 아래면 풀림
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              {outfieldList.map((item) => {
-                const isProtected =
-                  config.substitutionPolicy.protectedPlayerIds.includes(
-                    item.player.id,
-                  );
-                const maxReached =
-                  !isProtected &&
-                  config.substitutionPolicy.protectedPlayerIds.length >=
-                    MAX_PROTECTED_PLAYERS;
-                const isFocused = focusedIdSet.has(item.player.id);
-                return (
-                  <button
-                    key={item.player.id}
-                    type="button"
-                    disabled={locked || maxReached}
-                    onClick={() => toggleProtectedPlayer(item.player.id)}
-                    className={`flex min-h-9 items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
-                      isProtected
-                        ? 'border-emerald-400/60 bg-emerald-500/12 text-white'
-                        : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-                      <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
-                        {item.slotLabel}
-                      </span>
-                      <span className="min-w-0 break-keep text-[11px] font-bold leading-tight" title={item.player.name}>
-                        {cardName(item.player.name)}
-                      </span>
-                      {isFocused && (
-                        <span className="shrink-0 rounded bg-teal-500/20 px-1 text-[11px] font-bold text-teal-200">
-                          육성
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className={`shrink-0 text-[11px] font-extrabold whitespace-nowrap tabular-nums ${
-                        isProtected ? 'text-emerald-300' : 'text-slate-500'
-                      }`}
-                    >
-                      {isProtected
-                        ? '보호 중'
-                        : `OVR ${item.player.ovr}`}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* =================================================================== */}
-      {/* SECTION 4: 상대 대면 매치업 실시간 브리핑                            */}
+      {/* SECTION 3: 상대 대면 매치업 실시간 브리핑                            */}
       {/* =================================================================== */}
       {section === 'matchup' && (
         <div className="space-y-2.5">

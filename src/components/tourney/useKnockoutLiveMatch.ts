@@ -27,7 +27,6 @@ import {
   pickBestLineup,
   pitchOpponentEleven,
   playUserTieInstantly,
-  rearrangeStarters,
   savePlayedPeriod,
   startEtSecondHalf,
   startExtraTime,
@@ -259,8 +258,6 @@ export function useKnockoutLiveMatch({ run, onChange, onFinish }: KnockoutLiveMa
         if (saved) save({ live: saved });
       },
       changeFormation: (next) => step((l, t) => ({ ...l, ...changeShape(t, l, next) }), 'at-breaks'),
-      optimizeHalftimeStarters: (next) =>
-        step((l, t) => ({ ...l, ...rearrangeStarters(t, l, next ?? l.tactic) }), 'at-breaks'),
       swapSquadPositions: (from, to) => step((l) => swapPlacesLive(l, from, to), 'at-breaks'),
       enterHalftimeLocker: () => step((l, t) => enterHalftime(t, l)),
       startSecondHalfBroadcast: ({ secondHalfTactic }) => step((l, t) => startSecondHalf(t, l, secondHalfTactic)),

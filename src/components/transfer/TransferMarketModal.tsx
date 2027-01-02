@@ -110,7 +110,6 @@ type SellRoleFilter = 'ALL' | 'STARTER' | 'BENCH';
 type LeagueFilter = 'ALL' | LeagueId;
 type PosFilter = 'ALL' | Position;
 type OvrFilter = 'ALL' | '75' | '80' | '84' | '87';
-type BudgetFilter = 'ALL' | 'AFFORDABLE' | '30' | '60';
 
 const TAB_ORDER: readonly CashMarketTab[] = ['featured', 'explore', 'sell', 'squad'];
 const PAGE_SIZE = 20;
@@ -349,10 +348,10 @@ function TransferMarketModalInner({
   const [clubFilterId, setClubFilterId] = useState<string>('ALL');
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
   const [ovrFilter, setOvrFilter] = useState<OvrFilter>('ALL');
-  const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>('ALL');
+  // v15.8 the list opens on players he can actually buy; [전체 보기] sits right beside it
+  const [onlyAffordable, setOnlyAffordable] = useState(true);
   const [onlyManagerFit, setOnlyManagerFit] = useState(false);
   const [onlyChemBoost, setOnlyChemBoost] = useState(false);
-  const [excludeNfs, setExcludeNfs] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [explorePage, setExplorePage] = useState(1);
@@ -695,14 +694,6 @@ function TransferMarketModalInner({
   const explorerRows = useMemo<ExplorerRow[]>(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
     const minOvr = ovrFilter === 'ALL' ? 0 : Number(ovrFilter);
-    const maxBudget =
-      budgetFilter === 'AFFORDABLE'
-        ? availableCashM
-        : budgetFilter === '30'
-          ? 30
-          : budgetFilter === '60'
-            ? 60
-            : Number.POSITIVE_INFINITY;
 
     return explorerBaseRows.filter((row) => {
       if (leagueFilter !== 'ALL' && row.leagueId !== leagueFilter) return false;
@@ -710,18 +701,15 @@ function TransferMarketModalInner({
       if (posFilter !== 'ALL' && row.player.position !== posFilter) return false;
       if (row.player.ovr < minOvr) return false;
       // v12.68.0: "within my budget" keeps only players still affordable after the worst counter-offer.
+      // v12.88 it means buyable: a retiring or not-for-sale player topped this list
       if (
-        budgetFilter === 'AFFORDABLE'
-          ? getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget
-          : row.askingPriceM > maxBudget
+        onlyAffordable &&
+        (row.isRetiring || row.isNfs || getMaxCounterOfferPriceM(row.askingPriceM) > availableCashM)
       ) {
         return false;
       }
-      // v12.88 "내 자금으로 가능" means buyable: a retiring or not-for-sale player topped this list
-      if (budgetFilter === 'AFFORDABLE' && (row.isRetiring || row.isNfs)) return false;
       if (onlyManagerFit && row.managerFitBonus <= 0) return false;
       if (onlyChemBoost && row.quickChemDelta <= 0) return false;
-      if (excludeNfs && row.isNfs) return false;
       if (
         q &&
         !row.player.name.toLowerCase().includes(q) &&
@@ -737,10 +725,9 @@ function TransferMarketModalInner({
     clubFilterId,
     posFilter,
     ovrFilter,
-    budgetFilter,
+    onlyAffordable,
     onlyManagerFit,
     onlyChemBoost,
-    excludeNfs,
     deferredSearchQuery,
     availableCashM,
   ]);
@@ -3765,23 +3752,43 @@ function TransferMarketModalInner({
           (clubFilterId !== 'ALL' ? 1 : 0) +
           (posFilter !== 'ALL' ? 1 : 0) +
           (ovrFilter !== 'ALL' ? 1 : 0) +
-          (budgetFilter !== 'ALL' ? 1 : 0) +
           (onlyManagerFit ? 1 : 0) +
-          (onlyChemBoost ? 1 : 0) +
-          (excludeNfs ? 1 : 0);
+          (onlyChemBoost ? 1 : 0);
 
         const resetExploreFilters = () => {
           setLeagueFilter('ALL');
           setClubFilterId('ALL');
           setPosFilter('ALL');
           setOvrFilter('ALL');
-          setBudgetFilter('ALL');
           setOnlyManagerFit(false);
           setOnlyChemBoost(false);
-          setExcludeNfs(false);
           setSearchQuery('');
           setExplorePage(1);
         };
+
+        const buyableSwitch = (
+          <div role="group" aria-label="살 수 있는 선수만 보기" className="inline-flex shrink-0 gap-0.5 rounded-lg bg-canvas p-0.5">
+            {([true, false] as const).map((buyable) => (
+              <button
+                key={String(buyable)}
+                type="button"
+                aria-pressed={onlyAffordable === buyable}
+                onClick={() => {
+                  setOnlyAffordable(buyable);
+                  setExplorePage(1);
+                }}
+                title={buyable ? '상대가 20% 더 불러도 살 수 있는 선수만' : undefined}
+                className={`min-h-8 rounded-md px-2.5 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer pointer-coarse:min-h-9 ${
+                  onlyAffordable === buyable
+                    ? 'bg-sky-500/20 text-sky-100'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {buyable ? '내 자금으로 가능' : '전체 보기'}
+              </button>
+            ))}
+          </div>
+        );
 
         return (
         <>
@@ -3823,10 +3830,7 @@ function TransferMarketModalInner({
                 </button>
 
                 <div className="flex items-center gap-1 shrink-0 text-[10.5px] text-slate-400 tabular-nums">
-                  <span className="hidden sm:inline">
-                    <strong className="text-slate-200">{explorerRows.length}</strong>명
-                  </span>
-                  {totalPages > 1 ? (
+                  {totalPages > 1 && (
                     <div className="flex items-center gap-0.5">
                       <button
                         type="button"
@@ -3852,12 +3856,15 @@ function TransferMarketModalInner({
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  ) : (
-                    <span className="sm:hidden font-bold text-slate-200">
-                      {explorerRows.length}명
-                    </span>
                   )}
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
+                {buyableSwitch}
+                <span className="whitespace-nowrap">
+                  <strong className="text-slate-200">{explorerRows.length}</strong>명
+                </span>
               </div>
 
               {mobileExploreFiltersOpen && (
@@ -3889,23 +3896,6 @@ function TransferMarketModalInner({
                     <button
                       type="button"
                       onClick={() => {
-                        setBudgetFilter((prev) =>
-                          prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
-                        );
-                        setExplorePage(1);
-                      }}
-                      className={`min-h-8 rounded-md border px-2.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                        budgetFilter === 'AFFORDABLE'
-                          ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
-                          : 'border-line bg-canvas text-slate-400'
-                      }`}
-                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
-                    >
-                      내 자금으로 가능
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
                         setOnlyManagerFit((v) => !v);
                         setExplorePage(1);
                       }}
@@ -3930,20 +3920,6 @@ function TransferMarketModalInner({
                       }`}
                     >
                       케미 상승
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExcludeNfs((v) => !v);
-                        setExplorePage(1);
-                      }}
-                      className={`min-h-8 rounded-md border px-2.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                        excludeNfs
-                          ? 'border-rose-400/50 bg-rose-500/[0.16] text-rose-100'
-                          : 'border-line bg-canvas text-slate-400'
-                      }`}
-                    >
-                      판매 불가 제외
                     </button>
                   </div>
 
@@ -3976,7 +3952,7 @@ function TransferMarketModalInner({
                         setClubFilterId(e.target.value);
                         setExplorePage(1);
                       }}
-                      className="col-span-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                      className="min-w-0 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">
                         전체 구단 ({filteredClubsForDropdown.length})
@@ -4003,27 +3979,9 @@ function TransferMarketModalInner({
                       <option value="84">OVR 84+</option>
                       <option value="87">OVR 87+</option>
                     </select>
-
-                    <select
-                      aria-label="가격 필터"
-                      value={budgetFilter}
-                      onChange={(e) => {
-                        setBudgetFilter(e.target.value as BudgetFilter);
-                        setExplorePage(1);
-                      }}
-                      className="rounded-lg border border-line bg-canvas px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-                    >
-                      <option value="ALL">가격 전체</option>
-                      <option value="AFFORDABLE">내 자금으로 가능 · 역제안 포함 (€{availableCashM}M)</option>
-                      <option value="30">€30M 이하</option>
-                      <option value="60">€60M 이하</option>
-                    </select>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] tabular-nums">
-                    <span className="text-slate-400">
-                      <strong className="text-white">{explorerRows.length}</strong>명
-                    </span>
+                  <div className="flex items-center justify-end gap-2 pt-0.5 text-[11px] tabular-nums">
                     <div className="flex items-center gap-1.5">
                       {activeExploreFilterCount > 0 && (
                         <button
@@ -4049,7 +4007,7 @@ function TransferMarketModalInner({
 
             {/* PC (lg:+): Slim Fixed Compact Filter & Smart Quick-Filter Bar */}
             <div className="hidden lg:block space-y-1.5">
-              {/* Row 1: League Segmented Bar + 4 Smart Quick Toggles + Results & Pagination */}
+              {/* Row 1: League Segmented Bar + Quick Toggles + Results & Pagination */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-canvas p-0.5">
@@ -4073,25 +4031,8 @@ function TransferMarketModalInner({
                     ))}
                   </div>
 
-                  {/* 4 One-Click Smart Quick Filters */}
+                  {buyableSwitch}
                   <div className="flex flex-wrap items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBudgetFilter((prev) =>
-                          prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
-                        );
-                        setExplorePage(1);
-                      }}
-                      className={`min-h-8 rounded-md border px-2 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                        budgetFilter === 'AFFORDABLE'
-                          ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
-                          : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
-                      }`}
-                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
-                    >
-                      내 자금으로 가능
-                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -4119,20 +4060,6 @@ function TransferMarketModalInner({
                       }`}
                     >
                       케미 상승
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExcludeNfs((v) => !v);
-                        setExplorePage(1);
-                      }}
-                      className={`min-h-8 rounded-md border px-2 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                        excludeNfs
-                          ? 'border-rose-400/50 bg-rose-500/[0.16] text-rose-100'
-                          : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
-                      }`}
-                    >
-                      판매 불가 제외
                     </button>
                   </div>
                 </div>
@@ -4174,8 +4101,8 @@ function TransferMarketModalInner({
                 </div>
               </div>
 
-              {/* Row 2: Club + Position + OVR + Budget + Search */}
-              <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-1.5">
+              {/* Row 2: Club + Position + OVR + Search */}
+              <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr_1.25fr] gap-1.5">
                 <select
                   aria-label="구단 선택"
                   value={clubFilterId}
@@ -4231,21 +4158,6 @@ function TransferMarketModalInner({
                   <option value="87">OVR 87+</option>
                 </select>
 
-                <select
-                  aria-label="가격 필터"
-                  value={budgetFilter}
-                  onChange={(e) => {
-                    setBudgetFilter(e.target.value as BudgetFilter);
-                    setExplorePage(1);
-                  }}
-                  className="rounded-lg border border-line bg-canvas px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-                >
-                  <option value="ALL">가격 전체</option>
-                  <option value="AFFORDABLE">내 자금으로 가능 · 역제안 포함 (€{availableCashM}M)</option>
-                  <option value="30">€30M 이하</option>
-                  <option value="60">€60M 이하</option>
-                </select>
-
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -4272,8 +4184,24 @@ function TransferMarketModalInner({
                   : 'flex-1 min-h-0 flex items-center justify-center px-4'
               }
             >
-              <div className="empty-state py-10 text-xs max-w-md w-full">
-                조건에 맞는 선수가 없습니다. 필터를 줄여 보세요.
+              <div className="empty-state py-10 text-xs max-w-md w-full space-y-3">
+                {onlyAffordable ? (
+                  <>
+                    <p>내 자금 €{availableCashM}M으로 살 수 있는 선수 가운데에는 없습니다.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlyAffordable(false);
+                        setExplorePage(1);
+                      }}
+                      className="btn-ghost min-h-9 px-4 text-xs"
+                    >
+                      전체 보기
+                    </button>
+                  </>
+                ) : (
+                  <p>조건에 맞는 선수가 없습니다. 필터를 줄여 보세요.</p>
+                )}
               </div>
             </div>
           ) : (

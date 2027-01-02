@@ -371,6 +371,8 @@ describe('v12.22.0 Mobile Follow-Zoom Camera, UCL Unified Round, Gambit Removal,
     expect(
       shouldUseMatchdayWalkin({ mode: 'spotlight_only', isSpotlight: true }),
     ).toBe(true);
+    expect(shouldUseMatchdayWalkin({ mode: 'spotlight_only', isFirstMatch: true })).toBe(true);
+    expect(shouldUseMatchdayWalkin({ mode: 'off', isFirstMatch: true })).toBe(false);
     expect(
       shouldUseMatchdayWalkin({
         mode: 'spotlight_only',
@@ -406,6 +408,9 @@ describe('v12.22.0 Mobile Follow-Zoom Camera, UCL Unified Round, Gambit Removal,
       },
     };
     try {
+      // v15.8 the first match and the big ones, until the player picks something else
+      expect(loadMatchdayWalkinMode()).toBe('spotlight_only');
+      saveMatchdayWalkinMode('all');
       expect(loadMatchdayWalkinMode()).toBe('all');
       saveMatchdayWalkinMode('spotlight_only');
       expect(store.get(MATCHDAY_WALKIN_STORAGE_KEY)).toBe('spotlight_only');

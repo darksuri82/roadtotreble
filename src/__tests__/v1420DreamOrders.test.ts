@@ -255,13 +255,11 @@ describe('v14.2 what a team brings to the Dream Match', () => {
     await inRoom((r) => r.onSetPlayerIndividualRole!(MAN.id, 'line_breaker_st'));
     await inRoom((r) => r.onSetFocalPoint!(TOLD.focalPoint));
     await inRoom((r) => r.onSetSetPieceTaker!('penalty', XI[2].id));
-    await inRoom((r) => r.onSetSubstitutionPolicy!({ frequency: 'aggressive' }));
     await inRoom((r) => r.teamStyleControl.onSetAxis('width', 1));
     expect(room().playerTactics).toMatchObject({
       individualRoles: TOLD.individualRoles,
       focalPoint: TOLD.focalPoint,
       setPieceTakers: { penaltyPlayerId: XI[2].id },
-      substitutionPolicy: { frequency: 'aggressive' },
     });
     expect(room().teamStyleControl.tweaks).toMatchObject({ width: 1 });
   });

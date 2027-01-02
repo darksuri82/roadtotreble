@@ -30,12 +30,10 @@ import {
   spinClubRoulette,
 } from '../../engine/draftEngine';
 import {
-  HOF_AUTO_INDUCTION_MIN_SCORE,
   reconstructHallOfFameSquad,
 } from '../../engine/legacyEngine';
 import {
   optimizeBestLineup,
-  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import { reconcileMatchCreditRatings } from '../../engine/matchEventList';
@@ -678,22 +676,6 @@ export function DreamMatchArena() {
     fitOrders(opt.starters, opt.bench);
   }, [starters, bench, formation, activeTactic, manager.traitId, orders.playerTactics, fitOrders]);
 
-  const handleOptimizeHalftimeStarters = useCallback(
-    (tacticOverride?: TacticId) => {
-      setStarters((prev) =>
-        optimizeCurrentStartersForFormation(
-          prev,
-          formation,
-          tacticOverride ?? activeTactic,
-          manager.traitId,
-          undefined,
-          { individualRoles: orders.playerTactics?.individualRoles ?? null },
-        ),
-      );
-    },
-    [formation, manager.traitId, activeTactic, orders.playerTactics],
-  );
-
   // =========================================================================
   // Mode A: Load My Hall of Fame Team
   // =========================================================================
@@ -1205,7 +1187,6 @@ export function DreamMatchArena() {
         setLiveHalftime((prev) => (prev ? applyLiveHalfToHalftime(prev, outcome, settle) : prev));
       },
       changeFormation: handleChangeFormation,
-      optimizeHalftimeStarters: handleOptimizeHalftimeStarters,
       swapSquadPositions: handleSwapSquad,
       enterHalftimeLocker: () => {
         setLiveHalftime((prev) => {
@@ -1920,7 +1901,6 @@ export function DreamMatchArena() {
     filledStarters,
     knockoutRules,
     handleChangeFormation,
-    handleOptimizeHalftimeStarters,
     handleSwapSquad,
     buildUserContext,
     finalizeDreamResult,
@@ -2188,8 +2168,7 @@ export function DreamMatchArena() {
           {opponentCategory === 'my_hof' ? (
             selfHofOpponents.length === 0 ? (
               <div className="empty-state">
-                아직 팀이 없습니다. 시즌 1에서 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상이거나
-                UCL에서 우승하면 자동으로 남습니다. 나머지는 시즌 결산에서 [명예의 전당 수동 등록]을 누르세요.
+                아직 팀이 없습니다. 시즌 1을 마치면 그 팀이 저절로 남습니다.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -3007,7 +2986,6 @@ export function DreamMatchArena() {
             onSetPlayerIndividualRole={(playerId, roleId) => tellMen({ kind: 'role', playerId, roleId })}
             onSetFocalPoint={(focalPoint) => tellMen({ kind: 'focal', focalPoint })}
             onSetSetPieceTaker={(setPiece, playerId) => tellMen({ kind: 'set_piece', setPiece, playerId })}
-            onSetSubstitutionPolicy={(patch) => tellMen({ kind: 'sub_policy', patch })}
             onResetPlayerTactics={() => tellMen({ kind: 'reset' })}
             teamStyleControl={{
               tweaks: orders.teamStyle,

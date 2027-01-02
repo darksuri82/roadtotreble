@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { formatFormationShort } from '../../data/formations';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
+import { coachVariationLine } from '../../engine/tacticalAdaptationEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import type { YouthMatchGrowthEvent } from '../../types/game';
 import type { Club, MatchResult } from '../../types/league';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import type { UclKnockoutTie } from '../../types/ucl';
@@ -30,6 +32,8 @@ export interface MatchDetailModalProps {
   myTeamId?: string;
   /** v12.83.1 the stored tactics report of a result opened from the cup bracket or a UCL tie */
   findReport?: (match: MatchResult) => PostMatchTacticsGrowthReport | null;
+  /** v15.8 the season's academy growth: a match says who grew in it */
+  youthGrowthEvents?: readonly YouthMatchGrowthEvent[];
 }
 
 function MetricBar({
@@ -85,6 +89,7 @@ export function MatchDetailModal({
   onClose,
   myTeamId = USER_CLUB_ID,
   findReport,
+  youthGrowthEvents,
 }: MatchDetailModalProps) {
   const hasTwoLegs = Boolean(tie && tie.stage !== 'final' && tie.leg1 && tie.leg2);
   const [selectedLeg, setSelectedLeg] = useState<1 | 2>(
@@ -145,6 +150,9 @@ export function MatchDetailModal({
 
   const tieTeamA = tie ? clubsById[tie.teamAId] : null;
   const tieTeamB = tie ? clubsById[tie.teamBId] : null;
+  const youthGrowth = (youthGrowthEvents ?? []).filter(
+    (ev) => ev.round === activeMatch.round && ev.competition === (activeMatch.competition ?? 'league'),
+  );
   const tacticsReport = activeMatch.tacticsGrowthReport ?? findReport?.(activeMatch) ?? null;
 
   return (
@@ -325,6 +333,25 @@ export function MatchDetailModal({
               <span>{activeMatch.spotlightOutcomeNote}</span>
             </div>
           )}
+
+          {activeMatch.coachVariedFrom && (
+            <div className="rounded-md border border-sky-400/35 bg-sky-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-sky-200 break-keep">
+              {coachVariationLine(
+                activeMatch.coachVariedFrom,
+                activeMatch.homeTeamId === myTeamId ? activeMatch.homeTactic : activeMatch.awayTactic,
+              )}
+            </div>
+          )}
+
+          {youthGrowth.map((ev) => (
+            <div
+              key={ev.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/40 bg-emerald-500/[0.10] px-3 py-1.5 text-[11px] font-bold text-emerald-100 break-keep tabular-nums"
+            >
+              <span>{ev.headline}</span>
+              <span className="whitespace-nowrap text-emerald-200">OVR +{ev.ovrDelta}</span>
+            </div>
+          ))}
 
           {/* v12.14.0: Post-Match Tactical Role Resonance & Growth Report */}
           {tacticsReport && <PostMatchTacticsReportCard report={tacticsReport} compact />}

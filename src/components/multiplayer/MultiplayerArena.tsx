@@ -15,7 +15,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
-  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import {
@@ -1914,20 +1913,6 @@ export function MultiplayerArena() {
     setMyBench(opt.bench);
   }, [myStarters, myBench, myFormation, myTactic, myManagerTraitId]);
 
-  const handleOptimizeMyHalftimeStarters = useCallback(
-    (tacticOverride?: TacticId) => {
-      setMyStarters((prev) =>
-        optimizeCurrentStartersForFormation(
-          prev,
-          myFormation,
-          tacticOverride ?? myTactic,
-          myManagerTraitId,
-        ),
-      );
-    },
-    [myFormation, myTactic, myManagerTraitId],
-  );
-
   // v12.77 a guest who drops out at a break does not hold the match forever: after a grace period the host
   // locks the guest's unchanged plan for him (he can still change it if he is back before then)
   const hostBarrierKeyNow = hostRow?.tactic_submission?.barrierKey ?? null;
@@ -2446,7 +2431,6 @@ export function MultiplayerArena() {
       },
       disableInstantFinish: true,
       disableLiveSub: true,
-      hidesSubPolicy: true,
       topBarAction:
         breakWaitSince !== null ? (
           <MpWaitCountdown
@@ -2485,7 +2469,6 @@ export function MultiplayerArena() {
       commitButtonLabel: '경기 리포트 보기 →',
       chemistry: myChemistry,
       changeFormation: handleChangeMyFormation,
-      optimizeHalftimeStarters: handleOptimizeMyHalftimeStarters,
       swapSquadPositions: handleSwapMySquad,
       enterHalftimeLocker: () => {
         setLocalPhaseOverride('halftime');
@@ -2633,7 +2616,6 @@ export function MultiplayerArena() {
     hasSubmittedCurrentLiveBarrier,
     myChemistry,
     handleChangeMyFormation,
-    handleOptimizeMyHalftimeStarters,
     handleSwapMySquad,
     submitMyBarrier,
     handleCommitMatch,
@@ -2817,7 +2799,6 @@ export function MultiplayerArena() {
             chemistry={myChemistry}
             managerTraitId={myManagerTraitId}
             isolateFromGameContext
-            hidesSubPolicy
             locked={myLocked}
             playerTactics={myPlayerTactics ?? EMPTY_PLAYER_TACTICS}
             onSetPlayerIndividualRole={(pid, roleId) =>
@@ -2827,7 +2808,6 @@ export function MultiplayerArena() {
             onSetSetPieceTaker={(setPiece, pid) =>
               handleEditMyPlayerTactics({ kind: 'set_piece', setPiece, playerId: pid })
             }
-            onSetSubstitutionPolicy={(patch) => handleEditMyPlayerTactics({ kind: 'sub_policy', patch })}
             onResetPlayerTactics={() => handleEditMyPlayerTactics({ kind: 'reset' })}
             teamStyleControl={{
               tweaks: myTeamStyle,

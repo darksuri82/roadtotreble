@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
-  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../../engine/lineupOptimizer';
 import { applyAwakeningToPlayer } from '../../../engine/awakeningEngine';
@@ -545,9 +544,6 @@ function MpLeagueH2HInner({
           onSetFocalPoint={(focalPoint) => editPlayerTactics({ kind: 'focal', focalPoint })}
           onSetSetPieceTaker={(setPiece, pid) =>
             editPlayerTactics({ kind: 'set_piece', setPiece, playerId: pid })
-          }
-          onSetSubstitutionPolicy={(patchPolicy) =>
-            editPlayerTactics({ kind: 'sub_policy', patch: patchPolicy })
           }
           onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
           teamStyleControl={{
@@ -1200,17 +1196,6 @@ function MpLeagueH2HInner({
     chemistry,
     changeFormation: (f) => {
       if (isParticipant) handleFormation(f);
-    },
-    optimizeHalftimeStarters: (tacticOverride) => {
-      if (!isParticipant) return;
-      patch({
-        starters: optimizeCurrentStartersForFormation(
-          current.starters,
-          current.formation,
-          tacticOverride ?? current.tactic,
-          traitId,
-        ),
-      });
     },
     swapSquadPositions: (from, to) => {
       if (isParticipant) handleSwap(from, to);

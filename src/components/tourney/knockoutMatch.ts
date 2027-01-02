@@ -6,7 +6,6 @@ import { getPlayerAttributes, getPrimarySubPosition } from '../../engine/attribu
 import { applySlotSynergiesToStarters, calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
-  optimizeCurrentStartersForFormation,
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import {
@@ -1007,19 +1006,4 @@ export function pickBestLineup(tie: KnockoutTie, line: OrderedLineup, tactic: Ta
       bench: best.bench.filter((p): p is Player => p !== null),
     }
   );
-}
-
-/** The same eleven men in the places that suit them best. */
-export function rearrangeStarters(tie: KnockoutTie, line: OrderedLineup, tactic: TacticId): Lineup | null {
-  const starters = asEleven(
-    optimizeCurrentStartersForFormation(
-      line.starters,
-      line.formation,
-      tactic,
-      tie.myManager.traitId,
-      tie.userClub.name,
-      rolesOf(line),
-    ),
-  );
-  return starters && { formation: line.formation, starters, bench: line.bench };
 }

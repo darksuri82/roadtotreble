@@ -34,7 +34,7 @@ import {
 import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import {
   getAchievementProgress,
-  HOF_AUTO_INDUCTION_MIN_SCORE,
+  HOF_MAX_ENTRIES,
   reconstructHallOfFameSquad,
   shownScoreDetail,
 } from '../../engine/legacyEngine';
@@ -632,7 +632,7 @@ function LegacyHubModalContent({
                     guideTab="legacy"
                     guideSection="guide-legacy-hof"
                     items={[
-                      `명예의 전당(시즌 1): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상, S+ 등급, UCL 우승, 트레블 중 하나면 자동으로 오릅니다. 나머지는 결산 화면에서 직접 올립니다.`,
+                      `명예의 전당: 시즌 1을 마치면 저절로 오릅니다. ${HOF_MAX_ENTRIES}개가 차면 우승이 없는 오래된 기록부터 빠집니다.`,
                       `글로벌 랭킹(시즌 1): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
                       `왕조 랭킹(3시즌 완주): 주간 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월요일 0시 초기화) · 역대 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT} · 시즌 1 랭킹과 따로 집계`,
                       '시즌 1부터 5대 리그 선수를 모두 넣고 드래프트한 스몰클럽 커리어만 글로벌 랭킹에 오릅니다. 중위권·빅클럽이나 일부 리그만 고른 기록은 내 명예의 전당에 남습니다.',
@@ -930,13 +930,13 @@ function LegacyHubModalContent({
                   <Trophy className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
                     {hofFilter === 'small'
-                      ? '아직 등록한 스몰클럽 시즌이 없습니다.'
+                      ? '아직 마친 스몰클럽 시즌이 없습니다.'
                       : '아직 명예의 전당에 오른 시즌이 없습니다.'}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {hofFilter === 'small'
-                      ? '결산 화면의 [명예의 전당 수동 등록]을 누르면 여기에 쌓입니다.'
-                      : `시즌 점수 ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상은 자동으로 오릅니다. 모자란 시즌은 결산 화면에서 직접 올리세요.`}
+                      ? '스몰클럽으로 시즌 1을 마치면 여기에 쌓입니다.'
+                      : '시즌 1을 마치면 저절로 오릅니다.'}
                   </p>
                   <button
                     type="button"
